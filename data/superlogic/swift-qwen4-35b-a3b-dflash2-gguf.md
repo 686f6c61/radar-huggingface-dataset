@@ -2,108 +2,109 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B-Dflash2-GGUF es un empaquetado de inferencia acelerada del modelo Swift-Qwen4-35B-A3B de UkisAI, una variante de razonamiento eficiente derivada de Qwen4-35B-A3B (Alibaba Cloud). El repositorio, publicado por SuperLogic, no contiene pesos nuevos: reorganiza los pesos cuantizados GSQ-RCO IQ3_XXS en una disposición trunk-40 y añade una cabeza borrador DFlash2 para que el motor propietario Flash2 pueda ejecutar el modelo en una GPU de portátil con 8 GB de VRAM.
+Swift-Qwen4-35B-A3B-Dflash2-GGUF es un empaquetado en formato GGUF del modelo Swift-Qwen4-35B-A3B (desarrollado por UkisAI), una variante de Qwen4-35B-A3B optimizada para razonamiento con menor consumo de tokens de pensamiento. El repositorio, publicado por SuperLogic, no aporta pesos nuevos: reorganiza los pesos cuantizados GSQ-RCO IQ3_XXS en una disposicion "trunk-40" y anade una cabeza borrador DFlash2 y un perfil de enrutamiento de expertos para el motor de inferencia Flash2.
 
-El modelo subyacente es un transformer MoE de 35.037.607.040 parámetros totales (etiquetado A3B, es decir, aproximadamente 3B activos por token) con 262.144 tokens de contexto entrenados. Su rasgo diferencial es la eficiencia de razonamiento: según la model card original, consume un 54,2 % menos de tokens de pensamiento (mediana en Terminal-Bench 2.1) mientras mejora al base en código, matemáticas y tareas agénticas.
+El modelo es un MoE de 35.037.607.040 parametros totales con aproximadamente 3.000 millones activos por token (segun la nomenclatura A3B), diseniado para ejecutarse en GPU de portatil con 8 GB de VRAM mediante decodificacion especulativa y una cache de expertos por capas. Su relevancia actual reside en la combinacion de un modelo de 35B en un entorno de 8 GB con contexto de 262.144 tokens, algo poco habitual en ese rango de memoria.
 
-La relevancia de esta release es de infraestructura más que de modelado: demuestra un patrón de despliegue donde un MoE de 35B puede servirse a ~110 tok/s en chat y ~200 tok/s en edición de código sobre una RTX 4060 Laptop de 8 GB, siempre que se use el motor Flash2 con la configuración incluida. Con runtimes GGUF genéricos (llama.cpp, Ollama, LM Studio) el modelo carga y funciona, pero a velocidad ordinaria.
+La licencia es Apache 2.0 y los idiomas declarados son ingles y chino. Las velocidades publicadas (~110 tok/s en chat, ~200 tok/s en edicion de codigo) solo se alcanzan con el motor propietario Flash2; en llama.cpp, Ollama o LM Studio los pesos se cargan pero rinden a velocidad estandar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (derivado de Qwen4-35B-A3B) con cabeza borrador DFlash2 y drafter de copia de 24 gramos |
-| Parametros totales | 35.037.607.040 |
-| Parametros activos | ~3B (denominacion A3B; cifra exacta no disponible) |
-| Longitud de contexto | 262.144 tokens (configurado en `llmserver-swift.json`; 300K reportados en pruebas, 247K tokens vivos) |
-| Tipos de cuantizacion | GSQ-RCO IQ3_XXS (pesos trunk), IQ4_NL (tabla PLE / n-gram), Q4_0 (cabeza DFlash2), BF16 (proyector de vision) |
-| Idiomas soportados | en, zh |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (trunk-40 propietario para Flash2; shard GGUF estandar en `standard/`) |
+| Arquitectura | Transformer MoE (mezcla de expertos), variante de Qwen4-35B-A3B |
+| Parametros totales | 35.037.607.040 (35B) |
+| Parametros activos | ~3B (denominacion A3B) |
+| Longitud de contexto | 262.144 tokens (entrenado); 300K declarados en el build Dflash2 |
+| Tipos de cuantizacion | IQ3_XXS (pesos troncales, GSQ-RCO), IQ4_NL (tabla PLE / n-gram), q4_0 (cabeza borradora DFlash2), BF16 (proyector de vision) |
+| Idiomas soportados | Ingles (en), chino (zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (layout trunk-40 + packs), mas .pack y .bin para el motor Flash2 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos (MoE) de 35B parámetros totales y ~3B activos. Swift es un ajuste fino de UkisAI orientado a "razonamiento eficiente": fue entrenado para el nivel de esfuerzo `xhigh` y produce trazas de pensamiento más cortas que el base sin perder precisión en benchmarks de código, matemáticas y agentes. No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO.
+El modelo subyacente es Qwen4-35B-A3B, un transformer de arquitectura MoE con 35B parametros totales y ~3B activos por token. Swift es un derivado de UkisAI entrenado para eficiencia de razonamiento: segun la model card original, reduce un 54,2% los tokens de pensamiento (mediana en Terminal-Bench 2.1) y fue entrenado para un esfuerzo de razonamiento `xhigh`. Se reportan mejoras frente al modelo base de +7,0 pp en Terminal-Bench, +7,1 pp en LiveCodeBench y +1,3 pp en AIME 2026.
 
-La capa de aceleración añadida por SuperLogic combina tres mecanismos: (1) decodificación especulativa mediante la cabeza DFlash2 y un drafter de copia de 24 gramos que explota la reutilización de texto en ediciones de código; (2) una caché de expertos por capa guiada por `expert-profile-40x256.bin`, que mantiene residentes los expertos más usados en VRAM; y (3) una caché K/V en fp16 con 4096 celdas residentes y ventana WIN 16. El formato trunk-40 reorganiza los tensores para que el motor Flash2 los lea de forma nativa; estos ficheros no son intercambiables con los shards GGUF estándar.
+Sobre esa base, SuperLogic empaqueta los pesos en un layout trunk-40 que el motor Flash2 lee de forma nativa, anadiendo una cabeza borradora DFlash2 (cuantizada a q4_0, seleccion sel4), un perfil de enrutamiento de expertos por capas (40x256) y un drafter de copia de 24 gramos con ventana WIN 16. La decodificacion especulativa por sufijos (suffix-drafter) es la innovacion clave: acelera la generacion cuando el modelo edita codigo o texto que ya ha visto en el contexto. La cache K/V usa fp16 con 4096 celdas residentes.
+
+No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se especifica el motor de atencion ni innovaciones del tronco Qwen4 mas alla de lo mencionado.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés y chino.
-- Razonamiento con modo de pensamiento eficiente (etiquetas think) entrenado para esfuerzo `xhigh`.
-- Generación y edición de código, con soporte específico para edición por copia-pega acelerada mediante el drafter de 24 gramos.
-- Matemáticas y resolución de problemas (mejoras reportadas de +1,3 pp en AIME 2026 sobre el base).
-- Tareas agénticas de múltiples pasos (mejora reportada de +7,0 pp en Terminal-Bench 2.1).
-- Capacidad de visión mediante el proyector `mmproj-BF16.gguf` heredado del modelo base.
-- Servidor compatible con tres rutas de API: OpenAI chat, Anthropic messages y Responses.
-- Integración con tool calling / function calling heredada de Qwen4 (no detallada en la model card de esta release).
+- Generacion de texto conversacional multirrespo en ingles y chino.
+- Razonamiento con modo pensamiento (etiquetas think) y esfuerzo configurable `xhigh`.
+- Razonamiento eficiente: menos tokens de pensamiento que el modelo base con mayor puntuacion en benchmarks de codigo, matematicas y agentes.
+- Generacion y edicion de codigo, con aceleracion especifica en edicion por copia-pega.
+- Razonamiento matematico (referencias a AIME 2026).
+- Soporte de agentes y tareas multi-paso (referencias a Terminal-Bench y LiveCodeBench).
+- Capacidades de vision mediante el proyector mmproj-BF16 heredado del modelo base.
+- Compatibilidad con API OpenAI (chat), Anthropic (messages) y endpoint Responses a traves del servidor del motor Flash2.
+- No se documenta soporte explicito de tool calling o function calling en la informacion disponible.
 
 ## Casos de uso
 
-- Edición de código asistida en IDE sobre portátil: el drafter de copia de 24 gramos y la cabeza DFlash2 están diseñados para reescrituras locales de código, alcanzando ~200 tok/s en una RTX 4060 Laptop de 8 GB, lo que hace viable la edición interactiva sin GPU de datacenter.
-- Asistente de terminal y automatización agéntica: el modelo fue ajustado para Terminal-Bench, por lo que encaja en agentes que ejecutan comandos, interpretan salidas y encadenan pasos con contexto largo de hasta 247K tokens vivos.
-- Análisis de repositorios completos: con 262.144 tokens de contexto configurados, se pueden cargar varios ficheros fuente y documentación en una sola ventana para tareas de revisión, refactorización o explicación de código.
-- Razonamiento matemático con presupuesto de tokens controlado: el ajuste de razonamiento eficiente reduce la mediana de tokens de pensamiento un 54,2 %, útil en pipelines donde el coste por consulta y la latencia importan.
-- Atención al cliente bilingüe inglés-chino: el soporte de en y zh y la ventana de contexto larga permiten conversaciones multi-turno con historial extenso e instrucciones de sistema detalladas.
-- Despliegue en estaciones de trabajo con GPU consumer: el requisito de 8 GB de VRAM y 32 GB de RAM permite servir el modelo en equipos de desarrollo, prototipado o demos locales sin infraestructura cloud.
-- Procesamiento de documentos con visión: el proyector BF16 permite tareas de imagen a texto (OCR, descripción de capturas) combinadas con el razonamiento del modelo.
+- Asistente de programacion en portatil con GPU de 8 GB: el motor Flash2 con DFlash2 permite ~200 tok/s en ediciones de codigo sobre contexto ya visto, adecuado para editar archivos grandes en un portatil RTX 4060 sin depender de la nube.
+- Edicion de codigo sobre repositorios extensos: con 262.144 tokens de contexto y 247K tokens vivos ejecutandose a ~111 tok/s, permite mantener un proyecto completo en el contexto y aplicar cambios por copia-pega acelerada.
+- Agente de terminal automatizado: entrenado para `xhigh` y evaluado en Terminal-Bench 2.1, encaja en tareas de shell multi-paso con reduccion de tokens de pensamiento.
+- Razonamiento matematico asistido: referencia a AIME 2026 lo situa como candidato para resolver problemas de competicion con el modo pensamiento en local.
+- Despliegue de API compatible con clientes existentes: el servidor expone rutas OpenAI, Anthropic y Responses, por lo que se integra en clientes que ya hablan con esas APIs sin reescribir codigo.
+- Procesamiento de documentos e imagenes: el proyector mmproj-BF16 heredado permite entrada multimodal en ingles y chino, por ejemplo extraccion de datos de capturas o PDFs renderizados.
+- Experimentacion con decodificacion especulativa: el layout trunk-40, los packs y la cabeza DFlash2 sirven para estudiar el efecto de suffix-drafters en modelos MoE cuantizados a IQ3_XXS.
 
 ## Benchmarks y rendimiento
 
-La model card no publica una tabla de benchmarks propia de esta release; cita las cifras del modelo base Swift de UkisAI:
+La informacion disponible incluye cifras de rendimiento del modelo base Qwen4 Dflash2 y del modelo Swift en relacion al base, pero no resultados de benchmarks estandar de Swift-Qwen4-Dflash2-GGUF como MMLU o HumanEval. Las cifras disponibles son:
 
-| Benchmark | Swift vs. Qwen4-35B-A3B base |
+| Metrica | Valor |
 |---|---|
-| Terminal-Bench 2.1 | +7,0 pp |
-| LiveCodeBench | +7,1 pp |
-| AIME 2026 | +1,3 pp |
-| Tokens de pensamiento (Terminal-Bench 2.1, mediana) | -54,2 % |
+| Terminal-Bench (Swift vs base) | +7,0 pp |
+| LiveCodeBench (Swift vs base) | +7,1 pp |
+| AIME 2026 (Swift vs base) | +1,3 pp |
+| Tokens de pensamiento (Swift vs base, mediana Terminal-Bench 2.1) | -54,2% |
+| Velocidad chat/prosa (RTX 4060 Laptop 8 GB, motor Flash2) | ~110 tok/s |
+| Velocidad edicion de codigo (copia-pega) | ~200 tok/s |
+| Velocidad generacion no-thinking (real session, segun cabecera) | 153,1 tok/s medio, 217,7 tok/s pico a 3 s |
+| Acierto de cache de expertos | 94,8% |
+| Velocidad con contexto de 300K (247K tokens vivos) | ~111 tok/s |
 
-Rendimiento medido del empaquetado DFlash2 en RTX 4060 Laptop (8 GB, sm_89):
-
-| Escenario | Velocidad |
-|---|---|
-| Chat / prosa | ~110 tok/s |
-| Edición de código (copia-pega) | ~200 tok/s |
-| Contexto de 300K (247K tokens vivos) | ~111 tok/s |
-
-Estas cifras corresponden al sobre de rendimiento del DFlash2 base, no a un benchmark específico de Swift; la model card indica que solo se ejecutaron pruebas de aplicación (carga, servicio de las tres rutas de API y respuestas correctas).
+El autor advierte explicitamente que las cifras de velocidad son el envelope del base Dflash2 y no un benchmark independiente de Swift; ademas, requieren el motor Flash2 y sus flags concretos, no llama.cpp ni Ollama.
 
 ## Requisitos de hardware
 
-- VRAM: 8 GB o más en GPU NVIDIA (sm_89 o superior probado). La caché de expertos ocupa ~3 GiB de VRAM tras el primer arranque, que tarda unos minutos en llenarse.
-- RAM: 32 GB recomendados (caché K/V, expertos y page cache).
-- Disco: ~30 GB para el repositorio completo (27,7 GB de tamaño de repo).
-- GPU recomendadas: RTX 4060 Laptop (8 GB) es la referencia medida; cualquier NVIDIA con 8 GB y sm_89+ debería funcionar. Para el shard GGUF estándar en runtimes genéricos, los requisitos dependen de la cuantización y del offload.
-- SO y Python: Windows 10/11 o Linux; Python 3.12 o superior.
-- Opciones de despliegue: motor Flash2 (obligatorio para las velocidades anunciadas), con servidor Python que expone las rutas OpenAI chat, Anthropic messages y Responses en el puerto 18080. El shard `standard/` funciona en llama.cpp, Ollama, LM Studio, Unsloth, Strata o cualquier runtime compatible con Qwen4, pero sin aceleración.
-- Latencia y throughput: ~110 tok/s en chat y ~200 tok/s en edición de código según las mediciones del autor en RTX 4060 Laptop; no se reportan latencias de primer token.
+- VRAM: diseniado para 8 GB de VRAM en GPU de portatil. Los pesos IQ3_XXS de 35B se distribuyen entre RAM/VRAM con cache de expertos por capas; el autor reporta carga y respuesta correcta en una RTX 4060 Laptop de 8 GB.
+- GPU de referencia: RTX 4060 Laptop (8 GB, sm_89). No se publican resultados en A100, H100 ni RTX 4090.
+- Cabida en GPU de consumo: el caso principal documentado es el de una GPU de portatil de 8 GB; en tarjetas de escritorio con mas VRAM cabra con mayor margen, aunque no se reportan cifras.
+- Motores de despliegue: el motor Flash2 (repositorio zgsndzq/qwen4-35b-flash2, con binarios Windows `strata.exe`/`strata-vision.exe`, DLLs CUDA y servidor Python) es la unica via documentada para las velocidades publicadas. El fichero `standard/` se carga en llama.cpp, Ollama, LM Studio, Unsloth, Strata o cualquier runtime con soporte Qwen4, pero a velocidad estandar.
+- Contexto: configuracion de 262.144 tokens con K/V en fp16 y 4096 celdas residentes; se reporta ejecucion a 247K tokens vivos a ~111 tok/s.
+- Latencia y throughput: ~110 tok/s en chat, ~200 tok/s en edicion de codigo, ~300 tok/s en ediciones sobre contexto ya visto, segun el autor. Sin motor Flash2 no se reportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros totales / activos | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Swift-Qwen4-35B-A3B-Dflash2-GGUF (este) | 35B totales, ~3B activos | 262.144 | Apache-2.0 | GGUF + motor Flash2 | Empaquetado de inferencia acelerada; requiere motor propietario para las velocidades anunciadas |
-| UkisAI/Swift-Qwen4-35B-A3B | 35B totales, ~3B activos | 262.144 (según base) | Apache-2.0 | Pesos originales en Hugging Face | Modelo fuente; sin drafter ni layout trunk-40 |
-| Qwen/Qwen4-35B-A3B | 35B totales, ~3B activos | no disponible | Apache-2.0 (Copyright 2026 Alibaba Cloud) | Pesos oficiales | Base de Swift; más tokens de pensamiento y menor puntuación en los benchmarks citados |
+| Swift-Qwen4-35B-A3B-Dflash2-GGUF | 35B / ~3B | 262.144 | ~110 tok/s chat, ~200 tok/s codigo en RTX 4060 8 GB (solo motor Flash2) | Apache 2.0 | Hugging Face + motor externo (Flash2) |
+| Swift-Qwen4-35B-A3B (UkisAI, base) | 35B / ~3B | 262.144 | -54,2% tokens de pensamiento, +7,0 pp Terminal-Bench frente a Qwen4-35B-A3B | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B (base) | 35B / ~3B | no disponible | referencia de los incrementos de Swift | no disponible | runtime Qwen4 |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría (por ejemplo, otros MoE de ~30-40B) en la información proporcionada.
+No se dispone de comparativas con otros modelos MoE de tamano similar (por ejemplo, Mistral o DeepSeek en el rango 30-40B) en la informacion proporcionada, por lo que la tabla se limita a la familia Qwen4/Swift.
 
 ## Limitaciones y advertencias
 
-- Las velocidades de ~110 y ~200 tok/s solo se obtienen con el motor Flash2 y su configuración; en llama.cpp, Ollama o LM Studio el rendimiento es el ordinario de un GGUF IQ3_XXS de 35B.
-- Los ficheros raíz (trunk-40, packs, dflash2, expert-profile) no son intercambiables con los shards de `standard/`; mezclarlos impide la carga o la aceleración.
-- El modelo solo declara soporte para inglés y chino; el rendimiento en castellano no está documentado.
-- La cuantización IQ3_XXS es agresiva: puede degradar la calidad respecto a los pesos originales en tareas sensibles, aunque no se publican evaluaciones de la pérdida de precisión.
-- La model card advierte que solo se realizaron pruebas de aplicación; no hay benchmark independiente de Swift en este empaquetado.
-- Riesgo de alucinación inherente a modelos de razonamiento de este tamaño; no hay datos específicos de tasas de alucinación.
-- La licencia Apache-2.0 permite uso comercial, pero el motor Flash2 es un componente externo cuyo licenciamiento y soporte no se detallan en la información disponible.
-- El primer arranque requiere varios minutos para llenar la caché de expertos (~3 GiB de VRAM); no es un fallo, pero afecta al tiempo de puesta en marcha.
-- El drafter de copia de 24 gramos está optimizado para edición de código por copia-pega; su ventaja puede no trasladarse a otros tipos de generación.
+- Las velocidades de 110/200 tok/s no se obtienen con llama.cpp, Ollama, LM Studio, Unsloth ni Strata: requieren el motor Flash2 y sus flags concretos. En runtimes estandar el modelo rinde a velocidad normal.
+- Los ficheros de la raiz (`trunk40`, `packs/`, `dflash2/`, `expert-profile`) no son intercambiables con los shards `standard/`: mezclarlos impide el uso con el motor Flash2 o rompe la carga.
+- El fichero `standard/Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf` necesita el shard 1 del repositorio de UkisAI para funcionar.
+- Los benchmarks de Swift se refieren al modelo de UkisAI; el autor indica que solo ejecuto pruebas de aplicacion (carga, rutas OpenAI/Anthropic/Responses y respuestas correctas), no un benchmark completo de Swift.
+- La cuantizacion IQ3_XXS de un modelo de 35B implica perdida de calidad frente a un BF16; no se publican evaluaciones de degradacion.
+- Idiomas: solo ingles y chino declarados; el rendimiento en castellano no esta documentado.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: inherente a modelos de razonamiento de 35B; no se reportan tasas medidas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el motor Flash2, su configuracion y los binarios son software externo con su propia licencia no detallada en la ficha.
+- El repositorio ocupa 27,7 GB y el proceso de despliegue depende de binarios Windows y DLLs CUDA; el soporte en Linux no se documenta.
+- El contexto real utilizable se reporta en 247.000 tokens vivos dentro de una ventana configurada de 262.144, no como contexto completo reservado.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/SuperLogic/Swift-Qwen4-35B-A3B-Dflash2-GGUF
-- Modelo base Swift: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- Modelo Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Modelo base: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
 - Motor Flash2: https://github.com/zgsndzq/qwen4-35b-flash2
+- Captura de rendimiento no-thinking: https://raw.githubusercontent.com/zgsndzq/qwen4-35b-flash2/main/docs/copydrafter/nonthink-153toks-peak218.png

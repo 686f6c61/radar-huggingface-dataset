@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/gemma-4-E4B-it-MLX-6bit",
   "created_at": "2026-12-08T01:51:38.000Z",
-  "updated_at": "2026-12-24T14:38:18.000Z",
+  "updated_at": "2026-12-26T09:35:13.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 260,
+  "downloads_30d": 265,
   "trending_score": 0,
   "parameters": 7463013376,
   "parameters_human": "7.46B",

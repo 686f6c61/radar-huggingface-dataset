@@ -2,115 +2,123 @@
 
 ## Resumen
 
-Muse Glimmer 1.5 30B en formato NVFP4 es un modelo multimodal de tipo imagen-texto-a-texto de Meta, publicado en pesos cuantizados NVFP4 bajo licencia Apache 2.0. La ficha de `willyb23/Muse-Glimmer-1.5-30B` no contiene un modelo nuevo, sino una receta de despliegue para vLLM que permite ejecutar los pesos oficiales y el modelo borrador (*drafter*) de Meta en una única GPU RTX 5090 de 32 GB, con una ventana de contexto de 262.144 tokens.
+Muse Glimmer 1.5 30B es un modelo multimodal (image-text-to-text) de 30.000 millones de parámetros desarrollado por Meta, distribuido en pesos NVFP4 de 4 bits. El repositorio reseñado, publicado por willyb23, no contiene los pesos, sino una receta de despliegue sobre vLLM pensada para ejecutar el modelo completo en una única RTX 5090 de 32 GB, orientada a agentes de código.
 
-La receta se centra en agentes de programación: combina decodificación especulativa DFlash de Meta con una caché KV de 4 bits (`nvfp4_swa_fp8`), lo que eleva la velocidad de generación de código de 83 tok/s a 296-310 tok/s con una sola petición y permite servir hasta ocho peticiones concurrentes con 675-692 tok/s agregados. El repositorio incluye únicamente el Dockerfile, dos parches y las pruebas; los pesos se descargan aparte de los repositorios oficiales de Meta.
+La receta combina los pesos NVFP4 de Meta con su modelo borrador DFlash-2 para decodificación especulativa y una caché de KV de 4 bits, lo que eleva el rendimiento de generación de código de 83 tok/s a 296-310 tok/s con una sola petición, y permite sostener una ventana de 262.144 tokens. El interés actual reside en que demuestra que un modelo de 30B con contexto de 262K y capacidades multimodales puede servirse en una GPU de consumo Blackwell (RTX 5090) con un throughput competitivo.
 
-Es relevante ahora porque demuestra que un modelo de 30B con visión, tool calling y razonamiento configurable puede operar en hardware de consumo Blackwell con un consumo medido de 422 W y 58 °C bajo carga, manteniendo el rendimiento en benchmarks (GSM8K 97,6 %, MMLU-Pro 83,3 %) sin degradación significativa frente a la caché BF16.
+El material publicado incluye resultados medidos el 19 de diciembre de 2026 con la tarjeta limitada por undervolt a 425 W, así como las pruebas superadas de imágenes, tool calling, JSON schema y los cuatro niveles de esfuerzo de razonamiento.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (imagen-texto-a-texto); detalles internos no disponibles |
-| Parámetros totales | 30B (según nombre del modelo); número exacto no disponible |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 262.144 tokens |
-| Tipos de cuantización | NVFP4 para pesos y caché KV (`nvfp4_swa_fp8`); caché BF16 como alternativa |
+| Arquitectura | Transformer multimodal image-text-to-text (detalles de atención y capas no disponibles) |
+| Parametros totales | 30B (modelo base Muse-Glimmer-1.5-30B); parámetros activos no disponibles |
+| Parametros activos | no disponible |
+| Longitud de contexto | 262.144 tokens (262K) |
+| Tipos de cuantizacion | NVFP4 (pesos 4 bits FP4); caché KV en `nvfp4_swa_fp8` o BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | NVFP4 de Meta (compatible con vLLM); safetensors no confirmado |
+| Formato de pesos | NVFP4 (pesos cuantizados de Meta); receta Docker con vLLM, sin pesos incluidos |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base (número de capas, tipo de atención, cabezas, o si emplea atención lineal o atención deslizante). Sí se confirma que es un modelo multimodal de tipo imagen-texto-a-texto, que soporta cuatro niveles de esfuerzo de razonamiento (`low`, `medium`, `high`, `xhigh`) y que "siempre piensa primero", lo que implica un modo de razonamiento con etiquetas think antes de emitir la respuesta final.
+No se dispone de información detallada sobre la arquitectura interna del modelo (tipo de atención, número de capas, mecanismo de fusión de imagen y texto) ni sobre el proceso de entrenamiento (tokens, composición del dataset, RLHF/DPO). Lo que sí documenta la receta es que el modelo incluye una fase de razonamiento obligatoria: siempre "piensa" antes de responder y expone el parámetro `reasoning_effort` con cuatro niveles (`low`, `medium`, `high`, `xhigh`, este último por defecto). La model card menciona etiquetas think entre las características de la arquitectura de salida.
 
-En el plano del despliegue, la receta añade dos elementos técnicos destacables: la decodificación especulativa con DFlash-2, el modelo borrador de Meta que propone hasta 15 tokens por paso (la receta configura 11, y el autor compara 15, 11 y 8 mostrando distintos compromisos entre petición única y concurrencia); y una caché KV cuantizada a 4 bits con atención deslizante en FP8 (`nvfp4_swa_fp8`), que reduce el espacio de memoria de la caché y hace viable la ventana de 262K en 32 GB. No hay datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO.
+La innovación técnica destacada por la receta es la decodificación especulativa con el modelo borrador DFlash-2 de Meta, que propone hasta 15 tokens por paso y se configuran con `num_speculative_tokens`. La configuración óptima medida es 11 tokens borrador para peticiones únicas (296 tok/s escribiendo código) y 8 para cargas concurrentes (hasta 773 tok/s en total con ocho peticiones). Además, la caché KV cuantizada a NVFP4/SWA-FP8 reduce el consumo de memoria lo suficiente para sostener la ventana de 262K en 32 GB: con 38K de contexto, un agente escribe a 295-361 tok/s con `nvfp4_swa_fp8` frente a 192 tok/s con caché BF16.
+
+La receta incluye dos parches sobre vLLM, uno de los cuales corrige que `response_format` con JSON schema se ignoraba en esa versión. El tamaño de chunk de prefill no mejora el rendimiento de lectura: se mantiene en torno a 8.000 tok/s con chunks de 2.048, 4.096 y 8.192, por lo que se usa el menor.
 
 ## Capacidades
 
-- Generación de texto y código, con velocidad medida de 296-310 tok/s escribiendo código en petición única.
-- Razonamiento configurable en cuatro niveles (`low`, `medium`, `high`, `xhigh`), con modo de pensamiento previo obligatorio.
-- Entrada de imágenes (pipeline image-text-to-text).
-- Tool calling y function calling con parser propio (`muse_glimmer`) y selección automática de herramientas.
-- Comportamiento de agente de programación: lectura de módulos, edición y ejecución de pruebas en repositorios de 38K tokens en contexto, con 60/60 tareas superadas.
-- Salida en JSON schema.
-- Manejo de contextos largos: recuperación de una línea en listas de 7K a 95K tokens con 30/30 aciertos.
-- Capacidad multilingüe: no disponible (los idiomas no están declarados en la model card).
+- Generación de texto y código, con modo de razonamiento obligatorio y cuatro niveles de esfuerzo (`low`, `medium`, `high`, `xhigh`).
+- Capacidades multimodal image-text-to-text: procesa imágenes como entrada, verificado en las pruebas (`features.py`, resultado 8/8 PASS).
+- Tool calling / function calling verificado, con una escena de agente de código que usa tres herramientas.
+- Razonamiento de múltiples pasos para agentes autónomos: lectura de un módulo, corrección y ejecución de tests en un repositorio de 38K tokens dentro del contexto.
+- Salida estructurada mediante JSON schema (con el parche `0002` incluido en la receta).
+- Computación matemática y razonamiento de propósito general (evaluada en GSM8K y MMLU-Pro).
+- Recuperación en contextos largos: localización de una línea concreta en listas de 7K a 95K tokens (30 de 30 correctas).
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Agente de programación autónomo en CI/CD: con 262K de contexto puede cargar un repositorio completo, usar herramientas de lectura y edición y ejecutar pruebas; la receta reporta 3,7-3,9 s por tarea con un agente y 4,9-5,2 s con cuatro agentes concurrentes.
-- Asistencia de código interactiva en local: integrado como servidor compatible con la API de vLLM en `127.0.0.1:8000`, sirve a un IDE o CLI de programación con 296-310 tok/s en petición única y 675-692 tok/s agregados con ocho peticiones.
-- Revisión de código sobre repositorios grandes: la ventana de 262K tokens y la caché NVFP4 permiten inspeccionar ficheros y módulos extensos sin troceado agresivo, con lectura de prompts largos a 5.400-8.600 tok/s.
-- Extracción estructurada de información multimodal: el soporte de JSON schema y de entrada de imágenes permite procesar capturas, diagramas o documentos escaneados y devolver campos validados.
-- Automatización de tareas de razonamiento por lotes: el modelo admite decodificación especulativa y concurrencia (hasta ocho secuencias configuradas), adecuado para procesar lotes de preguntas con esfuerzo de razonamiento ajustable según coste y precisión.
-- Búsqueda y QA sobre documentos muy largos: la recuperación exacta en listas de hasta 95K tokens y la ventana de 262K lo hacen apto para consultar manuales, normativas o bases de conocimiento extensas en una sola pasada.
-- Despliegue en estación de trabajo con GPU de consumo: con unos 28,4 GiB de VRAM ocupados en una RTX 5090, puede convivir con un entorno de escritorio y servir como backend local de asistentes con herramientas.
+- Agente de código autónomo en un repositorio real: con un repositorio de 38K tokens en contexto y tres herramientas, la receta completa una tarea de leer módulo, corregir y ejecutar tests en 3,7-3,9 s por tarea, con 60 de 60 tareas superadas en tres arranques. Es adecuado por su ventana de 262K, su velocidad de escritura (295-361 tok/s) y el tool calling verificado.
+- Servicio concurrente de agentes de código: con cuatro agentes en paralelo, cada tarea tarda 4,9-5,2 s y el modelo agregado alcanza 517-521 tok/s; con ocho peticiones sube a 675-692 tok/s. Los parámetros de sampling (temperatura 1, top_p 0,95, top_k 64) son los recomendados por el autor del modelo.
+- Asistentes de programación en escritorio: la receta usa 28,4 GiB de la RTX 5090, por lo que un entorno de escritorio puede convivir en la misma tarjeta; el modelo atiende prompt corto a 243-262 tok/s según longitud de entrada.
+- Procesamiento de documentos extensos con contexto largo: el modelo recupera información exacta en listas de hasta 95K tokens sin errores, lo que lo hace adecuado para búsqueda dentro de documentos largos con salida estructurada JSON schema.
+- Análisis de capturas o interfaces que combinen visión y código: el soporte image-text-to-text permite pasar imágenes junto con el contexto de código para tareas de depuración visual.
+- Generación de texto con requisitos de baja latencia por paso: el tiempo de espera antes de cada paso es de 0,14-0,15 s por agente, lo que se traduce en respuestas largas con interacción ajustada.
+- Pipelines en contenedores con entorno offline: la receta se distribuye como Dockerfile con `HF_HUB_OFFLINE=1`, lo que permite despliegue reproducible en entornos sin salida a internet.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor de la receta (2026-12-19, RTX 5090 con undervolt a 425 W):
+Resultados medidos por el autor de la receta el 19 de diciembre de 2026 sobre una RTX 5090 con undervolt a 425 W (stock 575 W), con el modelo y la imagen idénticos y la única diferencia de desactivar el borrador y usar caché BF16 ("without drafts"). Las filas de una sola petición se midieron con temperatura 0, prompts cortos y esfuerzo de razonamiento bajo; las de varias peticiones, con temperatura 1.
 
-| Prueba | Sin borrador (caché BF16) | Con esta receta |
+| Metrica | Sin borrador (BF16) | Con la receta |
 |---|---|---|
 | Escritura de código, una petición | 83 tok/s | 296-310 tok/s |
 | Escritura de prosa, una petición | 83 tok/s | 164-167 tok/s |
-| Cuatro peticiones simultáneas, total | no disponible | 517-521 tok/s |
-| Ocho peticiones simultáneas, total | no disponible | 675-692 tok/s |
+| Cuatro peticiones simultáneas (total) | no disponible | 517-521 tok/s |
+| Ocho peticiones simultáneas (total) | no disponible | 675-692 tok/s |
 | GSM8K (500) | 98,0 % | 97,6 % |
 | MMLU-Pro (300) | 82,3 % | 83,3 % |
-| Recuperación de una línea en listas de 7K-95K tokens (30) | no disponible | 30 aciertos |
+| Búsqueda de una línea en listas de 7K-95K tokens (30) | no disponible | 30 correctas |
 
-Comparativa de velocidad por longitud de entrada frente a las cifras publicadas por Meta:
+La diferencia en los dos benchmarks de precisión está dentro del azar (p = 0,69 en cada uno). El ahorro de energía medido es de 422 W de media en carga y temperatura de 58 °C o menos.
 
-| Entrada | Meta, escritura | Receta, temp. 0 | Receta, temp. 1 | Meta, lectura | Receta, lectura |
+| Entrada | Meta, escritura | Receta, temperatura 0 | Receta, temperatura 1 | Meta, lectura | Receta, lectura |
 |---|---|---|---|---|---|
 | 128 tokens | 259 tok/s | 243 | 193 | no disponible | no disponible |
-| 8K | 246 tok/s | 262 | 198 | 11.600 tok/s | 8.600 tok/s |
-| 32K | 227 tok/s | 276 | 188 | 10.000 tok/s | 7.700 tok/s |
-| 128K | 162 tok/s | 199 | 179 | 6.800 tok/s | 5.400 tok/s |
+| 8K | 246 tok/s | 262 | 198 | 11.600 tok/s | 8.600 |
+| 32K | 227 tok/s | 276 | 188 | 10.000 tok/s | 7.700 |
+| 128K | 162 tok/s | 199 | 179 | 6.800 tok/s | 5.400 |
 
-Las diferencias en GSM8K y MMLU-Pro entre configuraciones son estadísticamente no significativas según el autor (p = 0,69 en ambos). El autor advierte que las cifras de Meta proceden de textos distintos y de una tarjeta con límite de potencia no declarado, por lo que la comparación es orientativa.
+Advertencia del propio autor: los textos de prueba difieren, su tarjeta está limitada a 425 W y Meta no declara la potencia de la suya, por lo que la comparación es orientativa.
+
+| Agente de código (38K tokens de contexto) | Un agente | Cuatro agentes simultáneos |
+|---|---|---|
+| Segundos por tarea | 3,7-3,9 s | 4,9-5,2 s |
+| Espera antes de cada paso | 0,14-0,15 s | 0,18-0,19 s |
+| Velocidad de escritura por agente | 295-361 tok/s | 208-232 tok/s |
 
 ## Requisitos de hardware
 
-- VRAM: la receta ocupa unos 28,4 GiB en una RTX 5090 de 32 GB con `--gpu-memory-utilization 0.85` y una caché KV de 7.516.192.768 bytes.
-- GPU objetivo: RTX 5090 (Blackwell) con NVFP4; no se documenta funcionamiento en A100, H100 u otras GPU sin soporte nativo de NVFP4.
-- Consumo: 422 W de media bajo carga con undervolt a 425 W (de serie 575 W); temperatura de 58 °C o inferior.
-- Cabe en GPU de consumo: sí, en RTX 5090; no hay datos para tarjetas con menos de 32 GB.
-- Despliegue: vLLM dentro de un contenedor Docker construido desde el repositorio; los pesos y el modelo borrador se descargan por separado con `hf download` en revisiones fijadas.
-- Latencia: agente de programación con contexto de 38K a 3,7-3,9 s por tarea (un agente) y 4,9-5,2 s (cuatro agentes); espera por paso de 0,14-0,19 s.
-- Arranque: la primera ejecución compila kernels de GPU y tarda unos cinco minutos; con el volumen `glimmer-cache` las siguientes tardan uno o dos minutos.
-- Muestreo recomendado por Meta: temperatura 1.0, top_p 0.95, top_k 64.
+- VRAM: aproximadamente 28,4 GiB de los 32 GB de la RTX 5090 con la receta completa, incluyendo pesos NVFP4, modelo borrador y caché KV en `nvfp4_swa_fp8`.
+- GPU: RTX 5090 (arquitectura Blackwell) de 32 GB, con soporte NVFP4. No se dan requisitos para otras GPU en la información disponible.
+- Consumo: 422 W de media en carga con undervolt a 425 W; temperatura de 58 °C o menos.
+- Cabe en GPU de consumo: sí, en RTX 5090 de 32 GB. Permite un entorno de escritorio simultáneo, pero no un segundo modelo.
+- Despliegue: vLLM dentro de un contenedor Docker con `shm-size 8g`, `HF_HUB_OFFLINE=1` y `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`. No se documentan opciones para llama.cpp, Ollama ni TGI.
+- Arranque: la primera ejecución compila kernels CUDA y tarda unos cinco minutos; los arranques posteriores tardan uno o dos minutos gracias al volumen `glimmer-cache`.
+- Latencia y throughput: 296-310 tok/s escribiendo código con una petición, 164-167 tok/s en prosa, 675-692 tok/s con ocho peticiones, entre 5.400 y 8.600 tok/s leyendo entradas de 8K a 128K.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
+| Modelo / paquete | Tamaño | Contexto | Rendimiento publicado | Licencia | Formato |
 |---|---|---|---|---|---|
-| willyb23/Muse-Glimmer-1.5-30B (esta receta) | 30B | 262.144 | 296-310 tok/s en código, GSMA8K 97,6 %, MMLU-Pro 83,3 % | Apache 2.0 | vLLM en RTX 5090 |
-| meta-models/Muse-Glimmer-1.5-30B-NVFP4 | 30B | 262.144 | 259 tok/s a 128 tokens, 162 tok/s a 128K según Meta | Apache 2.0 (según esta ficha) | Pesos oficiales NVFP4 |
-| JMNI-Labs/Muse-Glimmer-1.5-30B-FLARE | 30B | Caché para 1,79M tokens (según su ficha) | Mediana de 320,9 tok/s en su prueba de código; 7.009 tok/s leyendo 128K | no disponible | Paquete alternativo para RTX 5090 |
+| Muse Glimmer 1.5 30B (receta vLLM de willyb23) | 30B | 262K | 296-310 tok/s código (RTX 5090, 425 W); 675-692 tok/s con 8 peticiones; GSM8K 97,6 %; MMLU-Pro 83,3 % | Apache 2.0 | Docker + vLLM + NVFP4 |
+| Muse Glimmer 1.5 30B (JMNI-Labs FLARE) | 30B | 262K, con espacio para 1,79M tokens en caché | Mediana de 320,9 tok/s en su test de código con sampling por defecto; 7.009 tok/s leyendo 128K | Apache 2.0 (según pesos base) | Paquete FLARE |
+| Muse Glimmer 1.5 30B (referencia de Meta) | 30B | 262K | 162-259 tok/s escribiendo según longitud de entrada; 6.800-11.600 tok/s leyendo | Apache 2.0 | Pesos NVFP4 |
+| Muse Glimmer 1.5 30B sin decodificación especulativa | 30B | 262K | 83 tok/s escribiendo código | Apache 2.0 | vLLM con caché BF16 |
 
-La comparativa con modelos de la misma categoría (30B multimodales) no está disponible en la información proporcionada; las tres entradas son variantes del mismo modelo base con distintas recetas de despliegue.
+No se dispone de datos de modelos de otros fabricantes de la misma categoría en la información proporcionada. Los tests del paquete FLARE difieren de los de esta receta y su página no declara la potencia de la tarjeta, por lo que la comparación no es estricta.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la información disponible.
-- Riesgo de alucinación: no se cuantifica; el modelo mantiene precisión de 97,6 % en GSM8K y 83,3 % en MMLU-Pro, lo que implica errores residuales en tareas de razonamiento.
-- Idiomas soportados no declarados: no se puede garantizar calidad en castellano u otros idiomas sin evaluarlo.
-- Restricción de hardware: depende de NVFP4 y de GPU Blackwell; en tarjetas Ampere, Ada o Hopper el formato puede no ser ejecutable directamente.
-- Memoria: con 28,4 GiB ocupados, no deja espacio para un segundo modelo en la misma GPU; solo para un entorno de escritorio.
-- La receta está orientada a una sola GPU y a un caso de uso concreto (agentes de código); no es un paquete generalista de despliegue.
-- La primera puesta en marcha exige compilar kernels (unos cinco minutos) y fijar revisiones concretas de los repositorios de Meta.
-- La licencia Apache 2.0 de esta receta no necesariamente cubre los pesos base y el modelo borrador, que deben verificarse en sus repositorios originales.
-- El autor reconoce que esta configuración no es la más rápida publicada; JMNI-Labs/FLARE reporta cifras superiores en su propia prueba, no ejecutada por el autor.
-- Las comparaciones de velocidad con Meta se realizaron con textos distintos y sin conocer el límite de potencia de la tarjeta de referencia.
+- No se dispone de datos sobre sesgos del modelo ni sobre el idioma o idiomas efectivamente soportados; la model card no los lista.
+- Riesgo de alucinación: no evaluado en la información disponible. Los benchmarks publicados (GSM8K 97,6 %, MMLU-Pro 83,3 %) proceden de un autor externo y muestras pequeñas (500 y 300 preguntas).
+- La receta fija los pesos en dos revisiones concretas del repositorio de Meta (`10be8b0...` y `29586efd...`); cambiarlas invalida los resultados medidos.
+- La decodificación especulativa reduce el throughput agregado cuando hay muchos agentes simultáneos: 11 tokens borrador dan 675-692 tok/s con 8 peticiones frente a 773 tok/s con 8 tokens borrador. El autor recomienda ajustar `num_speculative_tokens` según el patrón de carga.
+- Los resultados están medidos en una RTX 5090 con undervolt a 425 W y en un conjunto limitado de 8 tareas de código y 8 de razonamiento por longitud (4 y 4 a 128K). No son comparables directamente con los números publicados por Meta ni por el paquete FLARE.
+- La cuantización NVFP4 requiere hardware Blackwell; no hay información sobre el comportamiento en GPU anteriores.
+- El modelo siempre piensa antes de responder, lo que añade tokens de razonamiento a cada petición y afecta al coste de generación.
+- La receta requiere compilar kernels CUDA en el primer arranque (unos cinco minutos) y usa un volumen de caché de Docker para persistirlos.
+- La licencia Apache 2.0 se aplica a la receta y, según la model card, a los pesos base; no se documentan condiciones adicionales de uso comercial de Meta.
+- Los resultados de JSON schema requieren aplicar el parche `patches/0002` sobre la versión de vLLM incluida en la imagen.
 
 ## Enlaces
 
-- https://huggingface.co/willyb23/Muse-Glimmer-1.5-30B
-- https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4
-- https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant
-- https://research.meta.ai/blog/muse-glimmer-1-5
-- https://huggingface.co/JMNI-Labs/Muse-Glimmer-1.5-30B-FLARE
+- Repositorio de la receta en Hugging Face: https://huggingface.co/willyb23/Muse-Glimmer-1.5-30B
+- Pesos base NVFP4 de Meta: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4
+- Modelo borrador (assistant): https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant
+- Blog de Meta con las cifras de RTX 5090: https://research.meta.ai/blog/muse-glimmer-1-5
+- Paquete FLARE de JMNI-Labs para los mismos pesos: https://huggingface.co/JMNI-Labs/Muse-Glimmer-1.5-30B-FLARE

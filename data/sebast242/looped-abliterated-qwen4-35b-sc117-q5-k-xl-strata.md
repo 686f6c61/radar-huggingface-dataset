@@ -2,106 +2,104 @@
 
 ## Resumen
 
-Este repositorio no contiene pesos de modelo, sino un kit de instalación y documentación para ejecutar el modelo comunitario SC117 Qwen4-35B-A3B Abliterated en cuantización UD-Q5_K_XL con el adaptador Strata Loop (multiplicador ×2 por defecto) sobre Windows. El autor, sebast242, publica los scripts de instalación, la configuración del runtime Strata 0.2.41 y las instrucciones para conectarlo a su cliente ShaetherLm 1.6.3 a través de una API compatible con OpenAI en `http://127.0.0.1:8195/v1`.
+Este repositorio de Hugging Face, publicado por el usuario sebast242, documenta un kit de despliegue para Windows que permite ejecutar el modelo Qwen4-35B-A3B en su variante abliterated y cuantizada en UD-Q5_K_XL, obtenida del autor SC117, junto con el adaptador Strata Loop del proyecto Strata. No se trata de un fine-tune nuevo ni de un hosting de pesos: el repositorio actúa como guía de instalación y como punto de entrada a un kit descargable desde GitHub que verifica los shards GGUF mediante SHA-256.
 
-El modelo subyacente es una variante "abliterated" (con la capa de rechazo eliminada) del Qwen4-35B-A3B, una arquitectura Mixture-of-Experts de 35.000 millones de parámetros totales con aproximadamente 3.000 millones activos por token, según la nomenclatura A3B. El kit aplica un bucle de dos pasadas (Loop T=2) sobre el modelo mediante el adaptador de Strata, lo que incrementa la profundidad efectiva de cómputo a costa de velocidad: en las pruebas del autor, la generación cae de 86,7 tok/s (×1) a 50,9 tok/s (×2) en una RTX 5070 Ti de 16 GB.
+El modelo base es un Qwen4 35B-A3B, es decir, una arquitectura MoE con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, según indica la nomenclatura A3B. La variante abliterated elimina o atenúa las capas de rechazo del modelo original. El adaptador Strata Loop introduce un bucle de inferencia configurable (T=2 por defecto, con T=1 nativo y T=3 experimental) sobre el runtime Strata 0.2.42, orientado a ejecución local en GPU consumer con CUDA 13.
 
-Su relevancia es acotada pero práctica: demuestra cómo desplegar un modelo MoE de 35B en una GPU de consumo de 16 GB mediante cuantización Q5_K_XL, offloading de capas a RAM (unos 26 GiB de RAM en las pruebas) y un bucle de inferencia adicional, con ventanas de contexto configuradas de hasta 134.144 tokens.
+Su relevancia es de nicho: muestra una cadena completa de despliegue local (GGUF cuantizado, runtime propio, API compatible con OpenAI y cliente ShaetherLm) con cifras medidas en una RTX 5070 Ti de 16 GB de VRAM, algo poco habitual para un modelo de 35B en MoE. La licencia y los idiomas del modelo base no aparecen documentados en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (Qwen4-35B-A3B), con bucle de inferencia ×2 mediante adaptador Strata Loop |
-| Parametros totales | ~35.000 millones (según nomenclatura Qwen4-35B-A3B; no confirmado en la información) |
-| Parametros activos | ~3.000 millones (según nomenclatura A3B; no confirmado en la información) |
-| Longitud de contexto | 134.144 tokens en benchmarks; 90.112 en perfil Performance; 8.192 en perfil Compatible |
-| Tipos de cuantizacion | UD-Q5_K_XL (formato GGUF); el motor Strata se denomina "q4-lite CUDA 13 engine 0.1.93" |
+| Arquitectura | Transformer MoE (según la nomenclatura Qwen4-35B-A3B; no detallada en la model card) |
+| Parametros totales | 35B (por nomenclatura; no confirmado en la fuente) |
+| Parametros activos | ~3B (por nomenclatura A3B; no confirmado en la fuente) |
+| Longitud de contexto | 134.144 tokens en los benchmarks; perfil Performance configurado a 90.112 tokens; perfil Compatible a 8.192 tokens |
+| Tipos de cuantizacion | GGUF UD-Q5_K_XL (unquantized dynamic Q5_K_XL de Unsloth) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (shards UD-Q5_K_XL alojados en el repositorio de SC117) |
+| Formato de pesos | GGUF (shards descargados separadamente desde SC117/Qwen4-35B-A3B-abliterated-UD-GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Mixture-of-Experts de la familia Qwen4 con 35B parámetros totales y activación dispersa (~3B por token). No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO. La variante "abliterated" de SC117 modifica los pesos para anular la dirección de rechazo, un procedimiento habitual en modelos derivados de la comunidad.
+El modelo base sigue la línea Qwen4 en configuración de mezcla de expertos con 35B de parámetros totales y aproximadamente 3B activos por token, según se deduce de la nomenclatura "35B-A3B". La model card no aporta detalles sobre número de capas, dimensión oculta, número de expertos, datos de entrenamiento, uso de RLHF o DPO, ni innovaciones de atención. El repositorio tampoco documenta cómo se realizó la ablituación, más allá de que los pesos provienen del usuario SC117 y están cuantizados en UD-Q5_K_XL.
 
-La capa añadida por este kit es el adaptador Strata Loop, que aplica dos pasadas de cómputo (T=2) sobre el modelo en cada token generado, incrementando la profundidad efectiva sin cambiar los parámetros. El kit incluye salvaguardas para el modo nativo ×1 (`--spec 2` mínimo y `STRATA_PREFILL_LAYER_MAJOR=0`) y un workaround `--prefill auto` para la regresión de velocidad de lectura observada con el motor 0.1.93 en modo T2. El autor indica que T3 se descartó por riesgo de repetición.
+La capa diferencial es el adaptador Strata Loop, que introduce un mecanismo de bucle de inferencia con parámetro T. Con T=2 (valor por defecto) el modelo procesa dos pasadas internas por token generado; con T=1 ejecuta una pasada nativa con salvaguardas específicas (mínimo `--spec 2` y `STRATA_PREFILL_LAYER_MAJOR=0`); con T=3 fue probado pero mostraba tendencia a la repetición. El runtime Strata 0.2.42 incluye un motor cuantizado q4-lite para CUDA 13 y un perfil de decodificación especulativa parcial. La model card menciona que el bucle T2 incorpora un workaround `--prefill auto` para un problema de velocidad de lectura detectado con la versión 0.1.93 del motor.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en el motor Strata con API local compatible con OpenAI.
-- Inferencia con contexto largo (hasta 134.144 tokens en benchmarks; 90.112 configurados en el perfil Performance).
-- Modo de bucle configurable: ×1 nativo o ×2 con el adaptador Loop (×2 por defecto en el kit).
-- Servidor local en `http://127.0.0.1:8195/v1` consumible desde clientes con API compatible (ShaetherLm u otros).
-- Perfiles de despliegue preconfigurados: Performance y Compatible.
-- al either: capacidades de tool calling, agentes, visión, audio, razonamiento explícito o multilingüismo: no disponibles en la información proporcionada.
+- Generación de texto en el runtime Strata, servida mediante API local compatible con OpenAI en `http://127.0.0.1:8195/v1` con model ID `qwen4-35b-a3b-aether-abliterated-ud-q5_k_xl`.
+- Modo bucle configurable (T=1, T=2, T=3) orientado a mejorar coherencia en razonamiento multi-paso a cambio de throughput.
+- Ejecución local en Windows con stack CUDA 13 y motor q4-lite de Strata.
+- Integración con el cliente ShaetherLm 1.7.0 mediante "Compatible API" o "Settings → Connection → Strata".
+- Ventana de contexto configurable entre 8.192 y 134.144 tokens según perfil.
+- Variante abliterated: orientada a reducir rechazos del modelo original; no se documentan evaluaciones de seguridad ni de capacidades diferenciales tras la ablituación.
+- Capacidades de tool calling, agentes, visión, audio, matemáticas o código: no disponibles en la información proporcionada.
+- Idiomas soportados: no disponibles.
 
 ## Casos de uso
 
-- Ejecución local de un MoE de 35B en GPU de consumo: el kit permite correr el modelo en una RTX 5070 Ti de 16 GB con offloading a RAM (unos 26 GiB), útil para desarrollo y pruebas sin acceso a H100 o A100.
-- Integración en clientes locales con API compatible con OpenAI: apuntando cualquier cliente a `http://127.0.0.1:8195/v1` se obtiene un endpoint de chat completions local.
-- Experimentación con bucle iterativo de inferencia: comparar salidas ×1 frente a ×2 para evaluar el efecto del bucle en calidad frente a velocidad (86,7 vs 50,9 tok/s).
-- Procesamiento de documentos largos: el perfil Performance (90.112 tokens) permite pasar contratos, informes o bases de código extensas en una sola solicitud.
-- Evaluación de modelos abliterated: útil para investigadores que analizan el efecto de la ablación de rechazo en modelos MoE de gran tamaño.
-- Reproducibilidad y verificación de integridad: el instalador comprueba los digests SHA-256 de los shards GGUF y del kit, lo que permite montar un entorno reproducible en Windows.
-- Estudio de latencia con contextos variables: los datos del autor (lectura 327 tok/s en ×1, 183 tok/s en ×2) sirven de referencia para dimensionar máquinas.
+- Ejecución local de un modelo MoE de 35B en una workstation con GPU consumer de 16 GB: la combinación de cuantización Q5_K_XL y runtime Strata permite cargarlo con 26 GiB de RAM del sistema y 16 GB de VRAM, algo imposible para un dense de 35B en la misma máquina.
+- Experimentación con bucle de inferencia sobre un LLM: el adaptador Strata Loop permite comparar T=1, T=2 y T=3 sobre el mismo prompt y medir compromiso entre calidad y velocidad (86,7 tok/s con T=1 frente a 50,9 tok/s con T=2 en la RTX 5070 Ti).
+- Desarrollo de agentes locales con contexto largo: el perfil Performance ofrece 90.112 tokens configurados (134.144 en benchmarks), útil para pipelines que procesan documentación extensa o repositorios sin salir del equipo.
+- Evaluación de modelos abliterated: investigadores que necesitan medir el impacto de la ablituación sobre seguridad, utilidad o alucinación pueden reproducir el setup exacto con verificación de hashes.
+- Pruebas de infraestructura LLM local: la API compatible con OpenAI en localhost:8195 permite probar clientes y wrappers existentes frente a un backend no estándar (Strata) sin reescribir el código.
+- Benchmark de rendimiento en hardware consumer: la ficha y los logs publicados sirven como plantilla para comparar throughput y consumo de VRAM/RAM en una RTX 5070 Ti entre modos T1/T2.
+- Documentación reproducible para Windows: el kit fija versiones (Strata 0.2.42, ShaetherLm 1.7.0, CUDA 13) y sumas SHA-256, útil como referencia para equipos que necesitan infraestructuras deterministas.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados son las pruebas locales de velocidad del autor, no benchmarks de calidad:
+Resultados locales publicados en la model card, medidos en una RTX 5070 Ti (16 GB VRAM), 32 GB de RAM y motor Strata 0.1.89 con ventana de 134.144 tokens sobre pesos UD-Q5_K_XL:
 
-| Modo | Lectura (tok/s) | Generación (tok/s) | RAM (GiB) | Contexto |
-|---|---:|---:|---:|---:|
-| Loop ×1 | 327 | 86,7 | 26,4 | 134.144 tokens |
-| Loop ×2 | 183 | 50,9 | 25,8 | 134.144 tokens |
+| Modo | Lectura (tok/s) | Generación (tok/s) | RAM (GiB) |
+|---|---:|---:|---:|
+| ×1 (nativo) | 327 | 86,7 | 26,4 |
+| ×2 (loop, valor por defecto) | 183 | 50,9 | 25,8 |
 
-Hardware de prueba: RTX 5070 Ti (16 GB VRAM), 32 GB RAM, SSD, Windows, motor Strata 0.1.89 (los benchmarks son de la versión 0.1.89; el kit v1.3 usa Strata 0.2.41). El autor advierte de que son medias de solicitudes completadas, no velocidades garantizadas.
-
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K ni similares) en la información disponible.
+No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: 16 GB en la GPU de pruebas (RTX 5070 Ti); el perfil Compatible (8.192 tokens) reduce el uso de VRAM; el perfil Performance (90.112 tokens) tiene menos margen.
-- RAM: unos 26 GiB en las pruebas con contexto de 134.144 tokens; el autor recomienda 32 GB de RAM.
-- Almacenamiento: al menos 75 GB libres en un SSD para el kit, los shards GGUF y el runtime.
-- GPU: RTX 5070 Ti probada; no se indican otras GPU recomendadas ni soporte en A100/H100.
-- Caben en GPU de consumo: sí, según la configuración probada (16 GB VRAM con offloading a RAM).
-- Controlador: CUDA 13 compatible con NVIDIA.
-- Despliegue: solo Strata 0.2.41 (Control 0.1.93 y motor CUDA 13 0.1.93) mediante `INSTALL.cmd` y `START.cmd` en Windows; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ver tabla de benchmarks (lectura 327/183 tok/s; generación 86,7/50,9 tok/s en ×1/×2).
+- VRAM: el setup se probó en una GPU de 16 GB (RTX 5070 Ti) y el perfil Compatible existe precisamente para dar más margen de VRAM, por lo que se infiere que en el perfil Performance de 90.112 tokens el modelo satura parcialmente los 16 GB con offload a RAM del sistema. No se proporcionan cifras exactas de VRAM ocupada.
+- RAM del sistema: 26,4 GiB con T=1 y 25,8 GiB con T=2; se recomienda al menos 32 GB.
+- Disco: al menos 75 GB libres en SSD para el kit completo y los shards GGUF.
+- GPU recomendadas: RTX 5070 Ti (16 GB) es el único hardware con resultados publicados. No hay datos para A100, H100, RTX 4090 ni otras GPU consumer.
+- Despliegue: runtime Strata 0.2.42 (motor CUDA 13 q4-lite), con API compatible OpenAI en 127.0.0.1:8195; cliente ShaetherLm 1.7.0. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Driver: se requiere un driver de NVIDIA compatible con CUDA 13.
+- Throughput: 327 tok/s de lectura y 86,7 tok/s de generación en modo T1; 183 y 50,9 en T2. Son medias de peticiones completadas, no garantizadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B Abliterated UD-Q5_K_XL (este kit) | 35B totales / ~3B activos | 134.144 tokens (benchmarks) | 86,7 tok/s gen ×1; 50,9 tok/s ×2 en RTX 5070 Ti | no disponible | GGUF en SC117, kit Windows en GitHub |
-| Qwen4-35B-A3B original | 35B / ~3B activos | no disponible | no disponible | no disponible | Hugging Face (repositorio de referencia) |
-| Adaptador Strata Loop (strata-engine/Qwen4-35B-A3B-Strata) | N/A (adaptador) | no disponible | no disponible | no disponible | Hugging Face |
+| Modelo | Parámetros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Qwen4-35B-A3B abliterated UD-Q5_K_XL Loop (este repo) | 35B totales / ~3B activos | Hasta 134.144 tokens en benchmarks | No disponible | Setup Windows validado con Strata |
+| SC117/Qwen4-35B-A3B-abliterated-UD-GGUF | 35B totales / ~3B activos | No disponible | No disponible | Pesos GGUF originales sin adaptador Loop |
+| strata-engine/Qwen4-35B-A3B-Strata | 35B totales / ~3B activos | No disponible | No disponible | Adaptador Strata Loop sin cuantización específica |
+| Qwen4 35B-A3B original (no listado en la fuente) | 35B totales / ~3B activos | No disponible | No disponible | Modelo base sin ablituación; referencia habitual pero no documentada aquí |
 
-No se dispone de datos de rendimiento ni de licencia de los modelos comparables en la información proporcionada.
+No se aportan modelos comparables de otras familias en la información disponible; la comparativa se limita a los derivados directos del mismo modelo base.
 
 ## Limitaciones y advertencias
 
-- Este repositorio no aloja pesos; depende de que los shards GGUF de SC117 sigan disponibles y sin cambios de revisión.
-- El procedimiento "abliterated" elimina la capa de rechazo del modelo, lo que implica que puede producir contenido tóxico, sesgado o inapropiado sin filtrado; no apto para productos de cara al público sin moderación adicional.
-- El autor documenta que el modo ×3 provocó repeticiones; el bucle introduce un riesgo de degradación de calidad no cuantificado.
-- Los benchmarks son locales, con una sola GPU y promedios de solicitudes completadas; no hay benchmarks estandarizados de calidad.
-- Riesgo de alucinación no evaluado en la información disponible.
-- Licencia del modelo y del kit: no disponible; verificar antes de uso comercial.
-- Idiomas soportados: no disponibles.
-- Solo Windows y CUDA 13; no se documenta soporte para Linux ni macOS.
-- El instalador requiere 75 GB libres y descarga componentes de terceros (Strata de Niko1221); su seguridad y licencia conviene revisarla.
-- El número de descargas del repositorio es 0 y los likes son 1: proyecto muy reciente y con poca validación de la comunidad.
+- No se publica la licencia del modelo base ni del adaptador; antes de uso comercial debe verificarse la licencia de Qwen4-35B-A3B y del runtime Strata.
+- La variante es abliterated: se ha eliminado o reducido el comportamiento de rechazo del modelo original, lo que puede incrementar respuestas inapropiadas o inseguras en producción. No hay evaluaciones de seguridad publicadas.
+- Riesgo de alucinación: no se han publicado mediciones; el modo bucle T=2 puede amplificar errores si el modelo es inconsistente entre pasadas, y T=3 mostraba tendencia a la repetición.
+- El kit está limitado a Windows y CUDA 13; no hay rutas para Linux ni para GPUs AMD o Apple.
+- El repositorio no aloja pesos (0 GB): depende de descargar shards GGUF externos desde el repo de SC117 y de que estos sigan disponibles; cualquier cambio o retirada rompe la reproducibilidad.
+- Las cifras de rendimiento son promediadas sobre peticiones completadas en una única configuración de hardware; el autor advierte explícitamente de que no son velocidades garantizadas.
+- El perfil Performance (90.112 tokens) puede no cargar en GPUs de 16 GB si el sistema no tiene RAM libre suficiente; el autor recomienda entonces el perfil Compatible (8.192 tokens).
+- La versión del motor Strata usada en los benchmarks (0.1.89) no coincide con la del kit (0.2.42), por lo que las cifras pueden no reflejar exactamente el comportamiento del paquete actual.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta: no hay validación comunitaria ni informes de terceros.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/sebast242/LOOPED-ABLITERATED-QWEN4-35B-SC117-Q5-K-XL-STRATA
-- Kit Windows v1.3 y ShaetherLm 1.6.3: https://github.com/sebast242-creator/ShaetherLm/releases/tag/1.6.3
-- Checksum SHA-256 del kit: https://github.com/sebast242-creator/ShaetherLm/releases/download/1.6.3/ShaetherLm_Strata_Qwen4-35B-A3B-abliterated-UD-Q5_K_XL_LOOPED_Windows_Kit_v1.3.zip.sha
+- Kit Windows v1.3 y ShaetherLm 1.7.0 (release GitHub): https://github.com/sebast242-creator/ShaetherLm/releases/tag/1.7.0
+- SHA-256 del kit: https://github.com/sebast242-creator/ShaetherLm/releases/download/1.7.0/ShaetherLm_Strata_Qwen4-35B-A3B-abliterated-UD-Q5_K_XL_LOOPED_Windows_Kit_v1.3.zip.sha
 - Guía de instalación Q5: https://github.com/sebast242-creator/Qwen4-35B-Abliterated-Q5-Loop-Strata-for-Windows
-- Shards GGUF Q5 de SC117: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF/tree/f0341d188c5a9b7b1189705216afc071a94646c7/UD-Q5_K_XL
-- Strata 0.2.41: https://github.com/Niko1221/Strata/releases/tag/v0.2.41
-- Motor q4-lite CUDA 13 0.1.89 (benchmarks históricos, Strata 0.2.37): https://github.com/Niko1221/Strata/releases/tag/v0.2.37
+- Pesos GGUF de SC117: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF/tree/f0341d188c5a9b7b1189705216afc071a94646c7/UD-Q5_K_XL
+- Release Strata 0.2.42: https://github.com/Niko1221/Strata/releases/tag/v0.2.42
+- Release histórica Strata 0.2.37 (benchmarks con motor 0.1.89): https://github.com/Niko1221/Strata/releases/tag/v0.2.37
 - Adaptador Strata Loop: https://huggingface.co/strata-engine/Qwen4-35B-A3B-Strata
-- Captura consola ×1: https://huggingface.co/sebast242/LOOPED-ABLITERATED-QWEN4-35B-SC117-Q5-K-XL-STRATA/blob/main/q5%20x1.png
-- Captura consola ×2: https://huggingface.co/sebast242/LOOPED-ABLITERATED-QWEN4-35B-SC117-Q5-K-XL-STRATA/blob/main/q5%20x2.png
+- Capturas de consola T1 y T2: visibles en la propia model card del repositorio (archivos `q5 x1.png` y `q5 x2.png`).

@@ -2,99 +2,102 @@
 
 ## Resumen
 
-`open-koma` es un proyecto de generacion de video texto-a-video orientado a anime, publicado por el usuario JiajunRong en Hugging Face bajo el pipeline `text-to-video`. Se presenta como una alternativa local y sin coste por generacion ("Wish-to-Video") a las APIs cerradas de video, con el objetivo declarado de ejecutar la generacion en GPUs de 8 GB de VRAM. El repositorio de Hugging Face no contiene pesos: solo incluye codigo fuente, esquemas, imagenes CC0 de ejemplo y pruebas offline.
+open-koma es un harness de código abierto para generación de vídeo local orientado a anime, publicado por JiajunRong en Hugging Face y desarrollado en el repositorio GitHub `jjjjjjjjnnjnn/open-koma`. No se distribuye como un modelo de pesos tradicional: el repositorio de Hugging Face contiene 0 bytes de pesos y únicamente incluye código fuente, esquemas, plantillas originales CC0 y pruebas offline. Su propuesta es un flujo "wish-to-video" y "video design" que orquesta modelos externos de generación de vídeo en GPUs de 8 GB de VRAM.
 
-El proyecto se estructura como un arnes de direccion ("director harness") de cinco etapas que cubre la planificacion narrativa, el diseno de planos, la gestion de audio, la generacion de prefijos de video con `Real-CUGAN 4K` y una fase final de criticos y reparaciones deterministas. Las etiquetas del repositorio lo describen como `8gb-vram`, `zero-gacha` y `open-weight`, y la licencia declarada es Apache-2.0, pero la propia model card indica que no se distribuyen pesos en este repositorio.
+El proyecto se organiza alrededor de un grafo de planos en Python puro (stdlib), contratos de Video Design en 6 etapas, un servidor MCP con 8 herramientas y críticos "fail-closed" que validan la salida antes de aceptarla. La versión documentada es la v0.6.0-alpha (etiqueta v0.6.0a0), con 711 pruebas de CPU en verde y una puntuación de critico AWE de 0.0 según la model card.
 
-Es relevante ahora por su propuesta de flujo local reproducible y por la combinacion de planificacion de planos, control de audio y reparacion de defectos sin volver a generar clips completos, frente a los flujos de pago por reintento de las APIs cerradas.
+Es relevante porque aborda un hueco concreto: la generación de vídeo estilizado (anime) en hardware de consumo, con control de calidad automatizado y sin coste de API. La licencia Apache-2.0 y la ausencia de pesos empaquetados facilitan la auditoría y la integración en pipelines propios, aunque el usuario debe aportar los modelos de difusión subyacentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (red neuronal del generador no especificada; el repositorio contiene un arnes de planificacion y postprocesado) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, zh, de, ja |
+| Arquitectura | No es un modelo neuronal único: harness de orquestación (grafo de planos en Python puro, contratos de Video Design en 6 etapas, servidor MCP de 8 herramientas) sobre modelos externos de text-to-video |
+| Parametros totales | No disponible (0 bytes de pesos en el repositorio) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (depende de los modelos externos que se conecten) |
+| Idiomas soportados | English, Chinese, German, Japanese (en, zh, de, ja) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | no disponible (el repositorio no incluye pesos, 0 bytes) |
+| Formato de pesos | No aplica: el repositorio contiene código, esquemas, plantillas CC0 y pruebas; no incluye safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura de la red generadora ni sobre el entrenamiento del modelo en la documentacion disponible. La model card describe un pipeline de generacion en cinco etapas: `StoryRoom` con comprobacion `G6` para la planificacion narrativa, `ShotDirector` con `DirectorIR` en cuatro dialectos de prompt, `audio_acting` con mezcla en cuatro bandas (`DX/MX/FX/AMX`), `PrefixStream` de 39 fotogramas con `Real-CUGAN 4K` a 2x y control de cadencia `on-2s`, y una fase de criticos `G1-G6` con 19 rutas de reparacion determinista y salida en `VIDEO.md`.
+open-koma no es un transformer entrenado, sino un harness de ingeniería. Su núcleo es un grafo de planos ("shot graph") implementado solo con la biblioteca estándar de Python, sobre el que se aplican contratos declarativos de Video Design divididos en 6 etapas. Los módulos de la versión v3 (`koma_h3/v3/`) mantienen cero importaciones pesadas a nivel superior (numpy, torch, cv2, PIL, scipy, onnxruntime, insightface), de modo que las validaciones y el preflight pueden ejecutarse en entornos sin GPU ni dependencias de visión.
 
-Los datos tecnicos concretos mencionados en la model card incluyen: generacion con longitud de 39 fotogramas de prefijo, remuestreo `2xHFA2kReal-CUGAN` bajo licencia MIT, control de cadencia de 10,9 a 13,4 `eff_dps`, `temp=0.90` y `top_p=0.92` en la planificacion narrativa, hasta 3 reintentos de guion, cabeza de audio de -2.5 dBFS previa a AAC y un esquema de puntuacion de criticos con `AWE = 0.0`. Se indica ademas 365/365 pruebas de CPU aprobadas (la insignia menciona 345/345; la cifra no es consistente entre elementos de la model card). No se detallan datos de entrenamiento, numero de tokens, composicion del dataset ni uso de RLHF o DPO.
+La v0.6.0a0 retira las 30 fachadas de compatibilidad heredadas y reconecta `koma_h3/`, `scripts/` y `tests/` a módulos canónicos, reduciendo el código heredado de 51.180 a 49.645 líneas. El script `scripts/wish.py` se unifica por defecto en la ruta v3 (`ModeAFunnelRunner` y `rehearse_shot_graph_pacing`), con la opción `--legacy` para el comportamiento anterior y un modo `--apache-only` que restringe la ejecución a modelos compatibles con Apache-2.0. No se documenta entrenamiento propio, número de tokens, ni etapas de RLHF o DPO.
+
+Las innovaciones técnicas destacadas son los críticos anti-slop y de consistencia (`anti_slop_gates.py`, `consistency_gates.py`, `cadence_and_seam.py`), que detectan defectos como el frenado de cola (`last_1s / peak_1s < 0.55`), el desbordamiento de rejilla `17k+5`, la ratio de contorno negro puro (`<= 0.035`), la cadencia "on twos" y el salto de nitidez en las uniones entre planos. El pack de regresión `koma-bench` valida 6 clases de defecto con 6 controles limpios, con resultado `caught=6/6`, `false_rejects=0` y `AWE=0.0`.
 
 ## Capacidades
 
-- Generacion de video texto-a-video con estilizacion anime, a partir de una descripcion textual ("wish").
-- Planificacion narrativa y de planos: seleccion de arquetipo, extraccion de anclas del prompt, borradores en prosa libre y control de climax y setup-payoff.
-- Diseno de planos con `ShotDirector`: staging en tres planos, `ColorScript`, reglas de eje 180, remapeo de movimientos no seguros en 2D plano y alineacion a bloques `17k+5` y `4n+1`.
-- Soporte de cuatro dialectos de prompt para direccion: `minimax_h3`, `wan22_apache` (en silencio, hasta 100 palabras), `seedance_style` y `kling_style`.
-- Gestion de audio: actuacion de voz sintetica o CC0, mezcla en cuatro bandas `DX/MX/FX/AMX`, foley basado en contacto y silencios "Ma" con atenuacion coseno.
-- Generacion de prefijos de 39 fotogramas con continuidad de costura por fundido coseno.
-- Reescalado a 4K con `Real-CUGAN` bajo licencia MIT.
-- Criticos automaticos y reparacion: deteccion de sobreexposicion, congelacion de movimiento, saturacion de texto, fallos intrinsecos y saltos de eje 180, con 19 rutas de correccion determinista.
-- Salida documental: generacion de `VIDEO.md` y de archivos `video/*.md` con el registro del proceso.
-- Multilingue en la documentacion y prompts: ingles, chino, aleman y japones.
-- Ejecucion local sin dependencia de APIs de pago, con guarda de backend `--apache-only`.
+- Generación de vídeo a partir de texto en estilo anime mediante orquestación de modelos externos ("wish-to-video") y diseño de vídeo por planos.
+- Grafo de planos declarativo en Python puro, ejecutable sin dependencias pesadas para el preflight y la validación.
+- Contratos de Video Design en 6 etapas con presets declarativos (`yofukashi_night_v1` y `daily_comedy_cel_v1`), cargables mediante `VideoDesignCapsule.from_dict()` sin pesos, fotogramas ni fuentes.
+- Servidor MCP con 8 herramientas, lo que permite conectar el harness a agentes y clientes compatibles con Model Context Protocol.
+- Críticos fail-closed que rechazan resultados defectuosos en lugar de devolverlos con aviso.
+- Validación de cadencia "on twos", coherencia de eje (regla de los 180 grados), segmentación de morphs compuestos y auditoría de anclaje de keyframes.
+- Utilidades de ensamblaje y acabado: recorte de clips con `trim_frames_numpy()`, escalas de tiempo `lcm(48000, fps)`, constructores FFmpeg en modo dry-run por defecto (`-protocol_whitelist file,pipe`, `-bf 0`, concatenación numérica con `-c copy`) y filtros de nitidez sin halo.
+- Compilación a ComfyUI como opción de despliegue documentada.
+- Soporte multilingüe declarado: inglés, chino, alemán y japonés.
 
 ## Casos de uso
 
-- Prototipado de cortos anime en local: un usuario con una GPU de 8 GB puede introducir una descripcion textual y obtener un plano secuenciado con planificacion de varias tomas, sin coste por reintento, gracias a la ventana de contexto narrativo del pipeline y a la fase de criticos.
-- Previsualizacion de storyboards: el `ShotDirector` genera un desglose de planos con duraciones del orden de 1,25 a 3,08 segundos por corte, util para validar el ritmo de una escena antes de una produccion mayor.
-- Generacion de clips de redes sociales: el control de cadencia `on-2s` y la salida a traves de `PrefixStream` de 39 fotogramas permiten producir clips cortos en bucles de iteracion rapidos.
-- Edicion y reparacion selectiva de planos: las 19 rutas de reparacion de `surgical_repair.py` permiten corregir defectos como sobreexposicion o saltos de eje sin regenerar todo el clip, lo que reduce el consumo de VRAM y de tiempo.
-- Investigacion sobre arneses de direccion: el codigo de `StoryRoom`, `DirectorIR` y la gestion de audio de cuatro bandas sirve como base reproducible para experimentos sobre control estructural en generacion de video.
-- Produccion de doblaje y audio integrado: el modulo `audio_acting` con lineas persistentes y control de niveles previo a AAC permite montar pistas de voz sintetica o CC0 junto con el video generado.
-- Integracion en pipelines de CI para pruebas de regresion visual: las 365 pruebas offline de CPU y los criticos con puntuacion `AWE` permiten validar cambios en el arnes antes de desplegar en GPU.
+- Generación de cortos anime en hardware de consumo: el preset `yofukashi_night_v1` y las tablas de VRAM verificadas para una RTX 5060 (sm_120, 8 GB) permiten producir clips de 1280x720 a 12 fps con cadencia "on twos" partiendo de menos de 8 GB de VRAM.
+- Control de calidad automatizado en pipelines de vídeo: los críticos fail-closed detectan frenado de cola, halos de contorno o saltos de nitidez en las uniones, y pueden bloquear la publicación de un plano defectuoso antes de llegar al render final.
+- Integración en CI/CD: `scripts/open_koma_qa.py` con las opciones `--graph`, `--capsule`, `--preset`, `--apache-only` y `--json` devuelve código 0 o 1, lo que permite usarlo como puerta de calidad en repositorios que versionen guiones gráficos o presets.
+- Dirección de arte asistida por agentes: el servidor MCP de 8 herramientas expone el grafo de planos y los contratos de diseño a un agente que planifica secuencias por etapas, reutilizando los presets de comedia cel y escena nocturna.
+- Auditoría de licencias en producción: el modo `--apache-only` restringe el pipeline a modelos con licencia Apache-2.0, útil para equipos que necesitan trazabilidad legal del stack de generación.
+- Ensamblaje con NLE: el módulo `nle_jianying.py` respeta `trim_in_frames` y `trim_out_frames` con fallbacks de recorte de cabeza y cola, lo que facilita preparar clips listos para edición en Jianying/CapCut.
+- Validación sin GPU: con 711 pruebas de CPU y cero importaciones pesadas en los módulos v3, el equipo puede ejecutar validaciones de contrato y preflight en máquinas sin aceleradora antes de consumir tiempo de GPU.
+- Reproducción de estilos concretos: los dos presets declarativos incluyen metadatos de ensayo de ritmo a coste cero y opciones del compilador de ComfyUI, lo que permite comparar configuraciones sin renderizar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card cita cifras internas de pruebas y de continuidad (`AWE = 0.0`, reduccion del error de costura de 5,454 a 0,810 en `R12-001`, atenuacion de -72,0 dB en `R16-001` y 365/365 pruebas de CPU), pero no incluye comparativas contra modelos de referencia ni metricas estandar como FVD, CLIP score o MMLU.
+| Prueba | Resultado | Notas |
+|---|---|---|
+| Pruebas de CPU (`CPU tests`) | 711/711 PASS | Indicado en la model card |
+| Critico AWE | 0.0 | Valor declarado en la model card |
+| Pack de regresión `koma-bench` (defectos) | caught=6/6 | 6 clases: `360_rim_halo`, `sleeve_bleed`, `on_2s_vs_stutter`, `axis_180_flip`, `tail_braking_freeze`, `critic_s07_hallucination` |
+| `koma-bench` falsos rechazos | false_rejects=0 | Sobre 6 controles limpios |
+| Dependencia de InsightFace | Cero | Indicado como "Zero InsightFace" |
+
+No se han publicado resultados de benchmarks cuantitativos de generación de vídeo (FVD, CLIP score u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: el proyecto declara ejecucion en 8 GB de VRAM; la model card cita explicitamente una RTX 5060 para portatil con 8 GB.
-- GPU recomendadas: RTX 5060 (caso de referencia); no se publican requisitos para A100, H100 u otras GPU profesionales.
-- Compatibilidad con GPU de consumo: si, segun la model card cabe en GPUs de 8 GB, aunque el generador concreto no se distribuye en este repositorio.
-- Opciones de despliegue: no se documentan servidores de inferencia como vLLM, TGI u Ollama; el proyecto se describe como un arnes de scripts en Python con reescalado mediante `spandrel` y `Real-CUGAN`.
-- Rendimiento y latencia: no disponible. Solo se indica la cadencia de 10,9 a 13,4 `eff_dps` y la generacion de prefijos de 39 fotogramas.
-- Tamaño del repositorio: 0,0 GB; no se incluyen pesos.
+- VRAM objetivo declarada por el proyecto: 8 GB, con tablas verificadas para una RTX 5060 (arquitectura `sm_120`, 8 GB) y para una L4 de Google Colab (22 GB).
+- Ejemplo de salida documentado: 4 planos a 1280x720 y 12 fps en cadencia "on twos", sobremuestreados desde Real-CUGAN 4K.
+- El harness en sí (grafo de planos, críticos, preflight) requiere únicamente Python y la biblioteca estándar; numpy, torch, cv2, PIL, scipy, onnxruntime e insightface no se importan a nivel superior en los módulos v3.
+- El consumo real de VRAM depende de los modelos de text-to-video y de superresolución que se conecten, no del repositorio de open-koma.
+- Opciones de despliegue: scripts de línea de comandos (`scripts/wish.py`), compilador de opciones para ComfyUI, servidor MCP de 8 herramientas y validadores JSON para CI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Aspecto | `open-koma` | APIs cerradas de video (generico) | Flujos locales tipo nodos (generico) |
-|---|---|---|---|
-| Pesos | No incluidos en el repositorio | No publicados | Depende del modelo subyacente |
-| Licencia del arnes | Apache-2.0 | Cerrada | Variable |
-| Coste por generacion | Electricidad (segun autor) | Pago por clip y reintento | Electricidad |
-| VPU/VRAM objetivo | 8 GB declarados | No aplica | Depende del modelo |
-| Control de planos | `ShotDirector` y `DirectorIR` | Prompt unico | Grafos manuales |
-| Reparacion | 19 rutas deterministas | Repeticion completa | Retrabajo manual |
+| Proyecto | Tipo | Pesos incluidos | Contexto | Licencia | Despliegue en 8 GB |
+|---|---|---|---|---|---|
+| open-koma | Harness de orquestación text-to-video | No (0 bytes) | No aplica | Apache-2.0 | Sí, objetivo declarado |
+| Modelos text-to-video open weight de alta capacidad | Modelo de difusión | Sí | No aplica | Variable | Requiere cuantización o GPU de mayor VRAM |
+| Otros harnesses de generación de vídeo | Orquestación | Habitualmente no | No aplica | Variable | Depende del backend |
 
-No se dispone de datos de rendimiento cuantitativos que permitan comparar la calidad de generacion con modelos similares; la comparativa anterior refleja unicamente lo declarado en la model card.
+No se dispone de datos suficientes en la información proporcionada para establecer una comparativa cuantitativa frente a alternativas concretas; los modelos comparables no están identificados en la model card.
 
 ## Limitaciones y advertencias
 
-- El repositorio de Hugging Face no contiene pesos: sin un modelo generador subyacente no es posible ejecutar la generacion solo con este repositorio.
-- No se ha publicado informacion sobre la arquitectura, el numero de parametros ni los datos de entrenamiento del generador, lo que impide evaluar su calidad de forma independiente.
-- Los idiomas de la documentacion y prompts son ingles, chino, aleman y japones; no se garantiza el castellano.
-- Las cifras de pruebas citadas son contradictorias en la model card (365/365 en texto y 345/345 en la insignia), por lo que deben tomarse con cautela.
-- La licencia Apache-2.0 cubre el codigo y los esquemas del arnes, pero los pesos de los modelos de terceros utilizados (por ejemplo, `Real-CUGAN` bajo MIT) pueden tener condiciones propias que hay que verificar antes de produccion.
-- El uso de voz sintetica se documenta como basado en anclas CC0 sin clones biometricos; cualquier flujo personalizado con voces reales queda fuera de lo descrito.
-- Al ser un proyecto con 0 descargas y 2 me gusta, no existe evidencia publica de uso en produccion ni de soporte de la comunidad.
-- El aviso legal y la responsabilidad sobre contenido generado con estilos anime recaen en el usuario; no se documentan politicas de moderacion del contenido.
+- El repositorio no incluye pesos: no es un modelo autónomo y no produce vídeo por sí mismo sin modelos de generación externos.
+- Las etiquetas de la model card incluyen una referencia a `wan22*` bajo el control `--apache-only`; conviene verificar la licencia exacta de cualquier modelo de vídeo acoplado antes de usarlo en producción.
+- La versión publicada es v0.6.0-alpha (etiqueta v0.6.0a0): es software en fase temprana, con cambios de API y retirada reciente de 30 fachadas de compatibilidad.
+- El proyecto tiene 0 descargas y 2 likes en Hugging Face en el momento de la consulta, lo que indica una validación comunitaria muy escasa.
+- Los críticos son heurísticos (umbrales como `last_1s / peak_1s < 0.55`, ratio de contorno negro `<= 0.035`, desviación de escala `|fg-bg| >= 0.045`) y pueden no cubrir defectos fuera de las 6 clases probadas.
+- El límite de 8 GB de VRAM aplica al flujo documentado con presets concretos; otros estilos, resoluciones o modelos base pueden excederlo.
+- No hay benchmark objetivo de calidad visual publicado, por lo que las afirmaciones de calidad se basan en pruebas de regresión y críticos propios del autor.
+- La model card cita expresamente la ausencia de InsightFace; cualquier flujo que dependa de ese paquete queda fuera del alcance documentado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/JiajunRong/open-koma
-- Repositorio de codigo: https://github.com/jjjjjjjjnnjnn/open-koma
+- Repositorio de código: https://github.com/jjjjjjjjnnjnn/open-koma
+- Release v0.6.0-alpha: https://github.com/jjjjjjjjnnjnn/open-koma/releases/tag/v0.6.0-alpha
 - Licencia: https://github.com/jjjjjjjjnnjnn/open-koma/blob/main/LICENSE
-- Release v1.0.0-rc2: https://github.com/jjjjjjjjnnjnn/open-koma/releases/tag/v1.0.0-rc2
-- Demo visual (hero): https://huggingface.co/JiajunRong/open-koma/resolve/main/docs/images/hero-live-demo.webp
-- Diagrama del pipeline: https://huggingface.co/JiajunRong/open-koma/resolve/main/docs/images/method.webp
-- Galerias de ejemplo: https://huggingface.co/JiajunRong/open-koma/resolve/main/docs/images/gallery-01-rooftop-train.webp ; https://huggingface.co/JiajunRong/open-koma/resolve/main/docs/images/gallery-02-shoulder-turn.webp ; https://huggingface.co/JiajunRong/open-koma/resolve/main/docs/images/gallery-03-ribbon-wind.webp ; https://huggingface.co/JiajunRong/open-koma/resolve/main/docs/images/gallery-04-smile-4k.webp
-- Storyboard de ejemplo: https://huggingface.co/JiajunRong/open-koma/resolve/main/docs/images/step01-storyboard.webp
+- Licencias de terceros: https://github.com/jjjjjjjjnnjnn/open-koma/blob/main/THIRD_PARTY_LICENSES.md

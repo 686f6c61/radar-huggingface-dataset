@@ -1,0 +1,70 @@
+{
+  "schema": 2,
+  "id": "TilLabs/pocket-tts-kz",
+  "slug": "tillabs-pocket-tts-kz",
+  "author": "TilLabs",
+  "url": "https://huggingface.co/TilLabs/pocket-tts-kz",
+  "created_at": "2026-12-25T17:49:31.000Z",
+  "updated_at": "2026-12-27T05:38:58.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "pocket-tts",
+  "languages": [
+    "kk"
+  ],
+  "tags": [
+    "pocket-tts",
+    "safetensors",
+    "text-to-speech",
+    "tts",
+    "kazakh",
+    "emotional-tts",
+    "multi-speaker",
+    "cpu",
+    "int8",
+    "distillation",
+    "kk",
+    "arxiv:2404.01033",
+    "base_model:kyutai/pocket-tts",
+    "base_model:finetune:kyutai/pocket-tts",
+    "license:cc-by-4.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 2,
+  "trending_score": 0,
+  "parameters": 109502146,
+  "parameters_human": "109.5M",
+  "storage_bytes": 3751491523,
+  "storage_human": "3.8 GB",
+  "context_length": null,
+  "base_model": "kyutai/pocket-tts",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Text-to-Speech",
+      "dataset": "700 held-out Kazakh sentences x 2 voices",
+      "metric": "WER, int8 on CPU (GigaAM ASR), %",
+      "value": 2.57
+    },
+    {
+      "task": "Text-to-Speech",
+      "dataset": "700 held-out Kazakh sentences x 2 voices",
+      "metric": "CER, int8 on CPU (GigaAM ASR), %",
+      "value": 0.41
+    }
+  ],
+  "sources": []
+}

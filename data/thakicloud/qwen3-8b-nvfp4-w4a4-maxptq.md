@@ -2,116 +2,102 @@
 
 ## Resumen
 
-Qwen3-8B-NVFP4-W4A4-MaxPTQ es un checkpoint de Qwen3-8B cuantizado a NVFP4 (4 bits en pesos y activaciones) mediante NVIDIA ModelOpt 0.48.0 con la receta oficial de post-training quantization `NVFP4_DEFAULT_CFG`. Lo publica ThakiCloud como release de investigacion, orientado a validar el rendimiento de la cuantizacion FP4 nativa en hardware Blackwell (probado en una B200) con vLLM 0.32.0 sin plugins adicionales. El modelo base es Qwen/Qwen3-8B, un transformer denso de 8.190.735.360 parametros.
+Qwen3-8B-NVFP4-W4A4-MaxPTQ es una versión cuantizada del modelo Qwen/Qwen3-8B, publicada por ThakiCloud el 27 de noviembre de 2026. Utiliza la receta oficial de cuantización de máxima calibración NVFP4_DEFAULT_CFG de NVIDIA ModelOpt 0.48.0, que mantiene tanto los pesos como las activaciones en NVFP4 (W4A4, grupo de 16) con escalas de bloque FP8 E4M3. El resultado ocupa 6,40 GB (6.397.059.176 bytes), aproximadamente 6,25 bits por parámetro sobre los 8,19 mil millones de parámetros del modelo base, lo que equivale a 0,39× del checkpoint BF16 original.
 
-El interes practico es doble: reduce el checkpoint a 6,42 GB (0,39x el BF16) y, segun la model card, acelera la decodificacion en B200 (TPOT 2,50 ms frente a 3,71 ms del BF16) con un throughput a 32 de concurrencia 1,33x superior. A cambio, el autor documenta degradaciones medibles en conocimiento multilingue (especialmente chino, -4,5 pp en MMLU) y advierte de que no se han evaluado instrucciones, contexto largo, tool calling ni seguridad.
-
-La relevancia ahora es que demuestra que el camino W4A4 (pesos y activaciones en 4 bits) funciona de extremo a extremo en vLLM sobre Blackwell: 144 de 144 unidades lineales ejecutan W4A4 sin fallbacks. No obstante, es un artefacto de investigacion con validacion acotada (un solo B200, modo thinking desactivado, decodificacion greedy) y no un modelo listo para produccion general.
+Su relevancia radica en que permite ejecutar inferencia en formato FP4 nativo sobre las tensor cores Blackwell (validado en una NVIDIA B200 con vLLM 0.32.0 estándar, sin plugins), reduciendo el tamaño del modelo y mejorando el throughput sin degradar significativamente la precisión en las métricas evaluadas. Es una publicación orientada a investigación, con validación limitada a un entorno concreto (B200, vLLM 0.32.0, decodificación greedy, modo thinking desactivado) y sin evaluaciones de seguridad, seguimiento de instrucciones, contexto largo ni uso de herramientas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3), cuantizado NVFP4 W4A4 con ModelOpt |
-| Parametros totales | 8.190.735.360 |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de la model card usa `max_model_len=8192`) |
-| Tipos de cuantizacion | NVFP4 W4A4 (group size 16, escalas de bloque FP8 E4M3); `lm_head` y KV cache en BF16 |
+| Arquitectura | Transformer denso (base Qwen3-8B) |
+| Parametros totales | 8,19 B |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible (la configuración de ejemplo usa `max_model_len=8192`) |
+| Tipos de cuantizacion | NVFP4 W4A4 (pesos y activaciones 4 bits, grupo 16, escalas de bloque FP8 E4M3); token embeddings y `lm_head` en BF16; KV cache en BF16 |
 | Idiomas soportados | en, zh, ja, ko |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (incluye `hf_quant_config.json` para ModelOpt NVFP4) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (incluye `hf_quant_config.json` de ModelOpt NVFP4) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint parte del transformer denso Qwen3-8B (8.190 millones de parametros) y aplica cuantizacion post-training NVFP4 sobre pesos y activaciones: W4A4 con group size 16 y escalas de bloque FP8 E4M3. La cabeza de salida (`lm_head`) y la cache KV se mantienen en BF16. El autor indica que las 144 unidades lineales del modelo ejecutan la ruta W4A4 en vLLM 0.32.0 sobre Blackwell sin fallbacks ni plugins.
+El modelo hereda la arquitectura de Qwen/Qwen3-8B, un transformer denso de 8,19 mil millones de parámetros. ThakiCloud aplicó cuantización post-entrenamiento (PTQ) con ModelOpt 0.48.0 y la configuración NVFP4_DEFAULT_CFG sobre el checkpoint BF16 de Qwen3-8B. En las capas lineales del decodificador, tanto los pesos como las activaciones se almacenan en NVFP4 con tamaño de grupo 16 y escalas de bloque FP8 E4M3; los token embeddings y la `lm_head` permanecen en BF16, al igual que la memoria KV.
 
-La calibracion se realizo con 192 secuencias de 512 tokens (64 por idioma) extraidas de Wikipedia 20231101 en/zh/ja, una eleccion distinta de la receta por defecto de NVIDIA (cnn_dailymail, 512 muestras). La cuantizacion se ejecuto con ModelOpt 0.48.0 y la configuracion `NVFP4_DEFAULT_CFG`. No se detalla en la informacion disponible ningun proceso de RLHF, DPO ni fine-tuning adicional sobre el modelo base; el artefacto es exclusivamente un checkpoint cuantizado.
+La calibración se realizó con 192 secuencias de 512 tokens (64 por idioma) extraídas de Wikipedia 20231101 en en, zh y ja, lo que difiere de la configuración predeterminada de NVIDIA (cnn_dailymail, 512 muestras). Con vLLM 0.32.0 estándar sobre Blackwell, las 144 unidades lineales se ejecutan en modo W4A4 sin ninguna degradación a rutas alternativas (0 fallbacks). En hardware anterior a Blackwell el modelo no funcione como W4A4.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno, heredadas de Qwen3-8B.
-- Razonamiento y matematicas: evaluado en GSM8K (solo ingles) con precision semantica del 92,91 %.
-- Conocimiento multilingue: evaluado en MMLU (Global-MMLU) en en, zh, ja y ko.
-- Soporte de tool calling: no evaluado en este checkpoint (la model card lo lista explicitamente como no medido).
-- Capacidades de agente y razonamiento multi-paso: no evaluadas.
-- Modo thinking: el modelo base lo soporta, pero la validacion se hizo con `enable_thinking=False`; el modo thinking no esta evaluado.
-- Vision y audio: no disponibles (modelo de texto).
-- Contexto largo: no evaluado.
+- Generación de texto en inglés, chino, japonés y coreano.
+- Razonamiento y conocimiento general evaluado mediante preguntas de opción múltiple (MMLU/Global-MMLU).
+- Resolución de problemas matemáticos (GSM8K) en inglés, tanto en formato semántico como en formato estricto con etiqueta `Answer:`.
+- Conversación multi-turno mediante plantillas de chat estándar de Qwen.
+- Modo thinking disponible en el modelo base, aunque desactivado (`enable_thinking: False`) durante todas las evaluaciones publicadas.
+- No dispone de capacidades de visión, audio ni uso de herramientas validadas; el autor indica explícitamente que la evaluación de tool calling no se ha realizado.
 
 ## Casos de uso
 
-- Investigacion en cuantizacion FP4: banco de pruebas para medir el impacto de W4A4 frente a BF16 en un modelo de 8B, con gates de no inferioridad pre-registrados y metodologia reproducible.
-- Despliegue de alto throughput en Blackwell: en escenarios con mucha concurrencia (32 peticiones simultaneas) el modelo ofrece 1,33x el throughput del BF16, adecuado para servicios de generacion de texto con presupuesto de VRAM ajustado.
-- Servicio de chat en ingles, chino, japones y coreano: conversacion multi-turno en esos cuatro idiomas, siempre que se acepte la degradacion documentada en conocimiento (especialmente en chino, -4,5 pp).
-- Razonamiento matematico basico en ingles: resolucion de problemas tipo GSM8K con precision semantica practicamente identica al BF16 (92,91 % frente a 92,38 %), util para asistentes de ejercicios o validacion de pipelines de evaluacion.
-- Comparativa de checkpoints cuantizados: referencia para contrastar recetas de calibracion (Wikipedia multilingue frente a cnn_dailymail) y versiones de ModelOpt frente a otros artefactos NVFP4 como el de NVIDIA.
-- Prototipado con vLLM: integracion directa mediante la API `LLM` de vLLM con `max_model_len=8192`, sin necesidad de plugins, para entornos de desarrollo sobre B200.
-- Reduccion de huella de almacenamiento: el checkpoint de 6,42 GB facilita distribuir y versionar el modelo en pipelines de investigacion donde el BF16 (aprox. 16,4 GB) resulta incomodo.
+- Inferencia de alto throughput en clústeres Blackwell: el modelo reduce el tamaño del checkpoint en un 61 % respecto a BF16 y aumenta el throughput de salida a 32 hilos de concurrencia en 1,33×, lo que lo hace adecuado para servir cargas batch de generación de texto en B200.
+- Aplicaciones de razonamiento con preguntas de opción múltiple en inglés, chino, japonés y coreano, donde la degradación medida (MMLU overall −2,71 pp) permanece dentro de los umbrales de no inferioridad pre-registrados.
+- Resolución de problemas matemáticos en inglés: la precisión semántica se mantiene igual (92,91 % frente a 92,38 % en BF16), por lo que es adecuado para sistemas que aceptan múltiples formatos numéricos equivalentes.
+- Procesado batch de textos multilingües en entornos con memoria VRAM limitada, aprovechando el formato FP4 para soportar mayor concurrencia en la misma GPU.
+- Investigación sobre cuantización W4A4: el repositorio documenta la metodología completa de calibración, evaluación y reproducción, sirviendo como referencia para estudiar el efecto de NVFP4 en modelos de 8 B.
+- Prototipos de chat conversacional con la plantilla de chat de Qwen cuando se dispone de GPU Blackwell y vLLM 0.32.0 o posterior.
 
 ## Benchmarks y rendimiento
 
-Evaluacion en subconjunto sellado de Global-MMLU y GSM8K, decodificacion greedy, `enable_thinking=False`, vLLM 0.32.0. Gates de no inferioridad frente a BF16 con bootstrap pareado (10.000 remuestreos, limite inferior del IC al 95 %).
+Los benchmarks provienen de evaluación interna sobre subconjuntos reservados de Global-MMLU y GSM8K. Los datos son los publicados por el autor:
 
-| Eje | n | BF16 | Este modelo | Delta pp [IC 95 %] | Gate |
+| Eje | n | BF16 | Este modelo | Δ pp [IC 95 %] | Umbral |
 |---|---|---|---|---|---|
-| MMLU global | 4.100 | 65,63 | 62,93 | -2,71 [-3,83, -1,61] | -4,0 (pasa) |
-| MMLU ko | 500 | 54,60 | 53,80 | -0,80 [-3,80, +2,20] | -5,0 (pasa) |
-| MMLU ja | 1.200 | 59,75 | 58,50 | -1,25 [-3,33, +0,83] | -5,0 (pasa) |
-| MMLU en (reportado) | 1.200 | 72,75 | 69,58 | -3,17 [-5,08, -1,25] | — |
-| MMLU zh (reportado) | 1.200 | 69,00 | 64,50 | -4,50 [-6,50, -2,42] | — |
-| Matematicas en, semantico | 564 | 92,38 | 92,91 | +0,53 [-1,42, +2,48] | -3,0 (pasa) |
-| Matematicas en, formato estricto `Answer:` (reportado) | 564 | 91,13 | 88,48 | -2,66 [-5,32, 0,00] | — |
+| MMLU overall | 4.100 | 65,63 | 62,93 | −2,71 [−3,83, −1,61] | −4,0 aprobado |
+| MMLU ko | 500 | 54,60 | 53,80 | −0,80 [−3,80, +2,20] | −5,0 aprobado |
+| MMLU ja | 1.200 | 59,75 | 58,50 | −1,25 [−3,33, +0,83] | −5,0 aprobado |
+| MMLU en (reportado) | 1.200 | 72,75 | 69,58 | −3,17 [−5,08, −1,25] | — |
+| MMLU zh (reportado) | 1.200 | 69,00 | 64,50 | −4,50 [−6,50, −2,42] | — |
+| Matemáticas en inglés, semántico | 564 | 92,38 | 92,91 | +0,53 [−1,42, +2,48] | −3,0 aprobado |
+| Matemáticas en inglés, formato estricto `Answer:` (reportado) | 564 | 91,13 | 88,48 | −2,66 [−5,32, 0,00] | — |
 | Fallos de formato de respuesta (reportado) | 564 | 3,55 % | 6,56 % | +3,01 [+0,89, +5,14] | — |
 
-Rendimiento en hardware (B200 x1, vLLM 0.32.0, mismo harness que BF16):
+Rendimiento medido en B200 ×1 con vLLM 0.32.0: TPOT de decodificación 2,50 ms frente a 3,71 ms en BF16 (0,67×), throughput de salida a 32 hilos de concurrencia 1,33× BF16, y TTFT superior al de BF16 (reportado, no optimizado).
 
-| Metrica | BF16 | Este modelo | Ratio |
-|---|---|---|---|
-| Decode TPOT | 3,71 ms | 2,50 ms | 0,67x |
-| Throughput de salida a concurrencia 32 | referencia | 1,33x | 1,33x |
-| TTFT | referencia | superior a BF16 (reportado, no optimizado) | — |
-
-Comparacion con `nvidia/Qwen3-8B-NVFP4` (@`ccd10a8`) en el mismo subconjunto: MMLU global +0,29 pp [-0,81, +1,34], sin diferencia demostrada. El autor aclara que es una comparacion de checkpoints, no de algoritmos.
+Comparación solo en MMLU overall frente a nvidia/Qwen3-8B-NVFP4: +0,29 pp [−0,81, +1,34], sin diferencia demostrada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint ocupa 6,42 GB en disco; en ejecucion hay que sumar cache KV en BF16 y overhead de vLLM, por lo que el consumo real supera esa cifra (no se publica un valor exacto).
-- GPU recomendadas: NVIDIA Blackwell con tensor cores FP4, validado en B200. La ruta W4A4 no funciona en GPUs anteriores a Blackwell.
-- Cabe en GPU consumer: no disponible en la informacion proporcionada; el requisito de arquitectura Blackwell limita la compatibilidad a modelos de esa generacion.
-- Opciones de despliegue: vLLM 0.32.0 (soporte nativo via `hf_quant_config.json`, sin plugin). No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: TPOT de 2,50 ms y throughput de salida 1,33x el BF16 a concurrencia 32 en una B200; TTFT superior al BF16.
+- VRAM estimada: el repositorio ocupa 6,4 GB de pesos; la VRAM total de inferencia depende de la ventana de contexto y de la concurrencia, pero el peso base es de 6,25 bits por peso frente a 16 bits en BF16.
+- GPU recomendadas: NVIDIA Blackwell (B200 validada). No se ejecuta en modo W4A4 en GPUs anteriores a Blackwell.
+- GPU de consumo: no disponible; el modelo requiere tensor cores FP4 específicas de Blackwell.
+- Opciones de despliegue: vLLM 0.32.0 o posterior con detección automática de `hf_quant_config.json`.
+- Latencia: TPOT 2,50 ms en B200 con greedy; TTFT superior a BF16; throughput de salida 1,33× respecto a BF16 a 32 hilos de concurrencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Cuantización | MMLU overall | Licencia | Hardware |
 |---|---|---|---|---|---|
-| ThakiCloud/Qwen3-8B-NVFP4-W4A4-MaxPTQ | 8,19B | no disponible | NVFP4 W4A4 (ModelOpt 0.48.0) | apache-2.0 | Hugging Face, vLLM en Blackwell |
-| nvidia/Qwen3-8B-NVFP4 | 8,19B (base Qwen3-8B) | no disponible | NVFP4 (calibracion cnn_dailymail, KV y version de ModelOpt distintas) | no disponible en la informacion | Hugging Face |
-| Qwen/Qwen3-8B (BF16) | 8,19B | no disponible | BF16 | apache-2.0 | Hugging Face |
+| ThakiCloud/Qwen3-8B-NVFP4-W4A4-MaxPTQ | 8,19 B | NVFP4 W4A4 (grupo 16, escalas FP8) | 62,93 | Apache-2.0 | Blackwell (B200) |
+| nvidia/Qwen3-8B-NVFP4 | 8,19 B | NVFP4 | No disponible | Apache-2.0 | Blackwell |
+| Qwen/Qwen3-8B (BF16) | 8,19 B | BF16 | 65,63 | Apache-2.0 | Cualquier GPU |
 
-Frente al checkpoint de NVIDIA, la comparacion en MMLU global no muestra diferencia demostrada (+0,29 pp, IC que cruza cero). Frente al BF16, las diferencias se detallan en la tabla de benchmarks.
+La comparación directa frente a nvidia/Qwen3-8B-NVFP4 no muestra diferencias significativas en MMLU overall (+0,29 pp, IC que incluye el cero). Difieren en datos de calibración, precisión de KV y versión de ModelOpt, por lo que el autor la califica como comparación de checkpoints y no de algoritmos.
 
 ## Limitaciones y advertencias
 
-- Release de investigacion: validado solo en una B200, vLLM 0.32.0, thinking desactivado y decodificacion greedy.
-- Sin evaluacion de seguridad, seguimiento de instrucciones (IFEval), contexto largo, tool calling, matematicas en coreano, calidad de generacion libre ni modo thinking.
-- Mayor degradacion en conocimiento: chino -4,5 pp y ingles -3,2 pp en MMLU; estos ejes se reportaron pero no se sometieron a gate.
-- El resultado de coreano tiene n=500 (IC de aprox. ±3 pp); no debe interpretarse como ausencia de degradacion.
-- Peor adherencia al formato final `Answer:` (+3 pp de fallos de formato), aunque la precision matematica semantica se mantiene dentro del IC.
-- El subconjunto de evaluacion procede de benchmarks publicos: no es un benchmark privado libre de contaminacion y no puede descartarse exposicion previa del modelo base.
-- Requiere hardware Blackwell: no ejecuta la ruta W4A4 en GPUs anteriores.
-- Riesgo de alucinacion y sesgos: no evaluados en la informacion disponible; se heredan los del modelo base Qwen3-8B.
-- Licencia apache-2.0, sin restricciones adicionales conocidas para uso comercial, aunque la validacion acotada desaconseja produccion sin evaluacion propia.
-- El TTFT es superior al BF16 y no esta optimizado.
+- Es una publicación de investigación: solo se ha validado con una NVIDIA B200, vLLM 0.32.0, modo thinking desactivado y decodificación greedy.
+- No hay evaluación de seguridad, seguimiento de instrucciones (IFEval), contexto largo, uso de herramientas, matemáticas en coreano, generación libre ni modo thinking.
+- La mayor degradación en el conjunto reservado se da en preguntas de conocimiento en chino (−4,5 pp) y en inglés (−3,2 pp), ejes que se reportaron pero no se usaron como umbral.
+- El modelo sigue peor el formato estricto `Answer:` (+3,01 pp de fallos de formato).
+- La ventana de contexto no está especificada en la información disponible.
+- La evaluación usa subconjuntos de benchmarks públicos, por lo que no puede descartarse exposición durante el preentrenamiento del modelo base; el autor no lo considera un benchmark privado libre de contaminación.
+- La licencia es Apache-2.0, sin restricciones adicionales conocidas para uso comercial.
+- El modelo no funciona en modo W4A4 en GPUs anteriores a Blackwell; en ese caso vLLM no seleccionará la ruta FP4.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ThakiCloud/Qwen3-8B-NVFP4-W4A4-MaxPTQ
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B
-- Checkpoint NVFP4 de NVIDIA (referencia comparativa): `nvidia/Qwen3-8B-NVFP4` (@`ccd10a8`)
+- Modelo comparado: nvidia/Qwen3-8B-NVFP4 (referenciado en la model card, sin URL directa)
 - Global-MMLU: CohereLabs/Global-MMLU (Apache-2.0), Singh et al., 2024
 - MMLU: Hendrycks et al., ICLR 2021
 - GSM8K: openai/gsm8k (MIT), Cobbe et al., 2021
 - MGSM: juletxara/mgsm (CC BY-SA 4.0), Shi et al., 2022
-- Wikipedia 20231101: wikimedia/wikipedia (CC BY-SA 3.0 / GFDL)
-- FineWeb / FineWeb-2: HuggingFaceFW (ODC-By 1.0)
+- Tarjeta en coreano incluida en el repositorio: MODEL_CARD.ko.md

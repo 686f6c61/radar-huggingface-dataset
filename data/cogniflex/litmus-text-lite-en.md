@@ -2,117 +2,116 @@
 
 ## Resumen
 
-Litmus Text Lite (English) es un clasificador binario de deteccion de texto generado por IA, desarrollado por el equipo Cogniflex. Se construye sobre RoBERTa-base (125M parametros) y estima la probabilidad de que un texto en ingles haya sido producido por un modelo de lenguaje. Es la version "lite" de la familia Litmus: prioriza una latencia baja en CPU frente a la variante completa, que usa DeBERTa-v3-base.
+Litmus Text Lite (English) es un clasificador binario de texto orientado a la detección de contenido generado por IA en inglés, desarrollado por el equipo Cogniflex. Se construye sobre un encoder RoBERTa-base de 125 millones de parámetros (124.843.010 pesos) al que se añade una cabeza de clasificación de dos capas, y se publica bajo licencia Apache 2.0 en formato safetensors. Su función es estimar la probabilidad de que un fragmento de texto en inglés haya sido producido por un modelo de lenguaje, devolviendo la clase 0 para texto humano y la clase 1 para texto de IA.
 
-El modelo resuelve un problema concreto de moderacion de contenido y verificacion editorial: filtrar contenido generado automaticamente en plataformas, aulas, medios y pipelines de datos. Su version v2.0 declara metricas muy altas en el benchmark interno de Cogniflex (AUROC 0.9976 y TPR@1%FPR del 97.06%), con 123.139 filas de entrenamiento y una ventana de 512 tokens.
+La versión 2.0 del modelo, publicada en diciembre de 2026, supone un salto sustancial frente a la v1.0: el AUROC pasa de 0,7859 a 0,9976 sobre el benchmark principal `cogniflex/litmus-text-en-bench` (split core), y el TPR a 1 % de FPR sube del 8,62 % al 97,06 %. En la comparativa declarada por el autor, supera a detectores como fakespot, desklib, rasbt o binoculars en la misma métrica.
 
-Es relevante ahora porque los detectores clasicos basados en perplexity o en modelos pequeños estan sufriendo con la nueva generacion de LLM; esta ficha documenta un detector de encoder ligero que cabe en CPU y que publica resultados comparativos frente a otros detectores del ecosistema.
+El modelo resulta relevante para equipos que necesitan filtrar o auditar contenido generado por IA en pipelines de datos, moderación de plataformas o verificación editorial en inglés, con la ventaja de una latencia reducida en CPU (p50 de 332 ms y p95 de 618 ms con dos hilos) y un tamaño de checkpoint de 250 MB en fp16, lo que permite desplegarlo en infraestructura sin GPU dedicada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (RoBERTa-base) con cabeza de clasificacion MLP |
-| Parametros totales | 124.843.010 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 512 tokens (max_length usado en entrenamiento e inferencia) |
-| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; fp16 de 250 MB segun la model card) |
-| Idiomas soportados | Ingles (sufijo `-en`) |
+| Arquitectura | Transformer encoder RoBERTa-base con cabeza de clasificación MLP (Dropout → Linear(hidden, 256) → ReLU → Dropout → Linear(256, 2)) sobre el token [CLS] |
+| Parámetros totales | 124.843.010 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 512 tokens (truncado a `max_length=512`) |
+| Tipos de cuantización | No disponible (pesos en fp16; no se documentan variantes GGUF, int8 o int4) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (`model.safetensors`, 250 MB en fp16; repositorio de 0,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un clasificador proxy sobre RoBERTa-base (`FacebookAI/roberta-base`). La cabeza de clasificacion es una secuencia Dropout(0.3) -> Linear(hidden_size, 256) -> ReLU -> Dropout(0.3) -> Linear(256, 2) aplicada al vector del primer token (`[CLS]`/`last_hidden_state[:, 0, :]`). La clase 0 corresponde a texto humano y la clase 1 a texto generado por IA. Un detalle de preprocesado relevante es que el texto se aplana (se colapsan los espacios en blanco) antes de tokenizar, tanto en entrenamiento como en inferencia; esto elimina un atajo que la version original explotaba a partir de saltos de linea ausentes en corpus humanos.
+El modelo parte de `FacebookAI/roberta-base` y le añade una cabeza clasificadora de dos capas lineales con dropout de 0,3 y activación ReLU, aplicada sobre la representación del primer token. La salida son dos logits por instancia (humano / IA). El preprocesado incluye el aplanado de espacios en blanco (`" ".join(text.split())`) antes de la tokenización, una decisión que en el entrenamiento elimina un atajo que el modelo original aprendía a partir de saltos de línea ausentes en los corpus humanos.
 
-El entrenamiento de la v2.0 utiliza 123.139 filas. Los corpus humanos son anteriores a 2022 (RAID, AESLC, ELI5, resenas de polaridad de Amazon, mitad humana de `rasbt/human-vs-ai-50k`, MAGE, CNN/DailyMail, arXiv, PG-19, Wikipedia, WritingPrompts y FineWeb de 2019 y 2021). Los textos de IA provienen de RAID (solo ataques clean, paraphrase y synonym), MAGE, `rasbt/human-vs-ai-50k` (con las filas de Kimi eliminadas por ser generador de benchmark en reserva) y 3.137 generaciones de OpenRouter repetidas tres veces, de generadores como deepseek-v4-flash, gemma-4-31b-it, gpt-6-luna, qwen3.8-flash, mistral-small-2603, claude-haiku-5.5, gemini-3.1-flash-lite, glm-5.3-flash y minimax-m3.1-flash. Un 45 % de los prompts pedian estilo humano o informal.
+El entrenamiento de la v2.0 se realizó sobre 123.139 filas con etiquetas balanceadas por fuente y cross-entropy con ponderación de clases. El texto humano procede de fuentes anteriores a 2022 (RAID, correos AESLC, ELI5, reseñas de Amazon, la mitad humana de `rasbt/human-vs-ai-50k`, MAGE, CNN/DailyMail, arXiv, PG-19, Wikipedia, WritingPrompts y FineWeb de 2019 y 2021). El texto de IA proviene de RAID (solo ataques clean, paraphrase y synonym), MAGE, `rasbt/human-vs-ai-50k` (sin las filas de Kimi, reservado como generador de benchmark) y 3.137 generaciones de OpenRouter repetidas tres veces, producidas por modelos como deepseek-v4-flash, gemma-4-31b-it, gpt-6-luna, qwen3.8-flash, mistral-small-2603, claude-haiku-5.5, gemini-3.1-flash-lite, glm-5.3-flash y minimax-m3.1-flash. El 45 % de los prompts solicitaba estilo humano o casual, y se eliminaron el Markdown y los preámbulos de asistente.
 
-El entreno se hizo en fp16 sobre dos GPU Kaggle T4, dos epocas, learning rate 2e-5, batch size 32, 6 % de warmup, 512 tokens y 6.000 filas de validacion. La mejor AUROC de validacion fue 0.992 y la temperatura de calibracion 1.934. La perdida es cross-entropy con pesos por clase y los splits usan MD5 de source document IDs, con deduplicacion 8-gram shingle frontal contra el benchmark.
+La mitad de las muestras se recortó aleatoriamente a un rango de 40 a 320 palabras. Los splits se separaron mediante MD5 del identificador del documento fuente, y el texto humano adicional anterior a 2022 se deduplicó contra el benchmark con shingles de 8-gramos. El entrenamiento se ejecutó en fp16 sobre dos GPUs Kaggle T4 durante dos épocas, con learning rate 2e-5, batch size 32, 6 % de warmup, 512 tokens de longitud y 6.000 filas de validación. El mejor AUROC de validación fue 0,992 y la temperatura calibrada resultante fue 1,934.
 
 ## Capacidades
 
-- Clasificacion binaria de texto en ingles (humano vs. generado por IA) con probabilidad calibrada.
-- Puntuacion batch y por lotes aprovechando el tokenizador y la ventana de 512 tokens.
-- Deteccion robusta a ataques de parafraseo y sinonimos (RAID) y a distintos estilos: se entreno con un 45 % de prompts de estilo humano/coloquial.
-- Entrada a plana de espacios en blanco como preprocesado canonico.
-- Adecuado para pipelines de moderacion y filtrado en CPU con latencia baja (segun la model card, p50 332 ms / p95 618 ms con 2 hilos).
-- No es un generador: no hace tool calling, function calling, agentes, vision ni audio. No soporta otros idiomas distintos del ingles.
+- Clasificación binaria de texto en inglés en la tarea de detección de contenido generado por IA (humano frente a IA), con salida de probabilidad calibrable mediante temperatura.
+- Procesamiento de documentos de hasta 512 tokens por fragmento, adecuado para párrafos, correos, reseñas y entradas de blog de longitud media.
+- Latencia reducida en CPU, optimizada para entornos de solo CPU con dos hilos.
+- No soporta generación de texto, razonamiento multi-paso ni tool calling: es exclusivamente un clasificador.
+- No dispone de capacidades multilingües: el sufijo `-en` restringe su uso a inglés, y el autor indica que futuros modelos podrían usar otros códigos de idioma o `-multi`.
+- No tiene modo de pensamiento ni salida estructurada más allá de los dos logits.
 
 ## Casos de uso
 
-- Moderacion de foros y plataformas UGC: aplicar el clasificador a nuevos posts o comentarios para marcar contenido sospechoso de ser generado por IA con un umbral calibrado sobre la probabilidad, dado que el coste de inferencia en CPU es bajo.
-- Filtrado de datos para entrenamiento: antes de ingerir un corpus web o de reseñas en un dataset de fine-tuning, pasar los documentos por el detector y descartar los que superen un umbral de probabilidad de ser sinteticos.
-- Verificacion editorial en medios: revisar articulos o comunicados recibidos para comprobar si su redaccion coincide con patrones de LLM, gracias a la calibracion con temperatura 1.934 y los controles pre-2022 del benchmark.
-- Antifraude en resenas de producto: marcar resenas de Amazon-like y otros mercados que tengan alta probabilidad de haber sido generadas por un LLM a partir de un prompt comun, apoyandose en el entrenamiento con resenas de polaridad de Amazon.
-- Triaje academico: en evaluaciones y trabajos escritos en ingles, usar el detector como primera senal (no como veredicto) para que un revisor humano haga la comprobacion final, conociendo las limitaciones de los corpus de ensayos como ASAP.
-- Chequeo de correos y formularios de contacto: identificar mensajes automatizados con apariencia personal antes de escalar a soporte, aprovechando la rapidez de inferencia en CPU para procesar volumen alto.
-- Control de calidad de asistentes y copilotos: monitorizar las respuestas de un producto propio para detectar salidas con estilo LLM donde se espera redaccion humana (por ejemplo, respuestas firmadas por personal).
+- Filtrado de corpus para entrenamiento de LLMs: el modelo puede aplicarse a grandes volúmenes de texto rasparado en inglés para eliminar contenido sintético antes de construir datasets de preentrenamiento, aprovechando su latencia en CPU (332 ms p50 con dos hilos) y la ejecución por lotes.
+- Moderación de plataformas de contenido generado por usuarios: foros, redes sociales o secciones de comentarios pueden puntuar cada envío con la probabilidad de IA y activar revisión humana cuando supere un umbral configurable (por ejemplo, el punto de operación con 1 % de FPR).
+- Auditoría editorial y verificación de originalidad: medios digitales y editoriales pueden utilizarlo para marcar propuestas o artículos sospechosos de generar con IA antes de publicarlos, combinándolo con revisión humana.
+- Detección de trabajos académicos generados por IA: instituciones educativas pueden integrar el clasificador en sistemas de entrega para señalar ensayos o respuestas sospechosas, usando la probabilidad como señal complementaria a otras comprobaciones.
+- Análisis de reseñas y opiniones en comercio electrónico: permitiría estimar qué proporción de las reseñas de productos en inglés proviene de generadores automáticos y separar análisis de sentimiento fiable de tráfico sintético.
+- Custodia de pipelines de generación aumentada (RAG): antes de indexar documentos externos en un almacén vectorial, se puede filtrar el contenido sintetizado para reducir el riesgo de contaminación y circularidad de respuestas.
+- Benchmarking interno de generadores: equipos que entrenan sus propios modelos pueden instalar el detector como referencia para medir hasta qué punto sus salidas son distinguibles del texto humano.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en `cogniflex/litmus-text-en-bench` (split `core`). No estan verificados de forma independiente.
+Resultados declarados por el autor sobre el split `core` del benchmark `cogniflex/litmus-text-en-bench` (no verificados):
 
-| Metrica | Valor |
+| Métrica | Valor |
 |---|---|
-| AUROC | 0.9975729170729942 |
-| TPR@1%FPR | 0.9705561613958561 |
+| AUROC | 0,9976 (0,9975729170729942) |
+| TPR@1 % FPR | 0,9706 (0,9705561613958561) |
 
-Comparativa publicada en la model card dentro del mismo benchmark (core):
+Comparativa entre detectores, según la model card (mismas métricas, umbral 0,5):
 
-| Detector | AUROC | TPR @ 1% FPR |
+| Detector | AUROC | TPR a 1 % FPR |
 |---|---:|---:|
-| litmus-text-lite-en v1.0 | 0.7859 | 8.62 % |
-| litmus-text-lite-en v2.0 | 0.9976 | 97.06 % |
-| litmus-text-en v1.0 (DeBERTa-v3-base) | 0.9982 | 98.36 % |
-| fakespot | 0.9407 | 68.27 % |
-| hello_simpleai | 0.6802 | 3.82 % |
-| desklib | 0.9239 | 59.00 % |
-| rasbt | 0.8880 | 55.51 % |
-| tropa | 0.9843 | 78.08 % |
-| superannotate | 0.9255 | 18.21 % |
-| binoculars* | 0.7177 | 8.40 % |
-| fastdetect* | 0.7838 | 22.79 % |
+| litmus-text-lite-en v2.0 | 0,9976 | 97,06 % |
+| litmus-text-en v1.0 (DeBERTa-v3-base) | 0,9982 | 98,36 % |
+| litmus-text-lite-en v1.0 | 0,7859 | 8,62 % |
+| tropa | 0,9843 | 78,08 % |
+| fakespot | 0,9407 | 68,27 % |
+| desklib | 0,9239 | 59,00 % |
+| superannotate | 0,9255 | 18,21 % |
+| rasbt | 0,8880 | 55,51 % |
+| fastdetect\* | 0,7838 | 22,79 % |
+| binoculars\* | 0,7177 | 8,40 % |
+| hello_simpleai | 0,6802 | 3,82 % |
 
-El benchmark completo tiene 11.576 filas. El slice `core` empareja 3.858 documentos humanos con 917 textos de IA generados a partir de los mismos titulos en 15 generos. Las 429 generaciones en reserva usan proveedores no vistos (x-ai/grok-4.3 y moonshotai/kimi-k2.6) y modelos mayores de proveedores ya vistos (openai/gpt-5.4-mini y anthropic/claude-sonnet-5). Otros slices cubren 142 ediciones ligeras, 800 controles pre-2022 (ASAP essays y 20 Newsgroups), 1.650 generaciones antiguas de RAID, SemEval, MAGE out-of-distribution, rasbt y TextSight. Umbral FPR/TPR de 0.5.
+Notas del autor: el benchmark completo tiene 11.576 filas; el split core empareja 3.858 documentos humanos con 917 textos de IA generados sobre los mismos títulos en 15 géneros, incluyendo 429 generaciones retenidas de proveedores no vistos (x-ai/grok-4.3 y moonshotai/kimi-k2.6) y modelos más grandes de proveedores vistos (openai/gpt-5.4-mini y anthropic/claude-sonnet-5). Otros slices cubren 142 ediciones ligeras, 800 controles pre-2022 (ensayos ASAP y 20 Newsgroups), 1.650 generaciones RAID antiguas, SemEval, MAGE fuera de distribución, rasbt y TextSight.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; con 250 MB de pesos fp16 en la model card, la inferencia en GPUs consumer es trivial.
-- Caben en cualquier GPU consumer moderna (RTX 3060, 4070, 4090) y tambien en GPUs de datacenter (A100, H100) sin problema de memoria.
-- Inferencia en CPU: la model card reporta p50 332 ms / p95 618 ms con 2 hilos para textos hasta 512 tokens; el modelo esta pensado para este escenario.
-- Opciones de despliegue: el ejemplo oficial carga `AutoConfig`, `AutoModel` y `AutoTokenizer` de `transformers` y los pesos `model.safetensors` con `safetensors.torch.load_file` mas `hf_hub_download`. No hay soporte documentado de vLLM, llama.cpp u Ollama en la informacion disponible (es un clasificador de encoder, no un modelo generativo).
-- Throughput: no disponible; la latencia por documento en CPU con 2 hilos esta en el orden de centenares de milisegundos.
+- VRAM en fp16: aproximadamente 500 MB de pesos más activaciones; con batch pequeño cabe holgadamente en cualquier GPU con 2 GB o más. En CPU se ejecuta directamente sin requisito de VRAM.
+- GPU recomendadas: no es un modelo que exija GPU; cualquier RTX 3060 o superior lo ejecuta con margen amplio. En entornos de servidor no se necesita A100/H100.
+- CPU: latencia documentada por el autor de 332 ms p50 y 618 ms p95 con dos hilos y fp16.
+- Cabe en GPU consumer: sí, en cualquier GPU consumer moderna; también en Raspberry Pi de gama alta o instancias de CPU en la nube.
+- Opciones de despliegue: el autor publica un script de carga manual con `transformers` y `safetensors` (clase `RoBERTaDetector`); el modelo puede servirse con TGI o mediante cualquier wrapper de Hugging Face `pipeline("text-classification")`. No se documentan variantes GGUF ni integración nativa en llama.cpp u Ollama.
+- Repositorio: 0,5 GB en el Hub; checkpoint fp16 de 250 MB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Encoder / tamano | AUROC | TPR@1%FPR | Latencia CPU 2 hilos (p50/p95) | Licencia | Disponibilidad |
+| Modelo | Encoder / tamaño | AUROC | TPR@1 % FPR | Latencia CPU (p50/p95) | Licencia | Disponibilidad |
 |---|---|---:|---:|---|---|---|
-| litmus-text-lite-en v2.0 | RoBERTa-base (125M) | 0.9976 | 97.06 % | 332 / 618 ms | Apache 2.0 | Hugging Face |
-| litmus-text-en v1.0 | DeBERTa-v3-base (184M) | 0.9982 | 98.36 % | 533 / 902 ms | Apache 2.0 | Hugging Face |
-| fakespot | No disponible | 0.9407 | 68.27 % | No disponible | No disponible | No disponible en la info |
-| tropa | No disponible | 0.9843 | 78.08 % | No disponible | No disponible | No disponible en la info |
-| desklib | No disponible | 0.9239 | 59.00 % | No disponible | No disponible | No disponible en la info |
-| rasbt | No disponible | 0.8880 | 55.51 % | No disponible | No disponible | No disponible en la info |
+| cogniflex/litmus-text-lite-en v2.0 | RoBERTa-base, 125 M | 0,9976 | 97,06 % | 332 / 618 ms | Apache 2.0 | Hugging Face |
+| cogniflex/litmus-text-en v1.0 | DeBERTa-v3-base, 184 M | 0,9982 | 98,36 % | 533 / 902 ms | Apache 2.0 | Hugging Face |
+| fakespot | No disponible | 0,9407 | 68,27 % | No disponible | No disponible | Hugging Face |
+| desklib | No disponible | 0,9239 | 59,00 % | No disponible | No disponible | Hugging Face |
+| tropa | No disponible | 0,9843 | 78,08 % | No disponible | No disponible | Hugging Face |
 
-Entre los detectores listados por la model card, Lite v2.0 es el segundo mejor en AUROC y TPR@1%FPR, por detras de la variante completa de Cogniflex (DeBERTa-v3-base), con una mejora sustancial frente a la mayoria de alternativas publicadas.
+La elección entre las dos variantes de Cogniflex se reduce a un compromiso entre precisión y latencia: Lite pierde 0,0006 de AUROC y 1,3 puntos de TPR@1 % FPR a cambio de reducir el tiempo de inferencia en CPU un 38 % aproximadamente. Frente a los detectores públicos comparados (fakespot, desklib, rasbt, superannotate), Lite v2.0 mejora el TPR@1 % FPR entre 38 y 79 puntos.
 
 ## Limitaciones y advertencias
 
-- Solo ingles: no cubre otros idiomas pese al sufijo `-en` que anticipa una futura variante `-multi`.
-- Ventana de 512 tokens: textos mas largos deben truncarse y el score puede degradarse en documentos extensos.
-- Es un detector estadistico sobre estilo: existe riesgo de sesgo por dominio, genero textual y estilo de escritura, y tambien de falsos positivos en textos humanos con redaccion muy pulida o con rasgos estilisticos sobrerrepresentados en el corpus de IA.
-- Riesgo de alucinacion no aplica en sentido estricto (no genera texto), pero si de sobreconfianza: la calibracion depende de aplicar la temperatura 1.934 reportada en entrenamiento.
-- La comparacion con la v1.0 muestra un salto muy grande (AUROC 0.7859 -> 0.9976), lo que sugiere que las metricas v2.0 dependen en buena medida del benchmark interno; el resultado frente a generadores nuevos puede ser inferior a lo que sugiere el numero.
-- El benchmark no esta verificado de forma independiente (campo `verified: false`).
-- Licencia Apache 2.0 permisiva, sin restricciones de uso comercial conocidas. No obstante, el uso como prueba de autoría en contextos academicos o legales deberia acompañarse de revision humana por la tasa de error residual.
-- La version v1.0 tenia un checkpoint de 249.710.236 bytes frente a los 124.843.010 parametros actuales; conviene fijar la revision (`v2.0`) al descargar para evitar mezclar pesos y configuraciones.
-- No hay soporte documentado de cuantizacion especifica ni de exportacion a GGUF/ONNX en la informacion disponible.
+- Detector optimizado solo para inglés; el uso sobre otros idiomas no está evaluado y probablemente degrade drásticamente.
+- Ventana máxima de 512 tokens: documentos largos deben truncarse o dividirse, lo que puede afectar la detección en piezas con muy poco contexto.
+- Riesgo de falsos positivos sobre texto humano que imite estilos habituales de LLM (por ejemplo, textos formales con estructuras repetitivas) y falsos negativos frente a generadores nuevos no representados en entrenamiento. La model card muestra explícitamente cómo la v1.0 generalizó mal a proveedores no vistos.
+- El autor declara que 3.137 generaciones de OpenRouter se repitieron tres veces y que Kimi se excluyó por ser generador de benchmark retenido; futuras versiones de modelos generadores podrían romper la detección.
+- Las métricas están declaradas por el autor con el campo `verified: false`; no hay verificación externa publicada en la información disponible.
+- No se documentan sesgos del encoder subyacente ni evaluaciones de equidad; conviene no usar la salida como única evidencia en decisiones sancionadoras en educación o medios.
+- Uso comercial permitido por la licencia Apache 2.0, con la obligación habitual de conservar avisos de copyright y licencia; el modelo base RoBERTa también es Apache 2.0 según los metadatos de Hugging Face.
+- No hay datos publicados de calibración fuera del benchmark, ni curvas de rendimiento por longitud de texto o por género más detalladas que las resúmenes del autor.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/cogniflex/litmus-text-lite-en
-- Variante completa: https://huggingface.co/cogniflex/litmus-text-en
-- Dataset de generaciones: `cogniflex/litmus-text-en-generations` (referenciado en la model card; URL no incluida en la informacion disponible)
-- Dataset de benchmark: `cogniflex/litmus-text-en-bench` (referenciado en la model card; URL no incluida en la informacion disponible)
-- Modelo base: https://huggingface.co/FacebookAI/roberta-base
-- Repositorio con la receta de entrenamiento: no disponible como URL; la model card menciona el commit `d248537` de un repositorio fuente no enlazado en la informacion de la busqueda.
+- [Modelo en Hugging Face: cogniflex/litmus-text-lite-en](https://huggingface.co/cogniflex/litmus-text-lite-en)
+- [Variante más precisa: cogniflex/litmus-text-en](https://huggingface.co/cogniflex/litmus-text-en)
+- [Detector de imágenes de la familia: cogniflex/sepia-image](https://huggingface.co/cogniflex/sepia-image)
+- [Dataset de generaciones: cogniflex/litmus-text-en-generations](https://huggingface.co/datasets/cogniflex/litmus-text-en-generations)
+- [Benchmark: cogniflex/litmus-text-en-bench](https://huggingface.co/datasets/cogniflex/litmus-text-en-bench)
+- [Modelo base: FacebookAI/roberta-base](https://huggingface.co/FacebookAI/roberta-base)

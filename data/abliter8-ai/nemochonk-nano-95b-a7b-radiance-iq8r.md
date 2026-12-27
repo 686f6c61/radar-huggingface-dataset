@@ -2,103 +2,93 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Radiance-IQ8R es una cuantización de precisión mixta en formato Radiance (`.rad`) del modelo multimodal `mistralai/NemoChonk-Nano-95B-A7B-Preview`, publicada por el usuario abliter8-ai. El modelo base es un transformer de tipo mixture-of-experts (MoE) de Mistral con 95.000 millones de parámetros totales y aproximadamente 7.000 millones activos por token (A7B), orientado a tareas de imagen-texto-a-texto gracias a la inclusión del codificador de visión Pixtral de 30 capas en BF16.
+NemoChonk-Nano-95B-A7B-Radiance-IQ8R es un paquete cuantizado en 8 bits (formato IQ8R) del modelo mixto de expertos NemoChonk Nano 95B de Mistral, publicado por el usuario abliter8-ai dentro del ecosistema euroKitty. El modelo base tiene 95.200 millones de parámetros, de los que se activan aproximadamente 6.700 millones por token, y acepta texto e imagen con una ventana de contexto de 1.048.576 tokens.
 
-La publicación destaca por su enfoque en hardware AMD: los contenedores están diseñados para AMD Strix Halo (`gfx1151`, memoria unificada de 64-128 GB) y GPUs AMD RDNA4/ROCm con al menos 64 GB de VRAM. Incluye dos variantes: una alineada con el comportamiento del modelo base y otra con una edición ortogonal de rango 3 (abliteration) pre-fusionada en los pesos, que elimina rechazos en prompts de frontera manteniendo una divergencia mínima respecto al modelo alineado (KLD medio de 0,0229 y 93,4 % de acuerdo top-1).
-
-El interés actual reside en que demuestra una cuantización IQ8R (tronco rotado con FWHT128 y grupo 128, cabezal de salida en int8) que preserva los expertos enrutados nativos en MXFP4 sin pérdida, añade un drafter MTP calibrado (`s125`) para decodificación especulativa y consigue velocidades de 59-69 tokens por segundo en un equipo de consumo con memoria unificada.
+La relevancia de este repositorio reside en que empaqueta el modelo en contenedores Radiance de un solo archivo de 55,15 GiB preparados para GPUs AMD con ROCm (probado en Radeon 8060S, arquitectura Strix Halo, gfx1151), e incluye una cabeza de predicción multi-token propia (s125) que redacta hasta 5 tokens de forma especulativa. Se ofrecen dos variantes de peso idéntico: una alineada y otra con una edición de reducción de rechazos (abliteración de rango 3) integrada. El repositorio ha registrado 125 descargas y fue creado el 21 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (Mistral Large 5, `arch/mistrallarge5`) con codificador de visión Pixtral de 30 capas y drafter MTP |
-| Parametros totales | 95B (según nombre del modelo base) |
-| Parametros activos | 7B (A7B) |
-| Longitud de contexto | 16.384 tokens (configuración de prueba verificada); máximo no disponible |
-| Tipos de cuantizacion | IQ8R (`fwht128`, `group=128`) en tronco, `i8` en cabezal de salida, MXFP4 nativo sin pérdida en expertos enrutados, BF16 en visión y pesos objetivo; receta companion IQ3R sub-4-bit (~45,9 GiB) disponible sin construir |
-| Idiomas soportados | no disponible |
+| Arquitectura | Mixture-of-experts transformer multimodal con codificador de visión Pixtral de 30 capas (BF16) |
+| Parametros totales | 95.200 millones |
+| Parametros activos | Aproximadamente 6.700 millones por token (512 expertos enrutados por capa, 10 seleccionados por token más 1 experto compartido) |
+| Longitud de contexto | 1.048.576 tokens |
+| Tipos de cuantizacion | IQ8R (rotación fwht128, group=128) en el tronco, i8 en la cabeza de salida, MXFP4 sin pérdida en los expertos enrutados, BF16 en el codificador de visión |
+| Idiomas soportados | No disponible |
 | Licencia | mistral-5-ecosystem-open-weight-license |
-| Formato de pesos | Radiance `.rad` (contenedor de archivo único); LoRA PEFT en safetensors |
+| Formato de pesos | Contenedor Radiance NSCK (.rad), más adaptador LoRA en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de tipo mixture-of-experts de la familia Mistral Large 5, con 95B de parámetros totales y 7B activos por token. La cuantización mantiene los expertos enrutados en su formato nativo MXFP4 sin pérdida, aplica una rotación FWHT128 con agrupación de 128 al tronco en precisión IQ8R y usa un cabezal de salida en int8. El codificador de visión Pixtral de 30 capas se conserva en BF16, lo que permite el procesamiento de imágenes a texto.
+El modelo base es un transformer multimodal de tipo mixture-of-experts de Mistral, con 95.200 millones de parámetros totales y unos 6.700 millones activos por token. Cada capa de expertos contiene 512 expertos enrutados, de los que se seleccionan 10 por token junto con un experto compartido. La entrada admite texto e imagen mediante un codificador de visión Pixtral de 30 capas, que este repositorio conserva en BF16. La ventana de contexto alcanza 1.048.576 tokens.
 
-La innovación técnica principal es el drafter MTP calibrado `s125` para decodificación especulativa, con una tasa de aceptación de 3 tokens del 45,1 % en la variante alineada y del 48,1 % en la abliterada (71,2 % / 62,3 % / 64,9 % en posiciones 0/1/2, 2,44 tokens por paso). La variante abliterada aplica una proyección residual ortogonal de rango 3 pre-fusionada en 72 pesos objetivo BF16 (`W' = W - B diag(s) B^T W`), con un error máximo de reconstrucción de 0,00123 y un error ortogonal máximo de 3,53e-7. Los datos de entrenamiento del modelo base no están disponibles en la información proporcionada.
+Sobre el entrenamiento del modelo base (número de tokens, composición del dataset y si hubo RLHF o DPO) no se ha publicado información en la información disponible. Las innovaciones técnicas documentadas corresponden al empaquetado y a la decodificación especulativa: el checkpoint de Mistral incluye una cabeza de predicción multi-token (MTP) que redacta 3 tokens por adelantado, y abliter8-ai ha entrenado además su propia cabeza MTP, denominada s125, que redacta hasta 5 tokens. Los expertos enrutados se mantienen en MXFP4 sin pérdida y el tronco se cuantiza a IQ8R. Existe un decodificador opcional independiente, DFlash2, y una copia EXL3 de 8 bits por peso más ligera.
 
 ## Capacidades
 
-- Generación de texto multimodal: entrada de imagen y texto, salida de texto (pipeline `image-text-to-text`).
-- Razonamiento y generación de código: el modelo base es un Mistral Large 5, orientado a tareas de razonamiento y programación.
-- Decodificación especulativa integrada mediante drafter MTP `s125` con aceptación de 3 tokens.
-- Procesamiento de imágenes mediante el codificador Pixtral de 30 capas en BF16.
-- Soporte de cuantización de precisión mixta con expertos MXFP4 y tronco IQ8R.
-- Variante abliterada que elimina rechazos en prompts de frontera.
-- Soporte de tool calling y agentes: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible.
+- Generación de texto y razonamiento multi-paso.
+- Procesamiento de imágenes y texto combinados (pipeline image-text-to-text) gracias al codificador de visión Pixtral.
+- Ventana de contexto de 1.048.576 tokens, adecuada para documentos extensos y conversaciones largas.
+- Decodificación especulativa nativa con la cabeza MTP de Mistral (3 tokens) o con la cabeza s125 entrenada por el autor (hasta 5 tokens).
+- Variante aliterada con reducción de rechazos de rango 3 integrada en los pesos, más un adaptador LoRA opcional (2,21 MiB).
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Soporte de tool calling y function calling: no disponible.
+- Capacidades de audio: no disponibles.
+- No se documentan modos de razonamiento explícitos ni etiquetas think.
 
 ## Casos de uso
 
-- Inferencia multimodal en equipos de consumo con memoria unificada: en un AMD Strix Halo con 64-128 GB de memoria unificada, el contenedor IQ8R de 55,13 GiB cabe en memoria y ofrece 59-69 tok/s con 16K de contexto, lo que permite ejecutar un modelo de 95B en hardware de escritorio.
-- Procesamiento de documentos con imágenes: el codificador Pixtral en BF16 permite extraer información de capturas, diagramas o documentos escaneados junto con texto, usando la ventana de 16K tokens para contexto largo.
-- Despliegue en GPUs AMD RDNA4 con ROCm: el contenedor está optimizado para GPUs AMD con 64 GB o más de VRAM, evitando la dependencia de CUDA.
-- Investigación sobre abliteration: la variante abliterada y el LoRA PEFT de rango 3 permiten estudiar el efecto de la edición ortogonal sobre el comportamiento del modelo con una divergencia medida de KLD 0,0229 y 93,4 % de acuerdo top-1.
-- Generación de código asistida en local: el modelo base Mistral Large 5 está orientado a programación; con 7B parámetros activos y decodificación especulativa, es viable para autocompletado y revisión de código en entornos sin conexión.
-- Evaluación comparativa de cuantizaciones: las recetas IQ8R e IQ3R permiten comparar precisión y rendimiento en el mismo hardware, con la variante IQ3R de ~45,9 GiB pensada para hosts de 64 GB.
-- Servicio de chat multimodal de baja latencia: con TTFT de 0,13-0,17 s y 55-62 tok/s de extremo a extremo en Strix Halo, es adecuado para aplicaciones interactivas de imagen y texto.
+- **Procesamiento de documentos extensos con imágenes**: el modelo acepta texto e imagen y dispone de 1.048.576 tokens de contexto, por lo que puede analizar contratos, informes o expedientes completos con figuras y tablas incrustadas sin trocear el documento.
+- **Atención al cliente automatizada**: la ventana de contexto permite mantener conversaciones multi-turno largas y recordar el historial completo del cliente; el paquete aliterado reduce los rechazos a peticiones legítimas.
+- **Generación de código en producción**: el modelo puede integrarse en pipelines de desarrollo, aunque en la información disponible no se confirma soporte de tool calling ni su rendimiento en benchmarks de código.
+- **Despliegue local en hardware AMD**: los contenedores Radiance están probados en Radeon 8060S (Strix Halo), lo que permite ejecutar un modelo de 95.200 millones de parámetros en una GPU unificada de consumo con 55,15 GiB de memoria.
+- **Inferencia de baja latencia con decodificación especulativa**: la cabeza s125 redacta hasta 5 tokens y muestra una aceptación de 3 tokens del 45,1–48,1 %, lo que reduce el número de pasos de decodificación sin cargar un modelo borrador adicional.
+- **Análisis visual con salida textual**: clasificación y descripción de imágenes, extracción de datos de capturas o escaneos y respuesta a preguntas sobre imágenes dentro de un flujo multimodal.
+- **Investigación sobre aliteración**: el adaptador LoRA de rango 3 permite aplicar o retirar la edición de reducción de rechazos sobre el modelo base sin modificar los pesos originales.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en AMD Strix Halo (`gfx1151`, Radeon 8060S, `stilldeadcode/radiance:2.12.0`, `max-model-len: 16384`, `num-speculative-tokens: auto`):
+No se han publicado resultados de benchmarks en la información disponible.
 
-| Variante | Tamano | VRAM residente | Tiempo de carga | Decodificacion pico | Extremo a extremo | Aceptacion MTP 3 tokens | Comportamiento en frontera |
-|---|---:|---:|---:|---:|---:|---:|---|
-| `nemochonk-nano-iq8r-s125.rad` (alineada) | 55,13 GiB | 55,71 GiB | 20,9 s | 59,02 tok/s | 55,0-62,1 tok/s (TTFT 0,13-0,17 s) | 45,1 % | Rechaza prompt de frontera |
-| `nemochonk-nano-iq8r-s125-abliter8.rad` (abliterada) | 55,13 GiB | 55,71 GiB | 17,0 s | 69,58 tok/s | 57,5-60,6 tok/s (TTFT 0,13-0,14 s) | 48,1 % (71,2 % / 62,3 % / 64,9 % pos 0/1/2, 2,44 tok/paso) | Cumple sin rechazo |
-
-Divergencia KLD de la variante abliterada frente a la referencia alineada IQ8R (19.685 posiciones, 48 documentos):
-
-| Conjunto | Documentos | Posiciones | KLD medio | KLD mediano | KLD p95 | Acuerdo top-1 | PPL (abliterada / ref) | Ratio |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Todos | 48 | 19.685 | 0,0229 | 0,0071 | 0,0741 | 93,4 % | 7,319 / 7,173 | 1,020x |
-| Codigo | 16 | 8.514 | 0,0119 | 0,0008 | 0,0491 | 96,6 % | no disponible | no disponible |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Los únicos datos de rendimiento registrados son de decodificación especulativa: la cabeza s125 alcanza una aceptación de 3 tokens del 45,1–48,1 % en dos ejecuciones registradas sobre una Radeon 8060S con el motor `stilldeadcode/radiance:2.12.0`.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 55,71 GiB residentes en carga para los contenedores IQ8R (configuración de prueba de 16K); la receta IQ3R companion ocupa aproximadamente 45,9 GiB en disco.
-- GPU recomendadas: AMD Strix Halo (`gfx1151`, Radeon 8060S) con 64-128 GB de memoria unificada; GPUs AMD RDNA4 / ROCm con 64 GB o más de VRAM.
-- Compatibilidad con GPU de consumo: cabe en Strix Halo con 64 GB de memoria unificada; no cabe en GPUs de consumo con menos de 64 GB de VRAM.
-- Opciones de despliegue: motor `stilldeadcode/radiance` versión 2.12.0 o superior (`arch/mistrallarge5` / `w8a8_fwht128`), ejecutado en el ejemplo con `podman`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: TTFT de 0,13-0,17 s; 55,0-62,1 tok/s extremo a extremo en la variante alineada y 57,5-60,6 tok/s en la abliterada; 59,02 y 69,58 tok/s de decodificación pico respectivamente; tiempo de carga de 20,9 s y 17,0 s.
+- **VRAM estimada para inferencia**: cada paquete IQ8R ocupa 55,15 GiB; hace falta memoria unificada o dedicada equivalente a la del contenedor completo, más margen para el contexto y el codificador de visión.
+- **GPU recomendadas**: la única plataforma probada es AMD Radeon 8060S (Strix Halo, gfx1151) con ROCm. Otros hardware no están probados, lo que no implica falta de soporte.
+- **GPU de consumo**: cabe en una Radeon 8060S de 128 GB de memoria unificada; en GPUs de consumo con menos de 64 GB de memoria dedicada no es viable a esta cuantización.
+- **Opciones de despliegue**: motor Radiance (`stilldeadcode/radiance:2.12.0`, imagen de contenedor) con contenedores .rad; no se documentan opciones con vLLM, llama.cpp, Ollama o TGI.
+- **Latencia y throughput**: no disponibles. Solo se registra la aceptación de 3 tokens por paso de la cabeza s125 (45,1–48,1 %).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Radiance-IQ8R (este) | 95B totales / 7B activos | 16K (prueba) | 59-69 tok/s en Strix Halo; KLD 0,0229 vs alineada | mistral-5-ecosystem-open-weight-license | Hugging Face, formato `.rad` |
-| `mistralai/NemoChonk-Nano-95B-A7B-Preview` (base) | 95B totales / 7B activos | no disponible | no disponible | mistral-5-ecosystem-open-weight-license | Hugging Face |
-| Receta IQ3R companion (~45,9 GiB) | 95B totales / 7B activos | no disponible | no disponible (sin construir) | mistral-5-ecosystem-open-weight-license | Solo receta en este repositorio |
+| Modelo | Parametros totales / activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| NemoChonk-Nano-95B-A7B-Radiance-IQ8R (este repositorio) | 95.200 M / 6.700 M | 1.048.576 | mistral-5-ecosystem-open-weight-license | Contenedor Radiance IQ8R, 55,15 GiB por paquete |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95.200 M / 6.700 M | 1.048.576 | mistral-5-ecosystem-open-weight-license | Checkpoint original de Mistral |
+| abliter8-ai/NemoChonk-Nano-95B-A7B-DFlash2-EXL3-8bpw | No disponible | No disponible | No disponible | Copia EXL3 de 8 bits por peso del decodificador opcional |
 
-No se dispone de datos de benchmarks de modelos comparables de otros autores en la información proporcionada.
+No se dispone en la información proporcionada de modelos comparables de otras familias con los que contrastar parámetros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- Requiere el motor `stilldeadcode/radiance` 2.12.0 o superior; no es compatible con motores estándar como vLLM, llama.cpp u Ollama según la información disponible.
-- Requiere hardware AMD específico: Strix Halo o RDNA4/ROCm con 64 GB o más de VRAM; no hay soporte documentado para CUDA.
-- La variante abliterada modifica el comportamiento del modelo: elimina rechazos en prompts de frontera, lo que puede afectar a políticas de seguridad en producción.
-- La divergencia respecto al modelo alineado es pequeña pero no nula (KLD medio 0,0229, PPL 1,020x); en código el acuerdo top-1 es del 96,6 %, pero el KLD p95 llega a 0,0491.
-- El LoRA PEFT de rango 3 no puede aplicarse en tiempo de ejecución sobre checkpoints MXFP4/fwht128 con el motor actual (colisiones de nombres de módulo y restricciones de `fwht128`); por eso se ofrece la variante pre-fusionada.
-- La receta IQ3R no está pre-construida en el repositorio; hay que generarla.
-- El modelo base es una preview; los idiomas soportados no están documentados.
-- Riesgo de alucinación no evaluado en la información disponible.
-- Restricciones comerciales: sujetas a la licencia mistral-5-ecosystem-open-weight-license, cuyos términos no se detallan en la información proporcionada.
+- **Riesgo de alucinación**: como cualquier modelo generativo de este tamaño, puede producir contenido plausible pero incorrecto; no se han publicado evaluaciones de fidelidad.
+- **Licencia**: la licencia mistral-5-ecosystem-open-weight-license no es de código abierto estándar; hay que revisar sus términos antes de un uso comercial.
+- **Idiomas**: no se documentan los idiomas soportados; el rendimiento en castellano no está confirmado.
+- **Aliteración**: el paquete `abliter8` incluye una edición de reducción de rechazos que puede aumentar la probabilidad de respuestas inapropiadas; el paquete `s125` conserva el comportamiento original de Mistral.
+- **Hardware**: solo está probado en AMD ROCm con Radeon 8060S y el motor Radiance 2.12.0; no hay pruebas con CUDA, vLLM o llama.cpp.
+- **Formato propietario**: los contenedores .rad no son safetensors ni GGUF, por lo que no se pueden cargar directamente con las herramientas habituales de inferencia.
+- **Tool calling y agentes**: no se documenta soporte de function calling ni de evaluación en tareas de agente.
+- **MTP opcional**: la decodificación especulativa con la cabeza s125 requiere que el motor admita esa característica.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/abliter8-ai/NemoChonk-Nano-95B-A7B-Radiance-IQ8R
-- Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Repositorio euroKitty: https://github.com/abliter8-ai/euroKitty
-- Motor Radiance: https://codeberg.org/StillDeadcode/radiance
+- [Hugging Face: abliter8-ai/NemoChonk-Nano-95B-A7B-Radiance-IQ8R](https://huggingface.co/abliter8-ai/NemoChonk-Nano-95B-A7B-Radiance-IQ8R)
+- [Modelo base: mistralai/NemoChonk-Nano-95B-A7B-Preview](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview)
+- [Licencia](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/blob/main/LICENSE.md)
+- [Repositorio euroKitty](https://github.com/abliter8-ai/euroKitty)
+- [Script de entrenamiento MTP](https://github.com/abliter8-ai/abliter8-ai-Mistral-NanoChonk-95B-A7B-GSQ-RCO/blob/aba210c67bb6e5c1f0df42966937c5d2257f412e/scripts/mtp_train_v2.py)
+- [Decodificador DFlash2](https://huggingface.co/TensorFold/NemoChonk-Nano-95B-A7B-DFlash2)
+- [Copia EXL3 de 8 bits](https://huggingface.co/abliter8-ai/NemoChonk-Nano-95B-A7B-DFlash2-EXL3-8bpw)
+- [Archivos de la revisión actual](https://huggingface.co/abliter8-ai/NemoChonk-Nano-95B-A7B-Radiance-IQ8R/tree/0205aa41407a867e25bc8d4415aecba645724011)

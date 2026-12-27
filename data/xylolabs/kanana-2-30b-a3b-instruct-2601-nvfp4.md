@@ -2,118 +2,113 @@
 
 ## Resumen
 
-Kanana-2-30B-A3B-Instruct-2601 en cuantizacion NVFP4 es una version comprimida en 4 bits del modelo instruccional kanana-2-30b-a3b-instruct-2601 de Kakao Corp, publicada por Xylolabs. El modelo base es un Mixture of Experts (MoE) de 30.000 millones de parametros totales con solo 3.000 millones activos por token, disenado especificamente para cargas de trabajo agenticas: tool calling, seguimiento de instrucciones complejas y razonamiento logico.
+`Xylolabs/kanana-2-30b-a3b-instruct-2601-NVFP4` es la version cuantizada en NVFP4 (W4A16) del modelo instructivo `kakaocorp/kanana-2-30b-a3b-instruct-2601` de Kakao. Se trata de una cuantizacion de solo pesos publicada por Xylolabs que reduce el peso de los ficheros a 18,03 GB manteniendo una fidelidad alta respecto al BF16 original (KL media de 0,09028 y 88,39 % de acuerdo top-1 sobre ventanas de 512 tokens).
 
-La relevancia de esta version cuantizada radica en que reduce el peso del repo a 18,03 GB, lo que permite servir el modelo en una unica unidad NVIDIA DGX Spark con vLLM y una longitud maxima de 32.768 tokens. La cuantizacion W4A16 aplica pesos en FP4 (NVFP4) manteniendo activaciones en 16 bits, con una divergencia KL media de 0,09028 frente a BF16 y un 88,39% de acuerdo top-1 segun los benchmarks del autor de la cuantizacion.
+El modelo base pertenece a la familia Kanana-2, disenada especificamente para IA agentica, con mejoras en tool calling, seguimiento de instrucciones complejas y razonamiento logico. Emplea una arquitectura MoE con MLA (Multi-head Latent Attention), 30B parametros totales y 3B activos, con una ventana de contexto nativa de 32.768 tokens y soporte para seis idiomas (coreano, ingles, japones, chino, tailandes y vietnamita).
 
-El modelo hereda la arquitectura MLA (Multi-head Latent Attention) y el esquema MoE de la familia Kanana-2, con 128 expertos, 6 seleccionados por token y 2 compartidos, ademas de un tokenizador nuevo con mejoras de eficiencia superiores al 30% en coreano y soporte nativo para seis idiomas: coreano, ingles, japones, chino, tailandes y vietnamita.
+Su relevancia ahora es practica: permite servir un modelo MoE de 30B en una unica GPU de memoria compartida tipo NVIDIA DGX Spark usando vLLM con `--quantization modelopt_fp4`, algo inviable en BF16 por el tamano de los pesos. La licencia Kanana heredada del modelo base impone obligaciones de cumplimiento adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con MLA (Multi-head Latent Attention), tipo deepseek_v3 |
+| Arquitectura | MoE con MLA (Multi-head Latent Attention), tipo `deepseek_v3`; 48 capas, 1 capa densa |
 | Parametros totales | 30B (segun model card del modelo base) |
-| Parametros activos | 3B (6 de 128 expertos seleccionados + 2 compartidos) |
-| Longitud de contexto | 32.768 tokens |
-| Tipos de cuantizacion | NVFP4 (W4A16), pesos en FP4 con escalas; sin escalas de activacion |
-| Idiomas soportados | Coreano, ingles, japones, chino, tailandes y vietnamita |
-| Licencia | Kanana License (heredada del modelo base; uso comercial sujeto a sus terminos) |
-| Formato de pesos | safetensors (formato vLLM modelopt_fp4) |
+| Parametros activos | 3B (6 expertos seleccionados de 128, mas 2 expertos compartidos) |
+| Longitud de contexto | 32.768 tokens (nativo, segun model card del modelo base; `--max-model-len 32768` en el ejemplo de vLLM) |
+| Tipos de cuantizacion | NVFP4 W4A16 (solo pesos, sin escalas de activacion); etiquetado como 8-bit/modelopt en los tags del repo |
+| Idiomas soportados | Coreano, ingles, japones, chino, tailandes y vietnamita (segun model card del modelo base); tokenizer nuevo, mas de un 30 % de eficiencia en coreano |
+| Licencia | Kanana License (`license: other`, `license_name: kanana-license`) |
+| Formato de pesos | safetensors (5 shards, 18,03 GB en total), compatible con transformers y vLLM |
 
-Capas: 48 (1 densa). Vocabulario: 128.256 tokens. Tamano del repo: 18,0 GB.
+Datos adicionales del modelo base: vocabulario de 128.256 tokens. Tamano del repo: 18,0 GB. Modelo base exacto: `kakaocorp/kanana-2-30b-a3b-instruct-2601` (commit `4a781fe502`).
 
 ## Arquitectura y entrenamiento
 
-El modelo base kanana-2-30b-a3b-instruct-2601 emplea una arquitectura de transformer con Mixture of Experts: 128 expertos por capa, 6 seleccionados por token y 2 compartidos, distribuidos en 48 capas (una de ellas densa). La atencion usa Multi-head Latent Attention (MLA), mecanismo que comprime las proyecciones de clave y valor en espacios latentes de baja dimension, reduciendo la memoria asociada a la cache KV durante la inferencia con contexto largo. Esto permite ampliar el contexto de forma mas eficiente en comparacion con la atencion multi-cabeza estandar.
+La arquitectura es un transformer con mezcla de expertos (MoE) y atencion MLA, la misma estructura que usa la familia DeepSeek V3 (tag `deepseek_v3` en el repo). Consta de 48 capas, de las cuales 1 es densa; 128 expertos con 6 seleccionados por token y 2 expertos compartidos, lo que da 3B parametros activos sobre un total de 30B. Esto reduce el coste por token en inferencia respecto a un modelo denso equivalente y permite alto throughput con memoria contenida.
 
-El entrenamiento del modelo base procede de un proceso de preentrenamiento y postentrenamiento publicado por Kakao Tech en enero de 2026, con una variante thinking (modo de razonamiento deliberado) y otra instruccional. No se dispone de cifras detalladas sobre el numero de tokens de entrenamiento, composicion del dataset ni sobre el uso de RLHF, DPO u otras tecnicas de alineacion en la informacion proporcionada. El autor indica que no se utilizaron datos de usuarios de Kakao.
-
-La cuantizacion NVFP4 de Xylolabs aplica W4A16 (pesos en 4 bits, activaciones en 16 bits) con el formato modelopt de vLLM. La actualizacion del 2026-12-23 sustituye los pesos por una version en la que las capas que vLLM fusiona comparten una unica escala y los ficheros no incluyen escalas de activacion. Segun sus mediciones, solo redondeando los pesos (sin cuantizar activaciones) la perplejidad en WikiText-2 pasa de 13,0 (BF16) a 13,2, y la de held-out de 20,2 a 20,5.
+La cuantizacion de Xylolabs es NVFP4 W4A16, generada con el pipeline `modelopt` y servida mediante `modelopt_fp4` en vLLM. Las capas que vLLM fusiona comparten una unica escala y los ficheros no incluyen escalas de activacion: es una cuantizacion de pesos unicamente. Segun la model card, con activaciones en 4 bits adicionales la perplejidad empeora (14,0 y 21,4 frente a 13,2 y 20,5 con solo pesos). No hay informacion disponible sobre el numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF/DPO en la informacion proporcionada; la model card del modelo base solo indica que no se usaron datos de usuarios de Kakao en preentrenamiento ni postentrenamiento.
 
 ## Capacidades
 
-- Generacion de texto conversacional en modo instruct.
-- Tool calling y function calling, con soporte mejorado respecto a Kanana anterior.
-- Seguimiento de instrucciones complejas y razonamiento logico paso a paso.
-- Uso en agentes y razonamiento multi-paso.
-- Multiples turnos con contexto largo (hasta 32.768 tokens).
-- Capacidades multilingues nativas en coreano, ingles, japones, chino, tailandes y vietnamita.
-- Tokenizador rediseñado, con mejor eficiencia en coreano (superior al 30%).
-- Variantes asociadas de la misma familia con modo de pensamiento deliberado (modelo thinking) y base sin instruccion.
-- Cuantizacion NVFP4 pensada para despliegue en vLLM con `modelopt_fp4`.
+- Generacion de texto conversacional en modo instruct, con seguimiento de instrucciones complejas.
+- Tool calling y function calling, con enfasis explicito de la familia Kanana-2 en IA agentica.
+- Razonamiento multi-paso y agentes; el modelo base introduce variantes de razonamiento con "etiquetas think".
+- Razonamiento logico y resolucion de problemas complejos.
+- Multilingue en seis idiomas: coreano, ingles, japones, chino, tailandes y vietnamita.
+- Contexto largo de hasta 32.768 tokens para documentos extensos o conversaciones de muchos turnos.
+- Compatible con `text-generation-inference`, `transformers` y endpoints compatibles.
+- No se documentan capacidades de vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada en seis idiomas: el modelo procesa conversaciones multi-turno con hasta 32.768 tokens de contexto y responde de forma coherente en coreano, ingles, japones, chino, tailandes y vietnamita, adecuado para un mismo asistente regional.
-- Orquestacion de agentes con tool calling: integrado en pipelines agenticos donde el modelo decide que funcion invocar (busqueda, bases de datos, APIs) y encadena llamadas en varios pasos.
-- Asistentes de programacion y consultas tecnicas: aunque no se reportan benchmarks de codigo, el MoE de 3B activos reduce el coste por token, util para bucles de decoracion de codigo asistidos por agente donde la herramienta externa hace de linter o compilador.
-- Procesamiento de documentos largos: clasificacion, resumen y extraccion de informacion en informes extensos gracias a la ventana de 32.768 tokens, con MLA para cache KV compacta.
-- Despliegue en infraestructura limitada (DGX Spark o una sola GPU): los 18,03 GB de pesos NVFP4 permiten servir el modelo en una unica maquina con vLLM 0.35.0rc1 y `--quantization modelopt_fp4`, ideal para entornos de pruebas o demos.
-- Sistemas de traduccion asistida y localizacion para idiomas asiaticos: el nuevo tokenizador y el entrenamiento en los seis idiomas lo hacen adecuado para traductores que cubren combinaciones como coreano-japones o chino-vietnamita.
-- Evaluacion comparativa de tecnicas de cuantizacion en investigacion: el repo incluye BENCHMARKS.md, accuracy-by-size.csv y graficas de divergencia KL que permiten medir el impacto de NVFP4 frente a BF16.
+- Atencion al cliente multi-turno en coreano o japones: el modelo gestiona conversaciones largas gracias a los 32.768 tokens de contexto y a un tokenizador optimizado para coreano con mas de un 30 % de eficiencia.
+- Agentes con tool calling en producción: puede orquestar llamadas a APIs y funciones dentro de `vLLM` con el backend `modelopt_fp4`, con el compromiso de 3B activos por token que da throughput alto.
+- Razonamiento sobre documentos extensos: analisis de contratos, informes o documentacion tecnica en varios idiomas, aprovechando la ventana de 32K y el enfoque de la familia en razonamiento deliberado con "etiquetas think".
+- Despliegue en hardware de un solo nodo o DGX Spark: la cuantizacion W4A16 de 18,03 GB permite servir el modelo en una GPU con memoria compartida con la CPU, escenario confirmado en la model card.
+- Evaluacion de fidelidad de cuantizacion: util como referencia por sus metricas KL y top-1 frente a BF16 sobre WikiText-2 y conjuntos de chat.
+- Pipeline de agentes de codigo: la model card incluye un prompt listo para agentes de programacion, lo que sugiere uso como asistente via API self-provisionada.
+- Traduccion y localizacion en el arbol de idiomas soportado (KR/EN/JA/ZH/TH/VI) en entornos donde no se dispone de API externa.
 
 ## Benchmarks y rendimiento
 
-Segun las mediciones del autor de la cuantizacion (Xylolabs), comparando la version NVFP4 con el modelo BF16 sobre 80 ventanas de WikiText-2, 35 conversacionales y 39 held-out de 512 tokens:
+Datos publicados por Xylolabs comparando la cuantizacion NVFP4 (W4A16) con el BF16 original sobre 80 ventanas de WikiText-2, 35 de chat y 39 de held-out de 512 tokens:
 
-| Modelo | Tamano | WikiText-2 KL | Chat KL | Held-out KL | Mean KL | Top-1 | Answers |
+| Quant | Tamano | WikiText-2 KL | Chat KL | Held-out KL | KL media | Top-1 | Respuestas |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Xylolabs NVFP4 (W4A16) | 18,03 GB | 0,07783 | 0,08465 | 0,10835 | 0,09028 | 88,39% | 7/7 (BF16 7/7) |
+| Xylolabs NVFP4 (W4A16) | 18,03 GB | 0,07783 | 0,08465 | 0,10835 | 0,09028 | 88,39 % | 7/7 (BF16 7/7) |
 
 Perplejidad servida en vLLM sobre NVIDIA DGX Spark:
 
-| Modelo servido | Redondeo | WikiText-2 perplejidad | Held-out perplejidad |
+| Configuracion | Redondeo | Perplejidad WikiText-2 | Perplejidad held-out |
 |---|---|---:|---:|
-| Xylolabs NVFP4, DGX Spark | solo pesos | 13,2 | 20,5 |
-| BF16, DGX Spark | - | 13,0 | 20,2 |
+| Xylolabs NVFP4 | solo pesos | 13,2 | 20,5 |
+| BF16 | - | 13,0 | 20,2 |
 
-La version con activaciones tambien en 4 bits obtuvo 14,0 y 21,4 en el DGX Spark, segun el autor.
+Adicionando activaciones de 4 bits, la perplejidad sobre DGX Spark sube a 14,0 y 21,4. Los ficheros `BENCHMARKS.md` y `accuracy-by-size.csv` del repo contienen los numeros sin redondear y mas variantes de cuantizacion.
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible para esta version cuantizada. Los datos de KL y perplejidad provienen de la model card de Xylolabs.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 18,03 GB solo de pesos NVFP4; hay que anadir cache KV de MLA y buffers de activacion en 16 bits (segun longitud de contexto y batch).
-- GPU compatible: el autor reporta arranque en NVIDIA DGX Spark con vLLM 0.35.0rc1.dev1031 y `--quantization modelopt_fp4 --max-model-len 32768`. La cuantizacion NVFP4 requiere soporte hardware para FP4 (arquitecturas NVIDIA Blackwell); no se indica compatibilidad con generaciones anteriores.
-- Cabe en GPU consumer solo si la GPU soporta el formato FP4 (habria que validar arquitecturas; no disponible en la informacion proporcionada).
-- Opciones de despliegue: vLLM con cuantizacion `modelopt_fp4` (comando publicado por el autor). No se menciona soporte de llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput: no disponibles. El modelo activa solo 3B parametros por token, lo que en teoria reduce el coste de calculo por token frente a un modelo denso de 30B, pero no se han publicado cifras concretas.
+- VRAM estimada: los pesos NVFP4 ocupan 18,03 GB; con overhead de KV cache y activaciones para 32K de contexto hay que prever margen adicional. La model card usa `--gpu-memory-utilization 0.8` en DGX Spark, donde la memoria se comparte con la CPU; en una GPU con memoria propia puede omitirse.
+- GPU recomendadas: validado en un NVIDIA DGX Spark (una GPU) con vLLM 0.35.0rc1.dev1031; por memoria, encaja en GPU de 24 GB o mas si se ajusta la longitud de contexto, y es holgado en A100 40/80GB, H100 y L40S.
+- GPU de consumo: 18 GB de pesos requieren al menos una RTX 3090/4090 de 24 GB; no se documentan pruebas en estas tarjetas ni soporte de kernels NVFP4 en GeForce.
+- Opciones de despliegue: vLLM con `--quantization modelopt_fp4` (comando incluido en la model card); compatible con `text-generation-inference` y con `transformers` como libreria; no se documenta soporte de llama.cpp ni Ollama para formato NVFP4.
+- Latencia y throughput: no disponibles; solo se cita como argumento que el diseno MoE con 3B activos busca alto throughput.
+- Tamano de repo: 18,0 GB; la descarga incluye cinco shards reemplazados en el changelog del 2026-12-23.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Estado |
-|---|---|---|---|---|---|
-| Kanana-2-30B-A3B-Instruct-2601 (BF16, Kakao Corp) | 30B totales / 3B activos | 32.768 | Kanana License | safetensors BF16 | base oficial |
-| Kanana-2-30B-A3B-Thinking-2601 | 30B totales / 3B activos | 32.768 | Kanana License | safetensors | variante con modo thinking |
-| Kanana-2-30B-A3B-Base-2601 | 30B totales / 3B activos | 32.768 | Kanana License | safetensors | base sin instruccion |
-| Esta version (Xylolabs NVFP4) | 30B totales / 3B activos | 32.768 | Kanana License | safetensors NVFP4 | cuantizada, 18,03 GB |
+| Modelo | Parametros | Activos | Contexto | Formato | Licencia | Disponibilidad |
+|---|---:|---:|---:|---|---|---|
+| Xylolabs kanana-2-30b-a3b NVFP4 | 30B | 3B | 32K | NVFP4 W4A16, safetensors | Kanana License | HF, vLLM `modelopt_fp4` |
+| kakaocorp/kanana-2-30b-a3b-instruct-2601 (BF16) | 30B | 3B | 32K | BF16, safetensors | Kanana License | HF, transformers, TGI |
+| kanana-2-30b-a3b-2601 (variante de razonamiento) | 30B | 3B | 32K | BF16, safetensors | Kanana License | HF |
+| kanana-2-30b-a3b (release 2025/12) | 30B | 3B | no disponible en la informacion | safetensors | Kanana License | HF |
 
-No se dispone de datos comparativos de rendimiento frente a modelos de otros autores (por ejemplo, otros MoE de ~30B con 3B activos) en la informacion proporcionada. La unica comparacion disponible es la de Xylolabs entre la version NVFP4 y BF16 del mismo modelo, con las cifras de KL y perplejidad mostradas en la seccion de benchmarks.
+Las cifras de rendimiento entre cuantizado y BF16 solo estan disponibles para el NVFP4 de Xylolabs frente a su base BF16 (KL media 0,09028, top-1 88,39 %); el resto de comparativas con modelos de otras familias no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion NVFP4 introduce degradacion medible: divergencia KL media de 0,09028 y acuerdo top-1 del 88,39% frente a BF16; la perplejidad en held-out pasa de 20,2 a 20,5.
-- El autor advierte de que la cuantizacion se realizo redondeando solo los pesos; la version con activaciones en 4 bits dio perplejidad notablemente peor (14,0 y 21,4 en el DGX Spark), por lo que no se recomienda mezclar cuantizaciones sin validar.
-- La licencia Kanana License no es una licencia open source estandar (MIT, Apache 2.0, etc.); incluye terminos propios que hay que revisar antes de uso comercial o de redistribucion.
-- El despliegue esta orientado a vLLM con `modelopt_fp4`; no se garantiza compatibilidad con otras herramientas (llama.cpp, Ollama, TGI, transformers estandar) ni con GPU sin soporte FP4.
-- No se han publicado resultados de benchmarks estandar del modelo base (MMLU, HumanEval, GSM8K) en la informacion disponible; la evaluacion del rendimiento real es limitada.
-- Sesgos conocidos y riesgo de alucinacion: no disponibles en la informacion proporcionada; como modelo generativo, existe riesgo de alucinacion y de sesgos entre idiomas, especialmente en los menos representados.
-- La model card del modelo base indica que no se usaron datos de usuarios de Kakao; no hay informacion sobre composicion del dataset ni sobre tecnicas de alineacion empleadas.
-- La version cuantizada no es un modelo distinto en capacidades, pero al ser una transformacion de pesos conviene validar tareas de tool calling y reasoning antes de ponerla en produccion.
-- El repo se actualizo el 2026-12-23 sustituyendo pesos; verificad el commit usado si se fija la version en un pipeline.
+- Solo cuantiza pesos: la activacion no esta cuantizada, y la model card advierte de que anadir activaciones de 4 bits degrada la perplejidad (14,0/21,4 frente a 13,2/20,5).
+- El changelog indica que el 2026-12-23 se reemplazaron los cinco shards; descargas anteriores producen resultados distintos. Las capas fusionadas por vLLM comparten una unica escala.
+- Licencia Kanana: `license: other`, `license_name: kanana-license`; el uso debe cumplir las leyes aplicables y las Guidelines for Responsible AI de Kakao, obligacion que se extiende a cualquiera a quien se cedan los ficheros. No es una licencia permisiva tipo MIT/Apache.
+- Riesgo de alucinacion y sesgos evaluados no documentados en la informacion proporcionada.
+- Cobertura de idiomas limitada a seis (KR/EN/JA/ZH/TH/VI); no hay datos de calidad en espanol ni en otros idiomas.
+- Compatibilidad limitada: el despliegue documentado es vLLM con backend `modelopt_fp4`; no se documenta soporte en llama.cpp u Ollama.
+- El recuento de parametros aparece sin verificar en los metadatos del repo; el tamano de 30B/3B procede de la model card del modelo base.
+- Las metricas de fidelidad de cuantizacion (KL, top-1, perplejidad) no equivalen a desempeno en tareas reales; no hay benchmarks de tareas publicados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/kanana-2-30b-a3b-instruct-2601-NVFP4
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/kanana-2-30b-a3b-instruct-2601-NVFP4
 - Modelo base: https://huggingface.co/kakaocorp/kanana-2-30b-a3b-instruct-2601
-- Variante base: https://huggingface.co/kakaocorp/kanana-2-30b-a3b-base-2601
-- Variante mid: https://huggingface.co/kakaocorp/kanana-2-30b-a3b-mid-2601
-- Variante thinking: https://huggingface.co/kakaocorp/kanana-2-30b-a3b-thinking-2601
 - Coleccion Kanana-2: https://huggingface.co/collections/kakaocorp/kanana-2
-- Blog de preentrenamiento: https://tech.kakao.com/posts/807
-- Blog de postentrenamiento: https://tech.kakao.com/posts/808
-- Teaser blog: https://tech.kakao.com/posts/804
-- Herramienta de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
-- BENCHMARKS.md: https://huggingface.co/Xylolabs/kanana-2-30b-a3b-instruct-2601-NVFP4/blob/main/BENCHMARKS.md
-- accuracy-by-size.csv: https://huggingface.co/Xylolabs/kanana-2-30b-a3b-instruct-2601-NVFP4/blob/main/accuracy-by-size.csv
+- BLOG de preentrenamiento de Kanana-2: https://tech.kakao.com/posts/807
+- Blog de postentrenamiento de Kanana-2: https://tech.kakao.com/posts/808
+- Teaser blog de Kanana-2: https://tech.kakao.com/posts/804
+- Repositorio del pipeline de cuantizacion de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Guias de IA responsable de Kakao: https://www.kakaocorp.com/page/responsible/detail/guidelinesForResponsibleAI
+- Benchmarks detallados: https://huggingface.co/Xylolabs/kanana-2-30b-a3b-instruct-2601-NVFP4/blob/main/BENCHMARKS.md
+- CSV de precision por tamano: https://huggingface.co/Xylolabs/kanana-2-30b-a3b-instruct-2601-NVFP4/blob/main/accuracy-by-size.csv

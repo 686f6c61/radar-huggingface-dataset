@@ -2,115 +2,99 @@
 
 ## Resumen
 
-Inkling-2-Mini-MTPLX-Bare-Speed-FP16 es un empaquetado cuantizado y adaptado del modelo Inkling-2-Mini de Thinking Machines Lab, publicado por el usuario Youssofal para su uso con MTPLX, un motor de inferencia local orientado a Apple Silicon (macOS, chips M1 y M2). El modelo base es un modelo de pesos abiertos de tipo MoE pensado para programación, agentes e imágenes, con 26.400 millones de parámetros totales y 3.400 millones activos por token, y una ventana de contexto de hasta 1 millón de tokens según la model card del modelo base.
+Inkling-2-Mini-MTPLX-Bare-Speed-FP16 es un paquete cuantizado del modelo abierto Inkling 2 Mini de Thinking Machines Lab, optimizado para ejecutarse en Macs con Apple Silicon (M1 y M2) mediante MTPLX, el runtime que lleva la predicción multi-token (MTP) a macOS. El modelo original es un Mixture-of-Experts de 26.400 millones de parametros totales, con 3.400 millones activos por token, cabeza draft propia y una ventana de contexto de hasta 1.048.576 tokens.
 
-Este empaquetado concreto almacena todos los tensores de 16 bits (torre de visión y cabeza de borrador incluidas) como float16, porque los Mac con M1 y M2 carecen de bfloat16 nativo, y mantiene los códigos de 4 y 8 bits del paquete padre. Las capas de expertos 0 a 19 conservan los pesos oficiales NVFP4 y las capas 20 a 23 se recodifican de MXFP8 a NVFP4; las proyecciones de atención, la cabeza de salida y el embedding usan pesos de 4 bits en grupos de 64, con calibración offline de activaciones y una base de Hadamard con signo plegada offline en las proyecciones de atención relativa.
+El paquete ocupa 16,02 GB e incluye vision (pipeline image-text-to-text), tool calling y capacidades de programacion y agentes. Los expertos estan en NVFP4 (4 bits), con atencion y capa de salida tambien en 4 bits y pesos en FP16; esta variante "Bare Speed" prioriza el tamano de descarga frente a la calidad de replicacion de distribucion (KL media de 0,0292 respecto a los pesos oficiales, 94,1% de coincidencia top-1).
 
-Su relevancia radica en que permite ejecutar un MoE de 26,4B con visión y decodificación especulativa (multi-token prediction) en Macs M1/M2 con 32 GB o más de memoria unificada, con un tamaño de descarga de 16,0 GB y un pico de memoria medido de 18,3 GiB sirviendo un prompt de 4.142 tokens.
+Su relevancia radica en hacer viable un MoE de 26B en equipos de consumo Apple con 32 GB de memoria unificada, y como ajuste tensionado en 24 GB, con soporte directo de clientes de agentes como Claude Code, Codex, OpenCode, Pi y Hermes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) con torre de visión; empaquetado para MTPLX (MLX en Apple Silicon) |
-| Parametros totales | 26.400 millones (26,4B), segun la model card del modelo base citada en el README |
-| Parametros activos | 3.400 millones (3,4B) por token |
-| Longitud de contexto | Hasta 1 millon de tokens (segun la model card del modelo base) |
-| Tipos de cuantizacion | NVFP4 (4 bits) en capas de expertos 0-19; NVFP4 recodificado desde MXFP8 en capas 20-23; 4 bits en grupos de 64 para proyecciones de atencion, cabeza de salida y embedding; tensores de 16 bits en float16; etiquetas del repo: 4-bit, 8-bit, fp16, nvfp4, modelopt |
-| Idiomas soportados | No disponible |
+| Arquitectura | Mixture-of-Experts (MoE) con cabeza draft de prediccion multi-token (MTP); runtime MLX/MTPLX |
+| Parametros totales | 26.4B (modelo base Inkling-2-Mini) |
+| Parametros activos | 3.4B por token |
+| Longitud de contexto | Hasta 1.048.576 tokens (segun memoria disponible: 28.672 con 24 GB, 163.840 con 32 GB, 749.568 con 64 GB, 1.048.576 con 96 GB o mas) |
+| Tipos de cuantizacion | Expertos NVFP4 (4 bits), ultimas 4 capas convertidas desde MXFP8; atencion y salida en 4 bits; pesos FP16 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (libreria mtplx) |
+| Formato de pesos | safetensors (runtime MTPLX/MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos (MoE) con 26,4B parámetros totales y 3,4B activos por token, según la model card del modelo base citada en el README. Incluye una torre de visión completa que permite leer capturas de pantalla, diagramas y fotografías, y una cabeza de borrador (draft head) que habilita decodificación especulativa mediante multi-token prediction (MTP): MTPLX redacta varios tokens por adelantado con la cabeza de borrador del propio modelo y los verifica en una sola pasada del modelo completo, de modo que la distribución de salida se mantiene.
+El modelo base thinkingmachines/Inkling-2-Mini es un Mixture-of-Experts de 26.4B parametros totales y 3.4B activos por token, con una cabeza draft para prediccion multi-token que habilita decodificacion especulativa. El paquete esta empaquetado en 24 capas de expertos: 20 en NVFP4 tal como los libero Thinking Machines y las 4 ultimas convertidas de MXFP8 a NVFP4, con atencion y proyeccion de salida cuantizadas a 4 bits y pesos en FP16 para Macs M1 y M2.
 
-Este empaquetado no modifica el entrenamiento del modelo base, sino su representación numérica: convierte a float16 todos los tensores de 16 bits (torre de visión y cabeza de borrador incluidas) para M1 y M2, mantiene NVFP4 en las capas de expertos 0-19, recodifica de MXFP8 a NVFP4 las capas 20-23 y aplica cuantización de 4 bits en grupos de 64 a las proyecciones de atención, la cabeza de salida y el embedding, con calibración offline de activaciones (redondeo consciente de activaciones) en las proyecciones de atención y la cabeza de salida, y una base de Hadamard con signo plegada offline en las proyecciones y tablas de atención relativa. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+Los datos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada. La innovacion tecnica destacable del ecosistema es MTPLX de Youssofal, que lleva MTP y decodificacion especulativa a Apple Silicon via MLX; el muestreo por defecto replica el de Thinking Machines (temperatura 1.0, sin top-p ni top-k).
 
 ## Capacidades
 
-- Generación de texto y razonamiento conversacional multi-turno.
-- Generación y ejecución de código: el README reporta 6 de 6 pruebas de código ejecutables superadas (3 tareas, 2 semillas cada una, temperatura 1,0).
-- Comprensión de imágenes: pipeline image-text-to-text con torre de visión completa; lee capturas de pantalla, diagramas y fotos (en la medición citada, leyó el nombre y ambos recuentos de una captura de un test fallido).
-- Llamada a herramientas (tool calling): en la medición citada, llamó a la herramienta solicitada con la ciudad indicada por el usuario.
-- Decodificación especulativa mediante multi-token prediction con cabeza de borrador propia.
-- Capacidades de agente y razonamiento multi-paso (el modelo base está orientado a agentes según el README).
-- Capacidades multilingües: no disponibles como dato explícito.
-- Modo de pensamiento: no disponible como dato explícito (las etiquetas del repo incluyen "thinking-machines", que hace referencia al autor del modelo base, no a un modo de pensamiento).
+- Generacion de texto, programacion y tareas de agentes.
+- Capacidad multimodal de vision: pipeline image-text-to-text, con lectura de capturas de pantalla (el autor documenta que el modelo leyo el nombre y los numeros de un test fallido desde una captura).
+- Soporte de tool calling y function calling.
+- Soporte de flujos de agentes multi-paso, compatible con clientes como Claude Code, Codex, OpenCode, Pi y Hermes.
+- Capacidades multilingues: no disponibles.
+- Ventana de contexto muy extendida (hasta 1.048.576 tokens segun memoria disponible).
+- Ejecucion local en macOS 14 o superior sobre Apple Silicon, con APIs OpenAI y Anthropic servidas localmente (127.0.0.1:8000).
 
 ## Casos de uso
 
-- Asistente de programación local en Mac: el modelo puede generar y revisar código en un flujo de trabajo con prompts de miles de tokens (se midió con un prompt de 4.142 tokens) y ejecutar pruebas de código, lo que lo hace adecuado para desarrollo offline en un MacBook Pro o Mac Studio con M1/M2 y 32 GB o más.
-- Revisión de capturas de pantalla y diagramas: la torre de visión completa permite introducir capturas de errores, diagramas de arquitectura o fotos y obtener texto estructurado o diagnóstico; en la medición citada identificó el nombre y los recuentos de un test fallido a partir de una captura.
-- Agentes con llamada a herramientas: el soporte de tool calling y de razonamiento multi-paso permite construir agentes que consulten APIs o ejecuten acciones; en la medición citada llamó a la herramienta pedida con el parámetro correcto.
-- Procesamiento de documentos largos: con una ventana de hasta 1M tokens según la model card del modelo base, es adecuado para resumir o consultar repositorios, informes o bases de código extensas en local.
-- Asistencia conversacional en local con privacidad: al ejecutarse íntegramente en Apple Silicon mediante MTPLX, los datos no salen del equipo, lo que encaja en entornos con requisitos de confidencialidad.
-- Evaluación y prototipado de modelos MoE cuantizados: el empaquetado permite comparar el rendimiento de NVFP4 y 4 bits frente a los pesos oficiales (el README reporta 241 de 256 posiciones con el mismo token top y una divergencia KL media de 0,0292 tras un prompt de 4.142 tokens).
-- Generación de código en pipelines de CI/CD locales: las pruebas ejecutables superadas (6 de 6) y la integración por línea de comandos (`mtplx start`) permiten usarlo en tareas de verificación de parches en máquinas de desarrollo.
+- Asistente de programacion local en Mac: la integracion directa con Claude Code, Codex, OpenCode, Pi y Hermes permite lanzar un agente de codigo sobre los pesos locales con un solo comando `mtplx start`, sin enviar codigo a la nube.
+- Revision de codigo y depuracion asistida por capturas: el modelo puede leer errores en imagenes y sugerir correcciones, util en pipelines de revision donde los logs llegan como capturas de pantalla.
+- Agentes autonomos con tool calling: en tareas de varias etapas (buscar, editar, verificar), la cabeza MTP acelera la generacion sobre hardware Apple sin GPU dedicada.
+- Desarrollo asistido en equipos de memoria limitada: con 32 GB o incluso 24 GB de memoria unificada, se puede ejecutar un MoE de 26B en local, util para developers sin acceso a GPUs dedicadas.
+- Prototipado local con APIs OpenAI o Anthropic compatibles: mediante `mtplx serve` se expone el modelo en 127.0.0.1:8000 para conectar herramientas existentes que hablan esos protocolos.
+- Conversaciones tecnicas de contexto largo: la ventana escalable hasta 1.048.576 tokens permite cargar repositorios o documentacion extensa con 64-96 GB de memoria unificada.
+- Evaluacion offline y confidencial de modelos abiertos: al ser Apache 2.0 y ejecutarse en local, es adecuado para entornos con restricciones de privacidad de datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El README incluye mediciones propias de MTPLX 2.13 (22 de noviembre de 2026) realizadas en un MacBook Pro M5 Max con 128 GB, ejecutando la ruta de código de M1/M2 (mismos kernels y pesos float16):
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye, en cambio, metricas de fidelidad de cuantizacion frente a los pesos oficiales (KL media y coincidencia top-1) y tests internos:
 
-| Prueba | Resultado |
-|---|---|
-| Mismo token top que los pesos oficiales, 256 posiciones tras un prompt de 4.142 tokens | 241 de 256 (94,1%), divergencia KL media 0,0292 |
-| Pruebas de código ejecutables (3 tareas, 2 semillas, temperatura 1,0) | 6 de 6 superadas |
-| Captura de pantalla de un test fallido | Leyó el nombre del test y ambos recuentos |
-| Turno de llamada a herramienta | Llamó a la herramienta pedida con la ciudad indicada |
-| Pico de memoria sirviendo un prompt de 4.142 tokens | 18,3 GiB |
+| Paquete | Descarga | Expertos | Atencion, salida y vocabulario | KL media | Coincidencia top-1 |
+|---|---:|---|---|---:|---:|
+| **Bare Speed FP16** (este) | 16.02 GB | 4-bit (NVFP4) | 4-bit | 0.0292 | 94.1% |
+| Optimized Speed FP16 | 17.24 GB | 4-bit + 1 capa 8-bit (MXFP8) | 8-bit | 0.0155 | 96.1% |
+| Optimized Quality FP16 | 20.19 GB | como lanzado (4-bit, ultimas 4 capas 8-bit) | 16-bit | 0.0174 | 95.7% |
 
-Velocidad de decodificación (tokens por segundo) medida el 23 de noviembre de 2026 en un MacBook Pro M5 Max con 128 GB, con los mismos pesos oficiales (20,2 GB):
-
-| Prueba | MTPLX 2.13.2 | mlx-serve 26.11.4 pre-release | oMLX 0.8.3 |
-|---|---:|---:|---:|
-| Prompt de código, 4.142 tokens: primera petición tras carga | 96,2 | 79,0 | 62,9 |
-| Prompt de código, 4.142 tokens: petición repetida | 90,5 | 73,9 | 57,6 |
-| Prompt corto, 558 tokens | 75,0 | 72,3 | 56,8 |
-| Respuesta larga, 1.500 tokens | 78,1 | 70,1 | 53,0 |
-| Media de las cuatro pruebas | 85,0 | 73,8 | 57,6 |
-
-Cada motor con su propio paquete rápido (MTPLX Optimized Speed 17,2 GB; mlx-serve 8-bit 18,7 GB; oMLX oQ4e 16,9 GB):
-
-| Prueba | MTPLX 2.13.2 | mlx-serve 26.11.4 pre-release | oMLX 0.8.3 |
-|---|---:|---:|---:|
-| Prompt de código, 4.142 tokens: primera petición tras carga | 97,7 | 83,2 | 66,3 |
-| Prompt de código, 4.142 tokens: petición repetida | 101,2 | 85,6 | 74,9 |
-| Prompt corto, 558 tokens | 95,0 | 90,5 | 69,8 |
-| Respuesta larga, 1.500 tokens | 94,6 | 83,5 | 64,7 |
-| Media de las cuatro pruebas | 97,1 | 85,7 | 68,9 |
-
-Tiempo hasta el primer token con los pesos oficiales: 1,53 s en mlx-serve, 1,78 s en MTPLX y 2,54 s en oMLX para un prompt nuevo de 4.142 tokens; en petición repetida, 0,19 s, 0,81 s y 0,21 s respectivamente. Las cifras del 22 de noviembre de 2026 se registraron sobre los pesos iniciales del paquete, antes de la actualización de calibración de activaciones y de la base de Hadamard plegada.
+Medicion del 22 de noviembre de 2026, tras un prompt de 4.142 tokens y 256 posiciones en la ruta de codigo de M1/M2. Este paquete aprobo 6 de 6 tests pequenos de programacion. No hay velocidades medidas en M1/M2; como referencia, el gemelo BF16 alcanzo 61 tokens por segundo en un M5 Max con MTPLX 3.2.0.
 
 ## Requisitos de hardware
 
-- Memoria: MTPLX ofrece este paquete en Macs M1 y M2 con 32 GB o más de memoria unificada, desde MacBook Pro hasta Mac Studio. La descarga es de 16,0 GB y el pico de memoria medido sirviendo un prompt de 4.142 tokens es de 18,3 GiB.
-- GPU recomendadas: Apple Silicon M1 y M2 (paquete FP16); los Mac más recientes usan el paquete padre (Inkling 2 Mini Bare Speed). No se dispone de requisitos para GPU NVIDIA o AMD.
-- Cabe en GPU de consumo: sí, en Macs Apple Silicon con 32 GB o más; no hay datos para GPUs de consumo de NVIDIA o AMD.
-- Opciones de despliegue: MTPLX (aplicación y línea de comandos `mtplx start`), librería mtplx sobre MLX. El README compara con mlx-serve y oMLX como motores alternativos en Mac.
-- Latencia y throughput: en un M5 Max con 128 GB, media de 85,0 tok/s con pesos oficiales y 97,1 tok/s con el paquete rápido de MTPLX; tiempo hasta el primer token de 1,78 s para un prompt nuevo de 4.142 tokens y 0,81 s en petición repetida. No se ha medido la velocidad en un M1 o M2 real.
+- VRAM/memoria estimada: 16.02 GB de descarga; requiere 32 GB de memoria unificada para ejecucion comoda y es un "ajuste tensionado" con 24 GB; 16-18 GB no son suficientes (el autor recomienda modelos mas pequenos en esos equipos).
+- GPU compatibles: Apple Silicon M1 y M2 (incluidos M1 Max, M1 Ultra, M2 Max, M2 Ultra), MacBook Pro y Mac Studio con macOS 14 o superior.
+- Cabe en GPU consumer: si, en equipos Mac de 24-32 GB o mas, mediante memoria unificada.
+- Opciones de despliegue: MTPLX 2.13 o posterior (recomendado 3.2 en M1-M4), instalable con `brew install youssofal/mtplx/mtplx` o `pip install mtplx`; app MTPLX para macOS; `mtplx serve` expone APIs OpenAI y Anthropic en 127.0.0.1:8000. No se indica soporte para vLLM, llama.cpp u Ollama.
+- Latencia y throughput: no medidos en M1/M2; referencia de 61 tok/s en M5 Max para el gemelo BF16.
 
 ## Comparativa con modelos similares
 
-No se dispone de comparativas con otros modelos de la misma categoría en la información proporcionada. La única comparación disponible es entre motores de inferencia ejecutando el mismo modelo (MTPLX, mlx-serve y oMLX), recogida en la sección de benchmarks.
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Inkling-2-Mini-MTPLX-Bare-Speed-FP16 | 26.4B totales / 3.4B activos | Hasta 1.048.576 tokens | 4-bit (NVFP4) + FP16 | Apache 2.0 | Mac M1/M2 via MTPLX |
+| Inkling-2-Mini-MTPLX-Optimized-Speed-FP16 | 26.4B totales / 3.4B activos | Hasta 1.048.576 tokens | 4-bit con 1 capa 8-bit; atencion/salida 8-bit | Apache 2.0 | Mac M1/M2, 32 GB |
+| Inkling-2-Mini-MTPLX-Optimized-Quality-FP16 | 26.4B totales / 3.4B activos | Hasta 1.048.576 tokens | como el oficial (4-bit, ultimas 4 capas 8-bit); atencion/salida 16-bit | Apache 2.0 | Mac M1/M2, 36 GB+ |
+| Qwen 3.5 9B FP16 (MTPLX) | no disponible | no disponible | FP16 | no disponible | Mac M1/M2 con 16-18 GB (modelo mas pequeno sugerido) |
+| MiMo V2.6 Qwen 9B (MTPLX) | no disponible | no disponible | no disponible | no disponible | Mac M3-M5 con 16-18 GB |
 
 ## Limitaciones y advertencias
 
-- El README indica que este paquete no se ha ejecutado todavía en un M1 o M2 real; las mediciones se hicieron en un M5 Max siguiendo la ruta de código de M1/M2, por lo que la velocidad en M1/M2 no está verificada.
-- Las cifras de rendimiento del 22 de noviembre de 2026 corresponden a los pesos iniciales del paquete, anteriores a la calibración de activaciones y a la base de Hadamard plegada.
-- La cuantización introduce divergencia respecto a los pesos oficiales: 241 de 256 posiciones con el mismo token top y divergencia KL media de 0,0292 en la medición citada.
-- El recuento de parámetros del repositorio aparece marcado como no verificado; el dato de 26,4B totales y 3,4B activos procede de la model card del modelo base citada en el README.
-- No hay datos sobre sesgos, idiomas soportados ni riesgos de alucinación específicos en la información disponible.
-- Licencia Apache 2.0: permite uso comercial, pero deben respetarse las condiciones de la licencia; el modelo base es de Thinking Machines Lab y el empaquetado es de un tercero (Youssofal), lo que conviene tener en cuenta para soporte y trazabilidad.
-- El paquete está restringido a Macs con Apple Silicon (M1/M2) y a la librería mtplx; no es directamente utilizable en otros entornos de inferencia sin conversión.
-- El contexto de 1M tokens procede de la model card del modelo base; no se ha verificado en este empaquetado, y el pico de memoria medido corresponde a un prompt de 4.142 tokens.
+- Es una cuantizacion agresiva (4-bit en atencion, salida y vocabulario): KL media de 0.0292 y coincidencia top-1 del 94,1% frente a los pesos oficiales, frente al 0.0155 y 96,1% del paquete Optimized Speed. Puede degradar la calidad en tareas sensibles.
+- En 24 GB de memoria solo cabe un contexto de 28.672 tokens; la ventana maxima de 1.048.576 exige 96 GB o mas.
+- No hay mediciones de velocidad en M1/M2; el rendimiento sera inferior a los 61 tok/s del M5 Max con BF16.
+- Limitaciones de idioma: no Hay informacion disponible sobre idiomas soportados.
+- Sesgos conocidos y riesgo de alucinacion: no documentados en la model card; se recomienda validar en produccion como cualquier modelo cuantizado.
+- Licencia Apache 2.0, permisiva para uso comercial, pero el runtime MTPLX y el propio modelo base pueden tener condiciones propias; verificar antes de desplegar.
+- Requiere macOS 14 o superior y MTPLX 2.13 o posterior (en M1-M4 mejor 3.2), y no funciona en equipos de 16-18 GB.
+- Las etiquetas del modelo mencionan un modo de razonamiento (thinking), pero los detalles de comportamiento no estan disponibles.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Youssofal/Inkling-2-Mini-MTPLX-Bare-Speed-FP16
-- Paquete padre (Inkling 2 Mini Bare Speed): https://huggingface.co/Youssofal/Inkling-2-Mini-MTPLX-Bare-Speed
+- Modelo en Hugging Face: https://huggingface.co/Youssofal/Inkling-2-Mini-MTPLX-Bare-Speed-FP16
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- MTPLX: https://mtplx.com
-- Página del modelo en MTPLX: https://mtplx.com/models/inkling-2-mini/
-- Comparativa de motores: https://mtplx.com/compare/mlx-serve-vs-omlx-vs-mtplx/
+- Runtime MTPLX: https://mtplx.com
+- Benchmarks y tests de MTPLX para Inkling 2 Mini: https://mtplx.com/models/inkling-2-mini/
+- Comparativa MTPLX: https://mtplx.com/compare/
+- Paquete Optimized Speed FP16: https://huggingface.co/Youssofal/Inkling-2-Mini-MTPLX-Optimized-Speed-FP16
+- Paquete Optimized Quality FP16: https://huggingface.co/Youssofal/Inkling-2-Mini-MTPLX-Optimized-Quality-FP16
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

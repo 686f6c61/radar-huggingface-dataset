@@ -2,113 +2,128 @@
 
 ## Resumen
 
-Hachimi2-30-QT es un modelo de traduccion automatica neuronal chino-vietnamita desarrollado por ngocdang83, especializado en ficcion web china (webnovel) traducida al vietnamita en el estilo QT o *truyen convert*, con pronombres como *ta*, *nguoi*, *han* y *nang*. El modelo cuenta con 31,26 millones de parametros y una arquitectura Marian modificada con RoPE y SwiGLU, segun los metadatos del repositorio.
+Hachimi2-30-QT es un modelo de traduccion automatica chino-vietnamita desarrollado por ngocdang83, especializado en ficcion web del genero xianxia y wuxia con el estilo de traduccion conocido como QT o *truyen convert*. Convierte texto en chino simplificado (y acepta chino tradicional, que normaliza al simplificado) a vietnamita manteniendo el registro de pronombres caracteristico de este tipo de narrativa (*ta*, *nguoi*, *han*, *nang*). Cuenta con 31,26 millones de parametros y un vocabulario de 11.696 entradas SentencePiece.
 
-Su relevancia inmediata radica en la eficiencia: frente a su predecesor HachimiMT-60-QT v2.0, reduce el numero de parametros un 45% (de 56,96M a 31,26M) y ejecuta en CPU 1,37 veces mas rapido (72,50 frente a 52,96 frases por segundo en INT8 con 8 hilos), manteniendo e incluso mejorando la calidad medida por BLEU normalizado y por evaluacion ciega con jueces de IA. Incluye pesos en formato CTranslate2 (CPU INT8 y GPU FP16), ONNX Runtime y PyTorch FP32, ademas de una demo WebGPU que se ejecuta en el navegador con unos 63 MB de pesos.
+El modelo deriva de la arquitectura Marian, pero incorpora modificaciones propias: codificacion posicional rotatoria (RoPE) y capas feed-forward SwiGLU. No puede cargarse con la clase estandar `MarianMTModel` de `transformers`, sino que requiere el constructor `load_torch` del repositorio. Se distribuye en tres formatos de pesos (INT8 para CPU, FP16 para GPU NVIDIA y FP32 para PyTorch), con un repositorio de 0,3 GB.
 
-El modelo esta dirigido a un caso de uso muy concreto: traducir lineas independientes de novelas chinas (genero xianxia y similares) hacia vietnamita, con soporte para preservar lineas en blanco y conversion de chino tradicional a simplificado.
+La relevancia de esta version reside en su eficiencia: frente a HachimiMT-60-QT v2.0 reduce el numero de parametros un 45% (de 56,96 M a 31,26 M), ejecuta 1,37 veces mas rapido en CPU y mejora ligeramente en BLEU normalizado y en errores graves evaluados mediante juicio automatico ciego. Incluye ademas una demo WebGPU ejecutable en navegador con unos 63 MB de pesos descargados en la primera visita.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Marian modificada con RoPE y SwiGLU (transformer encoder-decoder) |
-| Parametros totales | 31.274.032 (31,26M) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | Hasta 511 tokens SentencePiece por linea antes del token de fin; maximo 256 tokens de salida por linea |
-| Tipos de cuantizacion | FP32 (PyTorch), FP16 (GPU), INT8 (CPU) |
-| Idiomas soportados | Chino (zh) y vietnamita (vi) |
-| Licencia | CC-BY-SA-4.0 |
-| Formato de pesos | CTranslate2 (INT8 y FP16), ONNX Runtime, safetensors/FP32 para PyTorch |
+| Arquitectura | Transformer seq2seq tipo Marian con RoPE y SwiGLU |
+| Parametros totales | 31,26 millones (31.274.032 segun metadatos del Hub) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | 511 tokens SentencePiece por linea de entrada; hasta 256 tokens de salida por linea (beam 4) |
+| Tipos de cuantizacion | INT8 (CPU, 31,7 MB), FP16 (GPU, 62,5 MB), FP32 (PyTorch, 125,1 MB) |
+| Idiomas soportados | chino (zh, simplificado y tradicional normalizado) a vietnamita (vi) |
+| Licencia | CC BY-SA 4.0 |
+| Formato de pesos | safetensors, CTranslate2, ONNX |
 | Vocabulario | 11.696 entradas SentencePiece |
-| Tamano del repositorio | 0,3 GB |
+| Version | v1.0 |
+| Fecha de publicacion | 2026-12-24 |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un modelo de traduccion encoder-decoder de la familia Marian, pero con la arquitectura extendida respecto a la clase estandar `MarianMTModel` de `transformers`: incorpora positional embeddings rotatorios (RoPE) y activacion SwiGLU en lugar de las variantes convencionales. Esta modificacion implica que la clase estandar de Marian no puede construir la arquitectura y la carga falla por discrepancia de tamano, por lo que el autor proporciona `marian_arch_ext.py` y una funcion `load_torch` para instanciar el modelo correctamente. La inferencia con ONNX Runtime y CTranslate2 hace uso de KV caching.
+El modelo es un traductor seq2seq basado en Marian, la arquitectura encoder-decoder de transformer que usa Hugging Face para sus modelos de traduccion clasicos. La diferencia clave frente a MarianMT estandar es la integracion de embeddings posicionales RoPE (rotary position embedding) y de capas SwiGLU en lugar de la activacion GeLU convencional. Los pesos estan particionados en tres formatos y los distintos backends de inferencia (CTranslate2, ONNX Runtime y PyTorch) usan cache KV y el mismo vocabulario de 11.696 piezas.
 
-Los datos de entrenamiento no estan detallados en la model card: no se indica el numero de tokens, la composicion del dataset, ni si se aplico RLHF, DPO o cualquier etapa de ajuste por preferencias. El dominio declarado de uso es la ficcion web china traducida al vietnamita en estilo QT. El modelo incluye un vocabulario de 11.696 entradas SentencePiece y una ventana por linea de hasta 511 tokens de entrada, lo que lo hace adecuado para segmentos de texto cortos y medios propios de una novela.
+No se han publicado en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del corpus ni si se aplico RLHF o DPO. El modelo se ha disenado especificamente para la traduccion independiente de lineas, preservando lineas en blanco y normalizando chino tradicional a simplificado antes de traducir. Las lineas se procesan de forma independiente, con un maximo de 511 tokens SentencePiece por linea antes del token final; las entradas mas largas deben dividirse en fronteras de frase o lanzan una `ValueError`.
 
 ## Capacidades
 
-- Traduccion directa chino a vietnamita linea a linea, preservando lineas en blanco.
-- Conversion automatica de chino tradicional a simplificado antes de traducir.
-- Generacion en estilo QT / truyen convert con pronombres caracteristicos (*ta*, *nguoi*, *han*, *nang*).
-- Inferencia por lotes: la funcion `translate` acepta una cadena o una lista de cadenas y devuelve el mismo tipo.
-- Decodificacion con beam search (beam size 4 por defecto, maximo 256 tokens de salida por linea).
-- Ejecucion en CPU (INT8) y en GPU NVIDIA (FP16, requiere CUDA 12 cuBLAS).
-- Despliegue en navegador mediante ONNX Runtime WebGPU (demo disponible).
-- No dispone de tool calling, function calling, modo agente ni razonamiento multi-paso: es un modelo de traduccion secuencial puro.
-- No soporta vision ni audio.
+- Traduccion chino-vietnamita registro QT/truyen convert con pronombres tipicos (*ta*, *nguoi*, *han*, *nang*).
+- Normalizacion automatica de chino tradicional a simplificado antes de traducir.
+- Procesamiento por lotes: el metodo `translate` acepta una cadena o una lista de cadenas y devuelve el mismo tipo.
+- Preservacion de saltos de parrafo y lineas en blanco.
+- Decodificacion con busqueda por haz (beam size 4 por defecto, maximo 256 tokens de salida por linea).
+- Inferencia en CPU con INT8, en GPU NVIDIA con FP16 (requiere CUDA 12 cuBLAS) y via ONNX Runtime.
+- Ejecucion en navegador mediante WebGPU en la demo moxhi.vietphrase.app.
+- Carga en PyTorch mediante `load_torch` y el modulo `marian_arch_ext.py`.
+- No se documenta soporte de tool calling, agentes, vision, audio ni modo pensamiento.
 
 ## Casos de uso
 
-- Traduccion masiva de novelas web chinas al vietnamita: el modelo procesa cada linea de forma independiente y conserva lineas en blanco, lo que permite integrarlo en pipelines de scraping y traduccion por capitulos completos con salida inmediata.
-- Traduccion en el navegador sin servidor: gracias a la demo WebGPU con unos 63 MB de pesos, un lector puede traducir pasajes desde su propio navegador sin enviar texto a servicios externos.
-- Aplicaciones de lectura personal en escritorio o movil: con CTranslate2 INT8 (31,7 MB) el modelo cabe en recursos muy limitados y se puede ejecutar en CPU a 72,5 frases por segundo con 8 hilos.
-- Preprocesado para sistemas de traduccion de mayor tamano: por su bajo coste, puede usarse como primera etapa o para pre-traduccion con reordenacion previa al revisor humano.
-- Generacion de subtitulos y dialogos breves en series o comics chinos con pronombres QT consistentes.
-- Evaluacion comparativa de calidad de traduccion: sirve como referencia ligera en benchmarks de traduccion zh-vi frente a modelos mayores.
-- Traduccion asistida en herramientas de edicion: al aceptar listas de cadenas, encaja en pipelines de edicion por lotes donde cada parrafo se traduce y se revisa individualmente.
+- Traduccion masiva de novelas de cultivo (xianxia/wuxia): el modelo esta afinado para el registro QT y puede procesar capitulos linea a linea con CTranslate2 en CPU, manteniendo los pronombres arcaicos y las convenciones del genero.
+- Localizacion editorial de ficcion web china: la preservacion de lineas en blanco y la division por linea permiten integrar el traductor en un pipeline que respeta la maquetacion del original.
+- Demo web en navegador: los pesos INT8/ONNX de ~63 MB permiten ofrecer traduccion en cliente via WebGPU sin enviar texto a servidores, util para lectores que quieren traducir a medida.
+- Servicio de traduccion de bajo coste en infraestructura modesta: al ejecutarse en CPU a 72,50 frases/s (INT8, 8 hilos, beam 4, lotes de 32), puede servir a varios usuarios concurrentes sin GPU.
+- Preprocesado y mineria de datos en vietnamita: traduccion de corpus chinos de dominio narrativo para alimentar sistemas de indexacion, resumen o analisis de tramas.
+- Sistema de lectura asistida: integrar el modelo en un lector de novelas que traduzca cada parrafo al vuelo mediante la API de `translate` y cachee resultados.
+- Evaluacion comparativa de traductores: casos de prueba documentados (75 casos dificiles conocidos) permiten validar regresiones al actualizar el modelo o cambiar la precision.
 
 ## Benchmarks y rendimiento
+
+Datos publicados en la model card. Todas las columnas de CTranslate2 usan 4.7.2, beam size 4, lotes de 32 y hasta 256 tokens de salida.
 
 | Metrica | FP32 (evaluacion) | FP16 GPU | INT8 CPU |
 |---|---:|---:|---:|
 | BLEU normalizado, 1.368 frases | 56,76 | 56,73 | 56,46 |
 | BLEU normalizado, 5.135 frases | 57,42 | 57,39 | 57,27 |
 
-Todas las mediciones usan CTranslate2 4.7.2, beam size 4, lotes de 32 y hasta 256 tokens de salida.
-
-Comparativa con el modelo predecesor:
+Comparativa frente a HachimiMT-60-QT v2.0:
 
 | Medida | HachimiMT-60-QT v2.0 | Hachimi2-30-QT | Diferencia |
 |---|---:|---:|---:|
-| Parametros | 56,96M | 31,26M | -45% |
+| Parametros | 56,96 M | 31,26 M | -45% |
 | Pesos INT8 | 58,1 MB | 31,7 MB | -45% |
-| Velocidad INT8 CPU (frases/s) | 52,96 | 72,50 | 1,37x |
-| BLEU normalizado, 1.368 frases | 55,89 | 56,71 | +0,82 [+0,36, +1,32] |
-| BLEU normalizado, 5.135 frases | 56,53 | 57,42 | +0,89 [+0,67, +1,12] |
-| Pasajes con error grave (evaluacion ciega, 1.931 pasajes) | 5,44% | 4,14% | -1,29 pp |
-| Pasajes con cualquier error (misma evaluacion) | 14,14% | 10,41% | -3,73 pp |
-| Pasajes con error grave (dos jueces, 220 pasajes) | 2,50% | 1,36% | -1,14 pp |
+| Velocidad CPU INT8 (frases/s) | 52,96 | 72,50 | 1,37x |
+| BLEU normalizado, 1.368 frases | 55,89 | 56,71 | +0,82 [+0,36; +1,32] |
+| BLEU normalizado, 5.135 frases | 56,53 | 57,42 | +0,89 [+0,67; +1,12] |
+| Pasajes con error grave, evaluacion ciega de 1.931 pasajes | 5,44% | 4,14% | -1,29 pp [-2,43; -0,16] |
+| Pasajes con cualquier error, misma evaluacion | 14,14% | 10,41% | -3,73 pp [-5,41; -2,01] |
+| Pasajes con error grave, dos jueces, 220 pasajes | 2,50% | 1,36% | -1,14 pp [-2,94; +0,46] |
 | Casos dificiles conocidos superados (INT8, beam 1) | 70/75 | 66/75 | -4 |
 
-En la evaluacion ciega con Claude Sonnet 5.6 como juez, el modelo redujo el porcentaje de pasajes con error grave (4,14% frente a 5,44%), aunque un segundo juez encontro diferencias no concluyentes. El modelo pasa menos casos dificiles conocidos que su predecesor (66/75 frente a 70/75).
+Distribucion de errores graves en los 1.931 pasajes (solo los confirmados en segunda pasada):
+
+| Tipo de error grave | HachimiMT-60-QT v2.0 | Hachimi2-30-QT |
+|---|---:|---:|
+| Sentido incorrecto de palabra en contexto | 24 | 27 |
+| Estructura de frase | 20 | 14 |
+| Nombre traducido como palabra comun | 16 | 11 |
+| Forma de nombre o termino extranjero | 11 | 7 |
+| Palabra comun escrita como nombre | 8 | 5 |
+| Jerga o habla coloquial | 9 | 3 |
+| Lectura de caracter raro en un nombre | 3 | 3 |
+| Contenido omitido o anadido | 3 | 1 |
+| Otros | 0 | 1 |
+| Total | 94 | 72 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica para CPU. En GPU NVIDIA, el paquete FP16 ocupa 62,5 MB de pesos; el FP32 de PyTorch ocupa 125,1 MB y el INT8 para CPU 31,7 MB.
-- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA 12 cuBLAS es suficiente dado el tamano; no se requieren GPU de datacenter.
-- Cabe en cualquier GPU consumer, incluso integradas, y en CPU modesta: la ejecucion base es por CPU con INT8 y 8 hilos alcanza 72,5 frases por segundo.
-- Opciones de despliegue: CTranslate2 4.7.2 (recomendado), ONNX Runtime 1.x (CPU o CUDA), PyTorch con `load_torch` y `marian_arch_ext.py`, y demo WebGPU en navegador. No usar `MarianMTModel.from_pretrained` ni pipelines de `transformers` porque fallan.
-- Latencia y throughput: INT8 CPU con 8 hilos, beam size 4 y lotes de 32: 72,50 frases por segundo. No se publican cifras de latencia en GPU.
+- VRAM estimada: 125,1 MB para FP32 en PyTorch; 62,5 MB para FP16 en GPU; 31,7 MB para INT8 en CPU. Cualquier GPU comercial actual es suficiente.
+- GPU recomendadas: NVIDIA con CUDA 12 cuBLAS para FP16. El modelo cabe holgadamente en cualquier RTX, A100 o H100; tambien funciona en CPU.
+- Consumo en consumer GPU: entra con margen amplio en cualquier GPU integrada o discreta con soporte WebGPU (la demo descarga ~63 MB).
+- Opciones de despliegue: CTranslate2 4.7.2, ONNX Runtime (CPU INT8 o GPU FP16), PyTorch (con `load_torch`), navegador via WebGPU.
+- Latencia y throughput: 72,50 frases/s en CPU INT8 con 8 hilos, beam 4 y lotes de 32; 52,96 frases/s para el modelo mayor de 60 M. No se ha publicado throughput en GPU.
+- Dependencias: `ctranslate2==4.7.2` y `sentencepiece==0.2.1` para CTranslate2; los ficheros `onnx/requirements-cpu.txt` y `onnx/requirements-cuda.txt` para ONNX.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | BLEU (5.135 frases) | Licencia | Disponibilidad |
-|---|---:|---|---:|---|---|
-| Hachimi2-30-QT | 31,26M | 511 tokens entrada / 256 salida | 57,42 | CC-BY-SA-4.0 | Repositorio Hugging Face, demo WebGPU |
-| HachimiMT-60-QT v2.0 | 56,96M | No disponible en la informacion | 56,53 | CC-BY-SA-4.0 (segun repositorio citado) | Repositorio Hugging Face |
-| MarianMT estandar | No disponible | No disponible | No disponible | MIT (modelo base) | Transformers |
+| Modelo | Parametros | Licencia | Idiomas | BLEU normalizado (1.368 frases) | Velocidad CPU INT8 | Disponibilidad |
+|---|---:|---|---|---:|---:|---|
+| Hachimi2-30-QT | 31,26 M | CC BY-SA 4.0 | zh a vi (QT) | 56,71 | 72,50 fr/s | Hugging Face, demo WebGPU |
+| HachimiMT-60-QT v2.0 | 56,96 M | CC BY-SA 4.0 | zh a vi (QT) | 55,89 | 52,96 fr/s | Hugging Face |
+| MarianMT estandar (OPUS-MT zh-vi) | no disponible en la informacion | no disponible en la informacion | zh a vi generico | no disponible | no disponible | Hugging Face, `transformers` |
 
-No se dispone de datos de otros modelos comparables de traduccion zh-vi en la informacion proporcionada.
+No hay en la informacion proporcionada resultados de benchmarks para modelos como OPUS-MT ni NLLB en esta combinacion de idiomas, por lo que la comparativa numerica se limita a la version anterior del propio proyecto. Frente a traductores genericos de Marian, la diferencia principal declarada es el registro QT y la normalizacion de chino tradicional.
 
 ## Limitaciones y advertencias
 
-- Riesgo de confusion entre nombres propios y palabras comunes; el autor recomienda revisar nombres ambiguos, cantidades y roles de hablante.
-- Puede repetir frases, especialmente con entradas largas o lotes con composicion atipica.
-- La precision numerica y la composicion de los lotes pueden afectar a la salida.
-- Ventana limitada: cada linea puede tener hasta 511 tokens SentencePiece; entradas mayores provocan `ValueError` y deben dividirse en fronteras de frase.
-- El modelo traduce lineas de forma independiente, por lo que no conserva coherencia entre lineas de un mismo parrafo o dialogo largo.
-- El vocabulario de 11.696 entradas puede limitar la cobertura de terminos raros o formas tradicionales.
-- Licencia CC-BY-SA-4.0: permite uso comercial, pero exige atribucion y compartir derivados bajo la misma licencia; ademas impone obligaciones de "share alike" sobre obras adaptadas.
-- El modelo no esta verificado por terceros independientes; las comparativas proceden del propio autor.
-- No se indica si se aplico filtrado o evaluacion de sesgos durante el entrenamiento.
-- El rendimiento en GPU depende de cuBLAS CUDA 12 y no esta medido formalmente en la documentacion.
+- El propio autor advierte de revisar nombres propios, palabras ambiguas, cantidades y roles de hablante: el modelo puede confundir nombres con palabras comunes o repetir frases.
+- La precision numerica y la composicion del lote pueden afectar a la salida (diferencias observadas entre FP32, FP16 e INT8).
+- Contexto limitado: 511 tokens por linea y salida maxima de 256 tokens con beam 4; las lineas largas deben dividirse o el modelo lanza `ValueError`.
+- El modelo no traduce contexto entre lineas: cada linea se procesa de forma independiente, lo que puede degradar cohesion en dialogos densos.
+- Menor tasa de exito en los casos dificiles conocidos que la version de 60 M (66/75 frente a 70/75), por lo que la version mayor puede ser preferible en entornos sensibles a errores raros.
+- Licencia CC BY-SA 4.0: permite uso comercial pero exige atribucion y compartir derivados bajo la misma licencia; revisar implicaciones si se integra en un producto propietario.
+- No puede cargarse con `MarianMTModel.from_pretrained` ni con pipelines de `transformers`; requiere el codigo del repositorio (`marian_arch_ext.py`, `hachimi2.py`).
+- Uso previsto solo chino a vietnamita; no se documenta calidad fuera de ficcion web.
+- El modelo no incluye mecanismos de seguridad ni filtrado de contenido generado.
 
 ## Enlaces
 
-- Repositorio del modelo en Hugging Face: https://huggingface.co/ngocdang83/Hachimi2-30-QT
-- Modelo predecesor: https://huggingface.co/ngocdang83/HachimiMT-60-QT
+- Repositorio Hugging Face: https://huggingface.co/ngocdang83/Hachimi2-30-QT
+- Modelo precedente HachimiMT-60-QT v2.0: https://huggingface.co/ngocdang83/HachimiMT-60-QT
 - Demo WebGPU: https://moxhi.vietphrase.app/?model=hachimi2-30
+- Readme en vietnamita: README_vi.md (en el repositorio)

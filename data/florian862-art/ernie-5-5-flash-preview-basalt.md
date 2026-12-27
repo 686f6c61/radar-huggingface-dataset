@@ -2,48 +2,50 @@
 
 ## Resumen
 
-ERNIE-5.5-Flash-Preview-Basalt es un paquete cuantizado y autocontenido del modelo ERNIE-5.5-Flash-Preview de Baidu, empaquetado en el formato `.basalt` v2 por el usuario florian862-art para su uso con el motor de inferencia Basalt. El modelo base es un transformer de mezcla de expertos (MoE) con 42 capas MoE y 512 expertos enrutados por capa, orientado a generación de texto en inglés y chino con una ventana de contexto nativa de hasta 1 millón de tokens mediante extensión YaRN.
+ERNIE-5.5-Flash-Preview-Basalt es un empaquetado cuantizado del modelo Baidu ERNIE-5.5-Flash-Preview, desarrollado por el usuario florian862-art y publicado en Hugging Face. Se distribuye como un unico archivo `.basalt` de 155,3 GiB (166,7 GB) que contiene un tronco denso en `Q8_0`/BF16/F32, expertos enrutados en `MXFP4` con escalas `UE8M0` preservadas bit a bit del modelo original, tokenizador, plantilla de chat y un borrador especulativo de tres etapas DSpark.
 
-La relevancia de este paquete reside en que preserva bit a bit los códigos MXFP4 originales de los expertos enrutados de Baidu (133,88 GiB), evitando la pérdida de precisión asociada a una recuantización, mientras comprime el tronco denso a Q8_0/BF16/F32. Incluye además un borrador especulativo DSpark de tres etapas y soporte nativo de razonamiento con etiquetas think y llamadas a herramientas en XML. Está pensado para estaciones de trabajo con GPUs NVIDIA Blackwell (sm_120) y 192 GB de RAM de sistema.
+El modelo es un transformer MoE con 42 capas y 512 expertos enrutados por capa, orientado a generacion de texto en ingles y chino. Su relevancia principal es tecnica: permite ejecutar en una estacion de trabajo con 192 GB de RAM y una o dos GPU Blackwell una arquitectura MoE de gran escala sin recuantizar los expertos, manteniendo el rendimiento del modelo original y soportando contexto de hasta 1M de tokens mediante YaRN.
+
+La ficha describe tanto el paquete de inferencia como el modelo subyacente. No se dispone de informacion publica sobre el numero total de parametros, el numero de parametros activos ni los resultados de benchmarks, por lo que esos campos se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (42 capas MoE, 512 expertos enrutados por capa) con atención MLA-DSA, HCA, Lightning Indexer y mHC |
+| Arquitectura | Transformer MoE (42 capas MoE con 512 expertos enrutados por capa) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | Hasta 1.048.576 tokens (1M) con YaRN; configuración de ejemplo con 262.144 tokens y KV en FP8 (~1,13 GiB) |
-| Tipos de cuantizacion | MXFP4 (expertos enrutados, bit a bit), Q8_0 (tronco denso FP8 128x128), BF16 (embeddings, head, keys), F32 (normas, mHC, sinks, routers) |
-| Idiomas soportados | Inglés (en) y chino (zh) |
+| Longitud de contexto | hasta 1M tokens con YaRN; ejemplo de configuracion con 262.144 tokens y KV en fp8 |
+| Tipos de cuantizacion | MXFP4 en expertos enrutados (escalas UE8M0), tronco denso en Q8_0, BF16 y F32; KV cache en fp8 |
+| Idiomas soportados | ingles (en), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.basalt` v2 (contenedor único autocontenido de 155,3 GiB / 166,7 GB) |
+| Formato de pesos | Basalt (`.basalt` v2, archivo unico autocontenido); derivado del checkpoint `baidu/ERNIE-5.5-Flash-Preview` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 42 capas MoE, cada una con 512 expertos enrutados (gate, up y down). El paquete Basalt conserva los códigos MXFP4 (tipo 39: escala UE8M0 + E2M1) de los expertos enrutados sin recuantizar, mientras que el tronco denso (capas HCA, MLA-DSA, Lightning Indexer, capa densa 0, expertos compartidos, embeddings y head) se convierte a Q8_0, BF16 o F32 según el componente. La conversión es determinista y no incluye calibración, ajuste fino ni reentrenamiento, conforme a la sección 4(b) de la licencia Apache 2.0.
+La arquitectura subyacente es un transformer de mezcla de expertos con 42 capas MoE, cada una con 512 expertos enrutados. El paquete Basalt conserva los codigos `MXFP4` y las escalas `UE8M0` de los expertos enrutados bit a bit respecto al checkpoint original de Baidu, lo que evita la perdida adicional de precision que implicaria una recuantizacion. El tronco denso, la parte no enrutada, se almacena en `Q8_0`, BF16 o F32 segun la componente.
 
-El paquete incorpora un borrador especulativo DSpark de tres etapas (tres etapas SWA-mHC más cabezas Markov y de confianza) que permite decodificación especulativa con hasta 7 tokens por ventana y salida verificada. También soporta modo de razonamiento con etiquetas think y niveles de esfuerzo (`none`, `low`, `medium`, `high`, `max`), así como llamadas a herramientas en paralelo mediante XML. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO en el modelo base.
+El motor Basalt integra tres caracteristicas adicionales: decodificacion especulativa DSpark de tres etapas con hasta 7 tokens por ventana, soporte de razonamiento mediante etiquetas think con un parametro `reasoning_effort` que acepta los valores `none`, `low`, `medium`, `high` y `max`, y llamadas a herramientas en paralelo mediante XML con etiquetas tool_call. No se ha publicado informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se utilizaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto en inglés y chino.
-- Razonamiento explícito con etiquetas think y control de esfuerzo (`none`/`low`/`medium`/`high`/`max`).
-- Llamadas a herramientas y funciones en paralelo mediante XML (`ernie:tool_call`).
-- Decodificación especulativa integrada con el borrador DSpark (hasta 7 tokens por ventana).
-- Contexto largo de hasta 1M tokens con YaRN y caché KV en FP8.
-- Soporte de agentes y razonamiento multi-paso a través de tool calling y modo de razonamiento.
-- Capacidad multimodal: no disponible (la versión preview de Baidu es solo texto, sin visión).
+- Generacion de texto y razonamiento en ingles y chino.
+- Modo de razonamiento configurable mediante etiquetas think y el parametro `reasoning_effort` con cinco niveles (`none`, `low`, `medium`, `high`, `max`).
+- Llamada a herramientas en paralelo mediante XML con etiquetas tool_call.
+- Contexto extenso de hasta 1M tokens mediante YaRN, con soporte de KV cache en fp8.
+- Decodificacion especulativa DSpark de tres etapas integrada en el paquete, con hasta 7 tokens por ventana y verificacion de salida.
+- Capacidad de agentes y razonamiento multi-paso derivada del soporte de tool calling y del modo de razonamiento.
+- No incluye vision: la version preview de Baidu es solo de texto.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto muy largo gracias a su ventana de hasta 1M tokens, manteniendo el historial completo de la interacción sin truncar.
-- Generación de código en producción: soporta tool calling en paralelo y modo de razonamiento, lo que permite integrarlo en pipelines de CI/CD para revisión de código, generación de parches o ejecución de agentes que invocan herramientas externas.
-- Asistentes de investigación documental: con 1M tokens de contexto y caché KV en FP8 (~1,13 GiB a 262K), puede procesar corpus extensos, informes o bases de conocimiento completas en una sola pasada.
-- Agentes autónomos multi-paso: el soporte de llamadas a herramientas XML en paralelo y el modo de razonamiento con esfuerzo configurable lo hacen adecuado para tareas que requieren planificación y ejecución secuencial de acciones.
-- Despliegue local en estaciones de trabajo Blackwell: el paquete `.basalt` está optimizado para GPUs NVIDIA Blackwell (sm_120) con 16-32 GB de VRAM y 192 GB de RAM de sistema, permitiendo inferencia local de un modelo MoE de gran escala.
-- Procesamiento bilingüe inglés-chino: para aplicaciones de traducción, resumen o generación de contenido que requieran manejar ambos idiomas de forma nativa.
-- Razonamiento con presupuesto de cómputo controlado: los niveles de `reasoning_effort` permiten ajustar el coste de inferencia según la complejidad de la tarea, desde respuestas directas (`none`) hasta razonamiento profundo (`max`).
+- Generacion de codigo asistida: el soporte de tool calling en paralelo y el modo de razonamiento permiten integrar el modelo en IDE o en pipelines de CI/CD que consulten herramientas externas (linters, ejecutores de tests) y reciban respuestas estructuradas.
+- Atencion al cliente multilingue en ingles y chino: la ventana de contexto de hasta 1M tokens permite mantener historicos largos de conversacion y documentos de referencia sin truncar.
+- Procesamiento de documentos extensos: analisis de informes, contratos o registros con cientos de miles de tokens gracias al contexto ampliado con YaRN y a la KV cache en fp8 (aproximadamente 1,13 GiB a 262K).
+- Agentes autonomos con multi-step reasoning: el parametro `reasoning_effort` permite ajustar la profundidad de razonamiento por consulta, y el tool calling XML en paralelo reduce la latencia en tareas que requieren varias llamadas.
+- Despliegue local en estaciones de trabajo Blackwell: con 192 GB de RAM y una o dos GPU de 16-32 GB en modo peer, el paquete ofrece inferencia a nivel de produccion sin servidor en la nube.
+- Evaluacion e investigacion de tecnicas MoE: la preservacion bit a bit de los expertos MXFP4 convierte este paquete en banco de pruebas para estudiar el impacto de la cuantizacion en arquitecturas MoE de gran escala.
+- Asistentes de programacion con ventana de contexto larga: la combinacion de 1M tokens y decodificacion especulativa permite incluir repositorios completos como contexto manteniendo latencia controlada.
 
 ## Benchmarks y rendimiento
 
@@ -51,39 +53,43 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el paquete completo ocupa 155,3 GiB en disco y requiere ~152,6 GiB de RAM+VRAM cargados; se recomienda 192 GB de RAM de sistema y 1-2 GPUs NVIDIA Blackwell con 16-32 GB de VRAM cada una.
-- GPUs recomendadas: NVIDIA Blackwell (sm_120) con 16-32 GB de VRAM; la configuración de ejemplo usa dos GPUs de 16 GB en modo `peer`.
-- No cabe en GPUs de consumo convencionales (RTX 4090, etc.) dado el tamaño del paquete; requiere estaciones de trabajo con 192 GB de RAM.
-- Opciones de despliegue: motor Basalt (`bin/basalt serve`), con soporte nativo para el formato `.basalt` v2; no se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: no disponible; se menciona decodificación especulativa DSpark con hasta 7 tokens por ventana y salida verificada, pero sin cifras de rendimiento.
+- RAM del sistema: aproximadamente 192 GB recomendados para cargar el paquete completo; el README indica unos 152,6 GiB de RAM+VRAM en uso.
+- VRAM: 16-32 GB por GPU en una o dos GPU Blackwell (`sm_120`). Con KV cache en fp8, se estiman unos 1,13 GiB de VRAM a 262K tokens de contexto.
+- GPU recomendadas: NVIDIA Blackwell (arquitectura `sm_120`), series RTX 50 o equivalentes profesionales; el modo de dos GPU se configura con `"gpu": "0,1"` y `"gpu-mode": "peer"`.
+- No cabe en GPUs de consumo anteriores a Blackwell sin adaptar el motor, y en cualquier caso requiere del orden de 150 GiB de memoria combinada.
+- Opciones de despliegue: motor Basalt (`bin/basalt serve`), con configuracion `basalt_config.json` version 2. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles numericamente; la decodificacion especulativa DSpark con `--spec 8` y hasta 7 tokens por ventana es la optimizacion incluida.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones completas de modelos comparables en la información proporcionada. La única referencia es el modelo base `baidu/ERNIE-5.5-Flash-Preview`, del cual este paquete es una conversión cuantizada determinista sin recuantización de los expertos enrutados.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ERNIE-5.5-Flash-Preview-Basalt | no disponible | 1M (YaRN) | Apache 2.0 | `.basalt` v2 | Paquete cuantizado MXFP4/Q8_0 para Basalt |
-| baidu/ERNIE-5.5-Flash-Preview | no disponible | no disponible | no disponible | no disponible | Modelo base original de Baidu |
+| ERNIE-5.5-Flash-Preview-Basalt | no disponible (42 capas MoE, 512 expertos) | hasta 1M (YaRN) | Basalt (.basalt) | Apache 2.0 | Hugging Face, 166,7 GB |
+| ERNIE-5.5-Flash-Preview-STQ-Basalt | no disponible | hasta 1M (YaRN) | Basalt (.basalt) | Apache 2.0 | Hugging Face, 108,5 GiB, requiere PR #2335 de Basalt |
+| baidu/ERNIE-5.5-Flash-Preview | no disponible | no disponible | safetensors (original) | no disponible | Hugging Face, modelo base |
+
+Respecto al modelo base de Baidu, este paquete es una conversion determinista con expertos MXFP4 nativos y un borrador especulativo anadido, asi que hereda las capacidades del original con un formato pensado para estaciones de trabajo. Frente a la variante STQ del mismo autor, este paquete es unos 46,8 GiB mayor pero evita la recuantizacion de los expertos y se aproxima mas al comportamiento del checkpoint original. No se dispone de datos de rendimiento cuantitativos para comparar con otros modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Solo texto: la versión preview de Baidu no incluye visión ni otras modalidades.
-- Idiomas limitados a inglés y chino; no se garantiza rendimiento en otros idiomas.
-- Riesgo de alucinación no cuantificado en la información disponible; como todo modelo generativo, requiere validación en producción.
-- Sesgos conocidos: no disponible.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la conversión modifica el modelo base conforme a la sección 4(b) de la licencia; se debe mantener el aviso de modificación.
-- Requisitos de hardware muy elevados (192 GB de RAM de sistema y GPUs Blackwell), lo que limita su despliegue a estaciones de trabajo específicas.
-- El formato `.basalt` v2 es específico del motor Basalt; no es directamente compatible con otros runners sin conversión.
-- La caché KV en FP8 y la extensión YaRN a 1M tokens pueden introducir degradación de calidad en contextos muy largos; no se han publicado evaluaciones al respecto.
+- Solo se soportan ingles y chino; el rendimiento en castellano no esta documentado y previsiblemente sera inferior.
+- No dispone de vision; la version preview de Baidu es exclusivamente de texto.
+- No hay resultados de benchmarks publicados que permitan estimar calidad frente a otros modelos.
+- Requiere 192 GB de RAM y GPU Blackwell (`sm_120`); no es viable en hardware convencional ni en GPUs de generaciones anteriores sin adaptaciones.
+- Depende exclusivamente del motor Basalt, no de runtimes de proposito general; el despliegue se limita a esa herramienta.
+- El paquete STQ alternativo requiere aplicar el PR #2335 de Basalt, lo que anade una dependencia de codigo no fusionado en el momento de la publicacion.
+- La licencia Apache 2.0 se declara en el repositorio; conviene verificar las condiciones de licencia del modelo base de Baidu antes de uso comercial.
+- Riesgo de alucinacion propio de los modelos generativos sin evaluacion publicada; se recomienda validacion en produccion.
+- El archivo pesa 166,7 GB, lo que exige almacenamiento local considerable y una descarga con `hf download`.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/florian862-art/ERNIE-5.5-Flash-Preview-Basalt
 - Modelo base: https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview
 - Repositorio Basalt: https://github.com/jesdga95/basalt
-- PR de integración: https://github.com/jesdga95/basalt/pull/687
+- Port completo de ERNIE-5.5-Flash: https://github.com/jesdga95/basalt/pull/687
+- Variante STQ-Basalt: https://huggingface.co/florian862-art/ERNIE-5.5-Flash-Preview-STQ-Basalt
+- PR #2335 de Basalt: https://github.com/jesdga95/basalt/pull/2335
 - Contribuciones del autor: https://github.com/jesdga95/basalt/pulls?q=is%3Apr+is%3Amerged+author%3Aflorian862-art
-- Licencia: https://huggingface.co/florian862-art/ERNIE-5.5-Flash-Preview-Basalt/blob/main/LICENSE
-- Archivo de pesos: https://huggingface.co/florian862-art/ERNIE-5.5-Flash-Preview-Basalt/blob/main/ERNIE-5.5-Flash-Preview-MXFP4.basalt
-- Ko-fi del autor: https://ko-fi.com/florian862art
+- Licencia en el repositorio: https://huggingface.co/florian862-art/ERNIE-5.5-Flash-Preview-Basalt/blob/main/LICENSE
+- Perfil del autor: https://huggingface.co/florian862-art

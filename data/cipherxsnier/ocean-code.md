@@ -2,91 +2,106 @@
 
 ## Resumen
 
-Ocean Code es un agente de programacion de linea de comandos (CLI) publicado por el usuario cipherxsnier en Hugging Face bajo el identificador `cipherxsnier/ocean-code`. No se trata de un modelo de pesos abiertos en sentido estricto, sino de un paquete de software que actua como "super-agente": planifica, edita codigo, ejecuta y verifica resultados, y firma cada paso con un registro criptografico denominado AgentProof. El repositorio incluye scripts de instalacion, un cliente CLI y utilidades de diagnostico, y se distribuye bajo la licencia propietaria `ocean-code-eula`.
+Ocean Code es un agente de programacion de linea de comandos ("CLI super-agent") publicado por el usuario de Hugging Face `cipherxsnier` bajo la licencia propietaria `ocean-code-eula`. No es un modelo de pesos abiertos en el sentido habitual: el repositorio distribuye codigo Python (3.9 o superior, sin dependencias externas) que implementa un bucle de agente con planificacion, edicion de ficheros, ejecucion de comandos, autocritica, correccion automatica y registro firmado de cada paso mediante el sistema AgentProof.
 
-El sistema declara estar impulsado por la familia de modelos Ocean Blue, atribuida a Thomas Lee Harvey, con Blue-5 como modelo activo y Blue-20 anunciado como "campeon" en despliegue progresivo en Ocean Code Cloud. La model card no proporciona datos tecnicos del modelo subyacente (parametros, arquitectura, contexto, cuantizaciones), por lo que la ficha refleja principalmente las capacidades del agente y no las del modelo en si.
+El README indica que el agente esta "powered by Ocean Blue", una familia de modelos de Thomas Lee Harvey, y que el cerebro activo en el momento de publicar es `nvidia-550b`; menciona ademas un modelo posterior, `Blue-20`, sin endpoint de servicio activo. No se publican en el repositorio parametros, arquitectura, longitud de contexto, datos de entrenamiento ni cuantizaciones del modelo subyacente: la ficha de Hugging Face esta etiquetada como `text-generation` y con los tags `coding-agent`, `cli`, `super-agent`, `terminal` y `agents`.
 
-Su relevancia actual es limitada pero ilustrativa: representa la tendencia de empaquetar agentes de codigo con verificacion obligatoria, ejecucion real de pruebas y trazabilidad firmada, ademas de ofrecer rutas gratuitas mediante routers externos (Groq, Cerebras, Gemini, OpenRouter) y GPU gratuita en Colab o Kaggle con una Tesla T4.
+Su relevancia practica reside en el diseno del agente, no en unos pesos verificables: consta de bucle planificar-actuar-probar-autocomprobar-corregir, guarda anti-repeticion para evitar bucles, validacion de llamadas a herramientas en servidor, soporte MCP, checkpoints con `/undo` y `/rewind`, y un sistema de diagnostico (`--probe`) con siete misiones de especificacion. El modelo se puede usar con routers externos (Groq, Cerebras, Gemini, OpenRouter) o con un Blue-5 en GPU gratuita.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | ocean-code-eula (propietaria, con planes de pago) |
-| Formato de pesos | no disponible (el repositorio contiene codigo Python, scripts de instalacion y manifiestos firmados, no pesos) |
+| Arquitectura | No disponible (el repositorio distribuye el agente CLI, no los pesos del modelo) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | `ocean-code-eula` (licencia personalizada, etiquetada como `other` en Hugging Face) |
+| Formato de pesos | No disponible (el repositorio contiene codigo Python, ficheros de instalacion y artefactos de LFS; no se declara formato de pesos del modelo) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo subyacente (Ocean Blue / Blue-5 / Blue-20), el numero de parametros, el volumen de tokens de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO. La model card se centra en el agente Ocean Code, no en el modelo.
+El repositorio no documenta la arquitectura del modelo subyacente. La informacion disponible describe el componente de agente: un programa en Python puro que orquesta un bucle de razonamiento con herramientas. Sus piezas declaradas son un planificador que descompone la tarea, ejecucion real de herramientas (lectura y escritura de ficheros, ejecucion de comandos), una fase de prueba que exige evidencia del resultado, un revisor independiente que rechaza afirmaciones sin respaldo y una ronda automatica de correccion cuando falla la comprobacion. Las llamadas a herramientas estan restringidas en servidor, de modo que el agente no puede emitir una llamada mal formada, y un guardia detecta pasos repetidos para redirigir la accion.
 
-Lo que si se describe es la arquitectura del agente: un bucle planificar-actuar-probar-autoverificar-corregir, con un revisor estricto que genera "recibos" firmados y lecciones reutilizables, un guardia contra bucles repetitivos, restriccion del lado del servidor para garantizar llamadas a herramientas validas, y un mecanismo de "viaje en el tiempo" basado en checkpoints por archivo (`/undo`, `/rewind`). Incluye un dispositivo de diagnostico llamado Ocean Probe con siete misiones de especificacion (bucle del agente, guardia anti-repeticion, puerta de prueba, parser de llamadas, puerta de peligro, viaje en el tiempo y ajuste de contexto), ejecutable sin modelo y con coste cero.
+Como modelos citados aparecen `nvidia-550b` como cerebro activo y `Blue-20` como campeon ganador de una "benchmark gate" el 28 de noviembre de 2026, sin endpoint disponible. Se menciona tambien `Blue-5` para ejecucion en GPU gratuita (Tesla T4 en Colab o Kaggle). No hay datos sobre numero de tokens de entrenamiento, composicion del dataset, uso de RLHF o DPO, ni innovaciones de atencion o decodificacion especulativa. Tampoco se describen mecanismos de entrenamiento del componente de autocritica mas alla del texto de la model card.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento orientado a tareas de programacion.
-- Edicion de codigo en multiples archivos y ejecucion real de programas para verificar resultados.
-- Autoverificacion con revisor independiente y rondas automaticas de correccion cuando una comprobacion falla.
-- Uso de herramientas mediante llamadas restringidas del lado del servidor para evitar llamadas mal formadas.
-- Conexion a servidores MCP propios del usuario.
-- Busqueda web integrada.
-- Deteccion de pasos repetidos para evitar bucles infinitos.
-- Registro firmado de cada paso con AgentProof (`/proof`).
-- Viaje en el tiempo sobre cambios de archivo (`/undo`, `/undo N`, `/undo list`, `/rewind N`).
-- Panel en vivo ("live deck") con visualizacion del codigo en escritura, musica y television de la Tierra en directo.
-- Localizacion geografica mediante `/location`.
-- Soporte de routers externos (Groq, Cerebras, Gemini, OpenRouter) y de GPU remota gratuita en Colab o Kaggle con Tesla T4.
-- Capacidades multilingues: no disponibles.
-- Modo de razonamiento explicito o etiquetas think: no disponible.
+- Generacion de texto y razonamiento aplicado a tareas de programacion dentro de un bucle de agente.
+- Edicion de codigo sobre ficheros reales mediante herramientas (`Read`, `Update`, `Run` en el ejemplo de la model card).
+- Ejecucion de comandos y verificacion del resultado (por ejemplo, ejecutar `python stats.py` y comprobar una salida concreta).
+- Autocomprobacion independiente y correccion automatica cuando la comprobacion falla.
+- Guardia anti-bucles: deteccion de pasos repetidos con redireccion a una accion distinta.
+- Llamadas a herramientas validadas en servidor para evitar llamadas mal formadas.
+- Soporte de servidores MCP, busqueda web y edicion en multiples ubicaciones simultaneas.
+- Registro firmado de cada paso con AgentProof (firmas Ed25519 con encadenado sha256).
+- Control de versiones por fichero: `/undo`, `/undo N`, `/undo list` y `/rewind N` restauran ficheros byte a byte.
+- Diagnostico integrado con siete misiones de especificacion (bucle de agente, guardia anti-repeticion, puerta de prueba, parser de llamadas, puerta de peligro, viaje en el tiempo y ajuste de contexto) y un modo `--probe live` que mide latencia, tokens por segundo y tasa de aprobacion.
+- Integracion con routers externos (Groq, Cerebras, Gemini, OpenRouter) y con un endpoint propio en GPU mediante `/gpu`.
+- Capacidades de interfaz: panel lateral en vivo con el codigo en escritura, temas (`code`, `ocean`, `military`), comandos `/music` y `/tv`.
 
 ## Casos de uso
 
-- Correccion de errores con prueba ejecutada: el agente lee el archivo afectado, aplica el cambio y ejecuta el programa para demostrar que el resultado esperado se imprime, con autoverificacion posterior. Es adecuado porque la puerta de prueba rechaza cualquier afirmacion no respaldada por evidencia.
-- Refactorizacion multiarchivo en un repositorio: la edicion simultanea en varios lugares y el sistema de checkpoints permiten deshacer cambios byte a byte si algo sale mal.
-- Integracion en flujos de integracion continua: las llamadas a herramientas validadas del lado del servidor y el registro firmado facilitan la auditoria de cambios generados automaticamente.
-- Asistente de terminal para desarrolladores en macOS, Linux, WSL, Android (Termux) y Windows: la instalacion en una linea con `install.sh` o `install.ps1` y los comandos `codeblue` y `ocean` reducen la friccion de adopcion.
-- Diagnostico y pruebas de regresion del propio agente: Ocean Probe ejecuta siete misiones de especificacion sin modelo y sin coste, util para validar instalaciones antes de conectar un cerebro real.
-- Uso con presupuesto cero en investigacion: los routers gratuitos (Groq, Cerebras, Gemini, OpenRouter) y la GPU gratuita en Colab o Kaggle permiten ejecutar el agente sin infraestructura propia.
-- Automatizacion de tareas con MCP: la conexion a servidores MCP del usuario permite orquestar herramientas internas de la organizacion dentro del bucle del agente.
+- Correccion de bugs con verificacion: el agente planifica, lee el fichero, aplica el parche, ejecuta el script y solo da la tarea por terminada si la salida coincide con la esperada, lo que reduce parches no comprobados.
+- Refactorizacion con historial reversible: la edicion en multiples ubicaciones se combina con checkpoints por fichero y `/undo` o `/rewind`, de modo que cualquier cambio se puede revertir byte a byte.
+- Automatizacion de tareas de terminal: el agente ejecuta comandos reales y registra el codigo de salida, lo que encaja en scripts de mantenimiento de repositorios.
+- Integracion con herramientas internas mediante MCP: los servidores MCP del entorno del usuario se exponen al agente como herramientas adicionales, lo que permite conectar APIs o bases de datos propias.
+- Auditoria de cambios: cada paso queda firmado en una cadena AgentProof append-only, util para trazabilidad interna de que ficheros se publicaron y quien los firmo.
+- Diagnostico previo a produccion: `python ocean_code.py --probe --open` ejecuta las siete misiones de especificacion sin modelo y con coste cero, y `--probe live` mide latencia, tokens por segundo y tasa de aprobacion del endpoint real.
+- Uso con presupuesto de GPU cero: mediante `/router` con una clave gratuita de Groq, Cerebras, Gemini u OpenRouter, o ejecutando Blue-5 en una Tesla T4 gratuita de Colab o Kaggle y conectandolo con `/gpu`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo menciona que `Blue-20` "gano su benchmark gate" el 28 de noviembre de 2026 y que el modo `--probe live` informa de latencia, tokens por segundo y tasa de aprobacion, sin cifras publicadas. El sello AgentProof se limita a certificar que ficheros se publicaron y quien los firmo, y el propio autor aclara que no prueba calidad, seguridad ni puntuaciones de benchmark.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el modelo subyacente no se especifica).
-- GPU recomendadas: no disponible.
-- Cabe en GPU de consumo: la model card indica que Blue-5 puede ejecutarse en una Tesla T4 gratuita de Colab o Kaggle; Blue-20 requiere GPU de pago.
-- Opciones de despliegue: ejecucion local con Python 3.9 o superior (`python ocean_code.py`), routers externos (Groq, Cerebras, Gemini, OpenRouter), GPU remota via tunel Cloudflare impreso por `ocean_blue_free_gpu.py`, y Ocean Code Cloud para Blue-20.
-- Latencia y throughput: la model card afirma respuestas "en menos de un segundo" con routers gratuitos; no se publican cifras de tokens por segundo. Ocean Probe en modo `--probe live` mide latencia, tokens por segundo y tasa de aprobacion.
+- El agente CLI es Python puro (3.9 o superior) y no requiere paquetes adicionales; el coste de ejecucion local del cliente es minimo.
+- Inferencia en router externo: los modos con Groq, Cerebras, Gemini u OpenRouter no necesitan GPU local; el README afirma respuestas en menos de un segundo con dichos routers.
+- Inferencia local con Blue-5: el autor indica que se ejecuta en una Tesla T4 gratuita (Colab o Kaggle) mediante `ocean_blue_free_gpu.py`, que expone un endpoint `trycloudflare.com` para conectar con `/gpu`.
+- Blue-20: el README indica que necesita una GPU de pago; no se especifica modelo ni cantidad de VRAM.
+- VRAM estimada para inferencia: no disponible (no se publican parametros ni cuantizaciones).
+- GPUs recomendadas: Tesla T4 para Blue-5 segun el autor; A100, H100 o RTX 4090 no se mencionan.
+- Opciones de despliegue: cliente `ocean` en Windows (PowerShell), macOS, Linux y WSL; servidor GPU propio para Blue-5; routers OpenAI-compatibles. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles cifras publicadas; el modo `--probe live` las mide en tiempo de ejecucion.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables ni datos tecnicos del modelo subyacente que permitan una comparacion rigurosa.
+| Aspecto | Ocean Code | Agentes CLI de codigo abierto tipo Aider o OpenHands | Routers LLM gestionados (Groq, Cerebras) |
+|---|---|---|---|
+| Naturaleza | Agente CLI con cerebro propietario Ocean Blue | Agente CLI con modelos abiertos externos | Infraestructura de inferencia |
+| Parametros del modelo | No disponible | Depende del modelo conectado | Depende del modelo servido |
+| Contexto | No disponible | Depende del modelo | Depende del modelo |
+| Licencia | `ocean-code-eula` propietaria | MIT o Apache-2.0 en la mayoria de casos | Comercial |
+| Verificacion de pasos | Autocomprobacion y firma AgentProof | Variable segun implementacion | No aplica |
+| Precio | Gratis con router o GPU propia; planes de 15, 40 y 80 USD al mes | Gratis (coste del modelo) | Plan gratuito con limites |
+
+No se dispone de datos de rendimiento comparativo porque el autor no publica puntuaciones de benchmark.
 
 ## Limitaciones y advertencias
 
-- Licencia propietaria `ocean-code-eula` con planes de pago (Pro 15 USD/mes, Max 40 USD/mes, Premium 80 USD/mes) y limites de pasos de agente al dia (100, 300 y 1000 respectivamente). El uso comercial esta sujeto a los terminos de dicha licencia.
-- No se publican especificaciones del modelo subyacente: parametros, contexto, cuantizaciones e idiomas son desconocidos, lo que impide evaluar su calidad de forma independiente.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que sugiere un proyecto muy reciente o poco adoptado.
-- La instalacion recomendada ejecuta un script remoto (`curl ... | sh` o `irm ... | iex`); aunque se menciona verificacion mediante manifiesto SHA-256 y firma Ed25519, el usuario debe confiar en la clave de publicacion integrada.
-- Los routers gratuitos y las GPU gratuitas de Colab o Kaggle no estan disponibles de forma continua (24/7).
-- Riesgo de alucinacion: no evaluado; el agente mitiga parcialmente este riesgo con la puerta de prueba y el revisor independiente, pero no se aportan metricas.
-- Sesgos conocidos: no disponibles.
-- Limitaciones de contexto o idioma: no disponibles.
+- No hay informacion verificable sobre el modelo subyacente: arquitectura, parametros, contexto, idiomas y cuantizaciones figuran como no disponibles, lo que impide estimar calidad o coste de inferencia.
+- La licencia `ocean-code-eula` es personalizada y el uso comercial, la redistribucion y los limites de uso deben consultarse en `LICENSE.txt`; no es una licencia open source reconocida.
+- Los planes de pago (Pro 15 USD/mes con 100 pasos diarios, Max 40 USD/mes con 300, Premium 80 USD/mes con 1000) incluyen enlace de suscripcion y clave `ocx_...`; conviene revisar condiciones de facturacion y reembolso antes de contratar.
+- El README incluye instrucciones de instalacion por canalizacion directa de scripts remotos (`irm ... | iex` en PowerShell y `curl ... | sh`), practica que conviene sustituir por descarga y revision manual en entornos corporativos.
+- La verificacion AgentProof certifica procedencia e integridad de los ficheros publicados, no calidad, seguridad ni resultados; el propio autor lo advierte.
+- El cerebro activo cambia de forma automatica cuando un nuevo campeon gana la "benchmark gate", de modo que el comportamiento del agente puede variar entre ejecuciones sin cambios locales.
+- Las GPU gratuitas en Colab o Kaggle no tienen disponibilidad 24/7, segun el propio README, lo que impide usarlas como backends estables.
+- El modelo tambien puede ejecutarse con routers y modelos externos, por lo que las politicas de datos y retencion dependen del proveedor elegido.
+- Riesgo de alucinacion: no cuantificado por el autor; el diseno del agente exige evidencia antes de dar una tarea por terminada, pero no se publican tasas de fallo ni evaluaciones independientes.
+- Dos avisos del autor: los planes gratuitos de router requieren clave sin tarjeta, y los comandos ocultos (`/rain`, `/coffee`) existen pero no se documentan.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/cipherxsnier/ocean-code
+- Modelo en Hugging Face: https://huggingface.co/cipherxsnier/ocean-code
 - Licencia: https://huggingface.co/cipherxsnier/ocean-code/blob/main/LICENSE.txt
-- Script de instalacion (macOS/Linux/WSL/Termux): https://huggingface.co/cipherxsnier/ocean-code/resolve/main/install.sh
-- Script de instalacion (Windows PowerShell): https://huggingface.co/cipherxsnier/ocean-code/resolve/main/install.ps1
-- Plan Pro: https://buy.stripe.com/8x2cN48YLe3Hf7J4RWa7E3r
-- Plan Max: https://buy.stripe.com/bJe3cu2An0cR8Jl1FKa7E3s
-- Plan Premium: https://buy.stripe.com/14A14mcaX6Bf5x9gAEa7E3t
+- Verificacion AgentProof: https://agentproofchain.com/proof/ocean-code/
+- Sitio AgentProof: https://agentproofchain.com
+- Instalador Windows: https://huggingface.co/cipherxsnier/ocean-code/resolve/main/install.ps1
+- Instalador macOS/Linux: https://huggingface.co/cipherxsnier/ocean-code/resolve/main/install.sh
+- Repositorio clonable: https://huggingface.co/cipherxsnier/ocean-code
+- Suscripcion plan Pro: https://buy.stripe.com/8x2cN48YLe3Hf7J4RWa7E3r
+- Suscripcion plan Max: https://buy.stripe.com/bJe3cu2An0cR8Jl1FKa7E3s
+- Suscripcion plan Premium: https://buy.stripe.com/14A14mcaX6Bf5x9gAEa7E3t

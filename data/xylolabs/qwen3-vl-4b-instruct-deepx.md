@@ -2,101 +2,100 @@
 
 ## Resumen
 
-Qwen3-VL-4B-Instruct-DEEPX es una version cuantizada y empaquetada del modelo vision-language Qwen3-VL-4B-Instruct de Qwen (Alibaba), preparada por Xylolabs para ejecutarse sobre la NPU de borde DEEPX DX-M1 mediante el runtime abierto dx-open-runtime. El paquete incluye 342 grafos DXNN de decodificacion y 324 grafos de prompt que comparten pesos y ocupan 2,78 GiB de DRAM de la NPU, ademas de un codificador visual de 105 grafos para entradas de 448x448 con tres cabezas de caracteristicas DeepStack.
+Qwen3-VL-4B-Instruct-DEEPX es una version cuantizada y compilada del modelo vision-lenguaje Qwen3-VL-4B-Instruct de Alibaba Qwen, publicada por Xylolabs para ejecutarse sobre la NPU DEEPX DX-M1 mediante el runtime abierto `dx-open-runtime`. El paquete incluye el decodificador de texto en grafos DXNN con cuantizacion mixta de 8, 6 y 4 bits (342 grafos de decodificacion y 324 de prompt, con pesos compartidos) y un codificador de vision de 8 bits en 105 grafos para resolucion 448x448, con tres cabeceras de caracteristicas DeepStack.
 
-El modelo resuelve el problema de llevar un VLM de 4.000 millones de parametros a hardware de borde sin GPU dedicada: el decodificador de texto usa cuantizacion mixta de 8, 6 y 4 bits y el codificador visual 8 bits, todo compilado a grafos DXNN. La relevancia ahora es que permite inferencia multimodal local sobre una NPU de bajo consumo con licencia Apache 2.0, aunque el soporte de herramientas y el ecosistema dependen del runtime propio de Xylolabs. El repo ocupa 12,4 GB y la informacion disponible no detalla la longitud de contexto nativa del modelo base.
+El objetivo es llevar un modelo multimodal de 4.000 millones de parametros a hardware de borde basado en NPU, con un consumo de memoria de 2,78 GiB de DRAM de la NPU para todos los grafos de texto y unos 400 MiB para el codificador de vision. Es relevante porque demuestra inferencia multimodal local sobre aceleradores de bajo consumo en lugar de GPU, con datos medidos de velocidad y fidelidad frente a FP32.
+
+La licencia es Apache 2.0, heredada del modelo base. El repositorio ocupa 6,8 GB e incluye pesos, grafos precompilados y tokenizador; no es un checkpoint en safetensors ni GGUF, sino un formato propietario de grafos para el runtime de Xylolabs.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only vision-language (base Qwen3-VL-4B-Instruct) compilado a grafos DXNN |
-| Parametros totales | 4.000 millones (denominacion del modelo base; no se detalla el desglose) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada; los ejemplos de uso emplean `--ctx 512` y hasta 217 tokens de prompt con imagen |
-| Tipos de cuantizacion | Decodificador de texto mixto 8/6/4 bits; codificador visual 8 bits; KV cache en FP32 en los benchmarks |
-| Idiomas soportados | No disponible; el benchmark de respuestas usa 33 elementos en ingles y coreano |
+| Arquitectura | Transformer multimodal (vision-lenguaje) del modelo base Qwen3-VL-4B-Instruct, compilado a grafos DXNN para NPU DX-M1 |
+| Parametros totales | 4.000 millones (modelo base Qwen3-VL-4B-Instruct) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | No especificada en la informacion disponible; el ejemplo de uso emplea `--ctx 512` |
+| Tipos de cuantizacion | Mixta 8/6/4 bits en el decodificador de texto; 8 bits en el codificador de vision |
+| Idiomas soportados | no disponible (la evaluacion de respuestas incluye items en ingles y coreano) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Grafos DXNN empaquetados (`pack/`, `graphs/`, `prefill_s16/`, `vision/`), no safetensors ni GGUF |
+| Formato de pesos | Grafos DXNN (`graphs/`, `prefill_s16/`, `vision/`) y pack de tokenizador (`pack/tokenizer.json`); no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3-VL-4B-Instruct, un modelo de vision-lenguaje de 4.000 millones de parametros que procesa imagenes y texto. Xylolabs no reentrena el modelo: lo cuantiza y lo compila a grafos DXNN para la NPU DEEPX DX-M1. La parte de texto se divide en 342 grafos de decodificacion y 324 grafos de prompt que comparten los mismos pesos (2,78 GiB en DRAM de la NPU), con cuantizacion mixta de 8, 6 y 4 bits segun la capa. El codificador visual se despliega como 105 grafos con resolucion de entrada fija de 448x448 y tres cabezas DeepStack que inyectan caracteristicas intermedias en el decoder.
+El modelo es una cuantizacion post-entrenamiento del checkpoint Qwen3-VL-4B-Instruct (revision `ebb281ec70b0`) orientada a la NPU DEEPX DX-M1. El decodificador de texto se divide en 342 grafos de decodificacion y 324 grafos de prompt que comparten pesos y ocupan 2,78 GiB de DRAM de la NPU. La cuantizacion es mixta: capas en 8, 6 y 4 bits. El codificador de vision se compila en 105 grafos a 8 bits para entradas de 448x448 y expone tres cabeceras DeepStack que se inyectan en el decodificador mediante opciones de `dx_open_llm` (`--splice` y `--deepstack`).
 
-No se dispone de informacion sobre el dataset de entrenamiento del modelo base ni sobre el proceso de cuantizacion (calibracion, algoritmo). El material proporcionado no menciona RLHF, DPO ni otros ajustes; la etiqueta `Instruct` indica que el base ya estaba ajustado para instrucciones. La innovacion tecnica destacable es el particionado en centenares de grafos peque nos para encajar en 4 GB de NPU, con rutas separadas de prefill y decode y soporte de DeepStack para el flujo visual.
+No se documenta en la informacion disponible el proceso de entrenamiento del modelo base (numero de tokens, composicion del dataset, RLHF o DPO). La informacion publicada se centra en la fidelidad de la cuantizacion frente a FP32: divergencia KL de 0,0273 y 94,1 % de coincidencia top-1 en WikiText-2 (4.088 filas), KL de 0,0519 y 88,2 % top-1 en un conjunto de chat (272 filas). La innovacion tecnica destacable es la compilacion a grafos DXNN con decodificacion especulativa implícita en el pipeline de prompt (`--prefill`) y soporte de math rapida en el runtime.
 
 ## Capacidades
 
-- Generacion de texto condicionada por imagen (pipeline `image-text-to-text`).
-- Razonamiento y respuesta a instrucciones en formato conversacional (variante Instruct).
-- Codigo y matematicas: capacidades heredadas del modelo base, no verificadas en los benchmarks publicados para este paquete.
-- Tool calling y function calling: no se documenta en la informacion proporcionada.
-- Uso en modo agente y razonamiento multi-paso: no se documenta.
-- Capacidades multilingues: el benchmark de respuestas incluye ingles y coreano; no se publica la lista completa de idiomas.
-- Modo thinking: no se documenta; la variante es Instruct, no Thinking.
-- Vision por imagen con resolucion fija de 448x448 y fusion de caracteristicas en tres niveles (DeepStack).
-- Inferencia en hardware de borde mediante runtime Rust (`dx_open_llm`) con soporte de `--prefill`.
+- Generacion de texto y conversacion multi-turno en el decodificador de texto.
+- Comprension de imagenes: pipeline `image-text-to-text` con codificador de vision de 448x448.
+- Razonamiento y respuesta a preguntas sobre contenido visual y textual (evaluacion de 33 items en ingles y coreano con 29/33 aciertos).
+- Capacidades multilingues: no explicitamente documentadas; la evaluacion incluye ingles y coreano.
+- Ejecucion en NPU de borde mediante `dx-open-runtime` con grafos precompilados.
+- No se documenta soporte de tool calling, function calling, agentes ni modo de razonamiento extendido en la informacion disponible.
 
 ## Casos de uso
 
-- Inspeccion visual en dispositivos de borde: enviar una imagen de 448x448 a la NPU junto con una pregunta en texto para clasificar, describir o verificar contenido sin conexion a la nube; el codificador visual tarda 202 ms en NPU.
-- Asistencia en linea de produccion: modelos de 4B caben en 2,78 GiB de NPU y permiten responder preguntas sobre fotogramas o imagenes de camara en un equipo industrial con consola Linux.
-- Lectura de documentos y etiquetas: extraccion de texto y campos de formularios fotograf iados, con prompts cortos (hasta 217 tokens con imagen) que caben en el limite de 512 tokens usado en los ejemplos.
-- Prototipado de agentes locales con imagen: integrar el runtime `dx_open_llm` en un servicio Linux que reciba imagenes, las codifique con `vision/` y llame al decoder con `--splice` y `--deepstack`.
-- Evaluacion de cuantizacion para produccion: usar las metricas KL y top-1 frente a FP32 (0,0273/94,1 % en WikiText-2 y 0,0519/88,2 % en chat) para decidir si la perdida de precision es aceptable antes de desplegar.
-- Procesamiento de imagenes en kioscos o terminales sin GPU: el paquete no requiere CUDA y se ejecuta sobre NPU DX-M1 con driver `dxm1-open`.
+- Asistente visual en dispositivo de borde: ejecutar un modelo vision-lenguaje de 4B sobre una NPU DX-M1 de 4 GB en equipos sin GPU, con 2,78 GiB de DRAM de NPU para los grafos de texto y 400 MiB para el codificador de vision.
+- Inspeccion de imagenes en linea de produccion: analizar capturas de 448x448 en un microscopio o camara industrial y generar descripciones o respuestas, con 202 ms de codificacion de vision en NPU.
+- Transcripcion y resumen de documentos escaneados: enviar imagenes de paginas al codificador de vision y generar resumenes con el decodificador, aprovechando el prefill de 1,64 s para 128 tokens de texto.
+- Chat local para usuarios finales en kioscos o terminales: conversacion multi-turno con ventana de contexto configurable (el ejemplo usa 512 tokens) y latencia de 11,45 tokens/s de decodificacion.
+- Clasificacion y verificacion visual en aplicaciones de accesibilidad: describir fotos o pantallas a usuarios con discapacidad visual mediante una respuesta precisa en hardware de bajo consumo.
+- Evaluacion de fidelidad y ajuste de cuantizacion: usar los resultados de KL y top-1 frente a FP32 para decidir si la variante 8/6/4 bits cumple los requisitos de calidad en una tarea concreta.
 
 ## Benchmarks y rendimiento
 
+Los datos publicados por el autor son sobre una DX-M1 M.2 de 4 GB, firmware 2.8.1, Ryzen 5 9600X, `dxm1-open 3.2.2` y `dx_open_llm` v0.6.0, con KV en FP32 y medianas de 2 a 4 ejecuciones desde 70 °C o menos.
+
 | Metrica | Valor |
 |---|---|
-| Decodificacion de texto (128 tokens de entrada, 128 de salida) | 11,45 tokens/s (87,31 ms por token) |
-| Primer token, texto de 128 tokens | 1,64 s con `--prefill`; 10,16 s sin `--prefill` |
-| Primer token, 217 tokens con una imagen (tras codificar) | 2,9 s con `--prefill`; 17,3 s sin `--prefill` |
+| Decodificacion de texto (128 de entrada, 128 de salida) | 11,45 tokens/s (87,31 ms por token) |
+| Primer token, 128 tokens de texto | 1,64 s (10,16 s sin `--prefill`) |
+| Primer token, 217 tokens con imagen (tras codificar) | 2,9 s (17,3 s sin `--prefill`) |
 | Memoria de NPU, todos los grafos de texto | 2,78 GiB |
-| KL / top-1 en WikiText-2 frente a FP32 (4.088 filas) | 0,0273 / 94,1 % |
-| KL / top-1 en chat frente a FP32 (272 filas) | 0,0519 / 88,2 % |
-| Verificacion de respuestas (33 elementos, EN/KO) | 29/33 (BF16: 30/33) |
-| Codificador visual (448x448, 105 grafos) | 202 ms NPU / 1,32 s wall; 400 MiB; coseno 0,967-0,984; DeepStack 0,975-0,998 |
+| WikiText-2 KL / top-1 frente a FP32 (4.088 filas) | 0,0273 / 94,1 % |
+| Chat KL / top-1 frente a FP32 (272 filas) | 0,0519 / 88,2 % |
+| Comprobacion de respuestas (33 items, ES/KO) | 29/33 (BF16: 30/33) |
+| Codificador de vision (448x448, 105 grafos) | 202 ms en NPU / 1,32 s de pared (400 MiB, cos 0,967-0,984, DeepStack 0,975-0,998) |
 
-Equipo de medida: DX-M1 M.2 (4 GB, PCIe 3.0 x4, firmware 2.8.1), Ryzen 5 9600X, `dxm1-open 3.2.2`, `dx_open_llm` v0.6.0, medianas de 2 a 4 ejecuciones desde 70 grados C o menos. No se comparan con MMLU, HumanEval ni GSM8K en la informacion disponible.
+No se han publicado resultados de benchmarks genericos (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- NPU DEEPX DX-M1 con 4 GB de DRAM: los grafos de texto usan 2,78 GiB y el codificador visual 400 MiB, por lo que encajan en el dispositivo.
-- No requiere GPU; la ejecucion de referencia es un DX-M1 M.2 por PCIe 3.0 x4 con un Ryzen 5 9600X como host.
-- Sistema operativo Linux con driver `dxm1-open` y runtime `dx_open_llm` v0.6.0 o superior (las versiones v0.1.2 a v0.5.0 pueden cargar los grafos de prompt y generar texto incorrecto).
-- Dependencia Python: `tokenizers<1`; el runtime se compila con Cargo.
-- Despliegue mediante el repositorio dx-open-runtime; no se documenta soporte para vLLM, llama.cpp, Ollama, TGI ni transform ers.
-- Latencia y rendimiento: 11,45 tokens/s en decodificacion y 1,64 s de primer token en texto con prefill; vision con 202 ms en NPU y 1,32 s de tiempo total.
-- El repositorio ocupa 12,4 GB, que requiere espacio en disco equivalente en el host.
+- NPU requerida: DEEPX DX-M1, con 2,78 GiB de DRAM de NPU para todos los grafos de texto y 400 MiB para el codificador de vision (total aproximado de 3,18 GiB).
+- No usa GPU: los grafos DXNN se ejecutan en el runtime `dx-open-runtime` sobre la NPU; no se documenta ejecucion en GPU cuantizada.
+- Host: Ubuntu 26.04 x86-64 con `dxm1-open` y CPU con AVX2/FMA; el ejemplo de uso emplea 4 hilos.
+- Opciones de despliegue: `dx_open_llm` del repositorio `dx-open-runtime` (version v0.7.2 en el ejemplo), con `--pack`, `--graphs`, `--prefill`, `--splice` y `--deepstack`.
+- Memoria del host: el repositorio pesa 6,8 GB; el uso de memoria RAM del host no esta documentado.
+- Latencia y throughput: 11,45 tokens/s de decodificacion; primer token de 1,64 s para 128 tokens de texto y 2,9 s para 217 tokens con imagen.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Hardware objetivo | Licencia | Estado |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-VL-4B-Instruct-DEEPX | 4.000 millones | No disponible (ejemplos a 512) | NPU DEEPX DX-M1 (4 GB) | Apache 2.0 | Disponible en HF (12,4 GB) |
-| Qwen/Qwen3-VL-4B-Instruct | 4.000 millones | No disponible | GPU estandar | Apache 2.0 | Base de este paquete |
-| Alternativas de borde de 4B | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-La comparativa directa con otros VLM cuantizados para NPU o GPU de borde no se puede completar con los datos proporcionados.
+| Qwen3-VL-4B-Instruct (base) | 4.000 millones | no disponible en esta ficha | no disponible en esta ficha | Apache 2.0 | Hugging Face |
+| Qwen3-VL-4B-Instruct-DEEPX | 4.000 millones | no disponible (ejemplo con 512) | 11,45 tok/s en DX-M1; KL 0,0273 en WikiText-2 frente a FP32 | Apache 2.0 | Hugging Face y `dx-open-runtime` |
+| No se dispone de datos de comparativas con otras variantes cuantizadas en la informacion disponible. | | | | | |
 
 ## Limitaciones y advertencias
 
-- El modelo es una cuantizacion mixta de 8/6/4 bits: frente a FP32 mantiene 94,1 % de top-1 en WikiText-2 y 88,2 % en chat, con KL de 0,0273 y 0,0519 respectivamente, por lo que hay deriva numerica respecto al modelo original.
-- La prueba de respuestas obtiene 29/33 frente a 30/33 en BF16, lo que indica una perdida de precision adicional respecto a la variante en bfloat16.
-- Las versiones del runtime anteriores a v0.6.0 (v0.1.2 a v0.5.0) pueden cargar los grafos de prompt y escribir texto incorrecto; hay que usar v0.6.0 o posterior y, en versiones antiguas, omitir los flags de prefill.
-- La imagen se codifica a 448x448 fijos; imagenes de mayor resolucion deben redimensionarse, lo que puede perder detalle en documentos o texto pequeno.
-- La longitud de contexto del modelo base no se indica en el material; los ejemplos usan 512 tokens, asi que no hay datos para contextos largos.
-- No se documenta tool calling, agents, modo thinking ni lista completa de idiomas; el lenguaje de los benchmarks se limita a ingles y coreano.
-- El proyecto es comunitario e independiente, sin afiliacion ni respaldo de DEEPX Co., Ltd.; puede no estar soportado por el fabricante.
-- La licencia Apache 2.0 permite uso comercial, pero se debe respetar el NOTICE del proyecto y la licencia del modelo base.
-- El repo tiene 12,4 GB y las dependencias del runtime son especificas (Rust, Cargo, driver `dxm1-open`), lo que limita la portabilidad fuera de Linux.
+- La cuantizacion mixta 8/6/4 bits introduce perdida de fidelidad: 94,1 % de coincidencia top-1 en WikiText-2 y 88,2 % en chat frente a FP32, con una diferencia de un acierto en la prueba de 33 items (29/33 frente a 30/33 de BF16).
+- El modelo solo puede ejecutarse en hardware DEEPX DX-M1 mediante el runtime de Xylolabs; no hay pesos en safetensors ni GGUF para su uso con vLLM, llama.cpp o Ollama.
+- La ventana de contexto maxima no esta documentada; el ejemplo usa `--ctx 512`, lo que limita conversaciones largas y documentos extensos.
+- No se documenta soporte de tool calling, agentes ni modo de razonamiento extendido; no se recomienda asumir estas capacidades sin verificar.
+- El modelo base es de Alibaba Qwen; la licencia Apache 2.0 se hereda del modelo base, pero el codigo y los grafos provienen de un proyecto de comunidad independiente no afiliado a DEEPX Co., Ltd.
+- Al ser un modelo de 4B entrenado con datos generales, existe riesgo de alucinacion y de sesgos del corpus; conviene validar las respuestas en aplicaciones criticas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Qwen3-VL-4B-Instruct-DEEPX
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Qwen3-VL-4B-Instruct-DEEPX
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct/tree/ebb281ec70b05090aa6165b016eac8ec08e71b17
-- Runtime: https://github.com/XylolabsInc/dx-open-runtime
-- Driver: https://github.com/XylolabsInc/dx-open-driver
-- Repositorio de herramientas: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio del runtime: https://github.com/XylolabsInc/dx-open-runtime
+- Repositorio de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Script de instalacion: https://raw.githubusercontent.com/XylolabsInc/dx-open-runtime/v0.7.2/scripts/install.sh
+- Instalador de uv: https://astral.sh/uv/0.14.0/install.sh
+- Benchmarks detallados: BENCHMARKS.md (referenciado en la ficha del autor; no se proporciona URL directa)
+- Licencia: LICENSE (referenciado en la ficha del autor; no se proporciona URL directa)
+- Aviso legal: NOTICE (referenciado en la ficha del autor; no se proporciona URL directa)

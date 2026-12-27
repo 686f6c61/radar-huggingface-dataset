@@ -2,91 +2,89 @@
 
 ## Resumen
 
-Qwen3-VL-8B-Instruct-aries-rb es una version compilada y cuantizada del modelo multimodal Qwen3-VL-8B-Instruct de Qwen, publicada por Mobilint para su acelerador NPU aries-rb. No se trata de un modelo nuevo, sino de un artefacto de despliegue: los pesos y el grafo se han transformado mediante el compilador de Mobilint para ejecutarse sobre ese hardware con un runtime propio, manteniendo la licencia Apache 2.0 del modelo original.
+Qwen3-VL-8B-Instruct-aries-rb es una compilación del modelo multimodal Qwen3-VL-8B-Instruct de Qwen (Alibaba) realizada por Mobilint para su acelerador NPU aries-rb. El repositorio no contiene los pesos originales en formato estándar, sino los artefactos compilados (`decoder.mxq`, `encoder.mxq`) y los ficheros de configuración que carga el runtime de Mobilint (`transformers-mblt`). El modelo resuelve tareas de image-text-to-text, es decir, comprensión conjunta de imágenes y texto con generación de respuestas conversacionales.
 
-El modelo cubre la tarea image-text-to-text, es decir, procesa imagenes y texto de forma conjunta y genera respuestas conversacionales. La configuracion de compilacion fija una longitud maxima de secuencia de 1024 tokens para la entrada, una cache maxima de 16384 tokens y chunking de prefill de 256 tokens, con precision mixta de 4 y 8 bits en el decoder y 8 bits en el vision encoder. El paquete se publica como safetensors junto a ficheros binarios propietarios del runtime (.mxq) y codigo Python de confianza remota.
+La relevancia de esta ficha radica en que es un ejemplo de despliegue cuantizado y compilado para hardware específico: no se puede ejecutar en GPU convencional con el stack estándar, sino que requiere el runtime de Mobilint y el dispositivo aries-rb. El checkpoint base es Qwen3-VL-8B-Instruct (commit `0c351dd01ed87e9c1b53cbc748cba10e6187ff3b`), con licencia Apache-2.0 heredada. La compilación fija una longitud de contexto efectiva de 1024 tokens de entrada y una caché máxima de 16384 tokens, lo que condiciona su uso en producción.
 
-Es relevante para equipos que despliegan modelos de vision-lenguaje en entornos edge o en aceleradores dedicados, porque permite ejecutar un VLM de 8B con perdida de precision cuantificada: en MMMU, la retencion respecto al modelo en float es del 96,67%.
-
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (vision-lenguaje), compilado para NPU aries-rb |
-| Parametros totales | ~8B segun nombre del modelo base; 624.984.064 parametros reportados en metadatos del Hub (pesos cuantizados/formato propietario) |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | maxSequenceLength 1024; maxCacheLength 16384 (configuracion de compilacion) |
-| Tipos de cuantizacion | Peso 4-bit y 8-bit en decoder; activaciones 8-bit y 16-bit; vision encoder a 8-bit (peso y activacion) |
+| Arquitectura | Multimodal (vision encoder + decoder tipo transformer), compilada para NPU aries-rb |
+| Parametros totales | 8B nominales en el modelo base; 624.984.064 en los metadatos del Hub de este repo (artefacto compilado) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 1024 tokens de secuencia máxima (`maxSequenceLength`); caché máxima 16384 tokens (`maxCacheLength`) |
+| Tipos de cuantizacion | Mixta por proyección: decoder con pesos de 4 y 8 bits y activaciones de 8 y 16 bits; vision con pesos y activaciones de 8 bits (16 bits en output y FFN) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (model.safetensors), binario propietario .mxq (decoder.mxq, encoder.mxq) y manifest de runtime |
+| Licencia | Apache-2.0 (heredada del modelo base) |
+| Formato de pesos | safetensors (parcial, `model.safetensors`) y compilado propietario `.mxq` (decoder y encoder) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen3-VL-8B-Instruct, un modelo multimodal de tipo transformer que combina un codificador de vision con un decoder de lenguaje. En esta publicacion, el modelo se ha compilado en dos componentes diferenciados: `decoder` y `vision`. El decoder opera en modo `global4` con un chunk de prefill de 256 tokens y una cache maxima de 16384; el vision encoder opera en modo `global8` repartido sobre los clusters `0:0` y `0:1` de la NPU.
+El modelo base Qwen3-VL-8B-Instruct es un modelo multimodal de la familia Qwen3-VL con un codificador de visión y un decoder de lenguaje. En esta versión, Mobilint ha compilado ambos componentes para su NPU aries-rb: el decoder se ejecuta con esquema de inferencia `all`, modo de núcleo `global4`, tamaño de chunk de prefill de 256 tokens y longitudes de caché de prefill en [4096, 8192, 12288]. El componente de visión usa `global8` y clusters `["0:0", "0:1"]`. La cuantización es heterogénea: proyecciones query, key, output, head y FFN del decoder usan pesos de 4 bits, mientras que value y router usan 8 bits; las activaciones van de 8 a 16 bits.
 
-La cuantizacion aplicada es mixta por capa: en el decoder, las proyecciones query y key usan pesos 4-bit con activaciones 8-bit, value y router usan 8-bit, y las proyecciones FFN (up, gate, down) y la salida usan pesos 4-bit con activaciones 16-bit. El vision encoder usa uniformemente pesos y activaciones de 8-bit, con activaciones de 16-bit en la proyeccion de salida y en las FFN. No hay overrides de precision por capa. La calibracion se realizo con un dataset publicado por Mobilint (`Qwen3-VL-8B-Instruct_CalibrationDataset`). No se dispone de informacion detallada sobre los datos de entrenamiento originales, el uso de RLHF o DPO, ni innovaciones tecnicas del entrenamiento del modelo base en la informacion proporcionada.
+No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, composición del dataset, ni si se aplicaron RLHF o DPO en el modelo base. La calibración para la cuantización se realizó con el dataset `mobilint/Qwen3-VL-8B-Instruct_CalibrationDataset` (commit `8a89267118d8bee20f2740510a16ff93c163b5d6`). El run de compilación es `20261222T152441Z-83c1c7de` y la variante es `llm-s1024-c16k-cut3-all-visdef`.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (pipeline `conversational`).
-- Comprension imagen-texto: el modelo acepta entrada de imagen y texto y produce texto (pipeline `image-text-to-text`).
-- Razonamiento visual basado en el encoder de vision integrado.
-- Soporte de plantilla de chat (`chat_template.json`) para formateo de conversaciones.
-- Soporte de video a nivel de preprocesador: el repo incluye `video_preprocessor_config.json`, si bien la compilacion fija una longitud de secuencia de 1024 tokens, lo que limita el numero de frames o resolucion procesable.
-- Capacidades concretas de tool calling, agentes, matemáticas o codigo: no disponibles en la informacion proporcionada.
+- Generación de texto conversacional a partir de imágenes y texto (pipeline image-text-to-text).
+- Comprensión visual: el codificador de visión procesa imágenes y las integra en la secuencia de entrada.
+- Razonamiento multimodal evaluado con MMMU (acc 0.5478 en NPU frente a 0.5667 en float, retención del 96,67%).
+- Soporte de prompt conversacional mediante `chat_template.json`.
+- Procesamiento de vídeo: el repo incluye `video_preprocessor_config.json`, lo que indica soporte de entrada de vídeo en el preprocesador.
+- Ejecución en NPU aries-rb con `transformers-mblt` 0.1.0.
 
 ## Casos de uso
 
-- Clasificacion visual asistida: usar el modelo para responder preguntas sobre imagenes en flujos de inspeccion o catalogacion, aprovechando el encoder de vision a 8-bit y la retencion del 96,67% en MMMU respecto al modelo en float.
-- Asistentes conversacionales con imagen: integrar el modelo en una aplicacion de chat donde el usuario adjunta una imagen y pregunta; el chat_template y el pipeline conversacional facilitan el encadenado de turnos, aunque la ventana de 1024 tokens limita la longitud de la conversacion.
-- Despliegue en hardware edge con NPU: ejecutar el modelo en dispositivos con acelerador aries-rb de Mobilint donde no hay GPU disponible, gracias a la compilacion especifica y al runtime `transformers-mblt`.
-- Prototipado rapido de pipelines VLM: cargar el modelo via `AutoModelForImageTextToText` y `AutoProcessor` con `trust_remote_code=True` para validar flujos de entrada imagen-texto antes de invertir en optimizaciones.
-- Evaluacion de calidad de cuantizacion: usar los datos de retencion publicados (MMMU NPU 0.5478 vs float 0.5667) como referencia para decidir si la precision 4/8-bit es aceptable en tareas de razonamiento visual.
-- Extraccion de informacion de imagenes en aplicaciones de documento o captura: preguntas sobre contenido visual con respuestas de longitud acotada por el limite de 1024 tokens de secuencia.
+- Clasificación y respuesta sobre imágenes en dispositivos embebidos: el modelo se ejecuta en el NPU aries-rb, por lo que encaja en escenarios de borde donde no hay GPU, atendiendo consultas visuales con respuestas cortas dentro de la ventana de 1024 tokens.
+- Análisis de documentos escaneados con extracción de texto y preguntas asociadas: el encoder de visión procesa la imagen y el decoder genera la respuesta conversacional; la caché de 16384 tokens permite mantener historial acotado.
+- Asistencia visual interactiva con turnos cortos: la ventana de 1024 tokens de entrada limita conversaciones multi-turno, pero es suficiente para diálogos de pocos intercambios sobre una imagen.
+- Verificación de calidad de imagen o inspección visual automatizada: se pueden lanzar prompts de clasificación o descripción sobre capturas de cámara en un pipeline de borde.
+- Moderación o etiquetado de contenido visual: el modelo genera descripciones y respuestas sobre imágenes, útil como paso previo a filtros automáticos.
+- Integración en aplicaciones con `transformers` mediante `AutoModelForImageTextToText` y `AutoProcessor`, usando el runtime de Mobilint para desplegar en el dispositivo aries-rb.
 
 ## Benchmarks y rendimiento
 
-Datos de evaluacion publicados por Mobilint para esta configuracion de despliegue:
-
-| Benchmark | Protocolo | Conjunto | Muestras | Metrica | NPU | Float | Retencion |
+| Benchmark | Protocolo | Conjunto | Muestras | Métrica | NPU | Float | Retención |
 |---|---|---|---|---|---|---|---|
-| mmmu | mmmu/mmmu-val-choice-loglikelihood@1 | mmmu/validation/all-847 | 847 | Acc | 0.5478 | 0.5667 | 96.67% |
+| MMMU | mmmu/mmmu-val-choice-loglikelihood@1 | mmmu/validation/all-847 | 847 | Acc | 0.5478 | 0.5667 | 96,67% |
 
-No se han publicado resultados adicionales de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado más resultados de benchmarks en la información disponible. La evaluación compara la versión compilada para NPU con el modelo en precisión float sobre el mismo conjunto y protocolo; la retención del 96,67% indica una pérdida de precisión de 1,89 puntos porcentuales en MMMU.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: acelerador NPU aries-rb de Mobilint; el modelo esta compilado exclusivamente para ese dispositivo (target `aries-rb`), con clusters `0` para decoder y `0:0` y `0:1` para vision.
-- VRAM estimada: no aplica directamente al ser ejecucion en NPU; el repo ocupa 52,6 GB en total, con `decoder.mxq` de ~4,14 GB y `encoder.mxq` de ~0,71 GB, ademas de `model.safetensors` de ~2,5 GB.
-- GPU recomendadas: no disponibles; el artefacto no esta pensado para ejecucion en GPU generica.
-- Compatibilidad con consumer GPU: no disponible; el formato .mxq y el runtime `transformers-mblt` estan orientados a la NPU de Mobilint.
-- Opciones de despliegue: `transformers` con `transformers-mblt==0.1.0` y `trust_remote_code=True`. No se indica soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- El modelo está compilado exclusivamente para el NPU Mobilint aries-rb; no está pensado para ejecutarse en GPU convencional con el stack estándar de transformers.
+- VRAM estimada: no aplica en GPU; el despliegue es en NPU aries-rb. Los artefactos compilados ocupan aproximadamente 4,14 GB (`decoder.mxq`) y 710,5 MB (`encoder.mxq`), además de `model.safetensors` con 2,5 GB; el repo completo ocupa 52,6 GB.
+- GPU recomendadas: no disponible; el destino es el acelerador aries-rb.
+- No cabe en consumer GPU con el runtime de Mobilint; para ejecutar el modelo base Qwen3-VL-8B-Instruct en GPU sería necesario el checkpoint original de Qwen, no este repositorio.
+- Opciones de despliegue: `transformers` con `transformers-mblt` 0.1.0 (`pip install transformers-mblt`) y `trust_remote_code=True`; vLLM, llama.cpp, Ollama y TGI no se mencionan como soportados para este artefacto.
+- Latencia y throughput: no disponibles. El runtime fija batch size 1 y chunk de prefill 256, lo que sugiere un diseño orientado a inferencia de baja concurrencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| mobilint/Qwen3-VL-8B-Instruct-aries-rb | ~8B (base) | 1024 (seq) / 16384 (cache) | apache-2.0 | Hugging Face, requiere NPU aries-rb | Compilado para NPU; retencion 96,67% en MMMU |
-| Qwen/Qwen3-VL-8B-Instruct | ~8B | no disponible en la informacion | apache-2.0 | Hugging Face | Modelo base en float; referencia de calidad (MMMU 0.5667) |
-| Otros VLM de 8B (p. ej. modelos Llama o Gemma vision) | no disponible | no disponible | no disponible | no disponible | No hay datos comparativos en la informacion proporcionada |
+| Qwen3-VL-8B-Instruct-aries-rb (este) | 8B nominales; 624.984.064 en metadatos del repo compilado | 1024 entrada / 16384 caché | Apache-2.0 | Hugging Face, runtime Mobilint | Compilado para NPU aries-rb |
+| Qwen/Qwen3-VL-8B-Instruct | 8B | no disponible en la información | Apache-2.0 | Hugging Face | Modelo base en precisión float; MMMU 0.5667 |
+| Mobilint aries-rb (otros modelos compilados) | no disponible | no disponible | según modelo base | Hugging Face (organización mobilint) | Misma plataforma NPU; no se detallan otros modelos en la información |
+
+No se dispone de datos de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo esta compilado y es ejecutable unicamente en hardware Mobilint aries-rb; no es portable a GPU generica ni a otros aceleradores sin recompilacion.
-- La longitud maxima de secuencia en la configuracion de compilacion es de 1024 tokens, lo que restringe la entrada y el historial de conversacion; la cache maxima de 16384 no equivale a contexto de entrada.
-- La cuantizacion 4/8-bit introduce una perdida medible: en MMMU la exactitud baja de 0,5667 (float) a 0,5478 (NPU), una retencion del 96,67%.
-- Requiere `trust_remote_code=True` y el paquete `transformers-mblt==0.1.0`, lo que implica ejecutar codigo no estandar; auditar `proxy_qwen3_vl.py` y el manifest de runtime antes de produccion.
-- Los idiomas soportados no estan documentados en la informacion disponible.
-- La licencia apache-2.0 se hereda del modelo base y no concede derechos adicionales sobre el runtime propietario de Mobilint.
-- Riesgo de alucinacion inherente al modelo base: no se han publicado evaluaciones de fidelidad o seguridad especificas para esta compilacion.
-- Los metadatos del Hub reportan 624.984.064 parametros en pesos, muy por debajo de los ~8B del nombre; conviene verificar la correspondencia real de pesos antes de asumir la capacidad completa del modelo base.
+- La ventana de entrada efectiva es de 1024 tokens (`maxSequenceLength`), muy inferior a la del modelo base; prompts largos o imágenes con muchas descripciones se truncarán.
+- La compilación impone batch size 1, lo que limita el throughput en producción.
+- La cuantización mixta de 4 y 8 bits introduce una pérdida medible: retención del 96,67% en MMMU (0.5478 frente a 0.5667 en float).
+- Requiere hardware específico (NPU aries-rb) y el paquete `transformers-mblt`; no es portable a GPU ni a otros runtimes sin recompilación.
+- Riesgo de alucinación inherente a los modelos de lenguaje multimodales; no se han publicado evaluaciones de fidelidad factual en la información disponible.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Idiomas soportados: no disponibles; la model card no los detalla.
+- Licencia Apache-2.0 heredada del modelo base; el repositorio no concede derechos adicionales. Verificar las condiciones del modelo base para uso comercial.
+- El uso de `trust_remote_code=True` implica ejecutar código del repositorio (`proxy_qwen3_vl.py`); revisar su contenido antes de desplegar en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mobilint/Qwen3-VL-8B-Instruct-aries-rb
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct
-- Checkpoint base (revision): `Qwen/Qwen3-VL-8B-Instruct@0c351dd01ed87e9c1b53cbc748cba10e6187ff3b`
-- Dataset de calibracion: https://huggingface.co/datasets/mobilint/Qwen3-VL-8B-Instruct_CalibrationDataset/tree/8a89267118d8bee20f2740510a16ff93c163b5d6
-- Paquete PyPI: `transformers-mblt==0.1.0`
+- Commit del checkpoint base: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct/tree/0c351dd01ed87e9c1b53cbc748cba10e6187ff3b
+- Dataset de calibración: https://huggingface.co/datasets/mobilint/Qwen3-VL-8B-Instruct_CalibrationDataset/tree/8a89267118d8bee20f2740510a16ff93c163b5d6

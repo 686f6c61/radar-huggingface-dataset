@@ -1,112 +1,94 @@
 # sensenova/NavInOne-8B
 
 ## Resumen
+NavInOne-8B es un modelo multimodal de 8B parámetros orientado a navegación secuencial multiobjetivo, desarrollado por SenseNova (OpenSenseNova). Se inicializa a partir de SenseNova-SI-1.4-InternVL3-8B y se entrena para descomponer instrucciones en subobjetivos ordenados, predecir acciones, identificar regiones, determinar si dos vistas pertenecen a la misma región y comprobar la visibilidad del objetivo. Su pipeline en Hugging Face es image-text-to-text, con arquitectura InternVL3 (transformer multimodal con encodeo visual) y pesos en safetensors de 7.944.373.760 parámetros totales. Es relevante ahora porque aborda la navegación secuencial multiobjetivo en entornos 3D (LHPR-VLN y MultiON 2.0) mediante aprendizaje conjunto de capacidades, manteniendo un grafo de memoria espacial entre subobjetivos. Publicado el 17 de diciembre de 2026 bajo licencia Apache 2.0.
 
-NavInOne-8B es un modelo multimodal de vision-lenguaje desarrollado por SenseNova (OpenSenseNova) para navegacion secuencial multiobjeto. Parte del checkpoint SenseNova-SI-1.4-InternVL3-8B y se ha afinado conjuntamente para resolver varias subtareas necesarias en navegacion: descomponer instrucciones en subobjetivos ordenados, predecir acciones, identificar regiones, determinar si dos vistas pertenecen a la misma region y comprobar la visibilidad del objetivo.
+## Especificaciones técnicas
 
-El modelo tiene 7.944.373.760 parametros (aproximadamente 8B) y un repositorio de 15,9 GB en formato safetensors, con licencia Apache 2.0. Su relevancia actual radica en que unifica en un unico checkpoint capacidades de descomposicion de instrucciones, memoria espacial y decision de parada, necesarias para tareas de navegacion embodied con multiples objetivos.
-
-La evaluacion publicada por el autor cubre LHPR-VLN-114 (114 episodios) y los cuatro ajustes de MultiON 2.0 (1.050 episodios de validacion por ajuste), con resultados de exito de hasta el 41,33 % en secuencias de 3 objetivos con cilindros.
-
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Multimodal vision-lenguaje basada en InternVL3 (no se detalla la configuracion interna) |
-| Parametros totales | 7.944.373.760 (aproximadamente 8B) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer multimodal basado en InternVL3 (VLM image-text-to-text) |
+| Parámetros totales | 7.944.373.760 |
+| Parámetros activos | No aplica (modelo denso) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (la model card esta en ingles y chino) |
+| Tipos de cuantización | No disponible (pesos safetensors; el pipeline de evaluación usa vLLM) |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (libreria transformers, custom_code, arquitectura internvl_chat) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
-
-NavInOne-8B se inicializa a partir de SenseNova-SI-1.4-InternVL3-8B y se entrena durante una epoca sobre aproximadamente 13,03 millones de ejemplos, repartidos al 50 % entre LHPR-VLN y MultiON. El entrenamiento conjunto cubre cinco capacidades: descomposicion de instrucciones en subobjetivos ordenados, prediccion de acciones, identificacion de regiones, comparacion de vistas para determinar si pertenecen a la misma region y verificacion de visibilidad del objetivo.
-
-Durante la navegacion, el agente mantiene un grafo de memoria espacial entre subobjetivos y revisa las observaciones recientes para localizar el objetivo antes de detener la ejecucion. Esta combinacion de capacidades de percepcion, memoria y decision en un mismo checkpoint es la innovacion principal del modelo. No se publican datos sobre composicion detallada del dataset, tecnicas de RLHF/DPO ni innovaciones de decodificacion.
+NavInOne-8B se inicializa desde SenseNova-SI-1.4-InternVL3-8B, un modelo de la familia InternVL3 con codificador visual y lenguaje en un transformer multimodal, y se ajusta durante una época sobre aproximadamente 13,03 millones de ejemplos, repartidos por igual entre LHPR-VLN y MultiON. El entrenamiento es conjunto (joint capability learning): el modelo aprende a descomponer instrucciones en subobjetivos ordenados, predecir acciones, identificar regiones, determinar si dos vistas pertenecen a la misma región y comprobar la visibilidad del objetivo. Durante la navegación, el agente mantiene un grafo de memoria espacial entre subobjetivos y revisa las observaciones recientes para confirmar la presencia del objetivo antes de detenerse. No se indica uso de RLHF o DPO.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento multimodal sobre imagenes (pipeline image-text-to-text).
-- Descomposicion de instrucciones de navegacion en subobjetivos ordenados.
-- Prediccion de acciones de navegacion.
-- Identificacion y comparacion de regiones entre dos vistas.
-- Verificacion de visibilidad del objetivo antes de detener la navegacion.
-- Mantenimiento de memoria espacial a traves de un grafo entre subobjetivos.
-- Soporte de conversacion multi-turno (tag conversational).
-- Extraccion de caracteristicas (tag feature-extraction).
-- No se reporta soporte explicito de tool calling, agentes genericos, modo thinking, audio ni capacidades multilingues documentadas.
+- Generación y comprensión de texto e imágenes en formato conversacional (image-text-to-text).
+- Descomposición de instrucciones secuenciales en subobjetivos ordenados.
+- Predicción de acciones para navegación en entornos 3D.
+- Identificación de regiones y comprobación de si dos vistas pertenecen a la misma región.
+- Verificación de visibilidad de objetivos antes de detener la navegación.
+- Mantenimiento de un grafo de memoria espacial multi-subobjetivo.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: parcial (agente de navegación con memoria espacial).
+- Capacidades multilingües: no disponibles.
+- Capacidades especiales: modelado para tareas de navegación sequencial multiobjetivo.
 
 ## Casos de uso
-
-- Navegacion embodied en simulacion: evaluacion de agentes en Habitat-Sim sobre LHPR-VLN y MultiON 2.0, con rutas de 3 o 5 objetivos y control de metrica SR, Progress y SPL.
-- Robots de servicio en interiores: ejecucion de instrucciones como "ve a la cocina, coge la taza y llevala al salon" mediante descomposicion en subobjetivos y verificacion de visibilidad del objetivo.
-- Gestion de memoria espacial en almacenes: el grafo espacial entre subobjetivos permite recordar regiones visitadas y descartar zonas ya exploradas.
-- Investigacion en vision-lenguaje-accion (VLA): punto de partida para comparar metodos de navegacion multiobjeto con un checkpoint homogeneo.
-- Sistemas de guiado asistido: generacion de acciones de navegacion a partir de vistas de camara en entornos 3D conocidos.
-- Evaluacion de robustez en secuencias largas: los ajustes 5ON (5 objetivos) permiten estudiar la degradacion con cadenas de subobjetivos mas largas.
-- No se recomienda su uso como chatbot generalista sin un ajuste adicional, ya que el entrenamiento esta orientado a navegacion.
+- Navegación robótica en interiores con metas secuenciales: el modelo descompone instrucciones compuestas en subobjetivos y predice acciones, usando memoria espacial entre subobjetivos para recorrer viviendas o almacenes.
+- Evaluación benchmark de VLN y MultiON: reproduce métricas SR, ISR, CSR, CGT, Success, Progress, SPL y PPL sobre LHPR-VLN-114 y MultiON 2.0 con datos públicos.
+- Búsqueda de objetos en entornos HM3D: integrado con Habitat-Sim para localizar objetos naturales o cilíndricos en episodios multiobjetivo.
+- Investigación en aprendizaje conjunto de capacidades: base para estudiar cómo el entrenamiento multi-tarea mejora navegación secuencial.
+- Integración en pipelines de agentes embodied: servido con vLLM y consultado por un agente de control que recibe observaciones visuales y devuelve acciones.
+- Experimentación académica reproducible: datasets y scripts de evaluación públicos en Hugging Face, GitHub y Zenodo/arXiv para comparar contra NavInOne.
 
 ## Benchmarks y rendimiento
+Todos los resultados son porcentajes. Métricas de LHPR-VLN-114 (114 episodios de test):
 
-Resultados publicados en la model card (porcentajes; SR y Success miden si el agente alcanza todos los objetivos en orden).
+| Método | SR | ISR | CSR | CGT |
+| :--- | ---: | ---: | ---: | ---: |
+| NavInOne | 11.40 | 31.63 | 25.77 | 27.20 |
 
-**LHPR-VLN-114** (114 episodios de test):
-
-| Metodo | SR | ISR | CSR | CGT |
-|---|---:|---:|---:|---:|
-| NavInOne | 11,40 | 31,63 | 25,77 | 27,20 |
-
-**MultiON 2.0** (1.050 episodios de validacion por ajuste):
+Métricas de MultiON 2.0 (1.050 episodios de validación por ajuste):
 
 | Ajuste | Success | Progress | SPL | PPL |
-|---|---:|---:|---:|---:|
-| 3ON-CYL | 41,33 | 54,03 | 12,00 | 17,39 |
-| 3ON-NAT | 39,24 | 53,68 | 11,54 | 17,49 |
-| 5ON-CYL | 25,90 | 44,32 | 6,91 | 12,46 |
-| 5ON-NAT | 22,76 | 42,76 | 6,09 | 12,08 |
+| :--- | ---: | ---: | ---: | ---: |
+| 3ON-CYL | 41.33 | 54.03 | 12.00 | 17.39 |
+| 3ON-NAT | 39.24 | 53.68 | 11.54 | 17.49 |
+| 5ON-CYL | 25.90 | 44.32 | 6.91 | 12.46 |
+| 5ON-NAT | 22.76 | 42.76 | 6.09 | 12.08 |
 
-3ON y 5ON indican secuencias de 3 y 5 objetivos; CYL y NAT indican objetivos cilindros o naturales. No se publican comparativas con otros metodos en la informacion disponible.
+3ON y 5ON se refieren a secuencias de 3 y 5 objetivos; AT indica cilindros y NAT objetos naturales. No se han publicado resultados de benchmarks en la información disponible para comparativos (MMLU, HumanEval, GSM8K u otros).
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Para un modelo de aproximadamente 8B en bfloat16 el peso de los parametros ronda los 16 GB, pero el autor no publica cifras.
-- GPU recomendadas: no especificadas. La evaluacion oficial usa un servidor vLLM; no se indica el modelo de GPU.
-- Encaje en GPU de consumo: no disponible; no se documenta cuantizacion ni despliegue en GPUs consumer.
-- Opciones de despliegue: vLLM (usado en los scripts de evaluacion oficiales) y transformers con `custom_code` e `internvl_chat`. Requiere Habitat-Sim con CUDA y EGL para la evaluacion, y acceso al dataset HM3D (Matterport) con token API.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada (modelo de ~7,94B parámetros; el tamaño del repositorio es de 15,9 GB en safetensors).
+- GPU recomendadas: no disponibles en la información proporcionada.
+- Cabe en GPU consumer: no disponible; la evaluación oficial usa vLLM.
+- Opciones de despliegue: vLLM (servidor de evaluación) y transformers (librería declarada).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
+No se dispone de datos comparativos de modelos equivalentes en la información proporcionada. El modelo base SenseNova-SI-1.4-InternVL3-8B y los conectores de la familia InternVL3 pueden considerarse alternativas de partida, pero no hay métricas conjuntas publicadas en la información disponible.
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| NavInOne-8B | 7.944.373.760 | No disponible | Apache 2.0 | Hugging Face y GitHub (OpenSenseNova) |
-| SenseNova-SI-1.4-InternVL3-8B (modelo base) | No disponible | No disponible | No disponible | Hugging Face |
-| Otros modelos de navegacion multiobjeto | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone de benchmarks de alternativas en la informacion proporcionada para establecer comparativas numéricas.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| --- | --- | --- | --- | --- |
+| NavInOne-8B | 7.94B | No disponible | Apache 2.0 | Hugging Face, ModelScope |
+| SenseNova-SI-1.4-InternVL3-8B | No disponible | No disponible | No disponible | Hugging Face |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
-
-- El modelo esta especializado en navegacion multiobjeto; su uso fuera de ese dominio no esta validado.
-- El rendimiento absoluto es bajo en algunas tareas: 11,40 % de SR en LHPR-VLN-114 y 22,76-25,90 % en 5ON, por lo que no es apto para despliegue en produccion sin validacion adicional.
-- La evaluacion requiere Habitat-Sim, el dataset HM3D y un token de Matterport, con la friccion y las restricciones de licencia de esos recursos.
-- No se documentan sesgos, riesgos de alucinacion ni comportamientos fuera de distribucion.
-- No se documenta la longitud de contexto, la cuantizacion soportada ni los idiomas atendidos, lo que limita su planificacion en produccion.
-- Licencia Apache 2.0 permite uso comercial del modelo, pero los datasets y simuladores asociados pueden tener licencias independientes.
-- La model card esta en ingles y chino; no hay documentacion en castellano.
+- Sesgos conocidos: no disponibles.
+- Riesgo de alucinación: no disponible; en tareas de navegación el modelo decide acciones y regiones, no texto libre, pero puede predecir acciones incorrectas.
+- Limitaciones de contexto o idioma: contexto máximo e idiomas soportados no disponibles.
+- Restricciones de licencia: Apache 2.0; no se indican restricciones adicionales para uso comercial.
+- Caveats para producción: requisitos de Habitat-Sim, CUDA y EGL; la evaluación con HM3D requiere token de Matterport y API; los resultados publicados corresponden a entornos de benchmark 3D, no a uso general de VQA; usar `custom_code` y `internvl_chat` en transformers.
+- Rendimiento modesto en LHPR-VLN-114 (SR de 11,40), lo que limita su uso directo en producción.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/sensenova/NavInOne-8B
+- Tamaño del repo: 15.9 GB
+- Modelo en ModelScope: https://modelscope.cn/models/SenseNova/NavInOne-8B
+- Dataset: https://huggingface.co/datasets/sensenova/NavInOne-Spatial
 - Modelo base: https://huggingface.co/sensenova/SenseNova-SI-1.4-InternVL3-8B
-- Dataset NavInOne-Spatial: https://huggingface.co/datasets/sensenova/NavInOne-Spatial
-- Codigo: https://github.com/OpenSenseNova/NavInOne
-- Guia de entorno: https://github.com/OpenSenseNova/NavInOne/blob/main/docs/environment.md
-- Evaluacion: https://github.com/OpenSenseNova/NavInOne#evaluation
-- README en chino: https://huggingface.co/sensenova/NavInOne-8B/blob/main/README_CN.md
-- HM3D (Matterport): https://matterport.com/habitat-matterport-3d-research-dataset
-- Documentacion de instalacion de uv: https://docs.astral.sh/uv/getting-started/installation/
-- Articulo: Zuo et al., 2026, "NavInOne: Joint Capability Learning for Sequential Multi-Object Navigation" (arXiv)
+- Paper: https://arxiv.org/abs/2612.37792
+- Página del proyecto: https://opensensenova.github.io/NavInOne/
+- Código: https://github.com/OpenSenseNova/NavInOne
+- Guía de entorno: https://github.com/OpenSenseNova/NavInOne/blob/main/docs/environment.md
+- Habitat Matterport 3D: https://matterport.com/habitat-matterport-3d-research-dataset

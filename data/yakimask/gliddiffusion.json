@@ -40,8 +40,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Yakimask/GlideDiffusion",
+  "renamed_at": "2026-12-27T06:33:24.432Z",
   "benchmarks": [],
   "sources": []
 }

@@ -1,96 +1,106 @@
 # Xylolabs/DaisyRose-27B-tt-model
 
 ## Resumen
-DaisyRose-27B-tt-model es un paquete de despliegue creado por Xylolabs que permite ejecutar el modelo de lenguaje RadixArk/DaisyRose-27B (27 000 millones de parámetros) sobre hardware Tenstorrent Blackhole, concretamente sobre un chip P150. Incluye scripts de instalación, manifiesto y servidor HTTP compatible con la API de OpenAI, con pesos precuantizados en bfp4-packed (22,45 GB) cargados desde el repositorio Xylolabs/DaisyRose-27B-Tenstorrent-Tensix.
 
-El problema que resuelve es la portabilidad y el arranque reproducible de un LLM de 27B en aceleradores Tensix mediante tt-model-manager, ttnn==0.83.0 y los repositorios tensix-runner y tensix-kernels. Es relevante porque demuestra inferencia funcional de un modelo denso de 27B en un único chip Blackhole P150 con quantización bfp4 específica para tensores Tensix, y documenta métricas de rendimiento reales (TTFT, prefill, throughput) sobre QuietBox 2.
+DaisyRose-27B-tt-model es un paquete de despliegue publicado por Xylolabs que ejecuta el modelo base RadixArk/DaisyRose-27B (27.000 millones de parametros) sobre aceleradores Tenstorrent Blackhole, en concreto sobre una unica chip P150, mediante los componentes tensix-runner y tensix-kernels sobre `ttnn==0.83.0`. El artefacto no es un modelo nuevo: es un bundle de scripts, manifiesto y pesos cuantizados en formato bfp4-packed (22,45 GB) que expone el modelo a traves de un servidor HTTP compatible con la API de OpenAI.
 
-La arquitectura, los datos de entrenamiento y las capacidades del modelo base no están documentados en la información proporcionada; esta ficha se centra en el paquete de despliegue y en las especificaciones disponibles del modelo y del runtime.
+Su relevancia radica en que demuestra inferencia de un modelo de 27B en hardware no-GPU de arquitectura Tensix, con cuantizacion de 4 bits en bloque (bfp4) y soporte de tool calling y modo de razonamiento opcional. El paquete esta gestionado por `tt-model-manager` y requiere Linux x86_64, TT-KMD >= 2.11 y una Blackhole P150, lo que lo convierte en una alternativa especifica para entornos con QuietBox 2 o aceleradores Blackhole en lugar de GPUs convencionales.
+
+La licencia del bundle es Apache-2.0 y los pesos heredan la licencia Apache-2.0 del modelo base. El proyecto se declara independiente y sin afiliacion con Tenstorrent Inc.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | transformer denso (deducido del tamaño 27B del modelo base y pipeline text-generation; no se documenta la arquitectura interna) |
-| Parametros totales | 27 000 millones (según el nombre del modelo base) |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | 4 224 tokens (max_model_len configurado en el servidor) |
-| Tipos de cuantizacion | bfp4-packed (Block Floating Point 4 bits empaquetado, 22,45 GB de pesos) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 (código del bundle y pesos del modelo base) |
-| Formato de pesos | bfp4-packed cargados por ttnn (runtime Tenstorrent); no se indica safetensors ni GGUF |
+| Arquitectura | Transformer (heredada de RadixArk/DaisyRose-27B); el bundle anade kernels Tensix y cuantizacion bfp4 en bloque |
+| Parametros totales | 27.000 millones (segun el nombre del modelo base) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | 4.224 tokens (`max_model_len = 4224`) |
+| Tipos de cuantizacion | bfp4-packed (block floating point de 4 bits); pesos en 22,45 GB |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 (bundle y pesos) |
+| Formato de pesos | bfp4-packed (`bfp4-packed/`, revision `e54813924349`); bundle gestionado por tt-model-manager |
+| Hardware objetivo | Tenstorrent Blackhole P150 (1 chip), P300 (2 chips), P300x2 (4 chips) |
+| Runtime | `ttnn==0.83.0`, tensix-runner, tensix-kernels, servidor HTTP OpenAI-compatible |
+| Requisitos de sistema | Linux x86_64, TT-KMD >= 2.11, SFPI 7.96.0 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado en la información disponible la arquitectura interna del modelo base RadixArk/DaisyRose-27B, ni el número de tokens de entrenamiento, composición del dataset, ni si se aplicaron técnicas como RLHF o DPO. Se trata de un modelo denso de 27 000 millones de parámetros orientado a generación de texto (pipeline_tag text-generation), servido mediante un runtime propio de Tenstorrent.
+El modelo subyacente es RadixArk/DaisyRose-27B, un transformer de 27.000 millones de parametros del que esta ficha no dispone de detalles sobre datos de entrenamiento, numero de tokens, composicion del corpus ni tecnicas de alineacion (RLHF, DPO u otras). Lo que aporta el paquete `DaisyRose-27B-tt-model` es la capa de ejecucion: kernels Tensix compilados para `ttnn==0.83.0`, un runner compatible con la API de OpenAI y una cuantizacion bfp4-packed de los pesos que reduce el espacio a 22,45 GB, lo que permite cargar un modelo de 27B en una unica chip Blackhole P150.
 
-El paquete tt-model-model de Xylolabs implementa la inferencia sobre el stack Tensix: ttnn==0.83.0, tensix-runner y tensix-kernels, con pesos en formato bfp4-packed. La cuantización bfp4 es una representación block floating point de 4 bits optimizada para los motores Tensix de Blackhole; reduce el espacio de pesos a 22,45 GB y permite ejecutar el modelo en un único chip P150. El servidor HTTP expone la API de OpenAI y necesita compilar los kernels TT-NN por longitud de prompt en la primera ejecución (caché `.tt-cache`).
+La innovacion tecnica destacable es la propia cuantizacion bfp4 en bloques combinada con kernels propietarios de Xylolabs y el gestor `tt-model` de Tenstorrent. El proyecto incluye un modo de razonamiento desactivado por defecto que se activa por peticion mediante `chat_template_kwargs.enable_thinking` (etiquetas think), y un pipeline de compilacion en caliente de kernels TT-NN por longitud de prompt que se cachea en `.tt-cache` durante el primer arranque. No se documenta decodificacion especulativa, atencion lineal ni otras optimizaciones arquitectonicas del modelo base.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en inglés y otros idiomas: no disponible la lista de idiomas.
-- Servidor HTTP compatible con la API de OpenAI, lo que permite integrarlo en clientes y frameworks existentes.
-- Soporte de tool calling verificado mediante el comando `tt-model check --tools`.
-- Ejecución de una sola petición concurrente (`max_num_seqs = 1`) con ventana de 4 224 tokens.
-- Capacidad multilingüe, visión, audio, modo de razonamiento avanzado o matemáticas: no se documentan en la información disponible.
+- Generacion de texto autoregresiva sobre el modelo base de 27B.
+- Modo de razonamiento opcional (etiquetas think) activable por peticion con `enable_thinking: true`; desactivado por defecto.
+- Soporte de tool calling: el changelog del 27 de diciembre de 2026 menciona que los resultados de herramientas se devuelven en el formato propio del modelo, se conservan las etiquetas de herramientas en las respuestas y se emiten errores claros ante peticiones mal formadas. El comando `tt-model check --tools` valida esta ruta.
+- Exposicion mediante servidor HTTP compatible con OpenAI, con endpoint de chat.
+- Ejecucion en hardware Tenstorrent Blackhole P150, P300 y P300x2 con escalado por numero de chips.
+- No se documentan capacidades de vision, audio, embeddings ni multimodalidad.
 
 ## Casos de uso
 
-- Prototipado en hardware Tenstorrent: desarrolladores que necesiten validar flujos de LLM sobre un chip Blackhole P150 pueden usar `tt-model pull` y `tt-model serve` para levantar un endpoint compatible con OpenAI en minutos.
-- Evaluación de cuantización bfp4: investigadores pueden medir KL divergence y precisión de respuestas comparando con el modelo base en fp16/bf16 usando los recursos publicados por Xylolabs.
-- Aplicaciones de texto con contexto corto (< 4 224 tokens): resúmenes, clasificación, respuestas a preguntas o generación de correos donde una ventana de 4K es suficiente.
-- Asistentes con tool calling en entornos locales: el soporte `--tools` permite integrar el modelo en agentes sencillos que invocan APIs externas en entornos de borde o de bajo consumo (83,7 W en P150).
-- Demostración y benchmarking de inferencia: el bundle incluye comandos de check y métricas de TTFT, pp y tg, útil para presentaciones técnicas y estudios de rendimiento.
-- Integración en pipelines con un único usuario: escenarios de automatización donde no se requiere concurrencia masiva, como generación offline de contenido o tareas batch secuenciales.
-- Entorno de desarrollo con QuietBox 2: con 4 chips p300c se alcanzan 45,6 tok/s de throughput por petición, suficiente para prototyping interactivo en un escritorio.
+- Asistentes de codigo en entornos sin GPU NVIDIA: el bundle expone un endpoint OpenAI-compatible sobre Blackhole P150, de modo que herramientas de edicion asistida pueden apuntar a `http://localhost:20000` sin cambios en el cliente.
+- Automatizacion de agentes con tool calling: gracias a que los resultados de herramientas se devuelven en el formato propio del modelo y a que `tt-model check --tools` valida el flujo, puede integrarse en pipelines donde el modelo encadena llamadas a funciones.
+- Despliegue en QuietBox 2: con el perfil p300x2 sobre 4 chips Blackhole p300c (180 W TDP) se obtienen 45,60 tokens/s de generacion y 244,4 ms de TTFT para ISL 512 y OSL 128, lo que permite servir tareas de texto en entornos de bajo consumo energetico.
+- Evaluacion comparativa de cuantizacion bfp4: el repositorio de pesos publica metricas de divergencia KL y precision de answer-check en `Xylolabs/DaisyRose-27B-Tenstorrent-Tensix`, util para investigar la perdida de calidad de la cuantizacion de 4 bits en un modelo de 27B.
+- Razonamiento multi-paso con activacion bajo demanda: el modo de razonamiento desactivado por defecto permite activar el gasto extra de tokens solo en consultas complejas, controlando el uso de presupuesto de inferencia con las metricas energeticas publicadas (4,431 J/tok en P150).
+- Inferencia de contexto medio en servidor unico: con la ventana de 4.224 tokens se cubren conversaciones cortas y medianas con una unica peticion simultanea, apropiada para prototipos y demos internas (no para produccion multiusuario).
+- Pruebas de integracion en CI sobre hardware Tenstorrent: el gestor `tt-model` permite `pull`, `serve`, `check` y `stop` de forma scriptable, lo que facilita validar regresiones del modelo y de los kernels en pipelines de integracion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor publica métricas de rendimiento de inferencia:
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K y similares) en la informacion disponible. El autor publica metricas de rendimiento y eficiencia de inferencia por configuracion de chips:
 
-| Profile | ISL | OSL | Usuarios | TTFT (ms) | pp (tok/s) | tg (tok/s) | Potencia (W) | J/tok |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| p150 (1 chip) | 512 | 128 | 1 | 526,0 | 973,3 | 18,08 | 83,7 | 4,431 |
-| p300 (2 chips) | 512 | 128 | 1 | 358,8 | 1 427,2 | 28,51 | 141,9 | 4,761 |
-| p300x2 (4 chips) | 512 | 128 | 1 | 244,4 | 2 094,7 | 45,60 | 271,0 | 5,596 |
+| Perfil | ISL | OSL | Usuarios | TTFT (ms) | Prefill (tok/s) | Generacion (tok/s) | Potencia (W) | Energia (J/tok) | Notas |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| p150 | 512 | 128 | 1 | 526,0 | 973,3 | 18,08 | 83,7 | 4,431 | 1 chip, bfp4-packed (d4096: 17,47 tok/s) |
+| p300 | 512 | 128 | 1 | 358,8 | 1.427,2 | 28,51 | 141,9 | 4,761 | 2 chips, bfp4-packed (d4096: 28,07 tok/s) |
+| p300x2 | 512 | 128 | 1 | 244,4 | 2.094,7 | 45,60 | 271,0 | 5,596 | 4 chips, bfp4-packed (d4096: 44,95 tok/s) |
 
-Medidas sobre QuietBox 2 con 4 chips Blackhole p300c (180 W TDP) y ttnn==0.83.0. Entre paréntesis, resultados con d4096 (17,47 tok/s, 28,07 tok/s y 44,95 tok/s respectivamente). Para KL divergence y precisión de respuesta se remite al repositorio Xylolabs/DaisyRose-27B-Tenstorrent-Tensix, sin datos concretos en este bundle.
+Medidas sobre QuietBox 2 (4x Blackhole p300c, 180 W TDP) con `ttnn==0.83.0`. Los valores de calidad (divergencia KL y answer-check) se remiten al repositorio `Xylolabs/DaisyRose-27B-Tenstorrent-Tensix`, no incluidos en esta ficha.
 
 ## Requisitos de hardware
 
-- Hardware obligatorio: chip Tenstorrent Blackhole P150 (1 chip) o configuraciones p300 (2 chips) y p300x2 (4 chips).
-- Sistema operativo: Linux x86_64 con TT-KMD >= 2.11.
-- Espacio en disco para pesos: 22,45 GB en formato bfp4-packed.
-- Consumo energético medido: 83,7 W en P150; 141,9 W en p300; 271,0 W en p300x2.
-- Compilación previa: SFPI 7.96.0 provisionado automáticamente por `install.sh` en el venv del bundle.
-- Cache de kernels: los kernels TT-NN se compilan por longitud de prompt en la primera ejecución (`.tt-cache`).
-- No es compatible con GPU NVIDIA/AMD; no se puede ejecutar en GPUs de consumo como RTX 4090.
-- No se documenta soporte para vLLM estándar, llama.cpp ni Ollama; el runtime es ttnn + tensix-runner con servidor HTTP propio.
-- Latencia y throughput: TTFT de 526 ms (p150), 358,8 ms (p300) y 244,4 ms (p300x2) para ISL 512/OSL 128 con un usuario.
+- Hardware obligatorio: acelerador Tenstorrent Blackhole P150 (1 chip) como minimo; P300 (2 chips) y P300x2 (4 chips) para mayor rendimiento. No se ejecuta en GPU NVIDIA, AMD ni CPU.
+- Memoria: los pesos bfp4-packed ocupan 22,45 GB y se cargan desde Hugging Face (`bfp4-packed/`, revision `e54813924349`).
+- Consumo: 83,7 W en P150, 141,9 W en P300 y 271,0 W en p300x2 con la configuracion medida; TDP de referencia de la plataforma QuietBox 2: 180 W por chip p300c.
+- Sistema: Linux x86_64, TT-KMD >= 2.11, `ttnn==0.83.0`; `install.sh` instala SFPI 7.96.0 en el entorno virtual del bundle si falta.
+- Despliegue: gestionado con `tt-model` (tt-model-manager) mediante `tt-model pull`, `tt-model serve --port 20000`, `tt-model check` y `tt-model stop`. El servidor expone una API HTTP compatible con OpenAI con `max_num_seqs = 1` y `max_model_len = 4224`.
+- No es compatible con vLLM estandar, llama.cpp, Ollama ni TGI: el tag `vllm` de la model card no implica soporte del motor estandar, sino la interfaz compatible con OpenAI.
+- Latencia y throughput: ver tabla de benchmarks (18,08 tokens/s en P150; 45,60 tokens/s en p300x2 con ISL 512 y OSL 128).
+- Compilacion: el primer arranque compila kernels TT-NN por longitud de prompt en `.tt-cache`; hasta completar esa fase el arranque es mas lento.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de datos de otros paquetes de despliegue Tenstorrent comparables ni de benchmarks del modelo base RadixArk/DaisyRose-27B frente a alternativas de 27B.
+| Modelo | Parametros | Contexto | Cuantizacion | Hardware | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Xylolabs/DaisyRose-27B-tt-model | 27.000 M | 4.224 | bfp4-packed (22,45 GB) | Blackhole P150 / P300 / P300x2 | Apache-2.0 | Hugging Face, 0 descargas y 0 likes en el momento de la consulta |
+| RadixArk/DaisyRose-27B (base) | 27.000 M | No disponible | No disponible | GPU convencional | Apache-2.0 | Hugging Face |
+| Xylolabs/DaisyRose-27B-Tenstorrent-Tensix | 27.000 M | No disponible | bfp4-packed | Blackhole | Apache-2.0 (pesos del base) | Hugging Face |
+
+No se dispone de datos de rendimiento de los modelos base ni de pesos Tenstorrent como para comparar metricas de calidad o throughput entre si; la comparativa se limita a parametros, contexto, licencia y disponibilidad. Otras alternativas de 27B no aparecen en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El servidor HTTP solo admite una petición concurrente (`max_num_seqs = 1`) y una ventana de contexto de 4 224 tokens, lo que restringe su uso en producción con múltiples usuarios.
-- La longitud de contexto real es inferior a la típica de modelos de 27B actuales (32K-128K), lo que limita casos de uso con documentos largos.
-- La primera ejecución compila kernels por longitud de prompt, lo que añade latencia de arranque y tamaño de caché no determinista.
-- No se documentan los idiomas soportados; no se garantiza calidad en español.
-- Sesgos y riesgo de alucinación del modelo base: no se documentan en la información disponible.
-- Restricción de hardware: solo funciona sobre Blackhole P150 o configuraciones p300/p300x2 con TT-KMD >= 2.11; no hay alternativa con GPU.
-- Licencia Apache-2.0 para scripts y pesos, pero verificar la NOTICE y la licencia del modelo base RadixArk/DaisyRose-27B antes de uso comercial.
-- Proyecto de comunidad independiente no afiliado a Tenstorrent Inc.; las marcas Tenstorrent, Tensix, Blackhole y Wormhole son de sus titulares.
-- La cuantización bfp4 introduce degradación numérica frente a los pesos originales; el autor remite a métricas externas de KL divergence no incluidas en este bundle.
-- El modelo base está entrenado o afinado por un tercero y el paquete de despliegue no documenta su origen, datos ni proceso de entrenamiento.
+- Servidor de una sola peticion simultanea (`max_num_seqs = 1`): no apto para cargas concurrentes sin encolar peticiones ni para produccion multiusuario directa.
+- Ventana de contexto limitada a 4.224 tokens, inferior a la de modelos comparables de 27B con contextos de decenas de miles de tokens.
+- Hardware muy especifico: requiere Blackhole P150 o superiores, TT-KMD >= 2.11 y Linux x86_64; no hay ruta de ejecucion en GPU ni CPU.
+- Primer arranque lento por compilacion de kernels TT-NN por longitud de prompt en `.tt-cache`.
+- Idiomas soportados no documentados en la model card; no se puede asumir calidad multilingue.
+- Riesgo de alucinacion y sesgos inherentes al modelo base de 27B no evaluados en esta informacion; los benchmarks de calidad se remiten a un repositorio externo.
+- Restricciones de licencia: aunque bundle y pesos son Apache-2.0, el proyecto se declara independiente y no afiliado ni patrocinado por Tenstorrent Inc.; las marcas Tenstorrent, Tensix, Blackhole y Wormhole son propiedad de Tenstorrent Inc.
+- El tag `vllm` de la model card hace referencia a compatibilidad de interfaz, no a soporte del motor vLLM estandar; conviene no asumir portabilidad del bundle a otros runtimes.
+- Revision de pesos fijada (`e54813924349`); cambios de revision o de commits de tensix-runner/tensix-kernels pueden romper la reproducibilidad si no se fijan.
+- Historia del repositorio muy reciente (creado el 20 de diciembre de 2026, actualizado el 27 de diciembre de 2026) y sin comunidad (0 descargas, 0 likes): validar en profundidad antes de usarlo en produccion.
 
 ## Enlaces
 
-- Paquete tt-model en Hugging Face: https://huggingface.co/Xylolabs/DaisyRose-27B-tt-model
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/DaisyRose-27B-tt-model
 - Modelo base: https://huggingface.co/RadixArk/DaisyRose-27B
-- Pesos en formato Tenstorrent Tensix: https://huggingface.co/Xylolabs/DaisyRose-27B-Tenstorrent-Tensix
+- Pesos Tenstorrent Tensix: https://huggingface.co/Xylolabs/DaisyRose-27B-Tenstorrent-Tensix
 - Repositorio tensix-runner: https://github.com/XylolabsInc/tensix-runner
 - Repositorio tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
-- Repositorio tensix-bfp-gptq (imágenes y assets): https://github.com/XylolabsInc/tensix-bfp-gptq
-- tt-model-manager (Tenstorrent): https://github.com/tenstorrent/tt-model-manager
+- Gestor tt-model (Tenstorrent): https://github.com/tenstorrent/tt-model-manager
+- Recursos graficos del bundle: https://raw.githubusercontent.com/XylolabsInc/tensix-bfp-gptq/main/assets/xylolabs-lockup.svg

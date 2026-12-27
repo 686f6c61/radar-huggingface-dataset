@@ -5,7 +5,7 @@
   "author": "mangaba-ai",
   "url": "https://huggingface.co/mangaba-ai/Mangaba-Base-91M",
   "created_at": "2026-10-18T09:55:09.000Z",
-  "updated_at": "2026-12-26T15:26:28.000Z",
+  "updated_at": "2026-12-26T22:54:34.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

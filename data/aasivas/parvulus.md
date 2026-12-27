@@ -2,139 +2,104 @@
 
 ## Resumen
 
-Parvulus es un modelo de accion para manipulacion robotica (World Action Model, WAM) de escala ultrapequena: 9.970.247 parametros, unos 38 MB en FP32. Lo desarrolla el usuario independiente aasivas y esta entrenado desde cero, sin backbone VLM ni modelo de video preentrenado, sobre el benchmark canonico LIBERO. Resuelve el problema de generar trayectorias de accion continuas para brazos robotizados a partir de observaciones visuales e instrucciones, empleando flow matching y action chunking.
+Parvulus es un modelo de accion para manipulacion robotica (World Action Model, WAM) de escala reducida, concretamente 9,97 millones de parametros, publicado por el usuario aasivas en Hugging Face bajo el identificador `aasivas/Parvulus`. Su proposito es predecir acciones continuas de control para un brazo robotico a partir de observaciones visuales (vista principal y vista de muneca) y una descripcion textual de la tarea, resolviendo el problema de la imitacion de politicas en entornos de manipulacion como el benchmark LIBERO.
 
-Su relevancia es fundamentalmente economica y de despliegue: alcanza una tasa de exito media del 90,88 % en las 40 tareas de LIBERO con el checkpoint base, y del 98,85 % con el checkpoint post-entrenado Parvulus-Post, compitiendo con VLAs y WAMs de 2B a 7B parametros que son entre 200 y 700 veces mas grandes. Ademas corre a frecuencias de control en tiempo real (mas de 100 Hz en C++/CUDA y por debajo de 40 ms con cache KV en PyTorch), lo que lo hace viable en hardware modesto.
+El modelo se entrena desde cero, sin partir de un VLM preentrenado ni de un backbone de video, y emplea flow matching para generar trozos de accion (action chunking). La familia incluye tres checkpoints con exactamente la misma arquitectura de 9,97 M de parametros (aproximadamente 38 MB en FP32): la version base `Parvulus`, `Parvulus-Post` tras postentrenamiento con DAgger guiado, y `Parvulus-Post-SelfDistill` con autodestilacion y weight souping.
 
-La arquitectura es un transformer de flow matching con decodificacion de acciones por chunking; el modelo esta publicado en formato safetensors bajo licencia Apache 2.0 y su pipeline en Hugging Face es robotics. Todo el entrenamiento y la evaluacion se realizan sobre LIBERO, por lo que su generalizacion fuera de ese dominio no esta demostrada en la informacion disponible.
+Su relevancia radica en la relacion entre rendimiento y coste: con tres ordenes de magnitud menos de parametros que las VLA basadas en Llama-2-7B o Qwen3-VL-4B, el checkpoint autodestilado reporta un 99,14 % en LIBERO-40 y un 821 Hz (9,75 ms por chunk) con un motor propio en C++/CUDA sobre una unica GPU de gama empresarial baja.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de flow matching (World Action Model) con action chunking |
-| Parametros totales | 9.970.247 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos publicados en FP32, ~38 MB) |
-| Idiomas soportados | Ingles (etiqueta de la model card) |
+| Arquitectura | World Action Model (WAM) basada en flow matching con action chunking; transformer no especificado en detalle |
+| Parametros totales | 9,97 M (~38 MB en FP32); el conteo de parametros del repo aparece marcado como no verificado |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (entrada conformada por imagenes de camara agentview y eye-in-hand, descripcion de tarea y posicion del efector final) |
+| Tipos de cuantizacion | no disponible; el autor documenta ejecucion en FP32 |
+| Idiomas soportados | ingles (`en`) para la descripcion textual de tareas |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PyTorch); exportacion a runtime C++/CUDA y ONNX para el codificador de texto |
+| Formato de pesos | safetensors en PyTorch; exponible tambien como runtime propio C++/CUDA y con conversion opcional a ONNX en el script de preparacion |
 
 ## Arquitectura y entrenamiento
 
-Parvulus es un World Action Model basado en flow matching: aprende un campo de velocidades que transporta ruido hacia trayectorias de accion continuas, resueltas mediante integracion ODE (10 pasos en la configuracion de evaluacion). Emplea action chunking con horizonte de reejecucion (H = 8, C = 8 en los experimentos reportados), lo que permite predecir bloques de acciones y ejecutarlos de forma recedente. No utiliza backbone VLM ni modelo de video preentrenado: se entrena desde cero sobre el benchmark LIBERO.
+Parvulus es un World Action Model de 9,97 M de parametros entrenado integramente desde cero, sin VLM ni modelo de video preentrenado como base. Genera acciones continuas mediante flow matching, una formulacion de modelos generativos que integra un campo vectorial aprendido con pasos de Euler (la inferencia de ejemplo usa `num_ode_steps=10`). El control se realiza por chunking de acciones: cada llamada produce un bloque de acciones consecutivas en lugar de un unico vector, lo que amortiza la inferencia y reduce la latencia de control. La entrada combina la imagen de camara principal (`agentview_image`), la imagen de la camara de muneca (`robot0_eye_in_hand_image`), una descripcion textual de la tarea y, en la version autodestilada, la posicion del efector final (`eef_pos`) como senal propioceptiva.
 
-El checkpoint Parvulus-Post es un post-entrenamiento sobre la misma arquitectura de 9,97M parametros, compatible de forma directa con los runtimes de inferencia PyTorch y C++/CUDA existentes. La model card reporta mejoras en generalizacion visual, cinematica y de layout respecto al modelo base. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO.
+El entrenamiento parte de datos de imitacion del benchmark LIBERO. Sobre el checkpoint base se aplica postentrenamiento mediante Frontier Guided DAgger, que produce `Parvulus-Post`. El checkpoint `Parvulus-Post-SelfDistill` anade autodestilacion filtrada por limpieza y weight souping, entrenando estrictamente con rollouts propios sobre LIBERO-130, sin datos de LIBERO-Plus ni LIBERO-PRO. Ademas incorpora decodificacion de prueba escalada sin oraculo (`km2_stall_ramp`): seleccion por mayoria de clusters 2-means con K=16 y ruido 1,20, junto con una rampa de estancamiento protegida por home-park que escala de 1,35 a 1,65 y 2,00. Esta estrategia se activa automaticamente al cargar `parvulus-post-selfdistill` y puede desactivarse con `use_km2_stall_ramp=False` para inferencia simple con K=1.
 
 ## Capacidades
 
-- Generacion de acciones continuas para manipulacion robotica a partir de observaciones visuales e instrucciones de tarea.
-- Flow matching con integracion ODE configurable (10 pasos en la evaluacion reportada).
-- Action chunking con horizonte recedente para control a frecuencia de tiempo real.
-- Inferencia con cache KV en PyTorch (por debajo de 40 ms) y motor C++/CUDA (mas de 100 Hz).
-- Exportacion de pesos, escala de accion, embeddings canonicos y codificador de texto ONNX mediante `prepare_runtime.py`.
-- Evaluacion integrada en LIBERO mediante `eval_libero.py` y `eval_benchmark_parallel.py` con backend PyTorch.
-- Capacidades multilingues: no disponibles; la model card declara unicamente ingles.
-- Soporte de tool calling, agentes o vision general: no disponible; el modelo esta especializado en control robotico.
+- Generacion de acciones continuas para manipulacion robotica en tareas de recogida, colocacion y apilado sobre el benchmark LIBERO.
+- Control por chunks de accion (action chunking) con flow matching y decodificacion ODE de 10 pasos.
+- Condicionamiento multimodal: dos vistas de camara (principal y de muneca), descripcion textual de la tarea y posicion del efector final.
+- Estrategia de inferencia `km2_stall_ramp` con K=16 y rampa de estancamiento sin oraculo, activada por defecto en el checkpoint autodestilado.
+- Ejecucion en dos backends: PyTorch (`infer.py`, `parvulus.py`) y motor independiente C++/CUDA (`c_engine`, `parvulus_runtime.py`).
+- Soporte de `use_kv_cache=True` durante la inferencia para acelerar la generacion del chunk.
+- No dispone de capacidades de vision general, dialogo, generacion de codigo, tool calling ni razonamiento multi-paso fuera del dominio de control.
 
 ## Casos de uso
 
-- Manipulacion robotica de laboratorio sobre LIBERO: el modelo ejecuta las 40 tareas del benchmark con un 90,88 % de exito en su version base y un 98,85 % en Parvulus-Post, lo que lo hace adecuado como linea base reproducible para investigacion en imitation learning.
-- Control en tiempo real en brazos robotizados: con mas de 100 Hz en el motor C++/CUDA y menos de 40 ms por inferencia en PyTorch con cache KV, puede cerrar el bucle de control en plataformas de investigacion sin GPU de gama alta.
-- Despliegue en hardware de borde: con 9,97M parametros y unos 38 MB en FP32, cabe en GPUs consumer e incluso en sistemas embebidos con aceleracion, algo inviable para VLAs de 2B a 7B.
-- Evaluacion comparativa de metodos: sirve como referencia de escala minima frente a VLAs y WAMs grandes, permitiendo aislar el efecto del preentrenamiento masivo frente al diseno arquitectonico.
-- Prototipado rapido de politicas de imitacion: el flujo de `from_pretrained` con `use_kv_cache` y `num_ode_steps` permite ajustar latencia y calidad sin reentrenar.
-- Integracion en pipelines de simulacion: los scripts `eval_libero.py` y `eval_benchmark_parallel.py` permiten lanzar barridos de tareas y semillas de forma paralela para validar cambios en el entorno.
-- Investigacion en generalizacion: Parvulus-Post reporta mejoras en generalizacion visual, cinematica y de layout, util para estudiar robustez con presupuestos de computo minimos.
+- Investigacion en imitacion robotica sobre LIBERO: el modelo sirve como linea base ligera para comparar tecnicas de postentrenamiento (DAgger, autodestilacion) con un coste computacional minimo, gracias a sus 9,97 M de parametros.
+- Control de robot real o simulado con requisitos de alta frecuencia: el motor C++/CUDA reporta 9,75 ms por chunk (821 Hz), suficiente para bucles de control de manipulado en robotica colaborativa.
+- Despliegue en GPU de gama empresarial baja: al requerir aproximadamente 38 MB en FP32, cabe en GPUs de entrada o incluso en sistemas embebidos con aceleracion CUDA, lo que facilita prototipos sobre hardware barato.
+- Evaluacion comparativa de politicas en LIBERO-40 y LIBERO-130: los scripts `eval_libero.py` y `eval_benchmark_parallel.py` permiten medir tasa de exito de forma paralela con backend PyTorch o CUDA puro.
+- Caracterizacion de robustez y generalizacion fuera de distribucion: los resultados en LIBERO-Plus (50,00 %) y LIBERO-PRO (27,97 %) lo convierten en una referencia para estudiar la degradacion de politicas de imitacion en escenarios perturbados.
+- Experimentos de destilacion y souping de pesos en modelos pequenos: la composicion del checkpoint autodestilado (filtrado por limpieza, weight souping) ofrece un procedimiento replicable para modelos de escala millonaria.
+- Integracion en pipelines de investigacion en robotica con evaluacion automatizada: tareas descritas en ingles y observaciones de camara estructuradas permiten lanzar rollouts por lotes con `--num_trials` y semillas repetidas.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card sobre LIBERO-40 (tasa de exito media):
-
-| Modelo | Parametros | Tipo | Pretraining | Spatial | Object | Goal | Long (L10) | Media |
+| Modelo | Parametros | Tipo | Base | Spatial | Object | Goal | Long (L10) | Avg |
 |---|---|---|---|---|---|---|---|---|
-| LaST-R1 | ~4B+ | VLA + Latent WAM | Qwen3-VL-4B + robot | 99,8 % | 100,0 % | 100,0 % | 99,8 % | 99,9 % |
-| Online SRPO | 7,0B | VLA | OpenVLA-OFT (Llama-2-7B) | 98,8 % | 100,0 % | 99,4 % | 98,6 % | 99,2 % |
-| SimpleVLA-RL | 7,0B | VLA | OpenVLA-OFT (Llama-2-7B) | 99,4 % | 99,1 % | 99,2 % | 98,5 % | 99,1 % |
-| π0.5 + MoH | 3,0B | VLA (Flow) | π0.5 (PaliGemma-3B) | 98,8 % | 100,0 % | 98,8 % | 98,4 % | 99,0 % |
-| LaST 1.0 | >1,7B (MoE) | WAM (Latent) | Qwen3-1,7B + robot | 98,5 % | 99,8 % | 99,1 % | 98,5 % | 99,0 % |
-| SaiVLA-0 | ~3,0B | VLA | GR00T-N1.5 / Eagle2.5 | 99,8 % | 100,0 % | 98,2 % | 97,8 % | 99,0 % |
-| DreamWAM | ~5B+ | WAM (Video Diff.) | Wan2.2-5B | 99,60 % | 99,80 % | 98,60 % | 97,60 % | 98,90 % |
-| Parvulus-Post | 9,97M | WAM (Flow) | Desde cero | 99,20 % | 100,00 % | 99,00 % | 97,20 % | 98,85 % |
-| OpenWAM-VTA | ~5B+ | WAM (Video Diff.) | Wan2.2-5B | 98,6 % | 99,4 % | 98,4 % | 97,8 % | 98,6 % |
-| Cosmos-Policy | 2,0B | WAM (Video Diff.) | Cosmos-Predict2-2B | 98,1 % | 100,0 % | 98,2 % | 97,6 % | 98,5 % |
-| LingBot-VA | 5,3B | WAM (Video Diff.) | Wan2.2-5B (MoT) | 98,5 % | 99,6 % | 97,2 % | 98,5 % | 98,5 % |
-| π_RL | 3,3B | VLA (Flow) | π0.5 (PaliGemma-3B) | 99,6 % | 100,0 % | 99,6 % | 94,0 % | 98,3 % |
-| X-VLA | 0,9B | VLA (Flow) | Florence-2 + robot | 98,2 % | 98,6 % | 97,8 % | 97,6 % | 98,1 % |
-| Fast-WAM | ~5B+ | WAM (Video + Flow) | Wan2.2-5B | 98,2 % | 100,0 % | 97,0 % | 95,2 % | 97,6 % |
-| VLA-Adapter | 0,5B | VLA | Qwen2.5-0.5B + DINOv2/SigLIP | 97,8 % | 99,2 % | 97,2 % | 95,0 % | 97,3 % |
-| OpenVLA-OFT | 7,0B | VLA | OpenVLA-7B (Llama-2-7B) | 97,6 % | 98,4 % | 97,9 % | 94,5 % | 97,1 % |
-| π0.5 | 3,3B | VLA (Flow) | PaliGemma-3B | 98,8 % | 98,2 % | 98,0 % | 92,4 % | 96,9 % |
-| π0 | 3,3B | VLA (Flow) | PaliGemma-3B | 96,8 % | 98,8 % | 95,8 % | 85,2 % | 94,2 % |
-| Parvulus (base) | 9,97M | WAM (Flow) | Desde cero | 92,67 % | 91,13 % | 89,47 % | 90,27 % | 90,88 % |
+| LaST-R1 (arXiv:2604.28192) | ~4 B+ | VLA + Latent WAM | Qwen3-VL-4B + pretentrenamiento robotico | 99,8 % | 100,0 % | 100,0 % | 99,8 % | 99,9 % |
+| Online SRPO (arXiv:2511.15605) | 7,0 B | VLA | OpenVLA-OFT (Llama-2-7B) | 98,8 % | 100,0 % | 99,4 % | 98,6 % | 99,2 % |
+| Parvulus-Post-SelfDistill (6 semillas) | 9,97 M | WAM (flow) | Desde cero, autodestilado | 99,44 % | 100,00 % | 99,06 % | 98,07 % | 99,14 % (3 semillas: 99,20 %) |
+| SimpleVLA-RL (arXiv:2509.09674) | 7,0 B | VLA | OpenVLA-OFT (Llama-2-7B) | 99,4 % | 99,1 % | 99,2 % | 98,5 % | 99,1 % |
+| pi-0.5 + MoH (arXiv:2511.19433) | 3,0 B | VLA (flow) | pi-0.5 (PaliGemma-3B + pretentrenamiento robotico) | 98,8 % | 100,0 % | 98,8 % | 98,4 % | 99,0 % |
+| LaST 1.0 (arXiv:2611.23974) | >1,7 B (MoE) | WAM latente | Qwen3-1.7B + pretentrenamiento robotico | 98,5 % | 99,8 % | 99,1 % | 98,5 % | 99,0 % |
+| SaiVLA-0 (arXiv:2603.08124) | ~3,0 B | VLA | GR00T-N1.5 / Eagle2.5 congelado | 99,8 % | 100,0 % | 98,2 % | 97,8 % | 99,0 % |
+| DreamWAM (arXiv:2608.04996) | ~5 B+ | WAM (difusion de video) | Wan2.2-5B + RAFT/DA3/DINOv2 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Resultados completos de Parvulus-Post en LIBERO-130 (3 semillas, N = 19.500 rollouts, H = 8, C = 8, 10 pasos ODE):
+Resultados adicionales reportados por el autor:
 
-| Suite | Tareas | Rollouts | Exito (once) | Exito (at-end) |
-|---|---|---|---|---|
-| LIBERO-Spatial | 10 | 1.500 | 99,20 % | 97,60 % |
-| LIBERO-Object | 10 | 1.500 | 100,00 % | 98,80 % |
-| LIBERO-Goal | 10 | 1.500 | 99,00 % | 97,27 % |
-| LIBERO-10 (Long) | 10 | 1.500 | 97,20 % | 93,87 % |
-| LIBERO-40 (media) | 40 | 6.000 | 98,85 % | 96,89 % |
-
-La model card indica ademas un 97,78 % ± 0,22 % de media en las 130 tareas de LIBERO. No se han publicado otros benchmarks (MMLU, HumanEval, GSM8K) por tratarse de un modelo de robotica.
+- `Parvulus-Post-SelfDistill`: 99,14 % ± 0,16 % en LIBERO-40 (6 semillas, N = 12.000 rollouts); 99,20 % con las 3 semillas originales; 98,35 % once / 95,98 % at-end en las 130 tareas de LIBERO; 50,00 % en LIBERO-Plus completo (+3,33 % frente a `Parvulus-Post`); 27,97 % en LIBERO-PRO completo (+1,40 %).
+- `Parvulus` (base): 90,88 % ± 0,37 % en LIBERO-40 (N = 6.000 rollouts).
+- `Parvulus-Post`: 98,85 % ± 0,25 % en LIBERO-40; 97,78 % en ALL-130.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; con 9,97M parametros en FP32 (~38 MB) el modelo cabe holgadamente en cualquier GPU con al menos 1-2 GB libres, incluyendo el codificador de texto ONNX y los buffers de inferencia.
-- GPU recomendadas: cualquier GPU NVIDIA moderna; el motor C++/CUDA esta pensado para maximizar frecuencia de control, y en PyTorch con cache KV se reportan menos de 40 ms por inferencia.
-- GPU consumer: si, cabe en RTX 3060, RTX 4060, RTX 4090 y practicamente cualquier GPU consumer con CUDA.
-- Opciones de despliegue: runtime PyTorch propio (`ParvulusInference`), motor C++/CUDA (`libparvulus.so` generado con `prepare_runtime.py`) y exportacion ONNX del codificador de texto. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: mas de 100 Hz en C++/CUDA y por debajo de 40 ms con PyTorch y cache KV, segun la model card.
+- VRAM para inferencia: aproximadamente 38 MB en FP32 para los pesos, segun el propio autor; el dato del recuento de parametros del repo aparece marcado como no verificado, por lo que la cifra debe tratarse como declarada por el autor.
+- GPU recomendadas: el autor reporta ejecucion a 821 Hz (9,75 ms por chunk) sobre una unica GPU de gama empresarial baja en su motor C++/CUDA. No documenta modelos concretos de GPU.
+- GPU de consumo: cabe con holgura en cualquier GPU NVIDIA con soporte CUDA, pero el autor no especifica modelos exactos como RTX 4090 o similares.
+- Opciones de despliegue: PyTorch (`infer.py` con `ParvulusInference`, `parvulus.py`), motor independiente C++/CUDA (`c_engine`, `libparvulus.so`, wrapper Python `parvulus_runtime.py`), y exportacion opcional a ONNX mediante `prepare_runtime.py`.
+- Latencia y throughput: 9,75 ms por chunk y 821 Hz con 10 pasos de Euler en el motor C++/CUDA; en PyTorch no se reportan cifras de latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tipo | Contexto | LIBERO-40 (media) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Parvulus-Post | 9,97M | WAM (Flow) | No disponible | 98,85 % | Apache 2.0 | Hugging Face |
-| π0.5 | 3,3B | VLA (Flow) | No disponible | 96,9 % | No disponible | No disponible |
-| OpenVLA-OFT | 7,0B | VLA | No disponible | 97,1 % | No disponible | No disponible |
-| X-VLA | 0,9B | VLA (Flow) | No disponible | 98,1 % | No disponible | No disponible |
-| VLA-Adapter | 0,5B | VLA | No disponible | 97,3 % | No disponible | No disponible |
+| Aspecto | Parvulus-Post-SelfDistill | Online SRPO | pi-0.5 + MoH | LaST 1.0 |
+|---|---|---|---|---|
+| Parametros | 9,97 M | 7,0 B | 3,0 B | >1,7 B (MoE) |
+| Contexto/entrada | Dos imagenes + texto + efector final | VLM de 7 B | PaliGemma-3B | Qwen3-1.7B |
+| LIBERO-40 Avg | 99,14 % (6 semillas) | 99,2 % | 99,0 % | 99,0 % |
+| Pretentrenamiento | Desde cero | OpenVLA-OFT (Llama-2-7B) | pi-0.5 | Qwen3-1.7B |
+| Licencia | Apache 2.0 | no disponible | no disponible | no disponible |
+| Disponibilidad | Checkpoints en Hugging Face | No disponible en la informacion | No disponible en la informacion | No disponible en la informacion |
 
-La comparativa relevante es de escala: Parvulus-Post iguala o supera a modelos 50 a 700 veces mas grandes en LIBERO-40 sin usar backbone VLM ni video preentrenado. Los datos de contexto y licencia de los modelos comparados no estan disponibles en la informacion proporcionada.
+El modelo compite en tasa de exito con VLA de miles de millones de parametros a un coste dos a tres ordenes de magnitud menor, pero lo hace sobre un dominio acotado (LIBERO con remuestreo de tareas) y sin pretentrenamiento generalista.
 
 ## Limitaciones y advertencias
 
-- Entrenado y evaluado exclusivamente sobre LIBERO; no hay evidencia de generalizacion a robots, camaras o entornos reales fuera de ese benchmark.
-- El checkpoint base (90,88 %) queda por debajo de los VLAs y WAMs grandes; solo Parvulus-Post alcanza competitividad, y lo hace dentro del mismo dominio de evaluacion.
-- No dispone de backbone VLM ni de conocimiento visual general, por lo que no puede interpretar instrucciones abiertas ni tareas fuera de la distribucion de LIBERO.
-- Idiomas: solo ingles declarado; no hay soporte multilingue documentado.
-- Riesgo de sobreajuste al benchmark: los resultados se miden con el mismo simulador y conjunto de tareas del entrenamiento, lo que puede inflar las tasas de exito.
-- No se documentan sesgos especificos, pero al ser un modelo de control fisico cualquier sesgo en la distribucion de demostraciones se traduce directamente en comportamiento del robot.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de validacion fuera de simulacion desaconseja su despliegue en produccion sin evaluacion adicional.
-- No se especifican requisitos de seguridad fisica, parada de emergencia ni limites de par; en un robot real deben implementarse externamente.
-- Los datos de cuantizacion no estan disponibles; el unico formato publicado es FP32 safetensors.
+- Dominio restringido: el modelo es un controlador de manipulacion para el entorno LIBERO; no es un VLM y no mantiene conversaciones ni generacion abierta.
+- Solo ingles: la unica lengua declarada es `en`, aplicado a la descripcion textual de tareas.
+- Generalizacion fuera de distribucion limitada: aunque en LIBERO-Plus alcanza 50,00 % y en LIBERO-PRO 27,97 %, su rendimiento en escenarios perturbados cae frente al 99,14 % de LIBERO-40.
+- Conteo de parametros no verificado: Hugging Face marca el recuento de parametros como sin verificar, por lo que el 9,97 M declarado en la model card debe validarse antes de sacar conclusiones sobre coste computacional.
+- Resultados dependientes de la configuracion de inferencia: la tasa alta de LIBERO-40 depende de `km2_stall_ramp` con K=16, rampa de estancamiento y `eef_pos`; desactivarlo cambia el comportamiento por defecto a inferencia simple con K=1.
+- Riesgo de sobreajuste al benchmark: los tres checkpoints reportan cifras altas solo en LIBERO y variantes; no hay evidencia publicada en dominios distintos.
+- Licencia Apache 2.0 permite uso comercial, pero no se documenta soporte ni mantenimiento oficial, y el numero de descargas (139) y likes (0) sugiere un proyecto en etapas iniciales.
+- Autor no institucional: el repositorio pertenece a un usuario individual (`aasivas`), sin afiliacion corporativa ni revisión por pares anunciada en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/aasivas/Parvulus
-- Benchmark LIBERO: https://github.com/Lifelong-Robot-Learning/LIBERO
-- Paper LaST-R1: https://arxiv.org/abs/2604.28192
-- Paper Online SRPO: https://arxiv.org/abs/2511.15605
-- Paper SimpleVLA-RL: https://arxiv.org/abs/2509.09674
-- Paper π0.5 + MoH: https://arxiv.org/abs/2511.19433
-- Paper LaST 1.0: https://arxiv.org/abs/2611.23974
-- Paper SaiVLA-0: https://arxiv.org/abs/2603.08124
-- Paper DreamWAM: https://arxiv.org/abs/2608.04996
-- Paper OpenWAM-VTA: https://arxiv.org/abs/2610.07922
-- Paper Cosmos-Policy: https://arxiv.org/abs/2601.16163
-- Paper LingBot-VA: https://arxiv.org/abs/2601.21998
-- Paper π_RL: https://arxiv.org/abs/2510.25889
-- Paper X-VLA: https://arxiv.org/abs/2510.10274
-- Paper Fast-WAM: https://arxiv.org/abs/2603.16666
-- Paper VLA-Adapter: https://arxiv.org/abs/2509.09372
-- Paper OpenVLA-OFT: https://arxiv.org/abs/2502.19645
-- Paper de referencia de Parvulus: https://arxiv.org/abs/2611.37870
+- Repositorio Hugging Face: https://huggingface.co/aasivas/Parvulus
+- Referencias arxiv citadas en el repo (todas marcadas como `arxiv:XXXX` en las etiquetas): 2611.37870, 2604.28192, 2511.15605, 2509.09674, 2511.19433, 2611.23974, 2603.08124, 2608.04996, 2610.07922, 2601.16163, 2601.21998, 2510.25889, 2510.10274, 2603.16666, 2509.09372, 2502.19645; no se incluyen URLs completas en la informacion proporcionada.
+- No se proporcionan enlaces adicionales a demos, blogs o repositorios aparte del propio repositorio de Hugging Face.

@@ -29,12 +29,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 88,
+  "downloads_30d": 93,
   "trending_score": 0,
   "parameters": 110621959,
   "parameters_human": "110.6M",
-  "storage_bytes": 885192772,
-  "storage_human": "885 MB",
+  "storage_bytes": 1054716376,
+  "storage_human": "1.1 GB",
   "context_length": null,
   "base_model": "tohoku-nlp/bert-base-japanese-v3",
   "formats": [

@@ -2,89 +2,89 @@
 
 ## Resumen
 
-Telemach-1.5B-i1-GGUF es la version cuantizada en formato GGUF del modelo LaertesAI/Telemach-1.5B, un modelo de lenguaje de 1.500 millones de parametros orientado a generacion de codigo y uso como agente. La cuantizacion la realiza mradermacher, que aplica cuantizacion con matriz de importancia (imatrix) para producir ficheros ligeros compatibles con llama.cpp, Ollama, LM Studio y vLLM. El modelo original esta desarrollado por LaertesAI y se distribuye bajo licencia Apache 2.0.
+Telemach-1.5B-i1-GGUF es la version cuantizada en formato GGUF con calibracion imatrix del modelo LaertesAI/Telemach-1.5B, un modelo de lenguaje pequeno (SLM) de 1.543.714.304 parametros orientado a generacion de codigo y flujos agente. La cuantizacion la realiza mradermacher, que publica tanto variantes estaticas (Telemach-1.5B-GGUF) como las variantes i1 con imatrix que nos ocupa.
 
-El modelo se presenta como un "small language model" entrenado con GRPO (Group Relative Policy Optimization) y RLVR (Reinforcement Learning with Verifiable Rewards), tecnicas de aprendizaje por refuerzo que refuerzan la correccion de las respuestas en tareas verificables como generacion de codigo. Los tags incluyen agent-harness, evalplus, penelope y laertes, lo que sugiere un enfoque en evaluacion de codigo y ejecucion de agentes. Los idiomas declarados son ingles y aleman.
+El modelo base esta entrenado con tecnicas de refuerzo (grpo y rlvr, segun las etiquetas del repositorio) y esta disenado para ejecutarse en local mediante ollama, lm-studio, vllm y llama.cpp. Su tamano compacto permite desplegarlo en hardware de consumo, lo que resulta relevante para entornos de desarrollo con restricciones de VRAM o para pipelines de integracion continua que necesitan un generador de codigo barato y rapido.
 
-Su relevancia radica en que ofrece un modelo de codigo y agentes de ~1.000 millones de parametros cuantizable a menos de 1 GB, ejecutable en hardware consumer sin GPU dedicada, bajo una licencia permisiva. Sin embargo, la information disponible en el Hub es escasa (0 descargas, sin pipeline declarado y sin benchmarks publicados en la model card).
+Los idiomas declarados son ingles y aleman, y la licencia es Apache 2.0, lo que facilita su uso comercial sin restricciones adicionales. El repositorio pesa 19,1 GB en total porque agrupa todas las variantes de cuantizacion, desde IQ1_S (0,5 GB) hasta Q6_K (1,4 GB).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (inferida del formato HF/GGUF; no se detalla en la model card) |
-| Parametros totales | ~1.500 millones (base Telemach-1.5B); 1.020.404 pesos completos segun metadatos del Hub |
-| Parametros activos | no disponible (no es MoE segun la informacion) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | imatrix; Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | ingles (en), aleman (de) |
+| Arquitectura | Transformer (familia no detallada en la informacion disponible) |
+| Parametros totales | 1.543.714.304 (1,5B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, IQ3_XXS, Q2_K, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K (i1 imatrix) |
+| Idiomas soportados | Ingles (en), aleman (de) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (conversion desde safetensors del modelo base en Hugging Face) |
+| Formato de pesos | GGUF (i1 imatrix); modelo base en formato transformers |
 
 ## Arquitectura y entrenamiento
 
-La model card del cuantizador no describe la arquitectura del modelo base. Por los tags (transformers, GGUF, base_model LaertesAI/Telemach-1.5B) y el nombre (1.5B), se deduce un transformer decoder-only de aproximadamente 1.500 millones de parametros. El entrenamiento del modelo base incluye tecnicas de aprendizaje por refuerzo: GRPO y RLVR, orientadas a la generacion de codigo verificable. Los tags evalplus, agent-harness, laertes y penelope apuntan a un posible pipeline de evaluacion y ejecucion de agentes con verificacion de codigo.
+La informacion disponible no detalla la arquitectura interna del modelo base mas alla de que funciona bajo la libreria transformers y que los parametros totales son 1.543.714.304. Las etiquetas del repositorio indican entrenamiento con grpo (Group Relative Policy Optimization) y rlvr (Reinforcement Learning with Verifiable Rewards), lo que sugiere un ajuste por refuerzo orientado a tareas verificables como generacion de codigo y uso de herramientas en entornos de agente. Tambien aparecen las etiquetas agent-harness y evalplus, coherentes con un entrenamiento orientado a la evaluacion de codigo y a la ejecucion de agentes.
 
-No se dispone de informacion sobre numero de tokens de entrenamiento, composicion del dataset, ni si hubo RLHF o DPO adicional. La cuantizacion i1-GGUF aplicada por mradermacher se realizo con cuantizacion de tensiones de salida ponderada (weighted/imatrix) para preservar calidad en cuantizaciones de baja precision. Tambien se ofrece un fichero imatrix (Telemach-1.5B.imatrix.gguf, ~0,1 GB) para generar cuantizaciones propias. Hay una version alternativa de cuantizaciones estaticas en mradermacher/Telemach-1.5B-GGUF.
+Esta version concreta es una cuantizacion con imatrix (i1) generada por mradermacher a partir de LaertesAI/Telemach-1.5B. Las cuantizaciones i1 utilizan una matriz de importancia (imatrix) para ponderar los tensores durante la cuantizacion, lo que en la practica ofrece mejor perplejidad que las cuantizaciones estaticas equivalentes. El repositorio incluye asimismo el fichero imatrix.gguf (0,1 GB) para quien quiera generar sus propias cuantizaciones. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto tecnico y de codigo en ingles y aleman.
-- Razonamiento orientado a tareas de programacion (GRPO/RLVR orientado a recompensas verificables).
-- Soporte declarado para uso como agente (tag agent-harness) y ejecucion de pasos encadenados.
-- Integracion con herramientas de inferencia local: Ollama, LM Studio, llama.cpp y vLLM (tag endpoints_compatible).
-- Compatibilidad con transformers (tag y libreria).
-- No se reporta soporte de vision, audio, tool calling estructurado ni modo de razonamiento explicito en la informacion disponible.
+- Generacion de codigo en ingles y aleman, con etiquetas especificas de code-generation y coding.
+- Entrenamiento orientado a agentes (agent-harness) y a evaluacion verificable de codigo (evalplus, rlvr).
+- Soporte de conversacion multi-turno (etiqueta conversational).
+- Compatibilidad con endpoints compatibles (endpoints_compatible) y despliegue local via ollama, lm-studio, vllm y llama.cpp.
+- Capacidades multilingues limitadas a ingles y aleman.
+- No se documentan capacidades de vision, audio, tool calling explicito ni modo de razonamiento en la informacion disponible.
 
 ## Casos de uso
 
-- Autocompletado de codigo en editor local: con cuantizaciones Q4_K_M o Q3_K_M de menos de 1 GB, el modelo puede ejecutarse en portatiles sin GPU dedicada para asistencia de codigo en tiempo real.
-- Generacion de funciones unitarias para pruebas: el modelo se orienta a codigo verificable (evalplus), por lo que puede generar candidatos de funcion y tests simple en pipelines de integracion.
-- Agente de desarrollo en entornos aislados: el tag agent-harness sugiere su uso como modelo base para agentes que ejecutan comandos y verifican resultados en un bucle de multiples pasos.
-- Prototipado de copilotos de codigo multilingue (ingles/aleman): permite desplegar en Europa con requisitos de idioma aleman sin depender de API externa.
-- Evaluacion de tecnicas de RLVR/GRPO: al ser un modelo pequeno entrenado con refuerzo verificable, es util como referencia en experimentos academicos de RL para codigo.
-- Despliegue en contenedores de bajo coste: la cuantizacion a Q4_0 o Q2_K reduce el peso a unos cientos de MB, lo que permite servir en instancias CPU-only para tareas puntuales de extraccion y generacion de codigo.
+- Asistente de codigo en local: el modelo puede ejecutarse con llama.cpp u ollama en un portatil o estacion de trabajo para autocompletar, generar funciones y sugerir correcciones sin enviar codigo a la nube.
+- Integracion en pipelines de CI/CD: al ser un modelo de 1,5B y licencia Apache 2.0, puede invocarse desde scripts de integracion continua para generar tests, documentacion o parches sobre cambios de codigo.
+- Entrenamiento y evaluacion de agentes: las etiquetas agent-harness y evalplus indican que el modelo esta pensado para ejecutarse dentro de arneses de evaluacion de agentes, por ejemplo para resolver tareas de programacion verificables.
+- Prototipado de aplicaciones conversacionales: con la etiqueta conversational y soporte de endpoints compatibles, sirve como base para chatbots de desarrollo internos.
+- Generacion de codigo en entornos con GPU de consumo: las variantes Q4_K_M (1,1 GB) y Q5_K_M (1,2 GB) permiten inferencia en tarjetas de 4-8 GB de VRAM con buena calidad.
+- Uso educativo e investigacion en RL: al estar entrenado con GRPO y RLVR, puede servir como referencia para estudiar tecnicas de ajuste por refuerzo en modelos pequenos.
+- Despliegue en entornos con memoria muy restringida: las variantes IQ2/IQ3 (0,6-0,9 GB) permiten ejecutar el modelo en dispositivos con poca RAM, aceptando la perdida de calidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo referencia la evaluacion de modelos mediante evalplus (tag) y una comparativa grafica de perplejidad entre tipos de cuantizacion (ikawrakow y Artefact2), sin cifras del modelo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (según cuantizacion): IQ1_S/Q2_K ~0,5-0,6 GB; Q3_K_M ~0,7-0,9 GB; Q4_K_M ~0,9-1,0 GB; Q6_K ~1,2 GB; en FP16 el base ~3 GB.
-- GPU recomendadas: cualquier GPU consumer con >=2 GB de VRAM (GTX 1050 Ti, RTX 3050, RTX 4060); tambien uso CPU-only con llama.cpp o Ollama.
-- Cabe en consumer GPU: si, de forma holgada en cuantizaciones Q4 y Q3; en Q6 tambien dentro de 4 GB de VRAM.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, vLLM (fichero GGUF), y transformers cargando el base en safetensors. El autor indica endpoints_compatible.
-- Latencia y throughput estimados: no disponible; a 1.5B parametros y Q4, orientativamente decenas de tokens/s en RTX 4090 y una decena en CPU moderna, pero no hay datos publicados.
+- VRAM estimada para inferencia: entre 0,5 GB (IQ1_S) y 1,4 GB (Q6_K) solo para los pesos; sumar overhead de contexto KV y runtime. Para uso practico, entre 2 y 4 GB de memoria total.
+- GPU recomendadas: cualquier GPU de consumo con 4 GB o mas de VRAM (GTX 1650, RTX 3060, RTX 4060, RTX 4090); en servidor, A100, H100 o L4 son sobredimensionadas para un modelo de 1,5B pero validas para lotes grandes.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna con 4 GB o mas; tambien en CPU con llama.cpp.
+- Opciones de despliegue: llama.cpp, ollama, lm-studio, vllm y servidores compatibles con endpoints OpenAI (etiqueta endpoints_compatible). El modelo base en transformers tambien puede servirse con TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. En la practica, un modelo de 1,5B cuantizado a Q4_K_M suele generar decenas de tokens por segundo en GPU de consumo y unos pocos tokens por segundo en CPU, pero son estimaciones generales no verificadas en este repositorio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Telemach-1.5B-i1-GGUF | ~1.5B | no disponible | no disponible | Apache 2.0 | HF (0 descargas) |
-| Qwen2.5-Coder-1.5B (referencia) | 1.5B | 32k (declarado) | publica benchmarks de codigo | Apache 2.0 | HF muy descargado |
-| DeepSeek-Coder-1.3B (referencia) | 1.3B | no disponible | publica benchmarks de codigo | licencia propia | HF |
-| StarCoder2-3B (referencia) | 3B | 16k | publica benchmarks de codigo | BigCode License | HF |
+| Telemach-1.5B-i1-GGUF | 1,54B | No disponible | Apache 2.0 | GGUF (i1 imatrix) | Orientado a codigo y agentes; en/de |
+| Telemach-1.5B (base) | 1,54B | No disponible | Apache 2.0 | Transformers | Version sin cuantizar del mismo modelo |
+| Telemach-1.5B-GGUF (estaticas) | 1,54B | No disponible | Apache 2.0 | GGUF | Cuantizaciones estaticas equivalentes de mradermacher |
+| Qwen2.5-Coder-1.5B | 1,54B | 32K | Apache 2.0 | Transformers, GGUF | Alternativa conocida para codigo; contexto y benchmarks documentados publicamente |
 
-Nota: los modelos de referencia son alternativas habituales en la categoria de generacion de codigo de tamano pequeno; los datos del modelo objeto de esta ficha son los indicados en las secciones previas y la comparativa se limita a lo disponible.
+La comparativa con modelos de terceros se limita a Qwen2.5-Coder-1.5B por ser el referente mas cercano en tamano y proposito; no se dispone de datos de benchmarks de Telemach-1.5B para una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Datos de evaluacion escasos: la model card no publica benchmarks ni resultados de evalplus para el modelo base, por lo que no es posible validar su calidad frente a alternativas.
-- Sesgos: no se reportan analisis de sesgos; al entrenarse en ingles y aleman, el comportamiento en otros idiomas es desconocido.
-- Riesgo de alucinacion: como modelo de ~1.5B, propenso a errores en codigo complejo, APIs no vistas y matematica; verificar siempre la salida en produccion.
-- Contexto e idiomas: la longitud de contexto no esta declarada; los idiomas declarados son solo en y de, sin cobertura fiable de castellano.
-- Licencia: Apache 2.0, permisiva para uso comercial, pero el autor no proporciona garantias ni soporte.
-- Cuantizacion: las cuantizaciones muy bajas (IQ1, Q2) degradan la calidad; para uso de codigo se recomienda Q4_K_M o superior.
-- Repositorio recien creado (0 descargas, 0 likes) y sin actualizacion posterior; conviene verificar integridad de los pesos en produccion.
+- Sesgos conocidos: no se documentan en la informacion disponible; al entrenarse principalmente en ingles y aleman, el rendimiento en castellano u otros idiomas no esta garantizado.
+- Riesgo de alucinacion: inherente a los modelos de 1,5B; las variantes IQ1 e IQ2 degradan notablemente la calidad (el propio autor las etiqueta como "for the desperate" o "very low quality").
+- Limitaciones de contexto o idioma: solo ingles y aleman; la longitud de contexto no se especifica en la informacion disponible.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; sin restricciones adicionales conocidas.
+- Caveats para produccion: el modelo base y sus cuantizaciones estan publicados por autores distintos (LaertesAI y mradermacher); las cuantizaciones de muy baja precision (IQ1, IQ2) no son recomendables para produccion. La ausencia de benchmarks publicados obliga a evaluar el modelo en la propia tarea antes de adoptarlo.
 
 ## Enlaces
 
-- Modelo cuantizado: https://huggingface.co/mradermacher/Telemach-1.5B-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Telemach-1.5B-i1-GGUF
 - Modelo base: https://huggingface.co/LaertesAI/Telemach-1.5B
-- Cuantizaciones estaticas alternativas: https://huggingface.co/mradermacher/Telemach-1.5B-GGUF
-- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Telemach-1.5B-i1-GGUF
-- Solicitudes y FAQ del cuantizador: https://huggingface.co/mradermacher/model_requests
-- Referencia de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Comparativa de cuantizaciones de ikawrakow: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/Telemach-1.5B-GGUF
+- Indice de cuantizaciones: https://hf.tst.eu/model#Telemach-1.5B-i1-GGUF
+- Guia de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica de perplejidad por cuantizacion (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Preguntas frecuentes y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- nethype GmbH: https://www.nethype.de/

@@ -5,7 +5,7 @@
   "author": "hoangkhang26522",
   "url": "https://huggingface.co/hoangkhang26522/VieNeu-TTS-v3-Turbo",
   "created_at": "2026-12-12T13:14:07.000Z",
-  "updated_at": "2026-12-12T13:21:33.000Z",
+  "updated_at": "2026-12-26T17:55:51.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 144,
+  "downloads_30d": 146,
   "trending_score": 0,
   "parameters": 130907520,
   "parameters_human": "130.9M",

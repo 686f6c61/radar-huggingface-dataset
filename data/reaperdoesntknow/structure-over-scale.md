@@ -1,82 +1,87 @@
 # reaperdoesntknow/Structure-Over-Scale
 
 ## Resumen
-Structure Over Scale es un repositorio de Hugging Face asociado al trabajo de investigación «Structure Over Scale: CPU-Native Training of Sparse Cognitive Architectures at $1.60 Per Model», publicado por Convergent Intelligence LLC (Research Division) y atribuido a Roy C en marzo de 2026. Su tesis central es que, para arquitecturas escasas y geométricamente optimizadas por debajo de los 2.000 millones de parámetros, entrenar en CPU a FP32 ofrece una eficiencia de coste por capacidad muy superior al entrenamiento en GPU a FP16/BF16.
 
-El trabajo reporta el entrenamiento de 15 modelos en cuatro familias arquitectónicas propias, Mixture of Attentions (MoA), fusión entre arquitecturas (Qemma), inteligencia de enjambre (SAGI) y modelos de lenguaje causal en espacio métrico (DiscoverLM), con un coste computacional total de 24 dólares en un único procesador AMD EPYC 9454P. Es relevante por su propuesta metodológica de siete pilares: preservación de precisión FP32, arquitecturas cognitivas escasas, currículo de desarrollo, ingesta continua de datos, optimización nativa para Zen 4, gobernanza termodinámica autorregulada y computación con estándares abiertos.
+Structure-Over-Scale es un repositorio de investigacion publicado en Hugging Face por el autor reaperdoesntknow (Convergent Intelligence LLC, Research Division) que documenta una metodologia de entrenamiento de modelos de lenguaje pequenos en CPU a precision FP32. El trabajo entrena 15 modelos de menos de 2.000 millones de parametros repartidos en cuatro familias de arquitectura (Mixture of Attentions, fusion cruzada Qemma, inteligencia de enjambre SAGI y modelos de lenguaje causal en espacio metrico DiscoverLM) sobre un unico procesador AMD EPYC 9454P de 48 nucleos, con un coste total de computo declarado de 24 dolares (1,60 dolares por modelo).
 
-El repositorio no publica una model card convencional con especificaciones de inferencia del propio modelo, sino un artículo técnico. Esta ficha se redacta a partir de esa información disponible y marca como «no disponible» todo dato que no consta.
+El argumento central es economico y de precision: sostiene que las arquitecturas dispersas disenadas para correccion geometrica encajan mejor con el branching de CPU que con el SIMD de GPU, y que el uso de FP16 en tensor cores introduce un "impuesto de precision" medible. El autor reporta ratios de error FP16/FP32 de hasta 23.225x a profundidad de 50 capas.
+
+Su relevancia actual es metodologica mas que de rendimiento bruto: propone entrenamiento por curriculo de desarrollo, ingesta continua de datos sin truncamiento, optimizacion nativa para AMD Zen 4 (AOCL, OpenMP, asignacion NUMA) y gobernanza termodinamica autorregulada. No se trata de un modelo listo para produccion, sino de una publicacion de investigacion con DOI asociado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Familias propias: Mixture of Attentions (MoA), fusión entre arquitecturas (Qemma), enjambre (SAGI) y espacio métrico (DiscoverLM). Transformer estándar no confirmado |
-| Parametros totales | No disponible |
-| Parametros activos | Entre el 0,02 % y el 7 % de los parámetros por token (arquitecturas escasas) |
+| Arquitectura | Cuatro familias propias: Mixture of Attentions (MoA), fusion cruzada (Qemma), enjambre (SAGI) y espacio metrico causal (DiscoverLM) |
+| Parametros totales | Menos de 2.000 millones (sub-2B); no se detalla el tamano exacto por modelo |
+| Parametros activos | 0,02 % a 7 % del total por token (arquitecturas dispersas) |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible; el entrenamiento se realiza en FP32 nativo |
-| Idiomas soportados | Inglés (tag `en`) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | No disponible |
-| Pipeline | No disponible |
-| Precisión de entrenamiento | FP32 |
-| Hardware de entrenamiento | AMD EPYC 9454P (48 núcleos, 96 hilos), AVX2, AOCL/OpenMP, NUMA-aware |
-| Coste reportado de entrenamiento | 24 USD totales para 15 modelos; media de 1,60 USD por modelo |
 
 ## Arquitectura y entrenamiento
-El trabajo no describe un transformer convencional, sino cuatro familias de arquitecturas escasas y «geométricamente correctas»: Mixture of Attentions (MoA), fusión entre arquitecturas (Qemma), inteligencia de enjambre (SAGI) y modelos de lenguaje causal en espacio métrico con atención métrica y cumplimiento de la desigualdad triangular (DiscoverLM). El diseño busca activar únicamente entre el 0,02 % y el 7 % de los parámetros por token, encajando mejor con el «branching» de la CPU que con el SIMD de la GPU.
 
-El entrenamiento sigue un currículo de desarrollo que progresa de lenguaje a lógica, luego a transferencia y finalmente a profundidad. Se emplea ingesta continua de datos («belt-fed») para evitar desperdicio por truncamiento y se preserva FP32 de extremo a extremo. El artículo justifica esta decisión con una medida experimental del «impuesto de precisión»: en matrices 8×8 con cinco decimales, FP16 tiene un error absoluto medio de 2,53·10⁻⁴ frente a 4,35·10⁻⁸ en FP32, una ratio de 5.810× en una sola multiplicación, que se compone hasta una ratio de 23.225× a profundidad 50. No se reportan detalles sobre composición concreta del dataset, tokens totales vistos ni uso de RLHF/DPO.
+El trabajo describe siete pilares metodologicos. El primero es la preservacion de precision FP32: el autor argumenta que FP16 (10 bits de mantisa, unos 3,3 digitos significativos) destruye informacion en el almacenamiento de pesos y activaciones, y presenta experimentos controlados sobre matrices 8x8 que muestran un error absoluto medio de 4,35e-8 en FP32 frente a 2,53e-4 en FP16 tras una sola multiplicacion (5.810 veces peor). Al iterar multiplicaciones con matrices ortogonales para aislar el efecto de precision, el ratio de error FP16/FP32 crece de 4.850x en la capa 1 a 23.225x en la capa 50, donde el error relativo FP16 alcanza el 6,71 %.
+
+Las arquitecturas son dispersas por diseno: entre el 0,02 % y el 7 % de los parametros se activan por token, lo que el autor justifica como un patron de acceso compatible con el branching de CPU en lugar del SIMD de GPU. Entre las innovaciones citadas estan la atencion en espacio metrico, el cumplimiento de la desigualdad triangular y el enrutamiento disperso de expertos. El entrenamiento sigue un curriculo de desarrollo que progresa de lenguaje a logica, a transferencia y a profundidad, con ingesta continua de datos ("belt-fed") para eliminar el desperdicio por truncamiento, y optimizacion especifica para AMD Zen 4 mediante AOCL, OpenMP y asignacion NUMA. Tambien se menciona una gobernanza termodinamica autorregulada con medicion de temperatura basada en discrepancia L2-star. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
-- Generación de texto en inglés.
-- Razonamiento de lógica básica, según el currículo reportado.
-- Modelado de lenguaje causal en las familias DiscoverLM y afines.
-- Arquitecturas escasas con activación parcial selectiva por token.
-- Ejecución e inferencia en CPU sin dependencia de CUDA.
-- Capacidades de tool calling, agentes, visión, audio o modo de razonamiento («thinking»): no disponibles o no documentadas.
+
+- Generacion de texto en ingles (unico idioma declarado).
+- Razonamiento y logica mediante entrenamiento por curriculo de desarrollo (fases de lenguaje, logica, transferencia y profundidad).
+- Arquitecturas orientadas a tareas cognitivas dispersas: enrutamiento de expertos, atencion en espacio metrico y fusion entre arquitecturas.
+- Capacidades de knowledge distillation, segun las etiquetas del repositorio.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible como funcionalidad declarada.
+- Capacidades multilingues: limitadas al ingles.
+- Capacidades especiales (modo pensamiento, vision, audio): no disponibles.
 
 ## Casos de uso
-- Prototipado educativo de formación en CPU: el trabajo permite reproducir entrenamientos completos por menos de 2 dólares por modelo en un EPYC 9454P, útil para laboratorios con presupuesto limitado o para docencia en universidades sin clúster GPU.
-- Investigación en arquitecturas escasas: comparar MoA, Qemma, SAGI y DiscoverLM sobre la misma metodología permite aislar el efecto de la arquitectura sin el ruido del coste GPU.
-- Inferencia en servidores sin aceleradores: los modelos están pensados para correr en CPU con AVX2 y FP32, lo que encaja en infraestructuras on-premise sin GPU.
-- Experimentación en precisión numérica: las métricas de error FP16 vs FP32 a distinta profundidad son directamente reutilizables para justificar decisiones de cuantización frente a FP32.
-- Evaluación de modelos con currículo de desarrollo: el esquema de ingesta continua y currículo de lenguaje → lógica → transferencia sirve como plantilla para datasets pequeños y bien estructurados.
-- Pruebas de gobernanza autorregulada: el pilar de «gobernanza termodinámica» con medida emergente basada en discrepancia L2-star puede aplicarse en investigación de control interno de entrenamiento.
+
+- Investigacion academica sobre entrenamiento en CPU: replicar la metodologia de precision FP32 y arquitecturas dispersas en entornos sin GPU para estudiar el impacto de la mantisa en la propagacion de error.
+- Docencia y formacion: usar el repositorio como material didactico para explicar arquitecturas dispersas, enrutamiento de expertos y diseno de curriculos de entrenamiento con presupuesto minimo.
+- Validacion de hipotesis de eficiencia: construir experimentos controlados que comparen coste-por-capacidad entre CPU y GPU en modelos sub-2B.
+- Prototipado de arquitecturas novedosas: las familias MoA, Qemma, SAGI y DiscoverLM sirven como base para experimentar con atencion en espacio metrico y desigualdad triangular.
+- Despliegue en entornos con restricciones de hardware: modelos pequenos entrenados en Zen 4 pueden evaluarse en servidores CPU sin aceleradores dedicados.
+- Estudio de distillation: emplear las tecnicas de destilacion etiquetadas para reducir modelos existentes y medir la perdida de capacidad frente al ahorro de computo.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible. Los únicos resultados empíricos presentes son las mediciones de error numérico FP16 frente a FP32:
 
-| Profundidad | Error relativo FP32 | Error relativo FP16 | Ratio FP16/FP32 |
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El unico dato empirico reportado es la comparacion de error numerico FP16 frente a FP32 descrita en la tabla siguiente:
+
+| Profundidad de capa | Error relativo FP32 | Error relativo FP16 | Ratio FP16/FP32 |
 |---|---|---|---|
-| 1 | 0,00003 % | 0,14 % | 4.850× |
-| 10 | 0,00011 % | 0,68 % | 6.166× |
-| 20 | 0,00008 % | 0,77 % | 9.371× |
-| 50 | 0,00029 % | 6,71 % | 23.225× |
+| 1 | 0,00003 % | 0,14 % | 4.850x |
+| 10 | 0,00011 % | 0,68 % | 6.166x |
+| 20 | 0,00008 % | 0,77 % | 9.371x |
+| 50 | 0,00029 % | 6,71 % | 23.225x |
 
 ## Requisitos de hardware
-- Entrenamiento reportado: un único AMD EPYC 9454P (48 núcleos, 96 hilos), con AVX2 FP32 y AOCL/OpenMP.
-- VRAM para inferencia: no disponible; el entrenamiento no usa GPU.
-- GPU recomendadas: no disponibles; el diseño es explícitamente CPU-nativo.
-- Compatibilidad con GPU de consumo (RTX 4090, etc.): no documentada.
-- Opciones de despliegue: vLLM, llama.cpp, Ollama o TGI no están mencionados en la información disponible.
+
+- Entrenamiento: un unico AMD EPYC 9454P (48 nucleos, 96 hilos, precio de referencia 3.450 dolares), sin GPU. Coste de computo declarado de 24 dolares para 15 modelos.
+- Inferencia: no se detallan requisitos de VRAM. Al ser modelos sub-2B en FP32, la huella de memoria es del orden de gigabytes por modelo, pero no se confirma un valor exacto en la informacion disponible.
+- GPU recomendadas: no aplica segun la metodologia del autor; el diseno esta orientado a CPU.
+- Cabe en GPU consumer: no disponible.
+- Opciones de despliegue: no se especifican (no se mencionan vLLM, llama.cpp, Ollama ni TGI).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-No disponible. El trabajo no proporciona comparativas de rendimiento frente a otros modelos del mismo rango, ni lista métricas de calidad (MMLU, HumanEval, GSM8K u otras) que permitan comparar con alternativas. El propio artículo declara no reclamar paridad con modelos frontera entrenados con billones de tokens.
+
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria ni resultados de rendimiento que permitan establecer una comparacion.
 
 ## Limitaciones y advertencias
-- Alcance limitado: el rodaje empírico es de 15 modelos pequeños (<2B según el texto), sin paridad con modelos grandes; el artículo lo reconoce expresamente.
-- Sesgos: no documentados; los modelos se entrenan en inglés, sin cobertura multilingüe declarada.
-- Riesgo de alucinación: no evaluado; no hay metricas de fidelidad.
-- Licencia Apache 2.0: permite uso comercial si se cumplen las condiciones estándar de atribución y aviso de cambios.
-- Dependencia de precisión: FP32 en CPU implica mayor coste por token que FP16/BF16 en GPU, por lo que su ventaja es de coste total de entrenamiento, no necesariamente de latencia de inferencia.
-- Repositorio incipiente: coincidencia cero en descargas al momento de la consulta; no hay evidencia pública de producción.
-- Ausencia de documentación operativa: no se publican formatos de pesos, tamaños exactos ni pipeline de inferencia; integrar el modelo en un producto requeriría contactar al autor o leer el artículo completo.
-- Los datos experimentales del artículo no han sido validados de forma independiente en la información disponible.
+
+- Solo se declara soporte de ingles; no hay evidencia de capacidades multilingues.
+- No existen benchmarks publicados que permitan verificar la calidad de los modelos; las afirmaciones de eficiencia se basan en el analisis de error numerico y en el coste de computo, no en tareas estandar.
+- El trabajo tiene caracter de investigacion (etiqueta research-paper) y proviene de un autor individual en un repositorio con 0 descargas y 3 likes; el grado de replicabilidad independiente no esta documentado.
+- No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni el proceso de alineacion (RLHF/DPO), lo que limita la evaluacion de sesgos y alucinacion.
+- Las afirmaciones sobre un "impuesto de precision" de la GPU y sobre la superioridad economica del entrenamiento en CPU son tesis del autor y no estan contrastadas con resultados de terceros en la informacion disponible.
+- Licencia Apache 2.0: permite uso comercial con atribucion y cumplimiento de los terminos de la licencia, pero no hay garantias de idoneidad para produccion.
+- El resultado de busqueda web asociado (CoinDesk, bonos cubiertos y blockchain) no guarda relacion con el modelo y no se ha utilizado como fuente.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/reaperdoesntknow/Structure-Over-Scale
-- DOI del trabajo: https://doi.org/10.57967/hf/8165
-- Autor: reaperdoesntknow (Convergent Intelligence LLC, Research Division)
+- DOI: https://doi.org/10.57967/hf/8165

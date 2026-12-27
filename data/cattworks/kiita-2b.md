@@ -2,112 +2,112 @@
 
 ## Resumen
 
-Kiita (2B) es un modelo de reconocimiento automatico del habla (ASR) multilingue desarrollado por cattworks, construido como un ajuste fino de CohereLabs/cohere-transcribe-2.0, un modelo base de 2.000 millones de parametros. Su particularidad es que es puramente acustico: no incorpora ningun LLM traductor ni modulo de reconocimiento de entidades generativo externo, sino que realiza el reconocimiento y el rescoring de spans de forma autocontenida. Esto lo diferencia de las arquitecturas hibridas ASR+LLM que dominan el panorama reciente.
+Kiita 2B v1.7.0 es un modelo de reconocimiento automático del habla (ASR) multilingüe de 2.000 millones de parámetros, publicado por cattworks como un ajuste fino (finetune) de `CohereLabs/cohere-transcribe-2.0`. Se distribuye en formato Transformers con pesos safetensors, licencia Apache 2.0 y soporte para 14 idiomas, entre ellos el español.
 
-El modelo incorpora un adaptador LoRA de rango 24 (denominado Memory v2) fusionado directamente en el checkpoint, lo que permite aplicar sesgo contextual mediante un diccionario personalizado a traves de la etiqueta startofcontext sin ningun coste adicional en inferencia. El checkpoint se distribuye en precision nativa (BF16, F32 e I64) sin cuantizar, y conserva bit a bit el encoder y la cabeza de alineamiento del modelo base.
+Su rasgo diferencial es que no es un modelo basado en LLM ("no-llm"): es un sistema puramente acústico con un encoder FastConformer de 48 capas congelado al que se le ha añadido un adaptador LoRA de decodificador (rank 32, alpha 64, 6.029.312 parámetros) fusionado en el checkpoint raíz, más una cabeza CTC de reconocimiento (`rec_ctc`, 40 MiB) entrenada sobre 36.568 clips. El objetivo es mejorar la precisión en transcripción contextual, es decir, el reconocimiento de entidades y vocabulario propio (nombres, términos técnicos, diccionarios personalizados) sin degradar el resto de la transcripción.
 
-Es relevante ahora porque aborda uno de los problemas clasicos del ASR en produccion: la transcripcion incorrecta de entidades, nombres propios y terminos de dominio, con una tasa de falsos positivos declarada del 0,0 % y una precision de entidades del 99,8 % en 228 pruebas adversarias. Soporta 14 idiomas y se publica bajo licencia Apache 2.0.
+La relevancia práctica radica en sus resultados verificados de sesgo contextual: en el conjunto Voice Arena `Entity_ASR_Dataset` (931 clips, 5,92 h) reduce el WER del 10,54 % al 3,61 % y el B-WER del 23,47 % al 5,47 %, con una precisión de entidad del 90,77 % y una tasa de éxito de tarea del 69,39 %. Existen además pesos GGUF listos para ejecutar en CrispASR (`Q5_K_M` + `rec_ctc`: 1498,7 MiB) orientados a equipos de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer acustico ASR (cohere_asr_v2) con decoder LoRA rango 24 fusionado y cabeza de alineamiento CTC |
-| Parametros totales | 2.147.268.983 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el checkpoint se distribuye sin cuantizar en BF16, F32 e I64) |
-| Idiomas soportados | ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh (14 idiomas) |
+| Arquitectura | Encoder FastConformer de 48 capas congelado + puente proyector + decoder con cross-attention (K/V congeladas) + LoRA de decodificador fusionada (72 lineales, rank 32, alpha 64) + cabeza CTC `RecognitionCtcHead` v3 (RMSNorm(1280) + Linear(1280, 16385)) |
+| Parametros totales | 2,0 B (según la model card); LoRA del decodificador: 6.029.312; cabeza `rec_ctc`: 40,0 MiB |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Pesos nativos en BF16 (1744), F32 (33), I64 (48); GGUF CrospASR con flagship `Q5_K_M` + `rec_ctc` (1498,7 MiB) y LoRA F16 embebida |
+| Idiomas soportados | 14: árabe (ar), alemán (de), griego (el), inglés (en), español (es), francés (fr), italiano (it), japonés (ja), coreano (ko), neerlandés (nl), polaco (pl), portugués (pt), vietnamita (vi), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (checkpoint fusionado de 4,05 GiB mas adaptador separado de 10,14 MiB) |
+| Formato de pesos | safetensors (checkpoint raíz), adaptador separado en `adapter/` (11,5 MiB), GGUF (repositorio `cattworks/kiita-2b-gguf`) |
 
 ## Arquitectura y entrenamiento
 
-Kiita se construye sobre CohereLabs/cohere-transcribe-2.0, un modelo ASR de 2.000 millones de parametros con pipeline automatic-speech-recognition y arquitectura cohere_asr_v2. Sobre el checkpoint base se entrena un LoRA de rango 24 en el decoder (Memory v2), que se fusiona posteriormente en los pesos del modelo. La fusion preserva la integridad del encoder y de la cabeza de alineamiento: segun la model card, cero tensores del encoder o de la cabeza de alineamiento se modifican, y la paridad de logits del decoder tras recargar el checkpoint es de 0,0 frente a la fusion en vivo.
+El modelo parte de `CohereLabs/cohere-transcribe-2.0` y mantiene congelado al 100 % el encoder FastConformer de 48 capas, el proyector puente, las proyecciones K/V de cross-attention y las cabezas de alineamiento y detección de límites de palabra. Sobre esa base se entrenó un LoRA de decodificador ("Context-LoRA", versión v7, rank 32, alpha 64, 6.029.312 parámetros) que abarca 72 capas lineales y excluye explícitamente `encoder_attn.{k,v}_proj`; este LoRA se fusionó (OPTQ-merge, Track-B) en el `model.safetensors` raíz. Se ofrece además un adaptador independiente en `adapter/` para inferencia con "context-gating" y deriva cero verificada bit a bit.
 
-El entrenamiento del adaptador se realizo exclusivamente sobre el split train de google/fleurs, sin incluir utterances de librispeech. El modelo mantiene la precision nativa de entrenamiento en BF16 (1744 tensores), F32 (33 tensores) e I64 (48 tensores). Incorpora un mecanismo de sesgo contextual mediante diccionario personalizado a traves de la etiqueta startofcontext, con un delimitador por defecto configurado como "space" en kiita_config.json. No se especifica en la informacion disponible el numero total de tokens de entrenamiento ni si se emplearon tecnicas de RLHF o DPO.
+La cabeza `rec_ctc/` es un `RecognitionCtcHead` v3 (RMSNorm de 1280 dimensiones más una lineal de 1280 a 16.385) a nivel de capa 24, con el vocabulario completo AED multilingüe, entrenada sobre 36.568 clips. Los conjuntos de datos declarados para el ajuste son `google/fleurs`, `openslr/librispeech_asr`, `edinburghcstr/ami`, `facebook/voxpopuli` y `espnet/yodas2`; la model card no detalla el número total de tokens de audio ni si hubo etapas de RLHF/DPO (en un modelo ASR acústico no es esperable). La innovación técnica principal es el sesgo contextual (*contextual-biasing*) con diccionario personalizado aplicado a nivel de decodificador, combinado con la cabeza CTC para una precisión alta de entidades.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla multilingue en 14 idiomas: arabe, chino, neerlandes, ingles, frances, aleman, griego, italiano, japones, coreano, polaco, portugues, espanol y vietnamita.
-- Sesgo contextual mediante diccionario personalizado con la etiqueta startofcontext, para mejorar la transcripcion de entidades y terminos de dominio.
-- Rescoring de spans de forma autocontenida, sin LLM traductor ni modulo generativo externo.
-- Marcas de tiempo mediante alineamiento forzado CTC (limites de 10 ms y alineamiento forzado de 80 ms).
-- Modos de decodificacion configurables: base (greedy no condicionado), fast (greedy con prompt de 60 terminos, snap y guardia de bucle) y precision (por defecto, con Dual Rescorer y guardia de bucle).
-- Deteccion de silencio y habla no verbal (SilH del 0,0 % en las pruebas declaradas).
-- No soporta tool calling, function calling ni razonamiento multi-paso, al no ser un modelo de lenguaje generativo.
+- Transcripción de voz a texto multilingüe automática en 14 idiomas (ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh).
+- Sesgo contextual y diccionario personalizado: refuerza el reconocimiento de nombres propios, entidades y vocabulario técnico específico del dominio sin requerir reentrenamiento del encoder.
+- Decodificación con detector de límites de palabra y cabezas de alineamiento para segmentación a nivel de palabra.
+- Modo "context-gated" con adaptador separado que permite inferencia sin deriva sobre los pesos congelados.
+- No es un LLM: no realiza generación de texto libre, razonamiento simbólico, código, matemáticas, visión ni tool calling.
+- No se declaran capacidades de agentes ni de razonamiento multi-paso.
+- No se declaran modos especiales de "thinking" ni funciones de audio aparte de la transcripción.
+- Compatible con endpoints (etiqueta `endpoints_compatible`) y con la librería `transformers` (pipeline `automatic-speech-recognition`).
 
 ## Casos de uso
 
-- Transcripcion de reuniones y actas corporativas: el sesgo contextual permite cargar un diccionario con nombres de empleados, productos y siglas de la empresa, reduciendo errores en entidades con una precision declarada del 99,8 %.
-- Subtitulado de contenido audiovisual multilingue: las marcas de tiempo CTC de 10 ms y el alineamiento de 80 ms facilitan la sincronizacion de subtitulos en 14 idiomas.
-- Atencion al cliente por voz: la modalidad precision mantiene un WER del 10,4 % y una tasa de falsos positivos del 0,0 % en trampas negativas, adecuada para transcribir conversaciones con terminos de producto.
-- Transcripcion de dominios tecnicos y gaming: los slices en_tech (WER 8,4 %) y en_gaming (WER 12,2 %) muestran un rendimiento solido en jerga especializada.
-- Procesamiento de audio en directo (livestream): el modelo fue evaluado con mezclas livestream_mix y mantiene latencia p50 de 526-1014 ms segun modo en NVIDIA L40S.
-- Investigacion en ASR multilingue: al ser puramente acustico y estar bajo Apache 2.0, sirve como linea base reproducible para estudiar sesgo contextual sin interferencia de un LLM.
-- Despliegue en produccion con vLLM: el tag vllm y la compatibilidad con endpoints indican que puede servirse en infraestructura estandar de inferencia.
+- Transcripción de reuniones corporativas: el modelo procesa audio de reuniones (como las de AMI, presente en su dataset) y, gracias al sesgo contextual, transcribe correctamente nombres de participantes, productos y siglas internas que un ASR genérico suele fallar.
+- Atención al cliente con sustitución o complemento de ASR tradicional: en llamadas con términos de contrato y códigos de producto, la reducción del B-WER de 23,47 % a 5,47 % observada en el conjunto de entidades reduce la necesidad de corrección manual posterior.
+- Dictado clínico o técnico con diccionario personalizado: alimentando el diccionario con terminología médica o de ingeniería, la cabeza CTC y el LoRA contextual elevan la precisión de entidades (100 % de Entity Precision declarada en la prueba *CATT Multilingual Precision Gate*).
+- Subtitulado y transcripción de contenido audiovisual multilingüe: los 14 idiomas soportados permiten un único modelo en pipelines de subtitulado para plataformas con catálogo internacional, evitando mantener un modelo por idioma.
+- Telefonía y contact center analítica: la tasa de éxito de tarea del 69,39 % en el conjunto `Entity_ASR_Dataset` lo hace apto para extracción automática de entidades en grabaciones de servicio al cliente sobre voz telefónica.
+- Despliegue en equipos de consumo o *edge*: los GGUF CrispASR `Q5_K_M` + `rec_ctc` (1498,7 MiB) permiten ejecución local en un Mac Mini M4 (Metal), útil para transcripción on-premise en un portátil o mini-pc sin GPU dedicada.
+- Archivado y búsqueda de audio: transcripción masiva de grabaciones en archivos con vocabulario específico (entidades) para indexación posterior y búsqueda de texto completo.
+- Pipeline de evaluación de calidad de voz y sesgos de entidad: por su salida de B-WER y Entity Precision, sirve como modelo de referencia para medir cuánto mejora un diccionario frente a una línea base.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre 228 ejecuciones multilingues (clean + livestream_mix) en NVIDIA L40S, checkpoint fusionado recargado:
+Resultados verificados por el autor sobre los GGUF `kiita-2b-v1.7.0-rec_ctc-Q5_K_M.gguf` en Mac Mini M4 (Metal). Se comparan la línea base (*baseline*, sin contextual) y la variante Kiita v1.7.0:
 
-| Modo / configuracion | WER | CER | U-WER | B-WER | Precision entidad | F1 entidad | Exact-Form | FPR trampa neg. | p50 latencia |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Base congelado baseline_greedy (referencia) | 17,4 % | 7,1 % | 2,2 % | 44,3 % | 100,0 % | 64,8 % | 36,4 % | 0,0 % | 858 ms (L4) |
-| base (greedy no condicionado + guardia) | 18,0 % | 7,1 % | 2,3 % | 45,5 % | 100,0 % | 64,5 % | 35,4 % | 0,0 % | 526 ms |
-| fast (greedy 60 terminos + snap + guardia) | 14,2 % | 5,7 % | 2,1 % | 35,4 % | 100,0 % | 72,8 % | 57,2 % | 0,0 % | 556 ms |
-| precision (por defecto, Dual Rescorer + guardia) | 10,4 % | 4,4 % | 1,9 % | 25,3 % | 99,8 % | 85,2 % | 74,3 % | 0,0 % | 1014 ms |
-| precision (delimitador comma) | 10,4 % | 4,5 % | 2,0 % | 25,0 % | 99,8 % | 85,2 % | 74,1 % | 0,0 % | 1021 ms |
+| Benchmark | Metrica | Baseline | Kiita v1.7.0 strict | Kiita v1.7.0 balanced |
+|---|---|---|---|---|
+| CATT Multilingual Precision Gate (228 clips) | WER | 17,54 % | 10,26 % | 9,75 % |
+| CATT Multilingual Precision Gate | B-WER | 44,25 % | 24,89 % | no disponible |
+| CATT Multilingual Precision Gate | Entity Precision | no disponible | 100,00 % | 100,00 % |
+| CATT Multilingual Precision Gate | F1 | no disponible | 84,92 % | 86,04 % |
+| CATT Multilingual Precision Gate | Negative traps | no disponible | 0/26 | no disponible |
+| CATT Multilingual Precision Gate | Silence hallucinations | no disponible | 0/4 | no disponible |
+| Voice Arena Entity_ASR_Dataset (931 clips, 5,92 h) | WER | 10,54 % | 3,61 % | no disponible |
+| Voice Arena Entity_ASR_Dataset | B-WER | 23,47 % | 5,47 % | no disponible |
+| Voice Arena Entity_ASR_Dataset | Entity Exact Acc | 56,84 % | 90,77 % | no disponible |
+| Voice Arena Entity_ASR_Dataset | Task Success Rate | 10,85 % | 69,39 % (99,94 % precisión) | no disponible |
 
-Validacion con habla humana real retenida (136 clips, paridad pre-fusion):
-
-| Dataset / idioma | Metrica | Greedy no condicionado | Greedy con prompt de 60 terminos |
-|---|---|---:|---:|
-| librispeech_test.other (n=40) | WER / EM | 2,73 % / 89,4 % | 2,48 % / 96,8 % |
-| fleurs en test (n=12) | WER / EM | 4,17 % / 91,7 % | 3,79 % / 97,2 % |
-| fleurs vi test (n=12) | WER / EM | 2,28 % / 82,4 % | 1,71 % / 100,0 % |
-| fleurs ja test (n=12) | CER / EM | 3,23 % / 84,6 % | 2,33 % / 89,7 % |
-| fleurs ko test (n=12) | WER / EM | 12,57 % / 88,6 % | 14,29 % / 88,6 % |
-| fleurs zh test (n=12) | CER / EM | 5,21 % / 91,7 % | 4,27 % / 97,2 % |
-| fleurs de test (n=12) | WER / EM | 2,04 % / 97,3 % | 2,04 % / 100,0 % |
-| fleurs fr test (n=12) | WER / EM | 5,88 % / 94,3 % | 5,32 % / 97,1 % |
-| fleurs es test (n=12) | WER / EM | 2,06 % / 94,6 % | 1,72 % / 97,3 % |
+No se han publicado resultados de benchmarks estándar (FLEURS, LibriSpeech, Common Voice) en la model card, ni comparativas con otros modelos ASR.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 4,34 GB en NVIDIA L40S para el checkpoint en precision nativa, segun la model card.
-- GPU recomendadas: NVIDIA L40S (medicion declarada), NVIDIA L4 (referencia de latencia base). Compatible con GPUs de datacenter tipo A100 o H100 por holgura de memoria.
-- Cabe en GPU de consumo: con 4,34 GB de VRAM, si cabe en tarjetas consumer con 8 GB o mas (RTX 3060 Ti, 4060 Ti, 4070, 4080, 4090). No se especifican pruebas en estas tarjetas.
-- Opciones de despliegue: transformers >= 5.28.0 con cohere_asr_v2 (verificado en 5.28.0.dev0), vLLM (tag vllm) y endpoints compatibles.
-- Latencia: p50 de 526 ms (modo base), 556 ms (modo fast) y 1014 ms (modo precision) en L40S; 858 ms para el baseline en L4.
-- Throughput: no disponible.
+- VRAM estimada: no disponible. La model card no declara el tamaño de los pesos de inferencia y el recuento de parámetros no está verificado. Como referencia orientativa, un checkpoint de ~2 B parámetros en BF16 ocupa ~4 GB y en GGUF `Q5_K_M` los pesos de ejecución declarados son 1498,7 MiB (incluyendo `rec_ctc`). No debe inferirse VRAM exacta a partir del recuento de parámetros.
+- GPU recomendadas: no disponibles; la única ejecución documentada es Mac Mini M4 con Metal mediante CrispASR GGUF.
+- ¿Cabe en GPU de consumo? Con los GGUF declarados (~1,5 GiB), es plausible en GPUs de consumo de 4-8 GB o en Apple Silicon siempre que el runtime soporte CrispASR GGUF; no hay medición oficial de VRAM por GPU.
+- Opciones de despliegue: Transformers (`automatic-speech-recognition`) con el checkpoint safetensors, el adaptador separado en `adapter/`, y GGUF mediante CrispASR (repositorio `cattworks/kiita-2b-gguf`). No se mencionan soporte de vLLM, llama.cpp, Ollama ni TGI para este modelo (no es un LLM y el formato safetensors es de decoder ASR).
+- Latencia y throughput: no disponibles. El autor no publica tiempos de inferencia, solo la referencia de plataforma (Mac Mini M4, Metal).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
-|---|---|---|---|---|---|
-| Kiita (2B) | 2.147 M | no disponible | 14 | Apache 2.0 | ASR acustico con sesgo contextual y LoRA fusionado |
-| CohereLabs/cohere-transcribe-2.0 | 2.000 M (base) | no disponible | no disponible | no disponible | Modelo base del que deriva Kiita; sin LoRA de sesgo contextual |
-| Whisper large-v3 (OpenAI) | ~1.550 M | 30 s de audio | ~99 | MIT | ASR multilingue de referencia; sin sesgo contextual nativo equivalente |
-| Otros ASR con sesgo contextual | no disponible | no disponible | no disponible | no disponible | No se dispone de comparativas verificadas en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Rendimiento | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Kiita 2B v1.7.0 (`cattworks/kiita-2b`) | 2,0 B (declarados; no verificados) | No disponible | 14 | Apache 2.0 | WER 3,61 % en Entity_ASR_Dataset; F1 84,92 % | Hugging Face + GGUF CrispASR |
+| CohereLabs/cohere-transcribe-2.0 | No disponible | No disponible | No disponible | Apache 2.0 | No disponible | Hugging Face (modelo base) |
+| Whisper (familia OpenAI, ASR multilingüe) | No disponible en la fuente | No disponible | ~99 idiomas (referencia externa, no en la fuente) | MIT (referencia externa) | No disponible en la fuente | Hugging Face / múltiples runtimes |
+| Wav2Vec2 / HuBERT (ASR acústico) | No disponible en la fuente | No disponible | No disponible | MIT (referencia externa) | No disponible en la fuente | Hugging Face |
+
+No hay datos comparativos publicados por el autor; la tabla recoge únicamente lo declarado en la ficha y el modelo base.
 
 ## Limitaciones y advertencias
 
-- El slice ja_en_codeswitch presenta un WER del 69,8 % y un B-WER del 205,3 %, lo que indica un rendimiento deficiente en cambios de codigo japones-ingles.
-- El slice short_utterance muestra un WER del 27,1 %, con exact-form del 33,3 %, por lo que las locuciones muy cortas son un punto debil.
-- En fleurs ko, el prompt de 60 terminos empeora el WER (de 12,57 % a 14,29 %), aunque mantiene el EM; conviene validar el diccionario por idioma.
-- El modelo es puramente acustico y no genera texto libre ni razona; no debe usarse para tareas de comprension o generacion.
-- Riesgo de alucinacion en entidades fuera del diccionario personalizado, aunque la model card declara FPR del 0,0 % en trampas negativas.
-- Requiere transformers >= 5.28.0 (verificado en 5.28.0.dev0), lo que puede no estar disponible en la version estable de PyPI.
-- No se documentan sesgos demograficos ni de acento; la validacion se limita a los slices declarados.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base CohereLabs/cohere-transcribe-2.0 debe verificarse por separado.
-- Las cifras de benchmarks son declaradas por el autor y no se han replicado de forma independiente.
+- La model card no documenta sesgos; al tratarse de un ASR entrenado sobre FLEURS, LibriSpeech, AMI, VoxPopuli y YODAS2, es esperable un rendimiento desigual según acento, género y calidad de canal, aunque no hay medición oficial.
+- Riesgo de alucinación: el autor reporta 0/4 de alucinaciones en silencio y 0/26 en trampas negativas en su propia prueba de 228 clips, pero el alcance es limitado y no garantiza comportamiento sin alucinaciones en otros dominios o audios ruidosos.
+- Diferencia notoria entre modos `strict` y `balanced` (F1 84,92 % frente a 86,04 %, WER 10,26 % frente a 9,75 %): conviene fijar el modo en producción y evaluar el coste de falsos positivos en entidades.
+- Los benchmarks publicados (CATT Multilingual Precision Gate, Voice Arena Entity_ASR_Dataset) son conjuntos propios del autor y no conjuntos estándar; no son directamente comparables con FLEURS o LibriSpeech.
+- La cifra de 2 B parámetros no está verificada por el recuento automático de parámetros; el tamaño de repo es de 8,7 GB, que incluye múltiples artefactos (checkpoint, adaptador, `rec_ctc`, GGUF), no solo pesos de inferencia.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base `CohereLabs/cohere-transcribe-2.0` impone sus propias condiciones (NOTICE y LICENSE del repositorio); revísense antes de distribuir.
+- No hay soporte documentado en runtimes habituales de ASR (vLLM, Whisper-family runners); el único runtime de producción documentado es CrispASR GGUF y Transformers, lo que limita la portabilidad.
+- El modelo es "acoustic-only" y "no-llm": no permite corrección post-hoc basada en LLM, ni instrucciones en lenguaje natural, ni capacidades de razonamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/cattworks/kiita-2b
+- Repositorio GGUF: https://huggingface.co/cattworks/kiita-2b-gguf
 - Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0
-- Dataset de entrenamiento: https://huggingface.co/datasets/google/fleurs
-- Repositorio de transformers (requerido >= 5.28.0): https://github.com/huggingface/transformers
-- Repositorio de vLLM: no disponible en la informacion proporcionada
-- Paper o blog del autor: no disponible en la informacion proporcionada
+- Datasets de entrenamiento declarados:
+  - https://huggingface.co/datasets/google/fleurs
+  - https://huggingface.co/datasets/openslr/librispeech_asr
+  - https://huggingface.co/datasets/edinburghcstr/ami
+  - https://huggingface.co/datasets/facebook/voxpopuli
+  - https://huggingface.co/datasets/espnet/yodas2
+- Adapter y `rec_ctc` (dentro del repositorio del modelo): https://huggingface.co/cattworks/kiita-2b/tree/main/adapter y https://huggingface.co/cattworks/kiita-2b/tree/main/rec_ctc
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

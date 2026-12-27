@@ -2,91 +2,97 @@
 
 ## Resumen
 
-Medical-Whisper-Large-v3-ONNX es una exportación a formato ONNX del modelo de reconocimiento automático del habla Na0s/Medical-Whisper-Large-v3, un Whisper Large v3 ajustado al dominio médico. Lo publica el usuario Younicorn en Hugging Face bajo licencia Apache 2.0, con el objetivo de ofrecer grafos ONNX listos para ejecutar en cualquier runtime compatible (Python, C++, C#, transformers.js), incluyendo navegador mediante WebGPU y WASM.
+Medical-Whisper-Large-v3-ONNX es una exportación a formato ONNX del modelo de reconocimiento automático de voz Na0s/Medical-Whisper-Large-v3, un Whisper Large-v3 ajustado para transcripción de audio de dominio médico. Lo publica el usuario Younicorn el 12 de diciembre de 2026 y redistribuye el repositorio con todas las precisiones cuantizadas disponibles en una misma ubicación, con grafos separados por componente y precisión (`onnx/{componente}_{precision}.onnx`) acompañados de sus pesos externos `*.onnx_data`.
 
-El repositorio agrupa varias precisiones en un mismo espacio (`onnx/{componente}_{precision}.onnx` con pesos externos `*.onnx_data`). La model card documenta dos variantes: `fp16` (pesos y cómputo en float16) y `fp8` (pesos y activaciones FP8 E4M3, W8A8), esta última orientada a TensorRT y CUDA. El tamaño total del repositorio es de 12,1 GB.
+La relevancia práctica de esta publicación está en el empaquetado: permite cargar directamente el modelo desde cualquier programa que use ONNX Runtime (Python, C++, C#, transformers.js) y también en navegador mediante onnxruntime-web 1.30 o superior, con proveedores WebGPU y WASM. El repositorio ocupa 16,8 GB e incluye tres precisiones validadas por el autor (fp16, yd-q10f16 y fp8), cada una con sus propias métricas de tamaño, calidad, velocidad y memoria medidas en un RTX 4070 Ti de 12 GB y un Intel i7-8700K con ONNX Runtime 1.29.
 
-Su relevancia radica en que permite desplegar un Whisper Large v3 especializado en transcripción médica en entornos sin PyTorch, con opciones de cuantización que reducen el peso a 3.222 MB (fp16) o 2.594 MB (fp8) y con métricas de fidelidad y WER publicadas por el autor.
+El idioma declarado en la model card es inglés; el repositorio acumula 94 descargas y ninguna marca de "me gusta", lo que indica un uso incipiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Whisper Large v3 (transformer encoder-decoder para ASR), exportado a ONNX |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer codificador-decodificador de la familia Whisper (Large-v3), exportado a ONNX |
+| Parametros totales | no disponible (Whisper Large-v3 tiene del orden de 1.550 millones, dato no indicado en la ficha) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio de 30 s propia de Whisper) |
-| Tipos de cuantizacion | fp16 (float16, pesos y cómputo), fp8 (FP8 E4M3, W8A8) |
-| Idiomas soportados | en (según la model card; el modelo base declara inglés) |
+| Longitud de contexto | no disponible (Whisper procesa ventanas de audio de 30 segundos por pasada) |
+| Tipos de cuantizacion | fp16, yd-q10f16 (dinamica de 10 bits, computo fp16), fp8 E4M3 con activaciones (W8A8) |
+| Idiomas soportados | en (segun la model card; el autor reporta evaluaciones tambien en frances) |
 | Licencia | apache-2.0 |
 | Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es Whisper Large v3, un transformer encoder-decoder diseñado para reconocimiento automático del habla, en su variante ajustada al dominio médico (Na0s/Medical-Whisper-Large-v3). Este repositorio no entrena un modelo nuevo: exporta los pesos del modelo base a grafos ONNX y genera variantes cuantizadas.
+El modelo base es Na0s/Medical-Whisper-Large-v3, un ajuste de Whisper Large-v3 orientado a transcripcion medica. Whisper emplea una arquitectura de tipo transformer secuencial con un codificador que consume espectrogramas de audio y un decodificador autoregresivo que genera los tokens de texto, con ventanas de 30 segundos de audio por pasada. No se dispone en la informacion proporcionada de detalles sobre el corpus de entrenamiento, el numero de tokens, la composicion del dataset ni si se aplico RLHF o DPO.
 
-Según la model card, las variantes que perdían calidad o no aportaban ganancia fueron eliminadas, y los grafos float32 se usan como referencia pero no se publican. Las mediciones se realizaron en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29. No se proporcionan datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+La aportacion tecnica de esta publicacion concreta es la exportacion y cuantizacion a ONNX, no el entrenamiento. El autor describe la precision `yd-q10f16` como "Youni Dynamic", con una media de 10 bits y computo en float16, y la precision `fp8` como pesos y activaciones FP8 E4M3 en modo W8A8. Las variantes que perdian calidad o no aportaban mejora fueron eliminadas y no se listan; los grafos en float32 son la referencia a partir de la cual se construyen las demas precisiones y no se publican.
 
 ## Capacidades
 
-- Transcripción de audio a texto (pipeline `automatic-speech-recognition`).
-- Ejecución en múltiples runtimes ONNX: Python, C++, C#, transformers.js.
-- Ejecución en navegador mediante WebGPU (onnxruntime-web 1.30 o superior, importando `onnxruntime-web/webgpu`) y WASM.
-- Inferencia en GPU con CUDA y, para fp8, con TensorRT.
-- Especialización en dominio médico heredada del modelo base.
-- Soporte de tool calling, agentes, visión o audio adicional: no disponible.
+- Transcripcion automatica de voz (ASR) en ingles, con componentes separados para codificador, decodificador y decodificador combinado.
+- Evaluada por el autor tambien sobre audio en frances (fleurs-fr y audio largo en frances), aunque la model card declara unicamente ingles como idioma soportado.
+- Ejecucion multiplataforma: proveedor CUDA en GPU, CPU en x86, WebGPU y WASM en navegador.
+- Compatible con onnxruntime-web 1.30 o superior para WebGPU; el import simple de onnxruntime-web mantiene el proveedor WebGPU antiguo y puede producir salidas incorrectas con algunos grafos fp16.
+- Soporte de pesos externos, lo que permite cargar el modelo con un archivo principal y sus `.onnx_data`.
+- No se documentan capacidades de tool calling, agentes, vision, audio generativo ni modo de razonamiento.
 
 ## Casos de uso
 
-- Transcripción de notas clínicas dictadas: el modelo convierte audio médico en texto en inglés, aprovechando el ajuste al dominio para vocabulario clínico.
-- Despliegue en aplicaciones web sin backend pesado: la variante fp16 puede ejecutarse en el navegador con WebGPU (onnxruntime-web 1.30+), permitiendo transcripción local en el cliente.
-- Integración en aplicaciones de escritorio en C# o C++: los grafos ONNX se cargan directamente sin dependencia de PyTorch.
-- Procesamiento por lotes en servidor con TensorRT: la variante fp8 (W8A8) reduce el peso a 2.594 MB y el consumo de memoria a 3.420 MB, adecuada para despliegues con GPU CUDA.
-- Transcripción en tiempo casi real: con 12,3x tiempo real en GPU (fp16), permite procesar audio más rápido que en directo en una RTX 4070 Ti.
-- Prototipado rápido con transformers.js: útil para integrar transcripción en pipelines JavaScript sin infraestructura GPU dedicada.
-- Evaluación de calidad en dominio médico: el WER publicado (8,24 % en fleurs-en, 5,77 % en fleurs-fr) sirve como referencia para validar despliegues.
+- Dictado clinico en consulta: transcripcion de audio de 30 segundos por ventana con el grafo `fp16` en GPU, con un WER de 8,24 % en fleurs-en y 8,33 % con `yd-q10f16`, adecuado para pasar notas de voz de profesionales sanitarios a texto revisable.
+- Despliegue en equipo modesto: el grafo `yd-q10f16` ocupa 2.342 MB en memoria de modelo y 3.913 MB de proceso, aproximadamente 13,9 veces tiempo real en GPU, lo que permite ejecutarlo en una GPU de 8-12 GB junto a otras tareas.
+- Servicio NAS con CPU: la precision `yd-q10f16` esta indicada por el autor para GPU, CPU y WASM, de modo que se puede servir transcripcion por lotes en un servidor x86 sin GPU dedicada.
+- Aplicacion web local con WebGPU: usando onnxruntime-web 1.30 con `executionProviders: ["webgpu"]`, el grafo `fp16` (3.222 MB) o `yd-q10f16` (2.342 MB) puede ejecutarse en el navegador del usuario final sin enviar el audio a un servidor, relevante por privacidad de datos de salud.
+- Integracion en aplicaciones .NET o C#: los grafos ONNX se cargan directamente con ONNX Runtime en .NET, lo que facilita incorporar transcripcion medica en software de gestion clinica ya escrito en C#.
+- Alto rendimiento en TensorRT: el grafo `fp8` (2.594 MB, 3.240 MB de proceso) reporta 12,5 veces tiempo real y una fidelidad de 0,989 respecto a float32, adecuado para puestos de transcripcion con elevado volumen y GPU NVIDIA.
+- Transcripcion en frances de audio largo: el autor reporta un WER de 5,77 % en fleurs-fr y 9,97-10,30 % en audio largo en frances con `fp16` y `yd-q10f16`, lo que permite usarlo en entornos bilingues aunque el idioma declarado sea unicamente ingles.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (medidos en RTX 4070 Ti 12 GB e Intel i7-8700K con ONNX Runtime 1.29):
+Datos publicados en la model card, medidos con un RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29:
 
-| Precision | Tamano | Ejecucion | Calidad | Velocidad | Memoria |
+| Precision | Tamano | Plataformas | Calidad | Velocidad | Memoria de proceso |
 |---|---|---|---|---|---|
-| fp16 | 3.222 MB | GPU, CPU, WebGPU, WASM | WER fleurs-en 8,24 %; fleurs-fr 5,77 %; long-fr 9,97 % | 12,3x tiempo real (GPU) | 5.077 MB |
-| fp8 | 2.594 MB | TensorRT, CUDA | fidelidad a float32: 0,989 | 12,1x tiempo real | 3.420 MB |
+| `fp16` | 3.222 MB | GPU, CPU, WebGPU, WASM | fleurs-en WER 8,24 %; fleurs-fr WER 5,77 %; audio largo fr WER 9,97 % | 12,6x tiempo real (GPU) | 4.809 MB |
+| `yd-q10f16` | 2.342 MB | GPU, CPU, WASM | fleurs-en WER 8,33 %; fleurs-fr WER 5,77 %; audio largo fr WER 10,30 % | 13,9x tiempo real (GPU) | 3.913 MB |
+| `fp8` | 2.594 MB | TensorRT, CUDA | fidelidad a float32 de 0,989 | 12,5x tiempo real | 3.240 MB |
 
-La fidelidad se define como la similitud coseno de las salidas frente al grafo float32 (1 = idéntico). La velocidad y memoria de fp8 son su ganancia sobre fp16 en TensorRT aplicada a la fila de fp16. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Notas del autor: la memoria corresponde a una carga ligera, por lo que lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen mas; el tamano es lo que carga un programa (un decodificador combinado o su par dividido, no ambos). La velocidad y memoria de `fp8` son su ganancia frente a `fp16` en TensorRT aplicada a la fila de `fp16`. No se publican resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de texto.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 5.077 MB en fp16 (carga ligera, GPU); 3.420 MB en fp8 con TensorRT.
-- GPU recomendadas: NVIDIA RTX 4070 Ti (12 GB) es la referencia medida; fp8 requiere TensorRT/CUDA.
-- Compatibilidad consumer: sí, cabe en GPU de 12 GB como la RTX 4070 Ti; también ejecutable en CPU, WebGPU y WASM.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js), onnxruntime-web (WebGPU/WASM, versión 1.30+), TensorRT para fp8.
-- Latencia y throughput: 12,3x tiempo real en GPU (fp16) y 12,1x tiempo real (fp8).
+- Vram y memoria: entre 2,3 y 3,2 GB de pesos segun precision; el proceso completo ronda 3,2 GB con `fp8`, 3,9 GB con `yd-q10f16` y 4,8 GB con `fp16` en carga ligera.
+- GPU recomendadas: el autor valida sobre una NVIDIA RTX 4070 Ti de 12 GB. Para `fp8` se requiere TensorRT o CUDA con soporte de FP8; para `fp16` y `yd-q10f16` basta CUDA o CPU.
+- GPU de consumo: si, cabe holgadamente en tarjetas de 8 GB o mas, como la propia RTX 4070 Ti o modelos inferiores con 8 GB, siempre que se utilice un lote pequeno.
+- CPU: el autor valida `yd-q10f16` en un Intel i7-8700K, por lo que un procesador de seis nucleos de 2017 sirve como minimo de referencia.
+- Navegador: WebGPU con onnxruntime-web 1.30 o superior (import `onnxruntime-web/webgpu`); WASM funciona con ambos imports.
+- Opciones de despliegue: ONNX Runtime en Python, C++, C# y transformers.js; TensorRT y CUDA para `fp8`; WebGPU y WASM en cliente. El autor no documenta vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo ASR en ONNX.
+- Latencia y throughput: entre 12,5 y 13,9 veces tiempo real en GPU segun precision, es decir, por debajo de un segundo de proceso por cada 12 segundos de audio, en las condiciones medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto audio | Precisiones disponibles | Licencia | Rendimiento reportado |
 |---|---|---|---|---|---|
-| Medical-Whisper-Large-v3-ONNX | no disponible | no disponible | WER fleurs-en 8,24 % (fp16) | apache-2.0 | ONNX (Hugging Face) |
-| Na0s/Medical-Whisper-Large-v3 | no disponible | no disponible | no disponible en la informacion | apache-2.0 | modelo base en Hugging Face |
-| Whisper Large v3 (original) | no disponible | no disponible | no disponible en la informacion | no disponible en la informacion | disponible en Hugging Face |
+| Medical-Whisper-Large-v3-ONNX | no disponible (base Whisper Large-v3) | ventanas de 30 s | fp16, yd-q10f16, fp8 | apache-2.0 | WER 8,24 % fleurs-en (`fp16`) |
+| Na0s/Medical-Whisper-Large-v3 | no disponible | ventanas de 30 s | pesos del modelo base | apache-2.0 | no disponible en esta ficha |
+| Whisper Large-v3 de OpenAI | del orden de 1.550 millones, no verificado aqui | ventanas de 30 s | fp16, int8 en diversas exportaciones | MIT, no verificado aqui | no disponible en esta ficha |
 
-No se dispone de datos suficientes en la información proporcionada para una comparativa numérica con alternativas de la misma categoría.
+No se dispone en la informacion proporcionada de resultados comparativos frente a otros modelos ASR medicos, de modo que la comparativa se limita a la relacion con su modelo base.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinación: como todo modelo de transcripción, puede generar texto plausible no presente en el audio, especialmente en segmentos ruidosos o silenciosos.
-- Limitaciones de idioma: la model card declara únicamente inglés (`en`), aunque se publican métricas en fleurs-fr y long-fr; el soporte multilingüe no está garantizado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Na0s/Medical-Whisper-Large-v3.
-- WebGPU: la model card advierte de que el import `onnxruntime-web` antiguo puede dar salidas incorrectas con algunos grafos fp16; se requiere onnxruntime-web 1.30+ con `executionProviders: ["webgpu"]`.
-- fp8 restringido a TensorRT/CUDA; no funciona en CPU ni en navegador.
-- Memoria: los valores publicados corresponden a carga ligera; lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen más.
-- Los grafos float32 de referencia no se publican, lo que limita la verificación independiente de la fidelidad declarada.
-- El repositorio tiene 56 descargas y 0 likes; es un artefacto reciente con poca validación comunitaria.
+- El idioma declarado en la model card es unicamente ingles; aunque el autor evalua en frances, el uso en idiomas no ingleses no esta garantizado por la ficha.
+- La cuantizacion introduce perdida de calidad respecto a float32: el autor indica una fidelidad de 0,989 en `fp8` y un aumento del WER de 8,24 % a 8,33 % en fleurs-en al pasar de `fp16` a `yd-q10f16`, y de 9,97 % a 10,30 % en audio largo en frances.
+- Los grafos en float32 no se publican, por lo que no se puede reproducir la referencia de fidelidad por cuenta propia.
+- No se documentan sesgos, tasa de alucinacion ni comportamiento en audio ruidoso o con acentos no ingleses.
+- Aviso tecnico del autor: el import simple de `onnxruntime-web` mantiene un proveedor WebGPU antiguo que puede dar salidas incorrectas con algunos grafos `fp16`; hay que usar `onnxruntime-web/webgpu` 1.30 o superior.
+- La precision `fp8` solo funciona sobre TensorRT y CUDA; no es portable a CPU ni a WASM.
+- La memoria medida puede crecer con lotes mayores o con el pool de memoria por defecto de ONNX Runtime.
+- Licencia apache-2.0, heredada del modelo base; no se indican restricciones adicionales para uso comercial, pero tampoco se documentan las condiciones del ajuste medico original.
+- El modelo es un ajuste de dominio medico y no consta validado clinicamente; su salida no debe usarse como diagnostico ni como registro medico sin revision humana.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Younicorn/Medical-Whisper-Large-v3-ONNX
+- Repositorio en Hugging Face: https://huggingface.co/Younicorn/Medical-Whisper-Large-v3-ONNX
 - Modelo base: https://huggingface.co/Na0s/Medical-Whisper-Large-v3
+- ONNX Runtime (documentacion y librerias): https://onnxruntime.ai/
+- onnxruntime-web en npm: https://www.npmjs.com/package/onnxruntime-web

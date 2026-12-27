@@ -2,109 +2,97 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-abliterated-ROCmFP4-GGUF es una cuantización en formato GGUF de 4 bits (ROCmFP4) del modelo Qwen4-35B-A3B en su variante "abliterated", es decir, con el alineamiento de seguridad sustancialmente reducido. El modelo base, Qwen/Qwen4-35B-A3B, es un transformer de arquitectura MoE (mixture of experts) de 35.000 millones de parámetros totales y 3.000 millones activos, con capacidades declaradas de visión, tool calling y modo de razonamiento extendido (MTP). El autor de la cuantización es kingjones777, que la publica orientada específicamente a máquinas AMD "Strix Halo" (Ryzen AI Max+ 395, gfx1151) con su motor de inferencia Super ROC.
+Qwen4-35B-A3B-abliterated-ROCmFP4-GGUF es una cuantización en formato GGUF del modelo abliterado Qwen4-35B-A3B, publicada por el usuario kingjones777. El modelo base, Qwen/Qwen4-35B-A3B, es un transformer de arquitectura Mixture-of-Experts (MoE) desarrollado por el equipo Qwen, con una variante "abliterated" que elimina o reduce significativamente la alineación de seguridad del modelo original. Esta versión concreta emplea una cuantización mixta ROCmFP4 (4 y 5 bits) optimizada para GPUs AMD, especialmente el chip Strix Halo (Ryzen AI Max+ 395, gfx1151), aunque también ofrece una build de vista previa para otras arquitecturas RDNA 3, 3.5 y 4.
 
-La relevancia de esta ficha radica en dos factores. Primero, es una de las pocas cuantizaciones ROCmFP4 publicadas para GPUs AMD con memoria unificada, un nicho históricamente desatendido frente al ecosistema CUDA. Segundo, el autor documenta un proceso de reconstrucción de tensores a partir de los pesos BF16 oficiales en lugar de una recuantización directa, lo que evita apilar una segunda ronda de redondeo de 4 bits sobre la primera. El repositorio ocupa 35,6 GB y acumula 16.540 descargas.
+La relevancia de esta ficha radica en que combina tres aspectos poco habituales: un modelo MoE de gran tamaño cuantizado a ~5 bits por peso (34,5 GB), una optimización específica para hardware AMD con memoria unificada, y una versión sin alineación de seguridad orientada a investigación en interpretabilidad y red teaming. El modelo soporta visión, tool calling y decodificación especulativa mediante MTP (multi-token prediction). Con 18.252 descargas y 4 likes en el momento de la consulta, es un artefacto de nicho pero activo dentro de la comunidad de usuarios de Ryzen AI Max.
 
-Advertencia importante: al tratarse de un modelo abliterated, su alineamiento de seguridad está reducido y puede cumplir solicitudes dañinas o ilegales que el modelo original rechazaría. Está pensado para investigación en interpretabilidad, seguridad de IA y red teaming.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture of experts) con componentes SSM, hyper-connections y MTP (multi-token prediction) |
-| Parámetros totales | 35B (según el nombre del modelo; el recuento no está verificado) |
-| Parámetros activos | 3B (según el nombre del modelo; no verificado) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | ROCmFP4 (4 bits), con mezcla de tipos por tensor (mixed-type GGUF) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) con capas recurrentes, MTP y soporte de visión |
+| Parametros totales | 35B (denominación del modelo base; recuento sin verificar) |
+| Parametros activos | 3B (denominación A3B del modelo base) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Mixta: ROCmFP4 (4,25–4,5 bits), Q5_1, Q6_K, Q8_0, Q5_K, FP32; media de 4,97 bits por peso |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
-| Modelo base | Qwen/Qwen4-35B-A3B (variante abliterated publicada por orcarouter) |
-| Tamaño del repositorio | 35,6 GB |
-| Pipeline | text-generation |
-| Librería | gguf |
+| Formato de pesos | GGUF (con archivo overlay Q8_0 y proyector multimodal mmproj BF16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con 35.000 millones de parámetros totales y 3.000 millones activos por token, lo que permite un throughput alto con un coste computacional por token relativamente bajo. La model card menciona explícitamente la presencia de tensores SSM (state space model), hyper-connections, un head de predicción multi-token (MTP) y capacidades de visión, lo que sugiere una arquitectura híbrida que combina atención con componentes de espacio de estados. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO.
+El modelo base Qwen4-35B-A3B emplea una arquitectura Mixture-of-Experts con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token (denominación A3B). Incluye capas recurrentes, routers que seleccionan expertos, expertos compartidos y un cabezal de predicción multi-token (MTP) que permite decodificación especulativa. La variante abliterated fue publicada por orcarouter como dos archivos GGUF de tipos mixtos sin pesos en precisión completa; según la model card, la abliteración consiste en una operación exacta que proyecta fuera un subespacio tridimensional del flujo residual de 2.048 dimensiones, idéntico en todas las capas.
 
-El proceso de creación de esta cuantización es destacable. El publicador original de la variante abliterated solo liberó dos archivos GGUF de tipos mixtos sin pesos en precisión completa. En lugar de recuantizar esos archivos (lo que apilaría un segundo redondeo de 4 bits), el autor comparó cada tensor del archivo `Mix-33G` con los pesos BF16 oficiales y determinó que la abliteración consiste en una operación exacta: la proyección fuera de un subespacio tridimensional del flujo residual de 2.048 dimensiones, aplicada a todos los tensores que escriben en dicho flujo. De los 882 tensores del modelo principal, 760 resultaron inalterados por la abliteración y se reconstruyeron directamente desde los pesos BF16 oficiales (siendo byte-idénticos a los de la cuantización regular del mismo autor), mientras que 122 tensores fueron editados aplicando la proyección `W − R Rᵀ W`. Las tres direcciones recuperadas concentran el 99,3 % de la energía de diferencia de los tensores de escritura de 8 bits, y dos estimaciones independientes coinciden con un coseno de 0,99998.
+La cuantización de kingjones777 no es una recuantización directa: el autor comparó cada tensor del archivo `Mix-33G` del publicador con los pesos oficiales BF16 para reconstruir la operación de abliteración y aplicar después ROCmFP4. El formato ROCmFP4 almacena 4,25 bits por peso con una escala por cada 32 pesos, o 4,5 bits con dos escalas por cada 32 pesos. Los expertos, la atención y las capas recurrentes usan ROCmFP4 (17,90 GB); el embedding de entrada usa Q5_1 (15,36 GB); el cabezal de salida Q6_K (0,42 GB); y routers, normas y escalas permanecen en FP32 (0,11 GB). No se dispone de datos sobre el dataset de entrenamiento, número de tokens, ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento, con modo de razonamiento extendido (etiquetas think) según los tags del modelo.
-- Generación de código y matemáticas (capacidad estándar de la familia Qwen4; no se detallan benchmarks en la información disponible).
-- Capacidades de visión, según el tag `vision` de la model card.
-- Tool calling / function calling, según el tag `tool-calling`.
-- Soporte de agentes y razonamiento multi-paso (inferido de las capacidades de tool calling y modo de razonamiento; no documentado explícitamente).
-- Predicción multi-token (MTP) con drafter integrado, que acelera la generación mediante decodificación especulativa.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Comportamiento "uncensored": el alineamiento de seguridad está sustancialmente reducido y el modelo cumple solicitudes que el original rechazaría.
+- Generación de texto autoregresiva con arquitectura MoE de activación dispersa.
+- Razonamiento multi-paso y cadenas de pensamiento (el modelo base Qwen4 incluye modo de razonamiento según la nomenclatura de la familia).
+- Soporte de tool calling y function calling, indicado en los tags del repositorio.
+- Capacidades de visión mediante el proyector multimodal `mmproj-Qwen4-35B-A3B-BF16.gguf` (0,9 GB, BF16).
+- Decodificación especulativa mediante cabezal MTP integrado y drafter externo.
+- Capacidades multilingües: no disponible (los idiomas no están declarados).
+- Modo "uncensored": alineación de seguridad sustancialmente reducida por abliteración, con cumplimiento de solicitudes que el modelo original rechazaría.
 
 ## Casos de uso
 
-- Investigación en interpretabilidad y mecanismos de rechazo: el modelo permite estudiar cómo se representa y suprime el comportamiento de rechazo en un transformer MoE grande, comparando sus respuestas con las del modelo original no abliterado.
-- Red teaming y evaluación de robustez: útil para generar ataques adversariales y prompts maliciosos en entornos controlados, con el objetivo de entrenar y validar filtros de moderación propios.
-- Inferencia local en hardware AMD Strix Halo: con 35,6 GB de pesos en 4 bits y 128 GiB de memoria unificada, el modelo cabe completo en un Ryzen AI Max+ 395 y alcanza 91,9 tok/s de generación con el drafter MTP, lo que lo hace viable para asistentes locales sin GPU dedicada.
-- Asistencia de código en pipelines de desarrollo: el soporte de tool calling y el contexto de razonamiento permiten integrarlo en flujos de generación de código y revisión automatizada, siempre que se añada una capa de moderación propia.
-- Procesamiento de documentos con visión: el tag `vision` habilita tareas de extracción de información de imágenes y documentos, aunque no se documentan detalles de resolución o calidad.
-- Despliegue en entornos con requisitos de privacidad: al ejecutarse localmente en memoria unificada, los datos no salen del equipo, lo que resulta adecuado para prototipos en sectores regulados.
-- Estudio comparativo de cuantizaciones: el repositorio documenta métricas de velocidad frente a otras configuraciones (llama.cpp Vulkan, llama.cpp ROCm, Super ROC), lo que lo convierte en un caso de referencia para evaluar el impacto de ROCmFP4 en AMD.
+- Investigación en interpretabilidad y mecanismos de rechazo: el modelo permite estudiar cómo se comporta un MoE de 35B cuando se elimina un subespacio concreto del flujo residual, comparando respuestas con la versión original.
+- Red teaming y evaluación de robustez: útil para generar solicitudes adversarias y medir la eficacia de filtros de moderación propios antes de desplegar sistemas de producción.
+- Inferencia local en Ryzen AI Max+ 395: con 128 GiB de memoria unificada y Super ROC 0.22.1 se alcanzan 2.808 tok/s de procesamiento de prompt y 91,9 tok/s de generación, lo que permite uso interactivo en un equipo de escritorio sin GPU dedicada.
+- Asistente de código con tool calling en entornos AMD: el soporte de function calling y la ventana de contexto (no disponible) permiten integrarlo en pipelines de CI/CD o editores locales, aunque la falta de datos de benchmarks de código limita la evaluación previa.
+- Procesamiento de documentos con visión: el proyector mmproj BF16 habilita tareas de descripción de imágenes y extracción de información visual en local, útil para flujos de digitalización en máquinas Strix Halo.
+- Despliegue en clústeres AMD con RDNA 3/3.5/4: la build de vista previa de Super ROC permite probar el modelo en GPUs como RX 7900 o RX 9000, manteniendo capas en memoria del sistema si la VRAM es insuficiente.
+- Comparación de cuantizaciones: el repositorio incluye un archivo overlay Q8_0 para expertos compartidos, útil para medir el impacto de la precisión en la calidad de salida frente al archivo principal.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor indica explícitamente que el comportamiento de rechazo no se midió en este archivo y que las cifras de capacidad del publicador se midieron sobre su modelo en precisión completa.
+No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card sí incluye mediciones de velocidad de inferencia realizadas el 2026-12-05 en un Ryzen AI Max+ 395 (gfx1151, 128 GiB) con Super ROC 0.22.1, prompt de 3.231 tokens, temperatura 0 y caché fría:
 
-Sí se publican métricas de velocidad medidas el 2026-12-05 en un Ryzen AI Max+ 395 (gfx1151, 128 GiB de memoria unificada), sobre un prompt de 3.231 tokens, una petición, temperatura 0 y caché fría (media de 2 rondas):
-
-| Configuración | Prompt processing | Generación |
+| Configuración | Procesamiento de prompt | Generación |
 |---|---:|---:|
 | Este archivo + overlay, Super ROC 0.22.1, drafter MTP | 2.808 tok/s | 91,9 tok/s |
-| `Mix-33G` del publicador, llama.cpp Vulkan, MTP integrado, 2 draft tokens | 931 tok/s | 72,2 tok/s |
-| `Mix-33G` del publicador, llama.cpp ROCm, MTP integrado, 2 draft tokens | 1.122 tok/s | 68,3 tok/s |
-| Valores del publicador recodificados, Super ROC 0.22.1, drafter MTP | 2.151 tok/s | 87,3 tok/s |
-| Qwen4 ROCmFP4 regular + overlay, Super ROC 0.22.1, drafter MTP (referencia) | 2.822 tok/s | 98,6 tok/s |
+| `Mix-33G` del publicador, llama.cpp Vulkan, MTP, 2 tokens draft | 931 tok/s | 72,2 tok/s |
+| `Mix-33G` del publicador, llama.cpp ROCm, MTP, 2 tokens draft | 1.122 tok/s | 68,3 tok/s |
+| Valores del publicador re-codificados, Super ROC 0.22.1, MTP | 2.151 tok/s | 87,3 tok/s |
+| Qwen4 regular (no abliterated) ROCmFP4 + overlay, Super ROC 0.22.1, MTP | 2.822 tok/s | 98,6 tok/s |
 
-La tasa de aceptación de drafts fue del 67,3 % en este archivo frente al 75,4 % del modelo regular en esa petición concreta; en el conjunto de peticiones del check servido, la aceptación es equivalente (64,9–68,4 % frente a 66,3–67,8 %). En nueve prompts adicionales (256 tokens generados, temperatura 0), este archivo promedió 90,6 y 90,9 tok/s frente a 89,0 y 89,3 tok/s del regular, con aceptación de drafts del 67,4 % y 67,0 % respectivamente. Sin drafter, ambos archivos rinden a la misma velocidad.
+La tasa de aceptación del drafter MTP fue del 67,3 % en la petición de referencia (64,9–68,4 % en el conjunto de comprobación), frente al 66,3–67,8 % del modelo regular. En nueve prompts adicionales con 256 tokens generados y temperatura 0, este archivo promedió 90,6 y 90,9 tok/s, y el regular 89,0 y 89,3 tok/s. Sin drafter, ambos archivos rinden a la misma velocidad según el benchmark sintético citado.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 35,6 GB en disco; en inferencia con ROCmFP4 de 4 bits se necesita aproximadamente esa cantidad de memoria, más overhead de contexto KV. En Strix Halo con 128 GiB de memoria unificada cabe holgadamente.
-- GPU recomendadas: AMD Ryzen AI Max+ 395 (gfx1151) es el objetivo principal y el único con velocidades publicadas. Existe un build de vista previa para RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), otras RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201), sin velocidades publicadas.
-- GPUs con menos memoria que el modelo pueden mantener algunas capas en memoria del sistema, a menor velocidad.
-- Cabe en GPU de consumo: sí, en equipos con memoria unificada de al menos ~48 GB (Strix Halo de 64 o 128 GiB). No cabe en GPUs de consumo con 24 GB o menos sin offloading.
-- Opciones de despliegue: Super ROC 0.22.1 (motor del autor, con drafter MTP y overlay), llama.cpp (versión 1579b02 probada en Vulkan y ROCm con el MTP integrado del publicador). No se mencionan vLLM, Ollama ni TGI para este archivo.
-- Latencia y throughput: 2.808 tok/s de prompt processing y 91,9 tok/s de generación en Ryzen AI Max+ 395 con Super ROC y drafter MTP; 1.122 tok/s y 68,3 tok/s con llama.cpp ROCm sin overlay.
+- VRAM o memoria unificada estimada: el archivo principal ocupa 34,5 GB en disco (media de 4,97 bits por peso), más 0,16 GB del overlay Q8_0 y 0,9 GB del proyector mmproj BF16. Se recomienda al menos 36–40 GB de memoria total para inferencia con margen para caché KV.
+- GPU recomendadas: Ryzen AI Max+ 395 (gfx1151, Strix Halo) con 128 GiB de memoria unificada, plataforma para la que está optimizado Super ROC. Build de vista previa para RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201); sin velocidades publicadas para esas chips.
+- ¿Cabe en GPU de consumo? No en GPUs con 16–24 GB de VRAM; solo en configuraciones con memoria unificada amplia (Strix Halo) o mediante descarga parcial de capas a memoria del sistema, a costa de menor velocidad.
+- Opciones de despliegue: Super ROC 0.22.1 (motor principal con soporte nativo de ROCmFP4 y MTP), llama.cpp (builds ROCm y Vulkan, aunque la model card indica que Hugging Face no reconoce aún los tipos de tensor ROCmFP4), y cualquier runtime GGUF compatible con ficheros mixtos.
+- Latencia y throughput: en Strix Halo con Super ROC 0.22.1 y drafter MTP, 2.808 tok/s de procesamiento de prompt y 91,9 tok/s de generación sobre un prompt de 3.231 tokens. En llama.cpp sobre la misma máquina, 931–1.122 tok/s de prompt y 68–72 tok/s de generación.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento (gen., mismo hardware) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento medido | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este archivo (abliterated ROCmFP4) | 35B totales / 3B activos | No disponible | 91,9 tok/s | Apache 2.0 | GGUF en Hugging Face |
-| Qwen4-35B-A3B ROCmFP4 regular + overlay | 35B totales / 3B activos | No disponible | 98,6 tok/s | Apache 2.0 | GGUF del mismo autor |
-| `Mix-33G` del publicador (abliterated, GGUF mixto) | 35B totales / 3B activos | No disponible | 72,2 tok/s (Vulkan) / 68,3 tok/s (ROCm) | Apache 2.0 | GGUF en orcarouter |
-| Qwen/Qwen4-35B-A3B (BF16 oficial) | 35B totales / 3B activos | No disponible | No disponible | Apache 2.0 | Pesos oficiales en Hugging Face |
-
-La comparativa se limita a variantes del mismo modelo base, ya que no se dispone de datos de modelos alternativos de la misma categoría en la información proporcionada. La diferencia clave entre este archivo y el `Mix-33G` del publicador es el método de construcción (reconstrucción desde BF16 frente a recuantización) y el motor de inferencia optimizado (Super ROC con overlay frente a llama.cpp).
+| Qwen4-35B-A3B-abliterated-ROCmFP4-GGUF (este) | 35B totales / 3B activos | no disponible | 2.808 tok/s prompt, 91,9 tok/s gen (Strix Halo) | Apache 2.0 | GGUF en HF |
+| Qwen4-35B-A3B-abliterated-GGUF (orcarouter, `Mix-33G`) | 35B totales / 3B activos | no disponible | 931–1.122 tok/s prompt, 68–72 tok/s gen (llama.cpp) | Apache 2.0 | GGUF en HF |
+| Qwen4-35B-A3B regular ROCmFP4 + overlay | 35B totales / 3B activos | no disponible | 2.822 tok/s prompt, 98,6 tok/s gen (Strix Halo) | Apache 2.0 | GGUF |
+| Qwen/Qwen4-35B-A3B (BF16 oficial) | 35B totales / 3B activos | no disponible | no disponible en esta información | Apache 2.0 | Pesos completos en HF |
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated: el alineamiento de seguridad está sustancialmente reducido y el modelo cumplirá muchas solicitudes dañinas, poco éticas, ofensivas o ilegales que el original rechazaría. Es imprescindible añadir capas propias de seguridad, moderación y prevención de abuso antes de cualquier despliegue.
-- El comportamiento de rechazo no se midió en este archivo concreto; las cifras del publicador corresponden a su modelo en precisión completa.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad ni de tasas de alucinación.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no están documentados en la ficha.
-- Restricciones de licencia: Apache 2.0 heredada del modelo base; el uso debe cumplir la licencia y la legislación aplicable.
-- Los autores declinan toda responsabilidad por mal uso; las salidas no reflejan las opiniones de los uploaders, del publicador del modelo abliterated ni del equipo Qwen.
-- Las velocidades publicadas corresponden exclusivamente a Strix Halo (gfx1151); para otras GPUs AMD solo hay un build de vista previa sin métricas.
-- El recuento de parámetros (35B totales / 3B activos) procede del nombre del modelo y no está verificado.
+- Alineación de seguridad sustancialmente reducida: el modelo es abliterated y cumplirá solicitudes dañinas, éticas o ilegales que el original rechazaría. Requiere capas propias de moderación antes de cualquier despliegue.
+- No se ha medido el comportamiento de rechazo de este archivo concreto; las cifras del publicador corresponden a su modelo en precisión completa.
+- Riesgo de alucinación: no hay datos de evaluación de fidelidad ni de benchmarks de razonamiento en la información disponible.
+- Idiomas soportados no declarados; no se puede garantizar calidad multilingüe fuera del inglés o chino.
+- Longitud de contexto no disponible en la ficha; la model card solo menciona un prompt de 3.231 tokens usado en pruebas de velocidad.
+- Licencia Apache 2.0 heredada del modelo base: permite uso comercial siempre que se cumplan las obligaciones de atribución, aunque el comportamiento del modelo puede incumplir normativas sectoriales.
+- El formato ROCmFP4 no es reconocido por Hugging Face, por lo que las etiquetas de precisión del repositorio pueden mostrar un valor distinto al real (4,97 bits por peso).
+- El rendimiento en GPUs AMD distintas de Strix Halo no está medido; las build de vista previa (RDNA 3, 3.5, 4) no tienen cifras publicadas.
+- Cuando la memoria de la GPU es inferior al tamaño del modelo, las capas se descargan a memoria del sistema con la consiguiente pérdida de velocidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/kingjones777/Qwen4-35B-A3B-abliterated-ROCmFP4-GGUF
-- Modelo base oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Variante abliterated del publicador: https://huggingface.co/orcarouter/Qwen4-35B-A3B-abliterated-GGUF
-- Motor Super ROC: https://github.com/kingjones30/superroc
-- Build de vista previa para otras GPUs AMD: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
-- Issue de reportes de compatibilidad: https://github.com/kingjones30/superroc/issues/4
+- Repositorio en Hugging Face: https://huggingface.co/kingjones777/Qwen4-35B-A3B-abliterated-ROCmFP4-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Modelo abliterated del publicador: https://huggingface.co/orcarouter/Qwen4-35B-A3B-abliterated-GGUF
+- Super ROC (motor de inferencia): https://github.com/kingjones30/superroc
+- Build de vista previa AMD: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
+- Incidencia para reportar resultados en otras GPUs AMD: https://github.com/kingjones30/superroc/issues/4

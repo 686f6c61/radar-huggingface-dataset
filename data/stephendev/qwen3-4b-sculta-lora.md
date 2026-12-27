@@ -2,89 +2,88 @@
 
 ## Resumen
 
-`qwen3-4b-sculta-lora` es un ajuste fino (LoRA) publicado por el usuario StephenDev sobre el modelo base `unsloth/Qwen3-4B-Instruct-2507-unsloth-bnb-4bit`, una version cuantizada a 4 bits del Qwen3-4B-Instruct-2507 de Alibaba. El modelo se ha entrenado mediante SFT (supervised fine-tuning) con la libreria TRL y el framework Unsloth, segun los metadatos del repositorio.
+`StephenDev/qwen3-4b-sculta-lora` es un ajuste fino del modelo Qwen3-4B Instruct 2507, desarrollado por el usuario StephenDev y publicado en Hugging Face el 19 de diciembre de 2026. Se trata de un modelo derivado del checkpoint cuantizado en 4 bits de Unsloth (`unsloth/Qwen3-4B-Instruct-2507-unsloth-bnb-4bit`) y entrenado mediante SFT (supervised fine-tuning) con la librería TRL. Por su denominación ("sculta-lora") y sus etiquetas (`trl`, `sft`, `unsloth`), se trata de un adaptador LoRA o un modelo resultante de un ajuste LoRA sobre la base indicada, orientado a una tarea o dominio específico que el autor no documenta en la model card.
 
-Se trata de un modelo derivado de 4.000 millones de parametros orientado a generacion de texto conversacional, con el ajuste aplicado sobre una copia cuantizada en 4 bits del modelo original. El repositorio ocupa 2,8 GB y se distribuye en formato safetensors compatible con `transformers`. La relevancia practica es limitada: se trata de un experimento de ajuste personal con cero descargas registradas en el momento de la consulta y sin model card detallada sobre el dataset, la tarea concreta ni los hiperparametros empleados.
+El modelo hereda la arquitectura y el tamaño de Qwen3-4B Instruct 2507: un transformer de aproximadamente 4.000 millones de parámetros con una ventana de contexto nativa de 262.144 tokens en la familia Qwen3. El repositorio ocupa 5,2 GB en formato safetensors y es compatible con endpoints de Hugging Face e `transformers`. No incluye información sobre el dataset de entrenamiento, la licencia explícita ni los idiomas soportados.
 
-Al estar construido sobre Qwen3-4B-Instruct-2507, hereda las capacidades del modelo base (generacion de texto, razonamiento, codigo, soporte multilingue y etiquetas think para modo de razonamiento), aunque no hay documentacion publicada que confirme que estas capacidades se conserven tras el ajuste.
+Su relevancia radica en ser un ejemplo de ajuste fino de bajo coste sobre un modelo base de 4B mediante Unsloth y TRL, una combinación habitual para adaptar modelos pequeños a dominios concretos con recursos limitados. Sin embargo, la ausencia de documentación sobre el propósito del ajuste, los datos utilizados y su licencia limita seriamente su evaluación y su uso en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Qwen3-4B-Instruct-2507); detalles exactos no disponibles |
-| Parametros totales | 4.000 millones (heredados del modelo base Qwen3-4B; el adaptador LoRA anade parametros adicionales no cuantificados, cantidad no disponible) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3-4B Instruct 2507) |
+| Parametros totales | 4B (base Qwen3-4B Instruct 2507); tamaño exacto del adaptador no disponible |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el modelo base Qwen3-4B-Instruct-2507 soporta contextos largos, pero la model card no lo confirma para este ajuste) |
-| Tipos de cuantizacion | Base cuantizado en 4 bits (bnb-4bit segun el identificador del modelo base); no se documentan otras cuantizaciones |
+| Longitud de contexto | 262.144 tokens (modelo base Qwen3-4B); no confirmado tras el ajuste |
+| Tipos de cuantizacion | Entrenado sobre base cuantizada en 4 bits (bnb-4bit); pesos publicados en safetensors |
 | Idiomas soportados | No disponibles |
-| Licencia | No disponible (el campo aparece como `license: license` sin especificar) |
+| Licencia | No disponible |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino por LoRA (low-rank adaptation) sobre `unsloth/Qwen3-4B-Instruct-2507-unsloth-bnb-4bit`, una version del Qwen3-4B-Instruct-2507 de Alibaba cuantizada a 4 bits con bitsandbytes y optimizada por Unsloth. El entrenamiento se ha realizado con SFT usando TRL 1.20.0, Transformers 5.20.2, PyTorch 2.11.0+cu130, Datasets 4.8.5 y Tokenizers 0.23.3.
+El modelo parte de `unsloth/Qwen3-4B-Instruct-2507-unsloth-bnb-4bit`, una versión cuantizada en 4 bits (bitsandbytes) del Qwen3-4B Instruct 2507 optimizada por Unsloth para entrenamiento con memoria reducida. Sobre esa base se aplicó un ajuste fino supervisado (SFT) mediante TRL 1.20.0, Transformers 5.24.1, PyTorch 2.14.1+cu130, Datasets 5.0.1 y Tokenizers 0.23.3, según la model card. El nombre del repositorio sugiere el uso de LoRA (posiblemente vía Unsloth), aunque la model card no detalla la configuración del adaptador ni si los pesos publicados son el adaptador o el modelo fusionado.
 
-La model card no aporta informacion sobre el dataset de entrenamiento, el numero de tokens vistos, la composicion de los datos, la duracion del entrenamiento ni si se aplicaron tecnicas adicionales como DPO o RLHF. Tampoco se documenta si el adaptador se ha fusionado con los pesos base o si se distribuye por separado: el tamano del repositorio (2,8 GB) y el formato safetensors sugieren pesos fusionados o adaptador junto a la base cuantizada, pero el dato no se confirma. No consta ninguna innovacion tecnica propia mas alla del propio pipeline de ajuste con Unsloth, disenado para reducir el consumo de memoria durante el entrenamiento.
+No se especifica el número de tokens de entrenamiento, la composición del dataset, si hubo etapas de RLHF, DPO o una fase de razonamiento, ni qué innovaciones técnicas adicionales se aplicaron. Tampoco se documenta el dominio o la tarea objetivo del ajuste "sculta", por lo que la única información fiable es la del modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato chat (el ejemplo de la model card usa `pipeline("text-generation")` con mensajes de rol `user`).
-- Razonamiento y matematicas: capacidades heredadas del modelo base Qwen3-4B-Instruct-2507; no confirmadas especificamente tras el ajuste.
-- Generacion de codigo: heredada del modelo base; no verificada.
-- Soporte de tool calling y function calling: no documentado en la model card; el modelo base Qwen3 lo soporta, pero no hay evidencia de que el ajuste lo conserve.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingues: no documentadas (el modelo base Qwen3 es multilingue, pero la ficha del autor no lo detalla).
-- Modo de razonamiento con etiquetas think: caracteristica del modelo base Qwen3; la model card no indica si se mantiene activo tras el ajuste.
-- Capacidades de vision o audio: no disponibles.
+- Generación de texto y conversación multi-turno heredada de Qwen3-4B Instruct 2507.
+- Razonamiento en modo "pensamiento" (etiquetas think) propio de la familia Qwen3, aunque no se confirma que el ajuste lo haya preservado.
+- Generación de código y matemáticas, capacidades estándar de Qwen3-4B Instruct.
+- Soporte de tool calling y function calling: no confirmado tras el ajuste.
+- Capacidades de agente y razonamiento multi-paso: no confirmadas tras el ajuste.
+- Multilingüismo: no disponible; la model card no declara idiomas soportados.
+- Capacidades específicas del ajuste "sculta": no disponibles; no se documentan en la model card.
 
 ## Casos de uso
 
-- Prototipado rapido de chatbots: el modelo puede cargarse con `pipeline("text-generation", device_map="auto")` y responder a mensajes de usuario en formato conversacional, adecuado para pruebas de concepto en local con una unica GPU consumer.
-- Evaluacion de pipelines de SFT con TRL: como ejemplo reproducible de un flujo completo de ajuste supervisado con Unsloth y TRL, util para investigadores que quieran replicar la receta o comparar hiperparametros.
-- Experimentos de investigacion sobre ajuste con cuantizacion 4 bits: el modelo sirve como referencia de como se comporta un LoRA entrenado sobre una base ya cuantizada, un escenario cada vez mas comun por restricciones de memoria.
-- Generacion de texto en entornos con VRAM limitada: al estar basado en una version bnb-4bit, el modelo puede desplegarse en GPUs de gama media (por ejemplo, RTX 3060 de 12 GB o superiores) para tareas de generacion de texto de proposito general.
-- Base para ajustes adicionales: al ser un modelo pequeno y abierto en formato safetensors, puede utilizarse como punto de partida para nuevos fine-tunings orientados a dominios especificos, siempre que se resuelva la ambiguedad de licencia.
-- Estudio de casos de ajuste sin documentacion: util como ejemplo de buenas y malas practicas en model cards (falta de dataset, licencia y metricas) para quienes documentan modelos en Hugging Face.
+- Prototipado de ajustes finos en dominios específicos: el modelo sirve como ejemplo reproducible de SFT con TRL y Unsloth sobre una base de 4B en 4 bits, útil para desarrolladores que quieran replicar la receta con su propio dataset.
+- Clasificación o generación de texto en un nicho concreto ("sculta"): si el ajuste se orienta a un dominio especializado, puede emplearse como punto de partida para tareas de ese dominio, aunque no hay documentación que confirme su rendimiento.
+- Experimentación académica con adaptadores LoRA de bajo coste: adecuado para investigar el impacto de SFT sobre modelos cuantizados en 4 bits con recursos de una sola GPU.
+- Generación de texto en entornos con restricciones de memoria: al proceder de una base en 4 bits, puede desplegarse en GPUs consumer para tareas de generación general, siempre que se acepte la falta de garantías sobre el ajuste.
+- Evaluación comparativa de adaptadores: útil como referencia en estudios sobre cómo los ajustes SFT alteran las capacidades del modelo base (razonamiento, código, tool calling).
+- Integración en pipelines de Hugging Face Endpoints: el repositorio está marcado como `endpoints_compatible`, por lo que puede desplegarse fácilmente vía la plataforma de inferencia de Hugging Face para pruebas exploratorias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de evaluacion, ni comparaciones con el modelo base, ni datos de perdida o accuracy durante el entrenamiento.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma exacta. Como referencia, un modelo de 4.000 millones de parametros en 4 bits (bnb-4bit) suele requerir del orden de 4-6 GB de VRAM para pesos, mas overhead de activaciones y KV cache; el repositorio ocupa 2,8 GB en disco.
-- GPU recomendadas: no especificadas por el autor. Por tamano, GPUs como RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 o aceleradores A100/H100 pueden ejecutar el modelo con holgura.
-- Compatibilidad con GPU consumer: previsiblemente si, en GPUs con 8 GB o mas de VRAM, aunque el dato no esta confirmado por el autor.
-- Opciones de despliegue: `transformers` con `device_map="auto"` (unico metodo indicado en la model card). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI; el formato safetensors y la cuantizacion bnb-4bit complican un uso directo en llama.cpp u Ollama sin conversion previa.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 8-10 GB en cuantización FP16/BF16 para un modelo de 4B, o 4-6 GB en cuantización 4 bits (GGUF Q4 o bnb-4bit), según el formato final de los pesos del repositorio (5,2 GB en safetensors).
+- GPU recomendadas: NVIDIA A100, H100 o L40S para despliegues de producción; RTX 4090 o RTX 3090 para inferencia local en FP16.
+- Cabe en GPU consumer: sí, en RTX 3060 12 GB, RTX 4070 12 GB o superiores con cuantización 4 bits; en RTX 4090 sin cuantizar.
+- Opciones de despliegue: vLLM, TGI, llama.cpp (si se generan GGUF), Ollama y Hugging Face Endpoints (marcado como compatible).
+- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| StephenDev/qwen3-4b-sculta-lora | 4.000 M (base en 4 bits) | No disponible | No disponible | Hugging Face, 0 descargas |
-| Qwen/Qwen3-4B-Instruct-2507 (modelo base no cuantizado) | 4.000 M | No disponible en la informacion | Apache 2.0 (segun el modelo base de Qwen; no verificado en esta ficha) | Hugging Face |
-| unsloth/Qwen3-4B-Instruct-2507-unsloth-bnb-4bit (base directo) | 4.000 M (4 bits) | No disponible | No disponible en la informacion | Hugging Face |
-| Llama 3.2 3B Instruct | 3.000 M | 128.000 tokens (referencia publica del modelo original) | Licencia comunitaria de Llama | Hugging Face |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| StephenDev/qwen3-4b-sculta-lora | 4B | 262.144 (base) | No disponible | No disponible | Hugging Face |
+| Qwen/Qwen3-4B-Instruct-2507 | 4B | 262.144 | Benchmarks públicos de Qwen3-4B Instruct 2507 | Apache 2.0 (según el modelo base de Qwen) | Hugging Face |
+| unsloth/Qwen3-4B-Instruct-2507-unsloth-bnb-4bit | 4B (4 bits) | 262.144 | Equivalente al base en 4 bits | Apache 2.0 (según el modelo base) | Hugging Face |
+| Llama 3.2 3B Instruct | 3B | 131.072 | Benchmarks públicos de Llama 3.2 | Llama 3.2 Community License | Hugging Face |
 
-La comparativa se limita a la informacion disponible: no hay datos de rendimiento del ajuste de StephenDev, y la licencia y el contexto no estan documentados en su model card. El modelo base Qwen3-4B-Instruct-2507 y la version de Unsloth son las alternativas mas directas y deberian ser la opcion por defecto salvo que el ajuste aporte mejoras verificadas, algo que no se demuestra en la informacion disponible.
+La comparativa se basa en características conocidas de los modelos base; no hay datos de rendimiento del ajuste "sculta-lora" que permitan una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Licencia ambigua: el campo `license` aparece como `license` sin especificar, lo que impide confirmar si se permite uso comercial y bajo que condiciones. No debe usarse en produccion sin aclarar este punto.
-- Sin documentacion del dataset de entrenamiento: no se puede evaluar si el modelo ha heredado sesgos, datos personales o contenido problematico del corpus de SFT.
-- Riesgo de alucinacion: inherente a los modelos de 4.000 millones de parametros y agravado por la falta de evaluacion; no hay benchmarks que cuantifiquen la fiabilidad.
-- Cuantizacion base en 4 bits: la propia base ya esta cuantizada, por lo que el ajuste se ha realizado sobre pesos degradados; el rendimiento final puede diferir del de un ajuste sobre pesos en precision completa.
-- Capacidades no verificadas: al no haber evaluacion, no se puede confirmar que el modelo conserve el soporte de tool calling, modo de razonamiento, multilingue o codigo del Qwen3-4B original.
-- Cero descargas y un solo "like": no hay comunidad que haya validado el modelo; el riesgo de encontrar pesos defectuosos o incompletos es alto.
-- Compatibilidad de despliegue limitada: la cuantizacion bnb-4bit no es directamente portable a llama.cpp, GGUF ni Ollama sin conversion y posiblemente sin perder el ajuste.
-- Contexto y longitud maxima no documentados: no se recomienda usarlo con entradas largas sin comprobar empiricamente el limite real.
+- La model card no documenta el propósito, el dataset ni la configuración del ajuste "sculta-lora"; no es posible saber qué capacidades del modelo base se han preservado o degradado.
+- Licencia no disponible: no se puede confirmar la licencia del ajuste ni si permite uso comercial, lo que representa un riesgo legal en producción.
+- Idiomas soportados no disponibles: no se confirma el multilingüismo del ajuste.
+- Riesgo de alucinación y de degradación de capacidades (código, razonamiento, tool calling) tras el SFT no evaluado.
+- Posible pérdida de comportamiento instructivo si el ajuste se realizó sobre un dataset pequeño o de dominio muy restringido.
+- El modelo se entrenó sobre una base cuantizada en 4 bits; la calidad de los pesos finales puede ser inferior a la de un ajuste sobre la base en precisión completa.
+- No hay resultados de benchmarks publicados, por lo que no se recomienda usar el modelo en producción sin una evaluación propia.
+- Número de descargas del repositorio: 0; sin evidencia de adopción ni de validación por la comunidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/StephenDev/qwen3-4b-sculta-lora
-- Modelo base cuantizado: https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-unsloth-bnb-4bit
-- Libreria TRL: https://github.com/huggingface/trl
-- Documentacion de Transformers (pipeline de generacion de texto): no disponible como enlace especifico en la informacion proporcionada
-- Paper, blog o demo del ajuste: no disponible
+- Hugging Face: https://huggingface.co/StephenDev/qwen3-4b-sculta-lora
+- Modelo base: https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-unsloth-bnb-4bit
+- TRL (framework de entrenamiento): https://github.com/huggingface/trl
+- Qwen3 (documentación oficial): https://github.com/QwenLM/Qwen3
+- Unsloth (librería de optimización): https://github.com/unslothai/unsloth

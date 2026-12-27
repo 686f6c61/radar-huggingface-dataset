@@ -2,85 +2,91 @@
 
 ## Resumen
 
-RepressedMouse-i1-GGUF es una colección de cuantizaciones en formato GGUF generada por mradermacher a partir del modelo base RepressedMouse, publicado por el usuario Eas00000n en Hugging Face. No se trata de un modelo original, sino de una redistribución optimizada para inferencia local: el repositorio ofrece versiones con distintos niveles de compresión (desde Q2_K hasta Q6_K, pasando por IQ1, IQ2, IQ3, IQ4 y Q5) para adaptar el consumo de memoria y la calidad de la salida a diferentes entornos de despliegue.
+RepressedMouse-i1-GGUF es un repositorio de cuantizaciones GGUF con pesos ponderados por imatrix del modelo Eas00000n/RepressedMouse, publicado por mradermacher el 24 de diciembre de 2026. El modelo subyacente es un VLM (modelo de lenguaje con vision) de arquitectura etiquetada como gemma4, con 11.907.350.576 parametros segun los metadatos del Hub, orientado a conversacion con una persona o personaje de estilo anime y con soporte declarado para chino e ingles.
 
-El modelo base tiene 3.719.336 parámetros según los metadatos del Hub, lo que lo sitúa en la categoría de modelos muy pequeños, aptos para ejecución en CPU o en GPU de gama baja. La cuantización se ha realizado con el método i1 (imatrix ponderada), que ajusta los niveles de cuantización en función de la importancia de cada tensor, mejorando la fidelidad respecto a cuantizaciones uniformes.
+El problema que resuelve este repositorio es la ejecucion local del VLM original en hardware sin GPU de gran memoria: los pesos se distribuyen en 25 variantes GGUF desde 3,1 GB (IQ1_S) hasta 9,9 GB (Q6_K), lo que permite ejecutar un modelo de casi 12.000 millones de parametros en tarjetas de consumo mediante llama.cpp. Es relevante ahora porque el repositorio ya acumula 2.773 descargas en tres dias y ofrece tambien un fichero imatrix (0,1 GB) para que otros generen sus propias cuantizaciones.
 
-Es relevante para desarrolladores que buscan modelos compactos ejecutables con llama.cpp y derivados (Ollama, LM Studio, KoboldCpp), aunque la ausencia de información sobre licencia, idiomas y benchmarks limita su evaluación para producción. El repositorio se creó y actualizó el 24 de diciembre de 2026 y no registra descargas ni likes en el momento de la consulta.
+No se dispone de informacion sobre la longitud de contexto, datos de entrenamiento ni resultados de benchmarks, ni en la ficha de Hugging Face ni en la model card del cuantizador, que no incluye ninguna descripcion tecnica del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de 3.719.336 parámetros; no se especifica el tipo) |
-| Parametros totales | 3.719.336 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ3_XXS extra, IQ4_XS, IQ4_NL (small-IQ4_NL) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones i1 con imatrix ponderada) |
+| Arquitectura | Transformer multimodal (VLM); etiqueta de familia "gemma4" segun tags; detalles de la arquitectura interna no disponibles |
+| Parametros totales | 11.907.350.576 (metadatos de pesos del Hub) |
+| Parametros activos | No disponible (no consta que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF ponderados por imatrix i1: IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, IQ3_S, Q3_K_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K |
+| Idiomas soportados | Chino (zh) e ingles (en), segun la model card |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp); el repositorio estatico equivalente ofrece los ficheros mmproj para la parte de vision |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo base RepressedMouse en la documentación disponible. Los metadatos del Hub indican únicamente el número total de parámetros (3.719.336), sin detallar si se trata de un transformer denso, un modelo híbrido o alguna otra variante. Tampoco hay datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO.
+La informacion disponible solo indica que el modelo base pertenece a la familia "gemma4" y que es multimodal (tags multimodal, vlm, gguf, llama.cpp), con un total de 11.907.350.576 parametros de pesos. No hay datos publicados sobre tipo de atencion, capas, dimension oculta, tokenizador, numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO.
 
-Lo que sí se documenta es el proceso de cuantización: se han generado cuantizaciones de tipo i1 (imatrix ponderada) y mixtas con el script de cuantización versión 2, con el tensor de salida cuantizado (output_tensor_quantised: 1) y conversión desde formato Hugging Face (convert_type: hf). Esto implica que los pesos GGUF se han derivado de un checkpoint en safetensors o similar mediante una imatrix calculada sobre un conjunto de calibración, lo que suele mejorar la calidad de cuantizaciones agresivas (Q2, IQ2, IQ3). No se especifica el dataset de calibración ni el número de capas o cabezas de atención.
+El proceso aplicado por mradermacher es exclusivamente de cuantizacion: conversion desde el formato Hugging Face/transformers del modelo original a GGUF con cuantizacion de tensores (quantize_version 2, output_tensor_quantised 1) y calibracion mediante matriz de importancia (imatrix), lo que en la practica produce variantes i1 con mejor relacion calidad/tamano que las cuantizaciones estaticas equivalentes. El repositorio separa los ficheros mmproj (proyector multimodal) en el repositorio estatico, por lo que quien use la parte de vision debe descargarlos de alli.
 
 ## Capacidades
 
-- Generación de texto autoregresiva (capacidad inherente a un modelo de lenguaje, aunque no se documentan detalles de calidad).
-- Razonamiento y conversación multi-turno: no confirmado explícitamente por el autor.
-- Generación de código y matemáticas: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (no se listan idiomas).
-- Capacidades especiales (modo pensamiento, visión, audio): no disponible.
-- Ejecución local mediante llama.cpp y derivados gracias al formato GGUF.
-- Múltiples niveles de cuantización para ajustar memoria y calidad.
+- Generacion de texto conversacional y roleplay con persona de estilo anime, segun los tags persona, anime y conversational.
+- Capacidad multimodal de vision (imagen + texto) con el proyector mmproj correspondiente; el alcance concreto de tareas visuales no esta documentado.
+- Multilinguee: chino e ingles declarados en la model card.
+- Ejecucion local via llama.cpp y runtimes compatibles con GGUF.
+- Aptitud para despliegue tras endpoints compatibles con la API de Hugging Face (tag endpoints_compatible).
+- El resto de capacidades (razonamiento de varios pasos, tool calling, codigo, matematicas, modo think) no estan documentadas en la informacion disponible.
 
 ## Casos de uso
 
-- Inferencia en CPU o dispositivos de gama baja: con 3,7 millones de parámetros y cuantizaciones desde Q2_K hasta Q6_K, el modelo puede ejecutarse en portátiles sin GPU dedicada o en Raspberry Pi mediante llama.cpp, útil para prototipos y pruebas de concepto.
-- Pruebas de pipeline de cuantización: investigadores que evalúan el impacto de las cuantizaciones i1 (imatrix ponderada) pueden comparar las distintas variantes (Q2_K, IQ3_M, Q4_K_M, Q6_K) sobre un mismo modelo base para estudiar la degradación de calidad.
-- Despliegue embebido en aplicaciones de escritorio: integración en herramientas como LM Studio, KoboldCpp o GPT4All que consumen GGUF directamente, permitiendo asistentes locales sin conexión.
-- Experimentación con modelos pequeños en investigación: base para estudiar comportamientos de modelos de menos de 4 millones de parámetros en tareas de generación de texto, sin coste de GPU.
-- Evaluación de cuantizaciones en entornos con memoria restringida: seleccionar Q2_K o IQ2 para contextos con menos de 8 GB de RAM y Q6_K cuando se disponga de más margen.
-- Docencia y aprendizaje: ejemplo práctico de cómo se generan y publican cuantizaciones GGUF con imatrix a partir de un modelo Hugging Face, útil en talleres de inferencia local.
+- Chatbot de personaje para aplicaciones de roleplay: el modelo esta orientado a persona y conversacion, por lo que encaja en frontends conversacionales que necesitan una personalidad fija en chino o ingles, ejecutandose en local con llama.cpp.
+- Despliegue en estaciones de trabajo sin GPU dedicada de gran VRAM: las variantes Q4_K_M (7,5 GB) o IQ3_S (5,6 GB) permiten servir el modelo en equipos de desarrollador con 8-12 GB de memoria disponible.
+- Pruebas de inferencia multimodal con imagenes: combinando un GGUF i1 de tamano medio con el mmproj del repositorio estatico se puede construir un pipeline imagen-texto local sin depender de APIs externas.
+- Evaluacion comparativa de cuantizaciones: el fichero imatrix y el rango de quants (de IQ1_S a Q6_K) sirven para medir la perdida de calidad frente al modelo original en una tarea concreta antes de comprometerse con un tamano de despliegue.
+- Generacion de cuantizaciones propias: el imatrix.gguf de 0,1 GB permite reproducir calibracion de importancia en modelos derivados o ajustados por el usuario.
+- Prototipado de asistentes bilingues zh/en en entornos con requisitos de privacidad: al ejecutarse integramente en local, el modelo permite procesar conversaciones que no deben salir de la infraestructura.
+- Integracion en pipelines de investigacion sobre modelos de rol: el repositorio permite comparar el comportamiento del modelo base con sus versiones cuantizadas usando siempre la misma interfaz GGUF.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No hay datos de MMLU, HumanEval, GSM8K ni de ninguna otra evaluación en la model card ni en los metadatos del Hub.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 3.719.336 parámetros, las cuantizaciones Q4_K_M ocuparían del orden de 2-4 MB de pesos (estimación basada en el tamaño del modelo, no confirmada por el autor), más el coste del contexto y del runtime.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) es sobrada para un modelo de este tamaño; también funciona en CPU.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos unos pocos cientos de MB de VRAM libre, y también en CPU.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, KoboldCpp, text-generation-webui y cualquier runtime compatible con GGUF.
-- Latencia y throughput estimados: no disponible; no hay mediciones publicadas.
+- VRAM estimada para inferencia: aproximadamente el tamano del fichero GGUF mas la memoria de la KV cache y el buffer de contexto. De forma orientativa: IQ1_S (3,1 GB) y IQ2_XXS (3,7 GB) caben en GPU de 4-6 GB; IQ3_XS/IQ3_S (5,4-5,6 GB) y Q4_K_S/Q4_K_M (7,1-7,5 GB) en GPU de 8-10 GB; Q5_K_M (8,6 GB) y Q6_K (9,9 GB) en GPU de 12 GB o superiores.
+- El proyector mmproj del repositorio estatico consume memoria adicional, no cuantificada en la tabla de tamanos.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4070 Ti / 4080 / 4090 para las variantes Q4-Q6; A100 y H100 para servido en produccion con contexto largo o lotes multiples (no hay datos de contexto publicado, por lo que la memoria de KV cache debe medirse en cada caso).
+- Cabe en GPU de consumo: si, desde tarjetas de 4 GB con las variantes IQ1/IQ2 hasta 12 GB con Q5_K_M y Q6_K.
+- Opciones de despliegue: llama.cpp (formato nativo), Ollama y cualquier runtime compatible con GGUF; el tag endpoints_compatible sugiere despliegue tras endpoints de tipo Hugging Face.
+- Latencia y throughput estimados: no disponible; dependeran de la variante de cuantizacion, la GPU y la longitud de contexto no documentada.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (modelos de ~3,7 millones de parámetros) ni datos de rendimiento que permitan una comparación rigurosa.
+No se dispone de datos publicados sobre el modelo base mas alla de su tamano y licencia, y no hay benchmarks para comparar. Se indica "no disponible" para cualquier comparacion de rendimiento con otros VLM de ~12.000 millones de parametros.
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Rendimiento |
+| Modelo | Parametros | Contexto | Benchmarks | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RepressedMouse-i1-GGUF | 3.719.336 | no disponible | no disponible | GGUF | no disponible |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| RepressedMouse-i1-GGUF | 11.907.350.576 (metadatos) | No disponible | No disponible | apache-2.0 | GGUF en Hugging Face (i1 y estatico) |
+| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se indica la licencia del modelo base ni de las cuantizaciones, por lo que no se puede confirmar si el uso comercial está permitido. Es imprescindible contactar con el autor del modelo base (Eas00000n) antes de usarlo en producción.
-- Idiomas no documentados: no se listan idiomas soportados; no se puede asumir un buen rendimiento en castellano ni en otros idiomas.
-- Arquitectura y entrenamiento desconocidos: sin información sobre datos de entrenamiento, alineación o contexto máximo, el riesgo de alucinación y de comportamientos inesperados no puede evaluarse.
-- Modelo de muy pequeño tamaño: con 3,7 millones de parámetros, la capacidad de razonamiento, coherencia y conocimiento factual es previsiblemente muy limitada; no es adecuado para tareas que requieran precisión factual o instrucciones complejas.
-- Cuantizaciones agresivas (Q2, IQ1, IQ2): pueden degradar notablemente la calidad de la salida; se recomienda validar cada variante antes de usarla.
-- Repositorio sin descargas ni likes: no hay evidencia de uso comunitario ni de validación externa de las cuantizaciones.
-- Fecha de creación reciente (24 de diciembre de 2026): el repositorio puede cambiar o desaparecer sin aviso.
+- No hay datos sobre sesgos del modelo; al ser un modelo orientado a persona anime y roleplay, es esperable una deriva hacia registros coloquiales o de ficcion en usos generales, aunque no esta documentado.
+- Riesgo de alucinacion no cuantificado: sin benchmarks publicados no se puede estimar la fiabilidad factual.
+- Las cuantizaciones IQ1 e IQ2 (3,1-4,5 GB) estan marcadas por el propio cuantizador como "for the desperate" o "lower quality"; su uso en produccion no esta recomendado.
+- Los ficheros mmproj, necesarios para la parte de vision, no estan en este repositorio sino en el estatico (mradermacher/RepressedMouse-GGUF); descargar solo este repo deja la capacidad multimodal incompleta.
+- La licencia apache-2.0 cubre el repositorio de cuantizacion y figura tambien en la model card del base; conviene verificar las condiciones de uso comercial en el repositorio original Eas00000n/RepressedMouse.
+- No se documentan longitud de contexto, idiomas mas alla de zh/en ni capacidades de tool calling; no asumir estas funciones en produccion.
+- El repositorio pesa 140,4 GB en total al incluir todas las variantes; descargar el fichero concreto requerido, no el repo completo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/RepressedMouse-i1-GGUF
+- Repositorio de cuantizaciones i1: https://huggingface.co/mradermacher/RepressedMouse-i1-GGUF
+- Repositorio de cuantizaciones estaticas y mmproj: https://huggingface.co/mradermacher/RepressedMouse-GGUF
 - Modelo base: https://huggingface.co/Eas00000n/RepressedMouse
-- No se han encontrado otros enlaces (papers, blogs, demos, repositorios) en la información disponible.
+- Pagina de resumen de descargas del cuantizador: https://hf.tst.eu/model#RepressedMouse-i1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y peticiones de modelo de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Ejemplo de uso de GGUF de TheBloke: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Perfil de nicoboss: https://huggingface.co/nicoboss
+- Empresa del cuantizador: https://www.nethype.de/

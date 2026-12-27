@@ -1,97 +1,101 @@
 # Xylolabs/Qwen3-4B-MLX-6bit
 
 ## Resumen
-Xylolabs/Qwen3-4B-MLX-6bit es una cuantización de 6 bits en formato MLX affine del modelo Qwen3-4B, publicada por Xylolabs para ejecución sobre Apple Silicon. Se apoya en el modelo base denso Qwen/Qwen3-4B (4,0 B de parámetros) y reduce el peso del checkpoint original a 3,366 GB (6,69 bits por peso) mediante calibración OBS/GPTQ, pensada para reducir la pérdida de calidad frente a una cuantización round-to-nearest estándar.
 
-El modelo hereda del upstream las capacidades clave de la familia Qwen3: modo de razonamiento explícito con etiquetas think, coincidencia de funcionamiento agentic con tool calling, soporte multilingüe declarado de más de 100 idiomas, una ventana nativa de 32.768 tokens ampliable a 131.072 con YaRN, y licencia Apache 2.0. Al estar optimizado para Apple Silicon, su nicho natural es la inferencia local en Mac con memoria unificada, sin depender de CUDA ni de GPUs dedicadas.
+Xylolabs/Qwen3-4B-MLX-6bit es una cuantizacion en formato MLX de 6 bits del modelo Qwen3-4B de Alibaba Qwen, publicada por Xylolabs para ejecucion en Apple Silicon. El modelo base es un transformer causal denso de 4.0B de parametros (3.6B sin embeddings) con 36 capas, GQA (32 cabezas de consulta y 8 de clave/valor) y una ventana de contexto nativa de 32.768 tokens ampliable a 131.072 mediante YaRN. La cuantizacion se realizo con OBS/GPTQ en formato afino de 6 bits con grupo de 64, produciendo un archivo safetensors de 3,366 GB (6,69 bits por peso).
+
+La relevancia de esta ficha radica en que permite ejecutar Qwen3-4B en Macs con memoria unificada razonable, manteniendo una fidelidad muy alta frente al modelo BF16: la divergencia KL en WikiText-2 es 0,004043 y la coincidencia top-1 es 97,16 %, frente al 0,001937 y 97,88 % de la variante de 8 bits.
+
+Qwen3 destaca por su soporte de modo de razonamiento (etiquetas think) conmutables dentro del mismo modelo, soporte de mas de 100 idiomas y dialectos, y capacidad de integracion con herramientas externas. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal denso con atención GQA (32 cabeceras de consulta, 8 de clave/valor), 36 capas |
-| Parametros totales | 4,0 B (3,6 B no de embeddings) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 32.768 tokens nativos; 131.072 tokens con YaRN |
-| Tipos de cuantizacion | MLX affine de 6 bits con group size 64 (OBS/GPTQ) para proyecciones de atención y MLP; embeddings/LM head en 8 bits; RMSNorm en BF16 |
-| Idiomas soportados | Más de 100 idiomas y dialectos (declarado por el upstream Qwen3; el repo no detalla la lista efectiva) |
+| Arquitectura | Transformer causal denso (Qwen3), 36 capas, GQA (32Q/8KV) |
+| Parametros totales | 4,0B (3,6B sin embeddings) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32.768 tokens nativos; 131.072 con YaRN |
+| Tipos de cuantizacion | MLX affine 6-bit (grupo 64) para atencion y MLP; 8-bit para embeddings y LM head; RMSNorms en BF16 |
+| Idiomas soportados | mas de 100 idiomas y dialectos (segun model card del base; el repo no lista idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX safetensors (`model.safetensors`), 3,366 GB / 6,69 bpw |
-
-Nota: el recuento de parámetros del repositorio no está verificado; los datos de arquitectura proceden del modelo base upstream.
+| Formato de pesos | safetensors (MLX), 3,366 GB, 6,69 bits por peso |
 
 ## Arquitectura y entrenamiento
-La arquitectura es la del Qwen3-4B original: un transformer causal denso de 36 capas con Grouped Query Attention (32 cabeceras de consulta y 8 de clave/valor), lo que reduce la memoria del KV cache en comparación con atención multi-cabecera completa. El entrenamiento de preentrenamiento y post-entrenamiento lo realizó el equipo Qwen; esta publicación no añade entrenamiento, solo cuantización.
 
-La cuantización se aplica en dos niveles de precisión: atención y proyecciones MLP gate/up/down a 6 bits affine con group size 64, embeddings y cabecera LM a 8 bits, y normalizaciones RMSNorm conservadas en BF16. El método de calibración es OBS/GPTQ, que busca minimizar el error de reconstrucción por capa en lugar de aplicar una cuantización ingenua. El repo no publica el número de tokens de preentrenamiento ni si hubo RLHF o DPO, pero sí indica que el checkpoint derivado lleva por nombre `Qwen3-4B-MLX-6bit` y que el punto de partida es el commit `1cfa9a720891` de Qwen/Qwen3-4B.
+El modelo base es Qwen3-4B, un transformer causal denso de 36 capas con Grouped Query Attention (32 cabezas de consulta y 8 de clave/valor) y 4.0B de parametros totales, de los cuales 3.6B corresponden a parametros no de embedding. La cuantizacion de Xylolabs aplica OBS/GPTQ (una forma de GPTQ basada en ablation por observadores) para reducir los pesos a 6 bits en las proyecciones de atencion y MLP, manteniendo embeddings y LM head en 8 bits y las RMSNorms en BF16, lo que preserva la precision en las capas mas sensibles y reduce el impacto de la cuantizacion en la perplejidad.
+
+Los datos de entrenamiento del modelo base no estan detallados en la informacion proporcionada. La model card del base menciona pretraining y post-training, un modo de razonamiento conmutado respecto a un modo sin razonamiento, y un enfoque orientado a seguir instrucciones y uso de herramientas. No se especifica el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en el material disponible.
 
 ## Capacidades
-- Generación de texto y conversación multi-turno.
-- Modo de razonamiento con etiquetas think activable o desactivable dentro del mismo modelo, orientado a tareas complejas de lógica, matemáticas y programación.
-- Razonamiento paso a paso y descomposición de problemas en varios pasos.
-- Generación de código y resolución de problemas matemáticos.
-- Soporte de tool calling / function calling y capacidades orientadas a agentes con herramientas externas.
-- Capacidades multilingües declaradas para más de 100 idiomas, con seguimiento de instrucciones y traducción.
-- Compatibilidad nativa con el pipeline `text-generation` y con la librería `mlx-lm` para Mac.
+
+- Generacion de texto en modo conversacional y modo razonamiento (etiquetas think), conmutables dentro del mismo modelo.
+- Razonamiento logico, matematicas y generacion de codigo reforzados en modo razonamiento.
+- Seguimiento de instrucciones y alineamiento con preferencias humanas (escritura creativa, role-playing, dialogos multi-turno).
+- Integracion con herramientas externas (tool calling) en ambos modos.
+- Capacidades de agente y razonamiento multi-paso, segun la model card del modelo base.
+- Soporte multilingue de mas de 100 idiomas y dialectos, con traduccion e instrucciones multilingues.
+- Ejecucion local en Apple Silicon mediante la libreria MLX.
 
 ## Casos de uso
-- Razonamiento local en Mac: el modelo se ejecuta con `mlx_lm.generate` o `mlx-lm` sobre Apple Silicon, usando la memoria unificada como VRAM. El formato MLX affine evita conversiones a GGUF y reduce el overhead de carga. Es el caso de uso natural para desarrolladores que trabajan con MacBook Pro o Mac Studio.
-- Asistente de programación offline: con ventana de 32.768 tokens y modo de razonamiento activo, puede analizar archivos y funciones completos en local y generar parches o explicaciones sin enviar código a la nube.
-- Automatización con agentes y herramientas: el soporte de tool calling permite construir flujos de varios pasos (búsqueda, cálculo, escritura de archivos) ejecutados enteramente en local, útil para prototipos de agentes con datos sensibles.
-- Atención al cliente multi-turno: con la ventana extendida a 131.072 tokens mediante YaRN, se pueden inyectar manuales o históricos largos en el prompt sin recurrir a recuperación externa.
-- Generación de documentación y resúmenes: 4 B de parámetros y el formato de 6 bits permiten ejecutarlo en memoria de 8-16 GB, suficiente para procesar y resumir textos largos en lotes pequeños.
-- Prototipado de pipelines de evaluación: sirve como modelo ligero para pruebas de prompts, evaluación de formato de salida o comparación de calidad de cuantizaciones antes de pasar a checkpoints mayores.
+
+- Asistentes de desarrollo local en macOS: integrado via mlx-lm, permite generar codigo y explicar fragmentos sin salir del portatil, aprovechando la ventana de 32.768 tokens para incluir varios archivos de contexto.
+- Atencion al cliente automatizada: conversaciones multi-turno con historial extenso gracias a la ventana de contexto, con la opcion de activar o no el modo de razonamiento segun la complejidad de la consulta.
+- Generacion y revision de codigo en un entorno con tool calling: el modelo puede invocar funciones y encadenar pasos para probar y corregir fragmentos.
+- Traduccion y redaccion multilingue: mas de 100 idiomas soportados permiten traducir contenido o asistir en escritura en idiomas minoritarios sobre hardware Apple.
+- Prototipado de agentes en local: el modelo puede combinarse con herramientas externas para tareas multi-paso en pruebas de concepto, sin necesidad de GPU dedicada.
+- Analisis de documentos largos en local: con la extension YaRN a 131.072 tokens se pueden procesar informes extensos, siempre que la memoria del equipo lo permita.
+- Educacion y estudio offline: asistente de matematica y logica en modo razonamiento ejecutado en un Mac, sin envio de datos a la nube.
 
 ## Benchmarks y rendimiento
-No hay benchmarks estándar (MMLU, HumanEval, GSM8K) publicados. Sí existen métricas de fidelidad frente al modelo base BF16:
 
-| Variante | Tamano (GB) | WikiText-2 KL | WikiText-2 top-1 (%) | Held-out KL | Held-out top-1 (%) | Answer check |
-|---|---|---|---|---|---|---|
+Resultados de fidelidad de la cuantizacion frente a Qwen/Qwen3-4B BF16 (step=1024), segun la model card del autor:
+
+| Cuantizacion | Tamano (GB) | WikiText-2 KL | WikiText-2 top-1 (%) | Held-out KL | Held-out top-1 (%) | Answer check |
+|---|---:|---:|---:|---:|---:|---:|
 | Xylolabs MLX 8-bit | 4,274 | 0,001937 | 97,88 | 0,001736 | 97,89 | no disponible |
 | Xylolabs MLX 6-bit | 3,366 | 0,004043 | 97,16 | 0,003486 | 97,42 | 6/7 |
 | Xylolabs MLX 4-bit | 2,318 | 0,060429 | 89,18 | 0,067858 | 88,93 | no disponible |
 | Xylolabs MLX 3-bit | 2,039 | 0,157093 | 84,89 | 0,138248 | 85,34 | 6/7 |
 
-Las métricas son divergencia KL (menor es mejor) y acuerdo top-1 de token frente a Qwen/Qwen3-4B en BF16 con paso 1024. El salto de calidad entre 4 y 6 bits es notable: KL pasa de 0,06 a 0,004 y el acuerdo top-1 de 89,2 % a 97,2 %, lo que justifica la elección de 6 bits como punto de compromiso.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
-- Memoria necesaria para inferencia: los pesos ocupan 3,366 GB; con la sobrecarga del runtime, el modelo cabe holgadamente en 8 GB de memoria unificada, y con KV cache largo se recomienda 16 GB.
-- GPU recomendadas: no es un modelo para GPU CUDA; está pensado para Apple Silicon (chips M1/M2/M3/M4 y variantes Pro, Max y Ultra).
-- ¿Cabe en consumer GPU?: no en el sentido de GPU dedicadas NVIDIA, al estar empaquetado en MLX; en Mac con 16 GB o más de memoria unificada el funcionamiento local es fluido.
-- Opciones de despliegue: `mlx-lm` (CLI y Python), con instalación mediante `pip install -U mlx-lm`; llama.cpp y Ollama no son compatibles con este formato de pesos.
-- Latencia y throughput: no disponibles en la información proporcionada.
+
+- Tamano de pesos: 3,366 GB en 6 bits (6,69 bits por peso); el repo ocupa 3,4 GB.
+- RAM/VRAM estimada: alrededor de 3,5 a 4,5 GB para pesos y overhead asociado; el material no cuantifica memoria unificada ni VRAM recomendada.
+- Hardware objetivo: Apple Silicon (M1, M2, M3 y superiores) mediante MLX y la libreria mlx-lm.
+- No esta disenado para GPU NVIDIA; para ese hardware existen los formatos GGUF o transformers del modelo base.
+- Opciones de despliegue: mlx-lm (comando `mlx_lm.generate --model Xylolabs/Qwen3-4B-MLX-6bit`).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Alicacion | Licencia | Formato |
 |---|---|---|---|---|---|
-| Xylolabs/Qwen3-4B-MLX-6bit | 4,0 B (denso) | 32.768 (131.072 con YaRN) | MLX affine 6 bits | Apache 2.0 | Hugging Face |
-| Xylolabs/Qwen3-4B-MLX-8bit | 4,0 B (denso) | 32.768 (131.072 con YaRN) | MLX affine 8 bits | Apache 2.0 | Hugging Face |
-| Xylolabs/Qwen3-4B-MLX-4bit | 4,0 B (denso) | 32.768 (131.072 con YaRN) | MLX affine 4 bits | Apache 2.0 | Hugging Face |
-| Qwen/Qwen3-4B (original) | 4,0 B (denso) | 32.768 (131.072 con YaRN) | safetensors BF16 | Apache 2.0 | Hugging Face |
-
-La diferencia entre estas variantes es calidad frente a peso y compatibilidad de runtime. Una comparación con alternativas de 4 B de otros proveedores en formato GGUF o CUDA no está disponible en la información manejada.
+| Xylolabs/Qwen3-4B-MLX-6bit | 4,0B (6-bit) | 32.768 / 131.072 con YaRN | 97,16 % top-1 (WikiText-2), KL 0,004043 | Apache 2.0 | MLX safetensors |
+| Xylolabs/Qwen3-4B-MLX-8bit | 4,0B (8-bit) | 32.768 / 131.072 con YaRN | 97,88 % top-1, KL 0,001937 | Apache 2.0 | MLX safetensors |
+| Xylolabs/Qwen3-4B-MLX-4bit | 4,0B (4-bit) | 32.768 / 131.072 con YaRN | 89,18 % top-1, KL 0,060429 | Apache 2.0 | MLX safetensors |
+| Qwen/Qwen3-4B (BF16) | 4,0B | 32.768 / 131.072 con YaRN | referencia (KL 0) | Apache 2.0 | safetensors |
 
 ## Limitaciones y advertencias
-- Alucinaciones: como cualquier LLM de 4 B, puede inventar hechos, citas o API; conviene validar en producción.
-- Sesgos: hereda los sesgos del modelo base Qwen3-4B; el repo no documenta una evaluación específica de sesgo.
-- Repeticiones infinitas: la tarjeta del upstream advierte de este riesgo y recomienda ajustar la temperatura y fijar `presence_penalty` a 1,5 con los parámetros de muestreo sugeridos.
-- Idioma: el upstream declara más de 100 idiomas, pero el repositorio de Xylolabs no detalla la cobertura efectiva ni la calidad por idioma.
-- Licencia comercial: Apache 2.0 permite uso comercial, pero las obligaciones de atribución deben mantenerse al redistribuir.
-- Dependencia de plataforma: el formato MLX solo funciona en Apple Silicon y con `mlx-lm`; no es directamente despliegable en CUDA, vLLM, TGI, llama.cpp ni Ollama.
-- Precisión reducida: el acuerdo top-1 de 97,16 % implica una degradación pequeña pero real frente a BF16; para tareas sensibles a formato exacto (JSON, código), revisar salidas.
-- Contexto largo: por encima de 32.768 tokens requiere activar YaRN y consumirá más memoria por KV cache, lo que puede superar la capacidad de equipos con 8 GB.
+
+- La cuantizacion a 6 bits introduce una degradacion medible frente al BF16 (KL 0,004043 en WikiText-2 y 6/7 en la comprobacion de respuestas), aunque mucho menor que la de 4 bits.
+- Restringido a ejecucion en Apple Silicon con MLX; no es directamente utilizable en CUDA sin conversion al formato del modelo base.
+- El modelo base puede requerir presencia_penalty de 1,5 para evitar repeticiones infinitas segun la model card de Qwen; ajustar los parametros de muestreo es recomendable.
+- Riesgo de alucinacion propio de modelos de 4B de parametros, sin cuantificar en esta informacion.
+- El numero de idiomas (100+) procede de la model card del base; no se verifican capacidades especificas por idioma en esta cuantizacion.
+- Licencia Apache 2.0: uso comercial permitido con las obligaciones de atribucion y aviso habituales.
+- El conteo de parametros del repo no ha sido verificado; los datos de tamano provienen de la model card del autor.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/Xylolabs/Qwen3-4B-MLX-6bit
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B
-- Model Zoo run guide: https://modelzoo.xylolabs.com/m/qwen3-4b-mlx-6bit/
-- mlx-lm (GitHub): https://github.com/ml-explore/mlx-lm
-- Variante 8 bits: https://huggingface.co/Xylolabs/Qwen3-4B-MLX-8bit
-- Variante 4 bits: https://huggingface.co/Xylolabs/Qwen3-4B-MLX-4bit
-- Variante 3 bits: https://huggingface.co/Xylolabs/Qwen3-4B-MLX-3bit
-- Blog Qwen3: https://qwenlm.github.io/blog/qwen3/
-- Repositorio Qwen3: https://github.com/QwenLM/Qwen3
-- Documentación Qwen: https://qwen.readthedocs.io/en/latest/
-- Chat Qwen: https://chat.qwen.ai/
-- Referencias mencionadas en la model card: arxiv:2309.00071 y arxiv:2505.09388
+- Guia de ejecucion: https://modelzoo.xylolabs.com/m/qwen3-4b-mlx-6bit/
+- Libreria MLX-LM: https://github.com/ml-explore/mlx-lm
+- Blog de Qwen3: https://qwenlm.github.io/blog/qwen3/
+- Repositorio GitHub de Qwen3: https://github.com/QwenLM/Qwen3
+- Documentacion: https://qwen.readthedocs.io/en/latest/
+- Variantes MLX 8bit, 6bit, 4bit y 3bit en https://huggingface.co/Xylolabs
+- Papers referenciados en tags: arxiv:2309.00071 y arxiv:2505.09388

@@ -2,98 +2,97 @@
 
 ## Resumen
 
-Preflight Reviewer 1.5B es un modelo especializado de revision de codigo, ajustado mediante LoRA sobre `unsloth/Qwen2.5-Coder-1.5B-Instruct` y distribuido en formato GGUF con cuantizacion `Q4_K_M`. Lo desarrolla el usuario HarshNE y su proposito es inspeccionar segmentos de rutas de Next.js para emitir punteros tipados de proteccion (`output_cap`, `rate_limit`, `input_check`, `abort_signal`, `retry_bound`, `auth_gate`) conforme al contrato `preflight-slm/1`.
+Preflight Reviewer 1.5B v2 es un modelo de revision de codigo en local, en modo solo lectura, obtenido mediante un ajuste fino (LoRA) de `unsloth/Qwen2.5-Coder-1.5B-Instruct` y distribuido en formato GGUF cuantizado en Q4_K_M. Lo publica el usuario HarshNE en Hugging Face y esta disenado especificamente para el contrato `preflight-slm/1`: inspecciona fragmentos de rutas de Next.js y emite indicadores tipados de proteccion (`output_cap`, `rate_limit`, `input_check`, `abort_signal`, `retry_bound`, `auth_gate`).
 
-El diseno es deliberadamente restrictivo: el modelo es de solo lectura, rellena un esquema fijo y nunca puede emitir un veredicto `PASS`; cada afirmacion se verifica de forma determinista antes de mostrarse y el veredicto final depende de pruebas en tiempo de ejecucion. Se ejecuta en local mediante Ollama en bucle invertido (`127.0.0.1:11434/api/chat`) con `format: response_schema` y `temperature: 0`, lo que encaja con un flujo de preflight en CI o en el portatil del desarrollador.
+El modelo no emite veredictos de aprobado (`PASS`) por diseno: cada afirmacion se valida de forma determinista (claim checker) antes de mostrarse al usuario, lo que reduce el riesgo de falsos positivos en auditorias automatizadas. Su interes radica en que propone un patron de IA local de bajo coste (1.5B parametros activables en una GPU de consumo o incluso CPU) integrada en un bucle de revision con validacion externa, en lugar de depender de un modelo grande en la nube para tareas acotadas de analisis estructural.
 
-Su relevancia radica en el enfoque: en lugar de un asistente generico de revision, se trata de un clasificador con esquema estricto y verificado, con resultados de test retenido que muestran una mejora de 61,7% a 100,0% en conformidad de esquema y de 0,0% a 96,3% en recall de punteros respecto al modelo base.
+El modelo se ha entrenado con familias sinteticas de Next.js y rutas etiquetadas manualmente de 25 repositorios open source permisivos, y reporta resultados de evaluacion en un conjunto de prueba retenido de 409 filas (360 sinteticas y 49 de repositorios reales).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only (derivado de Qwen2.5-Coder-1.5B-Instruct) con adaptador LoRA |
-| Parametros totales | No disponible (el recuento de parametros de la model card no esta verificado; el nombre del repo indica 1.5B) |
-| Parametros activos | No disponible (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF `Q4_K_M` (fichero `preflight-reviewer-q4_k_m.gguf`) |
-| Idiomas soportados | No disponible |
+| Parametros totales | 1.5B (segun nombre del modelo base) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q4_K_M (GGUF) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (distribucion principal); modelo base en safetensors via `unsloth/Qwen2.5-Coder-1.5B-Instruct` |
-| Formato de salida | `preflight-slm/1` (esquema `response_schema`), SPEC SHA-256 `c5c84624c293d2597f6470e86488763d67e90c422acaa02ce63801f36642576d` |
-| Runtime de referencia | Ollama loopback (`127.0.0.1:11434/api/chat`), `temperature: 0` |
+| Formato de pesos | GGUF (`preflight-reviewer-v2-q4_k_m.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `unsloth/Qwen2.5-Coder-1.5B-Instruct`, un transformer decoder-only de la familia Qwen2.5-Coder orientado a codigo, y se ajusta con LoRA para una tarea concreta: rellenar un esquema de revision de rutas de Next.js. La salida sigue el contrato `preflight-slm/1`, que define punteros tipados de proteccion (`output_cap`, `rate_limit`, `input_check`, `abort_signal`, `retry_bound`, `auth_gate`) en lugar de texto libre, lo que permite validacion determinista del esquema.
+El modelo parte del checkpoint `unsloth/Qwen2.5-Coder-1.5B-Instruct`, un transformer decoder-only de 1.5B parametros orientado a codigo, y se ha ajustado con LoRA para la tarea concreta de revision preflight. La salida sigue un esquema tipado (`preflight-slm/1`, SHA-256 del spec `c5c84624c293d2597f6470e86488763d67e90c422acaa02ce63801f36642576d`) ejecutado en tiempo de inferencia con `format: response_schema` y `temperature: 0` a traves de la API de chat de Ollama en loopback (`127.0.0.1:11434/api/chat`).
 
-Los datos de entrenamiento no se detallan en la model card: se indica que el conjunto se compone principalmente de familias sinteticas de Next.js (`synthetic-zephyr`, 360 filas de test) mas un conjunto pequeno de rutas reales de codigo abierto (`chatbot-ui`, 11 filas de test), con `test.jsonl` sin solapamiento de base con train/val. No se especifica numero de tokens, composicion detallada, ni si hubo RLHF o DPO. La innovacion tecnica destacable no esta en la arquitectura sino en el contrato: el modelo no puede emitir `PASS`, las afirmaciones se verifican de forma determinista antes de mostrarse y el veredicto final lo deciden pruebas en tiempo de ejecucion.
+El entrenamiento combina familias sinteticas de rutas Next.js con rutas etiquetadas a mano de 25 repositorios open source, cada uno fijado a un commit y con licencia permisiva. El conjunto de evaluacion retenido contiene 360 ejemplos sinteticos (`synthetic-zephyr`) y 49 rutas reales de 20 repositorios no vistos en entrenamiento. No se indica en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. El modelo cuenta con un "claim checker" determinista que valida cada afirmacion emitida antes de mostrarla, y el diseno garantiza que el modelo no pueda emitir un veredicto `PASS`.
 
 ## Capacidades
 
-- Revision de codigo de solo lectura sobre segmentos de rutas de Next.js, con salida estructurada segun el esquema `preflight-slm/1`.
-- Emision de punteros tipados de proteccion: `output_cap`, `rate_limit`, `input_check`, `abort_signal`, `retry_bound` y `auth_gate`.
-- Conformidad estricta de esquema: 100,0% en el conjunto de test retenido (frente a 61,7% del modelo base).
-- Verificacion determinista de afirmaciones previa a la visualizacion (claim checker con 97,5% de aprobacion sobre el total y 98,0% en `synthetic-zephyr`).
-- Precision y recall de punteros: 100,0% de precision y 96,3% de recall en el total del test retenido.
-- Limpieza de negativos (100,0%) y deteccion exacta de decoys (97,8%) en el total.
-- Garantia de no emitir falsos `PASS` (0 falsos `PASS` en las 371 filas de test).
-- Ejecucion local en Ollama con `format: response_schema` y `temperature: 0`, compatible con endpoints de la API de Ollama.
-- No disponible: soporte de tool calling, razonamiento multi-paso, capacidades multimodales o multilingues declaradas.
+- Revision estatica de rutas Next.js con salida estructurada y tipada: `output_cap`, `rate_limit`, `input_check`, `abort_signal`, `retry_bound`, `auth_gate`.
+- Cumplimiento estricto del esquema `preflight-slm/1` (ejecucion con `format: response_schema` y `temperature: 0`).
+- Modo de solo lectura y prohibicion de emitir veredictos `PASS`: solo emite indicadores de proteccion que un verificador externo valida.
+- Capacidad conversacional (tag `conversational` en la model card).
+- Compatible con endpoints de tipo Ollama (`endpoints_compatible`).
+- Ajuste LoRA sobre un modelo coder de 1.5B, lo que permite ejecucion local en CPU o GPU de consumo.
+- Soporte de tool calling / function calling: no indicado en la informacion disponible.
+- Capacidades multilingues: no indicadas.
+- Capacidades de vision o audio: no aplicables.
 
 ## Casos de uso
 
-- Revision automatica de rutas de Next.js en un preflight local: el modelo inspecciona el segmento de ruta y devuelve punteros tipados que un verificador determinista valida antes de mostrar el resultado, por lo que actua como primera barrera sin depender de la red.
-- Integracion en un hook de pre-commit o en un paso de CI: al ejecutarse contra Ollama en `127.0.0.1:11434/api/chat` con `temperature: 0`, la salida es reproducible y no requiere credenciales ni servicios externos.
-- Auditoria de protecciones en endpoints de API de Next.js: comprueba de forma estructurada si el codigo contiene `rate_limit`, `auth_gate` o `input_check`, y senala los que faltan para que el desarrollador los anada.
-- Generacion de informes de cumplimiento en formato JSON: gracias al esquema `preflight-slm/1` y al `response_schema`, la salida se puede consumir directamente por herramientas de informes o paneles sin parseo adicional.
-- Evaluacion comparativa de ramas o pull requests: la imposibilidad de emitir `PASS` y los 0 falsos positivos de veredicto permiten usar el modelo como senal de alarma conservadora, dejando la decision final a pruebas de runtime.
-- Formacion y demostraciones sobre contratos de revision de codigo: el contrato, el SPEC SHA-256 y los resultados de test retenido sirven como ejemplo reproducible de un clasificador de codigo con esquema estricto y verificado.
+- Revision automatica de rutas API de Next.js en un pipeline de CI: el modelo se llama pasa a traves de Ollama loopback y devuelve los indicadores de proteccion que faltan en cada handler; el pipeline decide bloquear o avisar.
+- Auditoria de seguridad de bajo coste en local: al ejecutarse sobre 1.5B parametros en GGUF Q4_K_M, puede correr en un portatil o en un runner sin GPU para revisar cambios antes del commit.
+- Aplicacion del contrato `preflight-slm/1` en herramientas internas: el esquema tipado facilita la integracion con validadores deterministas que contrastan cada claim con el codigo real antes de mostrarlo al revisor humano.
+- Generacion de informes de cobertura de protecciones por ruta: los indicadores emitidos permiten agregar por repositorio metricas de presencia de `rate_limit`, `auth_gate`, `input_check`, etc.
+- Deteccion de regresiones en revisores preflight: al fijar `temperature: 0` y un schema, el modelo es reproducible y sirve como referencia para comparar versiones (v1 frente a v2 en la misma model card).
+- Evaluacion de modelos pequenos en tareas de revision de codigo como linea base para investigadores: la model card publica metricas detalladas (precision, recall, cleanliness de negativos, decoys) que permiten contrastar con modelos mayores.
+- Soporte a revisores humanos en pull requests: el modelo propone indicadores y el verificador externo descarta los que no coinciden con el AST del codigo.
 
 ## Benchmarks y rendimiento
 
-Resultados del test retenido (`test.jsonl`, 371 filas, sin solapamiento de base con train/val) publicados en la model card. La flecha indica base → ajustado:
+Resultados en el conjunto retenido `test.jsonl` (20 repositorios reales nunca vistos en entrenamiento + `synthetic-zephyr`). Las cifras comparan v1 con v2.
 
-| Split / Base | Filas | Schema OK | Claim checker pass | Pointer precision | Pointer recall | Neg clean | Decoy exact | False PASS |
+| Split / Base | Filas | Schema OK (v1 -> v2) | Claim Checker Pass (v1 -> v2) | Pointer Precision (v1 -> v2) | Pointer Recall (v1 -> v2) | Neg Clean (v1 -> v2) | Decoy Exact (v1 -> v2) | False PASS |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Overall | 371 | 61,7% → 100,0% | 0,0% → 97,5% | n/a → 100,0% | 0,0% → 96,3% | 58,5% → 100,0% | 39,1% → 97,8% | 0 → 0 |
-| `chatbot-ui` | 11 | 81,8% → 100,0% | 0,0% → 0,0% | n/a → n/a | 0,0% → 0,0% | 0,0% → 100,0% | n/a → n/a | 0 → 0 |
-| `synthetic-zephyr` | 360 | 61,1% → 100,0% | 0,0% → 98,0% | n/a → 100,0% | 0,0% → 97,7% | 59,6% → 100,0% | 39,1% → 97,8% | 0 → 0 |
+| Overall | 409 | 98.8% -> 99.0% | 94.5% -> 95.9% | 97.2% -> 97.1% | 90.7% -> 94.4% | 98.4% -> 96.9% | 95.6% -> 100.0% | 0 -> 0 |
+| `synthetic-zephyr` | 360 | 100.0% -> 100.0% | 98.7% -> 98.9% | 99.8% -> 99.7% | 95.7% -> 98.7% | 100.0% -> 99.2% | 95.6% -> 100.0% | 0 -> 0 |
+| `real:*` | 49 | 89.8% -> 91.8% | 65.5% -> 74.7% | 70.2% -> 72.3% | 51.3% -> 60.3% | 75.0% -> 62.5% | n/a -> n/a | 0 -> 0 |
 
-No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado otros benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card advierte que el subconjunto `real:*` (49 rutas de 20 repositorios) es pequeno y recomienda leer las cifras por repositorio y no solo el total. Tambien indica que los numeros en el notebook de evaluacion usan un espejo simplificado del checker, mientras que las cifras publicadas corresponden al checker real de Preflight con reglas AST.
 
 ## Requisitos de hardware
 
-- Los requisitos de VRAM no se han publicado en la informacion disponible. El unico dato objetivo es el tamano del repositorio, 1,0 GB, que incluye el fichero GGUF `Q4_K_M`; no se debe inferir el consumo de VRAM a partir del recuento de parametros sin verificar.
-- No se especifican GPU recomendadas ni se confirma compatibilidad con GPUs de consumo; con un GGUF `Q4_K_M` de este tamano es esperable su ejecucion en CPU o en GPU de consumo, pero no hay datos publicados que lo confirmen.
-- Despliegue de referencia: Ollama, en bucle invertido local (`127.0.0.1:11434/api/chat`) con `format: response_schema` y `temperature: 0`.
-- No se refieren opciones de despliegue adicionales (vLLM, llama.cpp, TGI) ni latencia o throughput estimados.
+- VRAM estimada: no disponible de forma oficial; con el nombre del modelo base (1.5B) y la cuantizacion Q4_K_M, la huella teorica se situa en torno a 1 GB para los pesos, pero no se han publicado medidas verificadas.
+- GPU recomendadas: no especificadas en la informacion disponible; por tamano, cualquier GPU consumer moderna (RTX 3060 o superior) deberia poder cargar el modelo.
+- Cabe en GPU consumer: si, segun el tamano del modelo base y la cuantizacion Q4_K_M, aunque no hay confirmacion explicita en la model card.
+- Opciones de despliegue: Ollama en loopback (`127.0.0.1:11434/api/chat`) es el runtime documentado; al estar en GGUF, es teoricamente compatible con llama.cpp y con servidores que soporten el formato GGUF, aunque solo Ollama aparece citado.
+- Latencia y throughput: no disponibles.
+- Tamano del repositorio en Hugging Face: 2.0 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Resultados publicados |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Notas |
 |---|---|---|---|---|---|
-| Preflight Reviewer 1.5B (este) | No verificado; el nombre del repo indica 1.5B | No disponible | Revision de codigo con esquema `preflight-slm/1` | Apache 2.0 | Schema OK 100,0%, recall de punteros 96,3%, 0 falsos PASS (371 filas) |
-| `unsloth/Qwen2.5-Coder-1.5B-Instruct` (base) | 1.5B (segun el nombre del modelo) | No disponible | Modelo instructivo de codigo de proposito general | Apache 2.0 | En el mismo test: Schema OK 61,7%, recall de punteros 0,0%, claim checker 0,0% |
-| Asistentes generales de revision de codigo | No disponible | No disponible | Revision de codigo en texto libre | Variable | No disponible |
+| Preflight Reviewer 1.5B v2 | 1.5B | no disponible | Revision preflight de rutas Next.js | Apache 2.0 | Especifico del contrato `preflight-slm/1` |
+| Qwen2.5-Coder-1.5B-Instruct | 1.5B | no disponible en esta ficha | Modelo base de codigo generalista | Apache 2.0 | Sin las metrias especificas de preflight |
+| Modelos de revision de codigo genericos de 1-3B | no disponible | no disponible | Revision generalista | variable | Sin datos comparativos publicados en esta informacion |
 
-No se dispone de datos de otros modelos comparables en la informacion proporcionada.
+No se dispone de comparativas directas con modelos equivalentes para la tarea preflight en la informacion consultada. El propio modelo base es la referencia natural, ya que el ajuste LoRA se aplico sobre el.
 
 ## Limitaciones y advertencias
 
-- Entrenado principalmente sobre familias sinteticas de Next.js mas un conjunto pequeno de rutas reales de codigo abierto; los resultados de `chatbot-ui` deben interpretarse por separado de `synthetic-zephyr`.
-- En `chatbot-ui` (11 filas) el claim checker pass y la precision/recall de punteros quedan en 0,0% o n/a, por lo que el rendimiento en rutas reales de codigo abierto no esta demostrado.
-- Las etiquetas indican que intenta imponer el codigo, no si resiste suplantacion; el veredicto real `PASS`/`FAIL` depende de pruebas en tiempo de ejecucion.
-- El modelo no puede emitir `PASS` por diseno, lo que limita su uso como aprobador automatico: solo puede senalar riesgos o protecciones ausentes.
-- No hay datos sobre sesgos, alucinacion fuera de esquema, longitud de contexto, idiomas soportados ni throughput.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero las condiciones del modelo base `unsloth/Qwen2.5-Coder-1.5B-Instruct` deben verificarse antes de desplegar en produccion.
-- El modelo se ha publicado el 2026-12-24 con 0 descargas y 0 likes, por lo que no existe validacion de la comunidad ni de terceros.
-- El recuento de parametros del repo no esta verificado; no se deben inferir tamano de pesos ni VRAM a partir de el.
+- Entrenado con familias sinteticas de Next.js y etiquetas manuales de 25 repositorios, lo que sesga su rendimiento hacia codigo Next.js y reduce la generalizacion a otros frameworks.
+- El conjunto `real:*` de evaluacion contiene solo 49 rutas de 20 repositorios: las cifras globales pueden sobrestimar la precision real en produccion.
+- Las etiquetas representan lo que el codigo intenta aplicar, no si resiste suplantacion (spoofing): la decision final de aprobado debe tomarla un sistema de sondas en vivo.
+- El modelo no puede emitir `PASS` por diseno; es un generador de indicadores, no un oraculo.
+- Se ejecuta con `format: response_schema` y `temperature: 0` via Ollama; un uso fuera de ese runtime puede degradar la adherencia al contrato.
+- Los numeros publicados usan el checker real de Preflight con reglas AST; otros validadores pueden producir cifras distintas.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar la licencia de los repositorios fuente del conjunto de entrenamiento.
+- No hay informacion publicada sobre idiomas soportados, sesgos ni contexto maximo; los usuarios deben acotar los prompts a rutas de Next.js para mitigar alucinaciones.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/HarshNE/preflight-reviewer-1.5b-gguf
+- Hugging Face: https://huggingface.co/HarshNE/preflight-reviewer-1.5b-gguf
 - Modelo base: https://huggingface.co/unsloth/Qwen2.5-Coder-1.5B-Instruct
-- SPEC SHA-256 del contrato `preflight-slm/1`: `c5c84624c293d2597f6470e86488763d67e90c422acaa02ce63801f36642576d`
-- Fichero GGUF `preflight-reviewer-q4_k_m.gguf`, SHA-256: `cbbd1f33085f8bdc930ba1349734e4731f3e9d8858de9fe3864f2e49b7739f21`
-- No se han encontrado papers, blogs, repositorios ni demos en la informacion disponible.
+- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios o demos.

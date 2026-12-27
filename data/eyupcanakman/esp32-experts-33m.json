@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "eyupcanakman/esp32-experts-33m",
+  "slug": "eyupcanakman-esp32-experts-33m",
+  "author": "eyupcanakman",
+  "url": "https://huggingface.co/eyupcanakman/esp32-experts-33m",
+  "created_at": "2026-12-27T10:51:41.000Z",
+  "updated_at": "2026-12-27T11:11:37.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "esp32",
+    "microcontroller",
+    "mixture-of-experts",
+    "product-keys",
+    "tinystories",
+    "en",
+    "dataset:roneneldan/TinyStories",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 33743552,
+  "parameters_human": "33.7M",
+  "storage_bytes": 154119349,
+  "storage_human": "154 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

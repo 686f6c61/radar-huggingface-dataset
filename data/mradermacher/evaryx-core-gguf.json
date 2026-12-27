@@ -5,9 +5,9 @@
   "author": "mradermacher",
   "url": "https://huggingface.co/mradermacher/Evaryx-Core-GGUF",
   "created_at": "2026-11-14T23:50:29.000Z",
-  "updated_at": "2026-11-15T00:23:16.000Z",
-  "license": null,
-  "license_family": "unknown",
+  "updated_at": "2026-12-26T19:04:56.000Z",
+  "license": "evaryx-community-license-1.0",
+  "license_family": "non-commercial",
   "pipeline_tag": "text-generation",
   "library": "transformers",
   "languages": [],
@@ -22,6 +22,7 @@
     "en",
     "base_model:EvaryxTechnologies/Evaryx-Core",
     "base_model:quantized:EvaryxTechnologies/Evaryx-Core",
+    "license:other",
     "endpoints_compatible",
     "region:us"
   ],
@@ -46,5 +47,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "À faire dans Houplines - Facebook",
+      "url": "https://fr-fr.facebook.com/places/Things-to-do-in-Houplines/112454885437179/",
+      "snippet": "Découvrez Houplines avec l’aide de vos amis. Recherchez des restaurants, des hôtels, des musées et bien plus encore."
+    }
+  ]
 }

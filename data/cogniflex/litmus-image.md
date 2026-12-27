@@ -2,95 +2,119 @@
 
 ## Resumen
 
-Litmus Image es un detector de imagenes generadas por IA publicado por Cogniflex (usuario `cogniflex/litmus-image` en Hugging Face), compuesto por dos clasificadores binarios independientes basados en ResNet-18 (`general.pth` y `faces.pth`). El modelo resuelve una tarea concreta: clasificar una imagen completa como real (clase 0) o generada por IA (clase 1), con un enrutado previo mediante la cascada Haar de caras frontales de OpenCV. Si no se detecta cara, se usa `general.pth`; si se detecta, se usa `faces.pth`, clasificando en ambos casos la imagen completa y no un recorte facial.
+Sienna Image es un clasificador de imágenes binario desarrollado por Cogniflex que estima la probabilidad de que una imagen haya sido generada por inteligencia artificial. Se trata del modelo más pequeño y rápido de la familia Cogniflex, pensado como línea base: un ResNet-18 de 11,2 millones de parámetros afinado desde `timm/resnet18.a1_in1k` que produce un único logit ("AI") convertible en probabilidad calibrada mediante los parámetros `logit_scale` y `logit_bias` de su `config.json`.
 
-Se trata de un modelo pequeno (dos pesos de ~45 MB, repo de 0,1 GB) y muy ligero en computo, pensado para incrustarse en un servicio de inferencia (el propio backend de Cogniflex, alojado en GitHub). El repo contiene un `state_dict` de PyTorch por archivo, sin cartas de licencia declarada ni idiomas especificados. Es relevante ahora como ejemplo de detector ligero y desplegable en CPU para moderacion de contenido o verificacion de procedencia de imagenes, aunque su ambito de entrenamiento es acotado.
+El modelo se entrenó sobre 142.146 imágenes de fuentes con licencias permisivas (CC0, CC BY, CDLA-Permissive, Apache-2.0 y MIT), combinando corpus de imágenes sintéticas (Community Forensics, Frontier Synthetic Images 2026, FLUX-Reason-6M, entre otros) con bancos de imágenes reales. Su relevancia radica en que ofrece detección de imágenes IA en CPU con 45 ms de latencia p50 (dos hilos), aunque con una precisión notablemente inferior a los otros modelos de la familia (AUROC 0,888 frente a 0,959 de Sepia Image).
 
-## Especificaciones tecnicas
+La versión publicada es la v2.0, que simplifica la arquitectura respecto a la v1.0 (un único ResNet-18 en lugar de dos, sin detector facial) y obtiene casi toda su mejora de un cambio en los datos de entrenamiento. El modelo se distribuye como `litmus-image` en versiones anteriores; el nombre antiguo redirige al actual.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | ResNet-18 (torchvision) con capa final `Linear(512, 2)` |
-| Parametros totales | ~11,7 M por checkpoint (ResNet-18 ImageNet) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no aplica (vision) |
-| Resolucion de entrada | 224x224, normalizacion ImageNet |
-| Tipos de cuantizacion | no disponible (no se publican pesos cuantizados) |
-| Idiomas soportados | no disponible (no aplica) |
-| Licencia | no disponible |
-| Formato de pesos | PyTorch `state_dict` (`.pth`) |
-| Pipeline | image-classification |
-| Enrutado | cascada Haar de caras frontales (OpenCV) elige entre `general.pth` y `faces.pth` |
+| Arquitectura | ResNet-18 (CNN, `timm/resnet18.a1_in1k`) |
+| Parámetros totales | 11.186.625 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de clasificación de imagen, entrada 224x224) |
+| Tipos de cuantización | no disponible (pesos safetensors en precisión original) |
+| Idiomas soportados | no disponible (modelo visual, sin procesamiento de lenguaje) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (v2.0); `.pth` en v1.0 |
+| Tarea | image-classification (detección de imágenes generadas por IA) |
+| Librería | timm |
+| Tamaño del repositorio | 0,1 GB |
+| Resolución de entrada | 224x224 (redimensionado completo, sin recorte) |
 
 ## Arquitectura y entrenamiento
 
-Ambos checkpoints parten de un ResNet-18 preentrenado en ImageNet y sustituyen la capa fully-connected final por `Linear(512, 2)`, con salida binaria `0` = real, `1` = IA. El preprocesado es el estandar de ImageNet (redimensionado a 224x224 y normalizacion). Los dos pesos se entrenan de forma independiente sobre datasets distintos de Kaggle.
+El modelo es un ResNet-18 estándar de la librería `timm`, afinado desde el checkpoint `timm/resnet18.a1_in1k`. Recibe la imagen completa redimensionada a 224x224 sin recorte y devuelve un único logit correspondiente a la clase "AI"; la probabilidad calibrada se obtiene aplicando `sigmoid(logit * logit_scale + logit_bias)` con los valores de `config.json`. La v2.0 elimina el detector facial que requería la v1.0 (compuesta por dos ResNet-18, `general.pth` y `faces.pth`), unificando la inferencia en un solo pase.
 
-El modelo `general.pth` se entrena con `yangsangtai/tiny-genimage` (BigGAN, ADM, GLIDE), con 24.000 imagenes de entrenamiento y 6.000 de validacion, optimizador Adam a `1e-4`, primero head y luego todas las capas; mejor precision de validacion registrada: 93,1%. El modelo `faces.pth` usa `ayushmandatta1/deepdetect-2025`, con 90.409 imagenes de entrenamiento y 21.776 de validacion, Adam a `3e-5` con weight decay `1e-5`, todas las capas activas; mejor precision de validacion registrada: 88,1%. En ambos casos: batch 32, flip horizontal aleatorio y early stopping.
+El entrenamiento se realizó sobre 142.146 imágenes de fuentes con licencias permisivas (CC0, CC BY, CDLA-Permissive, Apache-2.0, MIT), procedentes de datasets como Community Forensics, Frontier Synthetic Images 2026, Midjourney v6, FLUX-Reason-6M, PD12M, megalith-cc0, StockImages-CC0 y Sepia Image Train. No se ha documentado en la información disponible el uso de RLHF, DPO ni otras técnicas de alineación, algo esperable en un clasificador visual.
 
 ## Capacidades
 
-- Clasificacion binaria de imagen: real frente a generada por IA.
-- Deteccion de caras frontales con la cascada Haar de OpenCV para seleccionar el clasificador adecuado.
-- Clasificacion sobre imagen completa (no recortes faciales) tras el enrutado.
-- Salida de probabilidades/etiquetas por imagen (`0` real, `1` generada).
-- No soporta generacion de texto, tool calling, agentes ni capacidades multimodales mas alla de la clasificacion.
-- No hay soporte de idiomas (tarea puramente visual).
+- Clasificación binaria de imágenes: devuelve un logit escalar ("AI") convertible en probabilidad calibrada.
+- Detección de imágenes generadas por IA de múltiples generadores (18 generadores no vistos en entrenamiento en el slice Core del benchmark).
+- Detección de deepfakes, según las etiquetas del repositorio.
+- Robustez frente a recompresión JPEG, redimensionado a la mitad, recorte y capturas de pantalla simuladas (AUROC entre 0,870 y 0,890 en esas condiciones).
+- Inferencia en CPU muy rápida (45 ms p50 en dos hilos), adecuada para pipelines de alto volumen.
+- No soporta tool calling, agentes, generación de texto, razonamiento ni capacidades multilingües.
 
 ## Casos de uso
 
-- Moderacion de contenido en plataformas UGC: filtrar imagenes generadas por IA antes o despues de subirlas, usando el enrutado caras/no-caras para una pasada unica y baja latencia.
-- Verificacion de procedencia en medios: generar una senal probabilistica (no una prueba) para priorizar revision humana en redacciones o agencias.
-- Deteccion de perfiles falsos/sinteticos: usar `faces.pth` sobre avatares y fotos de perfil para marcar cuentas potencialmente generadas con IA.
-- Pipelines de curaduria de datos: filtrar imagenes sinteticas de conjuntos de datos o de scrapers antes de usarlos en entrenamiento de otros modelos.
-- Integracion en backend de servicio de inferencia: desplegar junto al servicio Cogniflex existente o en un endpoint propio con OpenCV + PyTorch.
-- Sistemas de alerta temprana en marketplaces: marcar imagenes de producto generadas por IA para revision de calidad o anti-fraude.
-- Herramientas de investigacion sobre deteccion de deepfakes o imagenes sinteticas: linea base ligera para comparar con detectores mas modernos.
+- Moderación de contenido en plataformas UGC: filtrar en la fase de ingesta imágenes sospechosas de ser sintéticas; con 45 ms por imagen en CPU se puede aplicar a grandes volúmenes sin GPU.
+- Línea base en un pipeline de detección: usar Sienna Image como primera etapa rápida y derivar solo los casos ambiguos a Sepia Image o Sepia Image Lite para mejorar precisión con coste controlado.
+- Verificación de autenticidad en flujos de periodismo ciudadano: marcar imágenes recibidas por canales de aportación antes de revisión humana, usando un umbral estricto para limitar falsos positivos.
+- Auditoría de catálogos de stock: detectar imágenes sintéticas en bancos de imágenes antes de su publicación o indexación.
+- Investigación y benchmarking: servir como referencia reproducible (11M parámetros, 22 MB de pesos) para comparar detectores y estudiar la sensibilidad de los clasificadores a la distribución de entrenamiento.
+- Despliegue en dispositivos con recursos limitados: el tamaño de pesos (22 MB) y la latencia en CPU permiten embeber el modelo en servicios sin GPU o en entornos edge, siempre que se acepte su tasa de falsos positivos.
 
 ## Benchmarks y rendimiento
 
-Datos declarados en la model card (precision de validacion, no benchmarks estandar):
+Resultados declarados por el autor (no verificados) en el benchmark Sepia Image, sobre 16.616 imágenes no usadas en entrenamiento:
 
-| Submodelo | Mejor precision de validacion registrada |
-|---|---|
-| general.pth | 93,1% |
-| faces.pth | 88,1% |
+| Slice | AUROC | TPR@1% FPR | TPR@5% FPR |
+|---|---:|---:|---:|
+| Todos (16.616) | 0,888 | 33,2% | 58,3% |
+| Core (7.866): 18 generadores no vistos | 0,909 | 42,8% | 66,8% |
+| Wild (3.943): Reddit | 0,899 | 36,7% | 62,1% |
+| Social (4.245): Reddit, Tumblr, Bluesky | 0,859 | 20,0% | 45,4% |
+| Fresh (562): modelos actuales emparejados con reales | 0,740 | 12,8% | 27,8% |
 
-No se han publicado resultados de benchmarks en la informacion disponible (MMLU, HumanEval, GSM8K o similares no aplican a este modelo; no hay evaluaciones adicionales).
+Comparativa con otros detectores (muestra fija de 6.097 imágenes):
+
+| Detector | AUROC | TPR@1% FPR | TPR@5% FPR |
+|---|---:|---:|---:|
+| sepia-image v1.0 | 0,953 | 67,8% | 82,0% |
+| sepia-image-lite v1.0 | 0,929 | 49,4% | 75,2% |
+| Smaug | 0,902 | 57,3% | 73,3% |
+| sienna-image v2.0 | 0,878 | 32,5% | 55,9% |
+| Community Forensics 384 | 0,819 | 28,1% | 46,2% |
+| sienna-image v1.0 | 0,581 | 3,5% | 9,7% |
+
+Calibración a umbral 0,5 sobre el 20% del benchmark reservado: con archivos originales marca como falsos positivos el 18,0% de imágenes reales y detecta el 78,9% de imágenes IA; con la normalización del benchmark, 20,0% y 81,5% respectivamente. El benchmark también se usó para seleccionar runs de entrenamiento, por lo que los resultados en otras imágenes pueden ser algo inferiores.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~45 MB por checkpoint en FP32 (ResNet-18 de ~11,7 M parametros); ambos ~90 MB si se cargan a la vez. Inferencia en CPU viable.
-- GPU recomendadas: cualquier GPU NVIDIA o integrada; RTX 4090/A100/H100 sobredimensionadas para esta tarea. Tambien funciona en CPU.
-- Cabe en cualquier consumer GPU (y en Raspberry Pi/cliente). Tiempo de inferencia tipicamente decenas de milisegundos en CPU para 224x224.
-- Opciones de despliegue: PyTorch nativo (tal como se muestra en el codigo de la model card), exportacion a TorchScript/ONNX, o frameworks de serving genericos; no hay soporte oficial GGUF/llama.cpp/Ollama/vLLM/TGI.
-- Latencia y throughput: no disponibles formalmente. Dado el tamano y el preprocesado Haar, la latencia por imagen se espera baja (orden de milisegundos a decenas en CPU), pero no hay mediciones publicadas.
+- VRAM: no requiere GPU; con 11,2 millones de parámetros y ~22 MB de pesos, el modelo cabe holgadamente en cualquier GPU de consumo (RTX 3060, RTX 4090, etc.) con uso de memoria mínimo.
+- CPU: 45 ms p50 por pase en dos hilos (según el autor), lo que permite ~22 imágenes por segundo por proceso.
+- Despliegue: librería `timm` con `timm.create_model(f"hf-hub:{repo}@v2.0", pretrained=True)`; exportable a otros formatos estándar (ONNX, TorchScript) mediante herramientas de PyTorch, aunque no se documenta en la model card.
+- Atención a la versión: la v1.0 requiere dos modelos y un detector facial; la v2.0 no.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Entrada | Salida | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Litmus Image (`cogniflex/litmus-image`) | ResNet-18 x2 | 224x224 | binaria (real/IA) | no disponible | Hugging Face |
-| Detectores tipo CNN entrenados en GenImage | CNN/ResNet | variable | binaria | segun autor | varios en HF/Kaggle |
-| Clasificadores basados en CLIP/ViT | ViT/CLIP | 224x224+ | binaria | segun autor | varios en HF |
+| Modelo | Backbone | Parámetros | Pesos | Latencia CPU p50 | AUROC | TPR@5% FPR |
+|---|---|---:|---:|---:|---:|---:|
+| sepia-image v1.0 | PE-Core ViT-B/16 | 93M | 186 MB | 315 ms | 0,959 | 83,6% |
+| sepia-image-lite v1.0 | PE-Core ViT-S/16 | 23M | 47 MB | 96 ms | 0,938 | 77,1% |
+| sienna-image v2.0 | ResNet-18 | 11M | 22 MB | 45 ms | 0,888 | 58,3% |
+| sienna-image v1.0 | 2x ResNet-18 | 2x 11M | 90 MB | 45 ms* | 0,588 | 10,6% |
+| Smaug | no disponible | no disponible | no disponible | no disponible | 0,902 (muestra 6.097) | 73,3% (muestra 6.097) |
+| Community Forensics 384 | no disponible | no disponible | no disponible | no disponible | 0,819 (muestra 6.097) | 46,2% (muestra 6.097) |
 
-No hay comparativa cuantitativa publicada con modelos equivalentes; los unicos numeros son la precision de validacion declarada por el autor (93,1% y 88,1%), obtenida sobre los propios datasets de entrenamiento.
+\* Sin el detector facial que necesita la v1.0.
 
 ## Limitaciones y advertencias
 
-- El output es una senal probabilistica, no una prueba de que la imagen sea real o generada.
-- Los conjuntos de validacion proceden de los mismos datasets que el entrenamiento y se usaron para early stopping: las metricas estan sesgadas al alza.
-- El rendimiento sobre otras fuentes o generadores mas recientes no se ha medido y probablemente sea mucho menor.
-- Los pesos publicados de `general.pth` pueden proceder de una ejecucion distinta a la registrada en los notebooks de entrenamiento.
-- Licencia no declarada: no se puede asumir uso comercial sin contactar al autor.
-- No se han publicado datos sobre sesgos de genero, etnia, edad o sesgos de los generadores.
-- El rendimiento depende de la deteccion de caras con cascada Haar, que puede fallar en angulos, iluminacion o rostros parciales, llevando a usar el submodelo equivocado.
-- No hay soporte de cuantizacion publicado ni pesos en formato GGUF/ONNX.
-- En produccion, conviene usarlo como filtro de primera pasada con revision humana y, si la precision es critica, combinarlo con detectores mas robustos y con metadatos (C2PA, EXIF).
+- Falsos positivos: a umbral 0,5 marca como IA alrededor de una quinta parte de las imágenes reales (18,0–20,0% según el autor). En escenarios con mayoría de imágenes reales es obligatorio usar un umbral más estricto.
+- Rendimiento inferior a los modelos de la propia familia: el autor recomienda usar Sepia Image o Sepia Image Lite cuando la precisión importe (AUROC 0,959/0,938 frente a 0,888).
+- Rendimiento degradado en imágenes generadas por modelos actuales: en el slice Fresh el AUROC cae a 0,740 y el TPR@5% FPR a 27,8%.
+- Sesgo de selección del benchmark: los datos de prueba se usaron también para elegir entre entrenamientos, lo que puede inflar las métricas.
+- Calibración específica: las probabilidades asumen una mezcla equilibrada de reales e IA; no son directamente interpretables en distribuciones desequilibradas sin recalibrar.
+- Dependencia de propiedades del archivo: sin normalización (recorte aleatorio, redimensionado y recompresión JPEG) las propiedades del archivo separan reales y IA con AUROC 0,994, lo que envenena la evaluación; en producción conviene controlar estas variables.
+- Idiomas: no aplica (modelo visual), pero no hay información sobre sesgos demográficos ni distribución de contenido de entrenamiento más allá de las fuentes citadas.
+- Licencia Apache-2.0: permite uso comercial, sin restricciones adicionales documentadas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/cogniflex/litmus-image
-- Repositorio Cogniflex: https://github.com/duckysmacky/cogniflex
-- Dataset general: https://www.kaggle.com/datasets/yangsangtai/tiny-genimage
-- Dataset faces: https://www.kaggle.com/datasets/ayushmandatta1/deepdetect-2025
+- Modelo en Hugging Face: https://huggingface.co/cogniflex/litmus-image (redirige a `cogniflex/sienna-image`)
+- Versión v2.0: https://huggingface.co/cogniflex/sienna-image/tree/v2.0
+- Versión v1.0: https://huggingface.co/cogniflex/sienna-image/tree/v1.0
+- Sepia Image: https://huggingface.co/cogniflex/sepia-image
+- Sepia Image Lite: https://huggingface.co/cogniflex/sepia-image-lite
+- Benchmark: https://huggingface.co/datasets/cogniflex/sepia-image-bench
+- Dataset de entrenamiento: https://huggingface.co/datasets/cogniflex/sepia-image-train
+- GitHub de Cogniflex: https://github.com/cogniflex-ai
+- Modelo base: https://huggingface.co/timm/resnet18.a1_in1k
+- Smaug AI Image Detector: https://huggingface.co/abacusai/Smaug-AI-Image-Detector
+- Community Forensics 384: https://huggingface.co/OwensLab/commfor-model-384

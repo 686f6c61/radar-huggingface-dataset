@@ -2,111 +2,120 @@
 
 ## Resumen
 
-`lovetech-ai/schema-matcher-base` es un modelo de 307 millones de parámetros desarrollado por LoveTech AI para una tarea muy concreta dentro de la integración de datos: el emparejamiento de esquemas (schema matching), es decir, decidir qué columnas de dos tablas representan el mismo atributo aunque sus nombres, idiomas o dominios difieran. Se construye sobre el encoder multilingüe `Alibaba-NLP/gte-multilingual-base` y añade un mecanismo de atención axial 2D, emparejamiento óptimo mediante Sinkhorn y una memoria de historial con compuerta (`gated_xattn`) para evitar repetir correspondencias obsoletas.
+`lovetech-ai/schema-matcher-base` es un modelo neuronal de *schema matching* (emparejamiento de esquemas y columnas) para datos tabulares, desarrollado por LoveTech AI. Parte del codificador multilingue `Alibaba-NLP/gte-multilingual-base` y anade una cabeza de atencion axial 2D con memoria de historial condicionada por conflictos, de modo que compara simultaneamente filas y columnas de dos tablas para decidir que columnas son equivalentes. El resultado es un modelo de 307,16 millones de parametros con licencia Apache-2.0 y soporte declarado para 17 idiomas.
 
-El modelo resuelve un problema clásico y costoso en pipelines ETL, catálogos de datos, armonización biomédica y migraciones de sistemas: la correspondencia automática de columnas entre tablas heterogéneas. Frente a heurísticas léxicas o enfoques basados solo en similitud de cadenas, el modelo incorpora señales de instancia (valores de las celdas), contexto de cabecera y estructura de la tabla, lo que le permite generalizar a dominios e idiomas no vistos durante el entrenamiento.
+El problema que resuelve es el de la integracion de datos: al unir tablas de fuentes distintas (catalogo de producto, registros clinicos, portales estadisticos) hay que identificar que columna de la tabla A corresponde a que columna de la tabla B, con nombres heterogeneos, idiomas distintos o incluso sin cabeceras. El autor publica resultados sobre los 551 escenarios oficiales del benchmark Valentine, sobre armonizacion biomedica Magneto/GDC y sobre conjuntos de prueba sinteticos y reales fuera de distribucion, con hasta un 99,42 % de precision en modo de aplicacion automatica a umbral 0,90.
 
-Su relevancia actual radica en que declara resultados de referencia sobre el benchmark oficial Valentine (551 tareas) y Magneto GDC sin solapamiento de entrenamiento, con licencia Apache-2.0 y procedencia estrictamente permisiva, lo que facilita su adopción en entornos empresariales y de investigación.
+Es relevante ahora por dos motivos practicos: rinde por delante de los metodos clasicos del benchmark Valentine (COMA, Similarity Flooding, Jaccard-Levenshtein) declarados por el propio autor, y su tamano (307 millones de parametros, repositorio de 1,2 GB) permite desplegarlo en una sola GPU, incluida una GPU de consumo en cuantizacion de 4 a 8 bits, si se genera la version cuantizada. La ficha se limita a los datos publicados por el autor; no se han publicado resultados de benchmarks verificados de forma independiente.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer multilingüe con atención axial 2D, emparejamiento Sinkhorn y memoria de historial con compuerta (`gated_xattn`); inicializado desde `Alibaba-NLP/gte-multilingual-base` |
-| Parámetros totales | 307.164.897 |
-| Parámetros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer con atencion axial 2D y memoria de historial condicionada por conflictos (`gated_xattn`), construida sobre el codificador `Alibaba-NLP/gte-multilingual-base` |
+| Parametros totales | 307.164.897 |
+| Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | Multilingüe: en, de, fr, es, pt, it, nl, sv, da, nb, pl, tr, ru, ar, zh, ja, ko |
+| Tipos de cuantizacion | No disponible (el autor no publica versiones cuantizadas; al ser pesos safetensors de PyTorch, caben cuantizaciones de 8 y 4 bits en carga) |
+| Idiomas soportados | 17 idiomas declarados: en, de, fr, es, pt, it, nl, sv, da, nb, pl, tr, ru, ar, zh, ja, ko |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (librería PyTorch) |
+| Formato de pesos | PyTorch safetensors (repositorio de 1,2 GB) |
+
+Otros metadatos: `library_name: pytorch`, `pipeline_tag: tabular-classification`, modelo base `Alibaba-NLP/gte-multilingual-base` con fine-tuning. Repositorio creado el 23 de diciembre de 2026 y actualizado el 25 de diciembre de 2026. Descargas registradas en el Hub en el momento de la consulta: 19.
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del encoder multilingüe `Alibaba-NLP/gte-multilingual-base` y lo adapta a una tarea de clasificación tabular estructurada. Sobre la representación del encoder se aplica una atención axial 2D que modela conjuntamente la estructura de filas y columnas de la tabla, en lugar de tratar cada columna de forma aislada. El emparejamiento final entre columnas de origen y destino se resuelve mediante una asignación óptima con Sinkhorn, que produce una matriz de correspondencias probabilística y permite extraer métricas como Recall@GT o F1 en emparejamiento 1:1 duro.
+El modelo hereda el codificador multilingue `gte-multilingual-base` (Alibaba-NLP) y lo reentrena para una tarea de emparejamiento estructural. Las etiquetas del repositorio indican atencion axial (`axial-attention`), una cabeza de emparejamiento basada en Sinkhorn (`sinkhorn`, matriz de transporte para asignacion 1:1) y una memoria de historial con compuerta cruzada (`gated_xattn`) que recibe los mapeos previos. Esta memoria es la que permite, segun el autor, evitar la repeticion ciega de enlaces obsoletos: en el reto `slot_history` de 4.608 oportunidades de conflicto, la tasa de repeticion de un mapeo caducado es del 0,00 %, frente al 100 % de repeticion ciega que el autor atribuye a los sesgos escalares de historial.
 
-Un componente diferencial es la memoria de historial con compuerta (`gated_xattn`), diseñada para escenarios donde existen correspondencias históricas previas que pueden estar obsoletas. Según la model card, esta memoria conflict-aware logra un 0,00 % de repetición de enlaces obsoletos en 4.608 oportunidades del reto `slot_history`, frente al 100 % de repetición ciega con sesgos escalares de historial.
-
-El entrenamiento se realizó exclusivamente con datos tabulares abiertos de procedencia permisiva más pares sintéticos, con un cortafuegos de contaminación estricto que garantiza cero solapamiento con los conjuntos de evaluación. La model card no detalla el número total de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO; estos datos figuran como no disponibles.
+El entrenamiento combina datos tabulares permisivos de fuentes abiertas con pares sinteticos y aplica, segun la model card, un muro de contaminacion estricto para que no haya solapamiento con los conjuntos de evaluacion: Valentine (ChEMBL, TPC-DI, OpenData, Wikidata y Magellan) declarado con 0 % de solapamiento de entrenamiento, y Magneto GDC (10 estudios de cancer, 165 columnas fuente mapeadas contra 736 columnas diana). No se publica el numero de tokens, la composicion exacta del corpus ni si se empleo RLHF o DPO. Tampoco se especifica la longitud de contexto efectiva ni la dimension de los embeddings producidos.
 
 ## Capacidades
 
-- Emparejamiento de columnas entre dos tablas (schema matching) con salida de correspondencias 1:1 y puntuaciones calibradas.
-- Clasificación tabular y armonización de esquemas entre fuentes heterogéneas.
-- Uso de señales de instancia (valores de celdas) además de cabeceras, con un modo "values-only" que funciona sin cabeceras de origen.
-- Generalización cross-lingüe, incluyendo emparejamiento zero-shot entre idiomas no vistos en entrenamiento (por ejemplo, sueco ↔ inglés).
-- Manejo de historial de correspondencias previas con detección de conflictos para no repetir enlaces obsoletos.
-- Calibración de confianza orientada a auto-aplicación, con umbrales de precisión alta (tau=0.90).
-- Capacidad multilingüe en 17 idiomas declarados.
-- No dispone de generación de texto, razonamiento libre, tool calling ni capacidades de visión o audio: es un modelo discriminativo especializado.
+- Emparejamiento 1:1 de columnas entre esquemas tabulares: el autor declara precision del 87,58 % y exhaustividad del 83,25 % en la metrica Hard 1:1 F1 del benchmark Valentine.
+- Emparejamiento basado solo en valores (`values-only`), sin cabeceras de la tabla origen: 84,60 % de F1 declarado.
+- Asignacion probabilistica por Sinkhorn, que produce una distribucion de correspondencia entre columnas y hace posible la reasignacion global en lugar de la coincidencia independiente.
+- Calibrada para aplicacion automatica: 99,42 % de precision en tablas no vistas de Valentine con umbral 0,90, y 99,96 % de exhaustividad al 99 % de precision en 8.224 pares sinteticos de calibracion (ECE de 0,0066).
+- Multilingue: 17 idiomas, con resultados declarados de 92,00 % de F1 en emparejamiento sueco-ingles en zero-shot.
+- Memoria de historial con deteccion de conflictos: evita reaprovechar enlaces antiguos cuando la evidencia actual contradice el historial.
+- Integracion sobre el dominio biomedico con Magneto/GDC (MRR de 0,6445 y Rec@5 de 0,7758).
+- No se declara soporte de tool calling, function calling, modo de razonamiento explicito (etiquetas think), vision, audio ni capacidad conversacional: es un modelo de puntuacion de correspondencias, no un generador de texto.
 
 ## Casos de uso
 
-- Integración de catálogos empresariales: al fusionar dos almacenes de datos con esquemas distintos, el modelo empareja columnas equivalentes (por ejemplo, `customer_id` frente a `id_cliente`) usando cabeceras y valores, reduciendo el trabajo manual de mapeo en pipelines ETL.
-- Armonización biomédica: en estudios clínicos con variables codificadas de forma heterogénea, el modelo puede alinear columnas de origen con un diccionario de destino (como los 736 objetivos GDC del benchmark Magneto), tal como reflejan sus resultados de MRR y Recall@5.
-- Auto-aplicación de mapeos con umbral de confianza: con tau=0.90 el modelo declara una precisión del 99,42 % en tablas no vistas de Valentine, lo que permite aplicar automáticamente las correspondencias de alta confianza y derivar solo las dudosas a revisión humana.
-- Migración de sistemas legados: al migrar una base de datos antigua a un nuevo esquema, el modelo propone el mapeo columna a columna incluso cuando los nombres están en idiomas distintos o son abreviaturas, gracias a su cobertura multilingüe.
-- Enriquecimiento de datos públicos y cívicos: para combinar conjuntos de datos abiertos de distintas administraciones (por ejemplo, tablas estadísticas sueco-inglesas del benchmark PxWeb), el modelo logra un F1 de 0,92 en emparejamiento zero-shot entre idiomas.
-- Detección de cambios en esquemas con historial: en un sistema que ya tiene mapeos previos, la memoria con compuerta evita reutilizar correspondencias obsoletas cuando el esquema de origen ha cambiado, algo crítico en pipelines que se ejecutan periódicamente.
-- Emparejamiento sin cabeceras: cuando las tablas de origen llegan sin nombres de columna (por ejemplo, exportaciones anónimas), el modo values-only mantiene un F1 de 0,8460, útil para ingesta de ficheros planos sin metadatos.
+- Integracion de catalogos de producto en comercio electronico: al fusionar el catalogo de un proveedor con el maestro de la empresa, el modelo empareja atributos como "color" o "ancho" aunque el nombre venga en otro idioma o con abreviaturas, gracias al codificador multilingue gte y a la asignacion Sinkhorn 1:1.
+- Armonizacion de datos clinicos entre estudios: el flujo de Magneto GDC (10 estudios de cancer, 165 columnas fuente a 736 columnas diana GDC) es reproducible con el modelo para ordenar candidatos y despues revisar manualmente solo los de baja confianza, dados su MRR de 0,6445 y su Rec@5 de 0,7758.
+- Canalizacion hacia almacenamiento y ETL: integrado como paso previo a dbt o Airflow, el modelo propone el mapeo columna a columna y, con el umbral 0,90, aplica automaticamente los enlaces de alta confianza (99,42 % de precision declarada) dejando en cola solo el resto.
+- Catalogos estadisticos y portales publicos: con 92,00 % de F1 en pares reales sueco-ingles de PxWeb, es util para unificar tablas de institutos estadisticos en distintos idiomas antes de cargarlas en un data warehouse.
+- Unificacion de esquemas en federacion de bases de datos de investigacion: para bases con decenas de tablas y cabeceras inconsistentes, la comparacion axial de dos tablas por ejecucion evita la expansion combinatoria que tienen los metodos clasicos del benchmark Valentine.
+- Tablas sin cabeceras de origen: con un 84,60 % de F1 declarado en modo solo-valores, sirve para recuperar correspondencias cuando la tabla origen pierde los nombres de columna (exportaciones, ficheros legados, volcados).
+- Aplicacion agentica: el modelo no conversa, pero su salida ordenada por probabilidad puede alimentar un agente de integracion que inicie un paso de aclaracion con el usuario por cada emparejamiento por debajo del umbral.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados de forma independiente):
+Los datos siguientes son los declarados por el autor en el `model-index` de la model card; ninguno figura como verificado de forma independiente.
 
-| Evaluación | Métrica | Valor |
+| Evaluacion | Metricas declaradas |
+|---|---|
+| Valentine (551 tareas oficiales, 0 % solapamiento de entrenamiento) | Hard 1:1 F1 = 0,8536 (precision 0,8758, exhaustividad 0,8325); Recall@GT oficial con Sinkhorn P = 0,8079; precision en aplicacion automatica (tau=0,90) = 0,9942 |
+| Magneto GDC (10 estudios de cancer, 165 columnas fuente a 736 dianas) | MRR = 0,6445; Recall@1 = 0,5333; Recall@5 = 0,7758 |
+| Zero-shot sueco-ingles (508 pares reales PxWeb, CC-BY-4.0) | Hard 1:1 F1 (tau=0,01) = 0,9200 |
+| Holdout real OOD de empresa, sector civic y cientifico (792 pares no-WDC) | Hard 1:1 F1 (tau=0,40) = 0,9371 |
+| Suite sintetica permisiva (61.468 pares): en distribucion (13.244 pares) | F1 = 0,9996 |
+| Suite sintetica: dominios no vistos (20.000 pares) | F1 = 0,9887 |
+| Suite sintetica: personas e idiomas no vistos (20.000 pares) | F1 = 0,9438 |
+| Suite sintetica: solo valores, sin cabeceras (F1) | F1 = 0,8460 |
+| Reto `slot_history` (576x6, menor es mejor) | Tasa de repeticion de historial obsoleto = 0,0000 (0 de 4.608) |
+
+Comparaciones declaradas por el autor sobre Valentine completo (551 tareas):
+
+| Modelo | Recall@GT oficial | Hard 1:1 F1 |
 |---|---|---|
-| Valentine oficial (551 tareas, sin solapamiento) | Hard 1:1 F1 (tau=0.01) | 0,8536 |
-| Valentine oficial (551 tareas) | Recall@GT (Sinkhorn P) | 0,8079 |
-| Valentine oficial (551 tareas) | Auto-Apply Precision (tau=0.90) | 0,9942 |
-| Magneto GDC (10 estudios → 736 objetivos) | MRR | 0,6445 |
-| Magneto GDC | Recall@1 | 0,5333 |
-| Magneto GDC | Recall@5 | 0,7758 |
-| PxWeb sv↔en zero-shot (508 pares reales) | Hard 1:1 F1 (tau=0.01) | 0,9200 |
-| Holdout real OOD (792 pares no WDC) | Hard 1:1 F1 (tau=0.40) | 0,9371 |
-| Suite sintética permisiva (61.468 pares) | F1 in-distribution (13.244 pares) | 0,9996 |
-| Suite sintética permisiva | F1 OOD dominios no vistos (20.000 pares) | 0,9887 |
-| Suite sintética permisiva | F1 OOD personas e idiomas no vistos (20.000 pares) | 0,9438 |
-| Suite sintética permisiva | F1 values-only sin cabeceras | 0,8460 |
-| Reto `slot_history` (576×6) | Tasa de repetición obsoleta (menor es mejor) | 0,0000 |
+| `lovetech-ai/schema-matcher-base` | 80,79 % | 85,36 % |
+| COMA (Schema + Instances), TU Delft | +13,0 pts inferior | +28,0 pts inferior |
+| COMA (Schema-Only), TU Delft | +15,3 pts inferior | +14,9 pts inferior |
+| Similarity Flooding, TU Delft | +27,3 pts inferior | +29,0 pts inferior |
+| Jaccard-Levenshtein, TU Delft | +41,5 pts inferior | +29,9 pts inferior |
+| Distribution-Based, TU Delft | +46,2 pts inferior | +48,7 pts inferior |
+| `Alibaba-NLP/gte-multilingual-base` congelado | +39,8 pts inferior | +21,7 pts inferior |
 
-La model card también declara comparativas frente a métodos oficiales de TU Delft en Valentine (COMA Schema+Instances, COMA Schema-Only, Similarity Flooding, Jaccard-Levenshtein, Distribution-Based) y frente a su encoder base congelado `gte-multilingual-base`, con mejoras de entre +13,0 y +46,2 puntos de Recall@GT según el método. Estas cifras proceden del autor y no se han verificado de forma independiente.
+Desglose por escenario de Valentine declarado por el autor: Unionable 89,7 %, Joinable 88,3 %, View-Unionable 73,9 %, Semantically-Joinable 72,5 % y Magellan 100,0 %.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 307 millones de parámetros, en FP16 se sitúa en torno a 0,6-0,8 GB de pesos, más overhead de activaciones y del procesamiento de tablas; en FP32 rondaría 1,2-1,5 GB. No se han publicado cifras oficiales de VRAM.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM debería ser suficiente para inferencia en FP16; tarjetas como RTX 3060, RTX 4090, A100 o H100 son válidas, aunque el modelo no requiere hardware de gama alta.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU consumer moderna con 4 GB o más de VRAM.
-- Opciones de despliegue: al ser un modelo PyTorch con pesos safetensors y arquitectura personalizada (atención axial, Sinkhorn, memoria con compuerta), no se declara compatibilidad con vLLM, llama.cpp, Ollama o TGI. El despliegue previsible es mediante PyTorch o un servidor de inferencia propio que cargue el código del repositorio. No disponible información sobre integración con frameworks estándar.
-- Latencia y throughput: no disponible.
+- Parametros y tamano: 307,16 millones de parametros en safetensors; el repositorio ocupa 1,2 GB (mas que los 1,23 GB de peso bruto en fp32, por lo que el repo incluye activos adicionales).
+- VRAM estimada en inferencia (calculo no publicado por el autor): del orden de 1,5 a 2 GB en fp16, aproximadamente 1 GB en 8 bits y alrededor de 0,7 GB en 4 bits, mas el sobrecoste de los tensores activos al puntuar bloques de filas de dos tablas. No hay cifra oficial de memoria.
+- GPU recomendadas: no declaradas por el autor. Por tamano, el modelo cabe en GPU de consumo como RTX 3060 12 GB, RTX 4070 u RTX 4090 sin cuantizar; para lotes grandes de pares de tablas o mayor exhaustividad en la matriz de asignacion conviene una A100 u H100.
+- Opciones de despliegue: el repo es `pytorch` con safetensors y no publica versiones GGUF ni ONNX, por lo que llama.cpp y Ollama no lo soportan de forma directa. El despliegue natural es un script PyTorch propio o un servidor de inferencia que cargue el checkpoint; TGI no cubre la tarea de emparejamiento de tablas sin adaptacion.
+- Latencia y throughput: no disponibles. La tarea implica calcular embeddings por columna y una matriz de asignacion Sinkhorn por par de tablas, cuya coste crece con el numero de columnas de cada tabla; no se publican tiempos medidos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Idioma | Licencia | Rendimiento en Valentine |
 |---|---|---|---|---|---|
-| lovetech-ai/schema-matcher-base | 307 M | No disponible | Schema matching neural (axial + Sinkhorn + memoria) | Apache-2.0 | Hugging Face |
-| Alibaba-NLP/gte-multilingual-base | No disponible en la información | No disponible | Encoder multilingüe de propósito general | Apache-2.0 | Hugging Face |
-| COMA (Schema+Instances), TU Delft | No disponible | No disponible | Schema matching clásico con esquema e instancias | No disponible | Benchmark Valentine |
-| COMA (Schema-Only), TU Delft | No disponible | No disponible | Schema matching basado solo en esquema | No disponible | Benchmark Valentine |
+| `lovetech-ai/schema-matcher-base` | Encoder con atencion axial y Sinkhorn | 307,16 M | 17 idiomas | Apache-2.0 | 85,36 % F1 y 80,79 % Recall@GT (declarado por el autor) |
+| `Alibaba-NLP/gte-multilingual-base` | Codificador de embeddings multilingue | No disponible en la fuente | Multilingue | Apache-2.0 | 39,8 pts menos de Recall@GT y 21,7 pts menos de F1 (declarado por el autor) |
+| COMA (Schema + Instances), TU Delft | Metodo clasico de emparejamiento de esquemas | No aplica (algoritmo) | No aplica | No disponible en la fuente | 13,0 pts menos de Recall@GT y 28,0 pts menos de F1 (declarado por el autor) |
+| Jaccard-Levenshtein | Heuristica lexica | No aplica | No aplica | No disponible en la fuente | 41,5 pts menos de Recall@GT y 29,9 pts menos de F1 (declarado por el autor) |
 
-La comparativa se limita a los métodos citados en la model card. El modelo base `gte-multilingual-base` es un encoder genérico, no especializado en schema matching, y según el autor queda 39,8 puntos de Recall@GT por debajo. Los métodos COMA de TU Delft son referencias del benchmark Valentine, no modelos publicados en Hugging Face con los datos disponibles. No se dispone de información sobre otros modelos comparables de la misma categoría.
+No se dispone de datos de otros modelos neuronales de *schema matching* comparables en la informacion proporcionada; la comparativa con alternativas neuronales queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Los resultados de benchmarks son declarados por el autor y figuran como no verificados; conviene reproducirlos antes de tomar decisiones de producción.
-- No se detalla la longitud de contexto ni el límite de columnas o filas por tabla que el modelo puede procesar; tablas muy anchas o muy largas podrían requerir truncado o segmentación.
-- El modelo es discriminativo y especializado: no genera texto ni razona libremente, por lo que no sirve para tareas fuera del emparejamiento tabular.
-- La calibración de precisión alta (99,42 % a tau=0.90) se declara sobre tablas de Valentine; en dominios muy alejados de los datos de entrenamiento la precisión podría degradarse.
-- El modo values-only reduce el F1 a 0,8460, por debajo del modo con cabeceras, lo que supone una limitación en escenarios sin metadatos.
-- No se han publicado análisis de sesgos por idioma o dominio; el rendimiento puede variar entre los 17 idiomas declarados.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo se apoya en `gte-multilingual-base`, cuya licencia también es Apache-2.0 según la información disponible; conviene verificar las condiciones del modelo base antes de desplegar.
-- La arquitectura personalizada (atención axial, Sinkhorn, memoria con compuerta) implica que no funciona directamente con servidores de inferencia estándar; requiere cargar el código del repositorio.
-- Riesgo de alucinación: al ser un modelo de emparejamiento, el riesgo se traduce en falsos positivos de correspondencia; los umbrales de confianza y la revisión humana de casos dudosos son recomendables.
+- Todos los numeros de rendimiento proceden del autor y figuran como no verificados en el propio `model-index`. Las comparativas con COMA, Similarity Flooding, Jaccard-Levenshtein y Distribution-Based se presentan como diferencias relativas, sin la fuente del sistema de referencia.
+- Los conjuntos sinteticos de evaluacion (61.468 pares) estan generados por el propio autor, por lo que los valores cercanos a 1 (0,9996 en distribucion) deben leerse como evidencia de ajuste al generador, no como rendimiento real.
+- El rendimiento en escenarios de Valentine mas exigentes baja de forma notable: View-Unionable 73,9 % y Semantically-Joinable 72,5 %, frente al 100 % declarado en Magellan. En dominios con relaciones semanticas no lexicales conviene revision humana.
+- Con modelos de 307 millones de parametros el riesgo de alucinacion se traslada al emparejamiento: un enlace incorrecto aplicado automaticamente puede corromper una unificacion de datos. La recomendacion operativa es usar el umbral alto (tau=0,90) solo para auto-aplicacion y revisar el resto.
+- Sesgos concretos: no se publican analisis de sesgo por tipo de tabla, dominio sectorial ni idioma. El zero-shot sueco-ingles se evalua con 508 pares, una muestra pequena.
+- Longitud de contexto y numero maximo de columnas por tabla no estan documentados; no hay garantia publicada sobre el comportamiento con esquemas muy anchos.
+- Licencia Apache-2.0: permite uso comercial y modificacion con atribucion, pero el autor declara que el entrenamiento uso solo datos permisivos, sin auditabilidad publica del corpus ni del muro de contaminacion mencionado.
+- No es un modelo generativo: no responde preguntas, no redacta y no admite tool calling; integrarlo en un flujo agentico exige logica externa.
+- Repositorio joven (creado en diciembre de 2026) con 19 descargas y 0 likes en el momento de la consulta: sin base comunitaria de incidencias ni soporte contrastado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/lovetech-ai/schema-matcher-base
 - Modelo base: https://huggingface.co/Alibaba-NLP/gte-multilingual-base
-- Benchmark Valentine (referencia citada en la model card): no disponible como enlace en la información proporcionada
-- Benchmark Magneto GDC (referencia citada en la model card): no disponible como enlace en la información proporcionada
-- Repositorio de código o demo: no disponible en la información proporcionada
+- Benchmark Valentine (TU Delft), citado en la model card: no disponible como URL en la informacion proporcionada
+- Benchmark Magneto GDC, citado en la model card: no disponible como URL en la informacion proporcionada
+- Imagen del benchmark en el repositorio: assets/benchmark_valentine.png (ruta relativa dentro del repo de Hugging Face)
+- Otros enlaces (papers, blogs, repositorios, demos): no disponibles en la informacion proporcionada

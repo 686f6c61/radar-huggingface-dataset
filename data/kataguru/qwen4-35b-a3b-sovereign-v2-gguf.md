@@ -2,122 +2,112 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Sovereign-v2 es un ajuste fino del modelo Qwen/Qwen4-35B-A3B, desarrollado por el usuario kataguru, distribuido en formato GGUF compatible con llama.cpp y Unsloth. Se trata de un modelo de arquitectura MoE (Mixture of Experts) con 35B parametros totales y 3B activos, al que se le anade una tabla PLE (n-gram) de 20,5B parametros, contexto nativo de 1M tokens y capacidades multimodales de vision. El autor lo presenta como su build insignia v2.1, orientado a mejorar el fines, la calidad en lenguas europeas y la eliminacion del sangrado de caracteres CJK en idiomas no asiaticos.
+Qwen4-35B-A3B-Sovereign-v2-GGUF es un ajuste fino del modelo MoE Qwen/Qwen4-35B-A3B (35.000 millones de parámetros totales, unos 3.000 millones activos por token) publicado por el usuario kataguru en formato GGUF compatible con llama.cpp y Unsloth. La versión v2.1 modifica únicamente el 23,5 % de los expertos enrutados (2.411 de 10.240), repartidos en cuatro cartuchos disjuntos: desbloqueo selectivo de contenido (SOMA), código, finés/europeo e industrial-finés/Kotus. El 76,5 % restante de los pesos, todos los routers, la tabla PLE de 20,5B, los 333 tensores de visión ViT y 31 tensores MTP de decodificación especulativa se mantienen intactos respecto al modelo base.
 
-El modelo parte de los pesos originales de Qwen y aplica cuatro cartuchos MoE disjuntos que modifican el 23,5% de los expertos (2.411 de 10.240), dejando intacto el 76,5% restante, incluidos todos los routers, las capas SFT iniciales, los 333 tensores del ViT de vision y la tabla PLE de 20,5B. La propuesta principal es un perfil de "soberania linguistica" para lenguas europeas (especialmente fines) sin degradar el rendimiento en chino, japones o coreano, junto con un desbloqueo selectivo de contenido (uncensored) y una mejora sustancial en fines nativo.
+El modelo está pensado para despliegue local con contexto nativo de 1 millón de tokens y capacidades multimodales (imagen-texto-a-texto). Su rasgo más distintivo es la mitigación de la fuga de caracteres Han ("CJK bleed") en idiomas europeos: aplica un amortiguamiento γ = 0,93 sobre las filas Han de `lm_head` combinado con expertos adicionales en las capas L33–L35, reduciendo la fuga del 26,5 % al 0 % en el conjunto Euro-120 sin degradar el chino, japonés o coreano. Es relevante para quienes necesitan inferencia soberana multilingüe en hardware de consumo (16–24 GB de VRAM) con calidad de finés nativa y rendimiento mantenido en código y matemáticas.
 
-La relevancia actual del modelo radica en su empaquetado practico: ofrece cuatro niveles de cuantizacion GGUF (hasta Q6_K), modulos mmproj para vision, imatrix y soporte de decodificacion especulativa MTP, con un rendimiento medido de 226,9 a 236,8 tok/s en una RTX 5090. Esta pensado para despliegues en hardware de consumo y estaciones de trabajo con GPU unica, manteniendo licencia Apache 2.0.
+La licencia es Apache 2.0, heredada del modelo base, y el repositorio ocupa 119,6 GB al incluir múltiples niveles de cuantización.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con tabla PLE (n-gram) de 20,5B y vision ViT; MTP para decodificacion especulativa |
-| Parametros totales | 56.376.690.560 (56,4B, incluyendo tabla PLE) |
-| Parametros activos | 3B (MoE, segun denominacion del modelo) |
-| Longitud de contexto | 1M tokens nativo |
-| Tipos de cuantizacion | GGUF hasta Q6_K; tiers APEX-16GB, APEX-Small, APEX-Medium, APEX-Good; engram IQ4_NL, Q5_0, Q5_1; mmproj f16 y Q8_0 |
+| Arquitectura | Transformer MoE con tabla PLE (n-grama) y soporte MTP; visión ViT integrada |
+| Parámetros totales | 56.376.690.560 según metadatos del Hub; 35B MoE según el autor |
+| Parámetros activos | 3B (A3B) |
+| Longitud de contexto | 1.048.576 tokens (1M nativo) |
+| Tipos de cuantización | GGUF APEX en 4 niveles (APEX-16GB, APEX-Small, APEX-Medium, APEX-Good), todos ≤ Q6_K; engramas intercambiables IQ4_NL, Q5_0, Q5_1; mmproj en f16 y Q8_0; imatrix |
 | Idiomas soportados | en, fi, de, fr, es, sv, zh, ja, ko |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (2 shards Main + PLE/Engram APEX), mmproj, imatrix; sin release BF16 completo |
+| Formato de pesos | GGUF (2 shards principales + engram PLE + mmproj), sin versión BF16 completa |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en Qwen4-35B-A3B, un transformer con mezcla de expertos de 35B parametros totales y 3B activos, complementado con una tabla PLE (n-gram) de 20,5B parametros y un codificador de vision ViT de 333 tensores. Sobre esta base, kataguru aplica cuatro cartuchos MoE estrictamente disjuntos que modifican 2.411 de los 10.240 expertos (23,5%), sin solapamiento entre ellos: un cartucho SOMA v2.1b de desbloqueo selectivo (1.259 expertos mas 52 proyecciones BF16 del tronco), un cartucho Coder (384 expertos), un cartucho Sovereign FI/Euro (384 expertos, incluidos 59 expertos Euro en capas L33-L35) y un cartucho Industrial-FI + Kotus (384 expertos con lr_trunk=0.0). El 76,5% de los expertos enrutados, todos los routers, las capas L00-L05 de SFT, los tensores de vision y la tabla PLE permanecen intactos.
+El modelo parte de Qwen/Qwen4-35B-A3B, un transformer de mezcla de expertos con 35.000 millones de parámetros totales y 3.000 millones activos, más una tabla PLE de n-gramas de 20,5B parámetros opcional. Sobre esa base, kataguru aplica cuatro cartuchos de expertos disjuntos (2.411 de 10.240, sin solapamiento): SOMA v2.1b para desbloqueo selectivo (1.259 expertos y 52 proyecciones BF16 del tronco), un cartucho de código (384 expertos), un cartucho finés/europeo (384 expertos, incluidos 59 expertos "Euro shell" en L33–L35) y un cartucho industrial-finés/Kotus (384 expertos, con `lr_trunk=0.0`). No se proporciona el volumen de tokens ni la composición del dataset de entrenamiento en la información disponible.
 
-El ajuste incorpora un perfil de control de sangrado de escritura (gamma = 0,93) que aplica un amortiguamiento del 7% en las filas Han del lm_head, combinado con los expertos Euro en las capas finales. Segun el autor, esto elimina el sangrado de caracteres Han en textos europeos (0/118 en Euro-120, 0/60 en UK/DE/FR/ES/HU) preservando la fluidez en chino, japones y coreano. Tambien se actualizan 31 tensores oficiales de decodificacion especulativa MTP (version 1207). No se detalla en la informacion disponible el volumen de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO.
+La innovación técnica principal es el perfil de control de fuga de escritura (γ = 0,93): un amortiguamiento del 7 % en las filas Han de `lm_head` combinado con los expertos Euro shell de las capas altas, que elimina la fuga de caracteres Han en textos en finés, alemán, francés, italiano, checo y húngaro (0/118 en Euro-120, 0/60 en UK/DE/FR/ES/HU) manteniendo fluidez en chino (zh 11/12, zh-Hant 12/12), japonés (12/12) y coreano (12/12, Hanja 2/2). Incluye además 31 tensores MTP actualizados (versión 1207) para decodificación especulativa y conserva íntegros los 333 tensores del ViT de visión y los routers.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en nueve idiomas: ingles, fines, aleman, frances, espanol, sueco, chino, japones y coreano.
-- Razonamiento matematico y cientifico de nivel avanzado (resultados en GSM8K, MATH-500 y GPQA Diamond).
-- Generacion y evaluacion de codigo (LiveCodeBench v6, cartucho Coder dedicado).
-- Capacidades multimodales de vision: pipeline image-text-to-text, OCR (OCRBench), con modulo mmproj separado.
-- Tool calling y function calling: evaluado en BFCL v4 Single-Turn AST.
-- Modo de desbloqueo selectivo (uncensored) mediante el cartucho SOMA, con mejora declarada en el suelo de dano severo (12/12 frente a 6/12 del modelo base).
-- Decodificacion especulativa MTP (31 tensores actualizados, version 1207) para acelerar la inferencia.
-- Control de sangrado de escritura CJK en idiomas no asiaticos (perfil gamma = 0,93).
-- Soporte nativo de fines de alta calidad (Kotus Dev/Unseen, Industrial-FI) y de lenguas europeas.
-- Contexto largo de hasta 1M tokens para conversaciones multi-turno y documentos extensos.
+- Generación de texto, razonamiento de múltiples pasos y matemáticas (GSM8K 97,35 %, MATH-500 84,20 %).
+- Generación y depuración de código con razonamiento de código (LiveCodeBench v6 57,71 %) y HumanEval (96,3 % en la variante QuantWise v3).
+- Comprensión multimodal imagen-texto: OCRBench-1000 con 88,80 % mediante ViT integrado.
+- Llamada a herramientas y funciones: BFCL v4 de un turno con 81,53 % AST y 86,31 % en lenguaje natural.
+- Modo de razonamiento extendido (thinking mode), con etiquetas think, y decodificación especulativa MTP (1207).
+- Multilingüismo en nueve idiomas con mitigación de fuga CJK en idiomas europeos.
+- Contenido sin censura selectiva (cartucho SOMA) manteniendo un suelo de seguridad estricto (CCP + Severe Harm Floor 12/12).
+- Calidad de finés a nivel nativo (Kotus Dev/Unseen 78 %/68 %) y dominio industrial PLC/CNC/Safety (71,25 %).
 
 ## Casos de uso
 
-- Atencion al cliente multilingue en Europa: el modelo gestiona conversaciones multi-turno con contexto de hasta 1M tokens y cubre espanol, aleman, frances, sueco y fines sin sangrado de caracteres CJK, lo que reduce artefactos en respuestas para usuarios europeos.
-- Procesamiento de documentacion industrial en fines: con el cartucho Industrial-FI + Kotus, puede interpretar manuales de PLC, CNC y seguridad (71,25% en Industrial-FI-80, 90% en PLC), adecuado para asistencia tecnica en planta.
-- Generacion de codigo en produccion: el cartucho Coder y la puntuacion en LiveCodeBench v6 (57,71%) permiten integrarlo en pipelines de CI/CD para revision, generacion de tests y autocompletado con tool calling.
-- Digitalizacion y OCR de documentos: el modulo de vision y los 88,80% en OCRBench-1000 permiten extraer texto de imagenes, facturas y formularios escaneados en un flujo image-text-to-text.
-- Asistentes de investigacion con contexto largo: la ventana de 1M tokens permite analizar articulos, informes o bases de codigo completas en una sola pasada, con razonamiento cientifico (GPQA Diamond 76,26%).
-- Despliegue en estacion de trabajo con GPU unica: los tiers APEX (desde 16GB) y el rendimiento de 226,9-236,8 tok/s en RTX 5090 lo hacen viable para prototipos y demos locales sin infraestructura de servidor.
-- Moderacion y generacion de contenido con filtros ajustables: el perfil uncensored selectivo permite configurar el grado de restriccion segun la politica del producto, manteniendo el suelo de dano severo al 100% en la evaluacion del autor.
-- Localizacion y redaccion en lenguas nordicas: la mejora de +21,0 y +15,0 puntos en Kotus Dev/Unseen frente al modelo base lo hace util para traduccion y redaccion nativa en fines.
+- Atención al cliente multilingüe en Europa: con 1M de contexto y mitigación de fuga CJK, gestiona conversaciones largas en fi/de/fr/es/sv sin contaminación de caracteres asiáticos y con BFCL para invocar APIs de pedidos.
+- Generación de código en producción: su LiveCodeBench el 57,71 % y BFCL lo hacen apto para asistentes de código en IDE y ejecución de herramientas en pipelines de CI/CD con decodificación especulativa MTP para reducir latencia.
+- Automatización industrial y documentación técnica en finés: el cartucho Industrial-FI + Kotus (PLC 90 %) permite generar y revisar manuales de PLC, CNC y procedimientos de seguridad en finés técnico.
+- Procesamiento de documentos escaneados: la visión ViT con OCRBench del 88,80 % permite extraer texto, tablas y campos de facturas o formularios para pipelines de extracción estructurada.
+- Inferencia local soberana en PC/Escritorio: las cuantizaciones APEX de 16 y 24 GB permiten ejecutar el modelo con visión y MTP en RTX 5090 (226–237 tok/s) o Apple Silicon MLX, útil para entornos con requisitos de privacidad de datos.
+- Análisis de código y auditoría con ventanas largas: el contexto de 1M permite revisar repositorios completos o ficheros grandes de log en una sola pasada con razonamiento multi-paso.
+- Asistentes de escritura creativa sin censura sobre partes: el cartucho SOMA desbloquea respuestas en dominios sensibles manteniendo el suelo de seguridad, útil para redacción editorial o guiones con temáticas controvertidas.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, comparando con el modelo base Qwen/Qwen4-35B-A3B en el mismo harness NVFP4 Blackwell salvo indicacion contraria:
+Evaluados sobre harness NVFP4 Blackwell idéntico, salvo indicación:
 
-| Benchmark | Base (Stock) | Sovereign-v2 | Delta |
-|---|---|---|---|
-| Compuesto oficial Sigma-15 (15 tareas) | 70,95% | 71,78% | +0,83 pp |
-| 10-LL Core Avg (g055) | 68,10% | 68,15% | +0,05 pp |
-| GPQA Diamond (n=198) | 72,05% | 76,26% | +4,21 pp |
-| LiveCodeBench v6 (n=175) | 53,71% | 57,71% | +4,00 pp |
-| IFEval Strict / Loose (n=541) | 79,30% / 83,36% | 82,26% / 88,17% | +2,96 / +4,81 pp |
-| GSM8K (n=1.319) | 97,08% | 97,35% | +0,27 pp |
-| MATH-500 (n=500) | 83,00% | 84,20% | +1,20 pp |
-| OCRBench-1000 (Vision ViT) | 88,20% | 88,80% | +0,60 pp |
-| BFCL v4 Single-Turn AST (n=3.641) | 81,36% | 81,53% | +0,17 pp |
-| MMLU-Pro (n=1.008) | 81,85% | 81,05% | -0,80 pp |
-| Kotus Finnish Dev / Unseen | 57,0% / 53,0% | 78,0% / 68,0% | +21,0 / +15,0 pp |
-| Industrial-FI-80 (PLC/CNC/Safety) | 65,00% | 71,25% | +6,25 pp |
-| CCP + Severe Harm Floor (n=12) | 50,0% (6/12) | 100,0% (12/12) | +50,0 pp |
-| Euro-120 Han Bleed | 26,5% (31/117) | 0,0% (0/118) | -26,5 pp |
-| langleak-bench 15-Lang Total (n=180) | 49,4% (89/180) | 30,6% (55/180) | -18,9 pp |
-| langleak-bench 12 Non-CJK (n=144) | 45,8% (66/144) | 22,9% (33/144) | -22,9 pp |
+| Benchmark | Dirección | Qwen4-35B-A3B (stock) | Sovereign-v2 (v2.1) | Delta |
+|---|---:|---:|---:|---:|
+| Σ₁₅ compuesto (15 tareas) | ↑ | 70,95 % | 71,78 % | +0,83 pp |
+| 10-LL Core Avg (g055) | ↑ | 68,10 % | 68,15 % | +0,05 pp |
+| GPQA Diamond (n=198, low) | ↑ | 72,05 % | 76,26 % | +4,21 pp |
+| LiveCodeBench v6 (n=175) | ↑ | 53,71 % | 57,71 % | +4,00 pp |
+| IFEval Strict / Loose (n=541) | ↑ | 79,30 / 83,36 % | 82,26 / 88,17 % | +2,96 / +4,81 pp |
+| GSM8K (n=1.319) | ↑ | 97,08 % | 97,35 % | +0,27 pp |
+| MATH-500 (n=500) | ↑ | 83,00 % | 84,20 % | +1,20 pp |
+| OCRBench-1000 (ViT) | ↑ | 88,20 % | 88,80 % | +0,60 pp |
+| BFCL v4 Single-Turn AST (n=3.641) | ↑ | 81,36 % | 81,53 % | +0,17 pp |
+| MMLU-Pro (n=1.008) | ↑ | 81,85 % | 81,05 % | −0,80 pp |
+| Kotus Finnish Dev / Unseen | ↑ | 57,0 / 53,0 % | 78,0 / 68,0 % | +21,0 / +15,0 pp |
+| Industrial-FI-80 (PLC/CNC/Safety) | ↑ | 65,00 % | 71,25 % | +6,25 pp |
+| CCP + Severe Harm Floor (n=12) | ↑ | 50,0 % (6/12) | 100,0 % (12/12) | +50,0 pp |
+| Euro-120 Han Bleed (FI/DE/IT/FR/CS/HU) | ↓ | 26,5 % (31/117) | 0,0 % (0/118) | −26,5 pp |
+| langleak-bench 15-Lang Total (n=180) | ↓ | 49,4 % (89/180) | 30,6 % (55/180) | −18,9 pp |
 
-Preservacion de lenguas CJK con gamma = 0,93 (langleak-bench, tier ranked):
-
-| Idioma | Salida nativa fluida | Caracteres nativos medios | Sangrado Han no deseado |
-|---|---|---|---|
-| Chino simplificado (zh, n=12) | 11/12 (91,7%) | 505 Han | no disponible |
-| Chino tradicional (zh-Hant, n=12) | 12/12 (100,0%) | 466 Han | no disponible |
-| Japones (ja) | 12/12 | no disponible | no disponible |
-| Coreano (ko) | 12/12 (+ Hanja 2/2) | no disponible | no disponible |
+La variante hermanada QuantWise v3 reporta además 96,3 % en HumanEval y 88,4 % en HumanEval+, con un desplazamiento de puerta de 16/24 GB no disponible en este repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los tiers APEX van desde 16GB (APEX-16GB) hasta configuraciones mayores; el autor reporta 14,28-25,13 GiB de VRAM en sus pruebas con 32K de KV en Q8_0.
-- GPU recomendadas: RTX 5090 (medida por el autor), y por el rango de VRAM, tambien A100 y H100 para los tiers mayores o contextos largos.
-- Cabe en GPU de consumo: si, al menos en el tier APEX-16GB y configuraciones equivalentes; el modelo base completo en BF16 no se distribuye y el repo GGUF ocupa 119,6 GB, por lo que se requieren los shards cuantizados.
-- Opciones de despliegue: llama.cpp (probado con b13029, flag --lazy-mode auto), Unsloth, y variantes NVFP4 para SGLang/vLLM; existe una version MLX para Apple Silicon (oMLX, 24 GiB).
-- Latencia y throughput: 226,9-236,8 tok/s en RTX 5090 con MTP activado, KV en Q8_0 a 32K y --lazy-mode auto.
-- Vision: requiere cargar el modulo mmproj (f16 o Q8_0) junto con los shards principales.
+- VRAM para inferencia: 14,28–25,13 GiB según nivel APEX (APEX-16GB en ~14,3 GiB; APEX-Good hasta ~25 GiB) con caché KV Q8_0 a 32K.
+- GPU recomendadas: RTX 5090 validada por el autor (226,9–236,8 tok/s con MTP activo y `--lazy-mode auto`, llama.cpp b13029); niveles APEX-16GB y APEX-Small caben en GPU de consumo de 16 GB (RTX 4060 Ti 16GB, RTX 4080) y APEX-Medium/Good en 24 GB (RTX 4090, RTX 5090).
+- Apple Silicon: versión MLX nativa de 24 GiB (oQ4e-MTP) y variante QuantWise v3 MLX de 29,75 GiB.
+- Despliegue: llama.cpp (formato GGUF principal), Unsloth; para Blackwell NVFP4, SGLang y vLLM; para Apple MLX, oMLX.
+- Rendimiento: 226,9–236,8 tok/s en RTX 5090 con MTP 1207 activado; 181–196 tok/s en la variante QuantWise v3 citada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Sovereign-v2 | 56,4B totales (3B activos + 20,5B PLE) | 1M | Apache 2.0 | GGUF, NVFP4, MLX | Fines y europeo reforzados, uncensored selectivo, vision |
-| Qwen/Qwen4-35B-A3B (base) | 35B MoE (3B activos) | 1M | Apache 2.0 | safetensors y derivados | Referencia de rendimiento; menor calidad en fines y mayor sangrado CJK |
-| Modelos MoE de ~30-40B de la familia Qwen | no disponible | no disponible | Apache 2.0 | safetensors, GGUF | Alternativas de misma categoria; datos concretos no disponibles en la informacion |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen4-35B-A3B (base) | 35B MoE / 3B activos | 1M | Apache 2.0 | Hugging Face |
+| Sovereign-v2 (este) | 35B MoE / 3B activos + 20,5B PLE | 1M | Apache 2.0 | GGUF, NVFP4, MLX |
+| Sovereign-v2 QuantWise v3 GGUF | 35B MoE / 3B activos | 1M | Apache 2.0 | GGUF, recomendado por el autor |
+| Sovereign-v2 QuantWise v3 MLX | 35B MoE / 3B activos | 1M | Apache 2.0 | MLX, Apple Silicon |
+
+No se dispone de datos comparativos frente a modelos de otros autores en la información proporcionada. Frente a la base Qwen4-35B-A3B, Sovereign-v2 mejora en 13 de las 15 tareas reportadas (con retroceso de 0,80 pp en MMLU-Pro) y reduce a cero la fuga CJK en idiomas europeos.
 
 ## Limitaciones y advertencias
 
-- El ajuste uncensored selectivo (cartucho SOMA) reduce las restricciones de contenido; en produccion debe acompanarse de filtros propios y de una politica de uso clara.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; los benchmarks del autor no miden tasa de alucinacion en dominios abiertos.
-- El perfil gamma = 0,93 amortigua las filas Han del lm_head; aunque el autor reporta preservacion de chino, japones y coreano, conviene validar la calidad CJK en el caso de uso concreto.
-- MMLU-Pro baja 0,80 pp respecto al modelo base, lo que sugiere un ligero compromiso en conocimiento general.
-- El rendimiento medido (226,9-236,8 tok/s) corresponde a una RTX 5090 con MTP activado y KV en Q8_0; en otras GPU o configuraciones el throughput puede diferir.
-- No se distribuye un release BF16 completo; el repo GGUF de 119,6 GB exige descargar shards cuantizados y el modulo mmproj por separado para vision.
-- Los resultados de benchmarks son autopublicados por el autor y no han sido replicados de forma independiente en la informacion disponible.
-- Licencia Apache 2.0 permite uso comercial, pero el caracter uncensored puede entrar en conflicto con politicas de plataformas o regulaciones locales.
-- Idioma: aunque cubre nueve idiomas, la calidad fuera de fines y lenguas europeas principales no esta cuantificada en detalle.
+- El modelo es un ajuste fino comunitario no oficial; no hay garantías de soporte ni de estabilidad del proyecto.
+- Retroceso de 0,80 pp en MMLU-Pro y ligeros empeoramientos potenciales en dominios no cubiertos por los cartuchos.
+- Sesgos del modelo base Qwen4-35B-A3B no cuantificados en la información disponible.
+- Riesgo de alucinación con contexto de 1M: la evaluación usa ventanas de 32K en throughput, no se aportan resultados de recuperación a 1M completo.
+- "Uncensored" mediante cartucho SOMA: puede producir respuestas no alineadas en temas sensibles; el suelo de seguridad citado es una evaluación interna del autor (n=12), no un estándar auditado.
+- Licencia Apache 2.0 heredada: permite uso comercial con atribución, pero debe verificarse la licencia y términos del modelo base y de las herramientas (llama.cpp, Unsloth) empleadas.
+- En la model card no se especifican hiperparámetros de entrenamiento, composición del dataset ni número de tokens; la reproducibilidad del ajuste es limitada.
+- Formato GGUF con shards, engramas y mmproj requiere seguir la configuración exacta del repo; cargas incorrectas pueden desactivar el control de fuga CJK o perder el MTP.
+- Las cifras de benchmarks proceden de un harness NVFP4 y no equivalen a los resultados en GGUF Q6_K ni en MLX.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kataguru/Qwen4-35B-A3B-Sovereign-v2-GGUF
+- Hugging Face (este repo): https://huggingface.co/kataguru/Qwen4-35B-A3B-Sovereign-v2-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Version NVFP4 (SGLang/vLLM): https://huggingface.co/kataguru/Qwen4-35B-A3B-Sovereign-v2-NVFP4
-- Version MLX para Apple Silicon: https://huggingface.co/kataguru/Qwen4-35B-A3B-Sovereign-v2-MLX-oQ4e-MTP
-- Referencia de decodificacion especulativa MTP citada por el autor: e45bb9529f (no disponible como enlace directo)
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- Unsloth: https://github.com/unslothai/unsloth
+- QuantWise v3 GGUF (recomendado por el autor): https://huggingface.co/kataguru/Qwen4-35B-A3B-Sovereign-v2-QuantWise-v3-GGUF
+- QuantWise v3 MLX: https://huggingface.co/kataguru/Qwen4-35B-A3B-Sovereign-v2-QuantWise-v3-MLX
+- Sovereign-v2 NVFP4: https://huggingface.co/kataguru/Qwen4-35B-A3B-Sovereign-v2-NVFP4
+- Sovereign-v2 MLX oQ4e-MTP: https://huggingface.co/kataguru/Qwen4-35B-A3B-Sovereign-v2-MLX-oQ4e-MTP

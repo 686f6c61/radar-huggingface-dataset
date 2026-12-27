@@ -2,116 +2,111 @@
 
 ## Resumen
 
-El repositorio `stdlogits/tga-algzoo` reúne un conjunto de 116 modelos pequenos entrenados especificamente para investigacion en interpretabilidad mecanica y razonamiento algoritmico. Son los gemelos ("twins") de ancho alineado de los modelos que el Alignment Research Center (ARC) publica en su AlgZoo, una coleccion de redes diminutas que resuelven tareas algoritmicas como `2nd_argmax`, `argmedian`, `median` y `longest_cycle` sobre un grid de tamano de capa oculta (`h`) por longitud de secuencia (`n`).
+`stdlogits/tga-algzoo` es un repositorio de modelos de investigación publicado por el usuario stdlogits (20 de diciembre de 2026) que contiene gemelos de arquitectura *width-matched* de los 116 modelos del AlgZoo de ARC (Alignment Research Center), un conjunto de redes recurrentes y transformers diminutos entrenados sobre tareas algorítmicas sintéticas: `2nd_argmax`, `argmedian`, `median` y `longest_cycle`. Los gemelos reproducen la anchura de cada modelo original (`d_model = h`, `mlp_dim = 2h`) pero sustituyen la arquitectura original por dos diseños propios: Bilinear Triply Gated Attention (bTGA) e Hybrid, que combina un `bGDN` (Gated DeltaNet con eigenganancia negativa) en la capa 0 con bTGA causal sin codificación posicional en la capa 1.
 
-Los gemelos emplean dos arquitecturas: **bTGA** (Bilinear Triply Gated Attention), usada para `longest_cycle`, y **hybrid** (bGDN en la capa 0 mas bTGA causal NoPE en la capa 1), usada para las familias de RNN de ARC (`2nd_argmax`, `argmedian`, `median`). Cada celda del grid se entrena con 5 semillas y se publica la mejor, junto con listados desensamblados `etaoin` en su marco canonico exacto y su version simplificada mecanicamente, ademas de circuitos por unidad (`k -> q -> ov -> mlp`).
+El objetivo no es el rendimiento en tareas de lenguaje natural, sino servir como objeto de estudio para interpretabilidad mecanística y *estimation*: todos los pesos se publican junto con desensamblados legibles (`model.etaoin` y `simplified.etaoin`) y circuitos a nivel de unidad (`circuit.json`, `circuit.png`). La relevancia actual reside en que, según la model card, los gemelos igualan o superan al modelo de ARC en la mayoría de celdas (56/56 en `2nd_argmax`, 20/20 en `argmedian` y `longest_cycle`, 11/20 en `median`) viendo solo 12,3 millones de secuencias frente a los 2^30 del modelo original.
 
-Su relevancia radica en que las no linealidades, normalizaciones y puertas actuan canal a canal, de modo que las unidades Q, K, OV, MLP SwiGLU y los controles `alpha`/`beta` de bGDN viven en una base privilegiada. Esto permite simplificar el modelo preservando fidelidad (>= 98,5 % de acuerdo sobre entradas de calibracion, KL medio <= 0,05 nats) y trazar circuitos atribuidos directamente sobre el listado simplificado, algo poco habitual en arquitecturas con atencion estandar.
+El repositorio ocupa 3,3 GB y contiene las cinco semillas de cada celda; no se publica pipeline de inferencia ni datos de idiomas.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | bTGA (Bilinear Triply Gated Attention) o hibrida bGDN + bTGA causal NoPE |
-| Parametros totales | Entre 148 y ~305 parametros por celda segun `d_model` (h) y `n` |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Igual a `n` del grid; valores observados: 2, 3, 4, 5, 6, 8, 10 |
-| Tipos de cuantizacion | No disponible (los modelos son float32; el listado reconstruye los pesos a precision float32) |
-| Idiomas soportados | No disponible (tareas simbolicas, no lenguaje natural) |
+| Arquitectura | Transformer de dos capas con atención triplemente gateada bilineal (bTGA) o híbrida (bGDN + bTGA causal NoPE), con routing residual Block AttnRes |
+| Parámetros totales | Variable por celda: desde 168 parámetros (`h=2, n=2`) hasta rangos superiores no desglosados en la información disponible; 116 modelos en total |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | Hasta 10 tokens según las celdas listadas (`n=2` a `n=10`); no se especifica un máximo global |
+| Tipos de cuantización | No disponible (pesos publicados en precisión de entrenamiento; los `.etaoin` reconstruyen a float32) |
+| Idiomas soportados | No disponibles (no es un modelo de lenguaje natural; opera sobre secuencias sintéticas de enteros) |
 | Licencia | MIT |
-| Formato de pesos | Safetensors (libreria PyTorch); listados `.etaoin` (canonico y simplificado) y `circuit.json` |
-
-**Notas de estructura del grid:** `d_model = h`, `mlp_dim = 2h`, `n_heads = 2` para `h` par y `>= 4`, y `n_heads = 1` en caso contrario. Cada celda se publica con 5 semillas y el gemelo seleccionado es la de mayor exactitud (o menor RMSE en `median`). El repo pesa ~1,3 GB en total.
+| Formato de pesos | Safetensors (PyTorch), más desensamblados `.etaoin` y ficheros `circuit.json` / `circuit.png` |
 
 ## Arquitectura y entrenamiento
 
-En **bTGA**, las queries y las keys pasan por SiLU y RMSNorm antes de aplicarse una matriz de enrutamiento bilinear por cabeza `B_h` que mezcla Q sobre K; una puerta sigmoidal de salida multiplica la salida de valor de cada cabeza. En **bGDN** (Gated DeltaNet con autovalores negativos), una convolucion depthwise con SiLU y Q/K normalizadas en L2 alimentan una recurrencia de Gated DeltaNet, tambien con enrutamiento `B_h`. La atencion en la capa 1 de los gemelos hibridos es causal y sin codificacion posicional (NoPE), y la lectura se realiza en el ultimo token, imitando a los modelos de ARC.
+Cada gemelo replica la anchura del modelo de ARC correspondiente (`d_model = h`, `mlp_dim = 2h`, `n_heads = 2` para `h` par y ≥ 4, 1 en caso contrario). La familia **Hybrid**, usada para las tareas RNN de ARC (`2nd_argmax`, `argmedian`, `median`), aplica bGDN en la capa 0 —convolución depthwise, SiLU, Q y K normalizados L2 y recurrencia Gated DeltaNet con eigenganancia negativa y matriz de routing `B_h`— y bTGA causal NoPE en la capa 1, con geometría de cabezas `2×H / 0.5×D` respecto a bTGA cuando `D_btga ≥ 8`. La familia **bTGA** (para `longest_cycle`) pasa Q y K por SiLU y RMSNorm antes de una matriz de routing bilineal por cabeza `B_h` que mezcla Q en K, y aplica una puerta sigmoide de salida sobre el valor de cada cabeza. Ambas usan routing residual Block AttnRes, escalado de rama `√(2/L)` con escalas aprendibles por subcapa, readouts escalados muP y *cooldown z-loss* de `1e-5`. Las no linealidades, normas y puertas son *channelwise*, lo que sitúa las unidades Q, K, OV, SwiGLU y los controles α/β de bGDN en una base privilegiada.
 
-Cada gemelo se entrena sobre 20,5 M de secuencias (10.000 pasos x 2.048 de batch), frente a las 2^30 secuencias que utilizan los modelos de ARC; el entrenamiento no esta igualado en datos. Las mejoras reportadas en la model card: en todas las celdas de `2nd_argmax` (56/56), `argmedian` (20/20) y `longest_cycle` (20/20) el gemelo iguala o supera a ARC; en `median` ocurre en 13/20. La proporcion mediana de unidades simplificadas respecto al total es del 90 % en `2nd_argmax`, `longest_cycle` y `argmedian`, y del 86 % en `median`.
-
-La simplificacion usa poda determinista por orden RelP, snapping, fusion de cabezas y unidades, reencuadre canonico de slots y redondeo, con umbral de fidelidad por defecto: >= 98,5 % de acuerdo, KL medio <= 0,05 nats y cola del peor 1 % <= 0,25 nats. El circuito por unidad se traza con atribucion RelP de una sola pasada estilo `neuron-lens`: escrituras directas al residual (`w_write · w_read` ponderadas por gradientes de preactivacion), enrutamiento bilinear `K -> Q` (`B_h`) y cuotas de enrutamiento de primer orden `Q / alpha / beta -> OV` dentro de la cabeza.
+El entrenamiento es de 6.000 pasos con lotes de 2.048 secuencias (12,3 millones de secuencias por gemelo, sin igualar datos con ARC), repetido con 5 semillas por celda. La tarea `median` se evalúa por RMSE; el resto por accuracy. No hay RLHF ni DPO. La simplificación mecanística (`simplify.py`) aplica poda ordenada por RelP, *snapping*, fusión de cabezas/unidades, reformulación canónica de slots, limpieza en el espacio nulo aguas abajo, esparsificación de pesos y poda `d -> k` de anchura mínima, con fidelidad calibrada a KL medio ≤ 0,05 nats (cola del 1% peor ≤ 1,0 nats) o 1 − RMSE/sd ≥ 98,5% en tareas escalares.
 
 ## Capacidades
 
-- Ejecucion exacta de tareas algoritmicas discretas: `2nd_argmax` (segundo mayor argumento), `argmedian`, `median` y `longest_cycle` (longitud del ciclo mas largo).
-- Razonamiento simbolico de secuencia fija: los modelos operan sobre ventanas de longitud `n` exactamente conocida, no sobre texto libre.
-- Interoperabilidad con listados `.etaoin`: cada seed trae su desensamblado canonico (que reconstruye los pesos a redondeo float32) y su version simplificada con comentarios de escritores y lectores por slot.
-- Trazabilidad de circuitos: `circuit.json` y `circuit.png` contienen la atribucion por unidad, con activacion media por grupo de tokens y por respuesta de la red.
-- Inspeccion de la base privilegiada: Q, K, OV, MLP SwiGLU y controles `alpha`/`beta` de bGDN quedan accesibles como unidades individuales.
-- No dispone de tool calling, funcion calling, modo thinking, vision, audio ni procesamiento de lenguaje natural.
+- Ejecución de tareas algorítmicas sintéticas sobre secuencias cortas de enteros: `2nd_argmax`, `argmedian`, `median` y `longest_cycle`.
+- Cómputo secuencial con recurrencia (bGDN) en la capa 0, lo que le permite operar con estado recurrente sobre longitudes variables dentro de las ventanas de entrenamiento.
+- Soporte nativo de análisis de interpretabilidad mecanística: pesos reconstruibles, desensamblados con comentarios de escritores/lectores por slot, circuitos `k -> q -> ov -> mlp` trazados con atribución RelP de una pasada estilo `neuron-lens`.
+- Routing residual configurable (Block AttnRes sobre `(blocks B K)`) y puertas channelwise que facilitan la identificación de unidades.
+- Atención bilineal Q→K por cabeza (`B_h`) y puerta sigmoide de salida por cabeza en bTGA.
+- No soporta generación de texto, tool calling, agentes, multilingüismo, visión ni audio; la model card no declara ninguna de esas capacidades.
 
 ## Casos de uso
 
-- **Investigacion en interpretabilidad mecanica de atencion con puertas**: el modelo permite estudiar como el enrutamiento bilinear `B_h` (K -> Q) contribuye a la prediccion, porque las unidades Q y K quedan aisladas y su atribucion se calcula de forma cerrada sobre el listado simplificado.
-- **Trazado automatico de circuitos en modelos pequenos**: sirve como banco de pruebas para validar metodologias tipo `neuron-lens` o atribucion RelP, con fidelidad medida (>= 98,5 % de acuerdo, KL <= 0,05 nats) y sin necesidad de infraestructura GPU intensiva.
-- **Estudio comparativo de recurrencias bGDN frente a atencion NoPE**: los gemelos hibridos (bGDN + bTGA) permiten aislar el efecto de la recurrencia en las tareas de ARC frente a la atencion pura, manteniendo identica anchura `d_model = h` y `mlp_dim = 2h`.
-- **Analisis de escalado por celda del grid**: con 56 celdas en `2nd_argmax` y 20 en cada una de las otras tareas, se puede trazar la curva exactitud vs. `h` y `n` (por ejemplo, `h=2, n=2` da 100,0 % y `h=2, n=10` cae al 29,4 %), lo que permite estudiar transiciones de fase del aprendizaje algoritmico.
-- **Auditoria de la base privilegiada tras simplificacion**: el listado simplificado (86-90 % mediano de unidades conservadas) permite verificar que las operaciones aprendidas coinciden con el algoritmo nominativo de ARC antes de extraer conclusiones.
-- **Validacion de pipelines de desensamblado**: el par `model.etaoin` / `simplified.etaoin` sirve como test de regresion para herramientas propias de desensamblado o de poda, dado que el listado canonico reconstruye los pesos a error de redondeo float32.
-- **Monitorizacion de la variabilidad entre semillas**: con 5 semillas por celda se publican rangos como 96,6 %–99,8 % en `zoo_2nd_argmax_h2_n3`, utiles para estudiar la reproducibilidad del entrenamiento en regimenes de datos no igualados.
+- Investigación en interpretabilidad mecanística: cargar un gemelo junto con su `simplified.etaoin` y estudiar cómo se resuelve `2nd_argmax` en la base privilegiada de unidades Q/K/OV/MLP, comparando el circuito extraído con el del modelo de ARC equivalente.
+- Validación de técnicas de poda y esparsificación: usar `simplify.py` sobre las 5 semillas por celda y medir cuántas unidades simplificadas quedan frente a las crudas (por ejemplo, 3 de 20 en `2nd_argmax` con `h=2, n=2`, 20 de 20 en `h=2, n=5`).
+- Evaluación de arquitecturas lineales/híbridas en tareas de memoria de secuencia: comparar bTGA frente a bGDN puro en `longest_cycle` con las mismas anchuras y presupuesto de datos.
+- Estudio de escalado de anchura y longitud en razonamiento algorítmico: reproducir la degradación observada en `2nd_argmax` al pasar de `n=2` a `n=10` (de 100,0% a 26,9% con `h=2`) y analizar dónde se rompe el circuito.
+- Auditoría de bases privilegiadas en redes con gating: aprovechar que las puertas y normas son channelwise para verificar empíricamente hipótesis sobre representaciones alineadas con neuronas.
+- Extensión de la «censura algorítmica» (`algorithmic census`): añadir nuevas tareas o anchuras y publicar gemelos con el mismo formato de listados `.etaoin` y circuitos JSON para comparación cruzada.
+- Referencia de bajo coste para experimentos de *model estimation*: los gemelos de 168–184 parámetros permiten ejecutar barridos exhaustivos de semillas y simplificaciones en CPU en segundos.
 
 ## Benchmarks y rendimiento
 
-Los resultados disponibles en la model card se refieren solo a las tareas de ARC y comparan el gemelo (mejor semilla) con el modelo de ARC. Se muestran celdas representativas; los valores de ARC se leen de las etiquetas de sus graficos (redondeados como aparecen) y el entrenamiento no esta igualado en datos (20,5 M frente a 2^30 secuencias).
+Resultados declarados en la model card (accuracy; RMSE en `median`), de la mejor semilla del gemelo frente al modelo de ARC:
 
-| Celda | Tarea | d_model | n | Params gemelo | Gemelo (mejor seed) | Rango de semillas | ARC | Unidades simplificadas |
-|---|---|---:|---:|---:|---:|---:|---:|---:|
-| `zoo_2nd_argmax_h2_n2` | 2nd_argmax | 2 | 2 | 148 | 100,0 % (seed 1) | 100,0 %–100,0 % | 100,0 % | 4 de 20 |
-| `zoo_2nd_argmax_h2_n3` | 2nd_argmax | 2 | 3 | 150 | 99,8 % (seed 4) | 96,6 %–99,8 % | 41,0 % | 18 de 20 |
-| `zoo_2nd_argmax_h2_n4` | 2nd_argmax | 2 | 4 | 152 | 80,3 % (seed 2) | 48,3 %–80,3 % | 32,8 % | 18 de 20 |
-| `zoo_2nd_argmax_h2_n5` | 2nd_argmax | 2 | 5 | 154 | 55,9 % (seed 0) | 38,5 %–55,9 % | 30,6 % | 19 de 20 |
-| `zoo_2nd_argmax_h2_n6` | 2nd_argmax | 2 | 6 | 156 | 44,7 % (seed 4) | 32,2 %–44,7 % | 26,9 % | 19 de 20 |
-| `zoo_2nd_argmax_h2_n8` | 2nd_argmax | 2 | 8 | 160 | 30,4 % (seed 4) | 24,2 %–30,4 % | 21,4 % | 20 de 20 |
-| `zoo_2nd_argmax_h2_n10` | 2nd_argmax | 2 | 10 | 164 | 29,4 % (seed 4) | 19,2 %–29,4 % | 20,2 % | 20 de 20 |
-| `zoo_2nd_argmax_h3_n2` | 2nd_argmax | 3 | 2 | 293 | 100,0 % (seed 1) | 100,0 %–100,0 % | 100,0 % | 4 de 30 |
-| `zoo_2nd_argmax_h3_n3` | 2nd_argmax | 3 | 3 | 296 | 100,0 % (seed 1) | 99,8 %–100,0 % | 90,8 % | 19 de 30 |
-| `zoo_2nd_argmax_h3_n4` | 2nd_argmax | 3 | 4 | 299 | 98,6 % (seed 4) | 93,3 %–98,6 % | 43,3 % | 27 de 30 |
-| `zoo_2nd_argmax_h3_n5` | 2nd_argmax | 3 | 5 | 302 | 87,3 % (seed 4) | 58,7 %–87,3 % | 37,5 % | 32 de 30 |
-| `zoo_2nd_argmax_h3_n6` | 2nd_argmax | 3 | 6 | 305 | 61,2 % (seed 0) | 49,3 %–61,2 % | 34,1 % | 31 de 30 |
-
-Resumen agregado del repositorio:
-
-| Tarea | Arquitectura | Celdas | Gemelo >= ARC | Mediana de unidades simplificadas |
+| Tarea | Arquitectura | Celdas | Gemelo ≥ ARC | Unidades simplificadas medias (de crudas) |
 |---|---|---:|---:|---:|
-| `2nd_argmax` | hybrid | 56 | 56 / 56 | 90 % |
-| `argmedian` | hybrid | 20 | 20 / 20 | 90 % |
-| `median` | hybrid | 20 | 13 / 20 | 86 % |
-| `longest_cycle` | btga | 20 | 20 / 20 | 90 % |
+| `2nd_argmax` | híbrida | 56 | 56 / 56 | 77% |
+| `argmedian` | híbrida | 20 | 20 / 20 | 80% |
+| `median` | híbrida | 20 | 11 / 20 | 79% |
+| `longest_cycle` | bTGA | 20 | 20 / 20 | 85% |
 
-No se han publicado resultados de benchmarks de proposito general (MMLU, HumanEval, GSM8K) en la informacion disponible, y no tendria sentido medirlos: los modelos son de escala simbolica, con 148-305 parametros.
+Desglose parcial de `2nd_argmax` (mejor semilla del gemelo frente a ARC):
+
+| Celda | Twin params | Gemelo (mejor semilla) | Rango entre semillas | ARC |
+|---|---:|---:|---|---:|
+| `h2_n2` | 168 | 100,0% (seed 2) | 99,7%–100,0% | 100,0% |
+| `h2_n3` | 170 | 99,9% (seed 4) | 99,2%–99,9% | 41,0% |
+| `h2_n4` | 172 | 73,1% (seed 2) | 47,6%–73,1% | 32,8% |
+| `h2_n5` | 174 | 62,6% (seed 1) | 38,7%–62,6% | 30,6% |
+| `h2_n6` | 176 | 46,7% (seed 4) | 32,1%–46,7% | 26,9% |
+| `h2_n8` | 180 | 32,1% (seed 3) | 24,4%–32,1% | 21,4% |
+| `h2_n10` | 184 | 26,9% (seed 2) | 22,9%–26,9% | 20,2% |
+| `h3_n2` | 317 | 100,0% (seed 1) | 100,0%–100,0% | 100,0% |
+| `h3_n3` | 320 | 100,0% (seed 1) | 99,8%–100,0% | 90,8% |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- **VRAM para inferencia**: practicamente despreciable. Con 148-305 parametros por modelo y float32, cada seed ocupa del orden de kilobytes; el peso del repo (~1,3 GB) se debe al conjunto de 116 modelos, sus multiples semillas, listados y figuras.
-- **GPU recomendadas**: no requiere GPU. Cualquier CPU moderna evalua un modelo de este tamano en microsegundos por lote; incluso un portatil sin aceleracion es suficiente.
-- **GPU de consumo**: caben en cualquier tarjeta consumer, incluida una GTX 1050 o una iGPU. No se justifica el uso de A100, H100 ni RTX 4090 salvo para reentrenar el grid completo (10.000 pasos x 2.048 secuencias por seed y celda).
-- **Opciones de despliegue**: PyTorch a secas es la via natural. No tiene sentido usar vLLM, llama.cpp, Ollama ni TGI, ya que el modelo no es un LLM y no dispone de tokenizador ni de interfaz conversacional. El codigo de referencia esta en el repo `stdlogits/tga-algzoo-experiment`.
-- **Latencia y throughput**: no se publican cifras. Dado el tamano, la latencia dependera del overhed de frameworks, no de la inferencia en si; para atribucion de circuitos, el coste dominante es el analisis (RelP y trazado), no la pasada hacia delante.
+- VRAM estimada: despreciable. Los modelos individuales van desde 168 parámetros hasta, como máximo, decenas o centenares de miles en las celdas de mayor anchura (no detalladas); caben en CPU o en cualquier GPU con pocos MB.
+- GPU recomendadas: ninguna específica; trabajo iterativo de las 580 combinaciones (116 modelos × 5 semillas) más cómodo en GPU de gama media o en CPU multiproceso.
+- Cabe en cualquier GPU consumer (incluso integradas) y en Raspberry Pi.
+- Despliegue: PyTorch nativo con safetensors; no se mencionan soportes de vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de investigación de estas dimensiones). El código está en `stdlogits/tga-algzoo-experiment`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Params por modelo | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `stdlogits/tga-algzoo` (gemelos bTGA / hybrid) | 148-305 | n de 2 a 10 | Iguala o supera a ARC en 109 de 116 celdas | MIT | Repo de HF y codigo en GitHub |
-| ARC AlgZoo (ReLU RNN y transformers de 2 capas attention-only) | Escala comparable, no detallada | Mismo grid h x n | Referencia comparable al gemelo (ver tabla) | No disponible en la informacion | GitHub de ARC |
-| Modelos LLM pequenos de proposito general (p. ej., 70M-1B) | 10^8-10^9 | 2K-8K tokens | No aplica: tareas distintas | Variable | Variable |
+| `stdlogits/tga-algzoo` (gemelos bTGA / híbridos) | 168 a ~10^5 según celda | Hasta 10 tokens (según celda) | Iguala o supera a ARC en 107/116 celdas | MIT | Hugging Face + GitHub |
+| AlgZoo de ARC (ReLU RNN y transformers attention-only) | ~10^2 a ~10^5 (los 116 originales) | Igual al gemelo por celda | Referencia base; menor precisión en varias celdas | No disponible en la información | Repositorio GitHub de ARC |
+| Modelos etiquetados «interpretability» en HF con safetensors | No disponible | No disponible | No disponible | Variable | Hugging Face |
 
-La comparacion relevante es frente a ARC AlgZoo: mismo grid, misma tarea y lectura en el ultimo token. La diferencia estructural es la arquitectura: ARC usa RNN con ReLU en tres tareas y un transformer attention-only de dos capas en `longest_cycle`, mientras que este repo usa bGDN + bTGA o bTGA pura, con puertas canal a canal que habilitan la base privilegiada. Ademas, el gemelo ve 20,5 M de secuencias frente a 2^30 de ARC, lo que convierte la igualdad o superioridad reportada en un resultado notable. No hay otras alternativas de la misma categoria en la informacion disponible.
+La tabla anterior se apoya solo en los datos de la model card; no se han identificado comparables adicionales en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Alcance extremadamente reducido**: los modelos solo resuelven cuatro tareas algoritmicas sobre entradas de longitud exactamente igual a `n`. No generalizan a longitudes no vistas, no procesan texto ni admiten prompts en lenguaje natural.
-- **Tamano simbolico**: con 148-305 parametros, un modelo de este tipo no es un asistente; cualquier uso fuera de interpretabilidad o docencia seria un mal uso.
-- **Entrenamiento no igualado en datos**: los gemelos ven 20,5 M de secuencias frente a 2^30 de ARC, por lo que las comparaciones no son estrictamente de presupuesto equivalente pese a que la model card las presenta como favorables.
-- **Valores de ARC aproximados**: segun la propia model card, los numeros de ARC se leen de las etiquetas de los graficos de su repositorio y se redondean como aparecen, lo que introduce margen de error en la tabla comparativa.
-- **Variabilidad entre semillas no trivial**: rangos como 48,3 %–80,3 % (`h=2, n=4`) o 193 %–44,7 % en celdas mayores indican que la metrica del mejor seed sobrestima el comportamiento tipico; en tareas de `median` solo 13 de 20 celdas igualan a ARC.
-- **Dependencia del listado simplificado**: las unidades conservadas superan en ocasiones el 100 % del total listado (`h=3, n=5` reporta 32 de 30), lo que refleja el criterio de conteo y no una tasa de compresion neta; conviene revisar la metodologia antes de citar esas cifras.
-- **Licencia MIT**: sin restricciones de uso comercial, pero los modelos no tienen un caso de uso comercial realista; la atribucion al autor original es recomendable.
-- **Sin informacion sobre sesgos**: al no operar sobre lenguaje natural, los sesgos sociales tipicos no son el riesgo principal; el principal riesgo es interpretar mal la fidelidad de la simplificacion o extrapolar capacidades que el modelo no tiene.
+- No son modelos de lenguaje: no generan texto natural, no procesan instrucciones y no tienen capacidades multilingües ni de visión. La entrada son secuencias sintéticas de enteros.
+- Los gemelos no están igualados en datos con ARC: ven 12,3 millones de secuencias frente a 2^30 del original, por lo que la comparativa de rendimiento no es «igual a igual» y depende de la lectura de las gráficas de ARC (números redondeados tal como aparecen en sus etiquetas).
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta: código y pesos de investigación, sin garantía de estabilidad de API ni de mantenimiento.
+- No hay pipeline declarado ni receta de inferencia documentada en la model card consultada; habrá que acudir al repositorio de GitHub para reproducir evaluación.
+- Existen casos de infraajuste acusado con la longitud: en `h=2`, `2nd_argmax` cae de 100,0% (`n=2`) a 26,9% (`n=10`).
+- La tarea `median` solo iguala o supera a ARC en 11 de 20 celdas y se evalúa por RMSE, por lo que las cifras no son directamente comparables con las de accuracy.
+- Riesgo de alucinación: no aplica en el sentido convencional (no hay generación abierta), pero sí pueden existir artefactos y circuitos espurios; la fidelidad de la simplificación se garantiza solo en los inputs de calibración (KL medio ≤ 0,05 nats, cola del 1% ≤ 1,0 nats).
+- Licencia MIT: sin restricciones conocidas para uso comercial, aunque la utilidad comercial de los modelos es esencialmente nula fuera de investigación. Se aplica la licencia de los modelos de ARC originales, no indicada en la información disponible.
+- Los idiomas figuran como «no disponibles» en los metadatos; la ausencia de soporte multilingüe debe considerarse implícita.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/stdlogits/tga-algzoo
-- Codigo del experimento: https://github.com/stdlogits/tga-algzoo-experiment
-- Documentacion del formato echosine: https://github.com/stdlogits/tga-algzoo-experiment/blob/main/docs/etaoin.md
-- AlgZoo de ARC: https://github.com/alignment-research-center/alg-zoo
+- Modelo en Hugging Face: https://huggingface.co/stdlogits/tga-algzoo
+- Repositorio de código y documentación: https://github.com/stdlogits/tga-algzoo-experiment
+- Documentación del formato etaoin: https://github.com/stdlogits/tga-algzoo-experiment/blob/main/docs/etaoin.md
+- AlgZoo de ARC (modelos originales): https://github.com/alignment-research-center/alg-zoo
+- Figuras y desglose de celdas: rutas relativas dentro del repositorio (`2nd_argmax/h2_n2`, `figures/zoo_vs_arc.png`)

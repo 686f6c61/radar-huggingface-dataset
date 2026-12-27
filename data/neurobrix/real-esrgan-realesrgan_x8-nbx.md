@@ -2,49 +2,47 @@
 
 ## Resumen
 
-Real-ESRGAN-RealESRGAN_x8-nbx es una conversión del modelo de superresolución de imágenes ai-forever/Real-ESRGAN (variante x8) al formato nbx de Neurobrix, una librería de inferencia local con kernels en Triton. El modelo toma una imagen de baja resolución y la reescala por un factor de 8, corrigiendo artefactos y reconstruyendo detalle inexistente en la entrada. El autor de la conversión es Neurobrix; el modelo base procede de ai-forever (Sber).
+Real-ESRGAN-RealESRGAN_x8-nbx es una conversión del conocido modelo de superresolución de imágenes Real-ESRGAN x8, publicado por ai-forever, que el usuario Neurobrix redistribuye en su formato propio nbx orientado a inferencia local con Triton. El modelo resuelve el problema del reescalado y restauración de imágenes con un factor de ampliación x8, una tarea clásica de image-to-image en la que Real-ESRGAN se ha convertido en referencia por su capacidad para reconstruir detalles plausibles en imágenes degradadas.
 
-La ficha es relevante para desarrolladores que necesitan ejecutar superresolución x8 en local sin depender de frameworks de inferencia convencionales, gracias al backend Triton que Neurobrix propone frente a PyTorch estándar. El repositorio pesa 0,3 GB, lo que da una idea del tamaño del modelo en su cuantización/empaquetado nbx. El acceso está restringido (gated) en Hugging Face, por lo que es necesario aceptar las condiciones del autor antes de descargarlo.
+La ficha corresponde a un artefacto derivado (fine-tune/conversión del modelo base, no un entrenamiento nuevo), empaquetado para ejecutarse con la librería neurobrix y kernels Triton, lo que permite ejecución local sin depender de frameworks generalistas. El interés actual radica en disponer de una versión ligera (0,1 GB de repositorio) y empaquetada de Real-ESRGAN x8 para pipelines de mejora de imagen en producción, aunque el acceso está restringido y requiere aceptar condiciones en Hugging Face.
 
-No se dispone de información sobre el número de parámetros, longitud de contexto, idiomas ni composición del dataset original, ya que la model card proporcionada no los detalla.
+No se dispone de información sobre arquitectura interna detallada, parámetros, contexto ni idiomas en la información proporcionada; se documenta como "no disponible" en los campos correspondientes.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Red de superresolución de imagen (image-to-image); arquitectura base no detallada en la información disponible |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de imagen, no de texto) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (modelo de imagen) |
-| Licencia | bsd-3-clause |
-| Formato de pesos | nbx (formato de la librería Neurobrix); tamaño del repo 0,3 GB |
+| Arquitectura | No disponible (modelo base: ai-forever/Real-ESRGAN, red de superresolución de imágenes) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica (modelo image-to-image, sin ventana de texto) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (no es un modelo de texto) |
+| Licencia | BSD-3-Clause |
+| Formato de pesos | Formato propio nbx (librería neurobrix); tamaño del repositorio 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una conversión del modelo base ai-forever/Real-ESRGAN, una red de superresolución de imágenes de la familia Real-ESRGAN (que deriva de ESRGAN, basada en generadores GAN con bloques RRDB). El tag `base_model:finetune:ai-forever/Real-ESRGAN` indica que Neurobrix ha hecho un ajuste o conversión del modelo base para su formato y backend nbx.
+No se ha publicado en la información disponible la arquitectura interna concreta de esta conversión. El modelo deriva de ai-forever/Real-ESRGAN y se presenta como fine-tune/base model del original; el artefacto distribuido por Neurobrix utiliza su librería neurobrix con kernels Triton para inferencia local, lo que sugiere una reempaquetación de los pesos del modelo base para ejecución optimizada en GPU sin salir de ese ecosistema.
 
-El entrenamiento se hereda del modelo original; no se proporcionan datos detallados sobre número de imágenes de entrenamiento, composición del dataset, uso de degradaciones sintéticas o técnicas de regularización específicas. La novedad técnica explícita en esta versión es el empaquetado en formato nbx con kernels Triton para inferencia local, orientado a ejecución sin el stack de PyTorch en producción o en entornos con restricciones de dependencias.
+Tampoco hay datos sobre el número de tokens, la composición del dataset de entrenamiento ni técnicas de alineación como RLHF o DPO, ya que se trata de un modelo de visión y no de lenguaje. No se documenta ninguna innovación técnica adicional más allá del empaquetado nbx/Triton.
 
 ## Capacidades
 
-- Superresolución de imagen con factor x8: reescalado de imágenes de baja resolución a una resolución 8 veces mayor en cada eje.
-- Restauración de detalle y reducción de artefactos típicos de compresión (JPEG) y reescalado previo.
-- Inferencia image-to-image: entrada imagen, salida imagen, sin generación condicionada por texto.
-- Ejecución local mediante la librería Neurobrix y kernels Triton.
-- No dispone de generación de texto, razonamiento, código ni tool calling.
-- No dispone de capacidades multilingües ni de procesamiento de audio.
+- Superresolución de imágenes con factor de ampliación x8 (pipeline image-to-image).
+- Restauración de imágenes degradadas, con reconstrucción de texturas y bordes plausible.
+- Ejecución local mediante la librería neurobrix y kernels Triton, orientada a inferencia sin servicios externos.
+- No se documentan capacidades de generación de texto, razonamiento, código, tool calling, agentes ni multilingüismo, al no ser un modelo de lenguaje.
+- No se documentan modos especiales (thinking, visión de alto nivel, audio) distintos de la tarea propia de upscaling.
 
 ## Casos de uso
 
-- Realce de fotografías antiguas o de baja resolución: el modelo reescala por 8 una foto de, por ejemplo, 64x64 píxeles hasta 512x512, útil para archivo histórico o restauración digital.
-- Mejora de miniaturas y previews en plataformas de contenido: se puede aplicar en un pipeline batch offline antes de publicar thumbnails que llegaron en baja resolución.
-- Escalado de imágenes satelitales o de dron: para recortes de baja resolución que se usan en inspección visual, el factor x8 permite obtener una imagen más grande sin un coste de cómputo de difusión generativa.
-- Restauración de frames de vídeo: aplicación frame a frame en un pipeline de postproducción para mejorar material rodado a baja resolución, usando el backend Triton para acelerar el proceso en GPU local.
-- Preparación de assets para impresión: ampliación de ilustraciones o logos en baja resolución antes de imprenta, como paso previo a revisión manual.
-- Integración en herramientas de escritorio con inferencia local: la librería Neurobrix y el formato nbx permiten incrustar el modelo en aplicaciones que no quieren cargar el stack completo de PyTorch.
-- Procesamiento de capturas y documentos escaneados: mejora de bordes y texto en escaneos de baja resolución antes de OCR.
+- Mejora de fotografías antiguas o de baja resolución: el modelo amplía imágenes x8 y reconstruye detalles perdidos, adecuado para digitalización de archivo y restauración fotográfica.
+- Reescalado de imágenes para impresión: permite obtener versiones de mayor tamaño a partir de originales pequeños antes de enviar a imprenta, con un solo paso de inferencia.
+- Preprocesado en pipelines de visión por computador: aumentar la resolución de imágenes de entrada para modelos de detección o segmentación que rinden mejor con más píxeles.
+- Mejora de miniaturas y assets en e-commerce: ampliar fotos de producto de baja resolución para catálogos y fichas web sin perder definición.
+- Restauración en flujos de vídeo cuadro a cuadro: aplicar el upscaler sobre fotogramas extraídos de grabaciones de baja calidad para mejorar el resultado final.
+- Inferencia local en entornos sin conectividad: al ejecutarse con neurobrix/Triton en GPU local, encaja en estaciones de trabajo con requisitos de privacidad o sin acceso a la nube.
 
 ## Benchmarks y rendimiento
 
@@ -52,35 +50,34 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamaño del repositorio es de 0,3 GB, pero no se detalla la huella de memoria en ejecución ni el tipo de cuantización.
-- GPU recomendadas: no disponibles.
-- Compatibilidad con GPU consumer: no disponible explícitamente; el uso de Triton sugiere GPUs NVIDIA (con actividad documentada en ecosistema CUDA), pero no se confirma.
-- Opciones de despliegue: librería Neurobrix (backend de inferencia); no se menciona soporte de vLLM, llama.cpp, Ollama ni TGI (no aplican o no están indicados para un modelo de imagen de este tipo).
+- VRAM estimada: no disponible en la información proporcionada; el repositorio ocupa 0,1 GB, lo que sugiere un modelo relativamente ligero, pero no se confirma el pico de memoria en inferencia.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible (requiere Triton, por lo que se espera al menos una GPU compatible con CUDA, pero no se especifica).
+- Opciones de despliegue: librería neurobrix con kernels Triton (ejecución local); no se documentan soportes para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de texto.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Factor de escala | Contexto / tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Real-ESRGAN-RealESRGAN_x8-nbx (este) | no disponible | x8 | Superresolución de imagen | bsd-3-clause | Gated en HF, librería Neurobrix |
-| ai-forever/Real-ESRGAN | no disponible | x8 (y variantes) | Superresolución de imagen | no disponible en esta ficha | Público en HF |
-| ESRGAN original (xinntao) | no disponible | x4 | Superresolución de imagen | BSD-3 | Público en GitHub/HF |
+| Neurobrix/Real-ESRGAN-RealESRGAN_x8-nbx | No disponible | No aplica | No disponible | BSD-3-Clause | Gated en Hugging Face |
+| ai-forever/Real-ESRGAN (base) | No disponible | No aplica | No disponible | No disponible | Público en Hugging Face |
+| Otras variantes Real-ESRGAN | No disponible | No aplica | No disponible | No disponible | No disponible |
 
-No hay datos de rendimiento comparado ni número de parámetros de las alternativas en la información proporcionada.
+La única comparación directa es con el modelo base ai-forever/Real-ESRGAN, del que esta versión es una conversión con empaquetado nbx; no se han encontrado en la información proporcionada datos de otros modelos comparables.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated, por lo que el usuario debe aceptar las condiciones del autor en Hugging Face antes de descargar los pesos.
-- Licencia BSD-3-Clause: permite uso comercial con atribución y sin uso de marca; no obstante, conviene revisar los términos exactos del modelo base ai-forever/Real-ESRGAN, cuyo licenciamiento no se detalla en esta ficha.
-- Riesgo de alucinación visual: los modelos de superresolución tipo GAN pueden inventar texturas o contornos que no existían en la imagen original, un problema especialmente relevante en contextos forenses, médicos o de archivo.
-- Factor x8: los modelos de superresolución raramente mantienen calidad degradando a medida que el factor de escala crece; x8 es el factor más alto y suele conllevar artefactos más visibles que x2 o x4.
-- Idiomas y contexto: no aplican en el sentido de modelos de lenguaje, pero tampoco hay información sobre sesgos locales o culturales.
-- Sin datos de benchmarks: no se puede avalar objetivamente la calidad del modelo con métricas publicadas.
-- Dependencia de la librería Neurobrix: el formato nbx solo es utilizable con esa librería; si se necesita compatibilidad con PyTorch o ONNX, sería preciso usar el modelo base original.
+- El acceso está restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
+- Es un artefacto derivado, no un entrenamiento original; las capacidades y calidad final dependen del modelo base ai-forever/Real-ESRGAN.
+- No se documentan sesgos, riesgo de alucinación en el sentido de imágenes generadas con detalles inventados, ni límites de idioma/contexto; al ser un modelo de imagen, el riesgo es la reconstrucción de texturas falsas en zonas muy degradadas.
+- No se especifican requisitos de hardware ni rendimiento; conviene validar en el entorno objetivo antes de producción.
+- Requiere la librería neurobrix y soporte Triton, lo que reduce la portabilidad frente a formatos estándar como safetensors o GGUF.
+- Licencia BSD-3-Clause: permite uso comercial con las obligaciones de atribución y avisos habituales; conviene revisar los términos del modelo base.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Neurobrix/Real-ESRGAN-RealESRGAN_x8-nbx
+- Modelo en Hugging Face: https://huggingface.co/Neurobrix/Real-ESRGAN-RealESRGAN_x8-nbx
 - Modelo base: https://huggingface.co/ai-forever/Real-ESRGAN
-- Librería Neurobrix: no disponible en la información proporcionada
-- Paper Real-ESRGAN: no disponible en la información proporcionada
+- Repositorio Real-ESRGAN original: https://github.com/xinntao/Real-ESRGAN
+- Perfil del autor: https://huggingface.co/Neurobrix

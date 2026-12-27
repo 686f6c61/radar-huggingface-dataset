@@ -1,56 +1,53 @@
 # Xylolabs/hydra-1-flash-MLX-8bit
 
 ## Resumen
-
-Hydra 1 Flash MLX 8-bit es una cuantizacion de 8 bits en formato MLX del modelo multimodal Perplexity Hydra 1 Flash, publicada por Xylolabs. El modelo original lo desarrolla Perplexity a partir de GLM-5.3-Flash y esta disenado para investigacion web en entornos de un solo agente y de multiples agentes, con pesos compartidos entre pares que ejecutan busquedas web y codigo en un sandbox de JavaScript coordinados mediante un tablero de mensajes asincrono.
-
-Se trata de un modelo MoE de 321.000 millones de parametros totales con 288 expertos por capa y 8 activos por token, post-entrenado con aprendizaje por refuerzo puro (LoRA de rango 32, CISPO con centrado top-k de puntuaciones, entrenamiento con esfuerzo mixto y modelado de latencia en ruta critica y coste de herramientas). El checkpoint original en FP8-GPTQ ocupa 328,37 GB y esta cuantizacion MLX lo deja en 334,24 GB repartidos en 47 shards safetensors con el layout nativo `glm5_next` de `mlx-vlm`.
-
-La relevancia de esta ficha radica en que permite ejecutar un modelo de investigacion agentica de escala frontier en Apple Silicon con memoria unificada, manteniendo una divergencia KL media de 0,0655 frente al checkpoint FP8 de referencia. Requiere un Mac con 512 GB de memoria unificada o un cluster de dos nodos Apple Silicon.
+hydra-1-flash-MLX-8bit es una cuantizacion de 8 bits en formato MLX de perplexity-ai/hydra-1-flash, un modelo MoE multimodal de 321.000 millones de parametros totales (8 de 288 expertos activos por token) con capacidad de entrada imagen-texto y salida de texto. El modelo original fue entrenado por Perplexity a partir de GLM-5.3-Flash mediante RL puro a gran escala para investigacion web en modalidades de un solo agente y multiagente.
+Esta version para Apple Silicon la publica Xylolabs, que convierte el checkpoint FP8 upstream (328,37 GB) en 334,24 GB distribuidos en 47 shards safetensors con la libreria nativa mlx-vlm (disposicion glm5_next). Las proyecciones lineales del modelo de lenguaje y los expertos MoE enrutados usan pesos afines de 8 bits (group_size=64, escalas float16), mientras que la vision tower, normalizaciones, hiperconexiones y routers se mantienen en BF16/F32 del upstream.
+Su relevancia radica en que es el unico camino publicado para ejecutar Hydra 1 Flash en hardware Apple Silicon: given el tamano, exige Macs con 512 GB de memoria unificada o dos nodos Apple Silicon, por lo que la cuantizacion a 8 bits es la variante de mayor fidelidad publicada frente a las variantes de 6, 4 y 3 bits del mismo autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (vision + lenguaje), layout `glm5_next` en `mlx-vlm`; hiperconexiones y routers en BF16/F32 |
-| Parametros totales | 321.000 millones |
-| Parametros activos | 8 de 288 expertos por token (numero exacto de parametros activos no disponible) |
+| Arquitectura | Transformer MoE multimodal (base GLM-5.3-Flash, disposicion mlx-vlm glm5_next) |
+| Parametros totales | 321.000 millones (upstream; 288 expertos por capa) |
+| Parametros activos | 8 de 288 expertos activos por token (numero exacto de parametros activos no disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit affine (`group_size=64`, escalas float16) en proyecciones lineales de lenguaje y expertos MoE enrutados; torre de vision, normas, hiperconexiones y routers en BF16/F32 upstream |
-| Idiomas soportados | no disponible (la evaluacion del cuantizador menciona texto en ingles y coreano) |
-| Licencia | MIT, con atribucion en NOTICE, coincidente con perplexity-ai/hydra-1-flash |
-| Formato de pesos | safetensors (47 shards, 334,24 GB), libreria MLX |
+| Tipos de cuantizacion | 8-bit affine (group_size=64, escalas float16); variantes MLX 6, 4 y 3 bits, GGUF y NVFP4 publicadas por Xylolabs |
+| Idiomas soportados | no disponible en la ficha; la evaluacion del cuantizado incluye ingles y coreano |
+| Licencia | MIT |
+| Formato de pesos | safetensors en layout MLX (47 shards, 334,24 GB) |
+| Libreria | mlx (mlx-vlm, soporte glm5_next) |
+| Pipeline | image-text-to-text |
+| Repo | Xylolabs/hydra-1-flash-MLX-8bit (187 descargas, 0 likes, creado 17-12-2026) |
 
 ## Arquitectura y entrenamiento
+El modelo base es un transformer de mezcla de expertos (MoE) de 321.000 millones de parametros con 288 expertos por capa y 8 activos por token, post-entrenado a partir de zai-org/GLM-5.3-Flash. La version upstream se distribuye en pesos FP8-GPTQ fusionados. Ademas del backbone de lenguaje, incluye un modulo de vision que permite el pipeline image-text-to-text, con tokenizer, chat template y procesador de vision incluidos en este repo.
 
-El modelo base es un MoE multimodal de 321.000 millones de parametros con 288 expertos por capa y 8 activos por token, derivado de zai-org/GLM-5.3-Flash. Los pesos upstream se publican como FP8-GPTQ fusionados. La cuantizacion de Xylolabs convierte las proyecciones lineales del lenguaje y los expertos MoE enrutados a 8 bits affine con `group_size=64` y escalas float16, mientras que la torre de vision, las normas, las hiperconexiones y los routers permanecen en BF16/F32 del upstream. El resultado se empaqueta en el layout nativo `glm5_next` de `mlx-vlm`, con todos los ficheros de tokenizer, plantilla de chat y procesador de vision incluidos.
+El entrenamiento post-previo de Perplexity Hydra 1 Flash es RL puro, con LoRA de rango 32 y CISPO con centrado de puntuaciones top-k, entrenamiento de esfuerzo mixto y conformacion de latencia de ruta critica junto con coste de herramientas. No hubo supervision en los mensajes entre agentes: los peers comparten pesos de politica, ejecutan busquedas web y codigo en un sandbox JavaScript y se coordinan de forma asincrona mediante un tablero de mensajes compartido. La escala declarada es de unos 212.000 millones de tokens entrenados en 12.000 sandboxes sobre 1.000 GPUs NVIDIA GB300 durante unos 5 dias.
 
-El post-entrenamiento de Perplexity es RL puro sobre el modelo base: LoRA de rango 32, CISPO con centrado top-k de puntuaciones, entrenamiento con esfuerzo mixto (niveles `low`, `high` y `max`) y modelado de latencia en ruta critica y coste de herramientas. No hay supervision sobre los mensajes entre agentes. El entrenamiento abarco aproximadamente 212.000 millones de tokens en 12.000 sandboxes sobre 1.000 GPU NVIDIA GB300 durante unos 5 dias. Los pares del sistema multiagente comparten los mismos pesos de politica, ejecutan busquedas web y codigo en un sandbox de JavaScript y se coordinan de forma asincrona mediante un tablero de mensajes compartido.
+La contribucion tecnica especifica de esta publicacion de Xylolabs es la cuantizacion MLX: todas las proyecciones lineales del modelo de lenguaje y los expertos MoE enrutados pasan a 8 bits afines con escalas float16, mientras que la vision tower, las normalizaciones, las hiperconexiones y los routers permanecen en sus precisiones originales, preservando el enrutamiento de expertos sin cuantizar.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento multimodal (pipeline `image-text-to-text`), con entrada de imagenes y texto.
-- Investigacion web agentica: busqueda web y ejecucion de codigo en sandbox JavaScript.
-- Razonamiento multi-paso y coordinacion multiagente asincrona sobre un tablero de mensajes compartido, con pesos compartidos entre pares.
-- Escalado de equipo de agentes de K=1 a K=4, con generalizacion zero-shot a K=8 y K=16.
-- Niveles de esfuerzo de razonamiento configurables (`low`, `high`, `max`).
-- Soporte de tool calling y function calling: no disponible de forma explicita en la informacion proporcionada, aunque la ejecucion de herramientas (busqueda web, sandbox de codigo) forma parte del entrenamiento.
-- Capacidades multilingues: no disponible como lista; la evaluacion del cuantizador usa texto en ingles y coreano.
-- Modo thinking con etiquetas think: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento multimodal (pipeline image-text-to-text): acepta imagenes y texto como entrada.
+- Investigacion web: capacidad entrenada especificamente mediante RL para buscar en la web y ejecutar codigo en sandbox JavaScript.
+- Razonamiento multiagente: varios peers con los mismos pesos se coordinan de forma asincrona mediante un tablero de mensajes compartido, y generalizan de forma zero-shot a equipos de K=8 y K=16 peers.
+- Modos de esfuerzo de razonamiento (low, high y max), con datos de evaluacion en el informe tecnico para los tres niveles.
+- Capacidad de codigo via ejecucion en sandbox JavaScript dentro del harness de investigacion.
+- Capacidades multilingues: la evaluacion del cuantizado incluye textoss en ingles y coreano; el listado completo de idiomas soportados no esta disponible.
+- Soporte de agentes: el harness y la CLI estan publicados en github.com/perplexityai/hydra.
 
 ## Casos de uso
-
-- Investigacion web automatizada en produccion: el modelo puede lanzar busquedas web y ejecutar codigo en un sandbox JavaScript para sintetizar respuestas documentadas, gracias al post-entrenamiento RL especifico para investigacion web.
-- Sistemas multiagente de analisis: desplegar K pares con los mismos pesos coordinados por un tablero de mensajes permite reducir la latencia modelada de 97 a 69,3 minutos al pasar de K=1 a K=4 en esfuerzo `high`, con recompensa media creciente de 65,5% a 80,6%.
-- Investigacion legal y financiera asistida: en evaluaciones independientes de Vals AI (Legal Research Bench v2 y Finance Agent v2.1) el modelo se situa en la frontera coste-precision, adecuado para flujos de recuperacion documental con herramientas externas.
-- Analisis de documentos con imagenes: al ser un modelo image-text-to-text, puede procesar capturas, graficos y paginas escaneadas junto con texto para tareas de extraccion y sintesis.
-- Ejecucion local en Apple Silicon para prototipado de agentes: la cuantizacion MLX 8-bit permite cargar el modelo en un Mac con 512 GB de memoria unificada mediante `mlx-vlm`, util para desarrollo y validacion sin infraestructura de GPU NVIDIA.
-- Evaluacion comparativa de cuantizaciones: el repo incluye metricas KL y Top-1 frente al checkpoint FP8, lo que permite elegir entre variantes de 8, 6, 4 y 3 bits segun la memoria disponible (de 334,24 GB a 143,98 GB).
-- Pipelines de generacion de codigo asistida en sandbox: el entrenamiento incluye ejecucion de codigo en JavaScript, apto para tareas de resolucion de problemas con verificacion ejecutable.
+- Investigacion web automatizada de un solo agente: Hydra esta entrenado por RL para buscar en la web, leer fuentes y ejecutar codigo en un sandbox JavaScript, por lo que puede sustituir a un analista en tareas de recopilacion de informacion.
+- Investigacion multiagente de alto coste por tarea: segun el informe tecnico, escalar de K=1 a K=4 en esfuerzo alto eleva la recompensa media de 65,5% a 80,6% y reduce la latencia modelada de 97 a 69,3 minutos, lo que encaja en tareas de research complejas donde el coste por tarea importa.
+- Agente de investigacion legal o financiera: las evaluaciones independientes de Vals AI (Legal Research Bench v2 y Finance Agent v2.1) usan harnesses externos y herramientas de recuperacion; el modelo puede integrarse como motor de razonamiento en ese tipo de pipelines con RAG.
+- Analisis de documentos con imagenes: al soportar entrada imagen-texto, puede procesar capturas, graficos o paginas escaneadas dentro de un flujo de extraccion de datos.
+- Despliegue local en infraestructura Apple Silicon: con mlx-vlm y una Mac de 512 GB de memoria unificada o dos nodos Apple Silicon se puede servir el modelo sin depender de Nvidia, util para equipos que ya trabajan en macOS.
+- Evaluacion académica de cuantizacion: los resultados KL y top-1 publicados frente a las variantes de 6, 4 y 3 bits permiten estudiar la degradacion por cuantizacion en modelos MoE muy grandes.
+- Generacion de codigo asistida en agentes: el harness ejecuta JavaScript en sandbox, por lo que es adecuado para prototipado de scripts y validacion de soluciones dentro de un bucle agente.
 
 ## Benchmarks y rendimiento
-
-Evaluacion del cuantizador frente al checkpoint FP8 upstream dequantizado a BF16, sobre WikiText-2, transcripciones de chat formateadas y texto retenido en ingles y coreano (ventanas de 512 tokens):
+El autor publica una evaluacion de fidelidad de la cuantizacion frente al checkpoint FP8 upstream dequantizado a BF16, sobre WikiText-2, transcripciones de chat formateadas y texto held-out en ingles y coreano (ventanas de 512 tokens). No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 | Cuantizacion | Tamano | Wiki KL | Chat KL | Held KL | Mean KL | Wiki Top-1 | Held Top-1 | Question Check |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -59,63 +56,51 @@ Evaluacion del cuantizador frente al checkpoint FP8 upstream dequantizado a BF16
 | Xylolabs MLX-4bit | 182,03 GB | 0,075158 | 0,251295 | 0,058282 | 0,128245 | 90,99% | 91,46% | 7/7 |
 | Xylolabs MLX-3bit | 143,98 GB | 0,185194 | 0,377262 | 0,115682 | 0,226046 | 85,68% | 87,54% | 6/7 |
 
-La variante de 3 bits esta por debajo de 4,5 bpw y se indica para entornos con memoria limitada. El desglose completo, graficas y registros CSV estan en BENCHMARKS.md y accuracy-by-size.csv del repositorio.
-
-Resultados del modelo base en WANDR (recompensa media en esfuerzos `low`, `high` y `max`):
-
-| Configuracion | Resultado |
-|---|---|
-| Hydra K=1 frente a GLM-5.3-Flash | Mejora de mas de 35 puntos porcentuales a esfuerzo equivalente |
-| Hydra K=1 frente a Claude Sonnet 5.5 | Lo supera |
-| Hydra K=1 frente a Claude Opus 5.5 | Lo iguala con menor coste por tarea |
-| K=1 a K=4 en esfuerzo `high` | Recompensa media de 65,5% a 80,6%; latencia modelada de 97 a 69,3 minutos |
-| Generalizacion zero-shot | K=8 y K=16 |
-
-En evaluaciones independientes de Vals AI (Legal Research Bench v2 y Finance Agent v2.1) con harness y herramientas de recuperacion externos, Hydra (K=1) aparece como el modelo open-weight numero 1 en Legal Research Bench v2, comparado con GLM-5.3-Flash, GPT-6.2 Sol y modelos de la frontera coste-precision.
+En evaluacion downstream del modelo base (no de la cuantizacion), el informe tecnico reporta en WANDR: Hydra en K=1 supera a GLM-5.3-Flash en mas de 35 puntos porcentuales con esfuerzo equivalente, supera a Claude Sonnet 5.5 y empata con Claude Opus 5.5 a menor coste por tarea. Con K=4 y esfuerzo alto, la recompensa media sube de 65,5% a 80,6% y la latencia modelada baja de 97 a 69,3 minutos; generaliza zero-shot a K=8 y K=16.
 
 ## Requisitos de hardware
-
-- Memoria: requiere un Mac con 512 GB de memoria unificada o un cluster de dos nodos Apple Silicon, segun indica la model card del cuantizador.
-- Tamano en disco: 334,24 GB en 47 shards safetensors.
-- GPU recomendadas: Apple Silicon con memoria unificada de 512 GB (Mac Studio o Mac Pro de gama alta) o cluster de dos nodos Apple Silicon. No se indica compatibilidad con GPU NVIDIA para este formato MLX.
-- Cabe en GPU consumer: no; el tamano de 334,24 GB excede la VRAM de cualquier GPU consumer (RTX 4090 con 24 GB, por ejemplo).
-- Opciones de despliegue: `mlx-vlm` desde la rama `main` con soporte `glm5_next`. Otras variantes del mismo autor para otros entornos: GGUF, NVFP4, MLX-6bit, MLX-4bit y MLX-3bit.
-- Latencia y throughput: no disponible para esta cuantizacion. Como referencia del modelo base, el entrenamiento se realizo sobre 1.000 GPU NVIDIA GB300 durante unos 5 dias para 212.000 millones de tokens.
+- El repo ocupa 334,24 GB en 47 shards safetensors; la model card pide una Mac con 512 GB de memoria unificada o dos nodos Apple Silicon para cargarlo en mlx-vlm.
+- No cabe en ninguna GPU de consumo (RTX 4090, RTX 5090) ni en GPUs de centro de datos habituales (A100 80 GB, H100 80 GB, GB200 192 GB) de forma holgada: el tamano de pesos supera el de cualquier acelerador individual por amplio margen.
+- Opciones de despliegue: mlx-vlm desde main con soporte glm5_next en macOS/Apple Silicon. Existen variantes de otros formatos publicadas por el mismo autor (GGUF, NVFP4) y variantes MLX de 6, 4 y 3 bits para entornos con limite de memoria.
+- La variante de 3 bits ocupa 143,98 GB y la de 4 bits 182,03 GB, lo que reduce el requisito de memoria unificada, pero con perdida de fidelidad apreciable (Mean KL de 0,226 y 0,128 frente a 0,0655 en 8 bits).
+- Latencia y throughput en esta cuantizacion: no disponible. En el modelo base, el informe tecnico reporta latencias modeladas de 97 minutos (K=1) y 69,3 minutos (K=4) por tarea en WANDR a esfuerzo alto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Hydra 1 Flash MLX-8bit (esta ficha) | 321B MoE, 8/288 activos | no disponible | Mean KL 0,0655 frente a FP8; Top-1 Wiki 95,59% | MIT | Hugging Face, formato MLX |
-| Hydra 1 Flash MLX-4bit | 321B MoE, 8/288 activos | no disponible | Mean KL 0,1282; Top-1 Wiki 90,99% | MIT | Hugging Face, formato MLX |
-| GLM-5.3-Flash (modelo base) | 321B MoE, 8/288 activos | no disponible | Referencia; Hydra K=1 lo supera en mas de 35 puntos en WANDR | MIT | Hugging Face, FP8-GPTQ |
-| Claude Sonnet 5.5 | no disponible | no disponible | Superado por Hydra K=1 en WANDR a esfuerzo equivalente | propietaria | API |
-| Claude Opus 5.5 | no disponible | no disponible | Igualado por Hydra K=1 con menor coste por tarea en WANDR | propietaria | API |
+| Xylolabs/hydra-1-flash-MLX-8bit | 321B (MoE, 8/288 activos) | no disponible | MIT | MLX safetensors, 334,24 GB | Requiere Apple Silicon con 512 GB de memoria unificada |
+| Xylolabs/hydra-1-flash-MLX-6bit | 321B | no disponible | MIT | MLX safetensors, 258,14 GB | Mean KL 0,072980 |
+| Xylolabs/hydra-1-flash-MLX-4bit | 321B | no disponible | MIT | MLX safetensors, 182,03 GB | Mean KL 0,128245; mayor degradacion |
+| perplexity-ai/hydra-1-flash (upstream) | 321B (MoE) | no disponible | MIT | FP8-GPTQ fusionado, 328,37 GB | Modelo base sin cuantizar a 8 bits MLX |
+| zai-org/GLM-5.3-Flash | 321B (MoE) | no disponible | no disponible | no disponible | Modelo base de partida previo al RL de Hydra |
+
+La model card menciona comparaciones en evaluacion downstream con Claude Sonnet 5.5, Claude Opus 5.5, GPT-6.2 Sol y modelos de la frontera de Pareto coste-precision de Vals AI, pero sin detallar sus especificaciones tecnicas en la informacion disponible.
 
 ## Limitaciones y advertencias
-
-- Requisito de hardware muy elevado: 512 GB de memoria unificada en Apple Silicon o un cluster de dos nodos; no es desplegable en GPU consumer ni en servidores convencionales.
-- La cuantizacion de 8 bits introduce divergencia respecto al checkpoint FP8: KL de chat de 0,1553, notablemente superior a la KL de WikiText-2 (0,0167), lo que sugiere mayor sensibilidad en conversacion formateada.
-- La variante de 3 bits esta por debajo de 4,5 bpw y presenta un Mean KL de 0,2260; no recomendada para tareas sensibles a la precision.
-- No hay datos publicados sobre sesgos conocidos, riesgo de alucinacion especifico ni cobertura de idiomas en la informacion disponible.
-- La longitud de contexto no esta documentada; no debe asumirse una ventana concreta para planificacion de produccion.
-- El post-entrenamiento RL no supervisa los mensajes entre agentes, por lo que el comportamiento de coordinacion multiagente puede ser menos predecible en dominios fuera de la investigacion web.
-- Licencia MIT con atribucion obligatoria en NOTICE; el uso comercial esta permitido, pero debe conservarse la atribucion.
-- El modelo esta orientado a investigacion web y ejecucion de codigo en sandbox; su uso fuera de esos dominios no ha sido validado en las evaluaciones publicadas.
-- La libreria `mlx-vlm` debe usarse desde la rama `main` con soporte `glm5_next`; versiones estables anteriores pueden no cargar el modelo.
+- Requisitos de hardware extraordinarios: pese a ser una cuantizacion de 8 bits, pesa 334,24 GB y la model card exige 512 GB de memoria unificada o dos nodos Apple Silicon; no es usable en equipos convencionales ni en GPUs de consumo.
+- Fidelidad imperfecta: frente al checkpoint FP8 dequantizado, el KL medio es 0,065514 (Wiki KL 0,016711, Chat KL 0,155292), con un 4,41% de desacuerdo top-1 en WikiText-2 y un 5,73% en texto held-out.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; al ser un modelo entrenado con RL para investigacion web, el uso en entornos sin acceso a fuentes verificables aumenta el riesgo de respuestas no fundamentadas.
+- Sesgos conocidos: no disponibles.
+- Idiomas: el listado de idiomas soportados no esta disponible; la evaluacion de fidelidad del cuantizado solo cubre ingles y coreano.
+- Contexto: la longitud de contexto de esta variante no aparece en la informacion disponible, por lo que no debe asumirse para planificacion de aplicaciones.
+- Licencia MIT con atribucion obligatoria en el fichero NOTICE del repo; verificar el contenido de NOTICE antes de redistribuir.
+- Dependencia de software: requiere mlx-vlm desde main con soporte glm5_next, lo que implica riesgo de fragmentacion de versiones y cambios incompatibles en la libreria.
+- La cuantizacion de 8 bits no es la variante mas pequena del autor: para memoria limitada hay 6, 4 y 3 bits, aunque las variantes por debajo de 4,5 bpw (3 bits) muestran degradacion notable (Mean KL 0,226046).
 
 ## Enlaces
-
-- Hugging Face (esta cuantizacion): https://huggingface.co/Xylolabs/hydra-1-flash-MLX-8bit
-- Modelo base: https://huggingface.co/perplexity-ai/hydra-1-flash
-- Modelo GLM-5.3-Flash: https://huggingface.co/zai-org/GLM-5.3-Flash
+- Hugging Face (esta variante): https://huggingface.co/Xylolabs/hydra-1-flash-MLX-8bit
+- Modelo base upstream: https://huggingface.co/perplexity-ai/hydra-1-flash
+- Modelo base de partida: https://huggingface.co/zai-org/GLM-5.3-Flash
 - Variante GGUF: https://huggingface.co/Xylolabs/hydra-1-flash-GGUF
 - Variante NVFP4: https://huggingface.co/Xylolabs/hydra-1-flash-NVFP4
-- Variante MLX-6bit: https://huggingface.co/Xylolabs/hydra-1-flash-MLX-6bit
-- Variante MLX-4bit: https://huggingface.co/Xylolabs/hydra-1-flash-MLX-4bit
-- Variante MLX-3bit: https://huggingface.co/Xylolabs/hydra-1-flash-MLX-3bit
-- Guia de ejecucion Model Zoo: https://modelzoo.xylolabs.com/m/hydra-1-flash-mlx-8bit/
-- Repositorio mlx-vlm: https://github.com/Neywa-Labs/mlx-vlm
+- Variante MLX 6bit: https://huggingface.co/Xylolabs/hydra-1-flash-MLX-6bit
+- Variante MLX 4bit: https://huggingface.co/Xylolabs/hydra-1-flash-MLX-4bit
+- Variante MLX 3bit: https://huggingface.co/Xylolabs/hydra-1-flash-MLX-3bit
+- Benchmarks detallados del autor: https://huggingface.co/Xylolabs/hydra-1-flash-MLX-8bit/blob/main/BENCHMARKS.md
+- Datos de precision por tamano: https://huggingface.co/Xylolabs/hydra-1-flash-MLX-8bit/blob/main/accuracy-by-size.csv
+- Libreria mlx-vlm: https://github.com/Neywa-Labs/mlx-vlm
+- Guia de ejecucion del Model Zoo: https://modelzoo.xylolabs.com/m/hydra-1-flash-mlx-8bit/
+- Repositorio de cuantizacion de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
 - Harness y CLI de Hydra: https://github.com/perplexityai/hydra
 - Informe tecnico: https://r2cdn.perplexity.ai/research/perplexity-hydra-1.pdf
-- Benchmark Legal Research Bench v2 de Vals AI: https://www.vals.ai/benchmarks/legal_research

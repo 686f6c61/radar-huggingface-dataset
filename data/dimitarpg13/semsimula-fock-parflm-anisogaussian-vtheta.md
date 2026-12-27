@@ -2,109 +2,105 @@
 
 ## Resumen
 
-`semsimula-fock-parflm-anisogaussian-vtheta` es un modelo de lenguaje de investigación desarrollado por el usuario dimitarpg13 dentro del marco Semantic Simulation (SemSimula). No es un transformer: se trata de un Fock-PARFLM v2.1, una arquitectura de modelo de lenguaje conservativo basada en un potencial escalar `V_theta` y mecánica lagrangiana, sin atención y con memoria constante en inferencia. El checkpoint corresponde a la variante anisotrópica del potencial gaussiano multi-contexto condicionado por profundidad, entrenada sobre el dataset TinyStories en inglés.
+`semsimula-fock-parflm-anisogaussian-vtheta` es un modelo de lenguaje de investigación de 26,6 millones de parámetros desarrollado por dimitarpg13 dentro del marco Semantic Simulation (SemSimula). No es un transformer: pertenece a la familia Fock-PARFLM v2.1, un modelo de lenguaje conservativo basado en energía con espacio de Fock, potencial escalar y mecánica lagrangiana, sin bloques de atención. Trabaja con un potencial acotado de mezcla de pozos gaussianos anisotrópicos, donde la matriz de precisión de cada pozo es diagonal más una corrección aprendida de rango 4, lo que permite formas elipsoidales no alineadas con los ejes.
 
-El modelo comparte el andamiaje Fock-PARFLM v2.1 (dimensión d=256, L=8 capas, 4 canales de contexto xi y 16 registros de Fock) con sus hermanos de la familia, pero introduce una matriz de precisión por pozo formada por una parte diagonal más una corrección de bajo rango aprendida (rango 4), lo que da a cada pozo una forma elipsoidal no alineada con los ejes. Además, añade un regularizador log-barrera de acoplamiento de Fock sobre las intensidades de acoplamiento de los canales xi.
+El checkpoint se entrena sobre TinyStories en inglés con una arquitectura de 256 dimensiones, 8 capas, 4 canales xi de contexto y 16 registros de Fock. Su relevancia radica en que, a escala pequeña (d=256, L=8, 20.000 pasos), alcanza una perplejidad de validación de 9,04, superando a los baselines no acotados de la misma familia (MLP con 9,70 y SQ3 estructurado con 10,90) y mejorando en 7,29 puntos a su hermano gaussiano isotrópico (16,33), manteniendo un potencial estructuralmente acotado e interpretable.
 
-Su relevancia radica en que, con 26,6 millones de parámetros, alcanza una perplejidad de validación de 9,04 en TinyStories, superando por primera vez a las variantes de potencial no acotado de la misma familia (MLP con 9,70 y SQ3 con 10,90) manteniendo un potencial estructuralmente acotado e interpretable.
+El modelo está orientado a investigación sobre alternativas a la atención y a arquitecturas físicamente informadas, no a producción general. La licencia CC-BY-4.0 permite uso comercial con atribución.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Fock-PARFLM v2.1 (modelo de lenguaje conservativo no transformer, sin atención, basado en potencial escalar `V_theta`) |
+| Arquitectura | Fock-PARFLM v2.1, no transformer, sin bloque de atencion; modelo de lenguaje conservativo basado en energia con potencial escalar acotado |
 | Parametros totales | 26,6 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés (en) |
+| Parametros activos | No aplica (no es MoE; usa enrutamiento disperso y registros de Fock) |
+| Longitud de contexto | No disponible (la model card indica 4 canales xi de contexto y 16 registros de Fock, sin longitud de contexto en tokens) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | PyTorch (librería `pytorch`; tamaño del repo 0,3 GB) |
+| Formato de pesos | PyTorch (libreria pytorch); tamano del repositorio 0,3 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un Fock-PARFLM v2.1 con d=256, L=8 capas, 4 canales de contexto xi y 16 registros de Fock. Frente a un transformer, el modelo no usa atención: emplea un potencial escalar `V_theta` con forma de mezcla acotada de pozos gaussianos, con 32 centros atractores explícitos (un banco por horizonte temporal) y especialización por capa mediante un banco compartido más un desplazamiento de código de profundidad aprendido por capa. En esta variante, la matriz de precisión de cada pozo es `Sigma_k^{-1} = diag(a_k) + B_k B_k^T`, es decir, diagonal más una corrección de bajo rango de rango 4, lo que produce pozos elipsoidales no alineados con los ejes. El potencial está acotado por construcción en `V_theta in [-4, 0]` y la magnitud de la fuerza tiene un tope. El modelo incluye gradiente analítico, registros virtuales, enrutamiento disperso y geometría riemanniana (geodésicas riemannianas).
+El modelo sigue el andamiaje Fock-PARFLM v2.1 con d=256, L=8, 4 canales xi de contexto y 16 registros de Fock. La innovación principal es la forma del potencial escalar V_theta: una mezcla acotada de pozos gaussianos donde la matriz de precisión de cada pozo se define como `Sigma_k^{-1} = diag(a_k) + B_k B_k^T`, es decir, diagonal más una corrección de rango 4 aprendida. Esto dota a cada pozo de una forma elipsoidal no alineada con los ejes, a diferencia del hermano isotrópico que solo usa precisión diagonal. El potencial está acotado por construcción en el rango [-4, 0], con la magnitud de la fuerza limitada. Existen 32 centros atractores explícitos, con un banco compartido y un desplazamiento por capa aprendido mediante código de profundidad, lo que aporta especialización por capa e interpretabilidad. El modelo utiliza gradiente analítico, geometría riemanniana con geodésicas, enrutamiento disperso y registros virtuales.
 
-El entrenamiento se realizó sobre `roneneldan/TinyStories` durante 20.000 pasos y se añadió un regularizador auxiliar log-barrera de acoplamiento de Fock sobre las intensidades de acoplamiento de los canales xi, ausente en la variante isotrópica. El checkpoint se entrenó desde el paso 0 con `prefix_causal_registers=True`, por lo que no requirió reentrenamiento para corregir fugas causales; según la model card, las sondas de perturbación futura bit-exactas y las comprobaciones de perplejidad honesta frente a estándar pasan a lo largo del entrenamiento. La model card no detalla el número de tokens vistos ni si hubo RLHF o DPO.
+El entrenamiento se realiza sobre el conjunto de datos roneneldan/TinyStories (inglés) durante 20.000 pasos, y se añade un regularizador auxiliar de barrera logarítmica de acoplamiento de Fock sobre las intensidades de acoplamiento de los canales xi, que el hermano isotrópico no empleaba. El checkpoint se entrenó desde el paso 0 con `prefix_causal_registers=True`, por lo que no requirió reentrenamiento para corregir fugas causales; las sondas de perturbación futura y las comprobaciones de perplejidad honesta frente a estándar pasan limpiamente durante todo el entrenamiento. No se indica en la información disponible si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto en inglés, orientada a historias cortas y vocabulario sencillo (dominio TinyStories).
-- Modelado de lenguaje autorregresivo con potencial acotado e interpretable.
-- Inferencia con memoria constante, al no emplear atención.
-- Gradiente analítico y estructura de potencial inspeccionable (32 centros atractores explícitos).
-- Especialización por capa mediante código de profundidad.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles (solo inglés).
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Generacion de texto en ingles, orientada a narrativa corta y sencilla al estilo TinyStories.
+- Modelado de lenguaje autorregresivo con un potencial acotado que controla la dinamica de transicion.
+- Representaciones interpretables: 32 centros atractores explicitos y especializacion por capa mediante codigo de profundidad.
+- Acoplamiento de 4 canales xi de contexto y 16 registros de Fock para memoria a corto plazo dentro de la secuencia.
+- Gradiente analitico y formulacion fisicamente informada (mecanica lagrangiana, geodesicas riemannianas).
+- No soporta tool calling ni function calling segun la informacion disponible.
+- No se documentan capacidades de agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento (etiquetas think).
 
 ## Casos de uso
 
-- Investigación en arquitecturas alternativas al transformer: el modelo sirve como banco de pruebas reproducible para estudiar modelos de lenguaje conservativos basados en potencial escalar frente a baselines MLP y SQ3 de la misma familia.
-- Estudio de interpretabilidad de potenciales: los 32 centros atractores explícitos y el potencial acotado en `[-4, 0]` permiten analizar qué regiones del espacio de estados atraen la dinámica, algo imposible en un transformer caja negra.
-- Experimentos de memoria constante en inferencia: al ser libre de atención, es adecuado para medir coste de memoria y latencia en secuencias largas en entornos de investigación.
-- Evaluación de regularización física: el regularizador log-barrera de acoplamiento de Fock permite estudiar cómo restricciones estructurales afectan la perplejidad en modelos pequeños.
-- Generación de historias cortas en inglés como tarea de validación: con PPL 9,04 en TinyStories, puede usarse para generar microrrelatos simples en pipelines de prueba.
-- Reproducción de ablaciones controladas: la comparación con la variante isotrópica aísla el efecto de la corrección de precisión de bajo rango (de 16,33 a 9,04 de PPL) en condiciones idénticas de andamiaje y pasos de entrenamiento.
-- Docencia y divulgación: ejemplo didáctico de modelo de lenguaje no transformer con mecánica lagrangiana y geometría riemanniana.
+- Investigacion academica sobre alternativas a la atencion: el modelo permite estudiar si arquitecturas conservativas basadas en energia pueden competir con transformadores a pequeña escala; su PPL de 9,04 en TinyStories sirve como referencia reproducible.
+- Estudio de interpretabilidad mecanicista: los 32 centros atractores explicitos y el banco compartido con desplazamiento por profundidad permiten inspeccionar que atractores activa cada capa durante la generacion.
+- Analisis de estabilidad de potenciales acotados: el rango fijo de V_theta en [-4, 0] y la fuerza limitada lo hacen adecuado para experimentos sobre control de conservatividad y evitacion de divergencias en modelos energeticos.
+- Generacion de cuentos infantiles cortos en ingles: dado el entrenamiento en TinyStories, puede producir narrativas simples y coherentes de vocabulario limitado para validar la calidad cualitativa de la arquitectura.
+- Comparacion controlada de variantes de potencial: sirve como punto de partida para ablaciones entre potencial isotropico, anisotropico, SQ3 y MLP dentro de la misma familia, aislar el efecto de la correccion de rango 4.
+- Prototipado de modelos de bajo coste computacional: con 26,6 M de parametros y pesos en un repositorio de 0,3 GB, puede ejecutarse en hardware modesto para experimentos de investigacion sin GPU de datacenter.
+- Validacion de metodologias libres de fuga causal: su entrenamiento nativo con `prefix_causal_registers=True` y las sondas de perturbacion futura lo convierten en un caso de prueba para protocolos de evaluacion honesta.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el model-index (no verificados):
+Resultados declarados por el autor en el `model-index` de la model card (no verificados por terceros):
 
-| Benchmark | Metrica | Valor |
-|---|---|---|
-| TinyStories (validation) | Perplejidad (potencial gaussiano anisotrópico multi-contexto condicionado por profundidad, gamma=0,30) | 9,04 |
+| Tarea | Dataset | Metrica | Valor | Nota |
+|---|---|---|---|---|
+| text-generation | TinyStories (validation) | Perplexity | 9,04 | Depth-conditioned anisotropic multi-context Gaussian, gamma=0.30; `verified: false` |
 
-Comparación declarada en la model card con variantes de la misma familia:
+Comparativa de perplejidad declarada por el autor dentro de la familia Fock-PARFLM v2.1 en TinyStories:
 
-| Modelo | Perplejidad (TinyStories) | Parametros |
-|---|---|---|
-| Aniso-Gaussian + fock-reg (este modelo) | 9,04 | 26,6 M |
-| MLP (baseline, no acotado) | 9,70 | 17,4 M |
-| SQ3 structured (no acotado) | 10,90 | 18,2 M |
-| Isotropic Gaussian (hermano) | 16,33 | 18,2 M |
+| Variante | PPL | Parametros totales | Potencial |
+|---|---|---|---|
+| Aniso-Gaussian + fock-reg (este modelo) | 9,04 | 26,6 M | Acotado [-4, 0] |
+| MLP | 9,70 | 17,4 M | No acotado |
+| SQ3 structured | 10,90 | 18,2 M | No acotado |
+| Isotropic Gaussian (hermano) | 16,33 | 18,2 M | Acotado [-4, 0] |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 26,6 M de parámetros en precisión completa (FP32) el peso ronda los 106 MB, y el repositorio ocupa 0,3 GB, por lo que cabe holgadamente en cualquier GPU de consumo.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) es suficiente; también es viable en CPU.
-- Cabe en GPU consumer: sí, con amplio margen.
-- Opciones de despliegue: la librería declarada es PyTorch; no se indican integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles; la model card destaca memoria constante en inferencia por ser libre de atención, pero sin cifras.
+- VRAM estimada para inferencia: no disponible de forma explicita en la informacion. Con 26,6 M de parametros, en fp32 los pesos ocupan aproximadamente 106 MB, por lo que la inferencia cabe holgadamente en cualquier GPU consumer reciente y probablemente en CPU.
+- GPU recomendadas: no se especifican en la model card. Por tamano, cualquier GPU con al menos 1 GB de VRAM libre seria suficiente en precision completa; el modelo es apto para RTX 3060, RTX 4090, A100 o H100 sin restricciones de memoria.
+- Cabe en GPU consumer: si, por el reducido numero de parametros (26,6 M) y el tamano del repositorio (0,3 GB).
+- Opciones de despliegue: la libreria declarada es PyTorch; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, y al ser una arquitectura no transformer personalizada es improbable que estos motores lo soporten sin adaptacion.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Perplejidad TinyStories | Potencial | Licencia |
+| Modelo | Parametros | Contexto | PPL TinyStories (autor) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `semsimula-fock-parflm-anisogaussian-vtheta` (este) | 26,6 M | no disponible | 9,04 | Acotado en [-4, 0], elipsoidal | CC-BY-4.0 |
-| `semsimula-fock-parflm-depthcond-vtheta` (isotrópico) | 18,2 M | no disponible | 16,33 | Acotado en [-4, 0], alineado a ejes | CC-BY-4.0 |
-| `semsimula-fock-parflm-structured-vtheta` (SQ3) | 18,2 M | no disponible | 10,90 | No acotado | CC-BY-4.0 |
-| `semsimula-fock-parflm` (MLP) | 17,4 M | no disponible | 9,70 | No acotado | CC-BY-4.0 |
+| semsimula-fock-parflm-anisogaussian-vtheta (este) | 26,6 M | No disponible | 9,04 | CC-BY-4.0 | Hugging Face, repo 0,3 GB |
+| semsimula-fock-parflm-depthcond-vtheta (isotropico) | 18,2 M | No disponible | 16,33 | No disponible en la informacion | Hugging Face (enlazado en la card) |
+| semsimula-fock-parflm-structured-vtheta (SQ3) | 18,2 M | No disponible | 10,90 | No disponible en la informacion | Hugging Face (enlazado en la card) |
+| semsimula-fock-parflm (MLP) | 17,4 M | No disponible | 9,70 | No disponible en la informacion | Hugging Face (enlazado en la card) |
 
-Todas las alternativas pertenecen a la misma familia Fock-PARFLM v2.1 del mismo autor y se entrenaron a la misma escala (d=256, L=8, 20.000 pasos) sobre TinyStories.
+Las alternativas son otras variantes de la misma familia; no se dispone de datos de modelos comparables fuera de ella en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación: la model card lo etiqueta como `research`; no está pensado para producción.
-- Dominio muy restringido: entrenado solo en TinyStories, con vocabulario y estructuras narrativas simples; el rendimiento fuera de ese dominio no está caracterizado.
-- Solo inglés: no hay soporte multilingüe declarado.
-- Riesgo de alucinación: no evaluado ni documentado en la información disponible.
-- Sesgos conocidos: no documentados; el dataset TinyStories puede arrastrar sesgos de su generación sintética.
-- Licencia CC-BY-4.0: permite uso comercial con atribución, pero el modelo es experimental y no se ha validado su robustez.
-- Longitud de contexto no especificada: se desconoce la ventana máxima efectiva.
-- Perplejidad declarada como no verificada (`verified: false`) en el model-index.
-- No hay soporte documentado de tool calling, agentes ni cuantización.
-- El repositorio no ofrece scripts de despliegue estándar (vLLM, llama.cpp, Ollama).
+- El modelo solo se ha entrenado y evaluado en ingles y sobre TinyStories, un corpus de narrativa infantil de vocabulario y sintaxis limitados; no se ha demostrado su generalizacion a otros dominios ni idiomas.
+- La metrica de perplejidad declarada (9,04) esta marcada como `verified: false`; procede del propio autor y no ha sido replicada por terceros.
+- No se dispone de resultados en benchmarks estandar (MMLU, HumanEval, GSM8K), por lo que se desconoce su rendimiento en razonamiento, codigo o matematicas.
+- Riesgo de alucinacion: no documentado explicitamente, pero es esperable en un modelo de 26,6 M de parametros entrenado en un corpus reducido y con vocabulario acotado.
+- Sesgos conocidos: no se documentan; al entrenarse en TinyStories, heredara los sesgos y limitaciones del corpus.
+- No se documenta soporte de tool calling, agentes, vision ni audio; no es un modelo apto para pipelines de produccion que requieran esas capacidades.
+- Al ser una arquitectura no transformer personalizada, puede requerir codigo propio del autor para instanciar el modelo y no ser compatible con motores de inferencia estandar.
+- Restricciones de licencia: CC-BY-4.0 permite uso comercial y modificaciones con atribucion; no se indican restricciones adicionales, aunque conviene verificar los terminos del marco Semantic Simulation citado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/dimitarpg13/semsimula-fock-parflm-anisogaussian-vtheta
-- Hermano isotrópico: https://huggingface.co/dimitarpg13/semsimula-fock-parflm-depthcond-vtheta
-- Hermano SQ3 estructurado: https://huggingface.co/dimitarpg13/semsimula-fock-parflm-structured-vtheta
+- Modelo en Hugging Face: https://huggingface.co/dimitarpg13/semsimula-fock-parflm-anisogaussian-vtheta
+- Hermano isotropico: https://huggingface.co/dimitarpg13/semsimula-fock-parflm-depthcond-vtheta
+- Variante SQ3 estructurada: https://huggingface.co/dimitarpg13/semsimula-fock-parflm-structured-vtheta
 - Baseline MLP: https://huggingface.co/dimitarpg13/semsimula-fock-parflm
 - Marco Semantic Simulation (DOI): https://doi.org/10.5281/zenodo.19712427
-- Dataset: https://huggingface.co/datasets/roneneldan/TinyStories
+- Dataset TinyStories: https://huggingface.co/datasets/roneneldan/TinyStories

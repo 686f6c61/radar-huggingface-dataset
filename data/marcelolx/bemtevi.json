@@ -5,7 +5,7 @@
   "author": "marcelolx",
   "url": "https://huggingface.co/marcelolx/bemtevi",
   "created_at": "2026-12-21T11:17:09.000Z",
-  "updated_at": "2026-12-21T11:17:27.000Z",
+  "updated_at": "2026-12-27T05:49:03.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -25,15 +25,19 @@
     "edge-ai",
     "on-device",
     "w4a8",
+    "mckp",
     "quantization",
+    "truecase",
+    "punctuation",
     "pt",
     "dataset:google/fleurs",
     "dataset:espnet/yodas-granary",
+    "dataset:nvidia/Granary",
     "dataset:freds0/BRSpeech",
     "dataset:fsicoli/common_voice_17_0",
     "dataset:fsicoli/common_voice_22_0",
     "dataset:facebook/multilingual_librispeech",
-    "dataset:falabrasil/cetuc",
+    "dataset:ylacombe/cml-tts",
     "license:apache-2.0",
     "model-index",
     "region:us"
@@ -43,8 +47,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 376247007,
-  "storage_human": "376 MB",
+  "storage_bytes": 876615465,
+  "storage_human": "877 MB",
   "context_length": null,
   "base_model": null,
   "formats": [
@@ -62,38 +66,74 @@
     {
       "task": null,
       "dataset": "FLEURS pt_br (test, 909 clips)",
-      "metric": "WER (Beam4 + PT-BR 4-gram LM + ILM)",
-      "value": 12.1
+      "metric": "Normalized WER (MCKP75 48.48 MiB, Beam4 + True-Case LM + ILM)",
+      "value": 8.83
     },
     {
       "task": null,
       "dataset": "FLEURS pt_br (test, 909 clips)",
-      "metric": "CER (Beam4 + PT-BR 4-gram LM + ILM)",
-      "value": 5.81
+      "metric": "Normalized CER (MCKP75 48.48 MiB, Beam4 + True-Case LM + ILM)",
+      "value": 4.56
     },
     {
       "task": null,
       "dataset": "FLEURS pt_br (test, 909 clips)",
-      "metric": "WER (Greedy W4A8)",
-      "value": 12.78
+      "metric": "Normalized WER (MCKP75 43.35 MiB, Greedy, Zero LM)",
+      "value": 9.32
     },
     {
       "task": null,
       "dataset": "Common Voice 17 pt (test, 300 clips)",
-      "metric": "WER (Beam4 + PT-BR 4-gram LM + ILM)",
-      "value": 13.01
+      "metric": "Normalized WER (MCKP75 48.48 MiB, Beam4 + True-Case LM + ILM)",
+      "value": 10.15
     },
     {
       "task": null,
       "dataset": "Common Voice 17 pt (test, 300 clips)",
-      "metric": "CER (Beam4 + PT-BR 4-gram LM + ILM)",
-      "value": 5
+      "metric": "Normalized CER (MCKP75 48.48 MiB, Beam4 + True-Case LM + ILM)",
+      "value": 4.13
     },
     {
       "task": null,
       "dataset": "Common Voice 17 pt (test, 300 clips)",
-      "metric": "WER (Greedy W4A8)",
-      "value": 14.68
+      "metric": "Normalized WER (MCKP75 43.35 MiB, Greedy, Zero LM)",
+      "value": 11.4
+    },
+    {
+      "task": null,
+      "dataset": "FLEURS pt_br (test, 909 clips)",
+      "metric": "Normalized WER (W4A8 60.36 MiB, Beam4 + True-Case LM + ILM)",
+      "value": 8.77
+    },
+    {
+      "task": null,
+      "dataset": "FLEURS pt_br (test, 909 clips)",
+      "metric": "Normalized CER (W4A8 60.36 MiB, Beam4 + True-Case LM + ILM)",
+      "value": 4.48
+    },
+    {
+      "task": null,
+      "dataset": "FLEURS pt_br (test, 909 clips)",
+      "metric": "Normalized WER (W4A8 55.23 MiB, Greedy, Zero LM)",
+      "value": 9.22
+    },
+    {
+      "task": null,
+      "dataset": "Common Voice 17 pt (test, 300 clips)",
+      "metric": "Normalized WER (W4A8 60.36 MiB, Beam4 + True-Case LM + ILM)",
+      "value": 10.83
+    },
+    {
+      "task": null,
+      "dataset": "Common Voice 17 pt (test, 300 clips)",
+      "metric": "Normalized CER (W4A8 60.36 MiB, Beam4 + True-Case LM + ILM)",
+      "value": 4.23
+    },
+    {
+      "task": null,
+      "dataset": "Common Voice 17 pt (test, 300 clips)",
+      "metric": "Normalized WER (W4A8 55.23 MiB, Greedy, Zero LM)",
+      "value": 11.71
     }
   ],
   "sources": []

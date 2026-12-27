@@ -2,103 +2,98 @@
 
 ## Resumen
 
-Mangaba-Previsao es un modelo de previsión de series temporales publicado por mangaba-ai, un proyecto brasileño de IA orientado a despliegues on-premise en datacenters de Brasil. Se trata de una evaluación y publicación de los pesos de amazon/chronos-bolt-small (Apache-2.0) sin modificación, validados por el autor sobre datos abiertos brasileños del Operador Nacional do Sistema Elétrico (ONS). El modelo recibe un histórico de serie temporal y devuelve la previsión junto con cuantiles del 10 % al 90 %, ejecutándose íntegramente en CPU.
+Mangaba-Previsao es un modelo de previsión de series temporales publicado por Mangaba AI sobre los pesos de amazon/chronos-bolt-small (Apache-2.0). El autor declara que los pesos se distribuyen sin modificación y que el valor añadido está en la evaluación sobre datos brasileños, concretamente la carga horaria de los cuatro subsistemas del Sistema Interligado Nacional (SIN) publicada por el ONS.
 
-Con 47,7 millones de parámetros y un repositorio de 0,2 GB, el modelo está etiquetado en el Hub como time-series-forecasting y asociado a la arquitectura t5 (Chronos-Bolt es un transformer encoder-decoder basado en T5 adaptado a series temporales). Su relevancia reside en el caso de uso concreto: la predicción de la carga horaria de los cuatro subsistemas del Sistema Interligado Nacional (SIN) de Brasil con un horizonte de 24 horas, donde el autor reporta un MAPE medio del 2,33 % frente al 4,76 % de la línea base de repetir la semana anterior, ejecutando 1.460 previsiones en 41 segundos en CPU.
+El modelo tiene 47.718.016 parámetros (unos 48 M), admite hasta 512 puntos de histórico como contexto de entrada y genera previsiones de hasta 64 pasos con cuantiles (10 % a 90 %). Su relevancia es práctica: ofrece una alternativa ligera y ejecutable en CPU a los métodos clásicos de repetición estacional para pronosticar demanda eléctrica, con un error medio (MAPE) del 2,33 % frente al 4,76 % de repetir la semana anterior en 1.460 previsiones de prueba.
 
-El modelo no requiere entrenamiento por parte del usuario (zero-shot forecasting sobre el histórico) y su licencia Apache-2.0 permite uso comercial, si bien el autor reclama propiedad intelectual sobre el ajuste y el card, y aclara que los pesos pertenecen a los autores de amazon/chronos-bolt-small y siguen su licencia.
+La ficha se basa en los metadatos del Hub y en la model card. El repositorio ocupa 0,2 GB, está etiquetado en portugués (pt) y registra 77 descargas y 0 likes en la fecha de actualización (26 de diciembre de 2026).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder tipo T5 (base: amazon/chronos-bolt-small, familia Chronos-Bolt) |
-| Parametros totales | 47.718.016 (≈48 M) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible como contexto de texto; la entrada de serie temporal se limita al histórico reciente (el ejemplo de uso toma las últimas 512 observaciones horarias, ≈3 semanas). Horizonte nativo de predicción: hasta 64 pasos |
-| Tipos de cuantizacion | No disponible (el ejemplo de uso emplea torch.float32; no se documentan pesos GGUF ni cuantizados en el repo) |
-| Idiomas soportados | pt (etiqueta del Hub); el modelo opera en el dominio numérico de series temporales, no genera texto |
-| Licencia | Apache-2.0 |
+| Arquitectura | No disponible en detalle; etiquetada como t5 y heredada de amazon/chronos-bolt-small (familia Chronos) |
+| Parámetros totales | 47.718.016 (unos 47,7 M) |
+| Parámetros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | Hasta 512 pasos de histórico de entrada (según el ejemplo de uso); horizonte nativo de hasta 64 pasos |
+| Tipos de cuantización | No disponible (los pesos se publican en safetensors; no se documentan variantes GGUF ni cuantizadas) |
+| Idiomas soportados | Portugués (etiqueta pt); el modelo opera sobre valores numéricos, no sobre texto |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
-| Pipeline (Hub) | time-series-forecasting |
-| Tamano del repositorio | 0,2 GB |
-| Salidas | Previsión puntual (media) y cuantiles configurables (ejemplo del card: 0.1, 0.5, 0.9) |
-| Requisito de entrenamiento | Ninguno (previsión zero-shot sobre el histórico) |
-| Descargas / likes (a 2026-12-24) | 71 descargas, 0 likes |
 
 ## Arquitectura y entrenamiento
 
-Mangaba-Previsao no introduce una arquitectura propia: reutiliza los pesos de amazon/chronos-bolt-small sin alteración, publicados bajo Apache-2.0. Chronos-Bolt es la familia de modelos de previsión de series temporales de Amazon basada en la arquitectura T5 (transformer encoder-decoder), diseñada para tokenizar y procesar series numéricas y emitir previsiones con cuantiles en una pasada. El autor no documenta el detalle de los datos de entrenamiento del modelo base en la model card (número de tokens, composición del dataset, si hubo RLHF/DPO u otras técnicas de alineación), por lo que ese dato no está disponible en la información proporcionada.
+La model card indica que estos son los pesos de amazon/chronos-bolt-small (Apache-2.0) «sin alteración», evaluados por Mangaba AI en datos brasileños. Por tanto, no se documenta un proceso de ajuste propio ni datos de entrenamiento adicionales: el autor describe la publicación como una evaluación de la familia Chronos en el dominio de la energía brasileña. Los tags del Hub incluyen t5, time-series y forecasting, en línea con la arquitectura encoder-decoder de la familia Chronos-Bolt, pero no se ofrecen detalles de capas, atención ni datos de preentrenamiento.
 
-Lo que sí documenta el autor es la evaluación: 1.460 previsiones, una por día de 2025 para cada uno de los cuatro subsistemas del SIN (Norte, Nordeste, Sur y Sudeste/Centro-Oeste), usando las tres semanas anteriores de carga horaria como entrada y prediciendo las siguientes 24 horas. La ejecución completa de esas 1.460 previsiones requirió 41 segundos en CPU. No se documentan innovaciones técnicas adicionales en el ajuste, ya que el card indica explícitamente que los pesos no se han modificado.
+Tampoco se indican detalles sobre número de tokens, composición del dataset, RLHF o DPO. La única información experimental es la evaluación descrita: previsión de las 24 horas siguientes de carga horaria de los cuatro subsistemas del SIN a partir de las tres semanas anteriores, con 1.460 previsiones (una por día de 2025 en cada subsistema) sobre datos abiertos del ONS.
 
 ## Capacidades
 
-- Previsión de series temporales univariadas en modo zero-shot: recibe un histórico y devuelve la evolución futura sin reentrenamiento.
-- Generación de cuantiles configurables (el card ilustra 0.1, 0.5 y 0.9), lo que permite construir intervalos de confianza o escenarios de riesgo a partir de la incertidumbre de la previsión.
-- Horizonte nativo de hasta 64 pasos (por ejemplo, 64 horas en datos horarios, o 24 horas para la tarea de carga del ONS).
-- Inferencia en CPU: no requiere GPU; el benchmark del card ejecuta 1.460 previsiones en 41 s en CPU.
-- Integración con la librería chronos-forecasting de Amazon mediante BaseChronosPipeline y device_map="cpu".
-- Orientado al dominio energético brasileño según la validación del autor sobre datos del ONS.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni razonamiento en lenguaje natural: el modelo es específico de forecasting numérico.
+- Previsión de series temporales en cero disparos («sem treino»): recibe el histórico y devuelve la previsión sin ajuste adicional.
+- Salida probabilística: genera cuantiles de 0,1 a 0,9 y una media mediante `predict_quantiles` de `chronos-forecasting`.
+- Horizontes de hasta 64 pasos y ventanas de entrada de hasta 512 puntos.
+- Ejecución en CPU: las 1.460 previsiones de la evaluación se completaron en 41 segundos en CPU.
+- Previsión de carga eléctrica horaria por subsistema (Norte, Noreste, Sur, Sudeste/Centro-Oeste) en el dominio del SIN/ONS.
+- No se documentan capacidades de generación de texto, código, matemáticas, visión, audio, tool calling ni agentes; el pipeline es exclusivamente `time-series-forecasting`.
 
 ## Casos de uso
 
-- Previsión de carga eléctrica horaria del SIN brasileño: alimentar el modelo con las tres semanas anteriores de carga horaria de un subsistema y obtener la previsión de las 24 horas siguientes con cuantiles para planificación de despacho y reservas de operación. Es el caso validado por el autor (MAPE 2,33 %, MASE 0,564).
-- Gestión de reservas de generación y capacidad: usar los cuantiles 0.9 de la previsión como escenario de máxima demanda y los 0.1 como escenario de mínima, permitiendo dimensionar reservas con margen explícito de incertidumbre.
-- Detección de anomalías en operación de red: comparar la carga real medida con la banda cuantil predicha y disparar alertas cuando la serie real sale de los cuantiles previstos durante varias horas consecutivas.
-- Planificación de mantenimiento programado: programar ventanas de mantenimiento en horas en que la previsión anticipa menor carga, reduciendo el impacto operativo.
-- Monitorización de demanda en microrredes o instalaciones industriales: al ejecutarse en CPU y sin reentrenamiento, permite desplegar el modelo on-premise en entornos sin GPU, con inferencia integrada en el pipeline de monitorización.
-- Evaluación de series temporales en entornos de investigación: línea base reproducible para comparar métodos de forecasting sobre datos públicos brasileños (el propio card publica MAPE y MASE frente a la línea base de repetir la semana anterior).
-- Previsión de demanda comercial a corto plazo: con hasta 64 pasos de horizonte nativo, sirve para previsiones diarias de demanda de energía o de consumo en unidades de negocio, siempre que se disponga del histórico suficiente (≈512 observaciones en el ejemplo del card).
+- Programación de despacho eléctrico: previsión horaria de la carga de cada subsistema del SIN a 24 horas para alimentar la planificación diaria de generación y reservas; el MAPE del 2,33 % es directamente utilizable como señal de entrada en ese bucle.
+- Sustitución del método de repetición semanal en modelos de previsión: el autor compara frente a repetir la semana anterior (MAPE 4,76 % frente a 2,33 %), de modo que es un reemplazo inmediato en sistemas ya basados en persistencia estacional.
+- Presupuestos de demanda por región: los errores por subsistema (Norte 1,75 %, Noreste 2,14 %, Sur 3,40 %, Sudeste/Centro-Oeste 2,03 %) permiten estimar la fiabilidad esperada en cada mercado regional.
+- Integración en pipelines Python sin GPU: con `chronos-forecasting` y `BaseChronosPipeline.from_pretrained(..., device_map="cpu")`, se puede desplegar en entornos con recursos limitados y procesar series en lotes.
+- Analítica de demanda para otras series horarias brasileñas: cualquier serie con histórico suficiente (hasta 512 puntos) puede pasar por el modelo en modo cero disparos, siempre que se acepte su naturaleza univariada.
+- Cuantificación de incertidumbre en decisiones operativas: los cuantiles 10/50/90 permiten construir intervalos para escenarios optimista, central y pesimista en informes de previsión.
+- Prototipado e investigación: el peso reducido (0,2 GB en safetensors) y la licencia Apache-2.0 facilitan la reproducción de la evaluación y la comparación con baselines en trabajos académicos o internos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre carga horaria del SIN a partir de datos abiertos del ONS (previsión a 24 horas usando las 3 semanas anteriores; 1.460 previsiones, una por día de 2025 en cada subsistema):
+Datos publicados por el autor en la model card, correspondientes a la previsión de las 24 horas siguientes de carga horaria de los cuatro subsistemas del SIN (1.460 previsiones, una por día de 2025 en cada subsistema, datos abiertos del ONS):
 
-| Modelo | Error medio (MAPE) | MASE | Tiempo (1.460 previsiones, CPU) |
+| Método | MAPE | MASE | Tiempo (CPU) |
 |---|---|---|---|
-| Repetir la semana anterior (línea base) | 4,76 % | 1,118 | — |
-| Mangaba-Previsao | 2,33 % | 0,564 | 41 s |
+| Repetir la semana anterior | 4,76 % | 1,118 | No disponible |
+| Mangaba-Previsao | 2,33 % | 0,564 | 41 s para 1.460 previsiones |
 
-La mejora reportada frente a la línea base es de −2,43 puntos porcentuales de MAPE (IC 95 %: −2,60 a −2,26). Desglose por subsistema: Norte 1,75 %, Nordeste 2,14 %, Sur 3,40 %, Sudeste/Centro-Oeste 2,03 %.
+Diferencia de −2,43 puntos porcentuales (intervalo de confianza del 95 %: −2,60 a −2,26). Desglose por subsistema del modelo: Norte 1,75 %, Noreste 2,14 %, Sur 3,40 %, Sudeste/Centro-Oeste 2,03 %.
 
-No se han publicado en la información disponible resultados en benchmarks estándar (MMLU, HumanEval, GSM8K u otros), que además no aplican a un modelo de forecasting numérico.
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) porque el modelo no es de texto; cualquier cifra de ese tipo sería no aplicable. No se dispone de comparación directa con otros modelos de previsión en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no requiere GPU; con ~48 M de parámetros el modelo ocupa unos pocos cientos de MB en float32 (repositorio de 0,2 GB) y el card indica explícitamente que se ejecuta en CPU.
-- GPU recomendadas: no disponibles; cualquier GPU consumer (por ejemplo, RTX 3060 o superior) sería suficiente en caso de querer acelerar la inferencia, por el tamaño reducido del modelo, aunque no hay datos de rendimiento en GPU publicados.
-- Consumer GPU: cabe sin dificultad en cualquier GPU convencional, e incluso en CPU; no hay cifras de latencia en GPU en la información disponible.
-- Opciones de despliegue: librería chronos-forecasting (BaseChronosPipeline de Amazon) según el ejemplo del card; no se documentan despliegues con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: 1.460 previsiones en 41 s en CPU, aproximadamente 28 previsiones por segundo en el entorno de evaluación del autor (no se especifica el hardware exacto).
+- VRAM estimada: no disponible como cifra explícita; con 47,7 M de parámetros en safetensors y carga en CPU (`device_map="cpu"`), la memoria necesaria es muy reducida. El repo completo ocupa 0,2 GB.
+- GPU recomendadas: no se especifican; la evaluación se hizo en CPU, por lo que no se requiere GPU.
+- Compatible con GPU de consumo: sí, por tamaño de pesos (no se documenta una configuración mínima concreta).
+- Despliegue: mediante la librería `chronos-forecasting` (`pip install chronos-forecasting`) y `BaseChronosPipeline`, cargando el ID `mangaba-ai/Mangaba-Previsao`. No se documentan opciones para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 41 segundos en CPU para 1.460 previsiones de 24 pasos, lo que equivale a aproximadamente 35,6 previsiones por segundo en esa prueba; no se informa del hardware de CPU utilizado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / horizonte | Rendimiento en la tarea del ONS | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Evaluación publicada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mangaba-Previsao (mangaba-ai) | 47,7 M | ≈512 observaciones de entrada, horizonte nativo hasta 64 pasos | MAPE 2,33 %; MASE 0,564 | Apache-2.0 | Hub de Hugging Face (71 descargas) |
-| amazon/chronos-bolt-small | 47,7 M | Igual (los pesos son los mismos) | No disponible en la información (Mangaba-Previsao reutiliza estos pesos sin cambios) | Apache-2.0 | Hub de Hugging Face |
-| Línea base «repetir la semana anterior» | No aplica | Horizonte de la tarea | MAPE 4,76 %; MASE 1,118 | No aplica | Implementación trivial |
+| Mangaba-Previsao | 47,7 M | Entrada hasta 512 pasos; horizonte hasta 64 | MAPE 2,33 % en carga horaria ONS (1.460 previsiones) | Apache-2.0 | Hugging Face (mangaba-ai/Mangaba-Previsao) |
+| amazon/chronos-bolt-small | 47,7 M (pesos de origen) | Igual que el modelo base (según el autor, pesos sin alteración) | No disponible en la información proporcionada | Apache-2.0 | Hugging Face |
+| amazon/chronos-bolt-base y chronos-bolt-large (misma familia) | Mayores que small (cifras no disponibles en esta información) | No disponible | No disponible | Apache-2.0 | Hugging Face |
 
-No se dispone en la información proporcionada de cifras comparativas con otras familias de forecasting (por ejemplo, modelos Chronos de otros tamaños) sobre el mismo conjunto de datos, por lo que esa comparativa queda como no disponible.
+La comparativa directa de rendimiento entre alternativas no está disponible en la información proporcionada; el único punto de referencia publicado es el baseline de repetición semanal incluido en la model card.
 
 ## Limitaciones y advertencias
 
-- Dependencia exclusiva del histórico de la propia serie: el modelo no incorpora feriados, temperatura, eventos ni variables exógenas, que el propio autor señala como el punto más débil (los feriados son el principal foco de error).
-- Horizonte nativo limitado a 64 pasos; previsiones más largas requieren estrategias adicionales no documentadas en el card.
-- Riesgo de alucinación inherente a un modelo generativo de series: los cuantiles no eliminan el riesgo de desviaciones cuando el régimen de la serie cambia (por ejemplo, cambios estructurales de demanda o episodios anómalos).
-- Validación limitada a datos brasileños del ONS en 2025; no hay evidencia publicada de generalización a otros países, series o frecuencias muestrales.
-- El modelo es de dominio numérico y no soporta texto, tool calling, agentes ni capacidades multimodales; su etiqueta de idioma «pt» proviene del contexto del proyecto, no de capacidades lingüísticas del modelo.
-- Propiedad intelectual: el autor reclama el ajuste, los pesos resultantes y el card; aclara que la titularidad está registrada a nombre del fundador (Dheiver Santos) hasta la constitución del CNPJ y que se cederá a la empresa. Los pesos base siguen la licencia Apache-2.0 de sus autores.
-- Repositorio con 0,2 GB y safetensors; no se documentan versiones cuantizadas ni conversiones GGUF, lo que limita su despliegue en stacks que no usen Python/chronos-forecasting.
-- No se documenta el proceso de entrenamiento ni la composición del dataset del modelo base en la información disponible.
+- Incertidumbre sobre la autoría técnica: el propio autor afirma que los pesos son los de amazon/chronos-bolt-small sin modificación. Se trata de una evaluación y redistribución, no de un modelo ajustado; la «propiedad intelectual» declarada por Mangaba AI sobre «el ajuste» no está respaldada por cambios verificables en los pesos según la model card.
+- Solo usa el histórico de la propia serie: no incorpora feriados, temperatura ni eventos, que el autor señala como el punto más débil.
+- Horizonte nativo máximo de 64 pasos; para previsiones más largas habrá que iterar y arrastrar error.
+- Enfoque univariado: no se documenta capacidad de usar variables exógenas.
+- Evaluación limitada al dominio ONS/SIN en 2025 y en portugués; no hay resultados publicados en otros dominios, países o frecuencias.
+- Riesgo de alucinación numérica en el sentido de producción de patrones plausibles pero no observados en series con cambios de régimen no presentes en el histórico; no se documentan medidas de calibración más allá de los cuantiles.
+- Licencia Apache-2.0 permisiva para uso comercial con atribución; conviene revisar los términos del modelo base amazon/chronos-bolt-small (también Apache-2.0) antes de redistribuir.
+- Solo 77 descargas y 0 likes en el Hub; el modelo no ha sido validado de forma independiente y debe tratarse como experimental en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mangaba-ai/Mangaba-Previsao
-- Modelo base: https://huggingface.co/amazon/chronos-bolt-small
-- Informe de resultados (autor): https://www.mangaba.ia.br/artigos/previsao-carga-energia-ons
-- Web del autor: https://mangaba.ia.br
+- Modelo base amazon/chronos-bolt-small: https://huggingface.co/amazon/chronos-bolt-small
 - Colección de modelos de tarea de Mangaba AI: https://huggingface.co/collections/mangaba-ai/mangaba-ai-modelos-de-tarefa-6b0c19c9f9d501e3a87187e4
-- Perfil del autor en Hugging Face: https://huggingface.co/mangaba-ai
+- Todos los modelos de Mangaba AI: https://huggingface.co/mangaba-ai
+- Sitio web Mangaba AI: https://www.mangaba.ia.br
+- Artículo con el informe de la evaluación (carga de energía ONS): https://www.mangaba.ia.br/artigos/previsao-carga-energia-ons
+- Librería de inferencia `chronos-forecasting` (pip): no se proporciona URL en la información disponible

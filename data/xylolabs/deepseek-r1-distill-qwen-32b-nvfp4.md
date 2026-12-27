@@ -2,110 +2,102 @@
 
 ## Resumen
 
-DeepSeek-R1-Distill-Qwen-32B-NVFP4 es una version cuantizada en NVFP4 del modelo DeepSeek-R1-Distill-Qwen-32B, publicada por Xylolabs. Se trata, por tanto, de un derivado de segunda mano: el modelo original es un destilado de razonamiento de DeepSeek-R1 sobre la base Qwen2.5-32B, y esta ficha corresponde exclusivamente a la variante cuantizada a 4 bits en formato NVFP4 mediante ModelOpt (esquema W4A16_NVFP4).
+DeepSeek-R1-Distill-Qwen-32B-NVFP4 es una version cuantizada en NVFP4 del modelo deepseek-ai/DeepSeek-R1-Distill-Qwen-32B, un modelo de generacion de texto de 32.000 millones de parametros derivado de Qwen2.5-32B y destilado a partir de DeepSeek-R1. La cuantizacion la publica Xylolabs mediante ModelOpt en formato W4A16_NVFP4, manteniendo en BF16 las capas `embed_tokens`, `lm_head` y las normalizaciones de capa, con un peso total de 20,67 GB repartido en 5 shards. El modelo base, desarrollado por DeepSeek, esta disenado para razonamiento de varios pasos y se distribuye con contexto de hasta 32.768 tokens en la configuracion de despliegue que acompania la tarjeta.
 
-La cuantizacion reduce el repositorio a 20,67 GB repartidos en 5 shards, manteniendo en BF16 los tensores `embed_tokens`, `lm_head` y las normalizaciones de capa para limitar la perdida de precision. El objetivo es desplegar un modelo de razonamiento de 32B en hardware con memoria limitada, en particular una sola NVIDIA DGX Spark, con la divergencia KL frente al BF16 documentada de forma explicita (KL media de 0,01664 y 94,62 % de acuerdo top-1 sobre ventanas de 512 tokens).
-
-Es relevante ahora porque permite ejecutar un modelo de razonamiento de 32B con decodificacion de cadenas largas de pensamiento en aceleradores Blackwell con soporte NVFP4, usando vLLM con el backend `modelopt_fp4`, y porque el autor publica metricas de degradacion por tamano que facilitan decidir entre esta cuantizacion y otras alternativas.
+La relevancia de esta ficha reside en que ofrece el modelo de razonamiento de 32B en un formato de 4 bits pensado para GPUs Blackwell y hardware con soporte NVFP4, reduciendo el requisito de memoria frente a los pesos BF16 sin sacrificar demasiado: segun el autor, se obtiene una KL media de 0,01664 frente a BF16 y un acuerdo top-1 del 94,62% sobre ventanas de 512 tokens. Se sirve en vLLM con el backend `modelopt_fp4` y esta bajo licencia MIT, lo que facilita su uso comercial frente a otros modelos de razonamiento con licencias mas restrictivas. El repositorio suma 657 descargas y no registra likes; fue creado el 14 de diciembre de 2026 y actualizado el 26 de diciembre del mismo ano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only Qwen2 (modelo base Qwen2.5-32B, destilado de DeepSeek-R1); cuantizacion NVFP4 W4A16 via ModelOpt |
-| Parametros totales | 32B (modelo base); recuento sin verificar en el repositorio cuantizado |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32 768 tokens (segun el comando de ejemplo con `--max-model-len 32768`); maximo del modelo base no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | NVFP4 (4 bits en pesos, activaciones en BF16 dentro del esquema W4A16_NVFP4); `embed_tokens`, `lm_head` y layer norms en BF16 |
-| Idiomas soportados | no disponible (la model card no declara lista de idiomas) |
+| Arquitectura | Transformer decoder-only basado en Qwen2 (familia Qwen2.5); pesos cuantizados en NVFP4 (W4A16) con ModelOpt |
+| Parametros totales | 32B (modelo base DeepSeek-R1-Distill-Qwen-32B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Hasta 32.768 tokens segun el comando de lanzamiento de vLLM (`--max-model-len 32768`) |
+| Tipos de cuantizacion | NVFP4 W4A16 (weights-only 4 bits, activaciones en 16 bits); `embed_tokens`, `lm_head` y layer norms en BF16 |
+| Idiomas soportados | No disponibles en la informacion de la ficha; el modelo base esta orientado al ingles y chino segun el autor upstream |
 | Licencia | MIT |
-| Formato de pesos | safetensors (5 shards, 20,67 GB) |
+| Formato de pesos | Safetensors (5 shards, 20,67 GB); cuantizacion ModelOpt `W4A16_NVFP4`; compatible con transformers y TGI (`endpoints_compatible`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen2.5-32B, un transformer decoder-only con atencion causal y RoPE, sobre el que DeepSeek aplico destilacion a partir de DeepSeek-R1. El proceso de destilacion del modelo original consiste en el ajuste fino supervisado sobre trazas de razonamiento generadas por el modelo grande, lo que produce un modelo que emite cadenas de pensamiento antes de la respuesta final, delimitadas por etiquetas think. No hay informacion disponible en esta ficha sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en el modelo base.
+El modelo base es un transformer decoder-only de Qwen2.5-32B que DeepSeek destilo a partir de DeepSeek-R1. La destilacion transfiere capacidad de razonamiento (cadenas de pensamiento) al modelo mas pequeno, en lugar de entrenar desde cero con RLHF/GRPO como el R1 original. La model card de esta ficha no detalla la composicion del dataset ni el numero de tokens de entrenamiento; esa informacion debe consultarse en la tarjeta upstream de deepseek-ai/DeepSeek-R1-Distill-Qwen-32B, que no se ha incluido aqui.
 
-La innovacion de esta publicacion concreta es la cuantizacion: Xylolabs aplica ModelOpt con el esquema `W4A16_NVFP4`, en el que los pesos se almacenan en punto flotante de 4 bits con escalas por bloque (formato NVFP4, nativo de Blackwell) y las activaciones se mantienen en BF16. En la actualizacion del 23 de diciembre de 2026 se sustituyeron los pesos para que las capas que vLLM fusiona compartan una unica escala, lo que hace que las escalas aplicadas en inferencia coincidan con las usadas al medir la precision. El autor documenta la degradacion frente al BF16 con divergencia KL y acuerdo top-1 sobre 512 tokens, tanto en WikiText-2 como en ventanas de chat y de validacion.
+La innovacion tecnica de esta publicacion concreta es la cuantizacion. Xylolabs aplica ModelOpt para generar pesos NVFP4 W4A16 a partir de la revision `711ad2ea6a` del modelo base, manteniendo en BF16 las capas sensibles (embeddings, cabeza de salida y normalizaciones). El proceso de calibracion y los criterios de seleccion no se describen en la informacion disponible. El autor publica metricas de degradacion frente a BF16: KL media de 0,01664, acuerdo top-1 del 94,62% y perplejidad WikiText-2 de 7,8 frente a 7,2 del BF16 en DGX Spark. La version del 23 de diciembre de 2026 reemplazo los cinco shards para que las capas que vLLM fusiona compartan una sola escala.
 
 ## Capacidades
 
-- Generacion de texto en modo conversacional y de razonamiento paso a paso, con cadenas de pensamiento delimitadas por etiquetas think heredadas de DeepSeek-R1.
-- Resolucion de problemas de matematicas y razonamiento logico de multiples pasos.
-- Generacion y comprension de codigo fuente.
-- Cuantizacion NVFP4 con pesos en 4 bits, orientada a inferencia en GPU Blackwell y aceleradores compatibles con NVFP4.
-- Integracion con `transformers`, text-generation-inference y vLLM mediante el backend `modelopt_fp4`.
-- Compatibilidad con endpoints estilo OpenAI al servirse con vLLM.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Vision y audio: no disponibles.
+- Generacion de texto y razonamiento de varios pasos: el modelo base esta entrenado para producir cadenas de pensamiento antes de la respuesta. Si la tarjeta del modelo base usa etiquetas think, el modelo las emplea para separar razonamiento y respuesta.
+- Razonamiento matematico y resolucion de problemas simbolicos, heredado de la destilacion de DeepSeek-R1.
+- Generacion de codigo y explicaciones tecnicas.
+- Conversacion multiturno (tag `conversational` en el repo), con plantilla de chat de Qwen2.5.
+- Capacidad multilingue: no se detalla en la informacion disponible; el modelo base de Qwen2.5 suele cubrir ingles y chino y un conjunto amplio de idiomas, pero no hay datos en esta ficha.
+- Sin soporte confirmado de tool calling, function calling ni vision en la informacion disponible.
+- Sin modo thinking explicito distinto del propio formato del modelo base.
 
 ## Casos de uso
 
-- Inferencia en un nodo NVIDIA DGX Spark: el comando documentado `vllm serve ... --quantization modelopt_fp4 --max-model-len 32768` arranca con los 20,67 GB de pesos, lo que permite disponer de un modelo de razonamiento de 32B en un unico dispositivo con memoria limitada.
-- Razonamiento matematico y resolucion de problemas en lote: se usa sobre conjuntos de problemas con cadenas de pensamiento largas, aprovechando la ventana de 32K tokens para prompts con contexto extenso y salidas de razonamiento prolongadas.
-- Asistencia en codigo en entornos de desarrollo locales: el modelo puede autocompletar, explicar y refactorizar codigo en un servidor local con API compatible con OpenAI, sin enviar datos a un proveedor externo.
-- Generacion de explicaciones y resumenes tecnicos con trazabilidad: las etiquetas think permiten separar el razonamiento interno de la respuesta final y auditar las cadenas intermedias en tareas de analisis.
-- Evaluacion comparativa de cuantizaciones: los datos de KL y perplexidad por tamano publicados por el autor permiten usar este checkpoint como referencia frente a otras cuantizaciones del mismo modelo base antes de fijar una version en produccion.
-- Servicio de chat conversacional moderado: descargas bajas (459) y acuerdo top-1 del 94,62 % frente a BF16 indican que la degradacion es pequeña, por lo que es adecuado para tareas de chat informativo donde un error ocasional en el razonamiento es tolerable.
-- Despliegue en pipelines de inferencia con vLLM: el backend `modelopt_fp4` y la compatibilidad con endpoints permiten integrarlo en la misma infraestructura que ya sirve otros modelos `modelopt`.
+- Razonamiento matematico asistido: el modelo puede resolver problemas de algebra, probabilidad y calculo generando una cadena de pasos verificable, adecuado para tutoria o generacion de explicaciones didacticas gracias a su capacidad de razonamiento heredada de R1.
+- Generacion de codigo en produccion: puede completar funciones y explicar fragmentos; su tamano de 32B y su cuantizacion NVFP4 permiten desplegarlo en una sola GPU Blackwell con vLLM para tareas de autocompletado o revision de codigo.
+- Agente de investigacion o analisis: cadenas de pensamiento para descomponer preguntas complejas en subpasos y sintetizar resultados, con hasta 32K tokens de contexto para documentos largos.
+- Asistente de documentacion tecnica: resumen y respuesta sobre manuales extensos gracias a la ventana de 32.768 tokens, util en sistemas de soporte interno.
+- Evaluacion y comparacion de cuantizaciones: el repo incluye BENCHMARKS.md y accuracy-by-size.csv, por lo que sirve como referencia para medir el impacto de NVFP4 frente a BF16 en tareas propias.
+- Inferencia en hardware Blackwell o DGX Spark: el autor documenta el despliegue en una NVIDIA DGX Spark con `--gpu-memory-utilization 0.8`, por lo que es un candidato para prototipos en esa plataforma.
+- Generacion de datos sinteticos de razonamiento: puede producir trazas de pensamiento para entrenar o ajustar modelos menores, siempre que se controle la tasa de alucinacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor si publica metricas de fidelidad de la cuantizacion frente al modelo en BF16:
+Datos publicados por el autor en la model card (comparacion con BF16 del mismo modelo base, sobre 80 ventanas WikiText-2, 39 de chat y 40 held-out de 512 tokens, usando las escalas que aplica vLLM):
 
-| Metrica | Xylolabs NVFP4 (W4A16) |
-|---|---|
-| Tamano | 20,67 GB |
-| WikiText-2 KL | 0,02286 |
-| Chat KL | 0,01456 |
-| Held-out KL | 0,01250 |
-| KL media | 0,01664 |
-| Acuerdo top-1 | 94,62 % |
-| Respuestas (7/7) | igual que BF16 (7/7) |
+| Cuantizacion | Tamano | WikiText-2 KL | Chat KL | Held-out KL | KL media | Top-1 | Respuestas correctas |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Xylolabs NVFP4 (W4A16) | 20,67 GB | 0,02286 | 0,01456 | 0,01250 | 0,01664 | 94,62% | 7/7 (BF16: 7/7) |
 
-| Servido en vLLM | Escalas | Perplexidad WikiText-2 | Perplexidad held-out |
-|---|---|---|---|
+| Servido en vLLM | Escalas | Perplejidad WikiText-2 | Perplejidad held-out |
+|---|---|---:|---:|
 | Xylolabs NVFP4, NVIDIA DGX Spark | solo pesos | 7,8 | 10,9 |
 | BF16, NVIDIA DGX Spark | - | 7,2 | 10,9 |
 
-Las metricas KL se calcularon sobre 80 ventanas de WikiText-2, 39 ventanas de chat y 40 ventanas de validacion de 512 tokens, usando las escalas que aplica vLLM.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible para esta cuantizacion. Para consultar los numeros del modelo base sin cuantizar, debe acudirse a la tarjeta upstream de DeepSeek-R1-Distill-Qwen-32B.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos ocupan 20,67 GB; con KV cache y activaciones para 32 768 tokens se requiere por encima de esa cifra, aunque el autor no publica el total exacto.
-- GPU recomendadas: NVIDIA DGX Spark (entorno donde el autor valida el arranque con vLLM 0.35.0rc1.dev1031); arquitecturas Blackwell con soporte NVFP4.
-- Cabe en GPU de consumo: no disponible en la informacion proporcionada; no hay confirmacion de ejecucion en GPUs de gama alta para consumidores.
-- Opciones de despliegue: vLLM con `--quantization modelopt_fp4` (opcion documentada); `transformers` y text-generation-inference aparecen en los metadatos, pero no hay instrucciones de ejecucion publicadas para ellos en esta ficha.
+- VRAM para inferencia: el repo ocupa 20,67 GB en pesos. En vLLM, con `--gpu-memory-utilization 0.8` y `--max-model-len 32768`, se necesita al menos una GPU con 24-32 GB de memoria; en DGX Spark (memoria unificada compartida con la CPU) el autor recomienda dejar margen para la CPU.
+- GPUs recomendadas: NVIDIA Blackwell (B100, B200) y DGX Spark para NVFP4 nativo; el backend `modelopt_fp4` de vLLM requiere soporte NVFP4. En GPUs sin ese soporte la cuantizacion no se ejecuta de forma eficiente.
+- Consumer GPU: cabe en RTX 4090 (24 GB) con margen ajustado si se reduce la longitud de contexto o la utilizacion de memoria; en RTX 5090 (32 GB) hay mas holgura.
+- Despliegue: vLLM (`--quantization modelopt_fp4`), transformers (libreria declarada), TGI (tag `text-generation-inference`). No se confirma soporte en llama.cpp, Ollama ni GGUF.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
-- Nota: el recuento de parametros del repositorio es sin verificar y no se debe inferir el tamano de pesos ni la VRAM a partir del.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato/cuantizacion | Licencia | Rendimiento publicado |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/DeepSeek-R1-Distill-Qwen-32B-NVFP4 | 32B (base) | 32 768 tokens (configurado) | NVFP4 W4A16, 20,67 GB | MIT | KL media 0,01664; top-1 94,62 % frente a BF16 |
-| deepseek-ai/DeepSeek-R1-Distill-Qwen-32B | 32B | no disponible en esta ficha | BF16 (original) | MIT (modelo base) | Perplexidad WikiText-2 7,2 en DGX Spark (segun esta model card) |
-| Otras cuantizaciones del mismo base | 32B | segun configuracion | GGUF, AWQ, GPTQ u otras (referidas como "other quants" en BENCHMARKS.md) | segun el repositorio | comparadas en accuracy-by-size.csv, no disponibles aqui en detalle |
+| Xylolabs DeepSeek-R1-Distill-Qwen-32B-NVFP4 | 32B | 32.768 tokens (configuracion vLLM) | NVFP4 (20,67 GB) | MIT | Hugging Face, 657 descargas |
+| deepseek-ai/DeepSeek-R1-Distill-Qwen-32B | 32B | no disponible en esta ficha | BF16 | MIT (modelo base, segun la tarjeta upstream) | Hugging Face |
+| Qwen2.5-32B (upstream base) | 32B | no disponible en esta ficha | BF16 | licencia Qwen (no MIT) | Hugging Face |
+| DeepSeek-R1-Distill-Qwen-14B | 14B | no disponible en esta ficha | BF16 | MIT | Hugging Face |
 
-La unica alternativa realmente comparable con datos en la informacion proporcionada es el modelo base en BF16; el autor remite a su documentacion externa para el resto de cuantizaciones.
+La comparativa con la cuantizacion BF16 es la mas directa: la NVFP4 reduce el peso a 20,67 GB con una degradacion medida de 0,01664 de KL media y 94,62% de acuerdo top-1. Solo esta publicado en la informacion disponible; no hay datos de benchmarks estandar para comparar contra modelos de otra familia.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion: heredado del modelo base; las cadenas de razonamiento largas pueden contener pasos plausibles pero incorrectos, especialmente en matematicas y codigo.
-- Degradacion por cuantizacion: aunque el acuerdo top-1 es del 94,62 %, la KL no es nula y la perplexidad en WikiText-2 sube de 7,2 a 7,8; no conviene usar esta version como referencia de calidad absoluta.
-- Hardware especifico: NVFP4 esta pensado para arquitecturas Blackwell y el backend `modelopt_fp4` de vLLM; no se garantiza ejecucion en GPU anteriores.
-- Longitud de contexto: el comando de ejemplo fija 32 768 tokens; el modelo base puede admitir mas, pero no esta verificado en esta cuantizacion.
-- Idioma: la model card no declara idiomas soportados; no hay garantia de rendimiento fuera de los idiomas dominantes del modelo base.
-- Licencia MIT declarada en el repositorio, pero el uso comercial depende tambien de los terminos del modelo base (DeepSeek-R1-Distill-Qwen-32B), que deben verificarse antes de producción.
-- Repositorio recien actualizado (23 de diciembre de 2026): los pesos cambiaron y el autor indica que las capas fusionadas comparten escala; cualquier evaluacion previa puede no ser valida.
-- Sin datos de tool calling ni de agentes verificados en esta ficha; no se debe asumir soporte de function calling en produccion.
+- Degradacion de calidad medida: aunque el impacto es pequeno, la cuantizacion introduce un acuerdo top-1 del 94,62% frente a BF16 y un ligero aumento de perplejidad (7,8 frente a 7,2 en WikiText-2). No es equivalente exacto al modelo original.
+- Riesgo de alucinacion: el modelo base genera cadenas de pensamiento y puede producir explicaciones plausibles pero incorrectas, especialmente en matematicas y codigo; debe validarse la salida en produccion.
+- Sesgos: no se han documentado sesgos especificos en la informacion disponible; los hereda del modelo base Qwen2.5-32B y del proceso de destilacion desde R1.
+- Idiomas: no hay informacion de cobertura multilingue en esta ficha; el modelo base se orienta principalmente a ingles y chino.
+- Compatibilidad de hardware: NVFP4 requiere vLLM con `modelopt_fp4` y GPUs con soporte NVFP4; en hardware anterior no se aprovecha la cuantizacion y puede fallar el despliegue.
+- Revision de pesos: los cinco shards se reemplazaron el 23 de diciembre de 2026 para que las capas fusionadas por vLLM compartan escala; descargas anteriores a esa fecha deben repetirse.
+- Licencia MIT: favorable para uso comercial, pero debe revisarse el NOTICE para conocer los terminos del modelo base.
+- No confirmado: soporte de tool calling, modo de razonamiento explicito y capacidades multimodales no aparecen en la informacion disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/DeepSeek-R1-Distill-Qwen-32B-NVFP4
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-32B
-- Guia de ejecucion del Model Zoo: https://modelzoo.xylolabs.com/m/deepseek-r1-distill-qwen-32b-nvfp4/
+- Model Zoo run guide: https://modelzoo.xylolabs.com/m/deepseek-r1-distill-qwen-32b-nvfp4/
 - vLLM: https://github.com/vllm-project/vllm
-- Repositorio del autor: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks: https://huggingface.co/Xylolabs/DeepSeek-R1-Distill-Qwen-32B-NVFP4/blob/main/BENCHMARKS.md
-- Datos de precision por tamano: https://huggingface.co/Xylolabs/DeepSeek-R1-Distill-Qwen-32B-NVFP4/blob/main/accuracy-by-size.csv
+- Repositorio de assets Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- BENCHMARKS.md: https://huggingface.co/Xylolabs/DeepSeek-R1-Distill-Qwen-32B-NVFP4/blob/main/BENCHMARKS.md
+- accuracy-by-size.csv: https://huggingface.co/Xylolabs/DeepSeek-R1-Distill-Qwen-32B-NVFP4/blob/main/accuracy-by-size.csv
+- LICENSE: https://huggingface.co/Xylolabs/DeepSeek-R1-Distill-Qwen-32B-NVFP4/blob/main/LICENSE
+- NOTICE: https://huggingface.co/Xylolabs/DeepSeek-R1-Distill-Qwen-32B-NVFP4/blob/main/NOTICE

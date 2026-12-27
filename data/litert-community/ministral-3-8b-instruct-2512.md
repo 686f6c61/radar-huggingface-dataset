@@ -2,105 +2,108 @@
 
 ## Resumen
 
-Ministral-3-8B-Instruct-2512 (LiteRT-LM) es la version convertida al formato `.litertlm` del modelo instructivo de 8.400 millones de parametros de Mistral AI, publicada por la comunidad `litert-community` para su ejecucion en dispositivo (on-device) mediante el runtime LiteRT-LM de Google. El modelo base es un transformer decoder-only denso disenado por Mistral AI para despliegue en el borde, y esta conversion elimina el codificador de vision del lanzamiento original: los ficheros distribuidos son exclusivamente de texto.
+Ministral-3-8B-Instruct-2512 en formato LiteRT-LM es la conversión oficial a `.litertlm` del modelo instruct de 8B de la familia Ministral 3 de Mistral AI, publicada por la comunidad `litert-community` para ejecución en dispositivo (on-device) y en el borde (edge) mediante el runtime LiteRT-LM de Google AI Edge. El paquete redistribuye únicamente el modelo de lenguaje: el codificador de visión del release original de Mistral AI (0,4B) no está incluido, por lo que estos ficheros son solo de texto.
 
-La relevancia de esta publicacion radica en que ofrece pesos cuantizados listos para consumir en movil, portatil y CPU de escritorio sin necesidad de compilar el grafo: un fichero int8 de 8,64 GB, un fichero int4 de 5,04 GB y una variante int4 especifica para GPU de Mac (5,03 GB) con menos operaciones por token. En un Mac Studio M4 Max el fichero int4 decodifica a 61,7 tok/s en GPU y en un Galaxy S26 alcanza 5,6-5,7 tok/s tambien en GPU.
+La conversión parte de los pesos BF16 del repositorio base y ofrece tres variantes cuantizadas: int8 (8,64 GB), int4 blockwise-32 + OCTAV con embeddings en int8 (5,04 GB) y una variante int4 "Mac" con un grafo optimizado para GPU de Apple (5,03 GB). El modelo de lenguaje es un transformer decoder-only denso de 34 capas, 4096 de dimensión oculta, 32 cabezas de atención con 8 cabezas KV y vocabulario de 131.072 tokens con embeddings no atados; el contexto nativo es de 256K aunque estos ficheros se empaquetan con 4096 tokens.
 
-El contexto efectivo de los ficheros es de 4.096 tokens, muy por debajo de los 256K que soporta la arquitectura original, y la licencia Apache 2.0 permite uso comercial sin restricciones adicionales conocidas.
+Su relevancia actual radica en que permite ejecutar un modelo instruct de 8,4B parámetros en portátiles Apple y en teléfonos Android de gama alta (se reportan 61,7 tok/s en Mac Studio M4 Max con GPU y 5,6–5,7 tok/s en Galaxy S26 con GPU), con licencia Apache 2.0 y una cuantización a int4 que reduce el tamaño un 41,7 % respecto a int8 sin pérdida medida en GSM8K.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso, 34 capas, hidden size 4096, 32 cabezas de atencion y 8 cabezas KV, embeddings no atados |
-| Parametros totales | 8.489.553.920 en los tensores de origen (8,4B lenguaje + 0,4B codificador de vision en el lanzamiento original; el codificador no esta incluido en estos ficheros) |
+| Arquitectura | Transformer decoder-only denso (34 capas, hidden 4096, 32 cabezas de atencion, 8 cabezas KV) |
+| Parametros totales | 8.489.553.920 en los tensores fuente (8,4B LM; el release original suma 0,4B de vision encoder, no incluido) |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 4.096 tokens en estos ficheros; 256K en la arquitectura del modelo base |
-| Tipos de cuantizacion | int8 dinamico en lineales con activaciones en float; int4 blockwise-32 + OCTAV en lineales con embedding int8 |
-| Idiomas soportados | 11 idiomas segun Mistral AI (de ingles a arabe); la lista completa no esta detallada en la informacion disponible |
+| Longitud de contexto | 256K nativo en el modelo base; 4096 tokens en los ficheros `.litertlm` |
+| Tipos de cuantizacion | int8 dinamico en lineales con activaciones float; int4 blockwise-32 + OCTAV en lineales con embedding int8; BF16 (origen) |
+| Idiomas soportados | 11 idiomas listados por Mistral AI (de ingles a arabe) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | LiteRT-LM (`.litertlm`), grafo GPU-composite; pesos de origen derivados del repo BF16 |
-| Vocabulario | 131.072 tokens con embeddings no atados |
-| Tamano de los ficheros | int8: 8,64 GB; int4: 5,04 GB; int4 Mac GPU: 5,03 GB |
-| Herramienta de conversion | litert-torch 0.9.4 |
-| Runtime probado | litert-lm 0.18.0 (base), 0.20/0.21 (fichero Mac) |
+| Formato de pesos | `.litertlm` (LiteRT-LM); origen BF16 en safetensors |
+| Vocabulario | 131.072 tokens, embeddings no atados |
+| Runtime | LiteRT-LM 0.18.0 (probado), 0.20 / 0.21 para el fichero Mac |
+| Tamano del repo | 32,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer decoder-only denso de 34 capas con hidden size 4096, 32 cabezas de atencion y 8 cabezas KV (atencion agrupada con ratio 4:1), vocabulario de 131.072 tokens y embeddings no atados. Mistral AI lo describe como el modelo equilibrado de la familia Ministral 3 y como su version post-entrenada para chat e instrucciones. La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
+El modelo es un transformer decoder-only denso de 34 capas con dimensión oculta de 4096, 32 cabezas de atención y 8 cabezas KV (atención agrupada por consultas). El vocabulario tiene 131.072 tokens y los embeddings no están atados a la proyección de salida. El repositorio original es la versión post-entrenada para instrucciones de Ministral 3 8B, el modelo "balanceado" de la familia Ministral 3 de Mistral AI, y el modelo base del que deriva está publicado en versión BF16 y FP8.
 
-Las innovaciones tecnicas relevantes estan en la capa de conversion y despliegue, no en el entrenamiento: los ficheros incorporan un grafo GPU-composite con las 7 firmas del decoder delegadas por completo en la GPU. El fichero int4 usa cuantizacion blockwise de tamano 32 combinada con OCTAV para los lineales y mantiene la tabla de embedding en int8 como seccion separada. La variante Mac (`_int4_mac_gpu_v0200`) copia numero a numero las matrices del fichero int4 y solo cambia el grafo, reduciendo el numero de pasos por token; segun la model card, sobre un Apple M5 Max con LiteRT-LM 0.21.0 y contexto de 4.096 tokens, genera respuestas 1,09 veces mas rapido y procesa un prompt de 1.024 tokens 1,10 veces mas rapido que el fichero int4 estandar. Con prompts largos (entre 2.300 y 3.600 tokens) la diferencia es cualitativa: el fichero int4 estandar copio correctamente un numero de 48 digitos 0 veces de 9, mientras que el fichero Mac lo consiguio 9 veces de 9.
+No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. La conversión a LiteRT-LM se realizó con `litert-torch 0.9.4` a partir de los pesos BF16 y reempaqueta el grafo con el grafo GPU-compuesto de LiteRT-LM. Los ficheros int8 e int4 incluyen ese grafo híbrido CPU/GPU; el fichero Mac de 5,03 GB replica número a número las matrices del int4 y solo cambia el grafo, con menos operaciones por token: en un M5 Max escribe 1,09 veces más rápido y lee un prompt de 1024 tokens 1,10 veces más rápido que el int4 estándar (1,06 y 1,14 veces en M4 Max, LiteRT-LM 0.21.0, contexto 4096).
 
 ## Capacidades
 
-- Generacion de texto en modo chat e instrucciones, con prompt de sistema por defecto de 524 tokens.
-- Razonamiento y matematicas basicas: 96 sobre 100 en GSM8K (n=100) para los ficheros int8 e int4 en GPU de Mac, frente a 95 del modelo bf16 de referencia.
-- Conversaciones multi-turno: verificada una conversacion de tres turnos en ambos ficheros y ambos backends (CPU y GPU), con arrastre correcto del contenido del primer turno.
-- Copia y manipulacion de cadenas largas: con el fichero Mac, copia correcta de numeros de 48 digitos en 9 de 9 intentos con prompts de 2.300 a 3.600 tokens.
-- Capacidades multilingues: 11 idiomas declarados por Mistral AI, del ingles al arabe.
-- Recomendacion del autor: temperatura inferior a 0,1 para uso diario y produccion.
-- Vision: no disponible en estos ficheros (el codificador de vision del lanzamiento original fue excluido de la conversion).
-- Tool calling, function calling y modo thinking: no disponibles en la informacion proporcionada.
+- Generación de texto y conversación instruct multi-turno (post-entrenado para chat e instrucciones).
+- Razonamiento y matemáticas de nivel escolar: 95–96 sobre 100 en GSM8K (n=100) en BF16, int8 e int4.
+- Copia fiel de cadenas largas en prompts largos con el fichero Mac: 9 de 9 aciertos copiando un número de 48 dígitos con prompts de 2300 a 3600 tokens, frente a 0 de 9 del int4 estándar.
+- Ejecución en dispositivo: delegación completa de las 7 firmas del decoder en GPU de Mac y en GPU OpenCL de Galaxy S26 (1417–1586 operaciones delegadas).
+- Multilingüe: 11 idiomas listados por Mistral AI, de inglés a árabe.
+- Recomendación de Mistral AI: temperatura inferior a 0,1 para uso diario y producción.
+- **No incluye visión**: el codificador de visión del release original no está en estos ficheros.
+- No se menciona soporte de tool calling, function calling, modo thinking ni audio en la información disponible.
 
 ## Casos de uso
 
-- Asistentes de chat en movil Android: el fichero int4 (5,04 GB) se ejecuta en el Galaxy S26 a 5,6-5,7 tok/s en GPU, lo que permite integrar un asistente local sin conexion en una aplicacion nativa mediante LiteRT-LM.
-- Procesamiento de documentos en portatil Apple Silicon: con el fichero Mac y LiteRT-LM 0.20 o 0.21, la decodificacion a 61,7 tok/s en un M4 Max hace viable resumir y reescribir textos de hasta 4.096 tokens de forma interactiva.
-- Extraccion y verificacion de datos estructurados: la fiabilidad del fichero Mac copiando numeros de 48 digitos (9/9 con prompts de hasta 3.600 tokens) lo hace apto para tareas de transcripcion de identificadores, importes o referencias largas.
-- Clasificacion y enrutado de tickets en CPU de escritorio: el fichero int8 (8,64 GB) procesa 1.024 tokens de prefill mas 256 de decodificacion en 30,5 s en la CPU de un M4 Max, suficiente para lotes nocturnos o colas de baja concurrencia.
-- Aprendizaje y prototipado de IA en el borde: el runtime LiteRT-LM y los ficheros `.litertlm` permiten reproducir un pipeline completo de inferencia local (tokenizacion, prefill, decodificacion, delegacion GPU) sin infraestructura en la nube.
-- Asistente de redaccion con requisitos de privacidad: al ejecutarse integramente en el dispositivo y recomendar temperatura inferior a 0,1, encaja en entornos donde no se pueden enviar datos a APIs externas.
-- Evaluacion comparativa de cuantizaciones: los tres ficheros (int8, int4 e int4 Mac) permiten medir el impacto de la cuantizacion en calidad (GSM8K 96 frente a 95 en bf16) y velocidad dentro de un mismo pipeline.
+- Asistentes de chat locales en portátiles Apple: con el fichero Mac y LiteRT-LM 0.20/0.21 se obtienen 61,7 tok/s de decodificación en GPU de M4 Max, suficiente para un asistente conversacional fluido sin conexión.
+- Aplicaciones Android de productividad: el fichero int4 rinde 5,6–5,7 tok/s en GPU de Galaxy S26, un régimen válido para resúmenes, dictado corregido o respuestas breves en el propio teléfono.
+- Procesado de documentos con prompts largos en Mac: el fichero Mac mantiene 9 de 9 aciertos copiando cadenas de 48 dígitos en prompts de 2300–3600 tokens, útil para extracción y transcripción de identificadores.
+- Servicio de inferencia en CPU de PC: con el fichero int8 y 30,5 s para un prefill de 1024 tokens más 256 decodificados en M4 Max (contexto 2048), encaja en entornos sin GPU dedicada.
+- Tareas de razonamiento y matemáticas en el borde: el 95–96 % en GSM8K (n=100) permite resolver problemas aritméticos de varios pasos en dispositivos sin nube.
+- Prototipado y aplicaciones de bajo consumo: el int4 ocupa 5,04 GB y es un 41,7 % menor que el int8, lo que lo hace adecuado para aplicaciones empaquetadas en dispositivos con RAM limitada (el Pixel 8a se quedó sin memoria al intentar el int4 en GPU, por lo que el margen es ajustado).
 
 ## Benchmarks y rendimiento
 
-| Metrica | bf16 (transformers) | int8 | int4 |
+| Metrica | BF16 | int8 | int4 |
 |---|---|---|---|
 | GSM8K (n=100) | 95 | 96 | 96 |
-| Verificacion de 8 preguntas (temperatura 0) | 8/8 | 8/8 (CPU y GPU) | 8/8 (CPU y GPU) |
-| Prefill 1.024 tokens + 256 decodificados, Mac M4 Max GPU (s) | no disponible | 6,79 | 5,45 |
-| Prefill 1.024 tokens + 256 decodificados, Mac M4 Max CPU (s) | no disponible | 30,5 | 38,3 |
-| Prefill 1.024 tokens + 256 decodificados, Galaxy S26 GPU (s) | no disponible | no ejecutado | 55,0 y 56,4 |
-| Prefill 1.024 tokens + 256 decodificados, Pixel 8a | no disponible | no ejecutado (supera la RAM) | detenido por la regla de memoria |
+| Comprobacion de 8 preguntas (Mac M4 Max, temperatura 0) | 8/8 (transformers) | 8/8 CPU y GPU | 8/8 CPU y GPU |
+| Copia de numero de 48 digitos, prompts 2300–3600 tokens (LiteRT-LM 0.21.0) | — | — | 0/9 (estandar) / 9/9 (fichero Mac) |
 
-Mediciones adicionales de la model card: el fichero int4 decodifica a 61,7 tok/s en la GPU de un Mac Studio M4 Max con litert-lm 0.18.0, y a 5,6-5,7 tok/s en la GPU de un Galaxy S26 con el binario Android precompilado. El fichero int4 es un 41,7 % mas pequeno que el int8. En la GPU del Galaxy S26 las 7 firmas del decoder se delegaron en OpenCL (1.586, 1.417 y 1.448 operaciones segun la firma). No se realizaron mediciones en iOS ni en GPU de PC.
+Tiempos para un prefill de 1024 tokens más 256 tokens decodificados con contexto 2048 (segundos):
+
+| Configuracion | Mac M4 Max | Galaxy S26 | Pixel 8a |
+|---|---|---|---|
+| int4 GPU | 5,45 | 55,0 y 56,4 (dos ejecuciones) | detenido por falta de memoria |
+| int8 GPU | 6,79 | no ejecutado tras reinicio | no cabe en RAM |
+| int8 CPU | 30,5 | no ejecutado | no ejecutado |
+| int4 CPU | 38,3 | no ejecutado | no ejecutado |
+
+Rendimiento relativo del fichero Mac frente al int4 estándar (LiteRT-LM 0.21.0, contexto 4096): 1,09 veces en escritura y 1,10 en lectura de prompt de 1024 tokens en M5 Max; 1,06 y 1,14 veces en M4 Max. No se midió en iOS.
 
 ## Requisitos de hardware
 
-- VRAM/RAM necesaria para inferencia: 8,64 GB con el fichero int8; 5,04 GB con el fichero int4; 5,03 GB con el fichero Mac. El Pixel 8a no puede cargar el int8 porque supera su RAM; con el int4 la ejecucion fue detenida por la regla de memoria del autor.
-- Mac Apple Silicon: fichero Mac (`_int4_mac_gpu_v0200`) con LiteRT-LM 0.20 o 0.21 para GPU; probado en Mac Studio M4 Max y M5 Max. Con versiones anteriores del runtime, usar el fichero int4 estandar (probado con 0.18.0).
-- Android: fichero int4 con binario Android precompilado; probado en Galaxy S26.
-- CPU de escritorio: fichero int8, que en la CPU del Mac M4 Max es mas rapido que el int4 (30,5 s frente a 38,3 s en la prueba de prefill y decodificacion) porque su prefill es el doble de rapido.
-- GPU de PC e iPhone: no probados segun la model card; el autor recomienda empezar por el fichero int4 en GPU de PC.
-- Opciones de despliegue: runtime LiteRT-LM (`litert-lm`) versiones 0.17.1, 0.18.0, 0.20 y 0.21; conversion con litert-torch 0.9.4. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: ver la tabla de benchmarks (61,7 tok/s en M4 Max GPU con int4; 5,6-5,7 tok/s en Galaxy S26 GPU; 5,45 s en M4 Max GPU para 1.024 de prefill y 256 decodificados).
+- VRAM/RAM estimada: int8 ocupa 8,64 GB (8.638.889.984 bytes) y requiere más RAM que el Pixel 8a; int4 y fichero Mac ocupan 5,04 y 5,03 GB respectivamente y el int4 llego a arrancar en GPU de Pixel 8a antes de quedarse sin memoria.
+- GPU recomendadas: Mac con GPU (M4 Max probado, M5 Max medido), GPU de smartphone Android con delegado OpenCL (Galaxy S26 probado). No hay pruebas en iPhone ni en GPU de PC.
+- Consumer GPU: cabe en Mac con GPU unificada; en Android de gama alta el int4 es el unico fichero con velocidades reportadas; el int8 no cabe en la RAM del Pixel 8a.
+- Opciones de despliegue: runtime LiteRT-LM (`litert-lm run`), con `litert-torch 0.9.4` para la conversion. No se mencionan vLLM, llama.cpp, Ollama ni TGI para estos ficheros.
+- Latencia y throughput: 61,7 tok/s de decodificacion en M4 Max GPU con int4; 5,6–5,7 tok/s en Galaxy S26 GPU con int4; un modelo BF16 de referencia no se midio en LiteRT-LM.
+- Version de runtime: el fichero Mac requiere LiteRT-LM 0.20 o 0.21; el int4 estandar se probo con 0.18.0 (version anterior al 2026-11-09); los dos ficheros respondieron con "Paris" en 0.17.1.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Rendimiento conocido |
+| Modelo | Parametros | Contexto | Cuantizaciones | Licencia | Formato |
 |---|---|---|---|---|---|
-| Ministral-3-8B-Instruct-2512 (LiteRT-LM, este repo) | 8,4B lenguaje | 4.096 en estos ficheros (256K en la arquitectura) | `.litertlm` (int8, int4, int4 Mac) | Apache 2.0 | GSM8K 96 (int8 e int4); 61,7 tok/s en M4 Max GPU |
-| mistralai/Ministral-3-8B-Instruct-2512 (original) | 8,4B lenguaje + 0,4B vision | 256K | FP8 (repo estandar) y BF16 (repo BF16) | Apache 2.0 | GSM8K 95 en bf16; sin tasas de decodificacion en la informacion disponible |
-| Ministral 3 8B (familia, otros tamanos) | no disponible | no disponible | no disponible | Apache 2.0 | no disponible |
+| Ministral-3-8B-Instruct-2512 (LiteRT-LM) | 8,49B LM (sin vision) | 256K nativo / 4096 en `.litertlm` | int8, int4, int4 Mac | Apache 2.0 | `.litertlm` |
+| mistralai/Ministral-3-8B-Instruct-2512 (original) | 8,4B LM + 0,4B vision | 256K | BF16, FP8 | Apache 2.0 | safetensors |
+| Ministral-3-8B-Instruct-2512-BF16 | 8,49B LM | 256K | BF16 | Apache 2.0 | safetensors |
 
-No se han proporcionado datos suficientes para comparar con alternativas de otros fabricantes del mismo rango de parametros y formato on-device.
+No se dispone en la información proporcionada de datos de otros modelos comparables de 8B para on-device (por ejemplo, otras conversiones LiteRT-LM o GGUF), ni de resultados de benchmarks cruzados con ellos.
 
 ## Limitaciones y advertencias
 
-- Solo texto: el codificador de vision del lanzamiento original no esta incluido en estos ficheros, por lo que cualquier caso de uso con imagenes requiere el modelo base en otro formato.
-- Contexto reducido a 4.096 tokens frente a los 256K de la arquitectura original; los prompts largos deben recortarse o fragmentarse.
-- El fichero int4 estandar muestra degradacion severa en tareas de copia con prompts largos (0 de 9 copias correctas de un numero de 48 digitos con prompts de 2.300 a 3.600 tokens), mientras que el fichero Mac resuelve 9 de 9. Elegir el fichero en funcion de la tarea y la plataforma.
-- El fichero Mac solo se valido en Mac; no hay pruebas en iPhone ni en GPU de PC. Si se usa LiteRT-LM con version posterior a la probada, conviene medir ambos ficheros antes de decidir.
-- Los ficheros no se han medido en iOS y el int8 no cabe en dispositivos con poca RAM, como el Pixel 8a.
-- Riesgo de alucinacion: no se reportan tasas especificas; la recomendacion de temperatura inferior a 0,1 sugiere que el autor prioriza salidas deterministas para produccion.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo derivado conserva las obligaciones de atribucion y de copia del aviso de licencia.
-- El modelo tiene 8,4B parametros densos, por lo que el coste de memoria es significativo para despliegue en moviles de gama media.
+- Solo texto: el codificador de visión de 0,4B del release original no está incluido en estos ficheros.
+- Contexto recortado: aunque el modelo base soporta 256K tokens, estos `.litertlm` están empaquetados con 4096; no se documenta cómo ampliarlo.
+- El fichero int4 estándar falla en copia literal con prompts largos (0 de 9 en prompts de 2300–3600 tokens), frente a 9 de 9 del fichero Mac; usar el fichero Mac para prompts largos en GPU de Mac.
+- Soporte de plataforma limitado y verificado: no se probó en iPhone ni en GPU de PC; el int8 no cabe en RAM de Pixel 8a.
+- Dependencia de versión del runtime: el fichero Mac requiere LiteRT-LM 0.20 o 0.21; con versiones posteriores hay que cronometrar ambos ficheros.
+- Riesgo de alucinación: no se han publicado tasas de alucinación ni evaluaciones de sesgo en la información disponible.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base de Mistral AI.
+- Temperatura recomendada inferior a 0,1 por Mistral AI para uso diario y producción.
+- Idiomas: los 11 idiomas están listados por Mistral AI, pero no se aportan métricas por idioma para esta conversión.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/litert-community/Ministral-3-8B-Instruct-2512
+- Repositorio LiteRT-LM: https://huggingface.co/litert-community/Ministral-3-8B-Instruct-2512
 - Modelo base: https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512
-- Modelo base en BF16: https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-BF16
+- Repositorio BF16 de origen: https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512-BF16
 - Runtime LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
-- Script de verificacion de calidad: https://github.com/john-rocky/hf-to-litertlm/blob/main/scripts/verify_quality.py
+- Script de verificacion de calidad (8 preguntas): https://github.com/john-rocky/hf-to-litertlm/blob/main/scripts/verify_quality.py

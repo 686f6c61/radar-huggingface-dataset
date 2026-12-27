@@ -2,110 +2,110 @@
 
 ## Resumen
 
-Phi-4-mini-reasoning en formato LiteRT-LM es la conversión del modelo denso de 3.8B parámetros de Microsoft, especializado en razonamiento matemático, al runtime on-device de Google (LiteRT, anteriormente TensorFlow Lite). El modelo original resuelve problemas mediante cadena de pensamiento (etiquetas think) antes de emitir la respuesta final, y esta versión lo empaqueta en un único fichero `.litertlm` con pesos cuantizados a int4 (bloque 32) de unos 2.6 GiB, pensado para ejecutarse en móviles, ordenadores de sobremesa con GPU integrada y navegadores vía WebGPU.
+Phi-4-mini-reasoning es un modelo denso de 3.800 millones de parametros desarrollado por Microsoft, orientado a razonamiento matematico y cadenas de pensamiento. Esta ficha corresponde a la conversion publicada por la comunidad litert-community al formato LiteRT-LM (`.litertlm`), el runtime on-device de Google sucesor de TensorFlow Lite, pensado para ejecucion en dispositivos edge como telefonos Android, Macs con Apple Silicon y CPUs x86-64.
 
-La relevancia de esta conversión radica en que permite ejecutar un modelo de razonamiento de casi 4B parámetros completamente en dispositivo, sin conexión a la nube, con una ventana de contexto de 4096 tokens y aceleración por GPU en Android (Galaxy S26) y Apple Silicon (Mac Studio M4 Max). El autor documenta además dos problemas conocidos del fichero `model.litertlm` (truncado del tokenizador a 1024 tokens por mensaje y copia errónea de números largos en prompts de más de ~2048 tokens en GPU) y publica un fichero corregido, `model_long_prompt_fix.litertlm`, con los mismos pesos y plantilla de chat.
+La conversion cuantiza los pesos a int4 en bloques de 32 con clipping optimo OCTAV y embeddings en INT8, reduciendo el modelo a unos 2,79 GB en disco. El paquete soporta una ventana de contexto de 4096 tokens y ejecucion con delegacion completa de operadores en GPU (1706 operaciones delegadas en los dispositivos medidos).
 
-La ficha corresponde a la conversión de `litert-community`, no al modelo base de Microsoft; las métricas de calidad de razonamiento subyacentes son las del Phi-4-mini-reasoning original, mientras que las métricas de velocidad y delegación de operadores son propias de esta build LiteRT-LM.
+Es relevante ahora porque demuestra que un modelo de razonamiento de casi 4.000 millones de parametros puede ejecutarse en un telefono o en un portatil sin conexion a la nube, con velocidades de decodificacion medibles (13,1 tok/s en un Galaxy S26 y 114,9 tok/s en un Mac Studio M4 Max). La comunidad ha documentado y corregido dos defectos conocidos del archivo original mediante `model_long_prompt_fix.litertlm`, que mismo pesos pero tokenizador sin truncado incorrecto en mensajes largos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (implementado como `Phi3ForCausalLM`, 32 capas) |
-| Parametros totales | 3.8B (modelo base) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 4096 (KV cache) |
-| Tipos de cuantizacion | int4 simetrico bloque 32 con OCTAV (clipping optimo); embeddings INT8 en seccion externalizada; activaciones fp16 por defecto o fp32 |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer denso (Phi3ForCausalLM, 32 capas) |
+| Parametros totales | 3,8B (modelo base Phi-4-mini-reasoning) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 4096 tokens (cache KV) |
+| Tipos de cuantizacion | int4 en bloques de 32 con OCTAV optimal-clipping; embeddings INT8 |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | `.litertlm` (`model.litertlm` y `model_long_prompt_fix.litertlm`, ~2.6 GiB cada uno) |
+| Formato de pesos | `.litertlm` (LiteRT-LM), 2,79 GB (`model_long_prompt_fix.litertlm`) |
 
 ## Arquitectura y entrenamiento
 
-La conversión parte de `microsoft/Phi-4-mini-reasoning`, un transformer denso de 3.8B parámetros y 32 capas. El modelo genera una cadena de razonamiento delimitada por etiquetas think antes de producir la respuesta final, un patrón habitual en modelos de razonamiento matemático. La cuantización aplicada por `litert-community` es int4 simétrico por bloques de 32 pesos con OCTAV (optimal clipping), con embeddings en INT8 almacenados en una sección externalizada y cómputo entero, lo que reduce el fichero a unos 2.6 GiB.
+El modelo base es Phi-4-mini-reasoning de Microsoft, un transformer denso implementado como `Phi3ForCausalLM` con 32 capas. Resuelve problemas generando una cadena de pensamiento delimitada por etiquetas think seguida de la respuesta final. La conversion a LiteRT-LM no modifica la arquitectura: aplica cuantizacion de pesos int4 simetrica en bloques de 32 con clipping optimo OCTAV, mantiene los embeddings en INT8 en una seccion externalizada y pasa el grafo a computo entero para el runtime de Google.
 
-El grafo de inferencia emplea composites específicos del runtime LiteRT-LM: las escrituras de KV cache (antes dos `DYNAMIC_UPDATE_SLICE` por capa) se fusionan en una operación `odml.cache_update` de tipo `STABLEHLO_COMPOSITE`, y los productos de atención `BATCH_MATMUL(adjY)` se sustituyen por `odml.runtime_bmm`. Se añade una entrada de firma `param_tensor` INT32[1,1,1,7] que el runtime rellena con inicio y fin. La máscara de atención se aplica como `ADD` sobre una vista `[bk, g, T, C]` de los logits con máscara FLOAT32 difundida. El fichero `model_long_prompt_fix.litertlm` corrige el límite de 1024 tokens del tokenizador por mensaje que provoca truncados silenciosos y respuestas incorrectas en prompts largos.
-
-No se proporciona información sobre el dataset de entrenamiento del modelo base, número de tokens, composición ni si se usaron técnicas de RLHF o DPO en la información disponible.
+El paquete `model.litertlm` recibio el 2026-10-06 una reescritura del grafo GPU: las dos escrituras dinamicas `DYNAMIC_UPDATE_SLICE` de la cache KV por capa se fusionaron en una `STABLEHLO_COMPOSITE odml.cache_update`, las productos de atencion `BATCH_MATMUL(adjY)` pasaron a `odml.runtime_bmm` y se anadio una entrada de firma `param_tensor` INT32[1,1,1,7] para que el runtime rellene inicio y fin. La mascara de atencion se aplica como ADD sobre una vista `[bk, g, T, C]` de los logits. El archivo resultante mide 2.784.187.376 bytes (sha256 `d507262ca3d01d93d59c573a82e6f2eeb3aec21d9a67c31fb4c0f93d17225b8f`). No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento matemático mediante cadena de pensamiento con etiquetas think.
-- Resolución de problemas escolares de matemáticas y problemas numéricos de varios pasos.
-- Copia fiable de números largos (hasta 48 dígitos medidos) en prompts de 2300 a 3700 tokens con el fichero `model_long_prompt_fix.litertlm`.
-- Inferencia on-device en Android (GPU y CPU), Apple Silicon (GPU y CPU) y navegador vía WebGPU.
-- Soporte de prompts multi-turno en formato de chat, con límite de contexto de 4096 tokens.
-- Capacidad multilingüe no disponible según la información del repositorio.
-- No se documenta soporte de tool calling, function calling, visión ni audio.
+- Generacion de texto y razonamiento paso a paso mediante cadenas de pensamiento.
+- Resolucion de problemas matematicos escolares y aritmetica de precision (copia y operacion con numeros largos, incluidos numeros de 48 digitos en prompts largos).
+- Generacion de cadenas de razonamiento con etiquetas think antes de la respuesta final.
+- Ejecucion local en dispositivo sin conexion a la nube, con delegacion de operadores en GPU o CPU.
+- Soporte de chat multi-turno mediante plantilla de conversacion, con temperatura recomendada 0.8, top-p 0.95 y top-k 50 para preguntas cortas.
+- Capacidad de copiar y manejar numeros largos en prompts de hasta decenas de miles de caracteres con el archivo `model_long_prompt_fix.litertlm`.
+- Tool calling, agentes, vision o audio: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Tutor de matemáticas en dispositivo: aplicación móvil Android que resuelve problemas escolares paso a paso con cadena de razonamiento, sin enviar datos a la nube. Adecuado por su tamaño de 2.6 GiB y la aceleración GPU en Galaxy S26 (decode 13.1 tok/s, prefill 321 tok/s).
-- Asistente educativo offline en tablets o portátiles sin conexión: ejecución en CPU (decode 7.0 tok/s en Galaxy S26) o GPU de escritorio, con la ventana de 4096 tokens para mantener el historial de una sesión de ejercicios.
-- Verificación de cálculos en pipelines de datos: uso del modelo como comprobador local para validar operaciones numéricas o copiar cadenas de dígitos en procesos ETL que no pueden salir del dispositivo, aprovechando la fiabilidad medida en copia de números de 48 dígitos.
-- Chat web integrado en navegador: la demo de LiteRT-LM Web chat carga `model.litertlm` (2.78 GB) y lo ejecuta con WebGPU, útil para demos interactivas de razonamiento matemático sin backend.
-- Prototipado de agentes de razonamiento en edge: desarrolladores que necesitan experimentar con modelos de chain-of-thought antes de moverlos a producción, usando Mac Studio M4 Max (decode 114.9 tok/s, prefill 1254 tok/s, TTFT 213 ms).
-- Evaluación de cuantización int4 en modelos de razonamiento: comparación de precisión (GSM8K 28/30 en 30 preguntas con el fichero nuevo) frente al modelo en fp16 para decidir si la cuantización bloque 32 es aceptable en una aplicación concreta.
-- Aplicaciones educativas en Raspberry Pi 5 o dispositivos ARM de bajo consumo, aunque las métricas de velocidad para esos dispositivos no están publicadas en la información disponible.
+- Tutoria matematica offline en telefonos Android: el modelo resuelve problemas escolares con cadena de pensamiento en un Galaxy S26 a 13,1 tok/s de decodificacion en GPU, sin depender de conectividad.
+- Asistente de calculo en portatil sin internet: en un Mac con Apple Silicon se obtienen 114,9 tok/s de decodificacion y un TTFT de 213 ms, adecuado para dialogos interactivos de ejercicios y verificacion de resultados.
+- Aplicaciones educativas embebidas: con 2,79 GB en disco y licencia MIT, puede integrarse en apps de escritorio o moviles que corrigen problemas paso a paso y muestran el razonamiento.
+- Procesado por lotes en CPUs x86-64: el archivo `model_long_prompt_fix.litertlm` respondio 3 de 3 preguntas matematicas al final de mensajes de unos 1.900 tokens en CPU Linux, util para automatizacion de correccion en servidores sin GPU.
+- Inferencia en navegador con WebGPU: la demo LiteRT-LM Web chat carga el modelo directamente en el navegador y permite probar razonamiento matematico sin instalacion.
+- Extraccion y verificacion de numeros largos en documentos: el modelo copia correctamente numeros de 48 digitos desde prompts de 2.300 a 3.700 tokens en 8 de 9 pruebas, util para tareas de contabilidad o auditoria de datos locales.
+- Prototipado de agentes de razonamiento en edge con ventana de 4096 tokens: permite encadenar razonamiento multi-paso en entornos con privacidad de datos, siempre que el prompt encaje en la ventana configurada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks completos del modelo base en la información disponible. Los datos de rendimiento propios de la conversión son los siguientes:
+Rendimiento medido en dispositivo (grafos `model.litertlm`, LiteRT-LM 0.17.1 / prebuilt-adac974b, 2026-10-05):
 
-| Medición | Resultado |
+| Dispositivo | Modo | Decode (tok/s) | Prefill (tok/s) | TTFT |
+|---|---|---|---|---|
+| Galaxy S26 | GPU | 13,1 | 321 | 3,26 s |
+| Galaxy S26 | CPU | 7,0 | 52 | 20,82 s |
+| Mac Studio M4 Max | GPU | 114,9 | 1254 | 213 ms |
+
+Calidad en pruebas del autor con `model_long_prompt_fix.litertlm`:
+
+| Prueba | Resultado |
 |---|---|
-| GSM8K, 30 preguntas (max tokens 2048, greedy), Mac Studio M4 Max GPU, fichero nuevo | 28/30 |
-| 8 preguntas (fp16 activations), fichero anterior vs nuevo | 8/8 en ambos |
-| 16 preguntas escolares de matemáticas, mensaje de ~1900 tokens, Mac Studio M5 Max, `model_long_prompt_fix` | 14/16 al final, 11/16 al inicio; `model.litertlm` 0/32 |
-| Copia de número de 48 dígitos, prompts 2300-3700 tokens, `model_long_prompt_fix` | 8/9 (el noveno con tres dígitos extra) |
-| Copia de número de 48 dígitos, `model.litertlm` sin límite de 1024 tokens | 0/9 |
-| 3 preguntas de matemáticas, CPU Linux x86-64, mensaje ~1900 tokens, `model_long_prompt_fix` | 3/3 |
+| 16 preguntas matematicas al final de un mensaje de ~1.900 tokens (Mac Studio M5 Max) | 14/16 correctas |
+| 16 preguntas matematicas al inicio de un mensaje de ~1.900 tokens (Mac Studio M5 Max) | 11/16 correctas |
+| Mismas 32 pruebas con `model.litertlm` | 0/32 correctas |
+| Copia de un numero de 48 digitos desde 9 prompts de 2.300 a 3.700 tokens (Mac Studio M4 Max) | 8/9 correctas (el fallo anadio tres digitos al final) |
+| 3 preguntas matematicas al final de un mensaje de ~1.900 tokens (CPU Linux x86-64) | 3/3 correctas |
 
-Rendimiento en dispositivo (medido el 2026-10-05 sobre `model.litertlm`):
-
-| Dispositivo | Modo | Decode | Prefill | TTFT | Operadores delegados |
-|---|---|---|---|---|---|
-| Galaxy S26 | GPU | 13.1 tok/s | 321 tok/s | 3.26 s | 1706/1706 |
-| Galaxy S26 | CPU | 7.0 tok/s | 52 tok/s | 20.82 s | No disponible |
-| Mac Studio M4 Max | GPU | 114.9 tok/s | 1254 tok/s | 213 ms | 1706/1706 |
-| Mac Studio M4 Max (fichero nuevo) | GPU, prefill 256 tokens | No disponible | 1254 tok/s | No disponible | No disponible |
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La velocidad de `model_long_prompt_fix.litertlm` no fue medida y no se ejecuto en telefono.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~2.6 GiB de memoria para los pesos int4 bloque 32; con KV cache de 4096 tokens y activaciones fp16, el consumo total estimado se sitúa en el rango de 3-4 GiB, aunque el autor no publica la cifra exacta.
-- GPU recomendadas: Apple Silicon (M4 Max, M5 Max medidos), Android con GPU compatible con delegación completa (Galaxy S26 medido) y WebGPU en navegador.
-- Cabe en GPU de consumo: sí, en GPUs integradas de Apple Silicon y GPUs móviles de gama alta; también en CPU x86-64 Linux (3/3 preguntas correctas en pruebas del autor).
-- Opciones de despliegue: runtime LiteRT-LM (0.17.1, 0.21.0 y prebuilt-adac974b medidos), LiteRT (Android `com.google.ai.edge.litert:litert`), conversión desde PyTorch con `litert-torch` (`--apply_gpu_composites`), y demo web con WebGPU.
-- Latencia y throughput: ver tabla de benchmarks; en Mac Studio M4 Max GPU, TTFT de 213 ms y 114.9 tok/s de decode; en Galaxy S26 GPU, TTFT de 3.26 s y 13.1 tok/s de decode. En Raspberry Pi 5, Pixel 8a e iPhone 17 Pro hay filas de velocidad mencionadas pero no incluidas en el texto disponible.
-- No se han medido velocidades en teléfono para el fichero `model_long_prompt_fix.litertlm` ni en Raspberry Pi 5.
+- Almacenamiento: 2,79 GB para `model_long_prompt_fix.litertlm`; el repositorio completo ocupa 22,3 GB por incluir varios archivos.
+- Memoria: el modelo es int4 con embeddings INT8 y cache KV de 4096 tokens; no se detalla la RAM exacta requerida, pero cabe en dispositivos de 8 GB o mas.
+- GPU recomendadas: Apple Silicon (Mac Studio M4 Max y M5 Max medidos), GPU de Galaxy S26 con todos los operadores delegados; CPU x86-64 Linux funciona como alternativa.
+- Cabe en GPU de consumo: si, en GPUs integradas de Apple Silicon y Adreno de telefonos de gama alta; no se han medido GPUs de escritorio dedicadas (RTX, A100, H100).
+- Opciones de despliegue: runtime LiteRT-LM (v0.17.1 a v0.21.0 medidos), WebGPU en navegador mediante la demo oficial, y conversion desde PyTorch con `litert_torch.convert` (antes `ai-edge-torch`).
+- Latencia y throughput estimados: segun las mediciones en dispositivo anteriores; el throughput en telefonos es de 13,1 tok/s en GPU frente a 7,0 tok/s en CPU, con un TTFT de 3,26 s frente a 20,82 s.
+- No se han probado vLLM, llama.cpp, Ollama ni TGI con este formato.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Ejecucion edge |
 |---|---|---|---|---|---|
-| litert-community/Phi-4-mini-reasoning (este) | 3.8B denso | 4096 | `.litertlm` int4 bloque 32 | MIT | Hugging Face, LiteRT-LM, demo web |
-| microsoft/Phi-4-mini-reasoning | 3.8B denso | No disponible en esta ficha | PyTorch/safetensors (modelo base) | MIT | Hugging Face |
-| Otros modelos de razonamiento de ~3-4B (p. ej. Qwen2.5-3B, Llama-3.2-3B) | 3-4B | No disponible | safetensors, GGUF | Variable | Hugging Face |
+| Phi-4-mini-reasoning (litert-community) | 3,8B denso | 4096 (KV) | `.litertlm` int4 | MIT | Si, LiteRT-LM en Android/Mac/CPU |
+| microsoft/Phi-4-mini-reasoning (original) | 3,8B denso | no disponible | safetensors | MIT | No, requiere runtime PyTorch/GGUF externo |
+| Modelos comparables de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La única comparativa directa documentada es entre `model.litertlm` y `model_long_prompt_fix.litertlm` del mismo repositorio, con los mismos pesos y plantilla, donde el fichero corregido obtiene 14/16 y 11/16 frente a 0/32 del original en el test de mensajes largos.
+La informacion disponible no incluye resultados comparativos de rendimiento frente a otros modelos de razonamiento de ~4B, como podrian ser las variantes de Qwen o Llama, por lo que la comparativa se limita al modelo base original.
 
 ## Limitaciones y advertencias
 
-- El fichero `model.litertlm` tiene dos problemas conocidos: el tokenizador conserva solo los primeros 1024 tokens de cada mensaje y descarta el resto (incluida la marca de fin) sin error, lo que produce respuestas incorrectas en CPU y GPU; además, en GPU con ajustes por defecto puede copiar números largos erróneamente cuando el prompt supera ~2048 tokens.
-- El fichero `model_long_prompt_fix.litertlm` corrige ambos problemas, pero no se ha probado en teléfonos ni se han medido sus velocidades.
-- La ventana de contexto de 4096 tokens limita el historial de conversación y los prompts extensos.
-- No se dispone de información sobre idiomas soportados ni sobre sesgos conocidos del modelo base.
-- Riesgo de alucinación en problemas matemáticos fuera del dominio de entrenamiento o en prompts muy largos; las pruebas del autor muestran fallos ocasionales incluso con el fichero corregido.
-- Licencia MIT, sin restricciones comerciales conocidas, pero el modelo base es de Microsoft y se recomienda revisar los términos del repositorio original.
-- El modelo es de razonamiento matemático; su uso como asistente general de conversación no está validado en la información disponible.
-- No se documenta soporte de tool calling, agentes ni visión, por lo que no es adecuado para flujos que requieran esas capacidades.
+- El archivo `model.litertlm` original trunca el tokenizador a 1.024 tokens por mensaje sin aviso, eliminando el final del mensaje y produciendo respuestas incorrectas; se recomienda usar `model_long_prompt_fix.litertlm`, que corrige este limite.
+- Con `model.litertlm` en GPU y configuracion por defecto, la copia de numeros largos falla cuando el prompt supera aproximadamente 2.048 tokens sin emitir error; el archivo corregido elimina esta causa.
+- Incluso con la correccion, en prompts largos al inicio del mensaje la tasa de acierto cae notablemente (11/16 frente a 14/16 al final).
+- La ventana de contexto efectiva es de 4096 tokens segun la cache KV; prompts ahi dentro pueden aun sufrir degradacion segun la posicion de la pregunta.
+- No se ha ejecutado en telefonos con el archivo corregido ni medido su velocidad; los datos de velocidad corresponden a `model.litertlm`.
+- Riesgo de alucinacion en razonamiento matematico no cuantificado con benchmarks estandar en esta informacion; no hay datos de sesgos.
+- Idiomas soportados no disponibles; la plantilla de chat y el tokenizador estan orientados al ingles segun la informacion limitada disponible.
+- Uso comercial permitido por licencia MIT, pero las mediciones son de una comunidad no oficial y el mantenimiento depende de litert-community, no de Microsoft.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/litert-community/Phi-4-mini-reasoning
+- Modelo en Hugging Face: https://huggingface.co/litert-community/Phi-4-mini-reasoning
 - Modelo base: https://huggingface.co/microsoft/Phi-4-mini-reasoning
-- Demo web LiteRT-LM: https://google-ai-edge.github.io/LiteRT-LM/web_demos/chat/index.html?model=litert-community/Phi-4-mini-reasoning
-- Runtime LiteRT-LM: https://github.com/google-ai-edge/litert-lm
-- Ficha de rendimiento en edge-compat: https://github.com/john-rocky/edge-compat/blob/main/cards/phi4-mini-reasoning/CARD.md
-- Benchmark Apple Silicon/Android: https://github.com/john-rocky/apple-silicon-llm-bench/blob/main/results/android/tinyhybridnet-three-runtimes.md
+- Archivo recomendado: https://huggingface.co/litert-community/Phi-4-mini-reasoning/blob/main/model_long_prompt_fix.litertlm
+- Demo web LiteRT-LM: https://google-ai-edge.github.io/LiteRT-LM/web_demos/chat/index.html?model=hf://litert-community/Phi-4-mini-reasoning@main/model_long_prompt_fix.litertlm
+- Repositorio LiteRT-LM: https://github.com/google-ai-edge/litert-lm
+- Carta de mediciones edge-compat: https://github.com/john-rocky/edge-compat/blob/main/cards/phi4-mini-reasoning/CARD.md
+- Bench Android three runtimes: https://github.com/john-rocky/apple-silicon-llm-bench/blob/main/results/android/tinyhybridnet-three-runtimes.md

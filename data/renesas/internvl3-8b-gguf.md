@@ -2,108 +2,90 @@
 
 ## Resumen
 
-InternVL3-8B-GGUF es un repositorio de integracion publicado por Renesas que documenta la ejecucion del modelo multimodal OpenGVLab/InternVL3-8B en la NPU NPX6 del SoC Renesas R-Car X5H mediante NPX_Toolkit, un fork de llama.cpp con backend de NPU. El repositorio no contiene pesos: actua como ficha de referencia con los archivos GGUF exactos medidos, sus sumas SHA-256, los comandos de compilacion y ejecucion, y los resultados de rendimiento obtenidos en hardware.
-
-El modelo subyacente es un VLM de 8.000 millones de parametros de arquitectura transformer, con capacidad de entrada imagen-texto y salida de texto, orientado a tareas de descripcion de imagenes, respuesta visual a preguntas y comprension documento-imagen. Su relevancia ahora radica en que demuestra inferencia multimodal en una NPU embebida de automocion y borde, con cuantizacion W8A8 por escala de fila que casi duplica la velocidad de decodificacion respecto a FP16 (7,00 frente a 4,70 tok/s) con una divergencia KL de 0,01 frente a CPU en F32.
-
-El soporte de NPX_Toolkit incluye llama-cli, llama-server con API compatible con OpenAI y llama-bench, todo bajo licencia Apache 2.0 del modelo upstream.
+InternVL3-8B-GGUF es una distribucion de pesos en formato GGUF de OpenGVLab/InternVL3-8B, publicada por Renesas para ejecutar el modelo de vision-lenguaje (VLM) InternVL3-8B sobre la NPU NPX6 del SoC Renesas R-Car X5H mediante la NPX_Toolkit (llama.cpp con backend de NPU). El modelo base es un VLM de 8.000 millones de parametros (7.612.820.992 parametros en los metadatos del Hub) orientado a tareas image-text-to-text, y esta distribucion concreta anade un archivo cuantizado W8A8 (Q8_0 con escalado por fila) generado desde el FP16 de ggml-org. La relevancia radica en que demuestra la inferencia de un VLM de tamano 8B integramente en hardware embebido automotriz, con metricas publicadas de velocidad y divergencia KL frente a CPU en F32. La licencia es Apache 2.0 y el repositorio ocupa 9,9 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (VLM), pesos en formato GGUF con encoder de vision separado (mmproj) |
-| Parametros totales | 8B (segun la designacion InternVL3-8B); desglose por componentes no disponible |
-| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
-| Longitud de contexto | 4096 tokens configurados en los comandos de referencia (`-c 4096`); maximo nativo no disponible |
-| Tipos de cuantizacion | FP16 GGUF; W8A8 mediante Q8_0 con escala por fila (`--q8-0-row-scale`, `ffn_down=f16`); mmproj en F16 |
+| Arquitectura | VLM (modelo de vision-lenguaje) heredado de OpenGVLab/InternVL3-8B; detalles internos de la arquitectura no disponibles en la informacion proporcionada |
+| Parametros totales | 7.612.820.992 (metadatos del Hub) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 4096 tokens en los ejemplos de ejecucion de la NPX_Toolkit; maxima del modelo base no disponible |
+| Tipos de cuantizacion | FP16 y W8A8 (Q8_0 con escalado por fila, `--q8-0-row-scale`) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (heredada de OpenGVLab/InternVL3-8B) |
-| Formato de pesos | GGUF (safetensors del modelo original no incluidos en este repositorio) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (modelo y `mmproj` para el codificador visual) |
 
 ## Arquitectura y entrenamiento
 
-Los datos disponibles no describen la arquitectura interna de InternVL3-8B (dimensiones de capas, numero de atenciones, resolucion de parches del encoder de vision, tipo de atencion). Lo unico documentado es que se trata de un modelo image-text-to-text con un encoder de vision independiente que se carga como archivo `mmproj` en formato GGUF y se ejecuta junto al modelo de lenguaje mediante `llama-mtmd-cli`. El pipeline de inferencia soporta atencion Flash (`-fa on`) y gestion explicita de memoria de NPU (`NPX_MEMORY_MB=18432`).
+La ficha corresponde a una distribucion cuantizada de OpenGVLab/InternVL3-8B, un VLM de 8B de parametros que procesa imagen y texto y genera respuestas de texto. El repositorio no documenta la arquitectura interna del modelo base ni los datos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF/DPO), por lo que esos detalles quedan como no disponibles. Si se describe el pipeline de ejecucion: el modelo principal se carga como GGUF y el codificador visual se separa en un archivo `mmproj` en FP16 que se ejecuta junto al modelo mediante `llama-mtmd-cli`.
 
-No se dispone de informacion sobre el conjunto de datos de entrenamiento, numero de tokens, composicion del corpus ni sobre si se aplicaron RLHF o DPO. La unica innovacion tecnica documentada en este repositorio es la cuantizacion W8A8 con escala por fila para tensores `ffn_down`, que reduce la ocupacion de memoria y acelera la ejecucion en la NPU manteniendo una fidelidad alta (divergencia KL de 0,01 y 94,1% de coincidencia en el token top comparado con CPU en F32).
+La innovacion destacable de esta publicacion es el soporte de NPU: NPX_Toolkit (version 1.0-rc5) integra un backend NPX para llama.cpp sobre la NPU NPX6 del R-Car X5H (12 nucleos a 1066 MHz), con soporte de `llama-cli`, `llama-server` con API compatible con OpenAI, `llama-bench` y `llama-mtmd-cli` para entrada multimodal. El archivo W8A8 se construye desde el FP16 con `llama-quantize --q8-0-row-scale --tensor-type ffn_down=f16`, de modo que las capas `ffn_down` permanecen en FP16 mientras el resto se cuantiza a Q8_0 con escalado por fila; se publican hashes SHA-256 para verificar los tres archivos.
 
 ## Capacidades
 
-- Generacion de texto multimodal: entrada de imagen y texto, salida de texto (descripcion de imagenes, respuesta a preguntas sobre la imagen).
-- Descripcion de imagenes y comprension visual: documentada explicitamente en la model card mediante `llama-mtmd-cli` con `--image`.
-- Ejecucion local en NPU con SDK unificado: llama-cli, llama-server (API compatible con OpenAI) y llama-bench.
-- Cuantizacion en el dispositivo: generacion del archivo Q8_0 con escala por fila a partir del GGUF FP16 con `llama-quantize`.
-- Verificacion de integridad de artefactos mediante SHA-256 de pesos, mmproj, W8A8 y SDK.
-- Capacidades adicionales de razonamiento, codigo, matematicas, tool calling, agentes, multilingue o modo de razonamiento no están documentadas en la informacion disponible.
+- Generacion de texto a partir de imagen y texto (pipeline image-text-to-text): descripcion de imagenes, respuesta a preguntas sobre imagenes y conversacion multimodal.
+- Ejecucion en NPU mediante NPX_Toolkit con API compatible con OpenAI a traves de `llama-server`, y modo interactivo con `llama-cli`.
+- Escalado de rendimiento con cuantizacion W8A8: mayor velocidad de decodificacion que FP16 con un impacto medido en precision (divergencia KL 0,01 y 94,1% de coincidencia en el token mas probable frente a CPU en F32).
+- Concurrencia de batch 1 en las mediciones publicadas; no se reportan datos de batch mayor ni de throughput servicio multi-cliente.
+- Soporte de tool calling, function calling, agentes, modo de razonamiento o capacidades de audio: no disponibles en la informacion proporcionada.
+- Capacidades multilingues: no disponibles (el campo de idiomas del Hub esta vacio).
 
 ## Casos de uso
 
-- Descripcion de imagenes en el borde: la NPU procesa una fotografia con `llama-mtmd-cli --image` y produce una descripcion en una sola frase; adecuado para sistemas embebidos sin GPU donde se requiere privacidad de datos.
-- Inspeccion visual en automocion: el R-Car X5H y su NPU NPX6 permiten incorporar un VLM en la cadena de vision del vehiculo sin depender de la nube, usando el backend NPU de llama.cpp.
-- asistencia documental en dispositivo: un VLM de 8B puede responder preguntas sobre capturas o documentos escaneados con un prompt prefill de 512 tokens a 266-275 tok/s, lo que hace viable el procesamiento interactivo de paginas.
-- Prototipado con API OpenAI-compatible: llama-server expone el modelo como endpoint compatible con OpenAI, lo que permite sustituir un backend remoto en aplicaciones existentes sin cambiar el cliente.
-- Evaluacion y benchmarking de cuantizaciones: llama-bench mide prefill y decode del modelo y permite comparar FP16 frente a W8A8 directamente en el dispositivo.
-- Verificacion reproducible de despliegues: los SHA-256 de pesos y SDK permiten auditoria de integridad en pipelines de despliegue industrial.
+- Vision artificial en el propio vehiculo (R-Car X5H): ejecutar un VLM de 8B en la NPU local para describir o interpretar imagenes de camaras sin depender de la nube, usando `llama-mtmd-cli` con el archivo `mmproj`.
+- Asistente multimodal embebido en consola central: servir un endpoint compatible con OpenAI mediante `llama-server` en la NPU para consultas por voz o pantalla con un contexto de 4096 tokens configurable.
+- Clasificacion y anotacion de imagenes en placa: procesar lotes de fotografias para generar descripciones o etiquetas en entornos con conectividad limitada, aprovechando el modo FP16 o W8A8 segun la precision requerida.
+- Evaluacion y prototipado de VLM en hardware automotriz: comparar FP16 frente a W8A8 con `llama-bench` (pp512 y tg64) y `llama-perplexity --kl-divergence` para elegir la configuracion que cumple los requisitos de latencia y precision.
+- Pruebas de regresion de cuantizacion: reconstruir el archivo W8A8 desde el FP16 con `llama-quantize --q8-0-row-scale --tensor-type ffn_down=f16` y verificar los SHA-256 publicados como parte de un pipeline de validacion.
+- Integracion en aplicaciones de acceso visual: lectura de documentos, pantallas o senalizacion con un modelo de 8B que cabe en la memoria de la NPU (`NPX_MEMORY_MB=18432`) y mantiene coherencia respecto a F32.
 
 ## Benchmarks y rendimiento
 
-Rendimiento en R-Car X5H, una instancia de NPU NPX6 (12 nucleos, 1066 MHz), batch 1:
+Mediciones publicadas en la model card sobre una instancia NPX6 (12 nucleos, 1066 MHz), batch 1:
 
-| SDK | Precision | Decode (tok/s) | Prefill, prompt de 512 tokens (tok/s) | Divergencia KL vs CPU F32 | Mismo token top |
+| SDK | Precision | Decode (tok/s) | Prefill, prompt de 512 tokens (tok/s) | Divergencia KL frente a CPU F32 | Mismo token top |
 |---|---|---:|---:|---:|---:|
 | NPX_Toolkit 1.0-rc5 | FP16 | 4,70 | 266 | 5,7e-05 | 99,6% |
 | NPX_Toolkit 1.0-rc5 | W8A8 | 7,00 | 275 | 0,01 | 94,1% |
 
-Con 2048 tokens ya en cache:
-
-| SDK | Precision | Prefill (tok/s) | Decode (tok/s) |
-|---|---|---:|---:|
-| NPX_Toolkit 1.0-rc5 | FP16 | 221 | 4,15 |
-| NPX_Toolkit 1.0-rc5 | W8A8 | 231 | 5,83 |
-
-La medicion de precision se realizo con `llama-perplexity --kl-divergence` frente a CPU en F32 (6 x 256 tokens), y la de velocidad con `llama-bench` (pp512 y tg64). No se han publicado resultados de benchmarks de conocimiento general (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+Con 2048 tokens ya en cache: FP16 prefill 221 tok/s y decode 4,15 tok/s; W8A8 prefill 231 tok/s y decode 5,83 tok/s. Las pruebas de velocidad usan `llama-bench` (pp512 y tg64) y la precision se mide con `llama-perplexity --kl-divergence` frente a CPU en F32 (6 x 256 tokens). No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Hardware de referencia: SoC Renesas R-Car X5H con NPU NPX6 (12 nucleos, 1066 MHz), una instancia de NPU.
-- Memoria: los comandos de referencia configuran `NPX_MEMORY_MB=18432` (18,4 GB de reserva de memoria de NPU).
-- Encoder de vision: requiere el archivo `mmproj-InternVL3-8B-Instruct-f16.gguf` en F16 junto al modelo.
-- SDK: `npx-llm-b001-1.0-rc5.tgz` obtenido del portal seguro de Renesas (login myRenesas), construido y probado sobre R-Car X5H con xOS v4.32; requiere el driver de NPU cargado.
-- Opciones de despliegue: llama-cli, llama-server (API compatible con OpenAI), llama-bench y llama-mtmd-cli, todos empaquetados en NPX_Toolkit.
-- VRAM en GPU convencional y modelos de GPU recomendados: no disponible en la informacion proporcionada. El repositorio esta orientado al backend NPU de llama.cpp; no documenta requisitos de GPU de escritorio.
-- Latencia y throughput: prefill de 221-275 tok/s y decode de 4,15-7,00 tok/s en la NPU NPX6; no hay datos para otros entornos.
+- VRAM/memoria: la ejecucion documentada reserva `NPX_MEMORY_MB=18432` (18 GB de memoria para la NPU) con contexto de 4096 tokens; el repositorio ocupa 9,9 GB, con el GGUF FP16 de 8B (~15 GB en FP16) y el archivo W8A8 de menor tamano.
+- GPU/NPU recomendadas: NPU NPX6 del Renesas R-Car X5H (12 nucleos, 1066 MHz), probada con xOS v4.32 y el driver de NPU cargado. Requiere login de myRenesas para descargar la SDK `npx-llm-b001-1.0-rc5.tgz`.
+- GPU de consumo: no se documenta ejecucion en GPU de consumo en esta ficha; el formato GGUF es compatible con llama.cpp, pero las metricas publicadas son solo para NPX6.
+- Opciones de despliegue: NPX_Toolkit sobre llama.cpp (`start-llama-cli.sh`, `start-llama-server.sh`, `start-llama-mtmd-cli.sh`, `start-llama-bench.sh`); no se documentan vLLM, Ollama ni TGI para esta distribucion.
+- Latencia y throughput: decode de 4,70 tok/s (FP16) y 7,00 tok/s (W8A8); prefill de 266 y 275 tok/s respectivamente para prompts de 512 tokens; con 2048 tokens en cache, decode baja a 4,15 y 5,83 tok/s.
 
 ## Comparativa con modelos similares
 
-| Aspecto | InternVL3-8B (Renesas GGUF) | OpenGVLab/InternVL3-8B | Otros VLM 8B (no disponible) |
-|---|---|---|---|
-| Parametros | 8B | 8B | no disponible |
-| Contexto | 4096 configurado, maximo nativo no disponible | no disponible | no disponible |
-| Formato | GGUF FP16 y W8A8, mmproj separado | safetensors | no disponible |
-| Licencia | Apache 2.0 | Apache 2.0 | no disponible |
-| Ejecucion | NPU NPX6 en R-Car X5H, llama.cpp con backend NPU | GPU/CPU con frameworks habituales | no disponible |
-| Rendimiento VLM estandar | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento en NPX6 |
+|---|---|---|---|---|---|
+| Renesas/InternVL3-8B-GGUF (W8A8) | 7,61B | 4096 en ejemplos | Apache 2.0 | Hugging Face | 7,00 tok/s decode, 275 tok/s prefill |
+| OpenGVLab/InternVL3-8B (base) | ~8B | no disponible | Apache 2.0 | Hugging Face | no disponible en esta info |
+| ggml-org/InternVL3-8B-Instruct-GGUF (FP16 + mmproj) | ~8B | no disponible | Apache 2.0 | Hugging Face | 4,70 tok/s decode, 266 tok/s prefill (medido por Renesas) |
 
-El repositorio funciona como puente de despliegue de OpenGVLab/InternVL3-8B en hardware de Renesas; las metricas publicadas son de velocidad y fidelidad de cuantizacion en la NPU, no de calidad de tarea, por lo que no se puede realizar una comparativa de benchmarks de conocimiento o vision con otros modelos con los datos disponibles.
+No se dispone de datos comparativos de otros VLM de 8B (por ejemplo de familias competidoras) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: es necesario descargar los GGUF de `ggml-org/InternVL3-8B-Instruct-GGUF` en el commit `ae7cfcf` y verificar los SHA-256 indicados.
-- El SDK `npx-llm-b001-1.0-rc5.tgz` se distribuye mediante el portal seguro de Renesas con login myRenesas; no es de descarga abierta.
-- El rendimiento medido corresponde exclusivamente a una instancia de NPU NPX6 en R-Car X5H con xOS v4.32; no hay datos de latencia o throughput en otras plataformas.
-- La configuracion de referencia usa una ventana de contexto de 4096 tokens; el comportamiento por encima de ese valor y el maximo soportado no estan documentados.
-- La cuantizacion W8A8 reduce la coincidencia del token top al 94,1% respecto a F32 y625 introduce una divergencia KL de 0,01; en tareas sensibles a la precision de decodificacion puede ser preferible FP16.
-- No hay informacion sobre idiomas soportados, sesgos conocidos ni tasas de alucinacion en la documentacion disponible.
-- El modelo upstream es Apache 2.0, lo que permite uso comercial; sin embargo, el cumplimiento de la licencia del SDK y del driver de Renesas debe verificarse con el proveedor.
-- Los pasos de despliegue requieren permisos de root en la placa y la carga previa del driver de NPU.
+- Los detalles de arquitectura, datos de entrenamiento, sesgos y idiomas del modelo base no estan documentados en esta ficha; hay que consultar la model card de OpenGVLab/InternVL3-8B para evaluarlos.
+- La cuantizacion W8A8 reduce la precision frente a FP16: divergencia KL de 0,01 y 94,1% de coincidencia en el token top, frente a 5,7e-05 y 99,6% en FP16. Para tareas sensibles a la precision conviene usar FP16.
+- Riesgo de alucinacion inherente a los modelos generativos y a los VLM; no se publican evaluaciones de fidelidad multimodal en esta informacion.
+- Las metricas estan limitadas a batch 1 y a la NPU NPX6 del R-Car X5H; no son extrapolables a GPU ni a despliegues multi-usuario.
+- La SDK NPX_Toolkit es una release candidate (1.0-rc5) y se distribuye tras un portal seguro con login myRenesas; el acceso y la version estan restringidos respecto a un pipeline abierto.
+- Es necesario cargar el driver de NPU y verificar los SHA-256 de los tres archivos; el codificador visual (`mmproj`) solo esta disponible en F16 en la referencia citada, lo que debe tenerse en cuenta en el presupuesto de memoria.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y de los archivos de ggml-org enlazados.
 
 ## Enlaces
 
-- Repositorio de la ficha: https://huggingface.co/Renesas/InternVL3-8B-GGUF
+- Repositorio Hugging Face: https://huggingface.co/Renesas/InternVL3-8B-GGUF
 - Modelo base: https://huggingface.co/OpenGVLab/InternVL3-8B
-- GGUF FP16 y mmproj (ggml-org): https://huggingface.co/ggml-org/InternVL3-8B-Instruct-GGUF
-- Commit medido: https://huggingface.co/ggml-org/InternVL3-8B-Instruct-GGUF/blob/ae7cfcf61cffd2772448a1b5742c6318084e7d90/InternVL3-8B-Instruct-f16.gguf
-- mmproj F16: https://huggingface.co/ggml-org/InternVL3-8B-Instruct-GGUF/blob/ae7cfcf61cffd2772448a1b5742c6318084e7d90/mmproj-InternVL3-8B-Instruct-f16.gguf
-- R-Car X5H AI Dashboard (comparativa): https://huggingface.co/spaces/Renesas/AI-Dashboard
-- Portal seguro de Renesas (SDK): https://www.renesas.com/en/myrenesas/secure-portals/gen5-r-car-x5x-sw-ai
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Archivos FP16 y mmproj (ggml-org, commit `ae7cfcf`): https://huggingface.co/ggml-org/InternVL3-8B-Instruct-GGUF
+- NPX_Toolkit (Space): https://huggingface.co/spaces/Renesas/NPX_Toolkit
+- Guia de inicio de NPX_Toolkit: https://renesas-npx-toolkit.static.hf.space/getting-started.html
+- Renesas AI Dashboard: https://huggingface.co/spaces/Renesas/AI-Dashboard
+- Portal seguro de Renesas (Gen5 R-Car X5x SW AI): https://www.renesas.com/en/myrenesas/secure-portals/gen5-r-car-x5x-sw-ai

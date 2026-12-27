@@ -1,102 +1,124 @@
 # link921/MiniCPM5-2B-Swarm
 
 ## Resumen
-MiniCPM5-2B-Swarm es un ajuste fino por LoRA del modelo openbmb/MiniCPM5-2B, un transformer tipo LlamaForCausalLM de 2.57B parametros con vocabulario de 130.560 tokens y 128K de contexto. Lo publica el usuario link921 dentro del experimento SmolSwarm, una receta abierta para inyectar trazas de colaboracion multiagente (tablero compartido y llamadas a herramientas) en modelos pequenos. El corpus es el subconjunto `full_24k` de HuggingFaceSwarms/FineSwarms-Math: 2.595 trayectorias de entrenamiento (38,83M tokens) y 136 de validacion (2,14M tokens), separadas por `problem_id`.
 
-El problema que aborda es llevar capacidades de trabajo en enjambre (publicar y leer mensajes en un tablero, invocar herramientas) a un modelo de 2B que se entrena en una unica GPU de 24 GB. Es relevante porque demuestra un criterio de publicacion transparente: el autor informa tanto de las mejoras (perdida de validacion en distribucion de 0,5381 a 0,4362; cifra de perplexidad 1,7128 a 1,5468) como de los retrocesos en un arnes de corto alcance (Team@4 baja del 29,2% al 21,9%). Es un checkpoint de investigacion, no un modelo listo para produccion.
+MiniCPM5-2B-Swarm es un modelo de lenguaje de 2.570 millones de parametros obtenido mediante un ajuste fino con LoRA en BF16 sobre el modelo base openbmb/MiniCPM5-2B. Lo publica el usuario link921 en Hugging Face el 24 de diciembre de 2026, bajo licencia Apache 2.0 y con etiqueta de idioma ingles. Su proposito no es superar al modelo base en capacidad general, sino transferir trazas de colaboracion multiagente (tablon de mensajes compartido, llamadas a herramientas y resolucion de problemas matematicos) generadas en el marco SmolSwarm de Hugging Face.
+
+El entrenamiento se realizo con el subconjunto full_24k de FineSwarms-Math: 2.595 trayectorias de entrenamiento (38,83 millones de tokens) y 136 trayectorias de validacion (2,14 millones de tokens), separadas estrictamente por problem_id para evitar fugas. La relevancia actual del checkpoint reside en que demuestra que se puede destilar un comportamiento de enjambre agente sobre una GPU de portatil de 24 GB, sin necesidad del entorno completo de Legion/pi, y que el autor publica de forma transparente tanto los resultados positivos (reduccion del 18,9 % en la perdida de validacion) como los negativos (caida de precision en un arnes de horizonte corto fuera de distribucion).
+
+Su arquitectura es LlamaForCausalLM, con un vocabulario de 130.560 tokens y una ventana de contexto de 128.000 tokens (128K) heredada del modelo base. Es, por tanto, un checkpoint de investigacion y experimentacion, no un modelo listo para produccion generalista.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only tipo LlamaForCausalLM (heredada de MiniCPM5-2B) |
-| Parametros totales | Aproximadamente 2,57B (segun la model card del autor) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 128K (heredada de MiniCPM5-2B) |
-| Tipos de cuantizacion | No se distribuyen variantes cuantizadas; pesos en BF16. El modelo es compatible con cuantizacion posterior mediante herramientas externas, pero no se documenta en la model card |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | LlamaForCausalLM (transformer causal, decoder-only), derivada de openbmb/MiniCPM5-2B |
+| Parametros totales | ~2,57B (unos 2.570 millones, segun la model card) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | 128.000 tokens (128K) |
+| Tipos de cuantizacion | BF16 en el repositorio; el autor no publica cuantizaciones GGUF/INT4/INT8 propias. Al ser compatible con llama.cpp/Ollama por arquitectura, son posibles, pero no se distribuyen |
+| Idiomas soportados | Ingles (etiqueta de idioma: en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (BF16, fusionado tras LoRA) |
+| Formato de pesos | safetensors (LoRA fusionada en pesos BF16 independientes) |
+| Metodo de ajuste | LoRA sobre BF16, r=32, alpha=64, todas las capas lineales (q/k/v/o/gate/up/down) |
+| Plantilla de chat | chat_template.jinja nativa de MiniCPM5-2B; llamadas a herramientas en XML `<function name="..."><param name="...">...</param></function>` |
+| Tamano del repositorio | 5,0 GB |
+| Descargas / likes | 70 descargas, 3 likes (a la fecha de los metadatos) |
+| Fecha de publicacion | 24 de diciembre de 2026 |
 
 ## Arquitectura y entrenamiento
-La base es `openbmb/MiniCPM5-2B`, un transformer denso de ~2,57B parametros con vocabulario de 130.560 tokens y ventana de 128K. El ajuste se realizo con LoRA en BF16 (`r=32`, `alpha=64`) sobre todas las capas lineales (`q/k/v/o/gate/up/down`) y, posteriormente, los adaptadores se fusionaron en pesos BF16 independientes; no se han publicado detalles sobre la composicion del preentrenamiento de la base ni sobre si hubo RLHF o DPO.
 
-El entrenamiento usa exact assistant-only loss masking: solo se supervisan los tokens del propio agente (bloques con etiquetas think, respuestas, llamadas `<function>` y `<|im_end|>`), mientras que las intervenciones de los companeros y las salidas de herramientas se enmascaran con `-100`. Las llamadas a herramientas se renderizan con el `chat_template.jinja` nativo de MiniCPM5-2B, en formato XML `<function name="..."><param name="...">...</param></function>`, con verificacion de ida y vuelta al 100% sobre 50 filas y 1.245 llamadas. La separacion de conjuntos por `problem_id` evita filtracion entre entrenamiento y validacion.
+El modelo es un transformer causal estandar de tipo LlamaForCausalLM (no es MoE, ni SSM, ni hibrido), tomado de openbmb/MiniCPM5-2B con 2,57B parametros, vocabulario de 130.560 tokens y contexto de 128K. El ajuste fino consistio en una LoRA en BF16 con rango 32 y alpha 64 aplicada a todas las capas lineales (q, k, v, o, gate, up y down), posteriormente fusionada en un checkpoint completo de pesos BF16. Se entreno en una unica GPU de portatil de 24 GB.
+
+Los datos provienen del subconjunto full_24k de FineSwarms-Math: 2.595 trayectorias de entrenamiento con 38,83 millones de tokens y 136 de validacion con 2,14 millones, divididas estrictamente por problem_id. Las trayectorias se renderizaron con la plantilla de chat nativa de MiniCPM5-2B, con llamadas a herramientas en XML verificadas en formato de ida y vuelta sobre 50 filas y 1.245 llamadas a herramientas. Se aplico enmascarado exacto de perdida solo para el asistente: se supervisan unicamente las etiquetas think, las respuestas, las llamadas `<function>` y el token de fin `<|im_end|>`, mientras que las publicaciones de companeros de equipo y las salidas de herramientas se enmascaran con -100. No se documenta uso de RLHF ni de DPO; el procedimiento es una destilacion cruzada de LoRA (cross-model LoRA distillation) sobre trazas de colaboracion multiagente.
 
 ## Capacidades
-- Generacion de texto conversacional en ingles con plantilla de chat nativa.
-- Razonamiento matematico de competicion (el corpus de entrenamiento es FineSwarms-Math y la evaluacion OOD usa MathArena/smallmath).
-- Soporte de llamadas a herramientas mediante esquema estilo OpenAI (`board_post`, `board_read`, `run_python`) renderizado con `apply_chat_template`.
-- Comportamiento multiagente: publicar y leer en un tablero compartido dentro de politicas tipo enjambre.
-- Modo de razonamiento con etiquetas think, desactivable mediante `enable_thinking=False`.
-- Ejecucion de codigo Python como herramienta (siempre que el arnes externo la proporcione; el modelo no ejecuta codigo por si mismo).
-- Multi-turno y contexto largo (hasta 128K en la arquitectura base), aunque no se han publicado pruebas especificas de recuperacion a largo plazo tras el ajuste.
-- No dispone de vision, audio ni capacidades multimodales.
-- Capacidad multilingue limitada al ingles declarado en la model card.
+
+- Generacion de texto conversacional en ingles con plantilla de chat nativa de MiniCPM5-2B.
+- Razonamiento matematico de competicion, orientado a problemas de respuesta entera (dominio principal del ajuste).
+- Llamada a herramientas (tool calling / function calling) con esquema de herramientas estilo OpenAI pasado a apply_chat_template y salida en XML `<function name="..."><param name="...">...</param></function>`.
+- Comportamiento de agente en enjambre: uso de un tablon de mensajes compartido mediante las herramientas board_post y board_read, ademas de ejecucion segura de Python con run_python.
+- Razonamiento multipaso con etiquetas think cuando se habilita el modo de pensamiento en la plantilla (aunque las evaluaciones del autor se hicieron con enable_thinking=False).
+- Colaboracion entre varios agentes (configuraciones Team@4, Majority@4 y Pass@4 segun el arnes de evaluacion del autor).
+- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma; no disponible informacion sobre otros idiomas.
+- No se documentan capacidades de vision, audio ni multimodalidad.
 
 ## Casos de uso
-- Resolucion colectiva de problemas matematicos: varios agentes con este checkpoint publican pasos intermedios en un tablero (`board_post`) y leen los resultados de los companeros (`board_read`), lo que en pruebas OOD multiplica por dos la proporcion de agentes que postean (del 38,5% al 77,1%). Requiere un arnes con rondas suficientes.
-- Generacion de codigo asistida por ejecucion: el modelo puede emitir llamadas `run_python` y reutilizar la salida para corregir sus pasos, integr Puede encajarse en pipelines de evaluacion automatizada donde el arnes controle sandboxing y limites de tokens.
-- Prototipado de arquitecturas de agentes en un portatil con GPU de 24 GB: el autor lo entreno en ese hardware, de modo que sirve para iterar sobre disenos de enjambre (tableros, rondas, presupuesto de tokens) sin infraestructura de cluster.
-- Evaluacion de tecnicas de destilacion cruzada por LoRA: permite reproducir la comparativa entre perdida de validacion en distribucion y degradacion en arneses OOD, util para investigacion metodologica.
-- Asistente matematico de un solo agente en contextos de baja latencia: con `enable_thinking=False` y presupuestos de 512-768 tokens, la precision Solo se mantuvo en el 25,0%, igual que la base, para consultas aritmeticas o de nivel escolar.
-- Componente interno de un simulador de comunicacion multiagente: el incremento de publicaciones (de 1,88 a 4,12 por problema) lo hace util como generador de trazas colaborativas para analisis o para generar datos sinteticos.
-- Enrutamiento por herramientas en flujos de automatizacion: la plantilla XML `<function>` verifica en ida y vuelta, por lo que puede usarse para probar parser de tool calling propios antes de pasar a modelos mayores.
+
+- Investigacion sobre orquestacion multiagente: usar el modelo como uno de los cuatro agentes de una configuracion Team@4 con tablon compartido (board_post/board_read) para estudiar como el modelo reparte subtareas en un problema comun. Es adecuado porque el ajuste se hizo precisamente sobre trazas de ese tipo.
+- Destilacion pequena de un razonador matematico: desplegar el modelo en un entorno educativo o de prototipado para resolver problemas de aritmetica y competicion de nivel bajo con 128K de contexto, suficiente para pegar enunciados largos y trabajo intermedio.
+- Evaluacion comparativa de estrategias de colaboracion: emplear el checkpoint como brazo "destilado" frente al modelo base de 2B en experimentos sobre difusion de tablon, votacion mayoritaria o muestreo repetido, usandolo como referencia de linea base.
+- Investigacion academica sobre destilacion cruzada de LoRA: el modelo sirve como caso reproducible (receta LoRA r=32/alpha=64, 38,83 millones de tokens, enmascarado solo asistente) en articulos sobre eficiencia de ajuste con una sola GPU de 24 GB.
+- Prototipos de agentes con herramientas: integrarlo con transformers y un pequeno runtime de herramientas (board_post, board_read, run_python) para validar el analisis y la ejecucion de llamadas en XML antes de llevar la arquitectura a un modelo mas grande.
+- Analisis de fallos de horizonte corto: como caso de estudio de por que un agente pequeno "despilfarra" presupuesto de tokens publicando en el tablon antes de leer a sus companeros y concluir, util para diseno de politicas de enrutamiento o de limite de rondas.
+- Experimentos de cuantizacion: aunque el autor distribuye BF16, la arquitectura Llama permite cuantizar a 4 u 8 bits y medir el impacto en la precision matematica; el checkpoint es pequeno y barato de iterar.
 
 ## Benchmarks y rendimiento
 
-Perdida de validacion en distribucion (FineSwarms-Math, 136 problemas no vistos, enmascarado assistant-only, `max_seq_length=24.576`, CE fragmentada en `lm_head`):
+Perdida de validacion en distribucion (FineSwarms-Math, 136 problemas no vistos, enmascarado solo asistente, max_seq_length=24.576, CE por fragmentos en lm_head):
 
-| Modelo | eval_loss | Perplexity | Cambio relativo |
+| Modelo | eval_loss | Perplejidad | Cambio relativo |
 |---|---:|---:|---:|
 | openbmb/MiniCPM5-2B (base) | 0,5381 | 1,7128 | — |
-| MiniCPM5-2B-Swarm | 0,4362 | 1,5468 | −18,9% |
+| MiniCPM5-2B-Swarm | 0,4362 | 1,5468 | -18,9 % |
 
-Evaluacion fuera de distribucion (MathArena/smallmath, subconjunto estratificado de 24 problemas, niveles 1-6; arnes local `max_rounds=4`, 768 tokens en Solo y 640 en Team@4, `temperature=0.7`, `top_p=0.95`, `enable_thinking=False`):
+Evaluacion fuera de distribucion en MathArena/smallmath (subconjunto estratificado de 24 problemas, 4 por nivel de dificultad de los niveles 1 a 6, arnes local: max_rounds=4, max_new_tokens=768 en Solo y 640 en Team@4, temperature=0,7, top_p=0,95, enable_thinking=False, run_python seguro y tablon compartido):
 
 | Metodo | MiniCPM5-2B (base) | MiniCPM5-2B-Swarm |
 |---|---:|---:|
-| Solo | 25,0% | 25,0% |
-| Team@4 (media de 4 agentes) | 29,2% | 21,9% |
-| Majority@4 | 41,7% | 33,3% |
-| Pass@4 | 45,8% | 33,3% |
-| Tokens medios de salida en Solo | 648,6 | 751,7 |
-| Tokens medios de salida en Team@4 | 4.547,2 | 4.978,1 |
+| Solo | 25,0 % | 25,0 % |
+| Team@4 (media por agente) | 29,2 % | 21,9 % |
+| Majority@4 | 41,7 % | 33,3 % |
+| Pass@4 | 45,8 % | 33,3 % |
+| Tokens de salida medios en Solo | 648,6 | 751,7 |
+| Tokens de salida medios en Team@4 | 4.547,2 | 4.978,1 |
 
-Comportamiento en tablero (Team@4): porcentaje de agentes que publican al menos una vez aumenta del 38,5% al 77,1% y las publicaciones por problema pasan de 1,88 a 4,12. En contra, bajo el arnes local de 4 rondas y 640 tokens, `board_read` cae del 43,8% al 10,4%. La model card indica que los datos restantes de esa tabla quedaron truncados en el texto extraido.
+Comportamiento de tablon (Team@4), segun los hallazgos resumidos en la model card:
+
+| Metrica | MiniCPM5-2B (base) | MiniCPM5-2B-Swarm |
+|---|---:|---:|
+| Agentes que publican al menos una vez | 38,5 % | 77,1 % |
+| Publicaciones por problema | 1,88 | 4,12 |
+| Uso de board_read | 43,8 % | 10,4 % |
 
 ## Requisitos de hardware
-- VRAM estimada: los pesos BF16 de un modelo de ~2,57B parametros rondan los 5 GB en disco y en memoria; el repositorio ocupa 5,0 GB. La KV cache depende del contexto: con 128K tokens completos y un vocabulario de 130.560, la memoria de atencion crece de forma proporcional a la longitud efectiva, por lo que el contexto maximo no es viable en GPU de consumo sin tecnicas de cache comprimida.
-- GPU recomendadas: card como la A100/H100 o L40S para contexto completo; en el arnes de evaluacion del autor, una GPU de portatil de 24 GB fue suficiente para entrenar y evaluar con presupuestos de 640-768 tokens.
-- GPU de consumo: cabe en RTX 3090/4090 (24 GB) en BF16 para inferencia de contexto corto; en GPU de 16 GB o menos sera necesario cuantizar a 8 o 4 bits.
-- Opciones de despliegue: `transformers` (libreria declarada, con `trust_remote_code=True`), text-generation-inference y endpoints compatibles segun los tags; el formato safetensors permite conversion a llama.cpp/Ollama y vLLM, aunque la model card no aporta recetas ni pesos GGUF publicados.
-- Latencia y throughput: no se han publicado mediciones. Los unicos datos relacionados son las medias de tokens generados: 751,7 por respuesta en Solo y 4.978,1 por ejecucion Team@4 en el arnes OOD.
+
+- Inferencia en BF16: peso de ~2,57B parametros (repositorio de 5,0 GB); se puede ejecutar en una unica GPU de 24 GB sin cuantizar, con margen para contexto y cache KV.
+- Cuantizacion: aunque no se distribuyen GGUF, al ser arquitectura Llama cabe en formatos de 4 y 8 bits; a 8 bits son unos 2,6-3 GB de pesos y a 4 bits unos 1,5-2 GB, mas cache KV segun contexto.
+- GPU recomendadas: cualquier GPU de 24 GB (por ejemplo, RTX 3090, RTX 4090 o A10G) para BF16; A100/H100 solo si se necesita contexto muy largo o procesamiento en lote. El autor lo entreno en una GPU de portatil de 24 GB.
+- Cabe en GPU de consumidor: si, en RTX 3090/4090 (24 GB) en BF16 y en tarjetas de 8-12 GB con cuantizacion (no verificada por el autor).
+- Opciones de despliegue: Hugging Face transformers (recomendado por el autor, con trust_remote_code=True); la model card indica compatibilidad con text-generation-inference y endpoints_compatible; tecnicamente compatible con vLLM y llama.cpp/Ollama por arquitectura, aunque no esta documentado por el autor.
+- Latencia y throughput estimados: no disponibles. Los unicos datos de coste son tokens de salida medios en evaluacion (648,6 en Solo y 4.547,2 en Team@4 para el modelo base, y 751,7 y 4.978,1 para el ajustado, sobre el arnes del autor).
+- Ajuste fino adicional: la receta original (LoRA r=32, alpha=64) cabe en una sola GPU de 24 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento destacado |
 |---|---|---|---|---|---|
-| MiniCPM5-2B-Swarm (este) | ~2,57B | 128K | eval_loss 0,4362 en FineSwarms-Math; Solo 25,0% en smallmath OOD | Apache 2.0 | Hugging Face, sin cuantizaciones |
-| openbmb/MiniCPM5-2B | ~2,57B | 128K | eval_loss 0,5381 en FineSwarms-Math; Solo 25,0%; Team@4 29,2% | Apache 2.0 | Hugging Face, es el modelo base |
-| SmolSwarm-9B (citado por el autor) | No disponible | No disponible | No disponible en la informacion proporcionada | No disponible | Referencia nombrada; no se aportan cifras |
-| Alternativas de ~2B (p. ej. familia Qwen2.5) | No disponible en la informacion | No disponible | No disponible | No disponible | No se documenta comparativa en la model card |
+| MiniCPM5-2B-Swarm (este) | ~2,57B | 128K | Apache 2.0 | Hugging Face (link921), 70 descargas | eval_loss 0,4362 en FineSwarms-Math; 25,0 % Solo y 21,9 % Team@4 en smallmath |
+| openbmb/MiniCPM5-2B | ~2,57B | 128K | no disponible en los datos | Hugging Face (openbmb) | eval_loss 0,5381 en el mismo conjunto; 25,0 % Solo y 29,2 % Team@4 |
+| SmolSwarm-9B (oficial) | ~9B (autodestilado) | no disponible | no disponible | no disponible en los datos | Referencia de la receta, autodestilado sobre Qwen3.5-9B en el entorno pi/Legion |
+| Qwen3.5-9B (profesor) | ~9B | no disponible | no disponible | no disponible en los datos | Usado como fuente de trazas en la autodestilacion de SmolSwarm |
 
 ## Limitaciones y advertencias
-- Es una publicacion de investigacion y experimento: el autor la etiqueta explicitamente como "Research & Experiment Release" y no como modelo oficial SmolSwarm.
-- Degradacion en arneses de corto alcance: en el arnes local de 4 rondas y 640 tokens, Team@4 cae del 29,2% al 21,9%, Majority@4 del 41,7% al 33,3% y Pass@4 del 45,8% al 33,3%.
-- Sesgo de comportamiento: el modelo gasta el presupuesto de tokens publicando en el tablero antes de leer a sus companeros y concluir, lo que hunde `board_read` del 43,8% al 10,4%.
-- Evaluacion con muestra muy pequena (24 problemas) y sin `enable_thinking`, por lo que los porcentajes tienen alta varianza.
-- Parametros no verificados: Hugging Face indica que el recuento de parametros es de alcance no verificado; el dato de 2,57B procede de la model card del autor.
-- Idioma: solo ingles declarado; no hay evaluacion en castellano y el comportamiento fuera del ingles no esta documentado.
-- Alucinacion: no se han publicado tasas; al ser un ajuste por SFT sobre trayectorias sinteticas de enjambre, existe riesgo de imitar el estilo del corpus (publicaciones en tablero, etiquetas think) aunque la pregunta no lo requiera.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base y el dataset tienen sus propios terminos que conviene revisar. Se recomienda citar y validar con la base (openbmb/MiniCPM5-2B) antes de desplegar en produccion.
-- Requiere `trust_remote_code=True` en `transformers`, lo que implica ejecutar codigo del repositorio.
-- Dataset de entrenamiento derivado de competiciones matematicas: puede presentar sesgo hacia problemas de estilo competicion y hacia el formato XML de herramientas de MiniCPM5.
-- Cero descargas y cero likes en el momento de la consulta: sin comunidad que haya validado el checkpoint.
+
+- Modelo de investigacion y experimentacion: el autor lo declara explicitamente; no es un checkpoint listo para produccion generalista.
+- Deterioro en el arnes fuera de distribucion: Team@4 cae de 29,2 % a 21,9 %, Majority@4 de 41,7 % a 33,3 % y Pass@4 de 45,8 % a 33,3 %. La ventaja del enjambre se pierde en horizonte corto.
+- Comportamiento de tablon desequilibrado: las publicaciones se duplican (38,5 % a 77,1 % de agentes que publican y de 1,88 a 4,12 publicaciones por problema) mientras board_read cae de 43,8 % a 10,4 %. El modelo gasta presupuesto escribiendo antes de leer a los companeros.
+- Sesgos: no se documentan analisis especificos de sesgo en la model card; al estar entrenado sobre trazas matematicas en ingles, la generalizacion fuera de ese dominio es incierta.
+- Riesgo de alucinacion: no cuantificado por el autor; en tareas de matematica de competicion la precision medida en smallmath es de solo 25-33 %, por lo que las respuestas deben verificarse.
+- Idioma: solo ingles; no hay soporte documentado para castellano ni otros idiomas.
+- Contexto: la ventana es de 128K, pero las evaluaciones reales del autor se hicieron con presupuestos de 640-768 tokens nuevos, de modo que el rendimiento a contextos largos no esta validado de forma empirica en este checkpoint.
+- Licencia Apache 2.0: permite uso comercial con atribucion y aviso de cambios; no obstante, la calidad medida desaconseja usarlo en produccion sin evaluacion propia.
+- Modo de razonamiento: las evaluaciones se hicieron con enable_thinking=False; el rendimiento con etiquetas think activadas no esta documentado.
+- Compatibilidad: requiere trust_remote_code=True en transformers por la plantilla de chat personalizada; el analisis de llamadas a herramientas depende del formato XML `<function>` concreto de MiniCPM5.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/link921/MiniCPM5-2B-Swarm
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-2B
-- Dataset de entrenamiento: https://huggingface.co/datasets/HuggingFaceSwarms/FineSwarms-Math
+- Dataset de ajuste: https://huggingface.co/datasets/HuggingFaceSwarms/FineSwarms-Math
+- Dataset de evaluacion fuera de distribucion: https://huggingface.co/datasets/MathArena/smallmath
+- Dataset relacionado: https://huggingface.co/datasets/HuggingFaceSwarms/SmallMath
 - Receta SmolSwarm: https://github.com/huggingface/smol-swarm
-- Dataset de evaluacion OOD: https://huggingface.co/datasets/MathArena/smallmath
+- Paper, blog y demo: no disponibles en la informacion suministrada.

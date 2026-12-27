@@ -2,97 +2,104 @@
 
 ## Resumen
 
-NEXI Juice v5 (8B) es un ajuste fino de Qwen3-8B orientado exclusivamente a la generacion de paginas web completas y autocontenidas (HTML con CSS en linea) a partir de un brief de una linea. Lo desarrolla nexiloopofficial dentro de la linea de modelos NEXI, y se distribuye unicamente en formato GGUF Q4_K_M para inferencia en CPU con llama.cpp, sin necesidad de GPU ni servicios en la nube.
+NEXI Juice v5 (8B) es un ajuste fino de Qwen3-8B publicado por `nexiloopofficial`, especializado en la generación de páginas HTML completas y autocontenidas (maquetación, tipografía, paleta y copy) a partir de una instrucción de una línea. El modelo se distribuye únicamente en formato GGUF cuantizado Q4_K_M para llama.cpp, con el objetivo declarado de ejecutarse íntegramente en CPU sin GPU ni servicios en la nube.
 
-El modelo se entrena con LoRA de rango 16 fusionado en los pesos base, y su pipeline de datos exige que cada ejemplo de entrenamiento haya sido renderizado en navegador y superado un control de calidad antes de entrar en la mezcla. La quinta iteracion de la linea se posiciona como una mejora de robustez respecto al campeon anterior de 4B: mantiene la media de rubrica (89,1 en ambos) pero mejora el contraste renderizado (90,6% frente a 85,5%) y reduce a la mitad las paginas con bucles de copia.
+Es la quinta iteración de la línea de diseño de NEXI (v1 → v2 → v3r2 → v4r4 → v5) y el primer salto a 8B desde el campeón anterior de 4B basado en Qwen3-4B-Instruct-2507. El ajuste se realizó con LoRA de rango 16 fusionado en los pesos base, entrenando exclusivamente con ejemplos renderizados en navegador y filtrados por calidad.
 
-Es relevante ahora porque demuestra un caso de uso muy acotado (generacion de diseno web local) con evaluacion multi-semilla reproducible, y porque documenta explicitamente sus fallos, algo poco habitual en ajustes finos comunitarios. No es un modelo de chat general: fue entrenado solo para generacion de diseno.
+Su relevancia práctica reside en que demuestra que un modelo de 8B cuantizado a Q4_K_M (5,0 GB) puede generar landing pages, portfolios, editoriales, dashboards y tiendas completas en máquinas de 8-16 GB de RAM sin GPU, con métricas publicadas de contraste WCAG y evaluaciones multi-seed.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only denso (Qwen3-8B) |
-| Parametros totales | 8B (heredados de Qwen/Qwen3-8B) |
+| Parametros totales | 8B (según modelo base Qwen3-8B; recuento del repo sin verificar) |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la model card; el ejemplo de uso configura n_ctx=8192 |
-| Tipos de cuantizacion | Q4_K_M (GGUF, llama.cpp) |
-| Idiomas soportados | No disponible |
+| Longitud de contexto | 8192 tokens en el ejemplo de uso publicado (n_ctx=8192); contexto nativo del base no especificado en la información disponible |
+| Tipos de cuantizacion | Q4_K_M (único fichero GGUF publicado) |
+| Idiomas soportados | No disponible (la model card no lista idiomas; el base Qwen3 es multilingüe) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (llama.cpp) |
+
+Fichero publicado: `juice_v5_8b_ck225_q4km.gguf`, 5,0 GB (checkpoint 225, señalado como el mejor tras evaluar 150/225/300). Tamaño total del repositorio: 15,1 GB.
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-8B, un transformer decoder-only denso, y se ajusta mediante LoRA de rango 16 que posteriormente se fusiona en los pesos base. No hay cambios de arquitectura: la innovacion esta en el pipeline de datos, donde cada ejemplo fue renderizado en navegador y filtrado por calidad antes de incorporarse al conjunto de entrenamiento.
+El modelo parte de Qwen3-8B, un transformer decoder-only denso, y se ajusta mediante LoRA de rango 16 que posteriormente se fusiona en los pesos base. El entrenamiento se realizó con un pipeline de datos validados: cada ejemplo fue renderizado en navegador y superado un control de calidad antes de entrar en la mezcla de entrenamiento. No se especifican el número total de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO; la model card indica únicamente que el entrenamiento se centró exclusivamente en generación de diseño.
 
-Se evaluaron los checkpoints 150, 225 y 300; el 225 gano el barrido y la comparacion multi-semilla. Los checkpoints posteriores no mejoran, con un acantilado de sobreajuste medido que se repitio en tres generaciones de la linea. La evaluacion usa 2 semillas x 10 briefs x 20 muestras por modelo, con puntuacion por rubrica y medicion de contraste sobre paginas renderizadas, replicada en dos maquinas distintas. No se indica el numero de tokens de entrenamiento ni la composicion detallada del dataset.
+El resultado esperado del modelo es un documento con un especificación de diseño en JSON seguido de un `<html>` completo y autocontenido (CSS en línea, sin recursos externos, con media queries para responsividad y típicamente 150-200 palabras de copy real distribuido en varias secciones). La evaluación publicada compara los checkpoints 150, 225 y 300, con estadísticas multi-seed (2 semillas × 10 briefs × 20 generaciones por modelo) replicadas en dos máquinas distintas; el checkpoint 225 ganó el barrido, y los posteriores muestran un "acantilado de sobreajuste" documentado.
 
 ## Capacidades
 
-- Generacion de paginas HTML completas y autocontenidas: CSS en linea, sin recursos externos, con media queries para diseno responsive.
-- Produccion de una especificacion de direccion de diseno en JSON seguida del documento HTML que la implementa.
-- Tipografia, paleta de color, layout multiseccion y redaccion de copy (tipicamente 150-200 palabras de texto real por pagina).
-- Especializado en briefs de marketing, landing pages, portfolios, editoriales, dashboards, e-commerce y SaaS.
-- No es un modelo de chat general: no hay soporte documentado de tool calling, function calling, agentes ni razonamiento multi-paso.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generación de documentos HTML completos y autocontenidos a partir de un brief de una línea, con especificación de diseño previa en JSON.
+- Diseño visual: maquetación, tipografía, paleta de colores y copy de marketing en secciones múltiples.
+- Salida responsiva con media queries y CSS en línea, sin dependencias externas.
+- Especialización en landing pages de SaaS y marketing, portfolios, editoriales, dashboards, e-commerce y briefs de SaaS.
+- Inferencia en CPU mediante llama.cpp o llama-cpp-python, sin GPU.
+- Formato conversacional compatible con `create_chat_completion` de llama-cpp-python.
+- No es un modelo de chat general: la model card declara que fue entrenado exclusivamente en generación de diseño.
+- Tool calling, function calling, capacidades de agente, visión, audio y modo thinking: no disponibles en la información publicada.
 
 ## Casos de uso
 
-- Prototipado rapido de landing pages: a partir de un brief de una linea el modelo emite un spec JSON y el HTML completo, que se extrae del primer `<html` al `</html>` y se abre en el navegador para revision inmediata.
-- Generacion de portfolios y paginas editoriales en entornos sin GPU: al ejecutarse con llama.cpp en CPU sobre 6-7 GB de RAM, encaja en portatiles de 8 GB y resulta adecuado para talleres o aulas sin acceso a aceleradores.
-- Creacion de dashboards y vistas SaaS de caracter estatico: el modelo cubre layout multiseccion y copy real, util como punto de partida antes de conectar datos reales.
-- Maquetas de e-commerce y paginas de producto: sirve para generar variantes visuales rapidas que luego se refinan manualmente, aprovechando el control de contraste medido (90,6% de aprobados WCAG en render).
-- Generacion de paginas de marketing para campanas: permite producir varias propuestas por brief con temperatura 0,7 y seleccionar la mejor segun rubrica, ya que el modelo fue entrenado especificamente en ese dominio.
-- Pipeline de generacion offline en CI o entornos air-gapped: al no depender de la nube ni de GPU, puede integrarse en scripts de build que produzcan paginas estaticas de demostracion o documentacion.
-- Evaluacion de calidad de diseno generado: el propio modelo y su metodologia de medicion (rubrica, contraste renderizado, multi-semilla) sirven como referencia para comparar otros generadores de HTML.
+- Prototipado rápido de landing pages: a partir de un brief de una línea como "A landing page for a ceramicist's studio", el modelo devuelve una especificación JSON y un HTML completo que se puede abrir directamente en el navegador, útil para validar direcciones de diseño antes de invertir en desarrollo.
+- Generación de portfolios personales: el modelo ha producido portfolios de diseñadores (por ejemplo, de diseño sonoro) con puntuaciones de rúbrica de 100 en la galería publicada; adecuado para creadores que necesitan una primera versión visual sin contratar diseño.
+- Tiendas y catálogos simples: la model card cita un caso de storefront de cerámica con puntuación 97; el modelo genera secciones de producto, paleta y copy en un solo documento autocontenido.
+- Dashboards y SaaS con tema oscuro: se han publicado ejemplos de SaaS en tema oscuro con puntuación 100, aprovechables como base para interfaces internas o demos comerciales.
+- Generación de plantillas en pipelines de contenido: al emitir JSON de especificación antes del HTML, el modelo permite extraer y versionar la dirección de diseño por separado del marcado, facilitando la revisión y el control de cambios.
+- Despliegue en entornos sin GPU: con 5,0 GB de pesos Q4_K_M y 6-7 GB de RAM en inferencia, encaja en máquinas de 8 GB (ajustado) y con holgura en 16 GB, lo que permite generar páginas en portátiles, servidores de CPU o entornos aislados sin acceso a la nube.
+- Evaluación de calidad de contraste: la model card reporta una tasa de aprobación WCAG renderizada del 90,6% y un peor contraste del 60% (frente al 29% del campeón 4B anterior), lo que lo hace apto como generador inicial sujeto a revisión de accesibilidad.
 
 ## Benchmarks y rendimiento
 
-Los datos provienen de evaluacion controlada sobre briefs reservados, temperatura 0,7, puntuacion por rubrica y medicion de contraste sobre paginas renderizadas en navegador, con 2 semillas x 10 briefs x 20 muestras por modelo, replicado en dos maquinas.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card sí publica una evaluación propia multi-seed sobre briefs reservados, con temperatura 0,7, puntuación por rúbrica y medición de contraste sobre páginas renderizadas en navegador:
 
-| Metrica | Campeon anterior (4B v4r4) | NEXI Juice v5 (ck225) |
+| Eje | Campeón anterior (4B v4r4) | NEXI Juice v5 (ck225) |
 |---|---|---|
-| Media de rubrica | 89,1 | 89,1 (empate exacto, t pareada = -0,02) |
-| Tasa de aprobado de contraste WCAG (render) | 85,5% | 90,6% |
-| Peor contraste por pagina | 29% (catastrofico) | 60% |
-| Paginas con violaciones de bucle de copia | 8/20 | 4/20 |
-| Picos de puntuacion | ~96 | dos 100 perfectos |
+| Media de rúbrica | 89,1 | 89,1 (empate exacto, t emparejada = -0,02) |
+| Tasa de aprobación de contraste WCAG (renderizado) | 85,5% | 90,6% |
+| Peor contraste de página | 29% (catastrófico) | 60% |
+| Páginas con violaciones de bucle de copy | 8/20 | 4/20 |
+| Puntuaciones máximas | ~96 | dos 100 perfectos |
 
-La replicacion en una segunda maquina con distinto hardware y las mismas semillas no mostro diferencias significativas entre checkpoints. La conclusion del autor es que v5 es una mejora de robustez, no de techo de calidad, a cambio de duplicar el tamano respecto al campeon de 4B. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+La replicación en una segunda máquina con las mismas semillas no mostró diferencias significativas entre checkpoints. La conclusión del autor es que v5 es una mejora de robustez, no de techo de calidad, a cambio de duplicar el tamaño del modelo respecto al campeón de 4B.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo esta pensado para inferencia en CPU. RAM estimada de 6-7 GB en inferencia con Q4_K_M (5,0 GB de archivo), justo en maquinas de 8 GB y comodo en 16 GB.
-- GPU recomendadas: no se especifican; el tag `cpu-inference` y el ejemplo con llama.cpp indican ejecucion en CPU x86 moderna con AVX2.
-- Cabe en GPU consumer: no hay datos publicados; al ser un GGUF Q4_K_M de 5 GB, tecnicamente podria cargarse en GPUs con 8 GB o mas via llama.cpp, pero no esta documentado por el autor.
-- Opciones de despliegue: llama.cpp y llama-cpp-python (ejemplo oficial con `n_ctx=8192`, `n_threads=8`); el tag `endpoints_compatible` sugiere compatibilidad con endpoints tipo OpenAI. No se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput: el autor indica velocidad de decodificacion "a velocidad de lectura o superior" en CPU x86 modernas, sin cifras exactas de tok/s, que dependen de nucleos y AVX2.
+- VRAM/RAM en inferencia: aproximadamente 6-7 GB con Q4_K_M; cabe ajustado en máquinas de 8 GB y con holgura en 16 GB.
+- GPU recomendadas: no aplica como requisito; el modelo está orientado a CPU. No se publican tiempos de GPU ni VRAM específica para tarjetas concretas.
+- Cabe en GPU consumer: no disponible (no se han publicado mediciones en GPU; el fichero GGUF permite ejecución en GPU con llama.cpp si hay VRAM suficiente, pero no se documenta).
+- Opciones de despliegue: llama.cpp y llama-cpp-python (ejemplo oficial con `n_ctx=8192`, `n_threads=8`); compatible con etiquetas `llama.cpp` y `endpoints_compatible`.
+- Latencia y throughput: la model card indica velocidad de decodificación igual o superior a lectura en CPU x86 modernas, con tok/s dependientes de núcleos y AVX2; no se dan cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NEXI Juice v5 (8B) | 8B | No disponible (ejemplo con 8192) | Generacion de diseno web / HTML | Apache-2.0 | GGUF en Hugging Face |
-| NEXI Juice v4r4 (4B) | 4B | No disponible | Generacion de diseno web / HTML | Apache-2.0 (base Qwen3-4B-Instruct-2507) | Campeon anterior de la misma linea |
-| Qwen3-8B (base) | 8B | No disponible en esta ficha | Modelo generalista de texto y razonamiento | Apache-2.0 | Pesos en Hugging Face |
+| NEXI Juice v5 (8B) | 8B denso | 8192 en uso publicado | Media de rúbrica 89,1; contraste 90,6%; 2x100 | Apache-2.0 | GGUF Q4_K_M |
+| NEXI Juice v4r4 (4B) | 4B denso | No disponible | Media de rúbrica 89,1; contraste 85,5%; peor 29% | No disponible en la información | Campeón anterior de la línea |
+| NEXI Juice v3r2 (2B) | 2B denso | No disponible | No disponible | No disponible en la información | Generación previa de la línea |
+| Qwen/Qwen3-8B (base) | 8B denso | No disponible en la información | No disponible en la información | Apache-2.0 | Pesos safetensors en Hugging Face |
 
-La comparativa mas directa es con el campeon anterior de la propia linea (4B v4r4): misma media de rubrica, mejor contraste y menos bucles de copia, a cambio del doble de tamano. Frente al Qwen3-8B base, Juice v5 sacrifica generalidad para especializarse en generacion de HTML disenado. No se dispone de datos de otros modelos comparables de generacion de diseno web en la informacion proporcionada.
+No se han identificado en la información disponible otros modelos comparables de generación de HTML especializados con métricas públicas propias.
 
 ## Limitaciones y advertencias
 
-- Circularidad de copy residual: incluso las mejores paginas repiten frases literalmente entre secciones; solo aproximadamente el 9% de las generaciones crudas superan el validador de calidad mas estricto. Es la debilidad principal reconocida de la linea.
-- Las puntuaciones de benchmark de una sola muestra se inflan entre 5 y 8 puntos respecto a la verdad visual; la medicion multi-semilla es obligatoria para comparaciones reales.
-- No es un modelo de chat general: fue entrenado exclusivamente en generacion de diseno, por lo que su comportamiento fuera de ese dominio no esta garantizado.
-- La restriccion principal de calidad es el dato de entrenamiento, no la capacidad: duplicar parametros no produjo ganancia en la media de rubrica.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion en copy y datos de marca: no cuantificado en la model card, pero el fallo documentado de bucles de copia apunta a ese tipo de deriva.
-- Limitaciones de contexto e idioma: no disponibles; no se documentan idiomas soportados ni longitud de contexto oficial.
-- Licencia Apache-2.0: permite uso comercial con las obligaciones habituales de atribucion y aviso; el modelo base es Qwen3-8B, tambien Apache-2.0.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el recuento de parametros no esta verificado; el tamano de 8B se infiere del modelo base declarado.
-- El modelo se publica solo en Q4_K_M; no hay variantes de mayor o menor cuantizacion en el repositorio.
+- Circularidad de copy residual: incluso las mejores páginas repiten frases literalmente entre secciones; solo aproximadamente el 9% de las generaciones brutas superan el validador de calidad más estricto, que el autor señala como la principal debilidad de la línea.
+- Inflación de benchmarks de una sola generación: las puntuaciones de una sola tirada sobreestiman la realidad visual entre 5 y 8 puntos; el autor recomienda usar medición multi-seed.
+- Especialización estrecha: entrenado exclusivamente en generación de diseño, no es un modelo de chat general.
+- Contexto de ejemplo limitado a 8192 tokens: no consta el contexto nativo completo del modelo base y las páginas largas pueden exceder el límite práctico.
+- Idiomas: no se documenta el soporte multilingüe del ajuste; las capacidades lingüísticas efectivas tras el fine-tune no están medidas.
+- Sesgos: no se han publicado análisis de sesgos; al generar copy de marketing y paletas, existe riesgo de sesgos estéticos y de contenido no evaluados.
+- Alucinación: el modelo genera copy y afirmaciones plausibles pero no verificadas; en briefs de marcas reales conviene revisar todo contenido factual.
+- Licencia Apache-2.0: permite uso comercial, pero se hereda la licencia del base Qwen3-8B, que debe revisarse para cumplir sus términos.
+- Recuento de parámetros sin verificar en el repositorio: el tamaño "8B" procede del modelo base declarado, no de una verificación independiente en el repo.
+- Sobresaliente en el barrido: los checkpoints posteriores a 225 no mejoran y muestran sobreajuste, por lo que usar 225 es la única opción publicada.
+- Accesibilidad: aunque la tasa de contraste WCAG supera el 90%, el peor caso publicado es del 60%, insuficiente para cumplimiento estricto; requiere revisión humana.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/nexiloopofficial/nexi-juice-v5-8b-GGUF
+- Galería de ejemplos: https://huggingface.co/spaces/nexiloopofficial/nexi-design-gallery
+- Informe de resultados (repositorio de training drivers): https://github.com/PupppyLoverr/NEXI-Models-Drivers/blob/main/docs/design-lab/V4_REPORT.md
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B
-- Informe completo de evidencia (telemetria, puntuaciones por brief, estadisticas multi-semilla, contraste y ejemplos verificados con capturas): https://github.com/PupppyLoverr/NEXI-Models-Drivers/blob/main/docs/design-lab/V4_REPORT.md

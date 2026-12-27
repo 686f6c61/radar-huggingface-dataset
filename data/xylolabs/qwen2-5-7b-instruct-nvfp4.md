@@ -2,105 +2,98 @@
 
 ## Resumen
 
-Xylolabs/Qwen2.5-7B-Instruct-NVFP4 es una version cuantizada en formato NVFP4 (grupo de 16, FP4 E2M1, esquema W4A16) del modelo Qwen2.5-7B-Instruct de Qwen (Alibaba). La cuantizacion se ha realizado con ModelOpt y GPTQ/OBS sobre las 28 capas del decodificador, manteniendo en BF16 las capas de embeddings, normas y `lm_head`. Resuelve el problema de servir un modelo instructivo de 7.000 millones de parametros en hardware NVIDIA moderno con una huella de pesos de 5,85 GB, aproximadamente una cuarta parte de la del checkpoint original en BF16.
+Xylolabs/Qwen2.5-7B-Instruct-NVFP4 es una version cuantizada en NVFP4 de Qwen/Qwen2.5-7B-Instruct, publicada por Xylolabs. Se trata de una cuantizacion realizada con OBS/GPTQ sobre las 28 capas del decodificador, manteniendo embeddings, normas y `lm_head` en BF16, con el formato NVFP4 que produce ModelOpt (group-16 FP4 E2M1 con activaciones W4A16). El resultado ocupa 5,85 GB en safetensors frente al peso en BF16 del modelo original.
 
-El modelo base es un transformer decoder-only con atencion por softmax completo y una ventana de contexto de 32.768 tokens, tal como aparece en la orden de servicio de vLLM de la propia model card. Al ser una cuantizacion del checkpoint oficial de Qwen, hereda las capacidades del original (generacion de texto, razonamiento, codigo, matematicas y soporte conversacional), con una perdida de fidelidad medida frente a BF16 (KL media de 0,0393 y 92,26 % de coincidencia top-1 sobre las ventanas de evaluacion).
+El modelo hereda la arquitectura transformer y las capacidades del Qwen2.5-7B-Instruct original, indicado para generacion de texto conversacional, con la ventaja de una huella de memoria reducida que permite servirlo en hardware de menor capacidad y con vLLM (cuantizacion `modelopt_fp4`, `--max-model-len 32768`).
 
-Su relevancia actual es practica: las GPU Blackwell y plataformas como la NVIDIA DGX Spark incorporan aceleracion nativa para NVFP4, y este tipo de checkpoints permite desplegar un modelo de 7B con maxima ventana de contexto en un unico nodo de consumo profesional. El repositorio es pequeno (5,9 GB), esta bajo licencia Apache 2.0 y se sirve directamente con vLLM mediante el backend `modelopt_fp4`.
+Su relevancia actual es la de disponer de una cuantizacion publicada con metricas de fidelidad frente al modelo en BF16 (divergencia KL y acuerdo top-1), lo que facilita evaluar el compromiso de precision por ahorro de memoria. Aun asi, el uso esta condicionado al soporte de NVFP4 en el stack de inferencia (segun el autor, arranca en vLLM 0.35.0rc1.dev1031 sobre una NVIDIA DGX Spark).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen2.5), 28 capas de decodificador |
-| Parametros totales | ~7.000 millones (heredados de Qwen2.5-7B-Instruct; el recuento del repo no se ha inferido) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 32.768 tokens (segun la orden de vLLM de la model card) |
-| Tipos de cuantizacion | NVFP4 (ModelOpt), grupo de 16, FP4 E2M1, esquema W4A16; embeddings, normas y `lm_head` en BF16 |
-| Idiomas soportados | No disponibles en la ficha del repositorio |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (compatible con transformers y vLLM con backend ModelOpt) |
-
-Otros datos tecnicos: tamano del repositorio, 5,9 GB; tamano de los pesos cuantizados, 5,85 GB; base declarada, `Qwen/Qwen2.5-7B-Instruct` en la revision `a09a35458c702b33eeacc393d103063234e8bc28`.
+| Arquitectura | Transformer (Qwen2, 28 capas de decodificador) |
+| Parametros totales | 7B (modelo base Qwen2.5-7B-Instruct); recuento de parametros no verificado |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32.768 tokens (configurado con `--max-model-len 32768`) |
+| Tipos de cuantizacion | NVFP4 (ModelOpt), group-16 FP4 E2M1, W4A16; embeddings, normas y `lm_head` en BF16 |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (5,9 GB de repositorio; 5,85 GB de pesos) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint es una cuantizacion post-entrenamiento del Qwen2.5-7B-Instruct. Sobre la arquitectura original (transformer decoder-only de 28 capas con atencion por softmax y RoPE), Xylolabs aplica ModelOpt con cuantizacion por grupos de 16 en FP4 E2M1 y metodos OBS/GPTQ a lo largo de todas las capas del decodificador, mientras embeddings, normas y `lm_head` permanecen en BF16 para preservar la fidelidad. El esquema es W4A16: pesos en FP4 y activaciones en 16 bits.
+El modelo es una cuantizacion post-entrenamiento del checkpoint Qwen/Qwen2.5-7B-Instruct (revision `a09a35458c702b33eeacc393d103063234e8bc28`). La cuantizacion aplica OBS/GPTQ a lo largo de todas las 28 capas del decodificador con el esquema NVFP4 de ModelOpt (formato FP4 E2M1 con grupos de 16, activaciones W4A16). Los embeddings, las capas de normalizacion y la cabeza `lm_head` se mantienen en BF16 para preservar la precision en las partes mas sensibles. No se indica en la informacion disponible que se haya realizado un reentrenamiento o fine-tuning adicional; no se han publicado datos sobre tokens de entrenamiento, composicion del dataset ni procesos de RLHF/DPO.
 
-En la actualizacion del 22 de diciembre de 2026 se reemplazaron los pesos para que las capas que vLLM fusiona compartan una unica escala, lo que reduce discrepancias entre lo servido y lo evaluado. No se ha publicado informacion sobre proceso de entrenamiento adicional, RLHF o datos de destilacion en la informacion disponible.
+Se menciona como innovacion practica una revision de los shards de pesos (22-12-2026) en la que las capas que vLLM fusiona comparten una misma escala, lo que sugiere atencion al encaje con las rutinas de fusion de vLLM. La cuantizacion esta pensada para servirse con `--quantization modelopt_fp4`.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato instructivo, heredada de Qwen2.5-7B-Instruct.
-- Razonamiento, codigo y resolucion de problemas matematicos basicos y medios, segun las capacidades del base.
-- Soporte de llamadas a herramientas (tool calling / function calling) como el modelo Qwen2.5 Instruct original.
-- Ejecucion de tareas multiturno con prompts estructurados (formato de chat de Qwen2.5).
-- Contexto largo de hasta 32.768 tokens en la configuracion recomendada de vLLM.
-- Multiidioma segun Qwen2.5-7B-Instruct (la model card del repositorio no detalla lista de idiomas).
-- No se anuncian capacidades de vision, audio ni modo de razonamiento explicito en esta cuantizacion.
+- Generacion de texto y conversacion multi-turno heredadas del Qwen2.5-7B-Instruct base.
+- Razonamiento, generacion de codigo y matematicas (capacidades propias tutoriales del modelo base).
+- Soporte de tool calling / function calling y agentes (segun las capacidades del modelo base; el autor incluso propone usar un agente para lanzarlo).
+- Capacidades multilingues del modelo base; la lista concreta de idiomas no esta disponible.
+- Contexto extendido hasta 32.768 tokens en la configuracion de servicio indicada.
+- Capacidades de vision, audio o "thinking mode": no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo gestiona conversaciones multiturno con hasta 32.768 tokens de contexto, lo que permite mantener historial largo y documentacion de producto en el prompt. La cuantizacion NVFP4 reduce el coste por replica.
-- Generacion de codigo asistida en IDE o pipelines: puede completar y explicar fragmentos de codigo con llamadas a funciones, y su formato W4A16 permite servir varias instancias en una sola GPU profesional.
-- Agentes de una sola vuelta con herramientas: con soporte de function calling heredado de Qwen2.5, puede orquestar busquedas, calculos y consultas a APIs en flujos step-by-step.
-- Analisis y extraccion de informacion en documentos largos: con 32K de contexto, es adecuado para resumir informes, contratos o tickets extensos en una sola llamada.
-- Asistentes internos de bajo coste en infraestructura NVIDIA Blackwell o DGX Spark: al estar disenado para NVFP4, es la opcion natural cuando se dispone de ese hardware y se busca maxima densidad de modelos por nodo.
-- Prototipado rapido de aplicaciones con vLLM/TGI: al ser compatible con endpoints de text-generation-inference y transformers, se puede desplegar con un solo comando (`vllm serve ... --quantization modelopt_fp4`).
-- Evaluacion comparativa de calidades: el repo publica metricas de KP frente a BF16, por lo que sirve tambien como referencia para medir el impacto real de la cuantizacion en tareas de chat.
+- Servicio de chat conversacional con contexto largo: el modelo admite hasta 32.768 tokens, lo que permite mantener conversaciones extendidas o procesar documentos largos en una sola ventana con un coste de memoria reducido.
+- Despliegue en hardware con VRAM limitada: la cuantizacion NVFP4 (5,85 GB de pesos) reduce el requisito de memoria frente al BF16, haciendo viable el modelo en GPUs con memoria compartida, como una NVIDIA DGX Spark, o en GPUs individuales con margen de sobra.
+- Integracion en vLLM/OpenAI-compatible endpoints: el autor proporciona el comando exacto de `vllm serve` y esta etiquetado como `endpoints_compatible`, lo que permite exponerlo como API de generacion de texto en un servicio propio.
+- Asistentes de codigo con tool calling: al heredar las capacidades del Qwen2.5-7B-Instruct, se puede usar en pipelines de generacion de codigo y llamadas a herramientas dentro de un agente de desarrollo.
+- Evaluacion de cuantizacion para produccion: las metricas de KL y acuerdo top-1 publicadas permiten comparar el compromiso precision/memoria antes de desplegar un modelo en produccion.
+- Prototipado y pruebas de modelos de 7B en entornos de investigacion con presupuesto de VRAM ajustado, aprovechando el formato NVFP4 como caso de estudio de cuantizacion W4A16.
 
 ## Benchmarks y rendimiento
 
-Las metricas de fidelidad publicadas por el autor son las siguientes (divergencia KL y coincidencia top-1 con BF16 sobre 80 ventanas de WikiText-2, 39 de chat y 40 de held-out, con 512 tokens por ventana):
+Metricas de fidelidad publicadas por el autor frente a BF16, sobre 80 ventanas de WikiText-2, 39 de chat y 40 held-out de 512 tokens:
 
-| Cuantizacion | Tamano | KL WikiText-2 | KL chat | KL held-out | KL media | Top-1 | Respuestas correctas |
+| Cuantizacion | Tamano | WikiText-2 KL | Chat KL | Held-out KL | Mean KL | Top-1 | Respuestas |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Xylolabs NVFP4 (W4A16) | 5,85 GB | 0,03596 | 0,05890 | 0,02305 | 0,03930 | 92,26 % | 6/7 (BF16: 6/7) |
+| Xylolabs NVFP4 (W4A16) | 5,85 GB | 0,03596 | 0,05890 | 0,02305 | 0,03930 | 92,26% | 6/7 (BF16 6/7) |
 
-Perplejidad servida en vLLM sobre NVIDIA DGX Spark:
-
-| Servido en vLLM | Precisión | Perplejidad WikiText-2 | Perplejidad held-out |
+| Servido en vLLM | Redondeo | Perplejidad WikiText-2 | Perplejidad held-out |
 |---|---|---:|---:|
-| Xylolabs NVFP4 | Solo pesos | 10,4 | 10,4 |
-| BF16 | - | 10,0 | 10,3 |
+| Xylolabs NVFP4, NVIDIA DGX Spark | solo pesos | 10,4 | 10,4 |
+| BF16, NVIDIA DGX Spark | - | 10,0 | 10,3 |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K u otros benchmarks estandar en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 5,85 GB de pesos, mas memoria para KV cache y activaciones. Con 32K de contexto el consumo real de memoria es sensiblemente mayor y depende del batch y de la implementacion de atencion.
-- GPU recomendadas: NVIDIA DGX Spark (verificado por el autor con vLLM 0.35.0rc1.dev1031), y en general GPU Blackwell con soporte para NVFP4 y el backend `modelopt_fp4` de vLLM.
-- GPU de consumo: no consta compatibilidad con GeForce RTX 4090 u otras GPU Ampere/Ada sin NVFP4 acelerado por hardware; en esos casos conviene usar checkpoints alternativos en INT4/INT8 con kernels AWQ o GPTQ.
-- Opciones de despliegue: vLLM con `--quantization modelopt_fp4 --max-model-len 32768`; compatible con text-generation-inference (taglist `text-generation-inference` y `endpoints_compatible`) y con transformers.
+- VRAM estimada: el archivo de pesos ocupa 5,85 GB, por lo que la inferencia requiere ese espacio mas la cache KV para el contexto configurado. El autor comparte memoria con la CPU en una NVIDIA DGX Spark usando `--gpu-memory-utilization 0.8`.
+- GPU recomendadas: NVIDIA DGX Spark (validado por el autor); GPUs con soporte NVFP4/ModelOpt en vLLM. No se detallan otras GPUs concretas en la informacion disponible.
+- GPU de consumo: no disponible; no se confirma si cabe en RTX 4090 ni otras consumer GPUs.
+- Opciones de despliegue: vLLM con `--quantization modelopt_fp4` (validado en vLLM 0.35.0rc1.dev1031). Para otros motores como llama.cpp u Ollama, la informacion disponible no confirma soporte de NVFP4.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Rendimiento destacado | Disponibilidad |
-|---|---|---:|---|---|---|---|
-| Xylolabs/Qwen2.5-7B-Instruct-NVFP4 | 7B | 32.768 tokens | NVFP4 (W4A16), 5,85 GB | Apache 2.0 | 0,0393 de KL media frente a BF16; 92,26 % top-1 | Hugging Face, 438 descargas |
-| Qwen/Qwen2.5-7B-Instruct (BF16) | 7B | 32.768 tokens (formato Qwen2.5) | BF16 | Apache 2.0 | Referencia de fidelidad (perplejidad 10,0 en WikiText-2) | Hugging Face, ampliamente usado |
-| Otras cuantizaciones de Qwen2.5-7B-Instruct (GPTQ/AWQ) | 7B | Depende de la implementacion | INT4/INT8 | Apache 2.0 | No comparables con NVFP4 sin ejecutar en mismo hardware | Comunidad |
-| Modelos 7B alternativos como Llama 3.1 8B Instruct o Mistral 7B Instruct | 7-8B | 32.768 en casos concretos | Varias | Licencias propias | No disponible | Ampliamente disponibles |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Xylolabs/Qwen2.5-7B-Instruct-NVFP4 | 7B | 32.768 tokens | NVFP4 (W4A16), 5,85 GB | Apache-2.0 | Hugging Face, vLLM |
+| Qwen/Qwen2.5-7B-Instruct (BF16) | 7B | 32.768 tokens (upstream) | BF16 | Apache-2.0 | Hugging Face |
+| Otras cuantizaciones de Qwen2.5-7B-Instruct | 7B | no disponible | no disponible | dependeria del autor | no disponible |
 
-La comparativa no incluye cifras de modelos alternativos porque no se dispone de datos verificados en la informacion proporcionada. La ventaja principal del checkpoint es el uso de FP4 con grupos de 16 sobre hardware Blackwell, y su licencia Apache 2.0, que no impone restricciones adicionales al uso comercial.
+La comparativa con alternativas cuantizadas concretas no esta disponible en la informacion proporcionada; no se dispone de datos de rendimiento de terceros para contrastar.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion presente como en cualquier modelo de 7B, y ligeramente incrementado por la cuantizacion (KL media de 0,0393 frente a BF16).
-- Los sesgos conocidos de Qwen2.5-7B-Instruct se heredan sin cambios; la cuantizacion no mitiga ni agrava de forma verificada esos sesgos.
-- La lista de idiomas soportados no se detalla en la ficha; la cobertura multilingue depende del modelo base.
-- La cuantizacion NVFP4 requiere soporte hardware-especifico (Blackwell/NVFP4) y del backend `modelopt_fp4` de vLLM; no es portable a GPU sin esa aceleracion.
-- La ventana de 32.768 tokens solo es aplicable si se configura `--max-model-len 32768`; no se ha verificado el comportamiento con prompts mas largos.
-- El checkpoint fue actualizado el 22 de diciembre de 2026; conviene fijar la revision en produccion para evitar cambios inesperados de pesos.
-- La licencia Apache 2.0 permite uso comercial, pero el usuario debe cumplir con los avisos de copyright del NOTICE del repositorio.
+- Perdida de precision frente a BF16: los datos del autor muestran una perplejidad de 10,4 frente a 10,0 en WikiText-2 y un acuerdo top-1 del 92,26%, por lo que los resultados no son identicos al modelo en BF16.
+- Requiere soporte NVFP4/ModelOpt en el stack de inferencia; fuera de vLLM con `--quantization modelopt_fp4` el soporte no esta confirmado.
+- Riesgo de alucinacion: inherente al modelo base Qwen2.5-7B-Instruct; no se han publicado evaluaciones especificas tras la cuantizacion.
+- La lista de idiomas soportados no esta disponible en la informacion proporcionada.
+- Licencia Apache-2.0: permite uso comercial, pero deben respetarse los avisos (LICENSE y NOTICE del repositorio) y los terminos del modelo base.
+- Revision de pesos: el 22-12-2026 se reemplazaron los shards; si se dispone de una descarga anterior, es necesario volver a descargarla, ya que las capas fusionadas por vLLM comparten ahora una escala.
+- No hay datos publicados sobre sesgos conocidos especificos de esta cuantizacion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Xylolabs/Qwen2.5-7B-Instruct-NVFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Guia de despliegue de Xylolabs: https://modelzoo.xylolabs.com/m/qwen2.5-7b-instruct-nvfp4/
-- vLLM: https://github.com/vllm-project/vllm
-- Repositorio XylolabsInc/tensix-bfp-gptq (referenciado en los assets de la model card): https://github.com/XylolabsInc/tensix-bfp-gptq
-- BENCHMARKS.md y accuracy-by-size.csv dentro del propio repositorio de Hugging Face
-- Paper o blog del autor: no disponible en la informacion proporcionada
+- Guia de ejecucion (Model Zoo): https://modelzoo.xylolabs.com/m/qwen2.5-7b-instruct-nvfp4/
+- Repositorio de vLLM: https://github.com/vllm-project/vllm
+- Repositorio del proyecto de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Benchmarks detallados: https://huggingface.co/Xylolabs/Qwen2.5-7B-Instruct-NVFP4/blob/main/BENCHMARKS.md
+- Datos de precision por tamano: https://huggingface.co/Xylolabs/Qwen2.5-7B-Instruct-NVFP4/blob/main/accuracy-by-size.csv

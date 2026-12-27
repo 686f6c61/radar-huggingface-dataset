@@ -5,7 +5,7 @@
   "author": "Tamarillo",
   "url": "https://huggingface.co/Tamarillo/gibberish-noise-guard-small-en",
   "created_at": "2026-11-25T20:19:58.000Z",
-  "updated_at": "2026-12-24T10:43:15.000Z",
+  "updated_at": "2026-12-26T15:04:38.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -47,7 +47,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 136,
+  "downloads_30d": 118,
   "trending_score": 0,
   "parameters": 68409348,
   "parameters_human": "68.4M",

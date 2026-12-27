@@ -38,31 +38,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "DuBu - Liquipedia Dota 2 Wiki",
-      "url": "https://liquipedia.net/dota2/DuBu",
-      "snippet": "Kim \"DuBu\" Doo-young (born July 12, 1993) is a Korean/Canadian Coach who last worked for Blacklist International."
-    },
-    {
-      "title": "DuBu - YouTube",
-      "url": "https://www.youtube.com/@DubuDota",
-      "snippet": "Live Playlists Posts A Day in the Life of a Professional Dota2 Player | DuBu Dota2 356,930 views 4y ago"
-    },
-    {
-      "title": "home - dubu",
-      "url": "https://www.dubu.co/",
-      "snippet": "dubu Homepage: a database of your favorite KPOP idols, albums, songs, and credits."
-    },
-    {
-      "title": "DUBU - Self Photo Studio",
-      "url": "https://dubuphoto.fr/",
-      "snippet": "DUBU est né de notre passion pour la culture coréenne et l'envie de faire découvrir l'expérience des \"self-photo studios\" en France. …Read more"
-    },
-    {
-      "title": "Dubu Restaurant",
-      "url": "https://duburestaurant.com/",
-      "snippet": "Our name, \"Dubu,\" pays homage to the silken tofu that forms the soul of our signature soondubu jjigae - a bubbling, fiery stew that …Read more"
-    }
-  ]
+  "sources": []
 }

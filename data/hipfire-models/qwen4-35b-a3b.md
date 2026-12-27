@@ -2,92 +2,107 @@
 
 ## Resumen
 
-`hipfire-models/qwen4-35b-a3b` es una cuantizacion experimental en formato HFQ (hipfire) del modelo base `Qwen/Qwen4-35B-A3B`, un transformer de tipo mixture-of-experts (MoE) con 35.000 millones de parametros totales y 3.000 millones activos por token, segun la nomenclatura del identificador. El artefacto lo publica el proyecto hipfire, orientado a ejecutar modelos cuantizados sobre GPUs AMD con arquitectura RDNA (objetivos `gfx1201` y `gfx1151`), y no es un modelo entrenado desde cero sino una reconstruccion cuantizada del checkpoint oficial de Qwen.
+Qwen4-35B-A3B es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por Qwen (Alibaba), con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, disenado para equilibrar calidad de razonamiento y coste de inferencia. La variante aqui descrita es una compilacion cuantizada del proyecto comunitario hipfire-models, orientada especificamente a GPUs AMD con arquitectura RDNA (objetivos `gfx1201` y `gfx1151`) mediante su formato propietario HFQ, que integra en un unico archivo el modelo base, los shards de embeddings PLE Q8F16 y la cabeza MTP nativa.
 
-La relevancia practica esta en el peso: el fichero principal ocupa 42,37 GB (39,46 GiB) frente a los 128,4 GB del repositorio completo, una reduccion de aproximadamente tres veces que permite cargar un modelo de 35B en GPUs de consumo de gama alta o en APUs con memoria unificada como Strix Halo. Incluye ademas una cabeza MTP nativa y un borrador DFlash2 de 396,9 MB para decodificacion especulativa, ambos embebidos en el fichero monolitico.
+El interes inmediato de esta ficha reside en que es una de las primeras publicaciones publicas que adapta un modelo Qwen4 a hardware AMD consumer y profesional, con cuantizaciones que van desde 3,44 hasta 6,125 bits por peso efectivos y cifras medidas de KLD frente al profesor BF16, velocidad autoregresiva y rendimiento con 8 sesiones concurrentes. El repositorio ocupa 722,2 GB en total, repartidos en multiples variantes cuantizadas.
 
-La model card advierte de que se trata de un build experimental, con calidad medida unicamente mediante divergencia KL frente al profesor BF16 en dos corpus (code24 y WikiText-2), no mediante benchmarks de tarea. No hay datos publicados de MMLU, HumanEval ni similares en la informacion disponible.
+El proyecto es experimental: no hay descargas ni valoraciones registradas, la documentacion procede de la propia model card del autor y no se han publicado benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture-of-experts) con cabeza MTP y mecanismo PLE n-gram; detalles de atencion no disponibles |
-| Parametros totales | 35B (segun el identificador del modelo base `Qwen4-35B-A3B`) |
-| Parametros activos | 3B (segun el identificador del modelo base) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | HFQ: MQ4-XTS (default), MQ4-XTS-RTN-SYM; dentro del fichero: MQ4G256V2, MQ4G128V2, MQ6G256V2, Q8F16, BF16 |
+| Arquitectura | Transformer MoE con atencion/GDN, trunk y cabeza MTP; arquitectura base Qwen4-35B-A3B (no se detalla en la model card) |
+| Parametros totales | 35B (segun el identificador del modelo) |
+| Parametros activos | A3B, ~3B activos por token (segun el identificador del modelo) |
+| Longitud de contexto | No disponible (las mediciones del autor se realizan a 32K) |
+| Tipos de cuantizacion | HFQ propietario: MQ4-GPTQ3 (4 bit), W344 (~3,44 bpw), W3 (~3,7 bpw), W5-GPTQ3 (5,125 bpw), W6-GPTQ3 (6,125 bpw), trunk simetrico MQ6G256V2 o Q8F16, sidecar HC8 E4M3 opcional, draft DFlash2 MQ4v2 |
 | Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | HFQ (`.mq4-xts`, `.mq4v2.hfq`), libreria `hipfire` |
+| Formato de pesos | `.hfq` (monolitico), sidecar `.hc8`, draft `.mq4v2.hfq` |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer con capas MoE: la model card menciona 40 capas (0-39) con 20.480 matrices de expertos enrutados, mas una capa MTP con 512 matrices de expertos adicionales. El trunk incluye proyecciones de atencion y GDN (probablemente gated delta network), mixers de hyper-connection y normas. Tambien incorpora 128 shards PLE n-gram en filas Q8 (21,76 GB) y una cabeza MTP nativa de 31 tensores `mtp.*` tomada de la revision upstream `c93e56b8` ("Update MTP weights"). La torre de vision no esta incluida: el artefacto es solo texto.
+La model card no describe la arquitectura interna del modelo Qwen4-35B-A3B de forma detallada: solo indica que se trata de un MoE de 35B con 3B activos y que la variante publicada es "text-only; vision tower omitted", es decir, la torre de vision ha sido eliminada. El autor si documenta la estructura del empaquetado hipfire: cada archivo `.hfq` es monolitico e incluye los 128 shards Q8F16 de embeddings PLE (21,76 GB, transmitidos desde RAM del host), la cabeza MTP nativa con 31 tensores `mtp.*` procedentes de la revision `c93e56b8` upstream y un total de 1133 entradas. No se requiere fichero sidecar para PLE ni para MTP.
 
-No hay entrenamiento nuevo por parte de hipfire. Lo que se documenta es el proceso de cuantizacion: GPTQ simetrico con Hessianas ponderadas por el cuadrado de la probabilidad del router (p²), capturadas sobre 262.144 tokens de `calibration_datav5` de bartowski en 512 ventanas de 512 tokens, con ventanas pares como conjunto de resolucion e impares reservados. Cada experto recibe un fold AWQ sobre el estado oculto enrutado, una resolucion GPTQ por Hessiana y hasta tres rondas de reajuste de escalas. Se resolvieron 20.090 matrices; 390 quedaron en RTN simetrico por tener menos de 128 tokens de calibracion. El conjunto de registros tiene 10.240 entradas (10.045 medidas, 195 en fallback RTN). El trunk usa MQ6G256V2, `embed_tokens` y filas PLE usan Q8F16, y `lm_head` usa MQ6G256V2. El build se reproduce byte a byte con `hipfire-quantize --qwen4-flash-next` sobre `Qwen/Qwen4-35B-A3B@c93e56b8`.
+Los datos de entrenamiento (tokens, composicion del dataset, RLHF o DPO) no aparecen en la informacion disponible. Las innovaciones tecnicas documentadas son de inferencia y cuantizacion, no de entrenamiento: trunk simetrico MQ6G256V2 con decodificacion autoregresiva un 6-8% mas rapida que el trunk Q8F16 a cambio de un incremento de KLD de 0,005-0,014; modo opt-in `HIPFIRE_QWEN4_TRUNK_A8_DECODE=1` que mejora entre un 12% y un 14% la velocidad AR en flujo unico; sidecar HC8 E4M3 para los pesos del mezclador de hiper-conexiones, que reduce un ~40% el tiempo de GPU del mezclador manteniendo routers y selectores de expertos en BF16; y un draft ligero DFlash2 (396,88 MB) para decodificacion especulativa. El proyecto tambien aplica GPTQ3 con calibracion ("xts") como alternativa a RTN simetrico.
 
 ## Capacidades
 
-- Generacion de texto en modalidad solo texto (sin vision, audio ni entrada multimodal).
-- Razonamiento y generacion de codigo: el modelo base es de proposito general, aunque no hay evaluaciones de tarea en la informacion disponible.
-- Decodificacion especulativa mediante cabeza MTP nativa y borrador DFlash2 declarado por el fichero principal.
-- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
+- Generacion de texto en modo solo texto (la torre de vision no esta incluida).
+- Razonamiento autoregresivo con modo de decodificacion especulativa (DFlash2 y MTP) que eleva la velocidad de ~100 a ~160-250 tokens/s segun configuracion.
+- Servicio concurrente orientado a 8 sesiones simultaneas: las variantes W344 alcanzan 334,1 tokens/s agregados (41,8 tokens/s por sesion) con 8 solicitudes.
+- Modelo MoE con ~3B parametros activos, lo que reduce el coste computacional por token frente a un denso de 35B.
+- Capacidades de tool calling, function calling, soporte de agentes o multi-turno largo: no disponibles (no documentadas en la informacion proporcionada).
 - Capacidades multilingues: no disponibles.
-- Modo de razonamiento explicito (etiquetas think): no disponible.
+- Capacidades de vision y audio: no disponibles; vision explicitamente omitida.
 
 ## Casos de uso
 
-- Inferencia local en GPU AMD RDNA: el fichero MQ4-XTS de 42,37 GB encaja en GPUs como Radeon AI PRO R9700 (`gfx1201`) y en APUs Strix Halo (`gfx1151`) con memoria unificada, permitiendo ejecutar un MoE de 35B con 3B activos sin depender de CUDA.
-- Servicio de generacion de texto en estaciones de trabajo con una sola GPU: al activar solo 3B parametros por token, el coste por token es bajo comparado con un denso de 35B, adecuado para asistentes internos de documentacion o resumen.
-- Evaluacion de cuantizacion y reproducibilidad: el repositorio incluye referencias KLD y un procedimiento de verificacion (`kld/VERIFY.md`) que permite a investigadores medir la deriva del cuantizado frente al profesor BF16 en code24 y WikiText-2.
-- Prototipado de decodificacion especulativa: el borrador DFlash2 embebido permite probar pipelines de spec decoding con MTP en hardware AMD sin construir cabezas auxiliares.
-- Investigacion sobre cuantizacion GPTQ de MoE: la receta documentada (Hessianas ponderadas por p², fold AWQ por experto, refit de escalas) sirve como referencia reproducible para cuantizar otros MoE.
-- Despliegue en entornos con restricciones de memoria: la reduccion de 128,4 GB a 42,37 GB hace viable cargar el modelo en nodos con 48 GB de VRAM o en APUs con 64-128 GB de memoria compartida.
+- Servicio local en GPU AMD RDNA de gama profesional: con la variante W344 el modelo cabe en 17,16 GiB de VRAM, dejando 14,06 GiB libres en una Radeon AI PRO R9700 (32 GiB); permite atender peticiones en local sin salida a la nube.
+- Atencion a usuarios concurrentes en 8 sesiones: las variantes W344 y W368 estan optimizadas para C=8 (hasta 334,1 y 311,4 tokens/s agregados respectivamente), adecuadas para backends de chat multiusuario con presupuestos de VRAM ajustados.
+- Sustituto de bajo coste del modelo BF16 de 35B: con W6-Q8 (KLD 0,0306 en prefill y 0,0417 en decode, 92,5% de coincidencia top-1) se logra calidad cercana al BF16 en 27,51 GiB de VRAM, util para evaluacion de calidad sin infraestructura de 70B.
+- Despliegue con decodificacion especulativa: el draft DFlash2 (396,88 MB) y la cabeza MTP integrada permiten pasar de ~92 tokens/s autoregresivos a 139-254 tokens/s segun variante, adecuado para aplicaciones interactivas sensibles a latencia.
+- Pipeline de generacion de texto en lote con maximo rendimiento: W344 con `A8=1` ofrece 118,6 tokens/s autoregresivos y 206,8 tokens/s con DFlash2 en una unica R9700, util para transcripcion, resumen o clasificacion en lotes.
+- Entorno de investigacion sobre cuantizacion de MoE: el repositorio publica variantes MQ4, W344, W368, W5, W6 con cifras de KLD medidas frente al profesor BF16, lo que lo hace adecuado como banco de pruebas para cuantizacion en hardware AMD.
+- Inferencia en GPU integrada RDNA (`gfx1151`): el proyecto declara compatibilidad con este objetivo (por ejemplo, Radeon 8060S o similares), aunque las mediciones publicadas se realizan solo en `gfx1201`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tarea (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card solo reporta divergencia KL frente al profesor BF16 (`Qwen/Qwen4-35B-A3B@c06f0c19`, logits F32, Top-256) en dos corpus:
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor si publica metricas propias de calidad de cuantizacion (KLD frente al profesor BF16 `Qwen/Qwen4-35B-A3B@c93e56b8`) y de velocidad en una Radeon AI PRO R9700 de 32 GiB (`gfx1201`), con 40/40 capas residentes en VRAM:
 
-| GPU | Ruta | code24 KLD | code24 top-1 | WikiText-2 KLD | WikiText-2 top-1 |
-|---|---|---:|---:|---:|---:|
-| gfx1201 (Radeon AI PRO R9700) | prompt | 0,047700 | 0,9358 | 0,084405 | 0,8807 |
-| gfx1201 | decode | 0,043375 | 0,9386 | 0,071988 | 0,8902 |
-| gfx1151 (Strix Halo) | prompt | 0,040564 | 0,9397 | 0,062923 | 0,8992 |
-| gfx1151 | decode | 0,039552 | 0,9408 | 0,062713 | 0,8969 |
+| Variante | VRAM residente (libre a 32K) | KLD prefill / decode 4c | Top-1 decode | Velocidad AR / DFlash2 / MTP (32K) |
+|---|---:|---:|---:|---|
+| w6-xts-q8 | 27,51 GiB (3,71 GiB) | 0,0306 / 0,0417 | 92,5% | 92,1 / 139,7 / 164,3 tok/s |
+| w5-xts-q8 | 23,67 GiB (7,55 GiB) | 0,0393 / 0,0482 | 91,1% | 93,4 / 150,3 / –; C=8: 206,8 tok/s |
+| w5-xts | 23,38 GiB (7,85 GiB) | 0,0475 / 0,0602 | 90,3% | 99,4 (112,5 con A8=1) / 161,4 / –; C=8: 229,4 tok/s |
+| mq4-xts | 19,36 GiB (11,87 GiB) | 0,0744 / 0,1028 | no disponible | 159,5 / 237,8 / 254,0 tok/s |
+| w368-rco-gsq-xts-q8 | 18,3 GiB (~13,3 GiB) | 0,0974 / 0,1126 | 87,8% | C=1: 92,7; C=4: 192,7; C=8: 273,2 tok/s |
+| w368-rco-gsq-xts | 18,0 GiB (~13,6 GiB) | 0,1011 / 0,1208 | 87,0% | C=1: 108,7; C=4: 206,2; C=8: 311,4 tok/s |
+| w344-rco-gsq-xts | 17,16 GiB (14,06 GiB) | 0,1195–0,1246 / 0,1427–0,1482 | no disponible | 103,7 (118,6 con A8=1) / 185,8 (206,8 con A8=1) / –; C=4: 228,1; C=8: 334,1 tok/s |
 
-La propia model card advierte de que KLD es una criba diagnostica, no una medida de precision en tareas, y de que las dos GPUs usan kernels distintos de expertos y trunk, por lo que las filas no son directamente comparables. Los valores se reprodujeron de forma identica en dos procesos por arquitectura. Las cifras de velocidad se midieron el 11 y 12 de diciembre de 2026 con hipfire `beta` `1233e562e2`, pero el texto disponible se corta antes de mostrar los numeros.
+Las cifras de W6/W5/MQ4/W3/TQ3/W344 se volvieron a medir el 2026-12-26 sobre el head de split `4945067c6` (PRs #1449, #1454 y #1456) con `HIPFIRE_QWEN4_TRUNK_A8_DECODE=false`; las filas w368 conservan sus mediciones previas al split (PR #1391, `3faa8d0f8`). El autor indica que la variante por defecto (`mq4-xts`) es la que entrega stock `hipfire` con MQ4-GPTQ3, con "beta pins" para las mediciones de velocidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 42,37 GB (39,46 GiB) para el fichero MQ4-XTS default; 42,74 GB (39,80 GiB) para la variante RTN-SYM; 396,9 MB adicionales para el borrador DFlash2.
-- GPU objetivo declaradas: `gfx1201` (Radeon AI PRO R9700) y `gfx1151` (Strix Halo). No hay soporte documentado para CUDA en esta ficha.
-- Cabe en consumer GPU de gama alta con 48 GB o mas de VRAM, y en APUs con memoria unificada amplia; no cabe en GPUs de 24 GB sin cuantizacion adicional no documentada.
-- Despliegue: runtime `hipfire` (comandos `hipfire pull qwen4:35b-a3b` y `hipfire run qwen4:35b-a3b "hello" --stats`). Requiere un build igual o posterior al commit `a392714c71` (beta, 2026-12-12); builds anteriores cargan el fichero pero pagan aproximadamente 2,3 veces el tiempo de prefill con MTP activado.
-- Toolchain de referencia: ROCm con HIP 7.16.26385 y AMD clang 24.0.0git.
-- Latencia y throughput: no disponibles en el texto de la model card proporcionado.
+- VRAM estimada: entre 17,16 GiB (W344) y 27,51 GiB (W6-Q8) residentes para 40/40 capas, con 3,71-14,06 GiB libres a 32K de contexto. El modelo necesita ademas streaming de los 21,76 GB de shards PLE desde RAM del host.
+- GPU objetivo: AMD Radeon AI PRO R9700 de 32 GiB (`gfx1201`) para todas las cifras publicadas; el autor declara soporte para `gfx1151` (iGPU RDNA) sin mediciones publicadas.
+- GPU NVIDIA: no disponible (el stack hipfire no documenta soporte CUDA en esta model card).
+- Cabe en consumer GPU de 16 GiB: no disponible; la variante mas ligera (W344) necesita 17,16 GiB residentes, por lo que una GPU consumer de 16 GiB no es suficiente segun los datos publicados.
+- Opciones de despliegue: runtime propietario `hipfire` (libreria `hipfire`), con requisito minimo `beta >= a392714c71` o los PRs #1449, #1454 y #1456 segun variante. No hay soporte documentado de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 92,1-159,5 tokens/s autoregresivos en flujo unico (hasta 118,6 con A8=1 en W344), 139,7-254,0 tokens/s con decodificacion especulativa (DFlash2/MTP) y hasta 334,1 tokens/s agregados con C=8 (41,8 tokens/s por sesion en W344).
+- Sidecar opcional `.hc8`: anade unos 340 MiB de VRAM y reduce ~40% el tiempo de GPU del mezclador HC; tiene 355.213.312 B (unos 331 MiB) como archivo.
+- Ficheros individuales: el `.hfq` monolitico mayor es W6-Q8 con 50.473.664.536 B (47,01 GiB); el mas pequeno de los troncales es W344 con 42,37 GB aproximados (39,46 GiB, mq4-xts por defecto). El draft DFlash2 ocupa 396.882.944 B.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de modelos comparables de la misma categoria (MoE de ~35B con ~3B activos) ni resultados de tarea que permitan una comparacion cuantitativa.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B (HFQ, este repo) | 35B totales / ~3B activos | no disponible (medido a 32K) | Apache-2.0 | Hugging Face, formato `.hfq`, runtime hipfire | 17,16-27,51 GiB residentes; 103-159 tok/s AR en R9700 |
+| Qwen/Qwen4-35B-A3B (upstream BF16) | 35B totales / ~3B activos | no disponible | Apache-2.0 | Hugging Face | Referencia de calidad (profesor BF16 usado para KLD); sin cuantizar |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se han identificado comparables en la informacion proporcionada |
+
+No hay modelos comparables documentados en la informacion disponible mas alla del propio Qwen4-35B-A3B upstream; por tanto no se ofrecen cifras comparativas con otros MoE de tamano similar.
 
 ## Limitaciones y advertencias
 
-- Artefacto experimental: la propia model card lo etiqueta como `experimental` y solo aporta KLD frente al profesor, no evaluaciones de tarea.
-- Solo texto: la torre de vision no esta incluida en ninguno de los ficheros.
-- Dependencia fuerte del runtime: requiere hipfire beta en un commit concreto; versiones anteriores degradan el prefill con MTP aproximadamente 2,3 veces.
-- Hardware restringido: los kernels estan orientados a `gfx1201` y `gfx1151`; no hay evidencia de funcionamiento en CUDA ni en otras arquitecturas.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; al ser una cuantizacion de 4 bits con KLD de hasta 0,084 en WikiText-2, cabe esperar cierta deriva frente al BF16 en generaciones largas.
-- Idiomas soportados no documentados: no se puede garantizar cobertura multilingue.
-- Licencia Apache-2.0: permisiva para uso comercial, pero el modelo base y los pesos derivados deben cumplir tambien las condiciones de `Qwen/Qwen4-35B-A3B`.
-- 390 matrices de expertos y 195 registros quedaron en RTN por falta de tokens de calibracion, lo que puede introducir mayor error en esas rutas.
-- El repositorio ocupa 128,4 GB aunque el fichero util sea de 42,37 GB; conviene descargar solo el fichero necesario.
+- Estado experimental: el tag `experimental` figura explicitamente en la model card y el runner `hipfire` requiere versiones concretas (`beta >= a392714c71` o PRs #1449, #1454 y #1456), lo que introduce fragilidad en los despliegues.
+- Sin benchmarks academicos: no hay resultados publicados de MMLU, HumanEval, GSM8K u otros, de modo que la calidad frente a modelos de proposito general no esta avalada por evaluaciones externas.
+- Sin soporte de vision: la torre de vision ha sido eliminada, por lo que las tareas multimodales no son posibles.
+- Impacto de la cuantizacion: las variantes mas agresivas tienen KLD medida de 0,1195-0,1482 (W344) y 0,0974-0,1126 (W368), con top-1 de 87-87,8% en decode; pueden degradar tareas de razonamiento sensible a precision numerica.
+- Riesgo de alucinacion: no documentado en la informacion disponible; como en cualquier modelo de lenguaje, debe asumirse y mitigarse en produccion.
+- Rendimiento dependiente de la memoria del host: los 21,76 GB de embeddings PLE se transmiten desde RAM del sistema en cada peticion, por lo que el ancho de banda de memoria del host afecta a la latencia.
+- Soporte de hardware restringido: sin soporte CUDA documentado; solo AMD RDNA (`gfx1201`, `gfx1151`).
+- Licencia Apache-2.0: permite uso comercial segun los terminos estandar de Apache-2.0; no se han detectado clausulas adicionales en la informacion disponible.
+- Fichero unico de gran tamano: los `.hfq` van de 39,46 GiB a 47,01 GiB, lo que exige una descarga unica con SHA-256 publicado pero puede ser incompatible con herramientas que asumen sharding estandar de safetensors.
+- No hay informacion sobre datos de entrenamiento, sesgos o idiomas; los sesgos conocidos no se pueden evaluar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hipfire-models/qwen4-35b-a3b
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio hipfire (referenciado en la model card): warpfront/hipfire, rama `beta`, commits `a392714c71`, `0e0f955fbb`, `4d29ebd33f80bddcd8e231a1e63d7d2494514a0f` y `1233e562e2`
-- Documentacion de la receta GPTQ: `docs/QWEN4-GPTQ3.md` en el repositorio hipfire
-- Verificacion KLD: `kld/VERIFY.md` en el repositorio del modelo
-- Procedencia: `qwen4-35b-a3b.mq4-xts.provenance.json` en el repositorio del modelo
+- Modelo base upstream: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Repositorio hipfire: https://github.com/warpfront/hipfire
+- PR #1446 (`memory.embed_host`): https://github.com/warpfront/hipfire/pull/1446
+- PR #1449 (soporte W5/W6 y de medicion con Q8 trunk): https://github.com/warpfront/hipfire/pull/1449
+- PR #1454: https://github.com/warpfront/hipfire/pull/1454
+- PR #1456 (soporte W368/W344): https://github.com/warpfront/hipfire/pull/1456

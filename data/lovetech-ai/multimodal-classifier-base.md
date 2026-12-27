@@ -2,120 +2,112 @@
 
 ## Resumen
 
-`lovetech-ai/multimodal-classifier-base` es un encoder multimodal de 162,27 millones de parámetros desarrollado por LoveTech AI para clasificación y regresión sobre tablas que combinan texto libre, variables numéricas y variables categóricas. Pertenece a la familia de encoders multimodales de la compañía, compuesta por cinco variantes (tiny, small, base, large y un regresor dedicado) que comparten la misma arquitectura `A6_tri_k64` y la misma API de preprocesado (`MultimodalTablePreprocessor`).
+`lovetech-ai/multimodal-classifier-base` es un codificador multimodal de 162,27 millones de parámetros desarrollado por LoveTech AI, diseñado para tareas de clasificación y regresión sobre tablas que combinan texto libre con columnas numéricas y categóricas. No es un modelo generativo: su salida son etiquetas de clase o valores continuos, por lo que encaja en pipelines de clasificación tabular donde antes se combinaban por separado un modelo de texto y un GBDT como LightGBM.
 
-El modelo resuelve un problema concreto: los pipelines tabulares clásicos (LightGBM, TF-IDF + GBDT) no aprovechan bien las columnas de texto libre, mientras que los transformers de texto puro ignoran las señales numéricas y categóricas. Este encoder procesa las tres modalidades de forma conjunta en un único pase de atención, con soporte de hasta 7.991 tokens de texto y hasta 64 columnas nativas por tabla (con compresión tipo Perceiver por encima de ese ancho).
+La relevancia del modelo radica en que unifica ambas señales en una sola arquitectura (`A6_tri_k64`) con atención global sobre hasta 7.991 tokens de texto y hasta 64 columnas nativas, manteniendo un coste computacional propio de un modelo de 150 M de parámetros. Su licencia Apache-2.0 y la ausencia declarada de conjuntos de entrenamiento no comerciales lo hacen apto para uso comercial con atribución.
 
-Su relevancia radica en la relación precisión/rendimiento: con 162 millones de parámetros ocupa 649 MB en fp32 y 325 MB en bf16, y declara 685 documentos por segundo en GPU con `L=512` y `K=16`. Está pensado como sustituto directo de pipelines de clasificación de la clase 150M tipo BERT o ModernBERT, así como de la propio `lovetech-ai/text-classifier-large` (incluso en modo texto puro con `K = 0`).
+El modelo se distribuye como tier intermedio de una familia de cinco variantes (de `tiny` a `large`) que comparten arquitectura y API (`MultimodalTablePreprocessor`), lo que permite escalar entre velocidad y precisión sin reescribir el código de integración.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `A6_tri_k64` (encoder con `TriViewNumEncoder`, splice de capas 11 y 22, Tabular Skip y FiLM) |
+| Arquitectura | `A6_tri_k64` (encoder transformer multimodal con `TriViewNumEncoder`, splice en capas 11/22, tabular skip y FiLM) |
 | Parametros totales | 162.265.180 (162,27 M) |
-| Parametros activos | No aplica (no es MoE; todos los parametros son activos) |
-| Longitud de contexto | Hasta 7.991 tokens de texto (atencion global completa) y K <= 64 columnas nativas (Perceiver para K > 64) |
-| Tipos de cuantizacion | No disponible en la model card; el repositorio publica pesos safetensors en fp32 (`649 MB`) y bf16 (`325 MB`) |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | Apache-2.0 (requiere atribucion mediante fichero `NOTICE`) |
-| Formato de pesos | Safetensors (libreria `transformers`, codigo personalizado `custom_code`) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Hasta 7.991 tokens de texto con atención global completa; hasta 64 columnas nativas (compresión Perceiver para K > 64) |
+| Tipos de cuantizacion | fp32 (649 MB) y bf16 (325 MB) en los pesos publicados; no se detallan cuantizaciones GGUF/INT8 en la información disponible |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Apache-2.0 (atribución obligatoria mediante fichero `NOTICE`) |
+| Formato de pesos | `safetensors` (repositorio de 0,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer multimodal con atencion global completa. Los numeros pasan por una rama `TriViewNumEncoder` de tres vistas: embeddings PLE de 32 dimensiones, una vista trigonometrica/logaritmica (`sin/cos/sign-log10`) y una vista de valor legible con tres cifras significativas. El texto se codifica como stream de tokens y las categorias se incorporan como caracteristicas tabulares. La integracion entre streams se realiza mediante un splice de las capas 11 y 22, conexiones residuales tabulares (Tabular Skip) y modulacion FiLM. Para tablas de mas de 64 columnas se aplica compresion Perceiver.
+El modelo emplea la arquitectura propietaria `A6_tri_k64`, un encoder que procesa texto libre junto con columnas tabulares mediante un componente denominado `TriViewNumEncoder`. Este módulo representa los valores numéricos desde tres vistas complementarias: embeddings posicionales lineales de 32 dimensiones (`PLE-32`), codificaciones trigonométricas (`sin`/`cos`/`sign-log10`) y una representación textual del valor con tres cifras significativas. Las representaciones textuales y numéricas se fusionan mediante splice en las capas 11 y 22 del encoder, con conexiones residuales específicas para tablas (*tabular skip*) y modulación por Features (FiLM) para condicionar la atención en función de las variables tabulares.
 
-En cuanto a entrenamiento, la model card declara que el modelo parte de `lovetech-ai/text-classifier-large` como inicializacion y se destila ortogonalmente tanto de un profesor neuronal de 417 millones de parametros como de un LightGBM con validacion out-of-fold de 4 pliegues, sobre un conjunto de 549 dominios o «mundos». La card afirma que no se emplearon conjuntos de datos de entrenamiento no comerciales. Soporta tareas de clasificacion binaria, multiclase, ordinal y multietiqueta, asi como regresion continua discretizada mediante HL-Gauss de 64 bins. No se especifica el numero exacto de tokens de entrenamiento ni si hubo fases de RLHF o DPO (no disponible).
+El entrenamiento parte de un *warm start* del modelo `lovetech-ai/text-classifier-large` (150 M) y aplica destilación ortogonal desde dos profesores: un profesor neuronal de 417 M (`multimodal-classifier-large`) y un GBDT LightGBM entrenado con validación cruzada de 4 folds en modo OOF, sobre un total de 549 "mundos" sintéticos y reales. Adicionalmente, el modelo se describe como destilado desde el teacher de 417 M junto con el GBDT de 4 folds OOF. No se especifica en la información disponible el número exacto de tokens de entrenamiento, ni si se aplicó RLHF o DPO (no aplicable en un encoder de clasificación).
+
+El modelo soporta cinco tipos de tarea: clasificación binaria, multiclase, ordinal, multilabel y regresión continua mediante discretización en 64 bins con pérdida HL-Gauss. También admite un modo `K = 0` de texto puro, lo que permite sustituir modelos de clasificación de texto sin degradación declarada (mejora de +0,08 F1 respecto a `text-classifier-large`).
 
 ## Capacidades
 
-- Clasificacion tabular mixta (binaria, multiclase, ordinal, multietiqueta) sobre tablas con texto libre, numeros y categorias.
-- Regresion continua sobre la misma entrada multimodal, mediante discretizacion HL-Gauss de 64 bins.
-- Modo texto puro (`K = 0`), declarado como actualizacion estricta de `text-classifier-large` con +0,08 puntos de F1.
-- Contexto de texto largo: hasta 7.991 tokens con atencion global completa.
-- Tablas anchas: hasta 64 columnas nativas y compresion Perceiver para tablas mayores.
-- Robustez declarada frente a parafraseo del texto (caida de 0,0005 segun la model card).
-- API de preprocesado compartida `MultimodalTablePreprocessor` entre los cinco modelos de la familia.
-- Procesamiento por lote de alta densidad en GPU y despliegue en CPU.
-- No incluye generacion de texto, razonamiento autoregresivo, tool calling, agentes, vision ni audio.
+- Clasificación binaria, multiclase, ordinal y multilabel sobre registros que combinan texto libre, variables numéricas y variables categóricas.
+- Regresión continua mediante discretización en 64 bins con HL-Gauss.
+- Modo de texto puro (`K = 0`) para sustituir clasificadores de texto de la familia 150 M.
+- Procesamiento de hasta 7.991 tokens de texto con atención global completa, sin ventana deslizante.
+- Soporte nativo de hasta 64 columnas tabulares; compresión Perceiver para tablas más anchas.
+- Robustez frente a parafraseo declarada por el autor (caída de 0,0005 en métrica).
+- Capacidad de modelar interacciones texto × número, evaluada mediante el diagnóstico contrafactual de 36 mundos (habilidad de interacción 2x2 de 40,23 en clasificación y 73,23 en regresión).
+- Idiomas: únicamente inglés.
+- No dispone de generación de texto, tool calling, agentes, visión ni audio.
 
 ## Casos de uso
 
-- Clasificacion de formularios y solicitudes: en un flujo de atencion al cliente o seguros, el modelo recibe campos numericos (importe, antiguedad) y categorias (producto, region) junto al texto libre de la descripcion y devuelve la clase del ticket. Su ventana de 7.991 tokens permite incluir historicos de conversacion sin truncar.
-- Deteccion de fraude con senales mixtas: las vistas numericas `PLE-32` y `sin/cos/sign-log10` conservan magnitud y signo de importes y ratios, lo que permite clasificar transacciones con importes extremos y texto explicativo asociado en un solo modelo.
-- Regresion de valor o precio en marketplaces: la cabecera de regresion con HL-Gauss de 64 bins estima variables continuas (valoracion, precio recomendado) usando texto del anuncio, metadatos numericos y categorias.
-- Scoring de leads en marketing: con 685 documentos por segundo en GPU (`L=512`, `K=16`), basta un nodo para puntuar millones de registros al dia combinando notas de CRM, importe de operacion y sector.
-- Priorizacion de revisiones y moderacion: clasificacion multietiqueta sobre texto libre de denuncias mas campos como antiguedad del usuario, contador de reportes y categoria de producto.
-- Migracion sin regresion de pipelines BERT existentes: el modelo declara ser sustituto directo de `text-classifier-large` con mejora en texto puro (`K = 0`), lo que reduce el coste de salida si la mayoria del trafico entrante no tiene columnas tabulares.
-- Inferencia en microservicios de CPU: con 202,3 ms por documento en CPU (`L=128`, `K=16`), es viable en servicios sin GPU cuando el volumen no justifica aceleracion.
-- Microservicios de baja latencia en borde: la variante `tiny` de la familia ejecuta en ~33 ms por documento en CPU; `base` actua como escalon intermedio cuando se necesita mas precision con coste contenido.
+- Atención al cliente automatizada con enrutado de tickets: el modelo combina el texto libre de la incidencia con variables tabulares como antigüedad del cliente, importe del pedido o categoría de producto, y clasifica el ticket en departamento o prioridad en una sola pasada, con hasta 7.991 tokens de contexto por caso.
+- Puntuación de riesgo crediticio o de fraude: sobre registros con descripción textual (notas del analista, observaciones) más importes, plazos y ratios numéricos, el modelo puede predecir tanto una clase de riesgo como una probabilidad continua mediante regresión con HL-Gauss, integrable en el pipeline de decisión como sustituto de un LightGBM más un clasificador de texto.
+- Moderación de contenidos con señales numéricas: clasificación multilabel de publicaciones que incluyen texto largo y metadatos (número de reportes, antigüedad de la cuenta, ratio de interacciones); la atención global sobre 7.991 tokens permite procesar descripciones completas sin truncar.
+- Clasificación de productos y catálogo: a partir de título, descripción y atributos numéricos (precio, peso, dimensiones) y categóricos, asignar taxonomías jerárquicas o etiquetas múltiples en modo multilabel.
+- Análisis de reclamaciones de seguros: combinar la descripción libre del siniestro con importes, fechas y códigos de póliza para clasificar tipo de siniestro y estimar el importe en regresión, con despliegue en GPU a 2.608 docs/s en modo batch.
+- Deduplicación y detección de registros duplicados en bases de datos maestras: el modo de texto puro y la fusión con columnas permiten detectar pares casi idénticos combinando similitud textual y coincidencia numérica.
+- Migración de pipelines de clasificación de texto existentes: gracias al modo `K = 0` y a la mejora declarada de +0,08 F1 sobre `text-classifier-large`, se puede sustituir el modelo de texto por este sin modificar la interfaz de entrada.
+- Clasificación ordinal para encuestas o satisfacción (NPS): el soporte explícito de tareas ordinales permite predecir la categoría de una escala ordenada combinando el comentario libre del cliente con métricas de uso.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index (ninguno verificado por terceros; `verified: false`).
+Datos declarados por el autor (`verified: false` en el model-index):
 
-| Evaluacion | Tarea | Dato evaluado | Valor | Tipo |
-|---|---|---|---|---|
-| Conjunto sellado de 29 tablas intactas (13 dominios) | Clasificacion tabular | Media 29 tablas intactas (N=1.000, 3 semillas) | 47,54 | Metrica propia |
-| Conjunto sellado de 29 tablas intactas | Clasificacion tabular | Clasificacion 29 tablas intactas (N=1.000) | 49,53 | F1 |
-| Conjunto sellado de 29 tablas intactas | Clasificacion tabular | Regresion 29 tablas intactas (N=1.000) | 43,13 | R2 |
-| Conjunto sellado de 29 tablas intactas | Clasificacion tabular | Media 29 tablas intactas (N=500, 3 semillas) | 44,13 | Metrica propia |
-| Conjunto sellado de 31 tablas | Clasificacion tabular | Media 31 tablas (N=1.000, 3 semillas) | 45,93 | Metrica propia |
-| Diagnostico contrafactual de 36 mundos (industrias no vistas) | Clasificacion tabular | Score de test de clasificacion | 82,53 | F1 |
-| Diagnostico contrafactual de 36 mundos | Clasificacion tabular | Habilidad de interaccion 2x2 de clasificacion | 40,23 | Metrica propia |
-| Diagnostico contrafactual de 36 mundos | Clasificacion tabular | R2 de test de regresion | 78,29 | R2 |
-| Diagnostico contrafactual de 36 mundos | Clasificacion tabular | Habilidad de interaccion 2x2 de regresion | 73,23 | Metrica propia |
-
-Tasas de victoria declaradas por el autor (N=1.000, 29 tablas intactas): vence a LightGBM en 24/29 tablas (9/9 en regresion), a LightGBM + TF-IDF en 25/29, a un hibrido GBDT de 4 pliegues en 21/29 y a un modelo solo-texto de 150M en 18/29.
-
-Rendimiento de inferencia declarado por el autor (K=16):
-
-| Hardware | Configuracion | Rendimiento |
+| Tarea / conjunto | Metrica | Valor |
 |---|---|---|
-| RTX 5090 (bf16) | L=128 | 2.608 docs/s |
-| RTX 5090 (bf16) | L=512 | 685 docs/s |
-| RTX 5090 (bf16) | L=2.048 | 123,5 docs/s |
-| CPU | L=128 | 202,3 ms/doc (4,9 docs/s) |
+| Sealed 29-Untouched-Table (13 dominios), media N=1.000, 3 semillas | custom | 47,54 |
+| Sealed 29-Untouched-Table, clasificacion N=1.000 | F1 | 49,53 |
+| Sealed 29-Untouched-Table, regresion N=1.000 | R² | 43,13 |
+| Sealed 29-Untouched-Table, media N=500, 3 semillas | custom | 44,13 |
+| All 31-Table, media N=1.000, 3 semillas | custom | 45,93 |
+| 36-World Held-Out Cross-Modal Counterfactual, clasificacion | F1 | 82,53 |
+| 36-World Held-Out Cross-Modal Counterfactual, interaccion 2x2 clasificacion | custom | 40,23 |
+| 36-World Held-Out Cross-Modal Counterfactual, regresion | R² | 78,29 |
+| 36-World Held-Out Cross-Modal Counterfactual, interaccion 2x2 regresion | custom | 73,23 |
+
+Win rate declarado sobre 29 tablas no vistas (N=1.000): supera a LightGBM en 24/29 (9/9 en regresión), a LightGBM+TF-IDF en 25/29, al híbrido GBDT de 4 folds en 21/29 y al modelo solo de texto de 150 M en 18/29. Estas cifras son autorreportadas y no constan verificadas de forma independiente.
 
 ## Requisitos de hardware
 
-- Pesos: 649 MB en fp32 y 325 MB en bf16. Con `K = 16` y `L = 512` la memoria de activaciones es reducida, por lo que el modelo cabe comodamente en cualquier GPU consumer de 8 GB o mas; en cuantizaciones de 8 bits o 4 bits el peso baja por debajo de 200 MB, aunque la model card no publica cuantizaciones oficiales (no disponible).
-- GPU recomendadas: RTX 5090 es la referencia declarada por el autor con 2.608 docs/s en bf16 a `L=128`; una A100, H100 o H200 escala el throughput en funcion de congestión de batch y ancho de banda de memoria.
-- GPU consumer: cabe en RTX 4090, RTX 3090, RTX 4080 y similares con holgura. Para CPU, el modelo ejecuta a 4,9 docs/s con `L=128`.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` (el repo incluye `custom_code`). No se declara soporte de vLLM, llama.cpp, Ollama ni TGI, ni pesos GGUF (no disponible).
-- Latencia y throughput: los valores anteriores son declarados por el autor; la latencia por documento en CPU con `L=128` es de 202,3 ms y el throughput en GPU RTX 5090 con bf16 a `L=512` es de 685 docs/s.
+- VRAM estimada: los pesos completos ocupan 649 MB en fp32 y 325 MB en bf16. Con activaciones para texto de hasta 7.991 tokens y K=16, el consumo total en inferencia bf16 se sitúa, de forma estimada, entre 2 y 4 GB de VRAM en la longitud máxima, y por debajo de 1 GB con secuencias cortas (L=128-512).
+- GPU recomendadas: el autor reporta medidas en RTX 5090; cabe con holgura en RTX 4090, RTX 3090, L40S, A100 y H100. Cabe en GPUs consumer de gama alta (RTX 4080, RTX 4070 Super) con margen amplio en bf16.
+- Despliegue en CPU: sí, el autor indica 202,3 ms/doc (4,9 docs/s) en CPU con L=128 y K=16.
+- Throughput GPU declarado (RTX 5090, bf16, K=16): 2.608 docs/s con L=128, 685 docs/s con L=512 y 123,5 docs/s con L=2048.
+- Opciones de despliegue: `transformers` es la librería principal. El modelo requiere `custom_code`, por lo que la carga implica `trust_remote_code=True`. No se mencionan adaptadores GGUF, vLLM, TGI ni Ollama en la información proporcionada, lo que limita por ahora su despliegue con servidores de inferencia estándar sin desarrollo propio.
+- La API `MultimodalTablePreprocessor` proporcionada por el autor es necesaria para preparar las columnas tabulares antes de la inferencia.
 
 ## Comparativa con modelos similares
 
-Miembros de la misma familia, datos declarados por el autor:
-
-| Modelo | Parametros activos | Media 29 tablas (N=1.000) | Cls F1 (N=1.000) | Reg R2 (N=1.000) | GPU (L=512, K=16) | CPU (L=128, K=16) | Licencia |
+| Modelo | Parametros | Sealed 29 (1k / 500) | Cls F1 (1k) | Reg R² (1k) | GPU L=512, K=16 | CPU L=128, K=16 | Licencia |
 |---|---|---|---|---|---|---|---|
-| `multimodal-classifier-large` | 417,1 M | 49,02 | 50,51 | 45,69 | 293 docs/s | 441,9 ms | Apache-2.0 |
-| `multimodal-classifier-base` | 162,3 M | 47,54 | 49,53 | 43,13 | 685 docs/s | 202,3 ms | Apache-2.0 |
-| `multimodal-classifier-small` | 74,8 M | 47,28 | 49,10 | 43,24 | 1.335 docs/s | 83,6 ms | Apache-2.0 |
-| `multimodal-classifier-tiny` | 35,7 M | 45,50 | 47,12 | 41,92 | 2.493 docs/s | 32,9 ms | Apache-2.0 |
-| `multimodal-regressor-base` | 162,3 M | 47,41 | 49,03 | 43,82 | 685 docs/s | 202,3 ms | Apache-2.0 |
+| `lovetech-ai/multimodal-classifier-large` | 417,1 M | 49,02 / 45,02 | 50,51 | 45,69 | 293 docs/s | 441,9 ms | Apache-2.0 |
+| `lovetech-ai/multimodal-classifier-base` | 162,3 M | 47,54 / 44,13 | 49,53 | 43,13 | 685 docs/s | 202,3 ms | Apache-2.0 |
+| `lovetech-ai/multimodal-classifier-small` | 74,8 M | 47,28 / 43,27 | 49,10 | 43,24 | 1.335 docs/s | 83,6 ms | Apache-2.0 |
+| `lovetech-ai/multimodal-classifier-tiny` | 35,7 M | 45,50 / 42,94 | 47,12 | 41,92 | 2.493 docs/s | 32,9 ms | Apache-2.0 |
 
-Frente a alternativas de clase 150M de texto puro (BERT, ModernBERT) o a GBDT clasicos (LightGBM, LightGBM + TF-IDF), el autor declara las tasas de victoria citadas en la seccion de benchmarks. No se dispone de resultados de terceros ni de comparaciones con modelos como DeBERTa o XGBoost en los datos proporcionados (no disponible).
+Frente a modelos externos de clasificación tabular mixta (TabPFN, modelos de ensamblado LightGBM+TF-IDF, clasificadores basados en BERT con concatenación de features), el autor reporta un win rate de 24/29 frente a LightGBM y 25/29 frente a LightGBM+TF-IDF, pero no se dispone de comparación numérica directa con esas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Todos los benchmarks son declarados por el autor y figuran con `verified: false`. Las cifras absolutas del conjunto sellado (media 47,54; F1 49,53; R2 43,13) proceden de metricas propias de LoveTech AI, no de tareas estandar como MMLU o GLUE.
-- Trafico de tren inferior: F1 de 49,53 en el conjunto sellado frente a 82,53 en el diagnostico contrafactual, y habilidad de interaccion 2x2 de clasificacion de solo 40,23. El rendimiento en tablas reales de dominios nuevos es considerablemente menor que en el diagnostico sintetico.
-- Solo soporta ingles (`en`). Cualquier texto en castellano se procesara como entrada no entrenada.
-- Requiere `trust_remote_code` por el codigo personalizado `lovetech_multimodal_classifier`; en entornos de produccion conviene auditar el codigo del repositorio antes de cargarlo.
-- Licencia Apache-2.0 con atribucion obligatoria mediante el fichero `NOTICE`. Es compatible con uso comercial, pero hay que conservar los avisos.
-- La model card no documenta sesgos, tasas de alucinacion, comportamiento fuera de distribucion mas alla de lo citado, ni procedimiento de calibracion de probabilidades.
-- No se publican cuantizaciones GGUF ni oficiales de 8 o 4 bits: si se necesita despliegue en CPU cuantizado, habra que generarlo por cuenta propia sin garantia del autor.
-- El modelo no genera texto ni ejecuta tool calling: es estrictamente un encoder de clasificacion y regresion.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que la validacion comunitaria es inexistente.
+- El modelo solo admite inglés. La clasificación de texto en español no está soportada por defecto y requeriría adaptación o reentrenamiento.
+- Es un modelo discriminativo: no genera texto, no razona secuencias largas de forma autoregresiva ni dispone de tool calling, agentes, visión o audio.
+- El límite de 64 columnas nativas implica una compresión mediante Perceiver por encima de ese umbral, con impacto potencial en la precisión que no se cuantifica en la información disponible.
+- Todos los benchmarks del model-index están marcados como `verified: false`; son resultados autorreportados sobre conjuntos propietarios de LoveTech AI ("Sealed 31-Table Suite", "36 Unseen-Industry Multimodal Counterfactual Worlds"), sin evaluación independiente pública.
+- Requiere `trust_remote_code=True` por usar código personalizado (`lovetech_multimodal_classifier`), lo que implica auditar el código del repositorio antes de ejecutarlo en producción.
+- Licencia Apache-2.0 con atribución obligatoria mediante fichero `NOTICE`. El autor declara 0 conjuntos de entrenamiento no comerciales, aunque esta afirmación no es verificable externamente.
+- Riesgo de sesgo heredado de los datos de entrenamiento y del destilado desde el modelo de texto base: no se publican análisis de sesgo demográfico ni de subgrupos.
+- Riesgo de alucinación entendido como falsos positivos de clasificación en dominios muy alejados de los 549 "mundos" de entrenamiento; la caída de rendimiento fuera de distribución no está documentada.
+- El contexto de 7.991 tokens con atención global tiene coste cuadrático; en lotes grandes con textos muy largos el throughput cae a 123,5 docs/s (L=2048).
+- Fecha de publicación reciente (diciembre de 2026) y ausencia de ecosistema de terceros (19 descargas, 0 likes en el momento de la consulta): comunidad y soporte mínimos, despliegue en vLLM/TGI/Ollama no documentado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/lovetech-ai/multimodal-classifier-base
-- Variante grande: https://huggingface.co/lovetech-ai/multimodal-classifier-large
-- Variante pequena: https://huggingface.co/lovetech-ai/multimodal-classifier-small
-- Variante minima: https://huggingface.co/lovetech-ai/multimodal-classifier-tiny
-- Regresor dedicado: https://huggingface.co/lovetech-ai/multimodal-regressor-base
-- Fichero de atribucion NOTICE: https://huggingface.co/lovetech-ai/multimodal-classifier-base/blob/main/NOTICE
+- Hugging Face: https://huggingface.co/lovetech-ai/multimodal-classifier-base
+- Tier superior: https://huggingface.co/lovetech-ai/multimodal-classifier-large
+- Tier inferior: https://huggingface.co/lovetech-ai/multimodal-classifier-small
+- Tier inferior: https://huggingface.co/lovetech-ai/multimodal-classifier-tiny
+- Modelo base de texto declarado por el autor: https://huggingface.co/lovetech-ai/text-classifier-large
+- No se han encontrado papers, blogs, repositorios de código ni demos adicionales en la información proporcionada.

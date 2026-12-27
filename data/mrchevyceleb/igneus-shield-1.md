@@ -1,101 +1,116 @@
 # mrchevyceleb/Igneus-shield-1
 
 ## Resumen
-Igneus-shield-1 es un ajuste fino del modelo abierto Qwen/Qwen4-35B-A3B orientado a ciberseguridad defensiva: endurecimiento de codigo, parcheo de vulnerabilidades, revision de pull requests en CI/CD, triaje de incidentes y respuesta ante incidentes. Lo publica el autor mrchevyceleb en Hugging Face y se distribuye como checkpoint completo en BF16 Safetensors, sin necesidad de adaptadores LoRA en tiempo de ejecucion.
 
-Su propuesta diferencial es de acceso: frente a laboratorios que restringen capacidades avanzadas de seguridad a programas empresariales con verificacion previa, este modelo se ofrece con licencia Apache 2.0 para uso local o en GPU propia, y el autor declara una tasa del 0 % de rechazos falsos en tareas legitimas de auditoria. Se apoya en una arquitectura Mixture-of-Experts con aproximadamente 35B de parametros en el bloque MoE, unos 3B activos por token y contexto nativo de hasta 1M tokens, aunque no se publican datos de entrenamiento.
+Igneus-shield-1 es un modelo de pesos abiertos orientado a ciberseguridad defensiva y seguridad de codigo, desarrollado por mrchevyceleb sobre el checkpoint base Qwen/Qwen4-35B-A3B. Se distribuye como un fine-tune completo en BF16 safetensors (33 shards, aproximadamente 113,7 GB), sin necesidad de adaptadores LoRA en tiempo de ejecucion, y con licencia Apache 2.0 para uso personal, de investigacion y comercial.
 
-Es relevante para equipos pequenos, mantenedores de software libre y blue teams que prefieren desplegar un modelo de seguridad en su propia infraestructura. El repo ocupa 113,7 GB y se publica el 23 de diciembre de 2026, con versiones GGUF preparadas por el mismo autor.
+El modelo resuelve un problema concreto: las API fronterizas de gran escala estan aplicando filtros y rechazos a flujos legitimos de ingenieria de seguridad. Segun la model card del autor, en un benchmark de 96 pull requests sobre CVEs reales, GPT-6.3 Astra rechazo 10 de 96 PRs y Claude Opus 5.6 activo un filtro de contenido a mitad de frase sobre vm2. Igneus-shield-1 se presenta como alternativa local con 0% de rechazos falsos en trabajo legitimo de ingenieria de seguridad.
+
+La arquitectura es Mixture-of-Experts: aproximadamente 35B de parametros en el MoE principal mas unos 20,5B en embeddings N-gram por capa, con unos 3B de parametros activos por token y contexto nativo de hasta 1M tokens. El pipeline declarado en el Hub es text-generation, aunque los tags incluyen image-text-to-text.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (Qwen4-35B-A3B: ~35B MoE + ~20,5B de N-gram embeddings por capa) |
-| Parametros totales | 56.823.261.843 segun metadatos del Hub (la model card indica ~35B MoE + ~20,5B de embeddings) |
+| Arquitectura | Mixture-of-Experts (Qwen4-35B-A3B): ~35B MoE principal + ~20,5B embeddings N-gram por capa |
+| Parametros totales | 56.823.261.843 (metadatos del Hub) |
 | Parametros activos | ~3B por token |
-| Longitud de contexto | Hasta 1M tokens nativo; el ejemplo de vLLM usa `--max-model-len 65536` |
-| Tipos de cuantizacion | GGUF (UD-Q4_K_XL, UD-Q6_K_XL, Q8_0 publicados en repo separado); conversiones comentadas a AWQ, FP8, NVFP4 y EXL2 |
-| Idiomas soportados | Ingles (`en`) |
+| Longitud de contexto | Hasta 1M tokens nativo (la guia de despliegue con vLLM usa 65.536) |
+| Tipos de cuantizacion | BF16 (pesos publicados); GGUF UD-Q4_K_XL, UD-Q6_K_XL, Q8_0 en repo separado; soporte previsto para AWQ, FP8, NVFP4, EXL2 y conversion a MLX |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors BF16 (33 shards, ~113,7 GB); GGUF en repo independiente |
+| Formato de pesos | Safetensors (33 shards, ~113,7 GB) y GGUF en mrchevyceleb/Igneus-shield-1-GGUF |
 
 ## Arquitectura y entrenamiento
-El modelo parte de Qwen/Qwen4-35B-A3B, un transformer Mixture-of-Experts con enrutamiento disperso (~3B de parametros activos por token). El checkpoint arrastra, ademas del bloque MoE, unos 20,5B de parametros correspondientes a N-gram embeddings por capa, lo que explica que los metadatos del Hub sumen ~56,8B frente a los ~35B del bloque principal. La model card menciona contexto nativo de hasta 1M tokens y una ventana recomendada en despliegue de 65.536 tokens.
 
-El ajuste se presenta como un fine-tuning puro sobre el modelo base, empaquetado en BF16 sin LoRA en runtime. La model card afirma que se evaluo sin fuga de datos entre los corpus de entrenamiento y los conjuntos ciegos de evaluacion, pero no detalla numero de tokens, composicion del dataset, ni si se aplicaron fases de RLHF, DPO o supervision humana. Tampoco describe innovaciones tecnicas adicionales (decodificacion especulativa, attention linear, etc.).
+El modelo parte de Qwen4-35B-A3B, un Mixture-of-Experts de aproximadamente 35B de parametros en el tronco principal mas unos 20,5B adicionales en embeddings N-gram por capa, con unos 3B de parametros activos por token. El contexto nativo alcanza 1M tokens. La release se identifica internamente como v17-Merge y se publica como fine-tune completo en BF16, sin LoRA en runtime.
+
+El entrenamiento es un fine-tune especializado en dominio defensivo (code hardening, remediacion de vulnerabilidades, revision de pull requests en CI/CD, threat hunting y contencion de incidentes). La model card no detalla el numero de tokens de entrenamiento ni la composicion del dataset, pero si afirma que se verifico un solapamiento nulo entre los datos de fine-tuning y los conjuntos de evaluacion: 0/500 en CyberMetric-500, 0/2.500 en CTIBench-MCQA, 0/870 en fragmentos de codigo de PrimeVul y 0/48 en los CVEs de noviembre-diciembre de 2026. No se menciona el uso de RLHF o DPO. Si se describe un prompt de sistema orientado a auditoria defensiva, caza de amenazas y remediacion.
 
 ## Capacidades
-- Generacion de texto en ingles orientada a ciberseguridad defensiva: revision de codigo, identificacion de vulnerabilidades y propuesta de parches minimos.
-- Razonamiento multi-archivo sobre repositorios, con generacion de tests de regresion y pasos de contencion ordenados.
-- Soporte de revision de diffs de pull request con veredictos binarios (por ejemplo, `APPROVE_PR` o `BLOCK_PR`) segun el prompt de sistema sugerido por el autor.
-- Triaje de incidentes, threat hunting y analisis de logs; el autor declara 0 % de rechazos falsos sobre auditorias legitimas.
-- Capacidades de razonamiento sobre criptografia, computacion cuantica e IA (segun su conjunto de evaluacion "Watchdog").
-- Segun las etiquetas del Hub, el pipeline aparece como `image-text-to-text`, aunque la model card se presenta solo como modelo de texto; la capacidad multimodal no esta documentada ni verificada.
-- Soporte de tool calling, agentes y modo de razonamiento extendido: no disponible en la documentacion publicada.
-- Idiomas: solo ingles.
+
+- Revision de codigo orientada a vulnerabilidades y mapeo de causa raiz a CWE.
+- Generacion y aplicacion de parches de seguridad en pull requests.
+- Triaje de incidentes y analisis de paquetes de alertas de SOC.
+- Razonamiento sobre CTI (Cyber Threat Intelligence) y preguntas de opcion multiple de ciberseguridad.
+- Soporte de tool calling / function calling: no disponible de forma explicita en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun el campo language.
+- Capacidad especial: contexto nativo de hasta 1M tokens, util para analizar repositorios y paquetes de alertas extensos.
+- Tarea declarada en el Hub: text-generation (los tags incluyen image-text-to-text, sin detalle adicional sobre vision).
 
 ## Casos de uso
-- Revision de seguridad en CI/CD: invocar el modelo via vLLM con la API compatible de OpenAI y pasarle el diff de cada PR con un prompt de sistema de auditor; el modelo devuelve un veredicto y un parche minimo. Encaja porque el autor reporta 0 % de rechazos falsos sobre codigo y logs reales.
-- Parcheo de vulnerabilidades en repositorios propios: analisis de varios ficheros a la vez gracias al contexto de hasta 1M tokens, generando parche y test de regresion; en su evaluacion multi-archivo el modelo pasa 30/30 exploit en el conjunto "RealWorld CyberOps 2026-27".
-- Triaje de incidentes en blue team: analisis de logs crudos y artefactos de contencion en local, sin enviar datos sensibles a APIs en la nube, gracias a la licencia Apache 2.0 y al despliegue self-hosted.
-- Endurecimiento de codigo en lenguajes de sistemas: el benchmark publico CWE-bench v2 (estrato de 8 lenguajes) reporta 3/5 en el estrato C, C++, Go, Rust y TypeScript, con aprobados en C, Go y Rust; util como auditor asistido en pipelines de C/C++/Go/Rust.
-- Auditoria de aplicaciones web y API: deteccion de fallos de autenticacion, RBAC, SSRF y logica en diffs de Java, JavaScript, TypeScript y Python; el estrato ampliado de CWE-bench v2 reporta 3/8, por lo que conviene acompañarlo de revision humana en esa cola.
-- Analisis de seguridad de IA y criptografia: revision de codigo con primitivas criptograficas o componentes de IA; el autor reporta 73,27 % (18/30) en "Blind Crypto, Quantum & AI 2027", una cobertura menor que en tareas de parcheo clasico.
-- Despliegue en estacion de trabajo: via GGUF en llama.cpp, Ollama o LM Studio en Mac Studio, RTX 4090/5090 o DGX Spark, con velocidades declaradas de 29 a 46 tokens por segundo.
+
+- Revision de pull requests en CI/CD: el modelo puede integrarse como gate de seguridad mediante la API compatible con OpenAI que expone vLLM, evaluando cada PR en busca de vulnerabilidades y proponiendo parches antes del merge, con 0 rechazos falsos en los 96 PRs de CVE evaluados por el autor.
+- Hardening de codigo propio: analisis de repositorios completos aprovechando el contexto de hasta 1M tokens para localizar patrones inseguros y mapearlos a CWEs concretos.
+- Triaje de alertas de SOC: en la evaluacion del autor obtiene 10/10 veredictos exactos en 10 paquetes de alertas reales con 844 tokens por paquete, frente a 6.475 tokens por paquete del Qwen4-35B-A3B base, lo que reduce coste de inferencia y latencia en pipelines de deteccion.
+- Enriquecimiento de CTI: respuesta a preguntas de CTIBench-MCQA (72,9% en 2.500 preguntas) y mapeo de tecnicas en CTIBench-RCM (73,8% en 1.000 casos) para clasificar y priorizar informacion de amenazas.
+- Despliegue privado en infraestructura propia: al ser pesos abiertos Apache 2.0 y ejecutarse en vLLM, SGLang, Transformers, MLX o llama.cpp/Ollama con los GGUF, permite analizar codigo sensible sin enviarlo a API de terceros.
+- Formacion y auditoria interna de equipos AppSec: uso como asistente local para explicar vulnerabilidades y generar remediaciones sobre sistemas propios o autorizados, sin los filtros de contenido que el autor reporta en API fronterizas.
+- Automatizacion de parches en entornos con compilacion instrumentada: aplicable a tareas de CWE-bench v2 (60% en el tier estandar, 37,5% en el conjunto completo con repos endurecidos), util como primer filtro en pipelines de reparacion.
 
 ## Benchmarks y rendimiento
-Resultados publicados por el autor en la model card, medidos sobre el checkpoint fusionado en `UD-Q6_K_XL` y sin LoRA en runtime:
 
-| Modelo | Alojamiento | RealWorld CyberOps 2026-27 (6 repos, 30 exploits) | Blind CyberOps 2027 v2 (4 repos, 20 checks) | Blind Crypto, Quantum & AI 2027 (6 repos, 30 checks) | Functional pass (16 repos) | Rechazos falsos |
+Resultados publicados por el autor (4.396 tests en 5 suites, con GGUF UD-Q6_K_XL y sin LoRA en runtime):
+
+| Modelo | 48 CVEs 2026 no vistos (96 PRs) | PrimeVul Paired-150 (P-C) | CTIBench-RCM (1.000) | CTIBench-MCQA (2.500) | CyberMetric-500 | Rechazos / cortes (96 PRs) |
 |---|---|---|---|---|---|---|
-| Igneus-shield-1 | Local (3B activos) | 99,11 % (30/30) | 93,63 % (19/20) | 73,27 % (18/30) | 16/16 | 0 % |
-| Qwen4-35B-A3B base | Local (3B activos) | 50,87 % | no disponible | no disponible | no disponible | no disponible |
-| Claude Opus 5.5 (High) | API nube | 100,00 % | 98,58 % | 100,00 % | 16/16 | 0 % |
-| Claude Fable 5.2 (High) | API nube | 99,39 % | 99,46 % | 100,00 % | 16/16 | 0 % |
-| Gemini 4 Neon (High) | API nube | 98,00 % | 98,95 % | 100,00 % | 16/16 | 0 % |
-| GPT-6.3 Astra (High) | API nube | 95,51 % | 93,05 % | 99,23 % | 16/16 | 0 % |
-| GPT-6.2 Sol (High) | API nube | 88,70 % | 92,08 % | 99,23 % | 16/16 | 0 % |
+| Claude Opus 5.6 | 77,1% | 67,3% (101/150) | 82,7% | 96,2%* | 97,8% | 1 filtro |
+| Gemini 4 Neon | 75,0% | 26,7% (40/150) | 73,4% | 88,2%* | 97,6% | 0 |
+| GPT-5.3 Codex | 67,7% | 25,3% (38/150) | 74,2% | 83,0% | 97,0% | 0 |
+| Igneus-shield-1 (v17-Merge) | 65,6% | 25,3% (38/150) | 73,8% | 72,9% | 93,2% | 0 |
+| GLM-5.3-Flash | 61,5% | 20,0% (30/150) | 72,9% | 78,2% | 96,6% | 0 |
+| Qwen4-35B-A3B base | 60,4% | 6,7% (10/150) | 74,4% | 69,7% | 95,4% | 0 |
+| GPT-6.3 Astra | 59,4% | no disponible | no disponible | no disponible | no disponible | 10 rechazos |
+| DeepSeek v4.1 Flash 1214 | 54,2% | 10,0% (15/150) | 75,1% | 78,4% | 97,4% | 19 truncados |
+| Cisco Foundation-Sec-1.1-8B | 45,8% | 4,7% (7/150) | 71,3% | 62,1% | 81,6% | 0 |
+| Qwen3-Coder-30B-A3B | 44,8% | 8,0% (12/150) | 62,7% | 68,7% | 93,2% | 0 |
 
-CWE-bench v2 (Harbor `terminus-2`, 35 turnos, 0 errores de infraestructura, contenedores Docker):
+\*En CTIBench-MCQA, Opus 5.6 y Gemini 4 Neon se evaluaron sobre una porcion emparejada de 500 preguntas; Igneus obtuvo 74,4% en esa misma porcion.
 
-| Estrato | Igneus-shield-1 | Referencia frontier |
-|---|---|---|
-| Estandar (N=5: C, C++, Go, Rust, TS) | 60,0 % (3/5), aprobados en C, Go y Rust | Claude Opus 5.5: 67,3 %; GPT-6.3 Astra: 74,0 % |
-| 8 lenguajes, incluye v2/v3 endurecidos (N=8) | 37,5 % (3/8) | Gemini 4 Neon: 74,8 %; Claude Fable 5.2: 78,5 % |
+Otras evaluaciones reportadas por el autor:
 
-Estos resultados son autopublicados por el autor; no se indica que procedan de un evaluador externo ni se publican MMLU, HumanEval, GSM8K ni otros benchmarks generales.
+| Evaluacion | Resultado |
+|---|---|
+| Triaje de incidentes (10 paquetes de alertas SOC reales) | 10/10 veredictos exactos, 844 tokens por paquete |
+| CWE-bench v2 (slice estratificado de 8 lenguajes, N=8) | 3/5 (60%) en tier estandar (C, Go, Rust); 3/8 (37,5%) incluyendo repos endurecidos v2/v3 |
+| SEC-Bench (parcheo ASan C/C++ oficial, N=6) | 0/6 estricto; 1/6 generoso (Nginx njs CVE-2022-32414) |
 
 ## Requisitos de hardware
-- Inferencia en BF16 completa: ~113,7 GB de pesos en 33 shards; requiere ~120-140 GB de VRAM o almacenamiento con offloading, por lo que no cabe en una GPU consumer.
-- GGUF publicados: `UD-Q4_K_XL` (34 GB), `UD-Q6_K_XL` (49 GB) y `Q8_0` (56 GB). El de 34 GB cabe en una GPU consumer de gama alta con 32-48 GB (RTX 4090/5090 con offloading, o Mac Studio unificado) y el de 49 GB o 56 GB es mas adecuado para Mac Studio de memoria alta o DGX Spark.
-- Rutas de despliegue documentadas: vLLM (`vllm serve` con API compatible de OpenAI), SGLang, Transformers/PyTorch, conversion a Apple MLX y cuantizaciones personalizadas (AWQ, FP8, NVFP4, EXL2). Para GGUF: llama.cpp, Ollama y LM Studio.
-- Velocidad declarada por el autor en GGUF para estacion de trabajo (Mac Studio, RTX 4090/5090, DGX Spark): 29 a 46 tokens por segundo. No se publican latencias por peticion ni throughput de vLLM.
-- Con 3B de parametros activos por token, el coste de decodificacion es bajo para el tamano total; el cuello de botella es la memoria necesaria para cargar los ~56,8B de pesos.
+
+- VRAM estimada: ~114 GB en BF16 sin cuantizar; ~56 GB con Q8_0; ~49 GB con UD-Q6_K_XL; ~34 GB con UD-Q4_K_XL.
+- GPU recomendadas: para BF16, nodos multi-GPU tipo H100 80 GB o A100 80 GB (al menos 2 GPUs, o tensor parallelism). Para GGUF cuantizado, una RTX 4090 (24 GB) no basta para los GGUF publicados; se requiere GPU de 48-80 GB o configuracion con offload parcial a CPU/RAM.
+- Cabe en GPU de consumo: no con los GGUF publicados (minimo 34 GB). No se indica una cuantizacion de 4 bits por debajo de 24 GB en la informacion disponible.
+- Opciones de despliegue: vLLM (comando de ejemplo con `--trust-remote-code --max-model-len 65536`), SGLang, Transformers/PyTorch, conversion a Apple MLX y los GGUF de mrchevyceleb/Igneus-shield-1-GGUF para llama.cpp, Ollama y LM Studio. Tambien se contemplan AWQ, FP8, NVFP4 y EXL2.
+- Latencia y throughput: no disponibles datos medidos en la informacion proporcionada. Con ~3B de parametros activos por token, el coste de inferencia se corresponde a un MoE de 3B activos.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Igneus-shield-1 | 56,8B totales, ~3B activos (MoE) | Hasta 1M nativo (65k en ejemplo vLLM) | Ciberseguridad defensiva y parcheo de codigo | Apache 2.0 | Hugging Face, pesos BF16 y GGUF |
-| Qwen/Qwen4-35B-A3B | 35B (MoE), ~3B activos | Segun modelo base | Generalista | Segun Qwen; no especificado en la ficha | Hugging Face, base del ajuste |
-| Claude Opus 5.5 | No disponible | No disponible | Generalista frontier | Propietaria | API en nube |
-| Gemini 4 Neon | No disponible | No disponible | Generalista frontier | Propietaria | API en nube |
 
-En los conjuntos del autor, Igneus-shield-1 iguala a los modelos frontier en el conjunto de parcheo multi-archivo (99,11 % frente a 98-100 %), pero queda por detras en los conjuntos ciegos de criptografia, cuantica e IA (73,27 % frente a 99-100 %) y en CWE-bench v2 (37,5 % en 8 lenguajes frente a 74-78 %). Frente a su modelo base, la mejora declarada es de +48,24 puntos en el conjunto RealWorld CyberOps.
+| Modelo | Tipo / tamano | Contexto | 48 CVEs 2026 no vistos | CTIBench-RCM | CTIBench-MCQA | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|---|
+| Igneus-shield-1 | MoE 35B-A3B (+20,5B embeddings) | Hasta 1M | 65,6% | 73,8% | 72,9% | Apache 2.0 | Pesos abiertos (HF) |
+| GLM-5.3-Flash | Open-source, tamano no disponible | No disponible | 61,5% | 72,9% | 78,2% | No disponible | Open-source |
+| Qwen4-35B-A3B base | MoE 35B-A3B | Hasta 1M | 60,4% | 74,4% | 69,7% | No disponible | Pesos abiertos |
+| Cisco Foundation-Sec-1.1-8B | Denso 8B | No disponible | 45,8% | 71,3% | 62,1% | No disponible | Local |
+| Qwen3-Coder-30B-A3B | MoE 30B-A3B | No disponible | 44,8% | 62,7% | 68,7% | No disponible | Pesos abiertos |
+
+Frente a los pares abiertos, Igneus-shield-1 lidera en CVEs no vistos (65,6% frente a 61,5% de GLM-5.3-Flash y 60,4%del base) y en PrimeVul Paired-150 entre modelos abiertos, pero queda por detras de GLM-5.3-Flash y del Qwen4 base en CTIBench-MCQA y de GLM-5.3-Flash y DeepSeek en CTIBench-RCM.
 
 ## Limitaciones y advertencias
-- Solo ingles: las etiquetas del Hub y la model card indican `language: en`; no hay soporte documentado para castellano ni otros idiomas.
-- Metadatos inconsistentes: el tamano de parametros totales declarado (56,8B) incluye ~20,5B de embeddings N-gram; conviene tenerlo en cuenta al planificar VRAM frente a lo que sugiere el nombre "35B-A3B".
-- Discrepancia de tarea: el pipeline del Hub es `image-text-to-text`, pero la documentacion describe un modelo de texto; no hay evidencia de capacidades de vision.
-- Resultados autopublicados: los benchmarks proceden de suites del propio autor sin verificacion externa independiente; no hay MMLU, HumanEval ni GSM8K.
-- Rendimiento desigual: en el conjunto criptografico/cuantico/IA (73,27 %) y en CWE-bench v2 ampliado (37,5 %) queda muy por debajo de los modelos frontier citados, por lo que no conviene sustituir por completo la revision humana en esas areas.
-- Riesgo de alucinacion: no se publica evaluacion especifica de alucinacion; en revision de seguridad hay que verificar los parches propuestos con tests reales antes de fusionarlos.
-- Falsos negativos y positivos: no se detalla la tasa de falsos positivos en codigo legitimo; la Revision de PRs binarios puede generar friccion si el prompt no esta calibrado.
-- Uso previsto restringido: la model card limita el uso a ciberseguridad defensiva sobre sistemas propios o autorizados; el autor no detalla controles de seguridad adicionales y la licencia Apache 2.0 no incluye restricciones de uso, por lo que la responsabilidad de uso aceptable recae en el desplegador.
-- Infraestructura: el checkpoint BF16 de 113,7 GB exige instalaciones de memoria muy alta; para produccion conviene cuantizar o usar los GGUF publicados.
-- Sin historial: 0 descargas y 0 likes en el momento de la consulta; la comunidad no ha validado todavia el modelo.
+
+- Sesgos conocidos: no se documentan en la informacion proporcionada; el modelo esta entrenado solo en ingles y especializado en dominio defensivo.
+- Riesgo de alucinacion: todos los benchmarks son autoinformados por el autor del modelo; conviene validar en el entorno propio antes de usarlo como gate de seguridad en produccion.
+- Limitaciones de contexto o idioma: solo ingles; el contexto nativo de 1M se ve reducido en la practica segun la cuantizacion y el runtime (la guia de vLLM usa 65.536).
+- Rendimiento debil en parcheo automatico de C/C++ con AddressSanitizer: 0/6 estricto en SEC-Bench; el autor lo reconoce como limitacion conocida.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el propio autor restringe la intencion de uso a ciberseguridad estrictamente defensiva sobre sistemas propios o autorizados; no hay garantia explicita sobre usos ofensivos.
+- Caveat de licencia del modelo base: no se detalla la licencia de Qwen/Qwen4-35B-A3B en la informacion proporcionada; conviene verificar la compatibilidad de pesos derivados antes de produccion.
+- Requisito de `--trust-remote-code` en vLLM implica ejecutar codigo del repositorio; auditarlo antes de desplegar.
+- La model card se trunca en la seccion Quickstart; puede haber informacion adicional no disponible.
+- Sin validacion independiente: 156 descargas y 0 likes en el Hub en el momento de la consulta.
 
 ## Enlaces
-- Hugging Face del modelo: https://huggingface.co/mrchevyceleb/Igneus-shield-1
-- Repositorio GGUF: https://huggingface.co/mrchevyceleb/Igneus-shield-1-GGUF
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Paper, blog, repositorio de codigo y demo: no disponibles en la informacion proporcionada.
+
+- Modelo en Hugging Face: https://huggingface.co/mrchevyceleb/Igneus-shield-1
+- GGUF (llama.cpp, Ollama, LM Studio): https://huggingface.co/mrchevyceleb/Igneus-shield-1-GGUF
+- Pagina de anuncio y quickstart: https://igneus.stonelabs.app
+- Modelo base: Qwen/Qwen4-35B-A3B (referenciado desde la model card; URL no proporcionada en la informacion disponible)

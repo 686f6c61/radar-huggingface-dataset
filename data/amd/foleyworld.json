@@ -31,8 +31,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "amd/FoleyStream",
+  "renamed_at": "2026-12-27T07:04:56.982Z",
   "benchmarks": [],
   "sources": []
 }

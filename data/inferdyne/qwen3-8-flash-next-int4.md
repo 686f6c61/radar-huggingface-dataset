@@ -2,86 +2,103 @@
 
 ## Resumen
 
-Inferdyne/Qwen3.8-Flash-Next-INT4 es una cuantización en INT4 de formato propietario del modelo Qwen/Qwen3.8-Flash-Next, publicada por el usuario inferdyne el 24 de diciembre de 2026. Se trata de un derivado de un modelo base de Alibaba Qwen, adaptado a un formato de pesos personalizado diseñado para un motor de inferencia de código cerrado de inferdyne que no se distribuye en el repositorio. El repositorio no incluye pipeline declarado, ni idiomas soportados, ni documentación técnica sobre arquitectura, datos de entrenamiento o rendimiento.
+Qwen3.8-Flash-Next-INT4 es una cuantización publicado por inferdyne del modelo base `Qwen/Qwen3.8-Flash-Next`, desarrollado originalmente por Qwen (Alibaba). Se trata de un recorte de precisión que combina INT4 empaquetado en grupos de 32 para los expertos MoE de las 48 capas, INT8 por canal para QSA, GDN, shared expert y la cabeza MTP, y BF16 para el resto de tensores (embeddings, router, norms, hyper-connections, `lm_head` y encoder de visión). El repositorio ocupa 126,3 GB.
 
-La relevancia de esta ficha es fundamentalmente práctica: el propio autor advierte de forma explícita de que los pesos no funcionan tal cual en vLLM, SGLang, transformers ni llama.cpp, y que el motor necesario no está incluido. Además, señala que el modelo puede cargarse aparentemente sin errores y aun así generar salida basura, lo que lo convierte en un artefacto de alto riesgo para cualquier uso en producción.
+Su relevancia es limitada y muy específica: el propio autor advierte de que los pesos **no funcionan en vLLM, SGLang, transformers ni llama.cpp**, porque usan un formato propietario que requiero multiplicar las entradas por una rotación `R` (matriz de Hadamard con signos en orden Sylvester) antes de ejecutar la capa, y que el motor cerrado de inferdyne aún no puede cargar. No existe ninguna medición de precisión extremo a extremo, ni de KL, ni de benchmark; solo un informe de relación señal-ruido frente a BF16.
 
-Para quienes necesiten una versión ejecutable del modelo base, el autor redirige a los lanzamientos oficiales de Qwen (versión estándar y versión FP8). Esta ficha documenta el artefacto tal como está publicado, marcando explícitamente qué datos no están disponibles.
+Para cualquier caso de uso real lo adecuado es la versión oficial `Qwen/Qwen3.8-Flash-Next` o `Qwen/Qwen3.8-Flash-Next-FP8`. Este repositorio es, a fecha de hoy, un artefacto experimental y de investigación sobre cuantización de expertos MoE.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivado cuantizado de Qwen/Qwen3.8-Flash-Next) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | INT4 (formato personalizado, propietario) |
-| Idiomas soportados | no disponible |
-| Licencia | qwen-community-1.0 (declarada como "other", con enlace a LICENSE) |
-| Formato de pesos | formato personalizado de inferdyne; no compatible con safetensors estándar, GGUF ni el formato de transformers |
+| Arquitectura | Transformer MoE con QSA, GDN, shared expert, hyper-connections, cabeza MTP y encoder de visión; el formato de pesos se identifica como `qwen4_exp` |
+| Parametros totales | No disponible (el recuento de parámetros de Hugging Face está sin verificar y no debe usarse; tamaño del repo: 126,3 GB) |
+| Parametros activos | No disponible (arquitectura MoE; número de activos no especificado) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | INT4 empaquetado (grupos de 32) para expertos MoE con entradas INT8; INT8 por canal para QSA, GDN, shared expert y cabeza MTP; BF16 para el resto; tabla de N-gramas en FP8 sin modificar |
+| Idiomas soportados | No disponibles |
+| Licencia | Qwen Community License 1.0 (`qwen-community-1.0`), copyright (c) 2026 Qwen; cuantización realizada por inferdyne |
+| Formato de pesos | Safetensors con formato personalizado (`int4`, `custom-format`, `compressed-tensors`); `weight_packed` (U8), `weight_mult` (U8), `weight_scale` (F32); no ejecutable fuera del motor de inferdyne |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base ni sobre el proceso de cuantización empleado: la model card no detalla tipo de transformer, número de capas, mecanismos de atención, ni esquema de cuantización (por ejemplo, granularidad de grupo, calibración o método de redondeo). La única información relevante es que el artefacto es una cuantización INT4 del modelo base Qwen/Qwen3.8-Flash-Next y que el formato resultante es específico del motor cerrado de inferdyne.
+El modelo hereda la arquitectura del base `Qwen/Qwen3.8-Flash-Next` (commit `812d96e10a0dd82b69d749e68693698cf6c36daa`): un transformer con mezcla de expertos (24.576 expertos repartidos en 48 capas), atención QSA, GDN, shared expert, hyper-connections, una cabeza MTP (multi-token prediction) y un encoder de visión. Los expertos MoE se apilan en la primera dimensión y se guardan como tres tensores por proyección (`gate_up_proj` y `down_proj`): `weight_packed` (U8, valores de 4 bits en complemento a dos, nibbles bajos y altos intercalados), `weight_mult` (U8, un multiplicador de 1 a 255 por cada grupo de 32 valores) y `weight_scale` (F32, una escala por canal de salida), con la reconstrucción `((q * m + 8) >> 4) * weight_scale`.
 
-No hay datos sobre número de tokens de entrenamiento, composición del dataset, fases de alineación (RLHF, DPO) ni innovaciones técnicas. La model card se limita a una advertencia operativa y a enlaces a las versiones oficiales del modelo base.
+La innovación técnica del cuantizador es el redondeo ajustado (tuned rounding) aplicado a los expertos. Inferdyne reporta, sobre textos que la fase de ajuste no vio, una relación señal-ruido media en 48 capas de 19,1 dB con este redondeo frente a 17,7 dB con redondeo al vecino más cercano; el límite teórico (solo cuantizando las entradas INT8) es de 38,1 dB. 135 de los 24.576 expertos recibieron menos de 64 tokens de los textos de ajuste y conservan redondeo al vecino más cercano. No se ha comparado con la versión FP8 oficial. No hay datos sobre tokens de entrenamiento, composición del dataset ni alineamiento (RLHF/DPO) específicos del base en la información disponible.
+
+Un detalle crítico del formato: todos los pesos INT4 e INT8 se almacenan como `W @ R`, donde `R` es una rotación del vector de entrada. Por tanto, el motor debe multiplicar la entrada por la misma matriz dentro de la cadena de procesamiento (`x @ R`) o el resultado es basura. `R` es diagonal por bloques con bloques iguales de la forma `diag(signs) @ H / sqrt(block)`, con `H` la matriz de Hadamard en orden de Sylvester y `signs` generados con `torch.randint` con semilla igual al tamaño del bloque. Tamaños de bloque: 512 para entradas de capa, 64 para `down_proj` y 256 para `o_proj` y `out_proj`. La descripción completa del formato está en `config.json` bajo `ip_int4_packed` y la receta en `ip_int8`.
 
 ## Capacidades
 
-- No se documentan capacidades específicas en la model card.
-- No hay información sobre generación de texto, razonamiento, código, matemáticas, visión o audio.
-- No hay información sobre soporte de tool calling, function calling, agentes o razonamiento multi-paso.
-- No hay información sobre capacidades multilingües.
-- No se declara ningún modo especial (thinking, visión, audio).
-- En la práctica, las capacidades efectivas están supeditadas a la disponibilidad del motor cerrado de inferdyne; sin él, el artefacto no es ejecutable.
+- En teoría, las del modelo base: generación de texto, razonamiento, código y matemáticas.
+- Capacidades de visión heredadas del encoder de visión, almacenado en BF16 sin cambios.
+- Decodificación multi-token (cabeza MTP) con expertos incluidos en INT8.
+- Tabla de N-gramas en FP8 importada de `Qwen/Qwen3.8-Flash-Next-FP8` (commit `7fb48d708ca6cd8eeed8f4db0433be18af96984f`).
+- Soporte de tool calling, agentes, razonamiento multietapa y capacidades multilingües: no verificables ni ejecutables con estos pesos, por carecer de motor compatible.
+- No se ha realizado ninguna prueba de generación, benchmark o KL que confirme ninguna capacidad.
 
 ## Casos de uso
 
-- Evaluación de formatos propietarios: el repositorio puede servir para estudiar cómo se empaqueta una cuantización INT4 de un modelo Qwen en un formato cerrado, mediante inspección de los tensores y metadatos del repositorio. Es el único caso de uso directo que la información permite sostener.
-- Referencia para ingeniería de herramientas de conversión: si se dispusiera del motor de inferdyne, podría orientar el desarrollo de un conversor entre el formato propietario y formatos estándar (GGUF, safetensors). No obstante, la ausencia del motor y de especificación de formato hace inviable este caso de uso por ahora.
-- Despliegue en producción: no es viable. El autor advierte explícitamente de que los pesos no funcionan en vLLM, SGLang, transformers ni llama.cpp.
-- Integración en pipelines de CI/CD: no recomendada, dado que el modelo puede cargar sin error y generar salida corrupta, lo que introduciría fallos silenciosos.
-- Uso en aplicaciones de atención al cliente, generación de código o agentes: no viable, al no existir un entorno de inferencia soportado ni documentación de capacidades.
-- Alternativa práctica: para cualquier caso de uso real, el autor redirige a Qwen/Qwen3.8-Flash-Next o a Qwen/Qwen3.8-Flash-Next-FP8, que sí son cargables en stacks estándar.
+- Investigación de cuantización MoE: el repositorio sirve para estudiar técnicas de redondeo ajustado por experto y su efecto en la relación señal-ruido, comparando 19,1 dB (tuned) frente a 17,7 dB (nearest) y el límite de 38,1 dB.
+- Auditoría de formatos propietarios: como ejemplo documentado de esquema `W @ R` con rotación de Hadamard y empaquetado U8/U8/F32 para obtener un lector de checkpoints propio.
+- Reproducción de la rotación `R`: su construcción (bloques, orden Sylvester, semillas) es determinista y puede reimplementarse para experimentos de álgebra lineal aplicada a compresión de redes.
+- Análisis de sensibilidad por experto: 135 de 24.576 expertos quedan fuera del ajuste y permiten medir el impacto de un ajuste incompleto en tablas como `quant-report.md`.
+- Verificación de integridad de checkpoints distribuidos: el fichero `checkpoint.sha256` permite validar de forma automática la descarga de los 126,3 GB y su correspondencia con `config.json` e índice.
+- Integración futura en el motor cerrado de inferdyne: como cargador de referencia mientras el motor soporta el formato, aunque actualmente no carga y el propio autor lo desaconseja.
+- No se recomienda su uso en producción, atención al cliente, generación de código en CI/CD ni despliegues con vLLM, SGLang, transformers o llama.cpp: el autor indica que no son ejecutables en ninguno de ellos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La única métrica reportada es la relación señal-ruido de salidas de los expertos MoE frente a BF16:
+
+| Medición (media en 48 capas) | dB |
+|---|---:|
+| INT4, redondeo al vecino más cercano | 17,7 |
+| INT4, redondeo ajustado (estos pesos) | 19,1 |
+| Límite: solo entradas INT8 cuantizadas | 38,1 |
+
+No hay comparación con FP8 oficial, ni KL, ni evaluación en MMLU, HumanEval, GSM8K o similares. El informe por capas está en `quant-report.md` (en ruso).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se conocen el número de parámetros ni la estructura de pesos).
-- GPU recomendadas: no disponible; la model card no indica requisitos de hardware.
-- Cabe en GPU de consumo: no disponible; en cualquier caso, la ejecución requiere el motor cerrado de inferdyne.
-- Opciones de despliegue: ninguna de las comunes está soportada. El autor indica explícitamente incompatibilidad con vLLM, SGLang, transformers y llama.cpp. Tampoco se documenta compatibilidad con Ollama ni con TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible como cifra directa. El repo ocupa 126,3 GB, pero el recuento de parámetros está sin verificar y no debe inferirse el tamaño de los pesos ni la VRAM a partir de él.
+- GPU recomendadas: no disponible.
+- ¿Cabe en GPU de consumo? No disponible; no se ha probado en ningún motor.
+- Opciones de despliegue: ninguna operativa. vLLM, SGLang, transformers y llama.cpp no cargan el formato; el motor de inferdyne tampoco puede cargarlo todavía.
+- Latencia y throughput: no disponibles; no se ha ejecutado ninguna prueba de generación.
+- Protección ante cargas silenciosas: el autor advierte de que el modelo puede cargar sin error y producir basura, porque falta la rotación `R`.
+- Alternativas que sí ejecutan: `Qwen/Qwen3.8-Flash-Next` (BF16) y `Qwen/Qwen3.8-Flash-Next-FP8`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad y ejecución |
+| Modelo | Formato | Licencia | Contexto | Rendimiento | Disponibilidad |
 |---|---|---|---|---|---|
-| inferdyne/Qwen3.8-Flash-Next-INT4 | no disponible | no disponible | no disponible | qwen-community-1.0 | Publicado en HF; requiere motor propietario de inferdyne y no funciona en stacks estándar |
-| Qwen/Qwen3.8-Flash-Next | no disponible | no disponible | no disponible | Qwen (según LICENSE del modelo base) | Publicado por Qwen en HF; ejecutable en stacks estándar |
-| Qwen/Qwen3.8-Flash-Next-FP8 | no disponible | no disponible | no disponible | Qwen (según LICENSE del modelo base) | Publicado por Qwen en HF; versión cuantizada en FP8 ejecutable en stacks estándar |
+| Qwen3.8-Flash-Next (BF16, oficial) | Safetensors BF16 | Qwen Community License 1.0 | No disponible | Referencia en BF16 | Público y ejecutable |
+| Qwen3.8-Flash-Next-FP8 (oficial) | FP8 | Qwen Community License 1.0 | No disponible | Sin dato comparativo con este INT4 | Público y ejecutable |
+| inferdyne/Qwen3.8-Flash-Next-INT4 | INT4/INT8 propietario con rotación `R` | Qwen Community License 1.0 | No disponible | SR 19,1 dB en expertos; sin benchmarks extremo a extremo | Público, no ejecutable fuera del motor de inferdyne |
 
-La información disponible no permite comparar parámetros, contexto ni rendimiento numérico entre estos modelos; la única diferencia documentada es el formato de pesos y el acceso al motor de inferencia.
+La fuente FP8 oficial se usó para la tabla de N-gramas (`ngram-*`), copiada sin modificar. No se ha publicado ninguna comparación cuantitativa entre las tres variantes.
 
 ## Limitaciones y advertencias
 
-- Los pesos no son ejecutables en vLLM, SGLang, transformers ni llama.cpp según la propia model card. No deben utilizarse en producción.
-- El motor de inferencia propietario de inferdyne no está incluido en el repositorio, por lo que el artefacto no puede ejecutarse con los medios disponibles.
-- Riesgo de fallo silencioso: el modelo puede cargar sin error y generar salida basura. Es un riesgo crítico en pipelines automatizados.
-- Ausencia total de datos técnicos: modelo base no especifica arquitectura, contexto, número de parámetros ni método de cuantización.
-- No hay benchmarks publicados que permitan evaluar degradación de calidad respecto al modelo base original.
-- Licencia declarada como "other" con nombre qwen-community-1.0; las restricciones concretas de uso comercial no están detalladas en la información disponible y dependen del archivo LICENSE del repositorio y del modelo base.
-- No hay información sobre idiomas soportados ni sesgos conocidos.
-- Riesgo de alucinación: no evaluable con los datos disponibles; en caso de que el modelo cargue sin el motor correcto, la salida no reflejaría las capacidades del modelo base.
-- Descargas registradas: 0; liked por 0 usuarios, lo que indica ausencia de validación comunitaria.
+- **No ejecutable**: los pesos no funcionan en vLLM, SGLang, transformers ni llama.cpp, y el motor propietario de inferdyne todavía no puede cargar el formato. Ningún test de KL, benchmark o generación se ha pasado sobre ellos.
+- **Fallo silencioso**: sin la rotación `x @ R` la salida es basura, aunque el checkout puede cargar sin lanzar error.
+- **134 de 24.576 expertos sin ajustar**: 135 expertos recibieron menos de 64 tokens de ajuste y mantienen redondeo al vecino más cercano; su precisión es inferior al resto.
+- **Medición parcial de precisión**: 19,1 dB de SR frente a BF16 no implica equivalencia funcional; no sustituye a KL o a evals aguas abajo.
+- **Sin datos de contexto ni idiomas**: no hay información sobre longitud de ventana ni idiomas en el repo.
+- **Licencia**: Qwen Community License 1.0; es un licencia "other" con términos propios. Verificar el fichero `LICENSE` antes de cualquier uso comercial; los pesos son una versión modificada del base cuantizada por inferdyne.
+- **Riesgos del modelo base**: sesgos y alucinaciones heredados del `Qwen/Qwen3.8-Flash-Next`, no mitigados en la cuantización.
+- **Cambios en `main`**: el autor recomienda fijar la etiqueta `v2` porque `main` puede cambiar.
+- **Integridad**: usar `checkpoint.sha256` para validar los ficheros descargados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/inferdyne/Qwen3.8-Flash-Next-INT4
-- Modelo base oficial: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Versión FP8 del modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next-FP8
-- Licencia: LICENSE dentro del repositorio Hugging Face (no publicada como URL independiente en la información disponible)
+- Repositorio: https://huggingface.co/inferdyne/Qwen3.8-Flash-Next-INT4
+- Base oficial (BF16): https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Base oficial (FP8): https://huggingface.co/Qwen/Qwen3.8-Flash-Next-FP8
+- Commit del base usado: `812d96e10a0dd82b69d749e68693698cf6c36daa`
+- Commit de FP8 usado para los N-gramas: `7fb48d708ca6cd8eeed8f4db0433be18af96984f`
+- Informe de cuantización por capas: `quant-report.md` (en el propio repositorio, en ruso)
+- Checksums: `checkpoint.sha256` (en el propio repositorio)
+- Licencia: `LICENSE` (en el propio repositorio)

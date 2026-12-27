@@ -2,107 +2,103 @@
 
 ## Resumen
 
-Mistral-NanoChonk-95B-A7B-GSQ-RCO-cruc es un conjunto de capas de superposición ("overlays") de cuantización GSQ-RCO y de borradores de decodificación especulativa MTP para el modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, publicado por abliter8-ai. No es un checkpoint completo: el repositorio pesa 8,9 GB y aplica parches sobre los tensores del tronco de texto y los tensores MTP del modelo original en tiempo de carga, por lo que el vision encoder BF16 de 3,11 GiB de Pixtral permanece intacto en el checkpoint base.
+Mistral-NanoChonk-95B-A7B-GSQ-RCO-cruc es un paquete de superposiciones de cuantizacion GSQ-RCO y cabezas de borrador MTP para el modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview` de Mistral, un modelo de mezcla de expertos (MoE) de 95.200 millones de parametros de los cuales se activan aproximadamente 6.700 millones por token. Lo publica el usuario abliter8-ai y esta disenado especificamente para el motor Crucible sobre hardware AMD Strix Halo (arquitectura gfx1151, ROCm).
 
-La arquitectura del modelo base es un MoE con 95B parámetros totales y 7B activos, con etiquetas think, soporte multimodal (image-text-to-text) y decodificación especulativa mediante un borrador Depth-5 MTP calibrado. El propósito de este repositorio es optimizar el rendimiento de decodificación en sistemas de memoria unificada como el AMD Strix Halo (gfx1151, ROCm), donde la velocidad está limitada por los bytes leídos por token generado y no por los FLOPS.
+El repositorio no contiene un modelo completo: son 2.816 archivos grandes (8,26 GiB) que se aplican en tiempo de carga sobre los pesos originales de Mistral. Incluye dos familias de superposiciones (C4, recomendada para servir, y Wave 4, experimental de 3/2 bits hibridos) y cuatro cabezas MTP de profundidad 5 para decodificacion especulativa.
 
-El repositorio incluye dos variantes: C4 (recomendada para servir en producción, con 100,07 tok/s en el panel de 59 prompts) y Wave 4 (experimental, con expertos híbridos de 3 y 2 bits para investigación de kernels sub-4-bit). La licencia es la Mistral-5-ecosystem-open-weight-license, restringida al ecosistema de Mistral.
+Su relevancia radica en que permite ejecutar un MoE de 95B con ventana de contexto de 1.048.576 tokens y vision multimodal (codificador Pixtral BF16 de 3,11 GiB) en una APU AMD Strix Halo sin redistribuir el checkpoint completo, manteniendo los expertos enrutados en MXFP4 nativo y con decodificacion especulativa integrada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) sobre transformer del modelo base; borrador MTP Depth-5 para decodificación especulativa; vision encoder Pixtral BF16 de 30 capas (1540 px max) |
-| Parametros totales | 95B (modelo base) |
-| Parametros activos | 7B (modelo base) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GSQ-RCO (Gumbel-Softmax Quantization + Riemannian Constrained Optimization); overlay C4; overlay Wave 4 (híbrido 3-bit/2-bit en expertos); expertos routed en MXFP4 nativo de Mistral |
-| Idiomas soportados | no disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license (licencia "other" con restricciones de ecosistema) |
-| Formato de pesos | safetensors (overlays); GGUF disponible en repositorio hermano |
+| Arquitectura | MoE transformer multimodal (texto e imagen), con 512 expertos enrutados por capa, 10 seleccionados por token mas 1 experto compartido |
+| Parametros totales | 95.200 millones (95,2B) |
+| Parametros activos | Aproximadamente 6.700 millones por token (6,7B) |
+| Longitud de contexto | 1.048.576 tokens |
+| Tipos de cuantizacion | GSQ-RCO (C4 recomendada; Wave 4 experimental 3-bit/2-bit hibrida); expertos enrutados en MXFP4 nativo; cabezas MTP en safetensors |
+| Idiomas soportados | No disponible |
+| Licencia | mistral-5-ecosystem-open-weight-license (licencia "other" de Mistral) |
+| Formato de pesos | Safetensors / overlays propietarios de Crucible; superposicion sobre checkpoint base de Mistral |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE con 95B parámetros totales y 7B activos, con capacidades multimodales (image-text-to-text) mediante un vision encoder Pixtral BF16 de 30 capas y 1540 px de resolución máxima, que permanece intacto al aplicar los overlays. Los overlays de este repositorio aplican cuantización GSQ (Gumbel-Softmax Quantization, arXiv:2604.18556) que aprende asignaciones discretas de grilla de bits bajos y escalas por grupo mediante relajación de Gumbel-Softmax, y RCO (Riemannian Constrained Optimization, arXiv:2605.00649) que resuelve la asignación exacta de bits en precisión mixta por capas sobre una variedad de Riemann suave. Los expertos routed de la variante C4 permanecen en el formato MXFP4 nativo de Mistral.
+El modelo base NemoChonk Nano 95B emplea una arquitectura MoE con 512 expertos enrutados en cada capa de expertos, de los que se seleccionan 10 por token, sumados a 1 experto compartido. Acepta entradas de texto e imagen y soporta una ventana de contexto de 1.048.576 tokens. El checkpoint de Mistral incluye su propia cabeza de prediccion multi-token (MTP) capaz de borrar 3 tokens por adelantado sin necesidad de un segundo modelo.
 
-La decodificación especulativa se apoya en borradores MTP Depth-5 calibrados mediante destilación con objetivos suaves, que elevaron la aceptación real del borrador entre un 5,0% y un 5,7% (74,75% vs 69,76% en C4). El ajuste del escalado de mtp_norm.weight (1,25x en C4, 1,35x en Wave 4) restauró la profundidad óptima del árbol de borradores de Crucible PlanTree2, llevando a C4 por encima de 100 tok/s. En la variante experimental Wave 4, el despachado estático por experto (W4-hot-dispatch) recuperó el 95,8% de la brecha de rendimiento (32,54 → 28,66 ms/pass, +13,54%).
+Sobre esa base, este repositorio aporta superposiciones GSQ-RCO y cabezas MTP propias (s125, con hasta 5 tokens de borrado, y s135) entrenadas mediante el script `mtp_train_v2.py`. Las superposiciones solo parchean tensores del tronco de texto y de MTP, de modo que el codificador de vision Pixtral BF16 (30 capas, tamano maximo de imagen 1540, 3,11 GiB) del checkpoint base permanece intacto y se carga con `--vision`. Los datos concretos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF/DPO) no estan disponibles en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo de pensamiento (etiquetas think).
-- Capacidad multimodal de imagen a texto mediante el vision encoder Pixtral del checkpoint base.
-- Soporte de MoE con 7B parámetros activos para inferencia eficiente.
-- Decodificación especulativa mediante borradores MTP Depth-5 calibrados.
-- Compatible con tool calling y function calling (heredado del modelo base).
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Cuantización mixta GSQ-RCO con overlays que no requieren redistribuir el checkpoint completo de 95B.
+- Generacion de texto con ventana de contexto de hasta 1.048.576 tokens.
+- Vision multimodal: entrada de imagen y texto (pipeline `image-text-to-text`) mediante el codificador Pixtral BF16 del modelo base.
+- Razonamiento y generacion de codigo (no se aportan benchmarks especificos).
+- Decodificacion especulativa integrada con cabezas MTP de profundidad 5 (hasta 5 tokens de borrado) que aceleran la inferencia sin un modelo borrador externo.
+- Compatibilidad con el motor Crucible sobre AMD Strix Halo (gfx1151) mediante ROCm.
+- Capacidades de agentes y tool calling: no confirmadas explicitamente en la informacion disponible.
+- Idiomas soportados: no disponible.
 
 ## Casos de uso
 
-- Servir modelos MoE de 95B en hardware AMD Strix Halo con ROCm (gfx1151): el overlay C4 está específicamente calibrado para memoria unificada de ~210 GB/s de ancho de banda, donde el rendimiento depende de bytes leídos por token.
-- Investigación en cuantización sub-4-bit de kernels MoE: la variante Wave 4 (expertos híbridos 3-bit/2-bit) está pensada como artefacto experimental para trabajo de kernels de baja precisión.
-- Despliegue con decodificación especulativa en producción: los borradores MTP Depth-5 calibrados elevan la aceptación al 74,75% y superan los 100 tok/s en C4, reduciendo la latencia por token.
-- Integración multimodal con imagen: el vision encoder Pixtral del base carga directamente con `--vision`, permitiendo tareas image-text-to-text sin duplicar el checkpoint.
-- Evaluación de modelos Mistral NemoChonk-Nano en pipelines de CI/CD: el setup de euroKitty automatiza la detección de hardware, descarga de pesos, visón, borradores y adaptadores de abliteración.
-- Distribución eficiente de pesos cuantizados: los overlays de 8,9 GB se superponen sobre el checkpoint base sin redistribuir el 95B completo.
-- Investigación en calibración de árboles de borradores especulativos: el repo documenta el efecto de la calibración de mtp_norm.weight sobre las huellas de aceptación y la profundidad de PlanTree2.
+- Servicio de chat multilingue con contexto muy largo en Strix Halo: la ventana de 1.048.576 tokens permite mantener historicos extensos o documentos completos sin truncado, y las cabezas MTP reducen la latencia de generacion al servir con la superposicion C4.
+- Asistentes con vision en local: la carga del codificador Pixtral BF16 con `--vision` permite preguntas y respuestas sobre imagenes (capturas, diagramas, documentos escaneados) sin depender de APIs externas.
+- Procesamiento de codigo en pipelines de desarrollo: el modelo base del que hereda capacidades de programacion puede integrarse en flujos de revision o generacion de codigo, aunque la calidad concreta en tareas de codigo no esta documentada.
+- Investigacion en kernels MoE sub-4-bit: la superposicion Wave 4 (3/2 bits hibrida) se ofrece como artefacto de investigacion para desarrolladores que trabajen en kernels de cuantizacion de baja precision.
+- Despliegue en entornos con privacidad estricta: al ejecutarse en APU local sin enviar datos a la nube, resulta adecuado para analisis de documentos sensibles (legal, medico o financiero) siempre que se respete la licencia.
+- Experimentacion con decodificacion especulativa: las cuatro cabezas MTP permiten medir distinto numero de tokens borrados (s125 vs s135) y optimizar el rendimiento de servido.
+- Resumen de imagenes y extraccion de informacion visual: aplicable a catalogos, tickets o formularios escaneados combinando el tronco de texto y el codificador Pixtral.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de precisión (MMLU, HumanEval, GSM8K) en la información disponible. Los datos de rendimiento publicados son de throughput en Strix Halo:
+Datos medidos por el autor sobre AMD Strix Halo:
 
-| Metrica | C4 (recomendado) | Wave 4 (experimental) |
+| Prueba | C4 | Comparativa (base sin superposicion) |
 |---|---|---|
-| Panel 59 prompts | 100,07 tok/s | 97,52 tok/s |
-| orig_prose | 108,74 tok/s | 79,75 tok/s |
-| C=8 all-decode | 162,02 tok/s | 156,92 tok/s |
-| Aceptación del borrador (sin calibración) | 69,76% | 69,60% |
-| Aceptación del borrador (con calibración) | 74,75% | 75,26% |
-| mtp_norm.weight scale | 1,25x | 1,35x |
-| ms/pass (Wave 4 hot-dispatch) | — | 32,54 → 28,66 ms/pass (+13,54%) |
+| Panel de 59 prompts | 100,07 tok/s | 97,52 tok/s |
+| `orig_prose` | 108,74 tok/s | 79,75 tok/s |
+| Todos decodificacion C=8 | 162,02 tok/s | 156,92 tok/s |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- GPU recomendada: AMD Strix Halo (gfx1151) con ROCm; memoria unificada con ~210 GB/s de ancho de banda práctico.
-- Overlays C4 y Wave 4: repositorio de 8,9 GB (no incluye el checkpoint base completo de 95B).
-- Vision encoder Pixtral BF16: 3,11 GiB adicionales del checkpoint base.
-- Despliegue: crucible-strix-halo (fork abliter8/gsq-rco-v050 para C4 y Wave 4; upstream v0.51.2+ para borradores con --draft-overlay), faf 2.1.0+ (build empaquetada), y GGUF para llama.cpp en repositorio hermano.
-- Latencia/throughput en Strix Halo: hasta 100,07 tok/s (C4, panel de 59 prompts), 162,02 tok/s en C=8 all-decode.
-- GPU NVIDIA / CUDA: no disponible en la información proporcionada.
+- VRAM estimada: no disponible de forma explicita; el repositorio ocupa 8,26 GiB en disco (2.816 archivos) y requiere el checkpoint base completo `mistralai/NemoChonk-Nano-95B-A7B-Preview` (95,2B en MXFP4) mas las superposiciones en memoria.
+- Hardware probado: AMD Strix Halo (gfx1151, ROCm) con 2 ejecuciones registradas (Crucible 0.46.8/0.49.0 y 0.50.0).
+- GPU recomendadas: exclusivamente AMD Strix Halo segun la documentacion del autor; no se mencionan A100, H100 ni RTX 4090.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: motor Crucible (`abliter8-ai/crucible-strix-halo`, rama `abliter8/gsq-rco-v049`); no se indican vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: hasta 162,02 tok/s en decodificacion C=8 (C4) y 100,07 tok/s en el panel de 59 prompts; latencia no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| Mistral-NanoChonk-95B-A7B-GSQ-RCO-cruc | 95B total / 7B activos | no disponible | safetensors (overlays GSQ-RCO) | mistral-5-ecosystem-open-weight-license | Calibrado para Strix Halo/ROCm; C4 100,07 tok/s |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95B total / 7B activos | no disponible | safetensors completo | mistral-5-ecosystem-open-weight-license | Modelo base sin cuantizar ni borradores calibrados |
-| abliter8-ai/Mistral-NanoChonk-95B-A7B-GSQ-RCO | 95B total / 7B activos | no disponible | GGUF | mistral-5-ecosystem-open-weight-license | Build portable para llama.cpp |
-| abliter8-ai/Mistral-NanoChonk-95B-A7B-GSQ-RCO-faf | 95B total / 7B activos | no disponible | faf | mistral-5-ecosystem-open-weight-license | Build empaquetada con drafter Depth-5 para faf 2.1.0+ |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Mistral-NanoChonk-95B-A7B-GSQ-RCO-cruc (este) | 95,2B totales / ~6,7B activos | 1.048.576 | mistral-5-ecosystem-open-weight-license | Solo en Hugging Face (0 descargas) |
+| NemoChonk-Nano-95B-A7B-Preview (base) | 95,2B totales / ~6,7B activos | 1.048.576 | mistral-5-ecosystem-open-weight-license | Hugging Face (Mistral) |
+| NemoChonk-Nano-95B-A7B-DFlash2 | No disponible | No disponible | No disponible | Hugging Face (TensorFold) |
+| NemoChonk-Nano-95B-A7B-DFlash2-EXL3-8bpw | No disponible (copia 8-bit EXL3) | No disponible | No disponible | Hugging Face (abliter8-ai) |
+
+El resto de alternativas cuantizadas de la misma categoria no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un checkpoint completo: sin el modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview no puede cargarse.
-- Licencia mistral-5-ecosystem-open-weight-license: sujeta a restricciones de uso del ecosistema open-weight de Mistral; revisar términos antes de uso comercial.
-- Optimal únicamente para AMD Strix Halo (gfx1151, ROCm); el rendimiento en otras GPU no está documentado.
-- La variante Wave 4 es experimental y queda por debajo de C4 en Strix Halo; no recomendada para servir en producción.
-- El modo de pensamiento usa etiquetas think; los efectos de la calibración de borradores sobre la exactitud del razonamiento no se reportan en la información disponible.
-- Idiomas soportados y contexto máximo: no disponibles, lo que impide evaluar cobertura multilingüe o tareas de contexto largo.
-- Sin datos de benchmarks de precisión (MMLU, HumanEval, GSM8K) publicados; el rendimiento solo está documentado en throughput Strix Halo.
-- Riesgo de alucinación y sesgos heredados del modelo base: no evaluados en esta ficha.
-- La aceptación del borrador (74,75%) y la latencia dependen del hardware y de la configuración de PlanTree2; puede variar en otras plataformas.
+- No es un modelo autonomo: requiere `mistralai/NemoChonk-Nano-95B-A7B-Preview` como base; sin el checkpoint completo no funciona.
+- Exclusivo para AMD Strix Halo (gfx1151, ROCm) y el motor Crucible; no hay constancia de compatibilidad con CUDA, vLLM u otros motores.
+- La superposicion Wave 4 es experimental (3/2 bits) y se recomienda solo para investigacion, no para produccion.
+- Riesgo de alucinacion no evaluado en la informacion disponible.
+- Sesgos conocidos: no disponibles.
+- Idiomas soportados: no disponibles; conviene verificar cobertura multilingue en pruebas propias.
+- Licencia `mistral-5-ecosystem-open-weight-license` ("other"): las restricciones de uso comercial dependen de los terminos de Mistral en `LICENSE.md`, que deben revisarse antes de implementar en produccion.
+- Repositorio con 0 descargas y 0 likes al redactar la ficha; ecosistema muy temprano y soporte limitado por parte de la comunidad.
 
 ## Enlaces
 
-- [Hugging Face: abliter8-ai/Mistral-NanoChonk-95B-A7B-GSQ-RCO-cruc](https://huggingface.co/abliter8-ai/Mistral-NanoChonk-95B-A7B-GSQ-RCO-cruc)
-- [Modelo base: mistralai/NemoChonk-Nano-95B-A7B-Preview](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview)
-- [Colección: abliter8-ai NanoChonk 95B-A7B GSQ-RCO](https://huggingface.co/collections/abliter8-ai/abliter8-ai-nanochonk-95b-a7b-gsq-rco)
-- [GGUF portable: abliter8-ai/Mistral-NanoChonk-95B-A7B-GSQ-RCO](https://huggingface.co/abliter8-ai/Mistral-NanoChonk-95B-A7B-GSQ-RCO)
-- [Build faf: abliter8-ai/Mistral-NanoChonk-95B-A7B-GSQ-RCO-faf](https://huggingface.co/abliter8-ai/Mistral-NanoChonk-95B-A7B-GSQ-RCO-faf)
-- [Crucible fork: abliter8-ai/crucible-strix-halo](https://github.com/abliter8-ai/crucible-strix-halo/tree/abliter8/gsq-rco-v050)
-- [Upstream Crucible: jaedync/crucible-strix-halo (PR #177)](https://github.com/jaedync/crucible-strix-halo/pull/177)
-- [faf: Cheblan/faf](https://github.com/Cheblan/faf)
-- [GitHub hub: abliter8-ai-Mistral-NanoChonk-95B-A7B-GSQ-RCO](https://github.com/abliter8-ai/abliter8-ai-Mistral-NanoChonk-95B-A7B-GSQ-RCO)
-- [euroKitty: instalador y tuner de hardware](https://github.com/abliter8-ai/euroKitty)
-- [Paper GSQ: arXiv:2604.18556](https://arxiv.org/abs/2604.18556)
-- [Paper RCO: arXiv:2605.00649](https://arxiv.org/abs/2605.00649)
-- [Showcase interactivo de hardware](https://artifacts.abliter8.ai/reports/nemochonk-nano-e)
+- Repositorio Hugging Face: https://huggingface.co/abliter8-ai/Mistral-NanoChonk-95B-A7B-GSQ-RCO-cruc
+- Revision de archivos: https://huggingface.co/abliter8-ai/Mistral-NanoChonk-95B-A7B-GSQ-RCO-cruc/tree/a2839ba418d062caf93526a34df64126a573b534
+- Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- Checkpoint base (revision): https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/tree/001e8a39c5a0
+- Licencia: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/blob/main/LICENSE.md
+- Motor Crucible: https://github.com/abliter8-ai/crucible-strix-halo/tree/abliter8/gsq-rco-v049
+- Script de entrenamiento MTP: https://github.com/abliter8-ai/abliter8-ai-Mistral-NanoChonk-95B-A7B-GSQ-RCO/blob/aba210c67bb6e5c1f0df42966937c5d2257f412e/scripts/mtp_train_v2.py
+- Drafter alternativo DFlash2: https://huggingface.co/TensorFold/NemoChonk-Nano-95B-A7B-DFlash2
+- Copia EXL3 8-bit: https://huggingface.co/abliter8-ai/NemoChonk-Nano-95B-A7B-DFlash2-EXL3-8bpw
+- Papers referenciados: arxiv:2604.18556 y arxiv:2605.00649 (enlaces directos no proporcionados)

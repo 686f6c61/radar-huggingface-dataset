@@ -1,92 +1,91 @@
 # Xylolabs/LFM3-1.7B-QC
 
 ## Resumen
+LFM3-1.7B-QC es una cuantizacion de LiquidAI/LFM3-1.7B preparada por Xylolabs para ejecutarse sobre la NPU Qualcomm Hexagon mediante ONNX Runtime QNN. Se distribuye como binarios de contexto QNN compilados, no como pesos genericos en safetensors o GGUF, y esta pensada para despliegue en dispositivos con acelerador Hexagon.
 
-LFM3-1.7B-QC es una conversión cuantizada del modelo LiquidAI/LFM3-1.7B, preparada por el proyecto comunitario Xylolabs, con el objetivo de ejecutarlo sobre la NPU Hexagon de Qualcomm (Dragonwing) mediante binarios de contexto QNN y ONNX Runtime con el ejecutor `onnxruntime-qnn`. El modelo base es un transformer de 1.700 millones de parámetros con soporte multilingüe (inglés, coreano, chino y japonés).
+El modelo base es un LFM3 de 1.7B parametros de LiquidAI. La variante QC emplea cuantizacion W4A16, con gates de atencion, LM head y cache KV en precision de 8 bits y longitud de contexto de 1024 tokens. El repositorio ocupa 2.3 GB e incluye un script de inferencia (`run_lfm3_qc.py`).
 
-La versión QC no cambia la arquitectura, sino el formato de despliegue: los pesos se cuantizan en W4A16, con puertas de atención, LM head y caché KV en 8 bits, y se exportan a binarios de contexto para el acelerador Hexagon HTP v68. En la configuración publicada, la longitud de contexto está fijada en 1024 tokens.
+Su interes practico esta en ejecutar un modelo de lenguaje de 1.7B en hardware embebido con NPU, con un rendimiento publicado de 227,44 tokens/s en prellenado (`pp128`) y 10,51 tokens/s en generacion (`tg32`) sobre QCS6490 DragonWing. La licencia es LFM Open License v1.0, heredada del modelo base.
 
-Es relevante para desarrolladores que quieran ejecutar generación de texto de un modelo de ~1,7B en hardware de borde (edge PC, kits Dragonwing, dispositivos con Snapdragon) sin depender de GPUs dedicadas. La licencia heredada es LFM Open License v1.0.
-
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+## Especificaciones tecnicas
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base LiquidAI/LFM3-1.7B), exportado a ONNX Runtime y compilado a binarios QNN para Hexagon NPU |
-| Parámetros totales | ~1.700 millones (según el nombre y el modelo base; no se detalla variante MoE) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | 1024 tokens (configuración del binario QC incluida en el repo) |
-| Tipos de cuantización | W4A16 para pesos; UINT8 para caché KV; W8 para LM head y puertas de atención |
-| Idiomas soportados | Inglés, coreano, chino y japonés |
-| Licencia | lfm1.0 (LFM Open License v1.0), heredada del modelo base |
-| Formato de pesos | Binarios de contexto QNN + ONNX (repositorio con `library_name: onnxruntime`, tamaño 2,3 GB) |
+| Arquitectura | derivada de LiquidAI/LFM3-1.7B; no se detalla en la informacion disponible |
+| Parametros totales | 1,7B (segun nombre del modelo base) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 1024 tokens (`ctx_len=1024`) |
+| Tipos de cuantizacion | W4A16; gates de atencion, LM head y cache KV en 8 bits (UINT8 KV, W8 head) |
+| Idiomas soportados | en, ko, zh, ja |
+| Licencia | lfm1.0 (LFM Open License v1.0) |
+| Formato de pesos | binarios de contexto QNN para ONNX Runtime QNN; repo de 2.3 GB |
+| Modelo base | LiquidAI/LFM3-1.7B (commit `f382538cba9c`) |
+| Libreria | onnxruntime / onnxruntime-qnn |
+| Hardware objetivo | Qualcomm Hexagon NPU (HTP v68 en las pruebas) |
 
 ## Arquitectura y entrenamiento
+La informacion proporcionada no detalla la arquitectura interna del modelo base LFM3-1.7B ni su proceso de entrenamiento (tokens, composicion del dataset, RLHF/DPO). Lo unico documentado es que la variante QC es una cuantizacion del checkpoint `f382538cba9c` de LiquidAI/LFM3-1.7B y que se compila como binarios de contexto QNN para la NPU Hexagon.
 
-La model card no documenta la arquitectura interna ni el entrenamiento del modelo base; los datos corresponden al modelo original LiquidAI/LFM3-1.7B. Lo que sí se detalla es el proceso de cuantización y empaquetado realizado por Xylolabs: los pesos se convierten a W4A16 con cuantización en 8 bits de las puertas de atención, la LM head y la caché KV, fijando `ctx_len=1024`, y se compilan como binarios de contexto QNN listos para ejecutarse con `onnxruntime-qnn` en el HTP v68 de Qualcomm.
-
-La inferencia se realiza en modo `burst` sobre Hexagon, lo que permite aprovechar la NPU integrada en el SoC. El repositorio incluye un script de ejecución (`run_lfm3_qc.py`) y requiere `onnxruntime`, `onnxruntime-qnn`, `numpy`, `tokenizers<1` y `huggingface-hub`.
+La innovacion tecnica de esta ficha es el pipeline de cuantizacion y compilacion: pesos en W4A16, gates de atencion y LM head en 8 bits, cache KV en UINT8 y contexto fijado en 1024 tokens. El binario medido en QCS6490 DragonWing ocupa 1.005,6 MB con `AR=1` y 747,6 MB con `AR=64`.
 
 ## Capacidades
-
-- Generación de texto en inglés, coreano, chino y japonés.
-- Ejecución local en NPU Qualcomm Hexagon (HTP v68) sin GPU dedicada.
-- Inferencia mediante binarios QNN de contexto fijo (1024 tokens), orientada a entornos de borde.
-- Compatibilidad con el ecosistema ONNX Runtime y, por extensión, con aplicaciones .NET y Python mediante sus bindings.
-- No se documenta soporte de tool calling, agentes, visión, audio ni modo de razonamiento extendido en la información disponible.
+- Generacion de texto autoregresiva en ingles, coreano, chino y japones.
+- Ejecucion sobre NPU Qualcomm Hexagon mediante ONNX Runtime QNN.
+- Inferencia con cache KV cuantizada en 8 bits y ventana de 1024 tokens.
+- Dos modos de ejecucion documentados en benchmarks: `AR=1` y `AR=64` (prellenado de 128 tokens y generacion de 32 tokens).
+- Script de arranque rapido (`run_lfm3_qc.py`) con prompt por linea de comandos.
+- Tool calling, agentes, vision, audio, modo thinking y razonamiento multi-paso: no disponible en la informacion proporcionada.
 
 ## Casos de uso
-
-- Asistentes conversacionales en dispositivos de borde: el tamaño reducido (1,7B, cuantizado a W4A16) permite generar respuestas en un teléfono o kit Dragonwing sin enviar datos a la nube, manteniendo conversaciones de hasta 1024 tokens por turno o sesión.
-- Procesamiento de texto en edge PCs con Snapdragon: la ejecución sobre Hexagon libera a la CPU y reduce el consumo, adecuado para corrección ortográfica, resúmenes cortos y extracción de información estructurada.
-- Pipelines de traducción en dispositivos multilingües: el soporte de inglés, coreano, chino y japonés (aunque no se garantiza la calidad en todos los pares) permite integrar servicios de traducción local en aplicaciones orientadas a mercados asiáticos.
-- Prototipado de aplicaciones de IA en móvil con ONNX Runtime: los binarios QNN permiten validar modelos con `ctx_len=1024` sobre el NPU, con un script de referencia y benchmark reproducible (`pp128` 227,44 tok/s, `tg32` 10,51 tok/s en QCS6490).
-- Clasificación y enriquecimiento de contenido en tiempo real en entornos industriales o de automoción con SoC Qualcomm, donde no hay GPU y la latencia de red no es aceptable.
-- Evaluación comparativa de cuantización y NPU: el repositorio `XylolabsInc/npu-benchmarks` permite medir throughput y memoria en hardware de referencia, útil para selección de modelos y configuraciones.
+- Asistente local en dispositivo embebido: el modelo cabe en 747,6 MB a 1024 tokens de contexto y puede responder consultas de texto en ingles, coreano, chino o japones sin salir del dispositivo.
+- Clasificacion y resumen de textos cortos en edge: con 227,44 tokens/s de prellenado en QCS6490, es viable procesar lotes de entradas breves en tiempo real.
+- Generacion de respuestas en aplicaciones de voz o interfaz conversacional offline, donde la latencia de 10,51 tokens/s en generacion resulta suficiente para respuestas de pocas decenas de tokens.
+- Prototipado de aplicaciones sobre Qualcomm Dragonwing: el repo incluye instrucciones de instalacion de `onnxruntime-qnn` y descarga del modelo para validar rapidamente la NPU.
+- Integracion en pipelines industriales con QCS6490 u otros SoC con Hexagon HTP v68, usando los binarios QNN precompilados.
+- Evaluacion comparativa de cuantizacion W4A16 en NPU frente a ejecucion en CPU o GPU, apoyandose en los benchmarks publicados y en `XylolabsInc/npu-benchmarks`.
+- Uso como base para investigacion en despliegue de LLM en hardware Qualcomm con contexto limitado a 1024 tokens.
 
 ## Benchmarks y rendimiento
+Medidos en QCS6490 DragonWing (Hexagon HTP v68, modo `burst`, `ctx_len=1024`):
 
-Datos publicados para QCS6490 DragonWing (Hexagon HTP v68, modo `burst`, `ctx_len=1024`, W4A16 + UINT8 KV + W8 head):
-
-| Hardware | Precisión | Binario (AR=1 / AR=64) | pp128 (tok/s) | tg32 (tok/s) | RSS / Temp |
+| Hardware | Precision | Binario (`AR=1` / `AR=64`) | `pp128` (tokens/s) | `tg32` (tokens/s) | RSS / Temp |
 |---|---|---:|---:|---:|---|
 | QCS6490 DragonWing | W4A16 + UINT8 KV + W8 head | 1.005,6 MB / 747,6 MB | 227,44 | 10,51 | 244 MB / 59,0 °C |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) para esta versión cuantizada.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM/uso de memoria: el binario QNN ocupa 1.005,6 MB (AR=1) o 747,6 MB (AR=64); el proceso consume 244 MB de RSS en el hardware de referencia. No se especifica VRAM porque el modelo se ejecuta en NPU y memoria compartida del SoC.
-- Hardware recomendado: plataformas con Qualcomm Dragonwing/Hexagon HTP v68, evaluado en QCS6490 DragonWing.
-- No apto para GPU NVIDIA/AMD en su forma actual; los binarios QNN son específicos de Hexagon. En el hardware evaluado la temperatura alcanza 59,0 °C.
-- Despliegue: `onnxruntime` y `onnxruntime-qnn` en Python; el repositorio incluye `run_lfm3_qc.py`. No se documenta despliegue con vLLM, llama.cpp, Ollama ni TGI.
-- Throughput medido: 227,44 tokens/s en prefill (`pp128`) y 10,51 tokens/s en generación (`tg32`) para `ctx_len=1024`.
+- Hardware objetivo principal: NPU Qualcomm Hexagon, concretamente HTP v68 en las pruebas publicadas (QCS6490 DragonWing).
+- Memoria del binario: 1.005,6 MB con `AR=1` y 747,6 MB con `AR=64`.
+- Memoria residente (RSS) medida: 244 MB; temperatura registrada: 59,0 °C.
+- No es un formato ejecutable en GPU consumer (RTX, A100, H100): el repositorio contiene binarios de contexto QNN, no safetensors ni GGUF.
+- Despliegue: `onnxruntime` y `onnxruntime-qnn`, con dependencias `numpy`, `tokenizers<1` y `huggingface-hub`.
+- vLLM, llama.cpp, Ollama o TGI no se mencionan como soportados en la informacion disponible.
+- Rendimiento medido: `pp128` de 227,44 tokens/s y `tg32` de 10,51 tokens/s en QCS6490.
 
 ## Comparativa con modelos similares
+| Modelo | Parametros | Contexto | Hardware objetivo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Xylolabs/LFM3-1.7B-QC | 1,7B | 1024 tokens | Qualcomm Hexagon NPU (QNN) | lfm1.0 | Hugging Face (353 descargas) |
+| LiquidAI/LFM3-1.7B | 1,7B | no disponible | generico | lfm1.0 | Hugging Face |
+| Otras variantes cuantizadas de LFM3-1.7B | 1,7B | no disponible | no disponible | lfm1.0 | no disponible |
 
-| Modelo | Parámetros | Contexto | Distribución | Licencia | Notas |
-|---|---:|---|---|---|---|
-| LFM3-1.7B-QC | ~1,7B | 1024 tokens en el binario QC | Binarios QNN para Hexagon + ONNX | lfm1.0 | Cuantización W4A16 optimizada para NPU Qualcomm |
-| LiquidAI/LFM3-1.7B (base) | ~1,7B | no disponible en la información proporcionada | Pesos originales | lfm1.0 | Modelo de referencia, ejecutable en GPU o CPU |
-| Qwen2.5-1.5B | ~1,5B | 32.768 tokens (modelo típico de la familia) | ONNX/GGUF/safetensors disponibles | Apache 2.0 (según la familia) | No disponible en versión específica para Hexagon en la información proporcionada |
-| Gemma 2 2B | ~2,0B | 8192 tokens | GGUF/ONNX | Términos de la familia Gemma | No ofrecida como binario QNN en la información disponible |
-
-La comparativa con otras alternativas de borde depende de que exista una conversión QNN equivalente; en la información proporcionada no se detallan otros modelos con empaquetado similar.
+La comparativa directa de rendimiento con otros modelos equivalentes no esta disponible; el unico dato publicado es el benchmark sobre QCS6490 DragonWing.
 
 ## Limitaciones y advertencias
-
-- El contexto está limitado a 1024 tokens en esta configuración; no es adecuado para documentos largos ni conversaciones extensas en un único turno.
-- La cuantización W4A16 puede degradar la calidad de generación respecto al modelo original en tareas de razonamiento o código.
-- La model card no documenta datos de sesgo ni evaluación de alucinación; conviene medir calidad en el dominio de despliegue.
-- Los binarios dependen de la NPU Hexagon HTP v68 y de `onnxruntime-qnn`; no son portables a otras plataformas sin reconversión.
-- La licencia LFM Open License v1.0 puede imponer obligaciones y restricciones para uso comercial; revisar `LICENSE` y `NOTICE` antes de producción.
-- El proyecto es comunitario y no está afiliado ni respaldado por Qualcomm; las marcas (Qualcomm, Hexagon, Dragonwing) son de su propietario.
-- La conversión se congeló sobre un commit concreto del modelo base (`f382538cba9c99c6706a608e91c567c7b530b751`); cambios en el modelo base no estarán reflejados.
+- Contexto maximo de 1024 tokens, insuficiente para tareas que requieran ventanas largas.
+- Solo cubre ingles, coreano, chino y japones; no se declara soporte de espanol.
+- Formato QNN especifico de NPU Hexagon: no se puede cargar en GPU ni en CPU con las herramientas habituales (transformers, llama.cpp, vLLM).
+- Licencia LFM Open License v1.0 (lfm1.0): revisar el fichero LICENSE y NOTICE antes de uso comercial, ya que las condiciones no estan detalladas en la informacion disponible.
+- No es un proyecto oficial de Qualcomm; la propia model card lo declara como proyecto comunitario independiente y aclara que Qualcomm, Dragonwing y Hexagon son marcas de Qualcomm Incorporated.
+- Riesgo de alucinacion no evaluado en la informacion disponible; los benchmarks publicados son de rendimiento, no de calidad.
+- Sesgos conocidos no disponibles.
+- Solo se publicado un punto de medicion (un unico hardware y una unica configuracion de precision).
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/Xylolabs/LFM3-1.7B-QC
-- Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Guía de ejecución del Model Zoo: https://modelzoo.xylolabs.com/m/lfm3-1.7b-qc/
-- Repositorio de benchmarks: https://github.com/XylolabsInc/npu-benchmarks
-- Repositorio del pipeline de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B/tree/f382538cba9c99c6706a608e91c567c7b530b751
+- Guia de ejecucion del model zoo: https://modelzoo.xylolabs.com/m/lfm3-1.7b-qc/
+- Benchmarks de NPU: https://github.com/XylolabsInc/npu-benchmarks
+- Repositorio de referencia para cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Fichero de benchmarks citado en la model card: BENCHMARKS.md (dentro del repositorio)
+- Licencia y aviso: LICENSE y NOTICE (dentro del repositorio)

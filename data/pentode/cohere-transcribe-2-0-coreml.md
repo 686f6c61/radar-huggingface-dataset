@@ -2,95 +2,99 @@
 
 ## Resumen
 
-Pentode/cohere-transcribe-2.0-coreml es una conversión no oficial a Core ML de los modelos de reconocimiento automático del habla Cohere Transcribe 2 (2B parámetros) y Cohere Transcribe 2 Nano (456M parámetros) de Cohere Labs. El objetivo es ejecutar transcripción de voz completamente en dispositivo en iPhone, iPad y Mac con Apple Silicon, aprovechando el Neural Engine y sin depender de servicios en la nube. El repositorio incluye siete variantes compiladas (`.mlmodelc`) con distintos niveles de precisión (fp32, fp16 y pesos fp16 almacenados en 8 bits) y se usa a través del paquete Swift TranscribeKit.
+Pentode/cohere-transcribe-2.0-coreml es una conversion no oficial a Core ML de los modelos de reconocimiento automatico del habla Cohere Transcribe 2 (2B parametros) y Cohere Transcribe 2 Nano (456M parametros), desarrollados por Cohere y Cohere Labs. El repositorio ofrece siete variantes compiladas en formato `.mlmodelc` junto con el tokenizador y un fichero de configuracion, pensadas para ejecutarse integramente en un iPhone o en un Mac con Apple silicon, aprovechando el Neural Engine y la GPU, sin enviar audio a la nube.
 
-La relevancia práctica está en el rendimiento: la variante `nano-8bit` (473 MB) alcanza 200 veces tiempo real en un Mac con M5 Pro y unas 70 veces tiempo real en un iPhone 16 Pro Max, con una tasa de error de palabra (WER) de 3,70 % sobre 1.817 enunciados, prácticamente idéntica a la del modelo original en PyTorch. Soporta 14 idiomas (árabe, chino, neerlandés, inglés, francés, alemán, griego, italiano, japonés, coreano, polaco, portugués, español y vietnamita), transcripción literal o limpia y detección opcional de idioma.
-
-Al tratarse de una conversión comunitaria, no está respaldada por Cohere ni por Cohere Labs, y la licencia Apache 2.0 se hereda del modelo base. Requiere iOS 18 o superior y macOS 15 o superior sobre Apple Silicon.
+El modelo resuelve transcripcion de voz multilingue en 14 idiomas (arabe, chino, neerlandes, ingles, frances, aleman, griego, italiano, japones, coreano, polaco, portugues, espanol y vietnamita) con transcripciones literales o limpias y deteccion de idioma opcional. Su relevancia radica en el rendimiento en dispositivo: la variante `nano-8bit` alcanza 200 veces tiempo real en un Mac M5 Pro y 70 veces tiempo real en un iPhone 16 Pro Max, con un tamano de 473 MB y una tasa de error de palabra de 3,71% sobre 1.817 emisiones, a 0,05 puntos de la referencia PyTorch. La conversion no implica reentrenamiento: los pesos son de Cohere, transformados a precision float32, float16 o float16 con pesos en 8 bits.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de reconocimiento automático del habla (encoder-decoder transformer) convertido a Core ML; no se detalla la arquitectura interna en la información disponible |
-| Parametros totales | 2B (variante 2b) y 456M (variante nano) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Modelo de reconocimiento automatico del habla (speech-to-text) de Cohere Transcribe 2; detalles internos de la arquitectura (transformer, encoder-decoder, etc.) no disponibles en la informacion proporcionada |
+| Parametros totales | 2B (Cohere Transcribe 2) y 456M (Cohere Transcribe 2 Nano) |
+| Parametros activos | No disponible (no consta que sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Float32, float16 y pesos float16 almacenados en 8 bits (`-8bit`) |
-| Idiomas soportados | 14: ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh |
+| Tipos de cuantizacion | float32 (`-fp32`), float16 (`-fp16`) y float16 con pesos almacenados en 8 bits (`-8bit`, `2b-8bit-ne` para Neural Engine) |
+| Idiomas soportados | 14: arabe, chino, neerlandes, ingles, frances, aleman, griego, italiano, japones, coreano, polaco, portugues, espanol y vietnamita |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Core ML compilado (`.mlmodelc`) con tokenizer y fichero de configuración; tamaño del repo 20,1 GB |
+| Formato de pesos | Core ML compilado (`.mlmodelc`), con tokenizador y fichero de configuracion adjuntos |
+| Tamano de variantes | 473 MB (`nano-8bit`), 896 MB (`nano-fp16`), 1,77 GB (`nano-fp32`), 2,20 GB (`2b-8bit-ne`), 8,51 GB (`2b-fp32`); tamano total del repo: 20,1 GB |
+| Libreria | coreml (Swift package TranscribeKit) |
+| Plataformas | iOS 18 o superior y macOS 15 o superior en Apple silicon |
 
 ## Arquitectura y entrenamiento
 
-La ficha describe una conversión de pesos sin reentrenamiento: los pesos son los de Cohere Transcribe 2 y Cohere Transcribe 2 Nano, convertidos a Core ML en distintas precisiones. Cada carpeta del repositorio es una variante que corresponde a un modelo fuente y una precisión: `-fp32`, `-fp16` o `-8bit` (este último es el build float16 con los pesos almacenados en 8 bits, la mitad de tamaño; `2b-8bit-ne` es el build de 8 bits del modelo de 2B optimizado para el Neural Engine).
+La conversion parte de los pesos originales de CohereLabs/cohere-transcribe-2.0 y CohereLabs/cohere-transcribe-2.0-nano sin reentrenamiento. Cada carpeta del repositorio corresponde a una variante: un modelo fuente a una precision concreta (`-fp32`, `-fp16`) o el build float16 con pesos almacenados en 8 bits (`-8bit`, y `2b-8bit-ne`, la variante 8 bits del modelo de 2B optimizada para el Neural Engine). Los modelos se distribuyen como `.mlmodelc` compilados con el tokenizador y un fichero de configuracion.
 
-El paquete Swift TranscribeKit reproduce el front-end de audio original, el prompt y la decodificación greedy del modelo de referencia. No se han publicado en la información disponible detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en los modelos originales. La innovación destacable de esta conversión es la ejecución íntegra en el Neural Engine de Apple, con un modo de bajo consumo de memoria (0,07 GB en `nano-8bit` cuando todo se ejecuta en el Neural Engine) y decodificación en lotes de 16 fragmentos a partir de la versión 0.3 de TranscribeKit.
+El paquete Swift TranscribeKit reproduce el front end de audio original, el prompt y la decodificacion voraz (greedy) del modelo fuente. La coincidencia con la referencia PyTorch se verifica en cada variante: `nano-8bit` produce los mismos tokens que la referencia en 55 de 57 casos (las diferencias se dan en empates cercanos) y `nano-fp16` en 56 de 57. No se han publicado detalles del dataset de entrenamiento, numero de tokens, composicion ni si hubo RLHF o DPO en la informacion disponible.
 
 ## Capacidades
 
-- Transcripción de voz a texto en 14 idiomas, con transcripción literal (verbatim) o limpia.
-- Detección automática de idioma opcional.
-- Ejecución completamente en dispositivo (on-device) en iPhone, iPad y Mac con Apple Silicon, sin llamadas a red.
-- Aceleración por Neural Engine y GPU en Core ML, con selección de unidades de cómputo por variante.
-- Procesamiento por lotes: una llamada puede decodificar 16 fragmentos simultáneamente.
-- Integración nativa en Swift mediante TranscribeKit, con verificación SHA-256 de cada fichero descargado.
-- No se mencionan capacidades de tool calling, agentes, visión ni audio generativo; el modelo es exclusivamente de reconocimiento del habla.
+- Transcripcion de voz a texto en 14 idiomas con modo literal (verbatim) o limpio.
+- Deteccion de idioma opcional.
+- Reproduccion exacta del front end de audio, prompt y decodificacion voraz del modelo original.
+- Ejecucion 100% en dispositivo en iPhone y Mac con Apple silicon (Neural Engine y GPU).
+- Procesamiento por lotes: una llamada por lote decodifica hasta 16 fragmentos simultaneamente (desde la version 0.3 de TranscribeKit).
+- Descarga y verificacion de integridad mediante SHA-256 por fichero a traves de TranscribeKit.
+- Modo de bajo consumo de memoria (0,07 GB en `nano-8bit` con todo en el Neural Engine).
+- No consta soporte de tool calling, vision, audio de entrada distinto de voz ni agentes multi-paso.
 
 ## Casos de uso
 
-- Transcripción de reuniones y notas de voz en el propio dispositivo: la variante `nano-8bit` (473 MB) permite transcribir grabaciones largas en un iPhone 16 Pro Max a unas 70 veces tiempo real, sin enviar audio a servidores externos, lo que simplifica el cumplimiento de privacidad.
-- Subtitulado y accesibilidad en apps iOS y macOS: con 14 idiomas y detección automática de idioma, la app puede generar subtítulos en tiempo casi real para contenido en vídeo o audio en directo.
-- Dictado por voz en aplicaciones de productividad: el modo de bajo consumo de memoria (0,07 GB en `nano-8bit` con todo en el Neural Engine) permite integrar el dictado en apps con presupuesto de memoria ajustado.
-- Procesamiento por lotes de archivos de audio en Mac: la decodificación en lotes de 16 fragmentos alcanza 469 veces tiempo real en `nano-8bit` sobre un M5 Pro, adecuada para transcribir archivos de entrevistas o podcasts de forma masiva.
-- Transcripción con máxima fidelidad al modelo original: la variante `nano-fp32` o `2b-fp32` reproduce la salida del modelo de referencia y se usaría en pipelines de evaluación o en casos donde la exactitud de tokens sea crítica.
-- Integración en apps de atención al cliente o call centers en dispositivo: la variante `2b-8bit-ne` (2,18 GB) ofrece la mejor precisión para teléfonos con 8 GB de memoria, a 27 veces tiempo real, lo que permite transcribir llamadas sin salir del dispositivo.
-- Pipelines de investigación en macOS: el paquete permite comparar variantes y precisiones con el modelo PyTorch de referencia, útil para validar conversiones y medir WER en conjuntos propios.
+- Transcripcion en dispositivo en apps de notas de voz para iPhone: `nano-8bit` (473 MB) se ejecuta integramente en el Neural Engine a 70 veces tiempo real en un iPhone 16 Pro Max, sin salida a red, apto para privacidad de datos.
+- Subtitulado y actas de reuniones en Mac: una llamada por lote decodifica hasta 16 fragmentos y alcanza 469 veces tiempo real en un M5 Pro, adecuado para procesar grabaciones largas en segundo plano.
+- Dictado multilingue en apps de mensajeria: la deteccion de idioma opcional y los 14 idiomas cubiertos permiten transcribir sin seleccionar el idioma manualmente.
+- Atencion al cliente local en kioscos o terminales iOS: transcripcion sin conexion de llamadas o mensajes de voz con modo limpio de transcripcion, cumpliendo requisitos de procesamiento local.
+- Accesibilidad para personas con discapacidad auditiva: conversion de voz a texto en tiempo real en dispositivos Apple con latencia baja gracias a la ejecucion en Neural Engine.
+- Preprocesado de audio en flujos de datos en Mac: lotes de hasta 16 fragmentos con prioridad de fondo permiten automatizar transcripciones masivas sin GPU dedicada.
+- Aplicaciones de campo sin conectividad: el paquete completo pesa 473 MB, viable para distribuir con la app y operar en entornos sin red.
 
 ## Benchmarks y rendimiento
 
-| Variante | Modelo fuente | Tamano | WER (1.817 enunciados) | Velocidad M5 Pro | Velocidad iPhone 16 Pro Max | Memoria pico |
-|---|---|---|---|---|---|---|
-| `nano-8bit` | cohere-transcribe-2.0-nano | 473 MB | 3,70 % | 200x tiempo real (llamada por archivo); 469x en lote de 16 | 70x tiempo real (0.2.0, Neural Engine) | 0,4 GB (0,07 GB modo bajo consumo) |
-| `nano-fp16` | cohere-transcribe-2.0-nano | 896 MB | 3,72 % | No medido en 0.2.0; 108-115x en 0.1.0 | 41x tiempo real (0.1.0) | 0,3-0,4 GB (1,2 GB en iPhone) |
-| `nano-fp32` | cohere-transcribe-2.0-nano | 1,77 GB | No disponible | 44-54x tiempo real | No disponible | No disponible |
-| `2b-8bit-ne` | cohere-transcribe-2.0 | 2,18 GB | No disponible | 91-95x tiempo real; 120-140x en lote | 27x tiempo real (0.1.0) | No disponible |
-| `2b-fp32` | cohere-transcribe-2.0 | 8,51 GB | No disponible | 22-23x tiempo real | No disponible | No disponible |
+| Metrica | `nano-8bit` | `nano-fp16` | `nano-fp32` / `2b-fp32` | `2b-8bit-ne` | `2b-fp16` (referencia) |
+|---|---|---|---|---|---|
+| Tasa de error de palabra (1.817 emisiones) | 3,71% | 3,72% | No disponible | No disponible | No disponible |
+| Coincidencia exacta de tokens con la referencia | 98,2% (55/57) | 99,1% (56/57) | Identica por construccion | No disponible | No disponible |
+| Velocidad en Mac M5 Pro | 200x tiempo real (llamada por fichero, v0.2.0); 469x en lote | No medida desde 0.1.0 (108-115x en 28 clips en 0.1.0) | 44-54x (`nano-fp32`); 22-23x (`2b-fp32`) | 91-95x; ~120x en lote | No disponible |
+| Velocidad en iPhone 16 Pro Max | 70x tiempo real (v0.2.0) | 41x (v0.1.0) | No disponible | 27x (v0.1.0) | No disponible |
+| Memoria pico | 0,4 GB (0,07 GB modo bajo en Neural Engine); 0,9 GB en iPhone | 0,3-0,4 GB (v0.1.0) | No disponible | No disponible | No disponible |
 
-Además, la ficha indica que `nano-8bit` produce los mismos tokens que la referencia PyTorch en 55 de 57 casos (las diferencias están en empates cercanos) y `nano-fp16` en 56 de 57 casos, con una diferencia de logits de 0,00059 en el caso restante. El WER se mantiene dentro de 0,05 puntos respecto al modelo original.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible; los datos mostrados corresponden a evaluacion propia del conversion con 1.817 emisiones y mediciones de velocidad en hardware Apple.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: desde 0,07 GB (modo bajo consumo de `nano-8bit` en Neural Engine) hasta 8,51 GB para `2b-fp32`.
-- Hardware objetivo: iPhone, iPad y Mac con Apple Silicon; requisitos de sistema iOS 18 o superior y macOS 15 o superior.
-- Aceleración: Neural Engine y GPU mediante Core ML; en Mac se recomienda encoder en GPU y CrossKV y decoder en Neural Engine para `nano-fp16`.
-- Cabe en iPhone 16 Pro Max con `nano-8bit` (0,8 GB medidos en 0.1.0) y con `2b-8bit-ne` en teléfonos con 8 GB de memoria.
-- Opciones de despliegue: paquete Swift TranscribeKit (https://github.com/zlichtman/TranscribeKit) sobre Core ML; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a Core ML.
-- Latencia y throughput: 200x tiempo real en M5 Pro con `nano-8bit` (llamada por archivo) y 469x en lote de 16; 70x tiempo real en iPhone 16 Pro Max con `nano-8bit` y 27x con `2b-8bit-ne`.
+- VRAM/memoria estimada: 0,4 GB de pico para `nano-8bit` (0,07 GB con el modo de bajo consumo que descarga todo en el Neural Engine); 0,9 GB en iPhone; 0,3-0,4 GB para `nano-fp16`; el resto de variantes sin dato de memoria pico.
+- GPU recomendadas: Mac con Apple silicon (M5 Pro es la referencia medida) e iPhone 16 Pro Max; un iPhone con 8 GB de memoria es requisito indicado para `2b-8bit-ne`.
+- Cabe en hardware de consumidor Apple: si, todas las variantes caben en iPhone y Mac con Apple silicon; no es compatible con GPU NVIDIA ni AMD, ya que usa Core ML.
+- Opciones de despliegue: Core ML con el Swift package TranscribeKit (iOS 18+ / macOS 15+); no consta soporte de vLLM, llama.cpp, Ollama ni TGI al ser un modelo de Core ML.
+- Latencia y throughput: `nano-8bit` a 200x tiempo real en M5 Pro y 70x en iPhone 16 Pro Max; `2b-8bit-ne` a 27x en iPhone y 91-95x en Mac; `nano-fp32` y `2b-fp32` a 44-54x y 22-23x en Mac, respectivamente. En lote, `nano-8bit` alcanza 469-555x tiempo real en M5 Pro.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Pentode/cohere-transcribe-2.0-coreml (`nano-8bit`) | 456M | No disponible | WER 3,70 %; 200x tiempo real en M5 Pro | Apache 2.0 | Hugging Face, conversión no oficial |
-| CohereLabs/cohere-transcribe-2.0-nano (original) | 456M | No disponible | Referencia PyTorch; WER de referencia | Apache 2.0 | Hugging Face, oficial |
-| CohereLabs/cohere-transcribe-2.0 (original) | 2B | No disponible | No disponible en la información | Apache 2.0 | Hugging Face, oficial |
+| Pentode/cohere-transcribe-2.0-coreml (`nano-8bit`) | 456M | No disponible | 3,71% WER; 70x tiempo real en iPhone | Apache 2.0 | Hugging Face (conversion no oficial) |
+| CohereLabs/cohere-transcribe-2.0-nano (original) | 456M | No disponible | Referencia para la conversion | No disponible en la informacion | Hugging Face |
+| CohereLabs/cohere-transcribe-2.0 (original) | 2B | No disponible | Referencia para la conversion | No disponible en la informacion | Hugging Face |
+| Whisper de OpenAI | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone en la información proporcionada de datos de benchmarks de otros modelos comparables (por ejemplo, Whisper) para incluir en la comparativa.
+La comparativa se limita a los modelos fuente originales, ya que no se han proporcionado datos de otros modelos competidores en la informacion disponible. La diferencia clave de la conversion es el despliegue en dispositivo Apple y la practica equivalencia de errores con el original a menor tamano en `nano-8bit`.
 
 ## Limitaciones y advertencias
 
-- Conversión no oficial: no está hecha, revisada ni respaldada por Cohere o Cohere Labs; "Cohere" es marca registrada de Cohere Inc. y se usa solo para identificar los modelos originales.
-- Restricción de plataforma: requiere iOS 18 o superior y macOS 15 o superior sobre Apple Silicon; no funciona en Windows, Linux ni Android.
-- Riesgo de alucinación y errores de transcripción: aunque el WER es bajo (3,70 % en la variante `nano-8bit`), existen diferencias de tokens frente a la referencia en empates cercanos, y no se han publicado métricas por idioma.
-- Limitaciones de idioma: solo 14 idiomas; no se especifica cobertura de acentos, dialectos ni audio con ruido.
-- Licencia Apache 2.0: permite uso comercial, pero al ser una conversión comunitaria conviene revisar los términos del modelo base y de TranscribeKit antes de producción.
-- Tamaño del repositorio: 20,1 GB, aunque cada variante descargada es mucho menor (473 MB a 8,51 GB).
-- Sin datos publicados sobre sesgos, contexto máximo, composición del entrenamiento ni latencias en dispositivos distintos de los medidos.
+- La conversion es no oficial: no esta fabricada, respaldada, revisada ni soportada por Cohere ni Cohere Labs. "Cohere" es marca registrada de Cohere Inc. y se usa solo para identificar los modelos originales.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; son los heredados del modelo original de Cohere.
+- Riesgo de alucinacion en transcripcion: no consta evaluacion especifica; las diferencias de tokens frente a la referencia se producen en empates cercanos de logits.
+- Limitacion de plataforma: solo iOS 18 o superior y macOS 15 o superior en Apple silicon; no se ejecuta en otros sistemas.
+- La variante `2b-8bit-ne` en iPhone requiere telefonos con 8 GB de memoria.
+- Las metricas de velocidad de `nano-8bit` en Mac se midieron en una maquina con carga (busy machine) y las de versiones anteriores no son extrapolables directamente.
+- No consta restriccion adicional de licencia para uso comercial: la licencia del repositorio es Apache 2.0, condicionada a la licencia del modelo original de Cohere no detallada aqui.
+- Caveat para produccion: al ser una conversion comunitaria con 0 descargas y 1 like en el momento de la ficha, no existe garantia de mantenimiento continuado ni soporte oficial.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Pentode/cohere-transcribe-2.0-coreml
+- Hugging Face: https://huggingface.co/Pentode/cohere-transcribe-2.0-coreml
+- Modelo base (2B): https://huggingface.co/CohereLabs/cohere-transcribe-2.0
+- Modelo base (nano): https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
 - Paquete Swift TranscribeKit: https://github.com/zlichtman/TranscribeKit
-- Modelo base Cohere Transcribe 2: https://huggingface.co/CohereLabs/cohere-transcribe-2.0
-- Modelo base Cohere Transcribe 2 Nano: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
+- No se han encontrado otros enlaces (papers, blogs, demos) en la informacion disponible.

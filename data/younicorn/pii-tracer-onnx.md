@@ -1,106 +1,90 @@
 # Younicorn/PII-Tracer-ONNX
 
 ## Resumen
+PII-Tracer-ONNX es la conversion a ONNX del modelo perplexity-ai/PII-Tracer, una herramienta de token-classification orientada a la deteccion y enmascarado de datos personales identificables (PII). Lo publica el usuario Younicorn y su proposito es ofrecer el modelo base en multiples precisiones cuantizadas (fp16, q8f16, int16, int8, q8 y dos variantes dinamicas q4 personalizadas) dentro de un unico repositorio de 10,8 GB.
 
-PII-Tracer-ONNX es la exportación a formato ONNX del modelo perplexity-ai/PII-Tracer, un modelo de clasificación de tokens (token-classification) orientado a la detección y enmascarado de información personal identificable (PII). Lo publica el usuario Younicorn y su propósito es ofrecer el modelo en múltiples precisiones cuantizadas dentro de un único repositorio, de modo que cualquier runtime de ONNX Runtime (Python, C++, C#, transformers.js) pueda cargarlo directamente sin depender de PyTorch.
+El modelo base deriva de la familia Qwen3, procesa texto en ingles y multilingue y se orienta a privacidad: su salida son etiquetas de token para localizar entidades sensibles antes de enmascararlas. La relevancia practica es que permite ejecutar la deteccion de PII tanto en servidor (GPU con CUDA, CPU, TensorRT) como en cliente (WebGPU y WASM en navegador), algo clave para cumplir normativa de proteccion de datos sin enviar contenido sensible a terceros. La licencia MIT del modelo base se mantiene en esta conversion.
 
-El modelo base está construido sobre arquitectura Qwen3 y se distribuye en siete variantes de precisión que van desde fp16 (1.546 MB) hasta cuantizaciones dinámicas de 4 bits (488 MB), con fidelidad declarada frente al grafo float32 de referencia entre 0,913 y 1,000 en similitud coseno. El repositorio ocupa 9,8 GB e incluye los grafos ONNX junto a sus pesos externos (`*.onnx_data`).
-
-Su relevancia actual radica en el despliegue de detección de PII en entornos con restricciones de memoria o en el navegador: las variantes q8f16, yd-q4xf16 y yd-q4mf16 mantienen una fidelidad superior a 0,94 y funcionan con WebGPU y WASM usando onnxruntime-web 1.30 o posterior.
-
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+## Especificaciones tecnicas
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3), tarea de token-classification |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
+| Arquitectura | Transformer (token-classification), derivada de Qwen3 segun las etiquetas del repositorio |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | fp16, q8f16, int16 (A16W8), int8 (W8A8 estático), q8 (int8 dinámico), yd-q4xf16 (5,3 bits de media), yd-q4mf16 (4,85 bits de media) |
-| Idiomas soportados | inglés y multilingüe (según la model card) |
+| Tipos de cuantizacion | fp16, q8f16 (8 bits pesos, compute fp16), int16 (A16W8), int8 estatico (W8A8), q8 dinamico, yd-q4xf16 (5,3 bits medios), yd-q4mf16 (4,85 bits medios) |
+| Idiomas soportados | Ingles y multilingue (segun la etiqueta language del repositorio; no se enumeran idiomas concretos) |
 | Licencia | MIT |
-| Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
+| Formato de pesos | ONNX con pesos externos (`*.onnx_data`), archivos `onnx/{componente}_{precision}.onnx` |
 
 ## Arquitectura y entrenamiento
+La arquitectura de red subyacente corresponde al modelo base perplexity-ai/PII-Tracer, un transformer de token-classification etiquetado con el tag qwen3. La publicacion no detalla el numero de capas, dimension de embeddings ni el regimen de entrenamiento (tokens, composicion del dataset, RLHF o DPO), por lo que esos datos no estan disponibles en la informacion proporcionada.
 
-El modelo base es perplexity-ai/PII-Tracer, basado en la familia Qwen3 y especializado en clasificación de tokens para enmascarado de PII. Esta ficha corresponde exclusivamente a la conversión a ONNX: el autor no documenta en la model card datos sobre el entrenamiento del modelo original (número de tokens, composición del dataset, uso de RLHF o DPO), por lo que esa información debe consultarse en la ficha de perplexity-ai/PII-Tracer.
-
-La innovación técnica de esta versión está en el empaquetado multiformato: cada componente se publica como `onnx/{componente}_{precisión}.onnx` con sus pesos externos adjuntos, cubriendo desde fp16 hasta cuantizaciones dinámicas de 4 bits denominadas "Youni Dynamic". El autor indica que las variantes que perdían calidad o no aportaban ganancia fueron eliminadas, y que los grafos float32 de referencia no se publican. Las mediciones de fidelidad, velocidad y memoria se realizaron sobre una NVIDIA RTX 4070 Ti (12 GB) con CUDA y un Intel i7-8700K con ONNX Runtime 1.29; la fidelidad se define como la similitud coseno de las salidas frente al grafo float32 sobre entradas reales.
+La innovacion principal de esta conversion es el empaquetado multi-precision en ONNX: cada componente se ofrece en varios niveles de cuantizacion para distintos backends. Las variantes `yd-q4xf16` y `yd-q4mf16` son cuantizaciones dinamicas propias ("Youni Dynamic") que promedian 5,3 y 4,85 bits respectivamente manteniendo compute en fp16. Segun el autor, las variantes que perdian calidad o no aportaban ventaja fueron eliminadas, y los grafos fp32 de referencia no se publican. Se documentan valores de fidelidad (similitud coseno frente a fp32) de 1,000 para fp16, q8f16 e int16; 0,955 para yd-q4xf16; 0,944 para q8; 0,913 para yd-q4mf16 y 0,910 para int8.
 
 ## Capacidades
-
-- Detección y enmascarado de información personal identificable (PII) mediante clasificación de tokens.
-- Soporte multilingüe declarado en la model card (inglés y multilingüe).
-- Ejecución multiplataforma vía ONNX Runtime: Python, C++, C# y transformers.js.
-- Ejecución en navegador mediante WebGPU y WASM con onnxruntime-web 1.30 o posterior.
-- Ejecución en NPU, TensorRT, WebNN y WASM en las precisiones int16 e int8.
-- Cuantizaciones dinámicas de 4 bits (yd-q4xf16, yd-q4mf16) con cómputo en float16.
-- No se documentan capacidades de generación de texto, razonamiento, tool calling ni agentes: la tarea del modelo es exclusivamente de clasificación de tokens.
+- Token-classification para deteccion de PII: identifica y clasifica por token entidades sensibles para su enmascarado.
+- Pipeline de enmascarado de datos personales (pii_masking) como uso principal.
+- Ejecucion multibackend: GPU CUDA, CPU, NPU, TensorRT, WebNN, WebGPU y WASM.
+- Inferencia en navegador mediante onnxruntime-web 1.30 o superior (import `onnxruntime-web/webgpu`).
+- Integracion directa via ONNX Runtime desde Python, C++, C# y transformers.js.
+- Soporte linguistico en ingles y multilingue segun las etiquetas del repositorio.
+- Se desconoce si el modelo base soporta tool calling, modo razonamiento o vision; no hay datos al respecto.
 
 ## Casos de uso
-
-- Anonimización de documentos antes de enviarlos a un LLM de terceros: el modelo etiqueta los tokens correspondientes a PII y permite sustituirlos por marcadores antes de la llamada a la API, reduciendo la exposición de datos personales.
-- Procesamiento en el navegador de formularios y textos introducidos por el usuario: las variantes q8f16, yd-q4xf16 y yd-q4mf16 funcionan con WebGPU y WASM, de modo que la detección de PII ocurre en el cliente sin enviar el texto a un servidor.
-- Filtrado previo en pipelines de ingesta de logs y tickets de soporte: la variante int8 (477 MB de memoria, 2,0 ejecuciones/s en CPU) permite ejecutar la detección en servidores sin GPU antes de almacenar o indexar el contenido.
-- Cumplimiento normativo en flujos de datos: integración en un paso de preprocesado que marca y enmascara PII en registros antes de su persistencia, con la licencia MIT facilitando el uso comercial.
-- Despliegue en dispositivos con NPU: las variantes int16 e int8 están preparadas para NPU, TensorRT y WebNN, lo que permite ejecutar la detección en hardware de borde.
-- Redacción de datasets de entrenamiento: uso del modelo para eliminar PII de corpus antes de publicarlos o compartirlos con terceros.
-- Protección de datos en aplicaciones de escritorio multiplataforma: al ser ONNX, el mismo grafo se carga desde C++, C# o Python sin reescritura del modelo.
+- Saneado previo de logs y telemetria: el modelo etiqueta entidades PII en cada linea o bloque antes de almacenarse, y las variantes int8/q8 permiten ejecutarlo en CPU de bajo coste con fidelidad superior a 0,9.
+- Enmascarado en formularios web sin servidor: cargando fp16, q8f16 o yd-q4xf16 con WebGPU o WASM, la deteccion se hace en el cliente y los datos sensibles no salen del navegador.
+- Redaccion de documentos para conjuntos de datos de investigacion: se procesan corpus en multilingue y se sustituyen nombres, direcciones o identificadores antes de compartirlos.
+- Cumplimiento RGPD en pipelines ETL: integrando el modelo en el preprocesado de ingesta para anonimizar registros antes de persistirlos o exportarlos.
+- Despliegue en dispositivos sin GPU: las variantes int16, int8 y q8 estan pensadas para NPU/CPU y WASM, con 474 MB de memoria para int8 y 459 MB para q8.
+- Servicio de inferencia con alto throughput en GPU: con fp16 o q8f16 en CUDA y lotes ajustados, el autor mide hasta 43,3 runs/s (fp16) y 39,1 runs/s (q8f16) en una RTX 4070 Ti.
+- Preprocesado de conversaciones para analitica: se aplica sobre transcripciones en ingles y otros idiomas para limpiar el texto antes de enviarlo a modelos aguas abajo.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la informacion disponible. El autor aporta metricas internas de fidelidad y velocidad en una RTX 4070 Ti (12 GB) con ONNX Runtime 1.29:
 
-La model card no publica benchmarks de calidad de la tarea de clasificación (F1, precisión, recall) ni comparaciones con otros modelos. Sí publica métricas de fidelidad, velocidad y memoria por precisión, medidas en una RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29:
-
-| Precisión | Tamaño | Ejecuta en | Fidelidad a float32 | Velocidad | Memoria |
+| Precision | Tamano | Backends | Fidelidad | Velocidad | Memoria |
 |---|---|---|---|---|---|
-| fp16 | 1.546 MB | GPU, CPU, WebGPU, WASM | 1,000 | 43,3 ejecuciones/s (GPU) | 1.523 MB |
-| q8f16 | 792 MB | GPU, CPU, WebGPU, WASM | 1,000 | 39,1 ejecuciones/s (GPU) | 1.069 MB |
-| int16 | 1.067 MB | NPU, CPU, WebNN, WASM | 1,000 | no disponible | no disponible |
-| int8 | 1.067 MB | NPU, TensorRT, CPU, WebNN, WASM | 0,924 | 2,0 ejecuciones/s (CPU) | 477 MB |
-| q8 | 598 MB | CPU, WASM | 0,944 | 2,9 ejecuciones/s | 459 MB |
-| yd-q4xf16 | 523 MB | GPU, CPU, WebGPU, WASM | 0,955 | 37,8 ejecuciones/s (GPU) | 745 MB |
-| yd-q4mf16 | 488 MB | GPU, CPU, WebGPU, WASM | 0,913 | 38,4 ejecuciones/s (GPU) | 709 MB |
+| fp16 | 1.546 MB | GPU, CPU, WebGPU, WASM | 1,000 | 43,3 runs/s (GPU) | 1.523 MB |
+| q8f16 | 792 MB | GPU, CPU, WebGPU, WASM | 1,000 | 39,1 runs/s (GPU) | 1.069 MB |
+| int16 | 1.067 MB | NPU, CPU, WebNN, WASM | 1,000 | no medido | no medido |
+| int8 | 1.067 MB | NPU, TensorRT, CPU, WebNN, WASM | 0,910 | 5,2 runs/s (CPU) | 474 MB |
+| q8 | 598 MB | CPU, WASM | 0,944 | 2,9 runs/s | 459 MB |
+| yd-q4xf16 | 523 MB | GPU, CPU, WebGPU, WASM | 0,955 | 37,8 runs/s (GPU) | 745 MB |
+| yd-q4mf16 | 488 MB | GPU, CPU, WebGPU, WASM | 0,913 | 38,4 runs/s (GPU) | 709 MB |
 
-Notas del autor: una ejecución equivale a una llamada de cada componente sobre entradas grabadas; la memoria es la que consume el proceso en carga ligera y aumenta con lotes mayores o con el pool de memoria por defecto de ONNX Runtime; el tamaño es lo que carga un programa (un decodificador fusionado o su par dividido, no ambos).
+Nota: un "run" es una llamada a todos los componentes sobre entradas grabadas.
 
 ## Requisitos de hardware
-
-- VRAM estimada: entre 459 MB (q8, CPU/WASM) y 1.523 MB (fp16) según la precisión y la memoria del proceso medida por el autor.
-- GPU recomendadas: el autor midió sobre una NVIDIA RTX 4070 Ti (12 GB) con CUDA; las variantes GPU (fp16, q8f16, yd-q4xf16, yd-q4mf16) alcanzan entre 37,8 y 43,3 ejecuciones/s en esa tarjeta.
-- Cabe en GPU de consumo: sí, con un consumo de memoria de proceso inferior a 1,6 GB en todas las precisiones medidas.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#), transformers.js, onnxruntime-web con WebGPU o WASM (versión 1.30 o posterior para WebGPU), TensorRT y WebNN en las variantes int8/int16, NPU en int16/int8.
-- Latencia y throughput: 43,3 ejecuciones/s en GPU con fp16, 39,1 con q8f16, 37,8 con yd-q4xf16 y 38,4 con yd-q4mf16; en CPU, 2,0 ejecuciones/s con int8 y 2,9 con q8.
-- Advertencia de WebGPU: con el import plano de `onnxruntime-web` (proveedor WebGPU antiguo), las capas de 8 bits (q8f16, yd-q4xf16, yd-q4mf16) no cargan y algunos grafos fp16 producen salidas incorrectas; hay que importar `onnxruntime-web/webgpu` 1.30 o posterior.
+- VRAM estimada: aproximadamente 1,5 GB para fp16, 1,07 GB para q8f16 e int16, 0,75 GB para yd-q4xf16 y 0,71 GB para yd-q4mf16 (medido como memoria de proceso con carga ligera).
+- Memoria en CPU: 474 MB para int8, 459 MB para q8 y valores similares al tamano de fichero en el resto.
+- Cabe en GPU de consumo: el autor lo midio en una NVIDIA RTX 4070 Ti de 12 GB; por el uso de memoria, cabria tambien en GPUs de 4-6 GB en las variantes fp16/q8f16.
+- GPU recomendadas: RTX 4070 Ti (medida por el autor) o superiores; en servidor A100/H100 no hay mediciones publicadas.
+- CPU: probado con un Intel i7-8700K; int8 a 5,2 runs/s y q8 a 2,9 runs/s.
+- Despliegue: ONNX Runtime (Python, C++, C#, TensorRT, WebNN), onnxruntime-web (WebGPU y WASM, version 1.30 o posterior para WebGPU) y transformers.js.
+- Latencia y throughput: valores recogidos en la tabla anterior; en GPU con fp16 o q8f16 se situa en torno a 39-43 runs/s.
 
 ## Comparativa con modelos similares
+No se dispone de datos comparativos de otros modelos de deteccion de PII dentro de la informacion proporcionada.
 
-No se dispone de datos de benchmarks del modelo base ni de comparaciones publicadas en la información proporcionada. La comparativa se limita a las variantes de precisión del propio repositorio:
-
-| Variante | Tamaño | Fidelidad | Velocidad (GPU) | Memoria | Plataformas |
+| Modelo | Parametros | Contexto | Licencia | Distribucion | Notas |
 |---|---|---|---|---|---|
-| fp16 | 1.546 MB | 1,000 | 43,3 ejecuciones/s | 1.523 MB | GPU, CPU, WebGPU, WASM |
-| q8f16 | 792 MB | 1,000 | 39,1 ejecuciones/s | 1.069 MB | GPU, CPU, WebGPU, WASM |
-| int16 | 1.067 MB | 1,000 | no disponible | no disponible | NPU, CPU, WebNN, WASM |
-| int8 | 1.067 MB | 0,924 | 2,0 ejecuciones/s (CPU) | 477 MB | NPU, TensorRT, CPU, WebNN, WASM |
-| q8 | 598 MB | 0,944 | 2,9 ejecuciones/s (CPU) | 459 MB | CPU, WASM |
-| yd-q4xf16 | 523 MB | 0,955 | 37,8 ejecuciones/s | 745 MB | GPU, CPU, WebGPU, WASM |
-| yd-q4mf16 | 488 MB | 0,913 | 38,4 ejecuciones/s | 709 MB | GPU, CPU, WebGPU, WASM |
-
-Comparación con modelos alternativos de detección de PII: no disponible en la información proporcionada.
+| PII-Tracer-ONNX | no disponible | no disponible | MIT | ONNX multi-precision | Conversion a ONNX de perplexity-ai/PII-Tracer |
+| perplexity-ai/PII-Tracer | no disponible | no disponible | MIT | Pesos originales | Modelo base de esta conversion |
+| presidio (Microsoft) | no disponible | no disponible | MIT | Reglas y modelos | Reglas y modelos | Alternativa no disponible en el material |
 
 ## Limitaciones y advertencias
-
-- No se publican métricas de calidad de la tarea de detección de PII (F1, precisión, recall) en la información disponible; la fidelidad coseno mide similitud con el grafo float32, no acierto en la clasificación.
-- La variante yd-q4mf16 pierde aproximadamente un 8,7 % de fidelidad frente a float32 (0,913) y la int8 un 7,6 % (0,924); en aplicaciones sensibles a falsos negativos conviene validar la precisión antes de adoptarlas.
-- Los grafos float32 de referencia no se publican, por lo que no es posible reproducir las mediciones de fidelidad desde el repositorio.
-- Las cifras de velocidad y memoria se midieron con una carga ligera y el pool de memoria por defecto de ONNX Runtime; lotes mayores incrementan el consumo.
-- Con el proveedor WebGPU antiguo del import plano de `onnxruntime-web`, las capas de 8 bits no cargan y algunos grafos fp16 dan salidas erróneas; es obligatorio usar `onnxruntime-web/webgpu` 1.30 o posterior.
-- La model card no documenta sesgos, riesgo de alucinación ni limitaciones de contexto o idioma más allá de la etiqueta "multilingual".
-- La licencia MIT del modelo base se traslada a esta conversión, por lo que el uso comercial está permitido; deben respetarse igualmente los términos del modelo original perplexity-ai/PII-Tracer.
-- El repositorio ocupa 9,8 GB por incluir todas las precisiones; en producción conviene descargar solo la variante necesaria.
+- El modelo base no aparece descrito en detalle en el repositorio; no se conocen sesgos, composicion del entrenamiento ni rendimiento real en PII por tipo de entidad.
+- Fidelidad inferior a fp16 en las variantes int8, q8, yd-q4xf16 y yd-q4mf16 (entre 0,910 y 0,955), con riesgo de perdida de deteccion de entidades poco frecuentes.
+- Los grafos fp32 de referencia no se publican, por lo que no se puede validar la fidelidad contra la implementacion original.
+- En navegador, la importacion estandar `onnxruntime-web` no carga bien las capas de 8 bits ni algunos grafos fp16; hay que usar `onnxruntime-web/webgpu` 1.30 o superior y obtener salidas correctas en fp16.
+- No se documenta explicitamente el tipo de entidades PII reconocidas, la ventana de contexto ni el regimen de entrenamiento, lo que limita la evaluacion de riesgos de produccion.
+- Solo se indica ingles y multilingue de forma generica; la precision en idiomas concretos no esta verificada.
+- Licencia MIT: permite uso comercial y redistribucion, pero deben conservarse avisos de copyright y la limitacion de responsabilidad.
+- Riesgo de alucinacion o falsos positivos no cuantificado en la informacion disponible.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/Younicorn/PII-Tracer-ONNX
+- Repositorio ONNX: https://huggingface.co/Younicorn/PII-Tracer-ONNX
 - Modelo base: https://huggingface.co/perplexity-ai/PII-Tracer
-- Documentación de onnxruntime-web (WebGPU): no disponible en la información proporcionada.
+- ONNX Runtime Web (documentacion oficial): https://onnxruntime.ai/docs/tutorials/web/
+- Documentacion de ONNX Runtime: https://onnxruntime.ai/docs/

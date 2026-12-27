@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Sassa3/imdb-roberta-sentiment",
+  "slug": "sassa3-imdb-roberta-sentiment",
+  "author": "Sassa3",
+  "url": "https://huggingface.co/Sassa3/imdb-roberta-sentiment",
+  "created_at": "2026-12-27T10:24:28.000Z",
+  "updated_at": "2026-12-27T10:32:27.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "onnx",
+    "safetensors",
+    "roberta",
+    "text-classification",
+    "sentiment",
+    "imdb",
+    "en",
+    "dataset:stanfordnlp/imdb",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 124647170,
+  "parameters_human": "124.6M",
+  "storage_bytes": 1122848796,
+  "storage_human": "1.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

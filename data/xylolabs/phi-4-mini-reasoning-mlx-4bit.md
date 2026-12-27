@@ -2,100 +2,98 @@
 
 ## Resumen
 
-Phi-4-mini-reasoning-MLX-4bit es una cuantizacion de 4 bits en formato MLX del modelo microsoft/Phi-4-mini-reasoning, publicada por Xylolabs. Su proposito es permitir la ejecucion del modelo base de razonamiento de Microsoft en Apple Silicon (chips M1/M2/M3/M4 y superiores) usando el framework MLX de Apple, reduciendo el peso en disco a unos 2,55 GB.
+Phi-4-mini-reasoning-MLX-4bit es una cuantización a 4 bits en formato MLX del modelo Phi-4-mini-reasoning de Microsoft, publicada por Xylolabs. Está pensada para ejecutarse con la librería mlx-lm sobre Apple silicon (chips M de Apple), tanto en Mac como en cualquier entorno con MLX. El objetivo es reducir la huella de memoria del modelo base para que pueda caber y ejecutarse en equipos de consumo con memoria unificada.
 
-El modelo base pertenece a la familia Phi-4-mini, una arquitectura transformer orientada a tareas de razonamiento de varios pasos y matematicas. Esta variante cuantizada se distribuye en formato safetensors compatible con mlx-lm (la libreria de inferencia LLM de MLX) y se ofrece como alternativa ligera junto a una version de 8 bits del mismo autor.
+El paquete ocupa 2,55 GB en pesos, un 38 % menos que la versión de 8 bits del mismo autor (4,08 GB), y conserva una ventana de contexto de 32K tokens segun la propia model card. El modelo base pertenece a la familia Phi-4-mini de Microsoft, orientada a razonamiento con modelos pequeños, y aquí se presenta empaquetado y documentado por un tercero con métricas de degradación frente a BF16.
 
-Es relevante para desarrolladores que quieran prototipar o desplegar modelos de razonamiento en local en equipos macOS sin GPU dedicada, ya que la cuantizacion mixta de 4/6/8 bits en capas de atencion y proyecciones permite cargar el modelo en maquinas con 16 GB de memoria unificada manteniendo una ventana de contexto de 32K tokens.
+Es relevante ahora porque permite ejecutar un modelo de razonamiento de la familia Phi-4 en portátiles Apple con memoria unificada sin depender de GPUs dedicadas, y porque el autor publica métricas de fidelidad (KL y Top-1 frente a BF16) que permiten evaluar el coste real de la cuantización a 4 bits. En el momento de redactar esta ficha el repositorio acumula 350 descargas y ningún like.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (tipo Phi-3/Phi-4-mini, segun el campo `phi3` del repo; arquitectura exacta no detallada en la model card) |
-| Parametros totales | No disponible (el recuento de parametros del repo no esta verificado y no debe inferirse) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | 32K tokens (segun la tabla de hardware de la model card) |
-| Tipos de cuantizacion | Cuantizacion MLX 4-bit con mezcla de precision 4/6/8 bits, affine con group size g=64, cuantizacion OBS; normas, escalas y sesgos en BF16 |
-| Idiomas soportados | No disponible (la model card no lo indica; el modelo base Phi-4-mini-reasoning es multilingue segun Microsoft, pero no se detalla aqui) |
+| Arquitectura | Transformer (familia Phi-3/Phi-4, tag `phi3` en el repo) |
+| Parametros totales | No disponible (el recuento de parametros del repo no esta verificado) |
+| Parametros activos | No disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | 32K tokens (segun la model card) |
+| Tipos de cuantizacion | 4-bit MLX (pesos de 2,55 GB); existe tambien una version 8-bit del mismo autor |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (formato MLX) |
-| Tamano en disco | 2,55 GB (segun la model card); 2.6 GB de tamano del repo |
-| Libreria de inferencia | mlx-lm (framework MLX de Apple) |
-| Modelo base | microsoft/Phi-4-mini-reasoning (`0e3b1e2d`) |
+| Formato de pesos | MLX (safetensors), libreria `mlx`, pipeline `text-generation` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion post-entrenamiento del original microsoft/Phi-4-mini-reasoning, no un modelo entrenado desde cero. La cuantizacion aplica una estrategia de precision mixta con pesos de 4, 6 y 8 bits, cuantizacion affine con tamano de grupo 64, y mantiene las normas (layernorm), las escalas y los sesgos en BF16 para preservar calidad numerica. El autor denomina a este esquema "MLX 4-bit OBS".
+El modelo es una cuantizacion a 4 bits del modelo base `microsoft/Phi-4-mini-reasoning`. La model card no describe la arquitectura interna del modelo base ni los datos de entrenamiento, ni detalla si hubo RLHF, DPO u otras fases de alineamiento. La informacion disponible indica unicamente que la arquitectura pertenece a la familia Phi-3/Phi-4 (tag `phi3` en el repositorio) y que el pipeline es de generacion de texto con soporte conversacional.
 
-No se detalla en la model card ni la arquitectura interna del modelo base (capas, dimensiones, atencion) ni los datos de entrenamiento (tokens, composicion del dataset, uso de RLHF/DPO). Toda la informacion de entrenamiento del original corresponde a la model card de microsoft/Phi-4-mini-reasoning, no incluida aqui.
-
-La innovacion tecnica destacable de esta variant es su esquema de cuantizacion agresivo: en lugar de cuantizar uniformemente todos los pesos a 4 bits, emplea precisiones mixtas (4/6/8 bits) y selecciona componentes criticos (normas, escalas, sesgos) en BF16. El autor reporta metricas de fidelidad frente a la referencia BF16 (ver seccion de benchmarks).
+La innovacion relevante de esta ficha concreta es el proceso de cuantizacion a 4 bits en MLX realizado por Xylolabs, no el entrenamiento del modelo. El autor documenta la fidelidad de la cuantizacion mediante divergencia KL y acuerdo Top-1 frente a los pesos BF16 originales, y publica el metodo en `BENCHMARKS.md`. No se han publicado detalles sobre el dataset de calibracion ni sobre el algoritmo concreto de cuantizacion.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en formato conversacional (`text-generation`, `conversational`).
-- Razonamiento de varios pasos: el modelo base Phi-4-mini-reasoning esta disenado para cadenas de razonamiento, con etiquetas think para el modo de pensamiento.
-- Resolucion de problemas matematicos y logicos (heredado del modelo base).
-- Generacion y analisis de codigo (capacidad del modelo base; no se detalla en esta model card).
-- Soporte de tool calling / function calling: no disponible (no se menciona en la informacion proporcionada).
-- Soporte de agentes multi-paso: no disponible (no se menciona).
-- Capacidades multilingues: no disponible (no se detalla lista de idiomas).
-- Vision y audio: no. Es unicamente un modelo de texto.
+- Generacion de texto conversacional y de un solo turno, segun el pipeline declarado (`text-generation`, `conversational`).
+- Razonamiento en varios pasos, por la naturaleza de la familia Phi-4-mini-reasoning; la model card no detalla si requiere etiquetas think ni como gestionarlas.
+- Ejecucion en Apple silicon mediante mlx-lm, con carga directa del repositorio.
+- Ventana de contexto de 32K tokens para prompts largos y conversaciones multi-turno.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes: no disponible en la informacion proporcionada.
+- Soporte multilingue: no disponible en la informacion proporcionada.
+- Capacidades de vision o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- **Razonamiento matematico en local (offline)**: en entornos sin conexion (educacion, investigacion, auditoria) se puede ejecutar la resolucion paso a paso de problemas de algebra, aritmetica y logica en Apple Silicon con 16 GB de memoria unificada, aprovechando el modo think del modelo base y los 32K tokens de contexto.
-- **Asistente de codigo en editor de macOS**: integrado en herramientas de autocompletado o chat (por ejemplo, extensiones que usan mlx-lm) para explicar fragmentos, sugerir refactorizaciones o corregir errores, con latencia aceptable al ejecutarse en el chip neural local.
-- **Prototipado de pipelines RAG**: con 32K de contexto se pueden pasar varios documentos recuperados a la vez como contexto para preguntas y respuestas sobre documentacion tecnica, sin necesidad de delegar en la nube.
-- **Clasificacion y extraccion estructurada de texto**: en tareas de analisis de documentos con razonamiento intermedio (por ejemplo, extraer datos de informes o facturas) donde la privacidad obliga a procesar localmente.
-- **Generacion de cadenas de razonamiento para datasets sinteticos**: usar el modelo cuantizado para producir trazas de razonamiento etiquetadas que luego sirvan de base para entrenamiento o evaluacion de modelos mas grandes.
-- **Despliegue en aplicaciones de escritorio para macOS**: como backend embebido de una app nativa (Swift/Python con MLX) que ofrezca un chatbot o asistente de tareas sin conexion a internet, gracias a que los pesos ocupan 2,55 GB y caben en equipos de 16 GB.
-- **Benchmarking comparativo de cuantizaciones**: el par 4-bit / 8-bit del mismo autor permite estudiar trade-offs de calidad-fidelidad vs. memoria en un caso controlado sobre el mismo modelo base.
+- Ejecucion local de un modelo de razonamiento en un Mac con Apple silicon: el modelo cabe en 2,55 GB de memoria y se carga con `mlx_lm.generate`, lo que permite trabajar con un modelo de la familia Phi-4 sin GPU dedicada y sin conexion a internet.
+- Prototipado de agentes de razonamiento en portatil: con 32K tokens de contexto se pueden mantener cadenas de razonamiento largas y conversaciones multi-turno en un flujo local, útil para desarrolladores que quieren iterar antes de mover el proyecto a un servidor.
+- Integracion en aplicaciones de escritorio para macOS: el tamaño de 2,55 GB permite embeber el modelo en una app nativa o en un proceso local gestionado con mlx-lm, evitando costes de API y problemas de privacidad de datos.
+- Procesamiento de documentos extensos con razonamiento: con la ventana de 32K tokens, resulta adecuado para tareas de resumen, extraccion estructurada o analisis de documentos de tamaño medio en local.
+- Asistencia en tareas de codigo y análisis técnico en local: la familia Phi-4 esta orientada a razonamiento; aunque la model card no detalla benchmarks de código, el modelo encaja en escenarios de autocompletado y depuracion en entornos sin acceso a la nube.
+- Evaluación comparativa de cuantizaciones: los datos de KL y Top-1 frente a BF16 que publica el autor permiten usar este repo como referencia para decidir entre 4-bit y 8-bit en un despliegue concreto, en función de la memoria disponible.
 
 ## Benchmarks y rendimiento
 
-Fidelidad de la cuantizacion frente a la referencia BF16 (KL divergencia media y acuerdo top-1 de token), segun la model card:
+La model card publica métricas de fidelidad de la cuantización frente a los pesos BF16 de referencia (no benchmarks de tareas como MMLU o HumanEval, que no estan disponibles). Los resultados son:
 
-| Cuantizacion | Tamano | WikiText-2 KL | WikiText-2 top-1 | Held-out KL | Held-out top-1 |
+| Build | Tamaño (GB) | WikiText-2 KL | WikiText-2 Top-1 | Held-out KL | Held-out Top-1 |
 |---|---:|---:|---:|---:|---:|
-| Xylolabs MLX 4-bit OBS (4/6/8-bit mixed, affine g=64, BF16 norms/scales/biases) | 2.55 GB | 0.941641 | 66.40% | 0.602771 | 67.52% |
+| Xylolabs MLX 4-bit | 2,55 | 0,9416 | 66,4 % | 0,6028 | 67,5 % |
+| Xylolabs MLX 8-bit | 4,08 | 0,0519 | 90,5 % | 0,0524 | 89,2 % |
 
-No se publican en la informacion disponible resultados de benchmarks de capacidades (MMLU, GSM8K, HumanEval u otros) del modelo cuantizado, ni del modelo base en este repo. Los datos anteriores miden fidelidad respecto al BF16, no rendimiento en tareas.
+KL menor indica mayor cercanía a BF16; Top-1 mide el acuerdo sobre el token mas probable. El salto de calidad entre 4-bit y 8-bit es muy grande en estas dos métricas: el 4-bit pierde aproximadamente 24 puntos porcentuales de Top-1 respecto al 8-bit en WikiText-2. No se han publicado resultados de benchmarks estandar de tareas (MMLU, GSM8K, HumanEval) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **Memoria**: el modelo ocupa aproximadamente 2,55 GB en disco y requiere ese espacio en memoria unificada mas el overhead de KV cache. La model card indica que cabe en equipos Mac con 16 GB de memoria unificada y lo recomienda para MacBook Air, Mac mini, MacBook Pro, Mac Studio y Mac Studio Ultra desde 16 GB hasta 256 GB, siempre con ventana de 32K tokens.
-- **GPUs**: unicamente Apple Silicon (MLX no soporta GPU NVIDIA ni AMD). No es ejecutable en GPU CUDA con este formato; para NVIDIA habria que usar una version GGUF o safetensors del modelo base en otro runtime.
-- **Consumer GPU**: si, en Mac con 16 GB o mas de memoria unificada (M1/M2/M3/M4 o posterior). No aplica a tarjetas graficas de PC.
-- **Opciones de despliegue**: `mlx_lm.generate` (linea de comandos de mlx-lm), y la libreria python `mlx_lm` para integrarlo en aplicaciones. Tambien deberia ser compatible con runtimes que consuman el formato MLX como LM Studio, aunque no se confirma en la model card.
-- **Latencia y throughput**: no disponible (no se reportan datos de tok/s ni latencia en la informacion proporcionada).
+- Memoria estimada para inferencia: 2,55 GB de pesos en 4-bit; hay que sumar el coste del contexto (hasta 32K tokens) y el de la cache KV, que la model card no cuantifica.
+- Entorno objetivo: Apple silicon (chips M1, M2, M3, M4 y superiores) mediante mlx-lm. No esta pensado para GPUs NVIDIA ni para CUDA.
+- Memoria unificada recomendada: con 8 GB de memoria unificada deberia caber el modelo con margen reducido; 16 GB o mas es el escenario comodo, especialmente con contextos largos. No hay medidas publicadas de latencia o throughput.
+- Opciones de despliegue: `mlx_lm.generate` (linea de comandos) y mlx-lm como libreria. Otros entornos de inferencia como vLLM, llama.cpp, Ollama o TGI no soportan el formato de pesos MLX.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Una version de 8 bits del mismo autor (4,08 GB) esta disponible para equipos con mas memoria y requisitos de fidelidad mas estrictos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / Runtime | Licencia | Notas |
-|---|---|---|---|---|---|
-| Xylolabs/Phi-4-mini-reasoning-MLX-4bit | No disponible | 32K | MLX safetensors, mlx-lm | MIT | Cuantizado 4-bit, 2,55 GB |
-| Xylolabs/Phi-4-mini-reasoning-MLX-8bit | No disponible | 32K | MLX safetensors, mlx-lm | MIT | Version 8-bit del mismo autor, mayor fidelidad y mayor tamano |
-| microsoft/Phi-4-mini-reasoning | No disponible | No disponible en esta ficha (32K segun la model card del cuantizado) | safetensors BF16 (transformers) | MIT | Modelo base sin cuantizar; mayor precision y tamano |
+| Modelo | Tamaño de pesos | Contexto | Formato | Licencia | Fidelidad / rendimiento | Disponibilidad |
+|---|---:|---:|---|---|---|---|
+| Xylolabs Phi-4-mini-reasoning MLX 4-bit | 2,55 GB | 32K | MLX (safetensors) | MIT | KL 0,9416 en WikiText-2, Top-1 66,4 % | Hugging Face, mlx-lm |
+| Xylolabs Phi-4-mini-reasoning MLX 8-bit | 4,08 GB | 32K | MLX (safetensors) | MIT | KL 0,0519 en WikiText-2, Top-1 90,5 % | Hugging Face, mlx-lm |
+| Microsoft Phi-4-mini-reasoning (BF16) | 2,55 GB en 4-bit; el tamaño BF16 no se indica en la informacion disponible | 32K | Safetensors | MIT (segun el repo cuantizado) | Referencia de fidelidad | Hugging Face |
 
-No se dispone de resultados de tareas (benchmarks) para comparar rendimiento entre ellas en la informacion proporcionada.
+No se dispone de datos de modelos comparables de otros autores en la informacion proporcionada, ni de benchmarks de tareas que permitan comparar el rendimiento frente a otras familias de modelos pequenos de razonamiento.
 
 ## Limitaciones y advertencias
 
-- **Perdida de fidelidad**: la cuantizacion 4-bit implica una divergencia KL media de ~0,94 en WikiText-2 y acuerdo top-1 del 66,4% respecto al BF16; las tareas que dependen de exactitud numerica (matematicas con paso a paso largo, codigo con detalles sintacticos) pueden degradarse.
-- **Sesgos**: no se documentan sesgos conocidos del modelo base en la informacion disponible; el modelo base Phi-4-mini-reasoning puede heredar sesgos presentes en sus datos de entrenamiento.
-- **Riesgo de alucinacion**: como cualquier modelo de lenguaje, puede generar contenido plausible pero incorrecto; en razonamientos largos el riesgo se amplifica, y la cuantizacion puede incrementar errores acumulativos.
-- **Idiomas**: la model card no detalla que idiomas soporta; no se debe asumir un soporte multilingue completo.
-- **Formato restringido**: los pesos son exclusivos para MLX/Apple Silicon; no se pueden cargar directamente en vLLM, TGI ni llama.cpp sin reconvertirlos.
-- **Uso comercial**: la licencia MIT permite uso comercial sin restricciones, pero conviene revisar la licencia y terminos del modelo base de Microsoft (`microsoft/Phi-4-mini-reasoning`) para asegurar que no existan obligaciones adicionales en ese eslabon.
-- **Verificacion del repositorio**: el recuento de parametros no esta verificado y la informacion disponible no incluye la configuracion completa del modelo, por lo que los detalles de arquitectura deben confirmarse en la model card del modelo base.
+- La cuantizacion a 4 bits introduce una degradacion notable frente a BF16: segun los datos del autor, la divergencia KL en WikiText-2 sube hasta 0,9416 frente a 0,0519 del build de 8 bits, y el acuerdo Top-1 cae al 66,4 %. Para tareas sensibles a la precision, la version de 8 bits es claramente preferible.
+- La model card no indica cuantos idiomas se soportan mas alla de lo que soporte el modelo base, ni se confirma si el español de España esta bien cubierto.
+- Riesgo de alucinacion: no disponible en la informacion proporcionada; no hay evaluaciones publicadas de fiabilidad en esta ficha.
+- Sesgos conocidos: no disponible en la informacion proporcionada; no hay analisis de sesgos en la model card.
+- Solo funciona en entornos MLX (Apple silicon). No se puede cargar en vLLM, llama.cpp, Ollama ni TGI.
+- El repo es una cuantizacion de terceros: no hay garantia de revisión independiente del proceso, y las unicas metricas de calidad publicadas son las del propio autor.
+- Restricciones de licencia: MIT, permisiva para uso comercial, pero conviene verificar la licencia del modelo base en su repositorio original.
+- El recuento de parametros del repositorio no esta verificado; no se debe inferir el tamaño del modelo a partir del tamaño del paquete.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Phi-4-mini-reasoning-MLX-4bit
+- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/Phi-4-mini-reasoning-MLX-4bit
 - Modelo base: https://huggingface.co/microsoft/Phi-4-mini-reasoning
 - Version 8-bit del mismo autor: https://huggingface.co/Xylolabs/Phi-4-mini-reasoning-MLX-8bit
-- Guia del Model Zoo de Xylolabs: https://modelzoo.xylolabs.com/m/phi-4-mini-reasoning-mlx-4bit/
+- Documentacion de metricas de la cuantizacion: https://huggingface.co/Xylolabs/Phi-4-mini-reasoning-MLX-4bit/blob/main/BENCHMARKS.md
+- Guia de ejecucion en Model Zoo: https://modelzoo.xylolabs.com/m/phi-4-mini-reasoning-mlx-4bit/
 - Libreria mlx-lm: https://github.com/ml-explore/mlx-lm
-- Repositorio de herramientas del autor (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio del autor: https://github.com/XylolabsInc/tensix-bfp-gptq

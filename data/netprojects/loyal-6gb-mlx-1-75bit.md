@@ -2,85 +2,94 @@
 
 ## Resumen
 
-Loyal-6GB-MLX-1.75bit es un reempaquetado en formato MLX de precisión 1,75 bits del modelo LoyalAI/loyal-6gb, publicado por netprojects (Paris Michalas) para ejecución en Apple Silicon mediante la librería mlx-ternary-pack. El modelo subyacente es ternario: cada peso empaquetado toma los valores -1, 0 o +1 multiplicados por una escala por grupo en fp16. Este repositorio no re-cuantiza nada: parte del port MLX de 2 bits (netprojects/Loyal-6GB-MLX, revisión 9741db5c) y almacena los pesos ternarios originales con un empaquetado de 5 pesos por byte, lo que reduce el tamaño de descarga un 18 % (6,82 GB frente a 8,34 GB) y las capas empaquetadas un 22 %.
+Loyal-6GB-MLX-1.75bit es un reempaquetado en formato MLX de 1,75 bits del modelo LoyalAI/loyal-6gb, publicado por el usuario netprojects (Paris Michalas, NetProjects). Esta variante reempaqueta los pesos ternarios originales (valores -1, 0 y +1 multiplicados por una escala por grupo) almacenando 5 pesos por byte, lo que reduce el tamaño de descarga un 18 % respecto al puerto MLX de 2 bits (6,82 GB frente a 8,34 GB) sin recuantizar nada.
 
-La relevancia práctica reside en que permite ejecutar un modelo de 6 GB de huella en memoria en equipos Apple Silicon con menos RAM y menos ancho de banda de memoria, manteniendo exactamente los mismos pesos que el original. Según el autor, la verificación bit a bit de todas las capas empaquetadas dio 0 diferencias y los primeros 32 tokens greedy coincidieron con el modelo original en ambos modos de ejecución, por lo que los números de calidad del modelo base se aplican sin cambios.
+El modelo esta orientado a Apple Silicon. Es un modelo ternario que parte del modelo original de LoyalAI, convertido a GGUF y posteriormente portado a MLX, y ahora reempaquetado con la libreria mlx-ternary-pack. Incluye 400 capas empaquetadas y mantiene intactas las capas no empaquetadas (norms y otras). No se ha recuantizado: los pesos estan bit a bit comprobados contra el original, de modo que las metricas de calidad del modelo original aplican sin cambios.
 
-El repositorio incluye el runtime embebido (mlx_ternary_pack_model.py), de modo que puede cargarse con mlx-lm 0.32.2 o superior permitiendo código del checkpoint, o mediante la CLI de mlx-ternary-pack, que además expone un servidor compatible con la API de OpenAI.
+Su relevancia practica es el ahorro de memoria en equipos con poca RAM unificada: en modo small ocupa menos de 10 GB de pico en un MacBook Pro M5 Max y genera a 46 tokens/s, y presenta una API compatible con OpenAI para despliegue local.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con pesos ternarios (-1, 0, +1) y escala por grupo en fp16 (arquitectura exacta del modelo base: no disponible) |
-| Parametros totales | no disponible (el recuento de parámetros del repo no está verificado y el autor advierte de no inferir tamaño a partir de él) |
+| Arquitectura | no disponible (modelo base: LoyalAI/loyal-6gb; pesos ternarios -1/0/+1 con escala por grupo, 400 capas empaquetadas) |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Ternaria empaquetada a 1,75 bits por peso (5 pesos por byte + escala de grupo fp16); modo fast descomprime a 2 bits estándar de MLX en carga |
+| Tipos de cuantizacion | 1,75 bits por peso (5 pesos por byte), pesos ternarios con escala fp16 por grupo; modos de ejecucion small, fast y stock (MLX 2-bit) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería mlx); 400 capas empaquetadas; manifiesto trit-manifest.json con SHA-256 por fichero y por tensor |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (MLX), 6,82 GB; runtime Python incluido (mlx_ternary_pack_model.py) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base LoyalAI/loyal-6gb emplea pesos ternarios: cada peso empaquetado es -1, 0 o +1 multiplicado por una escala por grupo almacenada en fp16. Este repositorio es un reempaquetado, no un reentrenamiento ni una nueva cuantización: los pesos ternarios son los de LoyalAI, leídos desde su GGUF a través del port MLX de 2 bits de netprojects, y se almacenan con un esquema de 5 pesos por byte que da 1,75 bits por peso incluyendo la escala. Las capas empaquetadas pasan de 8,34 GB a 6,82 GB; las partes no empaquetadas (normas, etc.) se conservan tal cual.
+No se dispone de detalles de arquitectura, tamano de parametros, datos de entrenamiento ni proceso de alineacion en la informacion proporcionada. El autor indica que el modelo base es LoyalAI/loyal-6gb y que los pesos ternarios son propiedad de LoyalAI, leidos de su GGUF original a traves del puerto MLX de 2 bits (netprojects/Loyal-6GB-MLX, revision 9741db5c). Este repack no recuantiza: almacena 5 pesos por byte con escala fp16 por grupo, lo que da 1,75 bits por peso ponderado, y conserva sin cambios las capas no empaquetadas (norms, etc.). Se verifico que los 32 primeros tokens generados con decodificacion greedy coinciden con el modelo original.
 
-El repositorio ofrece dos modos de ejecución sobre los mismos ficheros: el modo small (por defecto) mantiene los pesos empaquetados en memoria y minimiza el consumo de RAM; el modo fast descomprime a 2 bits estándar de MLX en el momento de la carga, igualando velocidad y memoria del port de 2 bits. La verificación bit a bit de todas las capas empaquetadas frente al original dio 0 diferencias, y los primeros 32 tokens greedy coincidieron con el modelo original en ambos modos. No se dispone de información sobre datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF o DPO.
+El runtime mlx-ternary-pack ofrece tres modos sobre los mismos ficheros: small (pesos empaquetados en memoria, menor consumo), fast (desempaquetado a 2 bits al cargar con kernels propios) y stock (capas 2-bit nativas de MLX, salida identica al puerto de 2 bits). Repo con 6,8 GB y archivo trit-manifest.json con SHA-256 por fichero y tensor para verificacion.
 
 ## Capacidades
 
-- Generación de texto y conversación (pipeline text-generation, tag conversational).
-- Ejecución local en Apple Silicon mediante MLX, con dos modos de memoria/velocidad (small y fast).
-- Servidor compatible con la API de OpenAI a través de `mlx-ternary-pack server`.
-- Carga con mlx-lm 0.32.2 o superior permitiendo código del checkpoint (`--trust-remote-code`).
-- Verificación de integridad del descarga mediante SHA-256 por fichero y por tensor (`mlx-ternary-pack verify`).
-- Razonamiento, código, matemáticas, tool calling, agentes, capacidades multilingües, visión o audio: no disponible en la información proporcionada.
+- Generacion de texto y conversacion: pipeline text-generation y etiquetado conversational.
+- Inferencia local en Apple Silicon mediante MLX.
+- Servidor con API compatible con OpenAI para despliegue local (comando server).
+- Modos de eficiencia configurables (small, fast, stock) segun prioridad memoria/velocidad.
+- Carga directa con mlx-lm 0.32.2+ usando --trust-remote-code.
+- Soporte de verificacion de integridad bit a bit con mlx-ternary-pack verify.
+- Capacidades de razonamiento, codigo, vision, tool calling o agentes: no disponibles en la informacion.
 
 ## Casos de uso
 
-- Inferencia local en Mac con RAM limitada: el empaquetado de 1,75 bits reduce la descarga a 6,82 GB y, en modo small, mantiene los pesos empaquetados en memoria, lo que permite cargar el modelo en equipos Apple Silicon con menos memoria unificada que el port de 2 bits.
-- Servicio local compatible con OpenAI: `mlx-ternary-pack server --port 8080` expone una API OpenAI-compatible para integrar el modelo en aplicaciones existentes que ya hablan ese protocolo, sin salir del equipo.
-- Prototipado y evaluación de modelos ternarios: investigadores que quieran medir el efecto de la cuantización ternaria en Apple Silicon pueden comparar los modos small y fast sobre los mismos ficheros, con la garantía de que los pesos son idénticos a los del original.
-- Despliegue en entornos con ancho de banda de memoria reducido: el modo small evita la descompresión a 2 bits y reduce el tráfico de memoria, adecuado para equipos con memoria unificada compartida entre CPU y GPU.
-- Integración en pipelines de mlx-lm: al incluir el runtime embebido, el modelo se carga con `mlx_lm.generate --trust-remote-code` en scripts existentes de mlx-lm sin instalar dependencias adicionales.
-- Verificación de cadena de custodia de pesos: el manifiesto trit-manifest.json con SHA-256 por tensor permite auditar que la copia descargada coincide bit a bit con el original antes de usarla en producción.
+- Generacion de texto local en portatiles Apple Silicon: el modo small ocupa 9,5 GB de pico en un M5 Max, lo que permite ejecutar el modelo en equipos de 16 GB de RAM unificada sin depender de la nube.
+- Prototipado de aplicaciones conversacionales: el servidor compatible con OpenAI permite sustituir una API remota por un endpoint local para desarrollo y pruebas de integracion.
+- Despliegue en entornos con conectividad limitada o requisitos de privacidad: al ejecutarse por completo en local no se envian datos a terceros.
+- Evaluacion comparativa de tecnicas de empaquetado ternario: el repositorio incluye manifiesto SHA-256 y verificacion bit a bit, util para replicar experimentos de cuantizacion ternaria en MLX.
+- Automatizacion de procesamiento de texto por lotes en Mac: los 46-52 tokens/s permiten procesar prompts cortos y respuestas medianas de forma interactiva.
+- Investigacion en inferencia de bajo bit: los tres modos permiten medir el compromiso entre memoria y velocidad (small 9,5 GB / 46 tok/s, fast 12,4 GB / 52 tok/s, stock 13,1 GB / 50 tok/s) sobre un mismo conjunto de pesos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica que los números de calidad del modelo original se aplican sin cambios, ya que los pesos empaquetados son exactamente los originales (0 diferencias en la verificación bit a bit y coincidencia en los primeros 32 tokens greedy en ambos modos). Como dato de rendimiento de inferencia, el autor reporta 49 tok/s en modo small y 52 tok/s en modo fast en una prueba corta sobre un M5 Max.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+Datos de rendimiento medidos por el autor (MacBook Pro M5 Max, mlx-ternary-pack 0.3.0, MLX 0.33.0, mlx-lm 0.32.2; decodificacion greedy de 128 tokens tras un prompt de unos 2.000, mediana de tres ejecuciones):
+
+| Modo | Velocidad de decodificacion | Memoria pico |
+|---|---|---|
+| small | 46 tok/s | 9,5 GB |
+| fast | 52 tok/s | 12,4 GB |
+| stock (MLX 2-bit) | 50 tok/s | 13,1 GB |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el repositorio ocupa 6,82 GB en disco; en modo small los pesos permanecen empaquetados en memoria (menor consumo), en modo fast se descomprimen a 2 bits estándar de MLX en la carga (consumo equivalente al port de 2 bits de 8,34 GB). No se dispone de cifras exactas de memoria pico.
-- GPU recomendadas: Apple Silicon exclusivamente (tag apple-silicon, librería mlx); el autor reporta pruebas en un M5 Max. No hay soporte para GPU NVIDIA en esta información.
-- Cabe en consumer GPU: sí, en equipos Apple Silicon con memoria unificada suficiente para 6,82 GB de pesos más overhead; no se especifica el mínimo exacto.
-- Opciones de despliegue: mlx-ternary-pack (generate, chat, server con API OpenAI-compatible) y mlx-lm 0.32.2 o superior con `--trust-remote-code`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 49 tok/s en modo small y 52 tok/s en modo fast, en una prueba corta sobre un M5 Max (decode).
+- Memoria pico medida: 9,5 GB (small), 12,4 GB (fast) y 13,1 GB (stock) en MacBook Pro M5 Max.
+- GPU recomendadas: chips Apple Silicon (M-series); el autor mide sobre M5 Max. No hay datos para GPUs NVIDIA/AMD, ya que el runtime es MLX.
+- Cabe en portatiles Apple Silicon con RAM unificada de 12-16 GB o superior en modo small; no es ejecutable en GPUs consumer NVIDIA con este runtime.
+- Opciones de despliegue: CLI mlx-ternary-pack (generate, chat, server con API OpenAI-compatible), mlx-lm 0.32.2+ con --trust-remote-code, y biblioteca Python mediante patch_mlx_lm().
+- Latencia y throughput: 46-52 tok/s de decodificacion segun modo; con procesamiento del prompt en bloques de 512 tokens en modo small.
+- Requiere instalar mlx-ternary-pack desde el repositorio de GitHub para obtener los comandos y los modos de eficiencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Precision | Tamano en disco | Licencia | Plataforma | Notas |
+| Modelo | Tamano de pesos | Cuantizacion | Memoria pico | Velocidad | Licencia |
 |---|---|---|---|---|---|
-| netprojects/Loyal-6GB-MLX-1.75bit | Ternaria 1,75 bits | 6,82 GB | Apache 2.0 | Apple Silicon (MLX) | Este repositorio; 5 pesos por byte, 400 capas empaquetadas |
-| netprojects/Loyal-6GB-MLX | 2 bits MLX | 8,34 GB | Apache 2.0 | Apple Silicon (MLX) | Port de 2 bits del que deriva este reempaquetado; 22 % más grande en capas empaquetadas |
-| LoyalAI/loyal-6gb | Ternaria (GGUF) | no disponible | Apache 2.0 | GGUF (no MLX) | Modelo base original de LoyalAI; mismos pesos ternarios |
-
-No se dispone de información sobre otros modelos comparables de la misma categoría.
+| Loyal-6GB-MLX-1.75bit | 6,82 GB | 1,75 bits | 9,5 GB (small) | 46 tok/s | Apache-2.0 |
+| Loyal-6GB-MLX (puerto 2-bit) | 8,34 GB | 2 bits | no disponible (memoria similar a fast segun el autor) | inferior a fast | Apache-2.0 (no confirmado en la informacion) |
+| LoyalAI/loyal-6gb (original GGUF) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Solo funciona en Apple Silicon con MLX; no hay soporte para CUDA ni para otros backends en la información disponible.
-- El modo fast descomprime los pesos a 2 bits estándar de MLX en la carga, por lo que pierde la ventaja de memoria del empaquetado de 1,75 bits.
-- El recuento de parámetros del repositorio no está verificado y el autor advierte explícitamente de no inferir tamaño de pesos ni VRAM a partir de él.
-- La carga con mlx-lm requiere `--trust-remote-code`, ya que el repositorio incluye código de runtime (mlx_ternary_pack_model.py); implica ejecutar código del checkpoint.
-- No se dispone de información sobre sesgos, riesgo de alucinación, limitaciones de contexto o de idioma del modelo base.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y sus avisos de licencia se conservan en el repositorio y deben respetarse.
-- Los datos de rendimiento (49 y 52 tok/s) provienen de una prueba corta del autor en un M5 Max y no de una evaluación exhaustiva.
+- Requiere Apple Silicon y MLX: no es portable a CUDA ni a llama.cpp.
+- Los modos small y fast suman en un orden distinto al de las capas 2-bit de MLX, por lo que en respuestas largas pueden elegir otra palabra en empates practicos; para salida identica al puerto de 2 bits hay que usar el modo stock.
+- La carga con mlx-lm exige --trust-remote-code, ya que el repositorio incluye codigo Python (mlx_ternary_pack_model.py).
+- No hay informacion sobre sesgos, riesgo de alucinacion, idiomas o longitud de contexto: son no disponibles en la informacion proporcionada.
+- El recuento de parametros no esta verificado y no debe inferirse de el el tamano de pesos ni la VRAM.
+- Licencia Apache-2.0, segun la metadata del repositorio; el autor indica que los derechos del modelo y el entrenamiento son de LoyalAI. No se detallan restricciones adicionales.
+- Los numeros de rendimiento proceden de una sola configuracion (M5 Max) y pueden variar en otros chips.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/netprojects/Loyal-6GB-MLX-1.75bit
+- Modelo en Hugging Face: https://huggingface.co/netprojects/Loyal-6GB-MLX-1.75bit
 - Modelo base: https://huggingface.co/LoyalAI/loyal-6gb
-- Port MLX de 2 bits: https://huggingface.co/netprojects/Loyal-6GB-MLX
-- Runtime mlx-ternary-pack: https://github.com/internet-projects/mlx-ternary-pack
-- NetProjects: https://netprojects.com
+- Puerto MLX de 2 bits: https://huggingface.co/netprojects/Loyal-6GB-MLX
+- Repositorio mlx-ternary-pack: https://github.com/internet-projects/mlx-ternary-pack
+- Informe tecnico (DOI): https://doi.org/10.5281/zenodo.25680871
+- Web del autor: https://netprojects.com

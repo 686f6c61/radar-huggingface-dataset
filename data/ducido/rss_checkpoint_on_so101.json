@@ -5,7 +5,7 @@
   "author": "ducido",
   "url": "https://huggingface.co/ducido/RSS_checkpoint_on_SO101",
   "created_at": "2026-12-26T04:39:47.000Z",
-  "updated_at": "2026-12-26T04:40:58.000Z",
+  "updated_at": "2026-12-27T08:08:21.000Z",
   "license": "nvidia-open-model-license",
   "license_family": "oss",
   "pipeline_tag": "robotics",
@@ -13,7 +13,6 @@
   "languages": [],
   "tags": [
     "safetensors",
-    "Gr00tN1d7",
     "so101",
     "gr00t",
     "sim2real",
@@ -29,8 +28,8 @@
   "trending_score": 0,
   "parameters": 3144016000,
   "parameters_human": "3.14B",
-  "storage_bytes": 12576200896,
-  "storage_human": "12.6 GB",
+  "storage_bytes": 50301183680,
+  "storage_human": "50.3 GB",
   "context_length": null,
   "base_model": "nvidia/GR00T-N1.7-3B",
   "formats": [

@@ -2,104 +2,104 @@
 
 ## Resumen
 
-Mangaba-Agente-Zero-595M es un modelo de lenguaje de 595,2 millones de parametros especializado en llamada a funciones (*tool calling*) en portugues e ingles, desarrollado por Mangaba AI. Se presenta como un modelo "crecido" por etapas: partio de pesos aleatorios en un modelo de 125M, se amplio a 409M mediante clonacion de anchura y alcanzo los 595M anadiendo 15 capas por crecimiento en profundidad (*depth growth*).
+Mangaba-Agente-Zero-595M es un modelo de lenguaje de 595,2 millones de parametros desarrollado por Mangaba AI, especializado en llamada de herramientas (function calling) y construccion de agentes conversacionales en portugues e ingles. Su particularidad principal es que ha sido entrenado desde cero, sin partir de ningun modelo base de terceros: la linea comenzo con un modelo de 125M de pesos aleatorios, se amplio a 409M mediante clonacion de anchura (crecimiento 2x) y finalmente a 595M mediante crecimiento en profundidad, anadiendo 15 capas nuevas de forma que se preserva la funcion original.
 
-La propuesta resulta relevante porque demuestra un pipeline de preentrenamiento desde cero sin modelo base de terceros, con tokenizer propio de 32.768 tokens y una ventana de contexto de solo 2.048 tokens, orientado de forma exclusiva a la generacion de llamadas JSON a herramientas y a la decision de cuando no llamar a ninguna. Su licencia Apache 2.0 permite uso comercial sin restricciones significativas.
-
-El modelo fue entrenado en dos fases sobre una NVIDIA L40S en un centro de datos en Brasil: un preentrenamiento adicional de 0,30 mil millones de tokens en 4 h 28 min y un ajuste supervisado (SFT) de 0,41 mil millones de tokens en 6 h 08 min sobre 283.597 conversaciones con herramientas. Los resultados declarados por el autor muestran un 96,1 % de JSON valido y un 97,3 % de acierto en la decision de llamar o responder sobre 1.855 ejemplos no vistos.
+La arquitectura sigue el estilo del decodificador Qwen3, con 45 capas, dimension de modelo 1.152, 18 cabezas de atencion (6 de clave/valor) y una ventana de contexto de 2.048 tokens. El modelo se entreno en dos noches sobre una unica NVIDIA L40S en un centro de datos de Brasil, partiendo de conjuntos de datos publicos: GigaVerbo-v2, FineWeb-Edu, CodeParrot-Clean y varios datasets de function calling (APIGEN, Glaive, Hermes y function-calling en portugues). Su relevancia radica en que demuestra que es posible construir un agente funcional con tool calling en portugues con un presupuesto de computo muy reducido y sin depender de pesos preentrenados ajenos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decodificador transformer de estilo Qwen3: 45 capas, dimension 1.152, 18 cabezas (6 de clave/valor, 64 por cabeza), FFN 2.560 |
-| Parametros totales | 595.243.008 (37,7 M en el embedding, compartido con la salida) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Decodificador estilo Qwen3 (transformer denso, 45 capas, dim. 1.152, 18 cabezas, FFN 2.560) |
+| Parametros totales | 595.243.008 (595,2 M; 37,7 M en embedding compartido con la salida) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | 2.048 tokens |
-| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; el autor no documenta cuantizaciones oficiales) |
-| Idiomas soportados | Portugues (pt-BR) e ingles (en) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos en bfloat16 en safetensors) |
+| Idiomas soportados | Portugues (pt) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (libreria transformers) |
+| Formato de pesos | safetensors (transformers); repo de 2,4 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura sigue un decodificador estilo Qwen3 con 45 capas, dimension de modelo de 1.152, 18 cabezas de atencion de las que 6 son de clave/valor con 64 dimensiones por cabeza, y una red feed-forward de 2.560 unidades. El tokenizer es un BPE a nivel de bytes propio, de 32.768 tokens, que incluye `<tool_call>`, `<tool_response>` y `<tools>` como tokens unicos para delimitar las llamadas a herramientas. El crecimiento se realizo por etapas: de 125M a 409M mediante clonacion 2x de la anchura, y de 409M a 595M mediante profundidad, insertando 15 capas nuevas (una despues de cada dos) como copias de la anterior con las proyecciones de salida a cero, de modo que la diferencia en logits antes del entrenamiento es exactamente 0.
+El modelo es un transformer denso de 45 capas con dimension 1.152, 18 cabezas de atencion (6 de clave/valor, 64 dimensiones por cabeza) y FFN de 2.560. Su tokenizador es un BPE propio en bytes con 32.768 tokens, que incluye los tokens especiales de tool calling como tokens unicos: etiquetas tools, tool_call y tool_response. El crecimiento de la linea se hizo en dos fases: de 125M a 409M mediante clonacion 2x de la anchura, y de 409M a 595M mediante crecimiento en profundidad, insertando 15 capas nuevas (una tras cada dos) como copias de la anterior con las proyecciones de salida zeradas, de modo que la diferencia en logits antes de entrenar es nula y el modelo nuevo responde igual que el 409M hasta el ajuste.
 
-El preentrenamiento acumulado suma 1,13 mil millones de tokens en el 125M, 0,29 mil millones adicionales en el 409M y 0,30 mil millones mas en el 595M (4 h 28 min en una NVIDIA L40S). La mezcla de datos es constante: 45 % portugues (GigaVerbo-v2, porcion educativa), 25 % ingles (FineWeb-Edu), 15 % codigo (CodeParrot) y 15 % conversaciones con herramientas. El ajuste supervisado posterior empleo 283.597 conversaciones de tool calling (xLAM/APIGen, Glaive, Hermes y las versiones en portugues de function-calling-pt-pt), 0,41 mil millones de tokens durante 6 h 08 min, con orden barajado por epoca y sin repeticion. Las etiquetas de la model card mencionan tambien el optimizador Muon y tecnicas de *hypercloning*, aunque no se detallan hiperparametros de RLHF o DPO.
+El preentrenamiento acumulado suma aproximadamente 1,72 mil millones de tokens repartidos en tres etapas: 1,13 B para el 125M, 0,29 B adicionales para el 409M y 0,30 B mas para el 595M (4 h 28 min sobre una L40S). La mezcla es la misma en todas las etapas e incluye portugues (45%, GigaVerbo-v2), FineWeb-Edu, CodeParrot-Clean y datasets de function calling. El postentrenamiento consistio en un ajuste agentico mas largo realizado en la noche del 24/12, recorriendo todas las conversaciones sin repeticion. No se indica el uso de RLHF o DPO en la informacion disponible; la linea tecnica menciona Muon en las etiquetas del modelo.
 
 ## Capacidades
 
 - Generacion de texto conversacional en portugues e ingles.
-- Llamada a funciones y herramientas con salida JSON valida delimitada por etiquetas tool_call.
-- Decision de llamar o no a una herramienta: responde en texto cuando ninguna es aplicable, con el 100 % de acierto declarado en When2Call (568 ejemplos EN/PT).
-- Soporte del formato de herramientas estilo OpenAI mediante `apply_chat_template(tools=...)`.
-- Capacidad de razonamiento multi-turno limitada al contexto de 2.048 tokens.
-- No se documentan capacidades multimodales (vision o audio), ni modo de razonamiento extendido tipo "thinking".
-- No se documenta soporte explicito de ejecucion de codigo ni de planeamiento de agentes de varios pasos.
+- Llamada de herramientas (tool calling / function calling) con esquema formato OpenAI, emitiendo la llamada entre las etiquetas tool_call y tool_response.
+- Decision de llamar a una herramienta o responder en texto segun convenga (evaluado en el dataset When2Call).
+- Construccion de agentes con razonamiento en varios pasos, devolviendo resultados con mensajes de rol tool.
+- Alta tasa de generacion de JSON valido en la salida de llamadas (96,1% en evaluacion).
+- Soporte de plantilla de chat nativa en el tokenizador, que inyecta las herramientas en el formato de entrenamiento.
+- Capacidad de generacion de codigo limitada al preentrenamiento con CodeParrot-Clean (sin evaluacion especifica publicada).
 
 ## Casos de uso
 
-- Integracion de asistentes con APIs REST: el modelo traduce una peticion en lenguaje natural en una llamada JSON con nombre y argumentos, por lo que puede conectarse a endpoints existentes mediante un enrutador de tools; sus 96,1 % de JSON valido reducen la necesidad de reintentos.
-- Chatbots en portugues de Brasil con acciones sobre sistemas: adecuado para dialogos cortos donde el bot debe consultar una base de datos o reservar recursos; el 97,3 % de acierto en la decision de llamar o responder evita disparos indebidos.
-- Agentes con herramientas en entornos corporativos: con un contexto de 2.048 tokens encaja en flujos con un unico turno de usuario mas la definicion de herramientas, por ejemplo enrutado de incidencias o consultas de estado de pedidos.
-- Evaluacion y prototipado de pipelines de tool calling: por su tamano reducido y su licencia Apache 2.0 resulta util como modelo de referencia para medir latencia y coste frente a modelos mayores.
-- Despliegue en entornos edge y on-premise: con 595 M de parametros y pesos de 2,4 GB en safetensors, puede ejecutarse en GPUs de gama media o incluso CPU con cuantizacion, lo que permite operar sin salida a internet en cumplimiento de normativas de datos.
-- Investigacion sobre crecimiento de modelos (*model growth*): permite reproducir el experimento de clonacion de anchura y crecimiento en profundidad, ya que el autor publica los tres eslabones de la cadena (125M, 409M y 595M).
-- Generacion asistida con contexto breve: respuestas cortas escoltadas por una llamada estructurada, apropiado para clasificadores de intenciones que ademas devuelven metadatos reservados mediante function calling.
+- Agentes de atencion al cliente en portugues: el modelo decide cuando consultar una API (por ejemplo, previsao do tempo o estado de un pedido) y cuando responder directamente en texto, con una tasa de acierto de decision del 100% en el conjunto When2Call.
+- Orquestacion de herramientas en backend de voz o chat brasilenos: su salida JSON valida (96,1%) y su tamano reducido permiten desplegarlo en un servidor de baja capacidad para integrarlo con servicios internos.
+- Asistentes de uso domestico o aplicaciones moviles con presupuesto de memoria reducido: con 595M de parametros en bfloat16 (~1,2 GB) cabe en una GPU de gama de consumo o incluso en CPU cuantizado, lo que lo hace adecuado para entornos privados sin conexion a la nube.
+- Prototipado rapido de pipelines de tool calling en portugues: el modelo respeta el formato OpenAI, por lo que se puede conectar a frameworks de agentes sin adaptar el esquema.
+- Enrutado de consultas en aplicaciones multilingues portugues/ingles: la tasa de acierto en la decision de llamar o responder permite utilizarlo como clasificador previo para decidir si una peticion requiere ejecutar una funcion.
+- Investigacion sobre entrenamiento desde cero y tecnicas de crecimiento de modelos (hypercloning, depth growth, Muon): el repo publica los pesos intermedios y los articulos, lo que permite reproducir experimentos de escalado a presupuesto minimo.
+- Generacion de codigo asistida en entornos ligeros, apoyada en su entrenamiento con CodeParrot-Clean, aunque sin evaluacion especifica de calidad en HumanEval u otros benchmarks.
 
 ## Benchmarks y rendimiento
 
-Los siguientes resultados son los declarados por el autor en el model-index de la model card, medidos sobre 1.855 ejemplos separados antes del entrenamiento, primer turno del asistente y generacion greedy. Una llamada solo cuenta como correcta si el nombre y los argumentos son identicos a la referencia.
+Datos declarados por el autor del modelo (model-index, `verified: false`). Evaluacion sobre 1.855 ejemplos separados antes del entrenamiento (xLAM, Glaive, ToolACE, When2Call y Hermes, en portugues e ingles), primer turno del asistente y generacion voraz:
 
-| Base de prueba | Ejemplos | JSON valido | Decision correcta | Nombre correcto | Llamada identica |
+| Conjunto de prueba | Ejemplos | JSON valido | Decision correcta | Nombre de herramienta | Llamada identica (nombre y argumentos) |
 |---|---:|---:|---:|---:|---:|
-| xLAM (ingles) | 325 | 99,4 % | 99,7 % | 96,9 % | 78,2 % |
-| xLAM traducido (portugues) | 321 | 99,1 % | 99,7 % | 96,3 % | 76,0 % |
-| Glaive | 175 | 100 % | 89,1 % | 64,9 % | 59,5 % |
-| ToolACE (ingles) | 201 | 90,5 % | 93,5 % | 68,0 % | 48,8 % |
-| ToolACE (portugues) | 201 | 92,1 % | 94,0 % | 68,6 % | 44,2 % |
-| When2Call (saber cuando no llamar), EN y PT | 568 | No disponible | 100 % | No disponible | No disponible |
-| **General** | **1.855** | **96,1 %** | **97,3 %** | **84,8 %** | **65,0 %** |
+| xLAM (ingles) | 325 | 99,4% | 99,7% | 96,9% | 78,2% |
+| xLAM traducido (portugues) | 321 | 99,1% | 99,7% | 96,3% | 76,0% |
+| Glaive | 175 | 100% | 89,1% | 64,9% | 59,5% |
+| ToolACE (ingles) | 201 | 90,5% | 93,5% | 68,0% | 48,8% |
+| ToolACE (portugues) | 201 | 92,1% | 94,0% | 68,6% | 44,2% |
+| When2Call (EN y PT) | 568 | — | 100% | — | — |
+| **General** | **1.855** | **96,1%** | **97,3%** | **84,8%** | **65,0%** |
 
-Frente al modelo predecesor Mangaba-Agente-Zero-409M, sobre los mismos ejemplos, el 595M mejora en 1,2 puntos el JSON valido, 0,8 puntos el nombre correcto y 3,0 puntos la llamada identica, mientras que retrocede 0,1 puntos en la decision. El avance se concentra en ToolACE (nombre +2,3 en ingles y +5,8 en portugues; llamada identica +5,8 y +4,7) y en xLAM (llamada identica +4,7 y +2,2). En Glaive el 595M queda por debajo del 409M, segun indica el propio autor. Las metricas estan marcadas como no verificadas (`verified: false`) en el model-index.
+Comparacion declarada frente al Mangaba-Agente-Zero-409M en los mismos ejemplos: +1,2 puntos en JSON valido, +0,8 en nombre de herramienta, +3,0 en llamada identica y -0,1 en decision. En Glaive el modelo de 595M queda por debajo del 409M, aunque el autor no aporta las cifras exactas en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en bfloat16: aproximadamente 1,2 GB de pesos mas activaciones y cache KV; el repositorio ocupa 2,4 GB por incluir el checkpoint y el tokenizer.
-- VRAM estimada: entre 2 y 3 GB en bfloat16 para lotes pequenos con contexto de 2.048 tokens; en cuantizacion de 8 bits o 4 bits no documentada oficialmente se reduciria a algo menos de 1 GB.
-- GPU recomendadas: el autor uso una NVIDIA L40S para el entrenamiento; para inferencia basta con GPUs consumer como RTX 3060, RTX 4060 Ti o RTX 4090, e incluso una GPU integrada con 4 GB podria alojar el modelo cuantizado.
-- Despliegue: compatible con transformers y text-generation-inference (tags del Hub), y en principio convertible a GGUF para llama.cpp u Ollama, aunque no se publican conversiones oficiales.
-- Latencia y throughput: no disponibles; el autor no publica mediciones de inferencia.
+- VRAM estimada para inferencia: aproximadamente 1,2 GB en bfloat16 o float16 (595,2M de parametros); en cuantizacion de 8 bits rondaria los 0,6-0,7 GB y en 4 bits unos 0,35-0,4 GB, aunque no se publican cuantizaciones oficiales.
+- GPU recomendadas: el autor entrenó en una NVIDIA L40S; para inferencia son suficientes GPU de gama consumer como RTX 3060, RTX 4060 o superiores, y cabe sobradamente en A100, H100 o RTX 4090.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU con 4 GB o mas de VRAM, e incluso en CPU con cuantizacion.
+- Opciones de despliegue: transformers (biblioteca indicada por el autor), text-generation-inference (tag en el Hub), endpoints compatibles; para CPU o movil no se documentan formatos GGUF ni Ollama en la informacion disponible.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Requisito de contexto: 2.048 tokens de ventana, por lo que la memoria KV es muy reducida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque principal | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Mangaba-Agente-Zero-595M | 595 M | 2.048 | Tool calling en pt/en | Apache 2.0 | Hugging Face (0 descargas, 0 likes en el momento del alta) |
-| Mangaba-Agente-Zero-409M | 409 M | No especificado en la ficha (mismo tokenizer y contexto) | Tool calling en pt/en | Apache 2.0 (asumido por la linea; no confirmado) | Hugging Face |
-| Mangaba-Agente-Zero-125M | 125 M | No especificado en la ficha | Tool calling en pt/en | Apache 2.0 (asumido por la linea; no confirmado) | Hugging Face |
-| Alternativas de ~0,5-0,6 B con tool calling (p. ej. Qwen3-0.6B) | ~600 M | 32.768 en la familia Qwen3 | Razonamiento general y tool calling | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Tool calling en portugues | Licencia | Disponibilidad |
+|---|---:|---:|---|---|---|
+| Mangaba-Agente-Zero-595M | 595,2 M | 2.048 | Si (entrenado especificamente, 97,3% de decision) | Apache 2.0 | Hugging Face |
+| Mangaba-Agente-Zero-409M | ~409 M | No disponible | Si (cifras ligeramente inferiores segun el autor) | Apache 2.0 | Hugging Face |
+| Mangaba-Agente-Zero-125M | ~125 M | No disponible | Si (version inicial de la linea) | Apache 2.0 | Hugging Face |
+| Qwen3 de menor tamano | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de resultados de benchmarks comparativos publicados frente a modelos de terceros en la informacion disponible; la unica comparacion documentada es la mejora frente al Mangaba-Agente-Zero-409M descrita en la seccion anterior.
+No se dispone de datos comparativos con modelos de terceros en la informacion proporcionada. La comparacion natural es con las versiones anteriores de la propia linea Mangaba, cuyas metricas generales se reportan como ligeramente inferiores en llamada identica y JSON valido.
 
 ## Limitaciones y advertencias
 
-- Contexto muy corto (2.048 tokens): no es apto para conversaciones largas, historiales extensos ni agentes que acumulen muchas llamadas consecutivas.
-- Solo portugues (pt-BR) e ingles; otros idiomas (incluido el espanol de Espana) no estan evaluados ni declarados como soportados.
-- El rendimiento en ToolACE es notablemente inferior: solo 44-49 % de llamadas identicas y un 90-92 % de JSON valido, lo que sugiere fragilidad con esquemas de argumentos complejos.
-- Regresion frente al 409M en Glaive (nombre y llamada identica), lo que indica que el crecimiento en profundidad no beneficia uniformemente a todos los dominios de tool calling.
-- Riesgo de alucinacion en nombres de herramientas y argumentos fuera de los patrones vistos en el SFT; la metrica general de llamada identica del 65,0 % implica que aproximadamente uno de cada tres intentos no coincide exactamente con la referencia.
-- Las metricas del model-index tienen `verified: false`; son declaraciones del autor sin verificacion independiente.
-- Recursos y visibilidad muy limitados: 0 descargas y 0 likes, lo que implica ausencia de revisiones externas y de soporte comunitario.
-- Licencia Apache 2.0 sin restricciones conocidas para uso comercial, pero no hay declaracion de garantias ni de mitigacion de sesgos.
-- El tokenizer incluye etiquetas `tool_call` como tokens unicos; integraciones genericas deberan respetar ese formato o perderan fiabilidad en la delimitacion de llamadas.
+- Ventana de contexto muy reducida (2.048 tokens): limita conversaciones largas y el encadenamiento de muchas herramientas en un mismo prompt.
+- Solo portugues e ingles: el rendimiento en otros idiomas, incluido el castellano, no esta evaluado ni garantizado.
+- Rendimiento inferior al 409M en el conjunto Glaive, segun reconoce el autor; la precision de llamada identica en ToolACE cae al 44,2% en portugues.
+- Riesgo de alucinacion en nombres de herramientas (84,8% de acierto global) y argumentos: en ToolACE solo el 48,8% de las llamadas coinciden exactamente con la referencia en ingles.
+- Modelo de 595M con solo 1,72 mil millones de tokens de preentrenamiento acumulado: conocimiento del mundo y calidad de generacion abierta muy limitados en comparacion con modelos de mayor escala.
+- Evaluacion declarada por el autor con `verified: false`; no hay resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) disponibles.
+- El formato de salida depende de la plantilla de chat y de los tokens especiales de tool calling; usarlo sin `apply_chat_template` puede degradar el formato.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda validar en dominio propio antes de desplegar en produccion.
+- No hay cuantizaciones oficiales ni soporte documentado para llama.cpp/Ollama en la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mangaba-ai/Mangaba-Agente-Zero-595M
-- Modelo predecesor (409M): https://huggingface.co/mangaba-ai/Mangaba-Agente-Zero-409M
-- Modelo origen (125M): https://huggingface.co/mangaba-ai/Mangaba-Agente-Zero-125M
-- Coleccion "Modelos base do zero": https://huggingface.co/collections/mangaba-ai/mangaba-ai-modelos-base-do-zero-6b0c19c808e24bb8c2fa4471
-- Articulo del autor sobre el 595M: https://www.mangaba.ia.br/artigos/agente-595m-mais-fundo-em-duas-noites
-- Articulo del autor sobre el 409M: https://www.mangaba.ia.br/artigos/agente-409m-crescido-em-uma-noite
-- Articulo del autor sobre el 125M: https://www.mangaba.ia.br/artigos/agente-do-zero-em-uma-noite
+- Version anterior (409M): https://huggingface.co/mangaba-ai/Mangaba-Agente-Zero-409M
+- Version inicial (125M): https://huggingface.co/mangaba-ai/Mangaba-Agente-Zero-125M
+- Version actual (v2): https://huggingface.co/mangaba-ai/Mangaba-Agente-Zero-595M-v2
+- Coleccion de modelos base desde cero: https://huggingface.co/collections/mangaba-ai/mangaba-ai-modelos-base-do-zero-6b0c19c808e24bb8c2fa4471
+- Articulo tecnico: https://www.mangaba.ia.br/artigos/agente-595m-mais-fundo-em-duas-noites
+- Articulo del 409M: https://www.mangaba.ia.br/artigos/agente-409m-crescido-em-uma-noite
+- Articulo del 125M: https://www.mangaba.ia.br/artigos/agente-do-zero-em-uma-noite

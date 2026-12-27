@@ -5,7 +5,7 @@
   "author": "Tamarillo",
   "url": "https://huggingface.co/Tamarillo/response-safety-guard-tiny-en",
   "created_at": "2026-11-23T20:20:50.000Z",
-  "updated_at": "2026-12-24T10:43:03.000Z",
+  "updated_at": "2026-12-26T15:05:26.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -49,7 +49,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 180,
+  "downloads_30d": 158,
   "trending_score": 0,
   "parameters": 32032131,
   "parameters_human": "32.0M",

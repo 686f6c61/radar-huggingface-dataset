@@ -2,88 +2,104 @@
 
 ## Resumen
 
-Este repositorio contiene las cabezas de predicción multi-token (MTP) extraídas del modelo Qwen/Qwen3.8-Flash-Next, convertidas a formato GGUF y cuantizadas por el usuario kingjones777. El MTP es un bloque auxiliar diseñado para decodificación especulativa: permite que el modelo principal genere varios tokens por paso, acelerando la inferencia. El autor publica estos archivos como un artefacto de investigación, no como un release funcional, ya que actualmente ninguno de los cinco archivos carga correctamente en ninguna build pública de llama.cpp, incluido su propio fork.
+`kingjones777/Qwen3.8-Flash-Next-MTP-Heads-GGUF` es un artefacto de investigación que contiene el bloque de Multi-Token Prediction (MTP) del modelo `Qwen/Qwen3.8-Flash-Next`, extraído y convertido a GGUF por el usuario kingjones777. No es un modelo completo: son únicamente las cabezas borrador ("draft heads") que consumiría un motor de decodificación especulativa tipo llama.cpp con `--spec-type draft-mtp`, cuantizadas en varios formatos (Q4_K_M, Q6_K, Q8_0, BF16 y variantes ROCmFP4).
 
-El problema técnico es un desajuste en el índice de capas: el convertidor emite el bloque MTP en su posición absoluta dentro del modelo padre (`blk.48.*`), mientras que la metadata del archivo declara `qwen4exp.block_count = 1`, por lo que el loader busca tensores `blk.0.*` y falla con el error `missing tensor 'blk.0.hc_attn_norm.weight'`. El autor no ha demostrado que renombrar los tensores sea suficiente, y advierte explícitamente que no hay ganancia de velocidad hoy. El modelo base, Qwen3.8-Flash-Next, es un MoE de 125B parámetros con 6B activos, contexto 262K y arquitectura Qwen4, pero este repositorio solo contiene el bloque MTP, no el modelo completo.
+Su relevancia no está en generar texto por sí mismo, sino en habilitar decodificación especulativa (MTP) sobre Flash-Next, donde las cifras publicadas de rendimiento son no-MTP. El autor documenta ganancias de hasta +34% en tok/s con `--spec-draft-n-max 1` una vez aplicado un parche al grafo MTP en su fork de ROCmFPX, siempre que el checkpoint principal esté verificado.
+
+Sin embargo, el propio autor advierte con claridad: los archivos **no cargan** en ninguna build pública conocida por un tensor ausente (`blk.0.hc_attn_norm.weight`), y la cuantización solo es aplicable a las cabezas, no al modelo base. Es un experimento abierto, no un release listo para producción. El repositorio ocupa 22,4 GB en total y presenta 1.116 descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Bloque MTP (Multi-Token Prediction) extraido de Qwen3.8-Flash-Next, arquitectura Qwen4 (GDN + QSA hybrid) |
-| Parametros totales | 3.878.559.488 (dato de safetensors originales; los GGUF son cuantizaciones de este bloque) |
-| Parametros activos | no disponible (bloque auxiliar, no es un modelo MoE independiente) |
-| Longitud de contexto | no disponible (depende del modelo principal; el modelo base soporta 262K) |
-| Tipos de cuantizacion | BF16 (ftype 32), Q4_0_ROCMFP4_FAST (ftype 103), Q4_0_ROCMFP4_STRIX (ftype 105), Q4_K_M (ftype 15), Q6_K (ftype 18) |
-| Idiomas soportados | no disponible (no es un modelo de generacion independiente) |
-| Licencia | qwen-community-1.0 |
-| Formato de pesos | GGUF (5 archivos: 7.24 GiB BF16, 1.94 GiB Q4_0_FAST, 2.11 GiB Q4_0_STRIX, 2.59 GiB Q4_K_M, 3.17 GiB Q6_K) |
+| Arquitectura | MTP (Multi-Token Prediction) draft heads, extraídas del bloque MTP de Qwen/Qwen3.8-Flash-Next; cabezas de decodificación especulativa, no un transformer completo |
+| Parametros totales | no disponible (la model card no declara el recuento; el tamaño del repo no debe inferirse) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible como dato propio; el autor recomienda limitar el uso con `draft-mtp` a ≤32K de contexto en el modelo huésped |
+| Tipos de cuantizacion | Q4_K_M (5,72 bits media), Q6_K (7 bits), Q8_0 (8,51 bits), BF16 (16,01 bits), más dos variantes ROCmFP4 (FAST y STRIX) |
+| Idiomas soportados | no disponible |
+| Licencia | qwen-community-1.0 (etiquetada como `license: other` en la card) |
+| Formato de pesos | GGUF (safetensors no disponible en este repo) |
+
+Tamaños de archivo declarados: Q4_K_M 2,78 GB; Q6_K 3,39 GB; Q8_0 4,12 GB; BF16 7,76 GB; Q4_0_ROCMFP4_FAST 2,07 GB; Q4_0_ROCMFP4_STRIX 2,26 GB.
 
 ## Arquitectura y entrenamiento
 
-El bloque MTP es un componente de decodificación especulativa que predice varios tokens futuros a partir del estado oculto del modelo principal. En Qwen3.8-Flash-Next, este bloque incluye una pila de hiperconexiones (`hc_attn_norm`, `hc_attn_up`, `hc_attn_down`, `hc_attn_inject`, `hc_ffn_*`, `output_hc_*`) y un sub-bloque `nextn` con proyecciones (`eh_proj`, `enorm`, `hnorm`, `shared_head_norm`) y un indexador (`indexer.q_proj`, `k_proj`, `q_norm`, `k_norm`). El convertidor de kingjones777 extrae este bloque del modelo padre y lo serializa en GGUF, pero lo hace manteniendo el índice de capa absoluto (`blk.48`), lo que provoca el fallo de carga descrito.
+El repositorio no contiene pesos de un modelo lingüístico completo, sino el bloque MTP que `Qwen/Qwen3.8-Flash-Next` incluye internamente. Ese bloque se compone de cabezas borrador que proponen varios tokens futuros y que son verificados posteriormente por el modelo principal, de modo que la salida final es idéntica a la de generación no especulativa. La conversión a GGUF preserva tres componentes: la *built-in draft head*, el *input embedding* y el *output head*, con precisiones mixtas según el archivo (por ejemplo, Q4_K_M combina capas en Q4_K, Q8_0 y Q6_K).
 
-No se dispone de información sobre el entrenamiento de este bloque específico; el modelo base Qwen3.8-Flash-Next fue entrenado por Qwen con una arquitectura híbrida GDN (Gated Delta Network) y QSA (Query-Selective Attention), con 125B parámetros totales y 6B activos por token. El autor menciona que en Qwen3.8-27B, MTP sobre ROCm midió una aceleración de 2.03–2.46× en cargas de razonamiento (13.46 → 33.06 tok/s), pero no ha verificado que estas cabezas funcionen de manera similar.
+No hay datos del entrenamiento del bloque MTP (tokens, dataset, RLHF/DPO, detalles de la arquitectura del backbone) en la información disponible; el modelo base es de Qwen/Alibaba y su ficha original es la referencia. La innovación técnica principal documentada por el autor es un parche al grafo `qwen4exp` (`qwen4exp-mtp-graph.patch`) que corrige un combinador defectuoso: antes hacía *mean-pooling* sobre los *hyper-connection streams* y solo aceptaba ~0,36 de los borradores; tras el parche, la tasa de aceptación sube a 0,94 en un caso de razonamiento. El parche debe aplicarse al fork `kingjones30/ROCmFPX` y recompilar; existe también una variante `qwen4exp-mtp-graph-d3ca537.patch` para la ruta de compilación de `charlie12345/ROCmFPX` en el commit `d3ca537`.
 
 ## Capacidades
 
-- No es un modelo de generación de texto independiente: es un bloque auxiliar para decodificación especulativa.
-- Diseñado para usarse como modelo borrador (draft model) con `--spec-type draft-mtp` en llama.cpp.
-- Contiene la pila completa de hiperconexiones y el sub-bloque `nextn` necesarios para la predicción multi-token.
-- Incluye cuantizaciones ROCmFP4 específicas para hardware AMD Strix Halo (gfx1151).
-- No soporta tool calling, agentes, visión ni otras capacidades por sí mismo; depende del modelo principal.
-- Capacidades multilingües: no aplicable (no es un modelo de lenguaje completo).
+- No genera texto por sí mismo: son cabezas borrador para decodificación especulativa sobre Qwen/Qwen3.8-Flash-Next.
+- No verifica tokens; la verificación la hace el modelo huésped, por lo que el output final es idéntico al modo no especulativo.
+- Acelera la generación en el modelo base; la ganancia depende del tipo de tarea (mayor en razonamiento y JSON, menor en código y resúmenes largos).
+- No soporta tool calling, agentes, visión, audio ni capacidades multilingües propias: no disponible como artefacto autónomo.
+- Estado funcional: **no operativo**. Todas las cabezas fallan al cargar con `missing tensor 'blk.0.hc_attn_norm.weight'` en las builds públicas conocidas.
+- Diseñado y probado sobre AMD gfx1151 (Strix Halo) con ROCm 7.2.4.
 
 ## Casos de uso
 
-- Investigación en decodificación especulativa: el repositorio sirve como punto de partida para quienes quieran implementar o corregir el soporte MTP en llama.cpp para la familia Qwen4. El autor pide explícitamente que quien consiga cargar una cabeza reindexada abra una discusión.
-- Desarrollo de kernels ROCmFP4: los archivos Q4_0_ROCMFP4_FAST y Q4_0_ROCMFP4_STRIX permiten probar la compatibilidad de estos formatos de cuantización con el bloque MTP.
-- Benchmarking de draft models: una vez resuelto el problema de carga, se podría medir la tasa de aceptación y la aceleración real frente a `--spec-type ngram-mod`.
-- Pruebas de integración con el fork ROCmFPX de llama.cpp: el autor proporciona instrucciones de compilación para gfx1151.
-- Análisis de la estructura de tensores del bloque MTP: los archivos GGUF pueden inspeccionarse con herramientas como `gguf-dump` para estudiar la arquitectura Qwen4.
-- Reproducción del error de carga: el repositorio documenta un fallo reproducible en una línea, útil para depurar el cargador de GGUF.
+- Investigación en decodificación especulativa: sirve para estudiar el comportamiento de MTP sobre la familia Qwen3.8-Flash-Next y contribuir al cierre del fallo de carga de `blk.0.hc_attn_norm.weight`.
+- Benchmarking de aceptación de borradores: medir la tasa de aceptación real del bloque MTP en distintos tipos de prompt (razonamiento, JSON, código, síntesis de documentos largos).
+- Desarrollo de parches en motores derivados de llama.cpp: el repo incluye los parches `.patch` que documentan el estado del grafo MTP y sirven como base para forks propios.
+- Pruebas de cuantización de heads borrador: comparar Q4_K_M, Q6_K, Q8_0 y BF16 en velocidad y tasa de aceptación sobre AMD Strix Halo.
+- Integración futura en pipelines de inferencia local AMD: una vez resuelto el error de carga, el uso previsto es `--spec-type draft-mtp -md <archivo>.gguf` junto al modelo huésped cuantizado.
+- Evaluación de ROCmFP4: las variantes ROCmFP4/FAST y ROCmFP4/STRIX exploran el impacto de formatos de 4 bits propietarios en el ancho de banda y la latencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks para estas cabezas MTP específicas. El autor indica que en Qwen3.8-27B (modelo distinto) MTP sobre ROCm midió 2.03–2.46× de aceleración, pero no ha verificado que estas cabezas funcionen. Para el modelo base Qwen3.8-Flash-Next, fuentes externas (unsloth.ai) afirman que supera a Claude-4.6-Opus (Max), pero no se proporcionan números concretos en la información disponible. No se dispone de datos de MMLU, HumanEval, GSM8K ni otros benchmarks para este repositorio.
+Datos publicados por el autor el 2026-09-17, con `mtp-Qwen3.8-Flash-Next-Q8_0.gguf`, pesos host Qwen3.8-Flash-Next Uncensored STRIX_LEAN-imatrix, AMD gfx1151, ROCm 7.2.4, decodificación greedy, `cache_prompt:false`, `-c 2048`, 256 tokens generados, mediana de 3 ejecuciones por celda:
+
+| Carga de trabajo | Sin draft (tok/s) | `--spec-draft-n-max 4` | `--spec-draft-n-max 1` |
+|---|---:|---:|---:|
+| Razonamiento | 23,91 | 30,94 (+29%, acc 0,680) | 31,94 (+34%, acc 0,945) |
+| Salida JSON | 23,99 | 28,31 (+18%, acc 0,597) | 27,24 (+14%, acc 0,758) |
+| Código | 24,09 | 21,56 (−10%, acc 0,422) | 26,80 (+11%, acc 0,711) |
+| Resumen de documento largo | 23,80 | 20,36 (−14%, acc 0,352) | 24,14 (+1%, acc 0,641) |
+
+Cifra adicional citada: en Qwen3.8-27B sobre ROCm, MTP midió 2,03–2,46× en cargas de razonamiento (13,46 → 33,06 tok/s). Es un dato de otro modelo, no de Flash-Next. No hay tablas MMLU, HumanEval, GSM8K ni similares en el repo, ya que no es un modelo generador completo.
 
 ## Requisitos de hardware
 
-- Los archivos GGUF ocupan entre 1.94 GiB y 7.24 GiB, por lo que caben en cualquier GPU con más de 8 GB de VRAM, pero son inútiles sin el modelo principal (Qwen3.8-Flash-Next, 125B MoE) que requiere mucha más memoria.
-- El autor desarrolla para AMD Strix Halo (gfx1151) con ROCmFP4; se necesita el fork ROCmFPX de llama.cpp, ya que el llama.cpp estándar no soporta ni `qwen4exp` ni los tipos ROCmFP4.
-- Compilación recomendada: `cmake -B build -DGGML_HIP=ON -DGPU_TARGETS=gfx1151 -DGGML_NATIVE=ON -DCMAKE_BUILD_TYPE=Release`.
-- No se recomienda el backend Vulkan en gfx1151: el autor mide una caída de aceptación de 0.750/1.000 (ROCm) a 0.000/0.188 (Vulkan) con `ngram-mod`.
-- Opciones de despliegue: llama.cpp (fork ROCmFPX), llama-server, llama-quantize. No compatible con vLLM, Ollama ni TGI en su estado actual.
-- Latencia y throughput: no disponibles; el modelo no carga.
+- El tamaño de las cabezas va de ~1,94 GiB (ROCmFP4 FAST) a 7,24 GiB (BF16); el espacio total en disco del repo es 22,4 GB.
+- Como solo cargan junto al modelo huésped, el requisito real de VRAM combina el modelo base flash-net (no disponible aquí) más el archivo de cabezas elegido.
+- Hardware de referencia: AMD Strix Halo (gfx1151) con ROCm 7.2.4; no hay pruebas documentadas en NVIDIA.
+- Cabe en GPU de consumo en su parte de cabezas (Q4_K_M ~2,8 GB), pero el conjunto modelo host + heads depende de la cuantización del huésped.
+- Motores: fork `kingjones30/ROCmFPX` de llama.cpp con el parche `qwen4exp-mtp-graph.patch`; también `charlie12345/ROCmFPX` @ `d3ca537` con `qwen4exp-mtp-graph-d3ca537.patch`. vLLM, TGI, Ollama y llama.cpp upstream no dan soporte a este formato todavía (no disponible).
+- Throughput medido (huésped Uncensored, Q8_0 heads, `n-max 1`): 24–32 tok/s según carga; la ganancia típica está entre +1% y +34%.
+- Prefill penalizado: las cabezas procesan también el prompt, por lo que MTP añade coste en la fase de prefill.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Estado | Licencia |
-|---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-MTP-Heads-GGUF (este repo) | Cabezas MTP (draft) | 3.88B (bloque) | no disponible | No carga | qwen-community-1.0 |
-| Qwen3.8-Flash-Next (modelo base) | MoE | 125B total, 6B activos | 262K | Funcional | qwen-community-1.0 |
-| Qwen3.8-Flash-Next-ROCmFP4-STRIX-GGUF | MoE cuantizado | 125B total, 6B activos | 262K | Funcional (ROCm) | qwen-community-1.0 |
-| ngram-mod (llama.cpp) | Draft por n-gramas | no aplica | no aplica | Funcional | MIT (llama.cpp) |
+| Elemento | Qwen3.8-Flash-Next-MTP-Heads-GGUF | Qwen3.8-Flash-Next (base, cuantizado) | MTP de Qwen3.8-27B |
+|---|---|---|---|
+| Tipo | Bloque MTP draft heads | Modelo completo | Bloque MTP dentro del modelo |
+| Tamaño | 2,07–7,76 GB según archivo | no disponible | no disponible |
+| Contexto | ≤32K recomendado con draft-mtp | no disponible | no disponible |
+| Licencia | qwen-community-1.0 | licencia de Qwen | no disponible |
+| Estado | No carga (tensor faltante) | Operativo | Operativo |
+| Rendimiento | 24–32 tok/s vs 23,8–24,1 sin draft | Baseline en las mismas pruebas | 2,03–2,46× con MTP |
 
-La comparativa directa con otras cabezas MTP no está disponible; este repositorio es el único que publica cabezas MTP extraídas de Qwen3.8-Flash-Next en GGUF. La alternativa práctica hoy es `--spec-type ngram-mod`, que funciona en ROCm con aceptación de 0.750 en código y 1.000 en prosa.
+No hay comparativa directa con otros repositorios de MTP heads de Qwen en esta categoría (no disponible).
 
 ## Limitaciones y advertencias
 
-- Los cinco archivos GGUF no cargan en ninguna build pública de llama.cpp, incluido el fork del autor. El error es reproducible: `missing tensor 'blk.0.hc_attn_norm.weight'`.
-- El autor no ha demostrado que renombrar `blk.48.*` a `blk.0.*` sea suficiente; el grafo `qwen4exp` podría no construir correctamente las operaciones de hiperconexión y `nextn`.
-- Es un artefacto de investigación, no un release. No hay soporte ni garantía de funcionamiento.
-- `gguf-py` estándar no puede reescribir los archivos ROCmFP4 (error de geometría de bloques); se necesita el lado C++ o un parche.
-- El repositorio no incluye el modelo principal; sin él, las cabezas son inútiles.
-- La licencia qwen-community-1.0 puede tener restricciones para uso comercial; consulte los términos de Qwen.
-- La decodificación especulativa en Vulkan/gfx1151 está rota (aceptación 0.000/0.188), por lo que solo es viable en ROCm.
-- Riesgo de alucinación y sesgos: no aplicable directamente, pero el modelo base puede heredarlos; no hay evaluación publicada para este bloque.
+- **No operativo:** todas las cabezas fallan al cargar (`missing tensor 'blk.0.hc_attn_norm.weight'`) en todas las builds públicas conocidas del autor. Es un artefacto de investigación, no un release.
+- Solo cabe usar sobre el modelo huésped Qwen/Qwen3.8-Flash-Next; no es un modelo independiente.
+- La ganancia en rendimiento depende del tipo de tarea: con `--spec-draft-n-max 4` se midieron regresiones de −10% en código y −14% en resúmenes largos.
+- El autor recomienda `--spec-draft-n-max 1` y limitar a ≤32K de contexto; a ≥64K hay fallos reportados (GPU wedge, incidencia #6).
+- La cifra de "+27,7%" proviene de un único prompt de razonamiento; no es universal.
+- Riesgo bajo de alucinación indirecto: la verificación se delega en el modelo host; la salida final no cambia.
+- Sesgos e idiomas: no disponibles; los hereda del modelo base.
+- Licencia `qwen-community-1.0` (etiquetada como `other`): revisar términos antes de uso comercial; el propio autor no garantiza uso en producción.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/kingjones777/Qwen3.8-Flash-Next-MTP-Heads-GGUF
+- Repositorio: https://huggingface.co/kingjones777/Qwen3.8-Flash-Next-MTP-Heads-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Fork ROCmFPX (GitHub): https://github.com/kingjones30/ROCmFPX.git
-- Discusión sobre el convertidor: https://huggingface.co/kingjones777/Qwen3.8-Flash-Next-ROCmFP4-STRIX-GGUF/discussions/5
-- Modelos principales del autor: https://huggingface.co/kingjones777/Qwen3.8-Flash-Next-ROCmFP4-STRIX-GGUF, https://huggingface.co/kingjones777/Qwen3.8-Flash-Next-ROCmFP4-STRIX_LEAN-GGUF, https://huggingface.co/kingjones777/Qwen3.8-Flash-Next-ROCmFP4-FAST-GGUF, https://huggingface.co/kingjones777/Qwen3.8-Flash-Next-Uncensored-ROCmFP4-FAST-GGUF
-- Guía de ejecución local (unsloth): https://unsloth.ai/docs/models/qwen3.8-next
-- Guía de ejecución local (atomic.chat): https://atomic.chat/blog/guides/how-to-run-qwen-3-8-flash-next-locally
+- Modelo host relacionado (ROCmFP4/STRIX GGUF): https://huggingface.co/kingjones777/Qwen3.8-Flash-Next-ROCmFP4-STRIX-GGUF
+- Discusión #5 (pérdida del bloque MTP en el conversor): https://huggingface.co/kingjones777/Qwen3.8-Flash-Next-ROCmFP4-STRIX-GGUF/discussions/5
+- Incidencia #6 (GPU wedge ≥64K): https://huggingface.co/kingjones777/Qwen3.8-Flash-Next-ROCmFP4-STRIX-GGUF/discussions/6
+- Fork ROCmFPX (kingjones30): https://github.com/kingjones30/ROCmFPX
+- Fork alternativo (charlie12345): https://github.com/charlie12345/ROCmFPX (commit `d3ca537`)

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "knyshukvova/Solod-TTS-Chatterbox-Multilingual-UK-mlx-lora",
+  "slug": "knyshukvova-solod-tts-chatterbox-multilingual-uk-mlx-lora",
+  "author": "knyshukvova",
+  "url": "https://huggingface.co/knyshukvova/Solod-TTS-Chatterbox-Multilingual-UK-mlx-lora",
+  "created_at": "2026-12-27T04:29:34.000Z",
+  "updated_at": "2026-12-27T04:58:07.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "mlx",
+  "languages": [
+    "uk"
+  ],
+  "tags": [
+    "mlx",
+    "tts",
+    "ukrainian",
+    "lora",
+    "text-to-speech",
+    "uk",
+    "dataset:knyshukvova/Solod-TTS-UK-OpenTTS-Voices-Emotions",
+    "dataset:knyshukvova/Solod-TTS-UK-Synthetic-Voices-Emotions",
+    "dataset:Yehor/opentts-uk",
+    "base_model:mlx-community/chatterbox-multilingual-v3",
+    "base_model:adapter:mlx-community/chatterbox-multilingual-v3",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 45396750,
+  "storage_human": "45 MB",
+  "context_length": null,
+  "base_model": "mlx-community/chatterbox-multilingual-v3",
+  "formats": [
+    "mlx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,159 +2,108 @@
 
 ## Resumen
 
-`AEmotionStudio/anazurie-models` no es un modelo individual, sino un espejo (mirror) mantenido por AEmotionStudio que agrupa copias de 18 modelos distintos utilizados por el proyecto Anazurie, una aplicación de código abierto centrada en generación 3D. El repositorio se publicó el 19 de diciembre de 2026, pesa 137,3 GB y su objetivo declarado es conservar los pesos aunque los repositorios originales se muevan o desaparezcan, manteniendo así la operatividad de Anazurie.
+Anazurie Models es un repositorio espejo alojado por AEmotionStudio que agrupa copias sin modificar de los modelos que emplea el proyecto Anazurie, una herramienta open source para generacion 3D. No es un modelo entrenado por el autor del repositorio: es una coleccion de pesos de terceros (BiRefNet, DINOv3, TRELLIS.2, Pixal3D, UltraTex, FLUX.2, Qwen-Image, Kimodo, UniMate, MoCapAnything, GeoSAM2, PartLLM y otros) mantenida para que el proyecto Anazurie siga funcionando aunque las paginas originales se muevan o desaparezcan.
 
-Los modelos incluidos pertenecen a familias muy diversas: segmentación de imagen (BiRefNet, BEN3), extracción de características visuales (DINOv3), reconstrucción y generación 3D (TRELLIS.2, Pixal3D, Direct3D-V3, VecShape, Hi3D), texturizado y generación de imagen (UltraTex sobre FLUX.2, Qwen-Image 2.1, FLUX.2 klein 4B, MOSS-Image), aptitudes de LATO.2 y SkinTokens, y modelos de movimiento y codificación de texto (HY-Motion, Kimodo, UniMate, FLAN-T5 base, Qwen3-8B, CLIP).
+El repositorio ocupa 150,6 GB y contiene mas de treinta carpetas, cada una con su propia licencia. Cuatro de ellas (`ultratex`, `qwen-image`, `unimate` y `partllm`) restringen el uso al ambito no comercial. Los formatos incluyen safetensors y ONNX, y el repositorio cubre tareas muy distintas: segmentacion de imagen, reconstruccion 3D, generacion de texturas, captura de movimiento, animacion facial y parsing de rostro.
 
-Su relevancia para desarrolladores es doble: por un lado, permite replicar el stack completo de Anazurie sin depender de los repositorios originales; por otro, advierte que cada subcarpeta tiene su propia licencia, con tres de ellas restringidas a uso no comercial (UltraTex, Qwen-Image y UniMate). No se trata de un modelo para descargar y ejecutar con prompt de texto, sino de una colección de pesos de apoyo.
+Su relevancia actual es practica: sirve como referencia de dependencias 3D con licencias heterogeneas y como copia de seguridad reproducible para pipelines de IA generativa 3D. No debe interpretarse como un modelo unico desplegable, sino como un conjunto de artefactos con propositos y condiciones legales independientes.
 
 ## Especificaciones tecnicas
 
-Los valores globales del repositorio son los siguientes; los parámetros y el contexto varían por subcarpeta y no están desglosados en la información disponible.
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Colección heterogénea: transformers visuales (DINOv2/v3), modelos de difusión (FLUX.2, Qwen-Image, MOSS-Image), modelos de reconstrucción 3D (TRELLIS.2, Pixal3D, Hi3D, Direct3D-V3), encoders de texto (Qwen3-8B, FLAN-T5 base, CLIP, Qwen3-Embedding-0.6B) |
-| Parametros totales | No disponible de forma agregada; por subcarpeta destacan FLUX.2 klein base 9B, Qwen3-8B, Qwen-Image 2.1, FLUX.2 klein 4B, TRELLIS.2-4B, Qwen3-Embedding-0.6B |
-| Parametros activos | No disponible |
+| Arquitectura | No aplica (repositorio espejo con multiples modelos: transformers, CNN, codificadores de imagen, modelos de difusion, etc.) |
+| Parametros totales | Variable por carpeta; no se indican cifras agregadas. Ejemplos citados: TRELLIS.2-4B (4B), Qwen-Image 2.1 (no disponible), Qwen3-8B en `hy-motion-text-encoders`, FLAN-T5 base, Qwen3-Embedding-0.6B |
+| Parametros activos | No disponible (no se especifica que haya modelos MoE en las carpetas) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Mayoritariamente safetensors en precisión original; la carpeta `hi3d` está reducida a INT8 |
-| Idiomas soportados | No disponibles (los encoders de texto incluidos cubren multilingüismo, pero no se especifica listado) |
-| Licencia | `other` / `several-see-each-folder`; licencia individual por subcarpeta (ver tabla del README y `LICENSES.md`) |
-| Formato de pesos | safetensors |
-| Tamaño del repositorio | 137,3 GB |
-| Pipeline declarado | No disponible |
-| Descargas / likes | 0 / 0 (a fecha de la información) |
-
-Desglose de licencias por carpeta:
-
-| Carpeta | Modelo | Licencia |
-|---|---|---|
-| `birefnet` | BiRefNet | MIT |
-| `ben3` | BEN3 (incluye DINOv3) | MIT + DINOv3 License |
-| `dinov3` | DINOv3 | DINOv3 License |
-| `trellis2` | TRELLIS.2-4B | MIT + DINOv3 License en `clip_vision/` |
-| `pixal3d` | Pixal3D | MIT + DINOv3 License en `clip_vision/` |
-| `direct3d-v3` | Direct3D-V3-1.1 | MIT |
-| `vecshape` | VecShape | MIT |
-| `hi3d` | Hi3D (INT8) | Hi3D Open License Agreement 1.0; DINOv2 Apache-2.0; CLIP MIT |
-| `ultratex` | UltraTex sobre FLUX.2 klein base 9B | FLUX Non-Commercial License v2.1; trabajo propio de UltraTex MIT |
-| `qwen-image` | Qwen-Image 2.1 | Qwen Research License |
-| `flux-klein-4b` | FLUX.2 klein 4B | Apache-2.0 |
-| `moss-image` | MOSS-Image | Apache-2.0 |
-| `lato2` | LATO.2 | MIT; DINOv2 Apache-2.0 |
-| `skintokens` | SkinTokens | MIT |
-| `hy-motion-text-encoders` | Qwen3-8B y CLIP | Apache-2.0; MIT |
-| `kimodo` | Kimodo-SOMA-RP v1.2 | NVIDIA Open Model License |
-| `kimodo-text-encoder` | Qwen3-Embedding-0.6B + adaptador | Apache-2.0 |
-| `unimate` | UniMate | CC BY-NC 4.0 |
-| `flan-t5-base` | FLAN-T5 base | Apache-2.0 |
+| Tipos de cuantizacion | ONNX (p. ej. MediaPipe Face Landmarker); Hi3D reducido a INT8; resto en safetensors sin cuantizar segun la model card |
+| Idiomas soportados | No disponibles |
+| Licencia | `several-see-each-folder` (cada carpeta tiene su propia licencia; ver LICENSES.md). Incluye MIT, Apache-2.0, CC0 1.0, DINOv3 License, NVIDIA Open Model License, CC BY-NC 4.0, Qwen Research License y FLUX Non-Commercial License v2.1 |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-No se ha entrenado ningún modelo en este repositorio: las copias son idénticas a los originales salvo donde el `NOTICE` de cada carpeta indique lo contrario. La única transformación documentada es la reducción de Hi3D a INT8. No hay información sobre datasets, número de tokens, procesos de RLHF/DPO ni innovaciones de entrenamiento propias.
+El repositorio no entrena ningun modelo propio. Cada carpeta contiene pesos originales de terceros: modelos de segmentacion como BiRefNet y GeoSAM2, backbones visuales como DINOv2 ViT-L/14 y DINOv3, generadores 3D como TRELLIS.2-4B y Pixal3D, modelos de difusion de imagen como Qwen-Image 2.1 y FLUX.2 klein (4B y 9B), modelos de textura como UltraTex y MOSS-Image, codificadores de texto como FLAN-T5 base, T5 base, Qwen3-8B y CLIP, y modelos de movimiento y forma como HY-Motion, Kimodo-SOMA-RP v1.2, MoCapAnything V2, UniMate, LATO.2 y HairDeck.
 
-La arquitectura es, por tanto, la suma de las arquitecturas de cada modelo original. Para desarrolladores que integren el stack completo, las piezas clave son: DINOv2/DINOv3 como backbone visual para segmentación y reconstrucción, difusión latente en FLUX.2 klein (9B y 4B), Qwen-Image 2.1 y MOSS-Image para generación de imagen, modelos específicos de 3D (TRELLIS.2-4B, Pixal3D, Hi3D, Direct3D-V3, VecShape) para mallas y geometría, y encoders de texto (Qwen3-8B, FLAN-T5 base, CLIP, Qwen3-Embedding-0.6B) para condicionamiento textual. HY-Motion, el modelo de movimiento, se encuentra en un repositorio separado (`AEmotionStudio/anazurie-hy-motion`) por restricciones geográficas de su licencia.
+Los unicos cambios respecto a los originales son empaquetados: por ejemplo, Hi3D esta reducido a INT8, MediaPipe Face Landmarker se distribuye en ONNX e ICT-FaceKit Light va empaquetado. La model card indica que el resto de archivos son copias sin modificar salvo que el `NOTICE` de la carpeta lo especifique. No se documentan procesos de entrenamiento, RLHF, DPO ni innovaciones tecnicas propias, ya que el autor declara explicitamente no haber creado estos modelos.
 
 ## Capacidades
 
-- Segmentación de imagen y matting: BiRefNet y BEN3.
-- Extracción de características visuales: DINOv3 y DINOv2 (este último embebido en Hi3D y LATO.2).
-- Reconstrucción y generación 3D: TRELLIS.2-4B, Pixal3D, Direct3D-V3, VecShape e Hi3D en INT8.
-- Texturizado de mallas 3D: UltraTex sobre FLUX.2 klein base 9B (no comercial).
-- Generación de imagen: Qwen-Image 2.1 (no comercial), FLUX.2 klein 4B y MOSS-Image.
-- Apoyo a aptitudes geométricas: LATO.2 y SkinTokens.
-- Codificación de texto multilingüe y de embeddings: Qwen3-8B, FLAN-T5 base y Qwen3-Embedding-0.6B con adaptador.
-- Codificación de texto/imagen para pipeline multimodal: CLIP.
-- Modelos de movimiento: HY-Motion (repositorio aparte) y Kimodo-SOMA-RP v1.2.
-- No se documentan capacidades de tool calling, agentes, modos de pensamiento ni etiquetas think en la información disponible.
-- No se documentan listas de idiomas soportados.
+- Segmentacion y extraccion de fondo (BiRefNet, BEN3 con DINOv3, GeoSAM2).
+- Reconstruccion y generacion 3D a partir de imagen y texto (TRELLIS.2-4B, Pixal3D, Direct3D-V3, VecShape, Hi3D).
+- Generacion de texturas para mallas (UltraTex sobre FLUX.2 klein 9B, MOSS-Image).
+- Generacion de imagen (Qwen-Image 2.1, FLUX.2 klein 4B/9B).
+- Captura de movimiento e inferencia de poses (MoCapAnything V2, HY-Motion, Mesh2Motion).
+- Animacion facial y seguimiento de landmarks (MediaPipe Face Landmarker, ICT-FaceKit Light, Face Parsing SegFormer-B2, NeDO).
+- Codificacion de texto para condicionamiento multimodal (FLAN-T5 base, T5 base, Qwen3-8B, CLIP, Qwen3-Embedding-0.6B con adaptador).
+- Modelado de partes y estructura de objetos 3D (PartLLM, UniMate, SkinTokens, HairDeck, LATO.2).
+- No hay informacion sobre capacidades de tool calling, agentes o modo razonamiento, porque estos artefactos no son LLMs conversacionales.
 
 ## Casos de uso
 
-- Replicación del stack Anazurie: descargar el repositorio y ejecutar Anazurie sin depender de los repositorios originales, usando los mismos pesos y rutas de carpeta; útil para pipelines de 3D que deben funcionar en entornos aislados.
-- Segmentación y matting en producción: integrar BiRefNet o BEN3 para preparar fondos de imagen antes de alimentar un pipeline de reconstrucción 3D o de generación de imagen.
-- Reconstrucción 3D a partir de una imagen: combinar Pixal3D, TRELLIS.2-4B o Hi3D (INT8) para generar mallas a partir de fotografías; Hi3D INT8 reduce la huella de memoria y permite ejecutarlo en GPU de menor VRAM.
-- Texturizado de mallas: aplicar UltraTex sobre FLUX.2 klein base 9B para generar texturas a partir de una malla; apto para prototipado siempre que el uso no sea comercial, ya que la licencia FLUX.2 es no comercial.
-- Generación de imágenes de referencia y conceptos: usar FLUX.2 klein 4B o MOSS-Image (Apache-2.0) para generar bocetos de producto o concept art sin restricciones de uso comercial.
-- Codificación de prompts y embeddings: emplear Qwen3-8B, CLIP o Qwen3-Embedding-0.6B con su adaptador para convertir texto e imágenes en vectores que condicionen los modelos de generación o de 3D.
-- Generación de movimiento: Kimodo-SOMA-RP v1.2 (licencia NVIDIA) para producir animaciones esqueléticas a partir de instrucciones o poses; requiere separar su pipeline del resto por la licencia.
-- Extracción de características visuales en pipelines de búsqueda: DINOv3 como encoder para tareas de similitud o indexado de imágenes.
+- Pipeline de reconstruccion 3D a partir de una imagen: usar TRELLIS.2-4B o Pixal3D con BiRefNet para segmentar el objeto y generar la malla. Adecuado por la combinacion de segmentacion y reconstruccion disponibles en el mismo repositorio.
+- Generacion de texturas PBR sobre una malla existente: emplear UltraTex con FLUX.2 klein 9B como base. Solo valido para investigacion o uso interno, por la licencia no comercial de FLUX.2 y UltraTex.
+- Captura y retargeting de movimiento desde video: MoCapAnything V2 con DINOv2 ViT-L/14 y T5 base para extraer poses y luego HY-Motion (fuera de EU, UK y Corea del Sur) para generar movimiento condicionado por texto.
+- Animacion facial a partir de camara: MediaPipe Face Landmarker en ONNX para landmarks, ICT-FaceKit Light para rig y Face Parsing SegFormer-B2 para segmentacion; util en aplicaciones en tiempo real.
+- Segmentacion de partes de objetos 3D: PartLLM con su codificador Utonia permite dividir mallas en componentes semanticos; restringido a uso no comercial por la licencia CC BY-NC 4.0 de Utonia.
+- Generacion de assets para videojuegos indies: VecShape, Direct3D-V3, SkinTokens y HairDeck bajo licencias permisivas (MIT/Apache-2.0) son adecuados para prototipado.
+- Agente de generacion de imagen condicionado por texto: Qwen-Image 2.1 y MOSS-Image pueden servir como modelos de difusion; Qwen-Image 2.1 queda restringido al Qwen Research License, mientras que MOSS-Image es Apache-2.0.
+- Reproducibilidad de entornos 3D en servidor: el repositorio espejo evita roturas por borrado de pesos originales; util para pipelines en produccion interna que dependan de estos modelos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye evaluaciones propias ni compara con modelos similares; cada carpeta remite a la pagina original de su modelo para datos de rendimiento.
 
 ## Requisitos de hardware
 
-- VRAM global: el repositorio completo ocupa 137,3 GB en disco; no es necesario cargarlo entero en memoria, solo las subcarpetas utilizadas por el pipeline.
-- Estimaciones orientativas por subcarpeta (en función del tamaño y de la precisión, no publicadas por el autor):
-  - FLUX.2 klein base 9B y Qwen-Image 2.1: del orden de 18–20 GB en bf16; aproximadamente 10–12 GB con cuantización a 8 bits.
-  - FLUX.2 klein 4B, TRELLIS.2-4B y Qwen3-8B: del orden de 8–10 GB en bf16.
-  - Hi3D INT8: la versión reducida está pensada para bajar de los 16 GB de VRAM; la cifra exacta no está publicada.
-  - Encoders pequeños (FLAN-T5 base, Qwen3-Embedding-0.6B, CLIP): menos de 2 GB cada uno.
-- GPU recomendadas: A100 40/80 GB o H100 para el stack completo o lotes grandes; RTX 4090 (24 GB) o L40S (48 GB) como referencia de trabajo para los modelos 9B y 4B; RTX 30/40 de 12–16 GB para modelos 4B y encoders.
-- Cabe en GPU de consumidor: FLUX.2 klein 4B, TRELLIS.2-4B, MOSS-Image, los encoders y, presumiblemente, Hi3D en INT8. Los modelos de 9B en bf16 necesitan 24 GB o cuantización.
-- Opciones de despliegue: los pesos están en safetensors, orientados a PyTorch; Diffusion/FLUX pueden servirse con Diffusers, ComfyUI o vLLM (con soporte de difusión) para los modelos compatibles; los transformers se sirven con vLLM o TGI; llama.cpp y Ollama no aplican porque no hay GGUF en el repositorio.
-- Latencia y throughput: no disponibles.
-- Para ejecutar el pipeline completo de Anazurie se recomienda combinación de una GPU de 24–48 GB y abundante espacio en disco (más de 150 GB) para los pesos y los cachés intermedios.
+- VRAM estimada: variable segun la carpeta. TRELLIS.2-4B y FLUX.2 klein 9B requieren GPU de gama alta (tipicamente 16-24 GB en fp16/bf16); modelos auxiliares como BiRefNet, DINOv2 ViT-L/14, FLAN-T5 base, T5 base, MediaPipe Face Landmarker (ONNX) e ICT-FaceKit caben en 4-8 GB. Hi3D esta en INT8 y reduce requisitos respecto al original.
+- GPU recomendadas: A100, H100 o RTX 4090 para los modelos de difusion y reconstruccion 3D; RTX 3080/4080 o inferiores para segmentacion, parsing facial y codificadores de texto.
+- Cabe en consumer GPU: si, para la mayoria de modelos auxiliares (BiRefNet, DINOv3, MediaPipe Face, Face Parsing, FLAN-T5 base, Qwen3-Embedding-0.6B). Los generadores 3D y de difusion de 4B y 9B son mas exigentes y pueden requerir cuantizacion o resolver en la nube.
+- Despliegue: no se especifica en la model card. Los formatos safetensors permiten cargar con PyTorch, Transformers y diffsusers; el ONNX de MediaPipe Face se usa con ONNX Runtime. No se documenta integracion con vLLM, Ollama o llama.cpp (no son modelos de lenguaje general en su mayoria).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No hay un equivalente directo porque el repositorio es un mirror y no un modelo único. La comparación más útil es por subcomponente frente al repositorio original del que se copia:
+El repositorio no es un modelo unico, por lo que la comparativa se centra en el conjunto como dependencia frente a alternativas de distribucion:
 
-| Aspecto | `AEmotionStudio/anazurie-models` | Repositorios originales |
-|---|---|---|
-| Tipo | Espejo de 18 modelos del stack Anazurie | Fuentes autorizadas de cada modelo |
-| Licencia | Por carpeta, replicando las originales; tres no comerciales | Licencias de cada autor |
-| Mantenimiento | A cargo de AEmotionStudio, para asegurar la continuidad de Anazurie | A cargo de cada autor original |
-| Modificaciones | Copias sin cambios salvo Hi3D a INT8 | Versiones originales |
-| Endoso | No hay; el README indica que los autores no respaldan la copia | N/A |
-| Tamaño | 137,3 GB agregados | Variable por modelo |
-| Formato | safetensors | safetensors (en general) |
-| Soporte de la comunidad | 0 descargas, 0 likes en el momento de la información | Variable, normalmente mayor |
-| Alternativa directa | Descargar cada modelo de su repositorio original | N/A |
-
-Para modelos equivalentes de cada categoría (por ejemplo, segmentación con SAM o BiRefNet en su repo oficial, generación de imagen con FLUX originales, reconstrucción 3D con modelos de la familia TRELLIS), las comparaciones de rendimiento no están disponibles en la información proporcionada.
+| Aspecto | Anazurie Models (espejo) | Descargar cada original | Modelo unico 3D (p. ej. TRELLIS.2-4B) |
+|---|---|---|---|
+| Proposito | Copia mantenida de dependencias 3D | Acceso a pesos oficiales y actualizaciones | Reconstruccion 3D a partir de imagen |
+| Tamano | 150,6 GB agregados | Variable por modelo | ~4B parametros |
+| Licencias | Mixtas, algunas no comerciales | Igual que el original | MIT con DINOv3 en codificador |
+| Mantenimiento | A cargo de AEmotionStudio | A cargo de cada autor | A cargo de Microsoft |
+| Facilidad de despliegue | Requiere orquestar multiples carpetas | Gestionar varias fuentes | Un unico modelo |
 
 ## Limitaciones y advertencias
 
-- No es un modelo aislado: hay que seleccionar las subcarpetas necesarias y leer la licencia de cada una antes de usarlas. Hay tres subcarpetas restringidas a uso no comercial: `ultratex` (FLUX Non-Commercial License v2.1), `qwen-image` (Qwen Research License) y `unimate` (CC BY-NC 4.0).
-- Los autores originales no respaldan la copia, según indica el README; para soporte, versiones actualizadas o correcciones, hay que acudir a los repositorios originales.
-- DINOv3 aparece en `dinov3`, `trellis2` (en `clip_vision/`) y `ben3`; su licencia (DINOv3 License) impone condiciones que hay que revisar antes de uso comercial.
-- Hi3D está reducido a INT8: puede haber pérdida de calidad respecto al original, aunque el autor no publica comparativas.
-- No hay listado de idiomas soportados ni descripción de limitaciones por modelo en la información disponible.
-- Riesgo de alucinación: no aplica de forma directa a los modelos 3D/visión, pero sí a los componentes de generación de imagen y de texto (Qwen3-8B, FLAN-T5 base, encoders), que deberían evaluarse antes de usos productivos.
-- Si se vende o redistribuye el stack, es necesario comprobar la compatibilidad de las licencias no comerciales con el producto.
-- El repositorio se actualizó por última vez el 19 de diciembre de 2026 y tiene 0 descargas; no hay evidencia de uso por parte de la comunidad que haya sido auditada.
-- HY-Motion se ha separado por su licencia territorial (aplicable fuera de la UE, Reino Unido y Corea del Sur), lo que implica verificar si el uso previsto cae dentro de esos territorios.
+- Repositorio espejo, no entrenado por AEmotionStudio; los creadores originales no respaldan esta copia.
+- Licencias heterogeneas: cuatro carpetas (`ultratex`, `qwen-image`, `unimate`, `partllm`) son solo para uso no comercial; FLUX.2 klein base 9B se rige por FLUX Non-Commercial License v2.1 aplicable tambien a las salidas generadas; Qwen-Image 2.1 usa Qwen Research License; Kimodo usa NVIDIA Open Model License.
+- HY-Motion no esta aqui por sus restricciones geograficas; alojado aparte y aplica solo fuera de EU, UK y Corea del Sur.
+- `face-parsing` se entreno con CelebAMask-HQ, cuyas imagenes son solo para investigacion no comercial, por lo que el modelo hereda esa restriccion.
+- `BEN3`, `TRELLIS.2-4B` y `Pixal3D` contienen DINOv3 bajo la DINOv3 License, con condiciones adicionales respecto al MIT.
+- Riesgo de alucinacion o errores en generacion 3D y de imagen: no cuantificado por el autor.
+- No hay informacion sobre idiomas soportados, sesgos o evaluaciones de robustez.
+- Algunas carpetas tienen reducciones de precision (Hi3D a INT8) que pueden afectar a la calidad frente al original.
+- El autor se reserva la posibilidad de eliminar contenido a peticion de titulares de derechos; conviene fijar versiones concretas por commit para pipelines en produccion.
 
 ## Enlaces
 
-- Repositorio de Hugging Face: https://huggingface.co/AEmotionStudio/anazurie-models
-- Listado de licencias: https://huggingface.co/AEmotionStudio/anazurie-models/blob/main/LICENSES.md
-- Proyecto Anazurie: https://github.com/AEmotionStudio/Anazurie
-- Repositorio HY-Motion de Anazurie: https://huggingface.co/AEmotionStudio/anazurie-hy-motion
-- Originales de los modelos incluidos (según el README):
+- Repositorio Hugging Face: https://huggingface.co/AEmotionStudio/anazurie-models
+- Lista de licencias: https://huggingface.co/AEmotionStudio/anazurie-models/blob/main/LICENSES.md
+- Proyecto Anazurie (GitHub): https://github.com/AEmotionStudio/Anazurie
+- HY-Motion en repositorio aparte: https://huggingface.co/AEmotionStudio/anazurie-hy-motion
+- Paginas originales de modelos citadas en la model card (seleccion): 
   - https://huggingface.co/ZhengPeng7/BiRefNet
-  - https://huggingface.co/PramaLLC/BEN3
   - https://huggingface.co/facebookresearch/dinov3
   - https://huggingface.co/microsoft/TRELLIS.2-4B
   - https://huggingface.co/TencentARC/Pixal3D
-  - https://huggingface.co/wushuang98/Direct3D-V3-1.1
-  - https://huggingface.co/wushuang98/VecShape
-  - https://huggingface.co/hi3d-official/Hi3Dv1.0
   - https://huggingface.co/black-forest-labs/FLUX.2-klein-base-9B
-  - https://huggingface.co/yiboz2001/UltraTex
-  - https://huggingface.co/Qwen/Qwen-Image-2.1
   - https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
+  - https://huggingface.co/Qwen/Qwen-Image-2.1
   - https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT
-  - https://huggingface.co/LoHhhha/LATO.2
-  - https://huggingface.co/VAST-AI/SkinTokens
-  - https://huggingface.co/Qwen/Qwen3-8B
-  - https://huggingface.co/openai/CLIP
   - https://huggingface.co/nvidia/Kimodo-SOMA-RP-v1.2
-  - https://huggingface.co/Qwen/Qwen3-Embedding-0.6B
-  - https://huggingface.co/ubaada/kimodo-qwen3-0.6b-adapter
-  - https://huggingface.co/Linzhan/UniMate
+  - https://huggingface.co/Qwen/Qwen3-8B
   - https://huggingface.co/google/flan-t5-base
+  - https://huggingface.co/VAST-AI/GeoSAM2
+  - https://huggingface.co/kehong/MoCapAnythingV2-weights
+- Repositorios originales adicionales citados: https://github.com/yakhyo/mediapipe-face-mesh-onnx, https://github.com/yakhyo/face-parsing, https://github.com/ICT-VGL/ICT-FaceKit, https://github.com/Mesh2Motion/mesh2motion-app, https://github.com/zhojyu/nedo

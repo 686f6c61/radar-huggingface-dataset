@@ -2,122 +2,109 @@
 
 ## Resumen
 
-MiniCPM-V-4.7-35B-A3B-ROCmFP4-GGUF es una cuantización en formato GGUF del modelo multimodal openbmb/MiniCPM-V-4.7-35B-A3B, publicada por el usuario kingjones777 y orientada específicamente a GPUs AMD con arquitectura RDNA 3.5, en particular el chip Strix Halo (gfx1151, Ryzen AI Max+ 395). No se trata de un modelo nuevo, sino de un empaquetado de pesos cuantizados en ROCmFP4 (formato FP4 para ROCm) que permite ejecutar el modelo base en hardware AMD con memoria unificada, usando el motor de inferencia Super Roc, un fork de llama.cpp.
+MiniCPM-V-4.7-35B-A3B-ROCmFP4-GGUF es una cuantizacion comunitaria en formato GGUF del modelo multimodal openbmb/MiniCPM-V-4.7-35B-A3B, publicada por el usuario kingjones777 el 14 de octubre de 2026. El modelo base es un transformer de tipo mezcla de expertos (MoE) con 34.659.889.792 parametros totales en sus pesos y 35B parametros nominales con 3B activos, orientado a tareas de vision-lenguaje y conversacion. La cuantizacion emplea el formato ROCmFP4, un formato de 4 bits disenado especificamente para GPU AMD, con 4,5 bits por peso y dos escalas por cada 32 pesos.
 
-El modelo base tiene 34.659.889.792 parámetros (etiquetado como 35B-A3B, lo que sugiere una arquitectura MoE con aproximadamente 3B parámetros activos) y soporta una ventana de contexto de 131.072 tokens según la configuración de ejemplo de la model card. La relevancia de esta publicación radica en que ofrece builds optimizados para un nicho de hardware concreto (AMD Strix Halo) con métricas de rendimiento medidas y publicadas, algo poco habitual en cuantizaciones comunitarias.
-
-El repositorio incluye tres archivos: dos builds del modelo principal (LEAN y LEAN-Q6K-trunk, de 19,85 GB y 20,18 GB respectivamente) y un drafter DSpark en Q8_0 de 0,57 GB para decodificación especulativa. La licencia es Apache 2.0, heredada del modelo base.
+El interés practico de esta publicacion reside en que permite ejecutar un modelo multimodal de 35B en hardware AMD de consumo y gama profesional con memoria unificada, como el Ryzen AI Max+ 395 (Strix Halo, gfx1151) con 128 GB, donde el autor reporta 1768,3 tok/s de procesado de prompt y 67,93 tok/s de generacion. Se ofrecen dos variantes de cuantizacion (LEAN y LEAN-Q6K-trunk) de entre 19,84 y 20,17 GB, mas un drafter DSpark de 0,56 GB para decodificacion especulativa. La licencia es Apache 2.0 y la cuantizacion hereda los tags del modelo base MiniCPM-V con soporte de razonamiento con etiquetas think desactivable o activable por peticion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal con mezcla de expertos (MoE), segun la nomenclatura 35B-A3B del modelo base; detalles internos no disponibles |
-| Parametros totales | 34.659.889.792 (segun metadatos del Hub) |
-| Parametros activos | Aproximadamente 3B (inferido de la nomenclatura A3B; no confirmado en la informacion disponible) |
-| Longitud de contexto | 131.072 tokens (segun el comando de ejemplo de la model card) |
-| Tipos de cuantizacion | ROCmFP4 (formato FP4 para ROCm); variantes LEAN y LEAN-Q6K-trunk; drafter en Q8_0 |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer con mezcla de expertos (MoE), modelo base MiniCPM-V-4.7-35B-A3B; la model card del cuantizador incluye el tag qwen35moe y menciona capas recurrentes |
+| Parametros totales | 34.659.889.792 (metadatos del Hub) |
+| Parametros activos | 3B (segun la denominacion A3B del modelo base) |
+| Longitud de contexto | 131.072 tokens (contexto cargado en la medicion del autor) |
+| Tipos de cuantizacion | ROCmFP4 (4,5 bits por peso, dos escalas por 32 pesos), Q6_K (6,56 bits), Q8_0 en el drafter; routers en FP32 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF |
 
+Detalle de los ficheros publicados:
+
+| Fichero | Cuantizacion | Bits por peso (media) | Tamano |
+|---|---|---:|---:|
+| MiniCPM-V-4.7-35B-A3B-ROCmFP4-LEAN.gguf | ROCmFP4 en expertos, atencion, capas recurrentes y expertos compartidos; Q6_K en cabeza de salida y embedding de entrada | 4,58 | 19,84 GB |
+| MiniCPM-V-4.7-35B-A3B-ROCmFP4-LEAN-Q6K-trunk.gguf | ROCmFP4 en expertos y expertos compartidos; Q6_K en atencion, cabeza de salida, embedding y capas recurrentes | 4,65 | 20,17 GB |
+| dspark-MiniCPM-V-4.7-35B-A3B-Q8_0.gguf | Q8_0, conversion del drafter F16 de openbmb | no aplica | 0,56 GB |
+
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo base ni su proceso de entrenamiento. La nomenclatura MiniCPM-V-4.7-35B-A3B indica un modelo multimodal de la familia MiniCPM-V de OpenBMB, con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos, lo que apunta a una arquitectura de mezcla de expertos (MoE). El tag `qwen35moe` presente en el repositorio sugiere que el modelo base podría estar construido sobre una arquitectura derivada de Qwen3.5 MoE, aunque esto no se confirma en la documentación proporcionada.
-
-El trabajo de esta publicación se centra en la cuantización, no en el entrenamiento. Los builds se generaron con la herramienta `superroc-quant` y se evaluaron con `llama-perplexity` sobre el corpus `wiki.test.raw` (n_ctx 512, 320 chunks). El build C (LEAN-Q6K-trunk) aplica cuantización Q6_K a las matrices de atención y recurrentes del tronco, mientras que el build A (LEAN) usa una configuración más agresiva. La perplejidad de referencia del modelo stock en Q4_K_M es 6,9139; el build C obtiene 7,0038 (ratio q = 1,0130, intervalo de confianza al 95 % [1,0091, 1,0169]) y el build A obtiene 7,1329 (ratio q = 1,0317, IC 95 % [1,0274, 1,0360]).
+El modelo base presenta una arquitectura transformer con mezcla de expertos que combina capas de atencion, capas recurrentes y expertos compartidos, segun la descripcion de las matrices que el autor indica haber dejado en ROCmFP4 o en Q6_K. Los routers de los expertos permanecen en FP32 en ambas variantes. La cuantizacion se realizo con la herramienta superroc-quant a partir de openbmb/MiniCPM-V-4.7-35B-A3B y se empaqueta en GGUF para el motor Super Roc, un motor de inferencia local para Strix Halo derivado de llama.cpp/ggml, y para el fork publico ROCmFPX. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, la existencia de RLHF o DPO ni el procedimiento de ajuste del modelo base. La model card del cuantizador no documenta ninguna innovacion de entrenamiento; la innovacion del paquete es la cuantizacion ROCmFP4 en si y el drafter DSpark para decodificacion especulativa, que solo funciona con Super Roc porque el loader draft-dflash del fork publico construye 58 tensores en lugar de los 62 presentes en el fichero.
 
 ## Capacidades
 
-- Generación de texto conversacional y multimodal (el modelo base es MiniCPM-V, familia orientada a visión-lenguaje).
-- Modo de razonamiento ("thinking") activable por petición mediante `chat_template_kwargs.enable_thinking`; desactivado por defecto en el comando de ejemplo.
-- Soporte de tool calling / function calling: la model card reporta 7/8 en tool calls requeridos y 7/8 en automáticos.
-- Cache de prompt: en el segundo turno se cachearon 6.962 de 6.986 tokens de prompt.
-- Capacidades multilingües: no disponible.
-- Capacidades de visión: inferidas del nombre MiniCPM-V, pero no detalladas en la información proporcionada.
-- Decodificación especulativa mediante el drafter DSpark (solo operativo en Super Roc; el fork público de ROCmFPX no carga el drafter por una discrepancia en el número de tensores: 62 esperados frente a 58 construidos).
+- Generacion de texto y conversacion multi-turno con contexto de hasta 131.072 tokens.
+- Procesamiento de imagenes y vision-lenguaje, heredado del modelo base MiniCPM-V.
+- Razonamiento con modo de pensamiento opcional: el modo thinking se controla por peticion mediante chat_template_kwargs.enable_thinking; en la orden de ejemplo del autor arranca desactivado (--think off).
+- Soporte de tool calling y function calling: el autor mide 7/8 llamadas correctas en modo requerido y 7/8 en modo automatico.
+- Generacion de codigo: 68,2 tok/s en la media de dos prompts de codigo.
+- Cache de prompt: en el segundo turno, 6962 de 6986 tokens de prompt se sirven desde cache.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Compatibilidad de endpoints: el tag endpoints_compatible del Hub indica que el repositorio puede servirse como endpoint conversacional.
 
 ## Casos de uso
 
-- Inferencia local en AMD Strix Halo: el caso principal. Con 128 GB de memoria unificada en un Ryzen AI Max+ 395, el modelo cabe completo y alcanza 67,93 tok/s de generación y 1.768,3 tok/s de preprocesamiento de prompt (p1k) en Super Roc 0.20.0.
-- Asistente conversacional con contexto largo: la ventana de 131.072 tokens permite mantener conversaciones multi-turno extensas o procesar documentos largos, con cache de prompt que reutiliza hasta 6.962 de 6.986 tokens en el segundo turno.
-- Generación de código en local: la model card reporta 68,2 tok/s de media en dos prompts de código, adecuado para autocompletado y generación de fragmentos en entornos de desarrollo sin conexión a la nube.
-- Agentes con tool calling: la tasa de 7/8 en tool calls requeridos y automáticos permite integrar el modelo en flujos de agentes que invocan funciones externas, aunque con una tasa de fallo no despreciable (1 de cada 8).
-- Evaluación de calidad frente a velocidad: los dos builds permiten elegir entre calidad (build C, perplejidad 1,0130 respecto al stock) y velocidad (build A, 1,15-1,20x más rápido que el stock en Super Roc), útil para experimentar con compromisos de cuantización.
-- Despliegue con Lemonade: la model card documenta la integración con Lemonade (`lemonade pull MiniCPM-V-4.7-35B-A3B-ROCmFP4`), lo que facilita su uso en entornos de escritorio con interfaz de chat.
-- Investigación sobre cuantización FP4 en ROCm: el repositorio publica metodología de evaluación (perplejidad emparejada, intervalos de confianza, benchmarks de velocidad) que puede servir de referencia para estudiar el impacto de ROCmFP4 en modelos MoE.
+- Asistente de vision en local para AMD: el modelo permite describir, clasificar y razonar sobre imagenes sin salir del equipo, y sus 19,84 GB en formato ROCmFP4 caben en GPUs con memoria unificada como el Ryzen AI Max+ 395 de 128 GB, con 1768,3 tok/s de procesado de prompt medidos para prompts de 1K.
+- Atencion al cliente con contexto largo: la ventana de 131.072 tokens ya cargada en la medicion del autor permite mantener historiales muy extensos o inyectar manuales completos sin truncar; la cache de prompt de 6962/6986 tokens en el segundo turno reduce el coste de turnos sucesivos.
+- Agente con llamadas a herramientas: la tasa reportada de 7/8 llamadas validas tanto en modo requerido como automatico sirve para flujos de agente sencillos, como consultar una API y formatear la respuesta, aunque la tasa de fallo debe gestionarse con reintentos.
+- Revisión y generacion asistida de codigo: con 68,2 tok/s en prompts de codigo y el modo think activable, puede usarse como copiloto en local; el autor no publica metricas de correccion, por lo que conviene validar el codigo generado.
+- Analisis documental con imagenes: facturas, historias clinicas o capturas de pantalla pueden procesarse en lotes en un entorno on-premise gracias a la ventana de 131K tokens y al formato GGUF con API compatible con endpoints.
+- Despliegue en estacion de trabajo con GPU RDNA 3 o RDNA 4: aunque las velocidades solo estan medidas en gfx1151, el autor ofrece un build de vista previa para gfx1100, gfx1101, gfx1102, gfx1103, gfx1150, gfx1152, gfx1200 y gfx1201, util para pruebas de sobremesa mediante Lemonade.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona métricas de velocidad y calidad, no benchmarks estándar (MMLU, HumanEval, GSM8K). Se presentan a continuación los datos disponibles.
+No se han publicado resultados de benchmarks tipo MMLU, HumanEval o GSM8K en la informacion disponible. El autor publica mediciones de inferencia y de calidad por perplejidad:
 
-Calidad (perplejidad emparejada sobre `wiki.test.raw`, n_ctx 512, 320 chunks):
-
-| Build | Perplejidad | Ratio q vs stock | IC 95 % | Veredicto |
-|---|---|---|---|---|
-| Stock Q4_K_M | 6,9139 | 1,0000 | — | Referencia |
-| C (LEAN-Q6K-trunk) | 7,0038 | 1,0130 | [1,0091, 1,0169] | Pasa el umbral 1,02 |
-| A (LEAN) | 7,1329 | 1,0317 | [1,0274, 1,0360] | No pasa el umbral 1,02 |
-
-Velocidad en el fork público de ROCmFPX (commit b41ce12):
-
-| Build | Prefill p1k / p4k / p8k (tok/s) | Decode p1k / p4k / p8k (tok/s) | Código, media (tok/s) |
-|---|---|---|---|
-| Stock Q4_K_M | 1008,2 / 981,5 / 921,2 | 59,0 / 56,7 / 54,7 | 55,4 |
-| C (SPEC2-C) | 1004,6 / 949,8 / 892,2 | 55,3 / 53,5 / 50,5 | 50,7 |
-| A (v1-LEAN) | 1061,2 / 996,8 / 933,2 | 60,8 / 58,3 / 55,8 | 55,5 |
-
-Velocidad en Super Roc 0.20.0 (Ryzen AI Max+ 395, 128 GB, una petición a la vez, medido el 2026-11-23):
-
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
 | Tiempo de carga | 13 s |
-| Prompt tok/s (p1k) | 1768,3 |
-| Prompt tok/s (p8k) | 1842,4 |
-| Generación tok/s (p1k) | 67,93 |
-| Generación tok/s (p8k) | 62,48 |
-| Generación de código tok/s | 68,2 (media de 2 prompts) |
-| Tool calls (requeridos / automáticos) | 7/8 / 7/8 |
-| Cache de prompt turno 2 (cacheado / total) | 6962 / 6986 |
-| Contexto cargado | 131.072 tokens |
-| Drafter | desactivado |
+| Procesado de prompt 1K | 1768,3 tok/s |
+| Procesado de prompt 8K | 1842,4 tok/s |
+| Generacion 1K | 67,93 tok/s |
+| Generacion 8K | 62,48 tok/s |
+| Generacion de codigo | 68,2 tok/s (media de 2 prompts) |
+| Tool calls correctas (requerido / auto) | 7/8 / 7/8 |
+| Cache de prompt turno 2 | 6962 / 6986 tokens |
+| Perplejidad ratio build A (LEAN) | 1,0317 [1,0274; 1,0360] |
+| Perplejidad ratio build C (LEAN-Q6K-trunk) | 1,0130 [1,0091; 1,0169] |
+
+Tamano de chunk, longitud de contexto en el calculo de perplejidad: n_ctx 512, 320 chunks sobre wiki.test.raw con llama-perplexity del fork ROCmFPX. Medido en Ryzen AI Max+ 395, 128 GB, Super Roc 0.20.0, una peticion a la vez, 23 de noviembre de 2026.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: el build LEAN ocupa 19,85 GB y el LEAN-Q6K-trunk 20,18 GB en disco; el drafter DSpark añade 0,57 GB. En Strix Halo la memoria es unificada (hasta 128 GB en el Ryzen AI Max+ 395), por lo que el modelo cabe holgadamente.
-- GPU recomendadas: AMD Strix Halo (gfx1151, Ryzen AI Max+ 395) es el objetivo principal y el único con velocidades publicadas. Hay un build de vista previa para RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), otras RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201), sin velocidades publicadas.
-- GPUs consumer: no se documenta compatibilidad con GPUs NVIDIA ni con GPUs AMD de escritorio convencionales; el formato ROCmFP4 está orientado a ROCm. No disponible información sobre RTX 4090 u otras.
-- Despliegue: Super Roc (motor propio basado en llama.cpp/ggml), fork público de ROCmFPX, y Lemonade mediante configuración de `llamacpp.rocm_bin`. No se menciona vLLM, Ollama ni TGI.
-- Latencia y throughput: en Super Roc 0.20.0 con el build A, 66,53 / 63,36 / 60,73 / 56,61 tok/s de decodificación a 1,6K / 6,3K / 13,4K / 26,8K tokens de contexto. El build C es un 3,5-4,9 % más lento que A en Super Roc. En el fork público, el build A iguala al stock Q4_K_M (55,5 frente a 55,4 tok/s en código) y el build C cae a 50,7 tok/s.
-- Si la GPU tiene menos memoria que el modelo, algunas capas pueden residir en memoria del sistema a menor velocidad.
+- VRAM o memoria unificada: aproximadamente 20 GB para el fichero de pesos mas el overhead de KV cache; con contexto de 131.072 tokens el consumo supera los 20 GB, por lo que se recomienda un sistema con al menos 32-40 GB disponibles en memoria unificada o dedicada.
+- GPU recomendadas: Ryzen AI Max+ 395 (gfx1151) es el objetivo principal y el unico con metricas publicadas. El autor ofrece una vista previa para RDNA 3 (gfx1100/1101/1102/1103), otras RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201), sin velocidades publicadas.
+- Cabe en GPU de consumo: si, en GPUs AMD con 24 GB o mas en una sola inferencia con cuantizacion corta, o en iGPU de memoria unificada; no se soporta en GPUs NVIDIA con este formato ROCmFP4, que es especifico de AMD.
+- Opciones de despliegue: Super Roc (superroc serve con API HTTP local), Lemonade (lemonade pull y lemonade chat), y de forma limitada el fork ROCmFPX de llama.cpp. El drafter DSpark solo funciona en Super Roc.
+- Latencia y rendimiento: 67,93 tok/s de generacion a 1K de prompt decreciendo a 62,48 a 8K; build A decodifica entre 1,15 y 1,20 veces mas rapido que el Q4_K_M de referencia en Super Roc (66,53/63,36/60,73/56,61 tok/s a 1,6K/6,3K/13,4K/26,8K); build C es un 3,5-4,9 % mas lento que A en Super Roc.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Comentario |
 |---|---|---|---|---|---|
-| MiniCPM-V-4.7-35B-A3B-ROCmFP4-GGUF (este) | 34,66B totales (≈3B activos) | 131.072 tokens | Apache 2.0 | GGUF, ROCmFP4, orientado a AMD Strix Halo | Builds LEAN y LEAN-Q6K-trunk con métricas publicadas |
-| openbmb/MiniCPM-V-4.7-35B-A3B (base) | 34,66B totales (≈3B activos) | No disponible en la información | Apache 2.0 | Pesos originales en el Hub de OpenBMB | Modelo de referencia; el stock Q4_K_M se usa como baseline en las mediciones |
-| Stock Q4_K_M (referencia de comparación) | 34,66B totales | No disponible | Apache 2.0 | GGUF | Perplejidad 6,9139; 55,4 tok/s en código en el fork público |
-
-No se dispone de datos de otros modelos comparables de la misma categoría (multimodales MoE de ~35B) en la información proporcionada.
+| Este paquete (MiniCPM-V-4.7-35B-A3B ROCmFP4) | 35B totales, 3B activos | 131.072 | GGUF ROCmFP4 | Apache 2.0 | Optimizado para AMD, 19,84-20,17 GB |
+| openbmb/MiniCPM-V-4.7-35B-A3B (base) | 35B totales, 3B activos | no disponible | safetensors u otros | no disponible en esta informacion | Modelo original; los datos del cuantizador provienen de aqui |
+| Q4_K_M de referencia (en fork ROCmFPX) | 35B totales | no disponible | GGUF Q4_K_M | no disponible | Build A iguala su velocidad con un 6 % menos de tamano; sin datos de perplejidad |
+| Otros modelos multimodales open source de tamano similar | no disponible | no disponible | no disponible | no disponible | No hay datos en la informacion proporcionada para comparar directamente |
 
 ## Limitaciones y advertencias
 
-- La cuantización ROCmFP4 introduce degradación de calidad medible: el build A tiene un ratio de perplejidad de 1,0317, por encima del umbral de 1,02 que el propio autor considera aceptable; el build C lo cumple (1,0130).
-- El drafter DSpark no funciona en el fork público de ROCmFPX (error de carga: 62 tensores esperados frente a 58 construidos); solo opera en Super Roc. El drafter F16 de OpenBMB también es rechazado por el mismo motivo.
-- Las velocidades publicadas corresponden exclusivamente a Strix Halo (gfx1151) con Super Roc 0.20.0 y una petición simultánea; no hay datos para otras GPUs AMD ni para concurrencia.
-- La tasa de tool calling es 7/8 en llamadas requeridas y automáticas, lo que implica un 12,5 % de fallos en la medición; debe considerarse en flujos de agentes en producción.
-- El formato ROCmFP4 está ligado a ROCm y a hardware AMD; no es portable a CUDA ni a GPUs NVIDIA.
-- No se dispone de información sobre idiomas soportados, sesgos, riesgo de alucinación ni evaluación de seguridad del modelo base en la documentación proporcionada.
-- La licencia Apache 2.0 permite uso comercial, pero las obligaciones de atribución y las condiciones del modelo base deben verificarse en la ficha de openbmb/MiniCPM-V-4.7-35B-A3B.
-- El repositorio tiene 0 likes y 2.653 descargas en el momento de la consulta; es una publicación comunitaria, no oficial de OpenBMB.
+- Formato especifico de AMD: ROCmFP4 solo se ejecuta con el motor Super Roc y builds de ROCmFPX para GPU AMD; no es portable a NVIDIA.
+- El perfil de perplejidad del build LEAN (A) incumple el umbral de 1,02 fijado por el autor (1,0317, intervalo 1,0274-1,0360); solo el build LEAN-Q6K-trunk (C) pasa (1,0130, intervalo 1,0091-1,0169).
+- El drafter DSpark de decodificacion especulativa no funciona en el fork publico ROCmFPX ni con el drafter F16 de openbmb por desajuste de tensores (62 esperados, 58 construidos); solo es util en Super Roc.
+- Los tags del Hub pueden mostrar un tamano erroneo porque Hugging Face no reconoce aun los tipos de tensor ROCmFP4.
+- No hay velocidades publicadas para GPUs RDNA 3, RDNA 3.5 ni RDNA 4 distintas de gfx1151; si la GPU tiene menos memoria que el modelo habra volcado de capas a memoria del sistema con caida de velocidad.
+- La tasa de tool calling medida es del 87,5 %, lo que exige validacion y reintentos en produccion.
+- Riesgo de alucinacion inherente a modelos de lenguaje y ausencia de datos de entrenamiento, sesgos y composicion del dataset.
+- Los idiomas soportados no estan documentados en esta ficha; la licencia Apache 2.0 permite uso comercial con atribucion, pero el modelo base debe verificarse por separado.
+- La cuantizacion es comunitaria y no ha sido publicada por openbmb; los datos de rendimiento corresponden a una sola maquina y a una peticion concurrente.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/kingjones777/MiniCPM-V-4.7-35B-A3B-ROCmFP4-GGUF
+- Hugging Face: https://huggingface.co/kingjones777/MiniCPM-V-4.7-35B-A3B-ROCmFP4-GGUF
 - Modelo base: https://huggingface.co/openbmb/MiniCPM-V-4.7-35B-A3B
 - Motor Super Roc: https://github.com/kingjones30/superroc
-- Release AMD Preview 1: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
-- Issue de reportes para otras GPUs AMD: https://github.com/kingjones30/superroc/issues/4
-- Documentación de Lemonade: https://github.com/kingjones30/superroc/blob/main/docs/LEMONADE.md
-- Fork ROCmFPX: https://github.com/charlie12345/ROCmFPX
+- Build de vista previa para otras GPU AMD: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
+- Issue para reportar problemas en otras GPU: https://github.com/kingjones30/superroc/issues/4
+- Documentacion de Lemonade: https://github.com/kingjones30/superroc/blob/main/docs/LEMONADE.md
+- Proyecto ROCmFPX: https://github.com/charlie12345/ROCmFPX

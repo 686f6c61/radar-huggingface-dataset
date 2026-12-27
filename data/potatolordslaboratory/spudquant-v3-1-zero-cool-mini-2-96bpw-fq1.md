@@ -2,117 +2,136 @@
 
 ## Resumen
 
-SpudQuant v3.1 — Zero-Cool-Mini (`2.96 bpw`, `FQ1-v3.1`) es una cuantización post-entrenamiento de precisión mixta del modelo `Blackfrost-Research/Zero-Cool-Mini`, a su vez derivado de `thinkingmachines/Inkling-2-Mini`. La desarrolla PotatoLordsLaboratory y su objetivo declarado es ejecutar el modelo a velocidad completa y con contexto ultra-largo en una única GPU NVIDIA Tesla V100 de 16 GB (`sm_70`), con soporte de `LoopCD` activo, drafting MTP cuantizado (`int4-mlp`) y compresión de KV-cache `SpudKV-K8V4`.
+SpudQuant-v3.1-Zero-Cool-Mini-2.96bpw-FQ1 es una cuantizacion mixta de post-entrenamiento en precision mixta (formato FQ1-v3.1) del modelo Blackfrost-Research/Zero-Cool-Mini, a su vez derivado de thinkingmachines/Inkling-2-Mini. La publica PotatoLordsLaboratory y esta disenada para ejecutarse por completo en una unica GPU NVIDIA Tesla V100 de 16 GB, con un peso residente en GPU de 10,25 GB (9,54 GiB) y una media de 2,96 bits por peso (bpw).
 
-El artefacto ocupa 10,25 GB (9,54 GiB) en disco y el repositorio de Hugging Face suma 12,0 GB. Se presenta como un modelo `moe` con una ratio declarada de `Smart-10GB` y una precisión media de 2,96 bits por peso, con una variante complementaria `UltraCtx-8GB` de 2,29 bpw mencionada en la model card pero no incluida en este repositorio.
+El modelo esta orientado a generacion de texto, razonamiento matematico, generacion de codigo y contexto largo, con soporte para decodificacion especulativa sin perdida (LoopCD + MTP, multi-token prediction) y cache KV comprimida residente en GPU. La model card reporta una media de 89,39% en cinco benchmarks (MATH-500, GSM8K, HumanEval+, MBPP+ y MMLU-Pro), superior a la referencia publicada de Qwen4-35B-A3B (88,24%) con un 11x menos de huella de memoria.
 
-Su relevancia actual es de nicho pero concreta: propone una ruta de despliegue de un modelo MoE con contexto de hasta 262.144 tokens completamente residente en GPU sobre hardware anterior a Ampere (V100), sin intercambio de KV a CPU, y publica mediciones de rendimiento y precisión detalladas frente a una cuantización de 4 bits de referencia.
+Es relevante ahora porque demuestra que un modelo cuantizado a menos de 3 bits por peso puede mantener capacidades de razonamiento de nivel frontier en hardware legacy (V100, sin tensor cores de cuarta generacion ni FP8 nativo), ampliando el acceso a inferencia de contexto largo (hasta 256K tokens en GPU) en infraestructura ya amortizada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (arquitectura del modelo base `Zero-Cool-Mini` / `Inkling-2-Mini`, no detallada) |
+| Arquitectura | MoE (mixture of experts) segun tags de la model card; arquitectura base de Inkling-2-Mini / Zero-Cool-Mini con atencion BF16 y expertos en precision mixta |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | Hasta 262.144 tokens (Passkey 9/9 en la variante `Smart-10GB`); prefill medido a 128K |
-| Tipos de cuantizacion | Precisión mixta post-entrenamiento `FQ1-v3.1` a 2,96 bpw; drafting MTP en `int4-mlp`; compresión KV `SpudKV-K8V4`; variante complementaria `UltraCtx-8GB` a 2,29 bpw |
+| Longitud de contexto | 262.144 tokens (256K) en configuracion Smart-10GB; 491.520 tokens (480K) con el pack companion UltraCtx-8GB |
+| Tipos de cuantizacion | FQ1-v3.1, cuantizacion mixta post-entrenamiento a 2,96 bpw (pack principal Smart-10GB, 10,25 GB) y pack companion UltraCtx-8GB a 2,29 bpw (8,22 GB) |
 | Idiomas soportados | no disponible |
-| Licencia | `apache-2.0-with-upstream-terms` (`other`), sujeta a los términos de los modelos base |
-| Formato de pesos | Pesos cuantizados residentes en GPU para el runtime C++/CUDA `ink2_serve-spudquant-v3` (no disponible como GGUF) |
-
-Otros datos tecnicos: tamano en GPU 10,25 GB (9,54 GiB), tamano del repositorio 12,0 GB, pico de VRAM medido de 11.324 MiB con `LoopCD` activo y 13.760 MiB con contexto de 256K.
+| Licencia | apache-2.0-with-upstream-terms (campo `license: other` con `license_name: apache-2.0-with-upstream-terms`) |
+| Formato de pesos | Repositorio de 12,0 GB; formato de fichero especifico no disponible (runtime asociado: `ink2_serve-spudquant-v3`) |
 
 ## Arquitectura y entrenamiento
 
-Es una cuantización post-entrenamiento de un modelo de mezcla de expertos (etiquetado `moe`). El método, `FQ1-v3.1`, es un esquema de precisión mixta a 2,96 bits por peso, con un componente de decodificación especulativa cuantizado (MTP, `k=2`, MLP en `int4`) y una capa de compresión de caché de clave-valor denominada `SpudKV-K8V4` (clave a 8 bits, valor a 4 bits). El runtime utilizado es `ink2_serve-spudquant-v3`, un motor C++/CUDA propio con kernels optimizados para `sm_70`.
+La model card indica que el modelo base es Blackfrost-Research/Zero-Cool-Mini (revision `@0cf85ede3361`), derivado de thinkingmachines/Inkling-2-Mini, y etiquetado como MoE. Sobre esa base, PotatoLordsLaboratory aplica una cuantizacion post-entrenamiento de precision mixta denominada FQ1-v3.1, que reduce el modelo a 2,96 bpw manteniendo los pesos residentes en GPU (10,25 GB) dentro del limite de 15.000 MiB de una V100-PCIE-16GB. El checkpoint de referencia sobre el que se compara emplea expertos nativos NVFP4/MXFP8 y atencion en BF16.
 
-La model card afirma que la cuantización es sin pérdida en el sentido de que la decodificación greedy con `LoopCD + MTP (k=2)` reproduce exactamente 1.024 de 1.024 tokens respecto al `LoopCD` no especulativo (`0` derivas, acuerdo del 100,0%), y que el acuerdo top-1 del modelo destilado `Smart-10GB` frente al checkpoint `D0` es del 94,84% en una prueba de NLL con teacher-forcing sobre 63 prompts. Los datos de entrenamiento del modelo base (tokens, composición del dataset, RLHF/DPO) no se documentan en la información disponible.
+Como innovaciones tecnicas destacables, la model card menciona LoopCD activo, decodificacion especulativa mediante multi-token prediction (MTP) descrita como bit-exact lossless (0 de 1.024 tokens de deriva en greedy), cache KV comprimida residente en GPU sin intercambio a CPU, y un runtime propio (`ink2_serve-spudquant-v3`). Los packs companion `UltraCtx-8GB` a 2,29 bpw permiten extender el contexto residente hasta 480K tokens en la misma GPU de 16 GB.
+
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base empleo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno (`pipeline_tag: text-generation`, etiquetadas `conversational`).
-- Razonamiento matemático de alta dificultad, con 490/500 en MATH-500 a 16K de contexto.
-- Generación y reparación de código, evaluada con HumanEval+ y MBPP+.
-- Razonamiento de dominio a nivel de ingeniería y ciencias de la computación, mediante MMLU-Pro.
-- Contexto ultra-largo con recuperación tipo Passkey hasta 262.144 tokens (9/9) y hasta 491.520 tokens en la variante `UltraCtx-8GB`.
-- Decodificación especulativa con MTP (`k=2`) y optimización `LoopCD`, mutuamente combinables de forma exacta.
-- Compresión de caché KV en GPU (`SpudKV-K8V4`) sin intercambio a CPU.
-- No se documentan: tool calling, function calling, agentes, visión, audio ni capacidades multilingües específicas.
+- Generacion de texto y conversacion multiturno (pipeline text-generation, tag conversational).
+- Razonamiento matematico de nivel competitivo: MATH-500 al 98,00% en modo greedy con contexto de 16K, y GSM8K al 96,74%.
+- Generacion y resolucion de codigo: HumanEval+ al 93,90% y MBPP+ al 80,69%.
+- Razonamiento general de opcion multiple: MMLU-Pro al 77,60% con contexto de 16K.
+- Manejo de contexto muy largo con recuperacion de informacion: Passkey al 100% de 4K a 256K tokens en Smart-10GB, y de 4K a 480K con el pack UltraCtx-8GB.
+- Decodificacion especulativa sin perdida: MTP intercambiable con equivalencia greedy bit-exact.
+- Prefill acelerado de contexto largo: 131.072 tokens en 89,42 s (1.465,83 tok/s) frente a 348,50 s del baseline LAMQ D1.
+- Modo de razonamiento interno mediante etiquetas think (segun el campo base_model y el ecosistema Inkling).
+- Soporte de tool calling, function calling y agentes: no disponible en la informacion proporcionada.
+- Capacidades multimodales (vision, audio): no disponibles.
+- Idiomas soportados: no disponible.
 
 ## Casos de uso
 
-- Inferencia económica sobre V100 de 16 GB: modelos MoE que normalmente exigen 24 GB o más en 4 bits se ejecutan aquí a 2,96 bpw con un pico medido de 11.324 MiB, lo que permite reutilizar parques de servidores NVIDIA antiguos.
-- Atención al cliente con conversaciones largas: con 256K de contexto y caché KV comprimida, cabe un histórico extenso de conversación sin desalojar a CPU, y el prefill a 128K se mide en 89,42 s (1.466 tok/s).
-- Asistencia de código en producción: los resultados de HumanEval+ (93,90%) y MBPP+ (80,69%) lo sitúan al nivel del checkpoint oficial pese a ocupar 10 GB, adecuado para autocompletado o reparación de código en entornos con VRAM limitada.
-- Procesamiento de documentos externos largos: contratos, informes técnicos o expedientes de más de 100K tokens pueden servirse en GPU con Passkey del 100% hasta 256K, evitando pipelines RAG complejos en el tramo de recuperación.
-- Evaluación comparativa en hardware legacy: es un caso base reproducible para medir el impacto de la cuantización en tareas de razonamiento (`Macro-7 = 89,70%` sobre 2.388 ítems frente a `87,57%` del baseline `LAMQ D1`).
-- Servicio por lotes (batch) en GPU única: con `LoopCD` desactivado alcanza 65,50 tok/s a `B=1` y 178,32 tok/s a `B=8` en una V100, suficiente para cargas de razonamiento asíncronas con procesado por lotes.
-- Prototipado de razonamiento matemático de nivel avanzado: MATH-500 a 16K con 98,00% de acierto y MMLU-Pro a 16K con 77,60% permiten usarlo como asistente de resolución de problemas con verificación posterior.
+- Asistencia matematica de alta precision en produccion educativa: el modelo resuelve enunciados de competicion con 490 de 500 aciertos en MATH-500, por lo que puede usarse como tutor automatizado o corrector de problemas con resolucion paso a paso mediante etiquetas think.
+- Generacion de codigo en pipelines de CI/CD: HumanEval+ del 93,90% y MBPP+ del 80,69% lo hacen adecuado para sintetizar funciones auxiliares, escribir tests unitarios o autocompletar modulos en un runner con una unica V100.
+- Procesamiento de documentos extensos en GPU: la ventana de 256K tokens permite resumir o extraer informacion de contratos, informes tecnicos o conjuntos de articulos en una sola pasada sin particionado ni swap de KV cache a CPU.
+- Despliegue en infraestructura legacy: instituciones con servidores V100 de 16 GB pueden servir un modelo de razonamiento frontier a 62,68 tok/s con B=1 y 165,84 tok/s con B=8 sin migrar de hardware.
+- Evaluacion y analisis de codigo sobre repositorios completos: el prefill de 128K a 1.465,83 tok/s permite indexar y responder preguntas sobre bases de codigo grandes con baja latencia inicial.
+- Chatbot de atencion tecnica con contexto persistente: el paradigma multiturno combinado con un contexto de 256K permite mantener el historial completo de una sesion larga sin recortar y sin necesidad de un GPU de clase A100 u H100.
+- Aplicaciones edge/de laboratorio: la variante UltraCtx-8GB (8,22 GB) con 480K tokens de contexto permite experimentos academicos de razonamiento de largo alcance en un portatil con GPU de 12-16 GB.
+- Servicio por lotes gestionado con vLLM o runtimes compatibles: el throughput de 178,32 tok/s a B=8 (LoopCD OFF) lo hace viable para procesado por lotes de evaluaciones o clasificacion de texto.
 
 ## Benchmarks y rendimiento
 
-Resultados en 1× Tesla V100-PCIE-16GB (`sm_70`) con runtime `ink2_serve-spudquant-v3`, según la model card:
+### Comparativa frente a Qwen4-35B-A3B (referencia publicada, 113,6 GB)
 
-| Suite | Items | SpudQuant v3.1 | LAMQ D1 (12,8 GB) | Ref. oficial (B300 / SGLang) |
-|---|---:|---:|---:|---:|
-| Macro-7 (agregado) | 2.388 | 89,70% | 87,57% | 88,98% |
-| HumanEval+ | 164 | 93,90% | 92,07% | 93,29% |
-| MBPP+ | 378 | 80,69% | 80,11% (`n=377`) | 80,69% |
-| MMLU-Pro @4K | 500 | 77,40% | 73,00% | 73,20% |
-| MMLU-Pro @16K | 500 | 77,60% | no disponible | no disponible |
-| MATH-500 @16K | 500 | 98,00% | no disponible | no disponible |
-| Tier A | 600 | 87,17% | no disponible | no disponible |
+| Benchmark | SpudQuant v3.1 (10,25 GB, 1x V100) | Qwen4-35B-A3B | Delta |
+|---|---:|---:|---:|
+| MATH-500 (@16K, greedy) | 98,00% (490/500) | 97,6% | +0,40 pts |
+| GSM8K | 96,74% (1.276/1.319) | 96,5% | +0,24 pts |
+| HumanEval+ | 93,90% (154/164) | 90,9% | +3,00 pts |
+| MBPP+ | 80,69% (305/378) | 70,6% | +10,09 pts |
+| MMLU-Pro (@16K, greedy) | 77,60% (388/500) | 85,6% | -8,00 pts |
+| Media de 5 benchmarks | 89,39% | 88,24% | +1,15 pts |
 
-Rendimiento de servicio medido:
+Nota de la model card: los resultados de SpudQuant v3.1 se midieron con el harness `zc-grade/3-r13` y `grade_hard/20261128-r2` a temperatura greedy; los de Qwen4-35B-A3B son cifras publicadas (cross-harness).
+
+### Comparativa interna y agregados
 
 | Metrica | Valor |
-|---|---|
-| Decodificacion, `B=1`, LoopCD ON | 62,68 tok/s |
-| Decodificacion, `B=8`, LoopCD ON | 165,84 tok/s (pico 11.324 MiB) |
-| Decodificacion, `B=1`, LoopCD OFF | 65,50 tok/s |
-| Decodificacion, `B=8`, LoopCD OFF | 178,32 tok/s (2,035× frente a `LAMQ D1`) |
-| LoopCD + MTP (`k=2`) | 78,54 tok/s medio; 87,08 tok/s a 4K; deriva 0/1.024 |
-| TTFT prefill en frio a 128K | 89,42 s (1.465,83 tok/s); 3,90× superior a `LAMQ D1` |
-| Passkey 4K-256K | 9/9 (100%) a 13.760 MiB |
-| Passkey 4K-480K (variante `UltraCtx-8GB`) | 11/11 (100%) a 14.578 MiB |
+|---|---:|
+| Macro-7 (2.388 items evaluados, 0 errores de infraestructura) | 89,70% |
+| Baseline LAMQ D1 (12,8 GB, 4 bits) | 87,57% (delta +1,09 pts, McNemar p = 0,00734, 57W/31L, IC95% [+0,32, +1,86]) |
+| Referencia publicada B300 / SGLang TP=4 sobre los mismos 7 suites | 88,98% |
+| MATH-500 @16K, desglose por nivel | L1 100%, L2 100%, L3 99,05%, L4 99,22%, L5 94,03% |
+| Tier A (160) en MATH-500 | 159/160 = 99,38% |
+| Slice40 | 34/40 (% sobre Tier A: +5,0 pts vs LAMQ D1 con 32/40) |
+| Tier A (600) | 523/600 = 87,17% |
 
-Diferencias pareadas frente a `LAMQ D1`, segun la model card: +1,09 puntos en precisión micro (2.147 frente a 2.121 ítems, IC 95% [+0,32, +1,86], 57 victorias / 31 derrotas, McNemar p = 0,00734), +4,40 puntos en MMLU-Pro @4K (p = 0,00094) y +1,83 puntos en HumanEval+ (p = 0,250). Nota metodológica del autor: las cifras oficiales de referencia proceden de `sglang` con expertos NVFP4/MXFP8 y atención BF16 en B300, por lo que las comparaciones estadísticas se calculan solo frente a baselines del mismo arnés.
+### Rendimiento de inferencia en 1x V100-PCIE-16GB
+
+| Configuracion | Throughput | Pico de VRAM |
+|---|---:|---:|
+| LoopCD ON, B=1 | 62,68 tok/s | 11.324 MiB |
+| LoopCD ON, B=8 | 165,84 tok/s | 11.324 MiB |
+| LoopCD OFF, B=1 | 65,50 tok/s | no disponible |
+| LoopCD OFF, B=8 | 178,32 tok/s | no disponible |
+| LoopCD + MTP (media) | 78,54 tok/s (87,08 decode / 87,42 wall @4K) | 10.962 MiB, 56 grados C |
+| Prefill 128K en frio | 89,42 s (1.465,83 tok/s) | 13.628 MiB (13.668 MiB par ABBA) |
+| Passkey Smart-10GB (4K-256K) | 9/9 = 100% | 13.760 MiB |
+| Passkey UltraCtx-8GB (4K-480K) | 11/11 = 100% | 14.578 MiB |
 
 ## Requisitos de hardware
 
-- VRAM residente: 10,25 GB (9,54 GiB) de pesos; pico medido de 11.324 MiB con `LoopCD` activo en decodificación y 13.760 MiB con contexto de 256K (la variante `UltraCtx-8GB` llega a 14.578 MiB a 480K).
-- GPU objetivo: 1× NVIDIA Tesla V100-PCIE-16GB (`sm_70`) con tope operativo de 15.000 MiB. Las mediciones se realizaron con un tope declarado de 15.000 MiB y temperaturas de 56-65 °C.
-- Encaje en GPU de consumo: no disponible; no se publican mediciones en RTX 4090, RTX 3090 ni similares.
-- Opciones de despliegue: runtime propio C++/CUDA `ink2_serve-spudquant-v3` (normalización de arquitectura `inkling2_loop`). No se informa de soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 62,68 tok/s a `B=1` y 165,84 tok/s a `B=8` con `LoopCD`; 78,54 tok/s medios con `LoopCD + MTP (k=2)`; TTFT de 89,42 s para 128K tokens en frío.
+- VRAM estimada para inferencia: 10,25 GB (9,54 GiB) residente en GPU en el pack Smart-10GB; 8,22 GB (8,0 GiB) en el pack companion UltraCtx-8GB (2,29 bpw).
+- El pico medido en contexto largo es de 13.760 MiB (Smart-10GB, 256K tokens) y 14.578 MiB (UltraCtx-8GB, 480K tokens), ambos dentro del limite de 15.000 MiB de una V100-16GB.
+- GPU recomendadas: Tesla V100-PCIE-16GB (verificada con el runtime `ink2_serve-spudquant-v3`); no se han publicado mediciones en A100, H100, RTX 4090 u otras.
+- Cabe en GPU de consumo: el pack Smart-10GB requiere ~10-11 GB de VRAM, por lo que en teoria cabe en RTX 3080 12 GB, RTX 4080/4090 16-24 GB o GPUs equivalentes; no hay datos verificados de ejecucion en estas tarjetas.
+- Opciones de despliegue: el repositorio incluye el runtime propio `ink2_serve-spudquant-v3`; no se menciona compatibilidad directa con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: ver tabla de benchmarks; TTFT de 128K en 89,42 s en frio, lo que corresponde a ~1.466 tok/s de prefill.
+- Temperatura reportada en operacion: 56-65 grados C.
 
 ## Comparativa con modelos similares
 
-| Modelo | Cuantizacion / tamano | Precisión Macro-7 | Decodificacion `B=1` | Licencia | Notas |
-|---|---|---:|---:|---|---|
-| SpudQuant v3.1 Zero-Cool-Mini | 2,96 bpw / 10,25 GB | 89,70% | 62,68 tok/s (LoopCD ON) | apache-2.0-with-upstream-terms | Runtime propio, solo `sm_70` |
-| LAMQ D1 | 4 bits / 12,8 GB | 87,57% | no disponible (1,89×-2,06× mas lento) | no disponible | Baseline en el mismo arnes V100 |
-| Zero-Cool-Mini oficial (B300 / SGLang) | NVFP4/MXFP8 + BF16 | 88,98% | no disponible | no disponible | Arnés y hardware distintos |
-| UltraCtx-8GB (SpudQuant 2,29 bpw) | 2,29 bpw / 8,22 GB | no disponible | no disponible | apache-2.0-with-upstream-terms | Companion; Passkey hasta 480K |
-
-La licencia de `LAMQ D1` y de la variante `UltraCtx-8GB` no se detalla en la información disponible; tampoco hay datos de disponibilidad ni de descargas de los modelos comparados.
+| Modelo | Tamano | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SpudQuant v3.1 Zero-Cool-Mini (este) | 10,25 GB (2,96 bpw) | 256K (480K con UltraCtx-8GB) | Media 89,39% en 5 benchmarks; Macro-7 89,70% | apache-2.0-with-upstream-terms | Hugging Face (66 descargas al consultar) |
+| Blackfrost-Research/Zero-Cool-Mini | no disponible | no disponible | Referencia B300/SGLang TP=4 con 88,98% en 7 suites | no disponible | Hugging Face |
+| thinkingmachines/Inkling-2-Mini | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Qwen4-35B-A3B (referencia publicada) | 113,6 GB | no disponible | Media 88,24% en 5 benchmarks; superior en MMLU-Pro | no disponible | no disponible |
+| LAMQ D1 (baseline 4 bits del mismo modelo, 12,8 GB) | 12,8 GB | no disponible | Macro-7 87,57% | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia `other` (`apache-2.0-with-upstream-terms`): los términos de los modelos base `Blackfrost-Research/Zero-Cool-Mini` y `thinkingmachines/Inkling-2-Mini` prevalecen; revisar `LICENSE` antes de cualquier uso comercial.
-- El runtime es propietario del autor (`ink2_serve-spudquant-v3`, C++/CUDA) y no se documenta integración con ecosistemas estándar como vLLM, llama.cpp o TGI, lo que limita la portabilidad.
-- Las mediciones están circunscritas a Tesla V100 (`sm_70`); no hay evidencia publicada de funcionamiento en Ampere, Ada, Hopper ni en GPU de consumo.
-- La comparación principal (`+1,09` puntos, p = 0,00734) se establece frente a un único baseline del mismo arnés; las cifras oficiales de referencia provienen de otro stack y otro hardware, y no son directamente comparables.
-- La model card reconoce que en la verificación NLL con teacher-forcing (63 prompts) se superaron un techo pre-registrado de NLL firmado y una banda de omisión `pk4k_256`, considerados superseded por las evaluaciones aguas abajo; conviene leer esa advertencia al interpretar las cifras de fidelidad.
-- El motivo `LoopCD` y la decodificación especulativa MTP son propietarios y quedan sin validación independiente fuera del laboratorio.
-- Idiomas soportados no disponibles, sesgos no documentados y riesgo de alucinación no cuantificado; el modelo es una cuantización de un modelo base, por lo que hereda sus sesgos y errores.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación de terceros ni soporte comunitario.
+- Los resultado de MATH-500 y MMLU-Pro con contexto de 16K se evaluaron repartiendo la carga entre 2x V100-16GB para acelerar el harness; los numeros de contexto largo estan verificados en 1x V100.
+- Las cifras de SpudQuant v3.1 se midieron con un harness propio distinto al de las referencias publicadas (Qwen4-35B-A3B, Blackfrost oficial), por lo que la comparativa es cross-harness y no estrictamente equivalente.
+- SpudQuant v3.1 pierde 8,00 puntos en MMLU-Pro frente a Qwen4-35B-A3B, por lo que no es la mejor opcion para razonamiento general de opcion multiple.
+- La licencia es `other` con nombre `apache-2.0-with-upstream-terms`; las condiciones heredadas del modelo base (Zero-Cool-Mini / Inkling-2-Mini) no estan detalladas en la informacion disponible y pueden restringir el uso comercial, por lo que conviene revisar el fichero LICENSE antes de desplegar.
+- El repositorio depende de un runtime propietario o especifico (`ink2_serve-spudquant-v3`); el uso con stacks habituales (vLLM, llama.cpp, Ollama, TGI) no esta documentado.
+- Los pesos cuantizados a 2,96 bpw introducen una perdida de precision residuo respecto al checkpoint original; aunque el autor reporta equivalencia bit-exact en greed con LoopCD+MTP, los modos de muestreo no greedy no han sido validados con la misma exhaustividad.
+- Los idiomas soportados no estan documentados; es probable que la capacidad multilingue dependa del modelo base y no se han publicado evaluaciones multilingues.
+- Los resultados de Passkey son una prueba sintetica de recuperacion puntual y no garantizan la calidad de razonamiento en contextos largos con informacion densa y contradictoria.
+- Riesgo de alucinacion en tareas fuera de dominio: no hay evidencia publicada de calibrar el modelo en dominios distintos de matematica y codigo.
+- Sesgos: no se ha publicado auditoria de sesgos de este checkpoint quantizado ni del modelo base.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/PotatoLordsLaboratory/SpudQuant-v3.1-Zero-Cool-Mini-2.96bpw-FQ1
-- Modelo base: https://huggingface.co/Blackfrost-Research/Zero-Cool-Mini
-- Modelo base original: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Licencia: `LICENSE` dentro del repositorio (enlace exacto no disponible)
-- Paper, blog, demo o repositorio de código adicionales: no disponibles en la información proporcionada
+- Modelo base Blackfrost-Research/Zero-Cool-Mini: https://huggingface.co/Blackfrost-Research/Zero-Cool-Mini
+- Modelo origen thinkingmachines/Inkling-2-Mini: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Imagen comparativa referenciada en la model card: ./spudquant_v31_comparison_card.png (dentro del repositorio)
+- Fichero de licencia: ./LICENSE (dentro del repositorio)
+- Papers, blogs, demos y repositorio del runtime: no disponibles en la informacion proporcionada

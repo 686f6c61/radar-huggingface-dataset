@@ -9,12 +9,13 @@
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
-  "library": null,
+  "library": "radiance",
   "languages": [
     "en",
     "zh"
   ],
   "tags": [
+    "radiance",
     "abliterated",
     "uncensored",
     "qwen",
@@ -22,7 +23,6 @@
     "qwen3.8",
     "iq4r",
     "quantized",
-    "radiance",
     "vision-language",
     "function-calling",
     "reasoning",

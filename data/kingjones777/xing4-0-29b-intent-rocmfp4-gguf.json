@@ -5,7 +5,7 @@
   "author": "kingjones777",
   "url": "https://huggingface.co/kingjones777/Xing4.0-29B-Intent-ROCmFP4-GGUF",
   "created_at": "2026-10-24T15:40:35.000Z",
-  "updated_at": "2026-10-24T16:55:24.000Z",
+  "updated_at": "2026-12-27T05:31:37.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -40,7 +40,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 969,
+  "downloads_30d": 972,
   "trending_score": 0,
   "parameters": 31215031088,
   "parameters_human": "31.22B",

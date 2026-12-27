@@ -2,88 +2,91 @@
 
 ## Resumen
 
-2DSD-nanbeige4.2-3b-shared-kv es una adaptación del modelo Nanbeige4.2-3B desarrollada por Minseo Kim (SqueezeAILab) como parte del trabajo de investigación 2DSD (Two-Dimensional Speculative Decoding for Looped Language Models). No se trata de un modelo nuevo entrenado desde cero, sino de un fine-tuning completo del modelo base Nanbeige4.2-3B (con R = 2 bucles) al que se le ha incorporado un esquema de compartición de caché KV entre bucles, con una ventana local de W = 64 tokens. El objetivo es servir como modelo objetivo (target) en el decodificador especulativo 2DSD, una técnica que explota la estructura de bucles de los modelos "looped" para acelerar la generación.
+2DSD-Nanbeige4.2-3B shared-KV es un modelo de generacion de texto en castellano derivado de Nanbeige/Nanbeige4.2-3B, adaptado por minseo25 (SqueezeAILab) para actuar como modelo objetivo (target) en decodificacion especulativa bidimensional (2DSD). La adaptacion introduce un esquema de comparticion de cache KV entre bucles (loops) con una ventana local de W = 64 tokens: fuera de esa ventana, las consultas de todos los niveles de bucle leen una unica cache KV del ultimo bucle, mientras que dentro de ella cada bucle mantiene sus propias entradas. La arquitectura de bucle (R = 2) se conserva respecto al modelo base.
 
-El modelo mantiene la arquitectura, el tokenizer y la plantilla de chat del modelo base Nanbeige4.2-3B, por lo que su comportamiento lingüístico y conversacional es heredado. La modificación clave es que, para tokens ya comprometidos fuera de una ventana local de 64 tokens, las consultas de todos los niveles de bucle leen una única caché KV compartida del último bucle; dentro de la ventana, cada consulta lee las entradas KV de su propio bucle. Esto reduce el coste de memoria y cómputo asociado al caché KV en modelos con múltiples bucles.
+El modelo cuenta con 4.169.800.704 parametros (unos 4,17 mil millones) segun los metadatos del Hub, pese a la nomenclatura "3B" heredada del modelo base, y ocupa 8,4 GB en el repositorio. Es relevante porque permite reducir el coste de memoria y de computo de la cache KV en modelos con bucles, manteniendo las salidas greedy y la distribucion de muestreo del modelo original, ya que 2DSD verifica con el ultimo bucle.
 
-La relevancia de este modelo es fundamentalmente de investigación: permite validar y ejecutar la técnica 2DSD sobre un modelo de 3B parámetros con licencia Apache-2.0. No está pensado como un modelo generalista de producción, sino como un componente dentro del pipeline de decodificación especulativa del repositorio 2DSD. El modelo tiene 4.169.800.704 parámetros reales según los safetensors (el nombre comercial indica 3B, pero el recuento real es superior).
+La adaptacion se realizo mediante fine-tuning completo con destilacion propia de dos pasadas (two-pass self-distillation) durante una epoca sobre 128M tokens de OpenThoughts3, en 4,0 horas con cuatro GPU H100. Se distribuye bajo licencia Apache-2.0, la misma del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con bucles (looped language model), basado en Nanbeige4.2-3B con R = 2 bucles; compartición de caché KV entre bucles con ventana local W = 64 |
-| Parametros totales | 4.169.800.704 (según safetensors) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer con arquitectura de bucle (R = 2) y comparticion de cache KV entre bucles con ventana local W = 64 |
+| Parametros totales | 4.169.800.704 (segun metadatos del Hub) |
+| Parametros activos | No disponible (no es un modelo MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; no se declaran versiones GGUF ni cuantizaciones) |
+| Idiomas soportados | No disponible (los metadatos del Hub no listan idiomas) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (custom_code) |
+| Formato de pesos | safetensors (tamano del repo: 8,4 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Nanbeige4.2-3B, un modelo de lenguaje con arquitectura de bucles (R = 2 loops), y le aplica un esquema de compartición de caché KV entre bucles. En concreto, para los tokens ya comprometidos que quedan fuera de una ventana local de W = 64 tokens, las consultas de todos los niveles de bucle leen una única caché KV compartida correspondiente al último bucle. Dentro de la ventana local, cada consulta lee las entradas KV de su propio bucle, de modo que las consultas concurrentes en profundidad solo comparten entradas ya comprometidas. Además, se conserva la caché KV de la primera capa del primer bucle. El prompt se prellena una sola vez con atención por bucle.
+El modelo parte de Nanbeige/Nanbeige4.2-3B, un modelo con arquitectura de bucle donde el mismo bloque se aplica R = 2 veces. La modificacion de 2DSD anade una regla de comparticion de cache KV: para tokens confirmados fuera de una ventana local de W = 64 tokens, todas las consultas de cada profundidad de bucle leen una cache KV compartida del ultimo bucle; dentro de la ventana, cada bucle lee sus propias entradas KV, de modo que las consultas concurrentes en profundidad solo comparten entradas ya confirmadas. Ademas se conserva la cache KV de la primera capa del primer bucle. El prompt se prellena una sola vez con atencion por bucle.
 
-El entrenamiento consistió en un fine-tuning completo del modelo base mediante autodestilación de dos pasadas (two-pass self-distillation) durante una época sobre 128 millones de tokens procedentes de OpenThoughts3. El proceso se ejecutó en 4 GPUs H100 durante 4,0 horas. La arquitectura, el tokenizer y la plantilla de chat se mantienen idénticos a los del modelo base. La innovación técnica principal es la regla de compartición de caché KV del último bucle, que es la que implementa el repositorio 2DSD para la decodificación especulativa.
+El entrenamiento consistio en un fine-tuning completo con destilacion propia de dos pasadas durante una epoca sobre 128M tokens procedentes de OpenThoughts3, ejecutado en 4,0 horas con cuatro GPU H100. El tokenizador, la plantilla de chat y la arquitectura base son identicos a los del modelo original. En decodificacion, 2DSD verifica con el ultimo bucle, por lo que el modelo mantiene las salidas greedy y la distribucion de muestreo del modelo de referencia; por defecto se usa decodificacion greedy y se puede muestrear con temperatura 0,6 y top-p 0,95.
 
 ## Capacidades
 
-- Generación de texto y conversación: hereda las capacidades del modelo base Nanbeige4.2-3B, incluyendo generación de texto y uso conversacional según la plantilla de chat original.
-- Razonamiento y matemáticas: el ejemplo de uso del repositorio incluye una pregunta aritmética ("What is the sum of the first 100 positive integers?"), lo que sugiere uso para tareas de razonamiento, aunque no se documentan resultados específicos.
-- Decodificación especulativa: actúa como modelo objetivo (target) en el pipeline 2DSD, verificando con el último bucle y preservando las salidas greedy y la distribución de muestreo del modelo.
-- Decodificación greedy y muestreo: por defecto usa decodificación greedy; admite muestreo con `--temperature 0.6 --top-p 0.95`.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Capacidades especiales (thinking mode, visión, audio): no disponible en la información proporcionada.
+- Generacion de texto y conversacion multi-turno (pipeline `text-generation`, tag `conversational`).
+- Razonamiento y resolucion de problemas matematicos en modelo de bucle con R = 2 (el ejemplo de la model card es el calculo de la suma de los primeros 100 enteros positivos).
+- Decodificacion especulativa bidimensional: actua como modelo objetivo verificado en 2DSD, con un drafter asociado en el repositorio de SqueezeAILab.
+- Compatibilidad con la plantilla de chat y el tokenizador del modelo base Nanbeige4.2-3B.
+- Modo de muestreo configurable (greedy por defecto; muestreo con temperatura y top-p).
+- Soporte de tool calling, function calling, agentes, vision o audio: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigación en decodificación especulativa: el modelo se usa como target en el pipeline 2DSD para validar la técnica de compartición de caché KV entre bucles sobre un modelo de 3B parámetros. Es su caso de uso principal y está documentado explícitamente en el repositorio.
-- Aceleración de inferencia en modelos con bucles: sirve para estudiar cómo la compartición de caché KV con ventana local W = 64 reduce el coste de memoria y cómputo en modelos looped, permitiendo evaluar latencia y throughput frente al modelo base sin adaptar.
-- Reproducción de experimentos académicos: al estar publicado con paper y código, permite reproducir los resultados de 2DSD sobre Nanbeige4.2-3B con la configuración exacta (R = 2, W = 64, greedy por defecto).
-- Evaluación de preservación de distribución: dado que 2DSD verifica con el último bucle y conserva las salidas greedy y la distribución de muestreo, el modelo sirve para comprobar que la adaptación no degrada la calidad de generación respecto al base.
-- Prototipado de pipelines de generación conversacional: al mantener la plantilla de chat y el tokenizer del base, puede integrarse en prototipos conversacionales que ya usen Nanbeige4.2-3B, sustituyendo el modelo por esta variante compartida.
-- Benchmarking de esquemas de caché KV: útil para comparar estrategias de compartición de caché (ventana local frente a caché completa) en términos de memoria y velocidad en GPUs de investigación como la H100.
+- Servicio de inferencia de bajo coste en memoria: la comparticion de cache KV entre bucles reduce el espacio ocupado por la cache en comparacion con mantener caches separadas por bucle, lo que resulta adecuado para despliegues con muchos usuarios concurrentes sobre GPU de gama media.
+- Generacion acelerada con decodificacion especulativa: el modelo se integra como target en el pipeline 2DSD (`--model nanbeige4.2-3b`), verificado por el ultimo bucle, para acelerar la generacion manteniendo las salidas greedy del modelo base.
+- Razonamiento matematico en produccion: el modelo esta adaptado sobre OpenThoughts3, un dataset orientado a razonamiento, y la propia model card usa como ejemplo un problema aritmetico; encaja en asistentes de calculo y resolucion de problemas paso a paso.
+- Chat conversacional en aplicaciones de asistencia: la plantilla de chat heredada del modelo base y el pipeline conversacional permiten desplegarlo como backend de dialogo multi-turno.
+- Evaluacion e investigacion en decodificacion especulativa: sirve como referencia reproducible para medir la ganancia de 2DSD frente a decodificacion autoregresiva estandar en modelos con bucles.
+- Prototipado con fine-tuning posterior: al estar bajo Apache-2.0 y conservar arquitectura, tokenizador y plantilla del base, puede adaptarse con LoRA o fine-tuning completo a dominios concretos sin restricciones de licencia para uso comercial.
+- Despliegue en entornos con presupuesto limitado de VRAM: con 4,17 mil millones de parametros, cabe en GPU de consumo si se dispone de pesos cuantizados; sin embargo, no se publican cuantizaciones oficiales, por lo que habria que generarlas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa, un modelo de ~4,17 mil millones de parámetros en precisión completa (fp32) requeriría aproximadamente 16,7 GB solo para pesos; en bf16/fp16, unos 8,3 GB, coherente con el tamaño del repo de 8,4 GB. Estas cifras son estimaciones a partir del recuento de parámetros y no datos publicados por el autor.
-- GPU recomendadas: el entrenamiento se realizó en 4 GPUs H100. Para inferencia no se especifican GPU recomendadas.
-- ¿Cabe en GPU consumer? No disponible. Por tamaño de pesos en bf16 (~8,3 GB), podría caber en GPUs consumer con 12-16 GB o más, pero no hay confirmación del autor ni datos de cuantización.
-- Opciones de despliegue: el repositorio 2DSD proporciona el script `scripts/generate.py` con el flag `--model nanbeige4.2-3b`. No se documentan opciones como vLLM, llama.cpp, Ollama o TGI. El modelo usa `custom_code`, lo que puede requerir cargarlo con `trust_remote_code`.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en BF16/FP16: aproximadamente 8,3 GB solo para pesos (4,17 mil millones de parametros x 2 bytes), mas la cache KV. Dado que el repo pesa 8,4 GB, una GPU de 16 GB o mas es lo recomendable para ejecutar sin cuantizar.
+- En cuantizacion (no publicada oficialmente, habria que generarla): en 8 bits rondaria los 4,2 GB de pesos y en 4 bits los 2,1 GB, mas cache KV; no hay datos verificados de cuantizaciones convertidas.
+- GPU recomendadas: las pruebas de entrenamiento se hicieron en cuatro H100. Para inferencia, una H100 o A100 ofrece holgura; en GPU de consumo una RTX 4090 (24 GB) ejecuta los pesos en BF16 con cache KV, y tarjetas de 16 GB como la RTX 4080 pueden ser suficientes segun la longitud de contexto.
+- Opciones de despliegue: el modelo usa `custom_code` y requiere la regla de comparticion de cache KV implementada en el repositorio SqueezeAILab/2DSD; no hay informacion sobre soporte en vLLM, llama.cpp, Ollama o TGI. La ejecucion documentada es mediante `scripts/generate.py --model nanbeige4.2-3b`.
+- Latencia y throughput: no disponibles. La model card solo indica el coste de adaptacion (4,0 horas en cuatro H100 sobre 128M tokens).
+- Consumo de almacenamiento: 8,4 GB para el repositorio completo en safetensors.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| 2DSD-nanbeige4.2-3b-shared-kv | 4.169.800.704 | No disponible | Apache-2.0 | Fine-tuning con compartición de caché KV (W = 64) para decodificación especulativa 2DSD |
-| Nanbeige/Nanbeige4.2-3B (base) | No disponible (modelo base) | No disponible | Apache-2.0 | Modelo original con R = 2 bucles; sin compartición de caché KV adaptada |
-| Otros modelos de ~3B (p. ej. Llama-3.2-3B, Qwen2.5-3B) | ~3B | Variable | Variable | No se dispone de datos comparativos de rendimiento en la información proporcionada |
+| Modelo | Parametros | Contexto | Decodificacion especulativa | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| 2DSD-Nanbeige4.2-3B shared-KV (este) | 4.169.800.704 | No disponible | Target con comparticion de cache KV (W = 64) | Apache-2.0 | Hugging Face + repo SqueezeAILab/2DSD |
+| Nanbeige4.2-3B (base) | 4.169.800.704 (metadatos de este repo; el base figura como 3B) | No disponible | No adaptado para 2DSD | Apache-2.0 | Hugging Face (Nanbeige/Nanbeige4.2-3B) |
+| Alternativas de 3-4B de la misma categoria | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de benchmarks que permitan una comparación cuantitativa con alternativas. La comparación con el modelo base es la más directa: misma arquitectura, tokenizer y plantilla de chat, con la diferencia de la regla de compartición de caché KV del último bucle.
+No se dispone de datos de rendimiento en benchmarks que permitan comparar numericamente este modelo con alternativas.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación: está diseñado como componente del pipeline 2DSD, no como modelo generalista de producción. Su uso fuera de ese contexto no está documentado.
-- Requiere código personalizado: usa `custom_code` y la regla de compartición de caché KV del último bucle implementada en el repositorio 2DSD; no es un modelo estándar cargable sin esa lógica.
-- Idiomas soportados no documentados: no se especifica qué idiomas cubre, lo que limita su uso multilingüe en producción.
-- Longitud de contexto no documentada: no se indica la ventana de contexto máxima, un dato crítico para aplicaciones de contexto largo.
-- Riesgo de alucinación: no evaluado en la información disponible; como todo modelo de lenguaje, es susceptible de generar contenido incorrecto.
-- Sesgos conocidos: no documentados en la información proporcionada.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero se hereda la licencia del modelo base Nanbeige4.2-3B; conviene revisar los términos del base y del dataset OpenThoughts3.
-- Entrenamiento limitado: una época sobre 128M tokens con autodestilación de dos pasadas; no hay datos sobre degradación respecto al base ni sobre estabilidad en dominios específicos.
-- Sin datos de benchmarks: no se han publicado resultados que permitan validar la calidad frente al modelo base en tareas estándar.
+- El modelo requiere el codigo de 2DSD para aplicar la regla de comparticion de cache KV; cargarlo con transformers estandar o con runners que no implementen dicha regla daria resultados incorrectos o fallos.
+- No se publican cuantizaciones (GGUF, AWQ, GPTQ) ni datos de longitud de contexto; habra que validar la ventana real y generar las cuantizaciones antes de usarlo en produccion.
+- No se declaran idiomas soportados en los metadatos; el modelo base es de origen chino (Nanbeige), por lo que el rendimiento en castellano no esta verificado.
+- No hay resultados de benchmarks publicados para esta adaptacion; no es posible acreditar su calidad respecto al base ni frente a otros modelos del mismo tamano.
+- Riesgo de alucinacion: al ser un modelo de 4,17 mil millones de parametros, es esperable un riesgo apreciable en tareas de conocimiento factual, sin datos especificos que lo cuantifiquen.
+- El pipeline de 2DSD verifica con el ultimo bucle y preserva las salidas greedy y la distribucion de muestreo del modelo vendido, pero no consta una comparacion empirica publicada de equivalencia exacta con el base.
+- Sesgos conocidos: no disponibles.
+- Restricciones de licencia: Apache-2.0, que permite uso comercial con atribucion y conservacion del aviso de licencia; al derivar del modelo base, aplican tambien las condiciones de este.
+- La model card no detalla hiperparametros de entrenamiento (tasa de aprendizaje, longitud de secuencia, regimen de destilacion), lo que limita la reproducibilidad.
+- El modelo se creo en noviembre de 2026 y se actualizo en diciembre de 2026, con 600 descargas y 1 like: el ecosistema comunitario es muy reducido y no hay reportes externos de robustez.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/minseo25/2dsd-nanbeige4.2-3b-shared-kv
+- Hugging Face: https://huggingface.co/minseo25/2dsd-nanbeige4.2-3b-shared-kv
 - Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.2-3B
+- Repositorio 2DSD: https://github.com/SqueezeAILab/2DSD
 - Paper 2DSD: https://github.com/SqueezeAILab/2DSD/blob/main/paper/2DSD.pdf
-- Repositorio de código 2DSD: https://github.com/SqueezeAILab/2DSD
+- Preprint arXiv: arXiv:2612.35772 (referenciado en los tags del Hub y en la cita de la model card)

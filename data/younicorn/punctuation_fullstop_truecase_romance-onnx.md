@@ -2,96 +2,104 @@
 
 ## Resumen
 
-`punctuation_fullstop_truecase_romance-ONNX` es la conversión a ONNX del modelo `1-800-BAD-CODE/punctuation_fullstop_truecase_romance`, una herramienta de restauración de puntuación, puntos finales y mayúsculas (truecasing) para texto sin formato en seis lenguas romances: español, catalán, francés, portugués, italiano y rumano. El modelo original se distribuye bajo licencia Apache 2.0 y esta versión ONNX la mantiene, añadiendo grafos optimizados en múltiples precisiones para su despliegue en entornos muy diversos.
+`punctuation_fullstop_truecase_romance-ONNX` es la conversion a formato ONNX del modelo `punctuation_fullstop_truecase_romance` de 1-800-BAD-CODE, una pieza de la libreria PCS (Punctuation, Capitalization and Segmentation) orientada a token-classification para restauracion de mayusculas, puntuacion y puntos finales en lenguas romances. El modelo esta disenado para reconstruir texto sin formato procedente de ASR (reconocimiento automatico del habla) u OCR y devolver una version con puntuacion y capitalizacion correctas.
 
-El problema que resuelve es habitual en pipelines de ASR (reconocimiento automático del habla), OCR y transcripción: el texto bruto llega sin puntuación ni mayúsculas, lo que degrada su legibilidad y su uso posterior en tareas de NLP. Este modelo reconstruye esos elementos en una sola pasada de generación texto-a-texto, con un coste computacional muy bajo (144 MB en fp32, 36 MB en q8 o fp8) y velocidades de miles de textos por segundo en GPU.
+El repositorio lo publica el usuario Younicorn y ofrece el mismo grafo en seis precisiones distintas (fp32, fp16, fp8, int16, q8 y mxfp4), con pesos externos (`*.onnx_data`) y soporte para cualquier runtime compatible con ONNX, incluidos entornos web con WebGPU y WASM via onnxruntime-web 1.30 o superior. El modelo base cubre espanol, catalan, frances, portugues, italiano y rumano, y se distribuye bajo licencia Apache 2.0.
 
-Su relevancia actual radica en que ofrece una solución multilingüe ligera y cuantizada, apta tanto para servidores con GPU como para navegador (WebGPU/WASM) o CPU, con seis precisiones publicadas en un mismo repositorio y métricas de fidelidad frente al grafo de referencia en float32.
+Es relevante ahora porque permite desplegar restauracion de puntuacion y truecasing en produccion, incluso en el navegador, con un coste de memoria tan bajo como 89 MB en `q8` o 291 MB en `fp16`, y con una fidelidad medida respecto al grafo fp32 de referencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo texto-a-texto; detalles del transformer base no publicados en la información disponible) |
+| Arquitectura | no disponible (modelo de token-classification; arquitectura base no detallada en la model card) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp32, fp16, fp8 (E4M3, W8A8), int16 (A16W8), q8 (int8 dinamico), mxfp4 (4-bit float, bloques de 32) |
+| Tipos de cuantizacion | fp32, fp16, fp8 (E4M3, W8A8), int16 (A16W8), q8 (int8 dinamico W8A8), mxfp4 (MXFP4, bloques de 32) |
 | Idiomas soportados | es, ca, fr, pt, it, ro |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (grafos `.onnx` con pesos externos `.onnx_data`) |
+| Licencia | apache-2.0 |
+| Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
+
+Precisiones publicadas con tamano, calidad y velocidad segun la model card:
+
+| precision | tamano | ejecuta en | calidad (punct_f1, fleurs-fr, %) | velocidad | memoria |
+|---|---|---|---|---|---|
+| fp32 | 144 MB | GPU, CPU, WebGPU, WASM | 81.18 | 2396.8 texts/s (GPU) | 371 MB |
+| fp16 | 72 MB | GPU, CPU, WebGPU, WASM | 81.18 | 3112.7 texts/s (GPU) | 291 MB |
+| fp8 | 36 MB | TensorRT, CUDA | 81.49 | 3350.4 texts/s | 232 MB |
+| int16 | 87 MB | NPU, CPU, WebNN, WASM | 81.20 | no disponible | no disponible |
+| q8 | 36 MB | CPU, WASM | 81.65 | 128.9 texts/s | 89 MB |
+| mxfp4 | 44 MB | TensorRT, CPU | 83.34 | no disponible | no disponible |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base `1-800-BAD-CODE/punctuation_fullstop_truecase_romance` (tipo de transformer, número de capas, dimensión, datos de entrenamiento o si hubo ajuste con RLHF/DPO). Lo que sí se documenta es la tarea: generación texto-a-texto para insertar puntuación, puntos finales y mayúsculas en texto sin formato, con etiqueta de pipeline `text2text-generation`.
+La model card del repositorio ONNX no detalla la arquitectura del modelo base ni su proceso de entrenamiento; indica unicamente que es un modelo de token-classification derivado de `1-800-BAD-CODE/punctuation_fullstop_truecase_romance`, con tareas de punctuacion, puntos finales y capitalizacion. No se documentan numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO.
 
-La contribución específica de esta versión es la conversión a ONNX con seis precisiones optimizadas, generadas a partir de un grafo de referencia en float32. Cada precisión está pensada para un tipo de hardware: `fp32` y `fp16` para GPU, CPU, WebGPU y WASM; `fp8` para TensorRT y CUDA; `int16` para NPU, CPU, WebNN y WASM; `q8` para CPU y WASM; y `mxfp4` para GPUs con soporte de cómputo FP4 (OCP Microscaling, bloques de 32 con una escala compartida). El autor indica que las variantes que perdían calidad o no aportaban ganancia fueron eliminadas.
+La contribucion de este repositorio es la exportacion a ONNX en multiples precisiones, convalidacion de fidelidad frente al grafo fp32. Segun la model card, la fidelidad se mide como similitud coseno entre las salidas de cada grafo y las del fp32 sobre entradas reales, y las variantes que perdian calidad o no aportaban nada fueron eliminadas. El grafo fp32 se publica tambien como referencia. Para `mxfp4`, la calidad se midio decodificando los pesos MXFP4 a float16 porque ONNX Runtime 1.29 carece de kernel para FP4 en la maquina de pruebas.
 
 ## Capacidades
 
-- Restauración de puntuación en texto sin formato (comas, puntos, signos de interrogación y exclamación).
-- Inserción de puntos finales (fullstop) al final de oraciones.
-- Truecasing: recuperación de mayúsculas y minúsculas correctas.
-- Procesamiento multilingüe en seis lenguas romances: español, catalán, francés, portugués, italiano y rumano.
-- Ejecución en múltiples backends: ONNX Runtime en Python, C++, C#, transformers.js, WebGPU y WASM.
-- Compatibilidad con navegador mediante `onnxruntime-web` 1.30 o superior (WebGPU) y WASM.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento explícito.
+- Restauracion de puntuacion en texto sin formato, incluyendo puntos finales.
+- Truecasing: capitalizacion correcta de oraciones y nombres propios.
+- Token classification sobre seis lenguas romances (es, ca, fr, pt, it, ro).
+- Ejecucion en GPU, CPU, WebGPU y WASM mediante ONNX Runtime (Python, C++, C#, transformers.js, onnxruntime-web).
+- Soporte de multiples precisiones para balancear calidad, latencia y memoria.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Postprocesado de transcripciones ASR: tras un sistema de reconocimiento de voz que entrega texto sin puntuar ni capitalizar, el modelo restaura ambos elementos en una pasada, mejorando la legibilidad y la calidad de los subtítulos o actas generadas.
-- Limpieza de texto extraído por OCR: documentos escaneados suelen perder puntuación y mayúsculas; el modelo las reconstruye antes de indexar o almacenar el contenido.
-- Normalización previa a pipelines de NLP: tareas de análisis sintáctico, traducción automática o resumen se benefician de un texto correctamente puntuado y capitalizado como entrada.
-- Procesamiento en navegador sin servidor: con las variantes `fp16` o `q8` y `onnxruntime-web`, la puntuación puede aplicarse en el cliente (por ejemplo, en un editor web o una herramienta de accesibilidad) sin enviar datos a un backend.
-- Despliegue en dispositivos de borde o NPU: la variante `int16` (A16W8) está orientada a NPU, CPU, WebNN y WASM, útil en entornos con recursos limitados o sin GPU.
-- Servicio de alto rendimiento en GPU: las variantes `fp16` y `fp8` alcanzan miles de textos por segundo en una RTX 4070 Ti, adecuadas para procesar lotes masivos de documentos o transcripciones en producción.
-- Enriquecimiento de corpus multilingües: al cubrir seis lenguas romances, permite aplicar un único modelo a corpus mixtos en español, catalán, francés, portugués, italiano y rumano sin cambiar de pipeline.
+- Post-procesado de transcripciones ASR: el modelo anade puntuacion y mayusculas al texto bruto de un motor de voz, mejorando la legibilidad de subtitulos y actas sin depender de un LLM.
+- Correccion de texto procedente de OCR: reconstruye puntos y capitalizacion en documentos escaneados antes de indexarlos en un buscador o un RAG.
+- Normalizacion de texto en preprocesado para NLP: genera entradas limpias para resumen automático, traduccion o clasificacion, en cualquiera de los seis idiomas cubiertos.
+- Despliegue en navegador: con onnxruntime-web 1.30 o superior y el proveedor WebGPU, se puede integrar en editores de texto o formularios web para corregir puntuacion en tiempo real en cliente.
+- Pipelines ligeros en CPU: con la precision `q8` (36 MB y 89 MB de memoria), puede ejecutarse en servidores sin GPU con 128.9 textos/s, adecuado para tareas de alto volumen como normalizacion batch.
+- Sistemas embarcados o NPU: la variante `int16` esta pensada para NPU, CPU, WebNN y WASM, util en dispositivos sin acceso a CUDA.
+- Segmentacion de texto para traduccion automatica: insertar puntos finales permite dividir correctamente oraciones antes de alimentar un traductor neuronal.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona métricas de calidad (punct_f1 en fleurs-fr, en %) y de rendimiento medidas en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29:
+La unica metrica de calidad publicada es la puntuacion `punct_f1` sobre el conjunto `fleurs-fr`, comparando cada precision con el grafo de referencia fp32. No se han publicado resultados de benchmarks estandar como MMLU o HumanEval (no aplican a esta tarea) ni comparativas frente a modelos externos.
 
-| Precision | Tamano | Calidad (punct_f1, %) | Velocidad | Memoria |
-|---|---|---|---|---|
-| fp32 | 144 MB | 81.18 | 2396.8 textos/s (GPU) | 371 MB |
-| fp16 | 72 MB | 81.18 | 3112.7 textos/s (GPU) | 291 MB |
-| fp8 | 36 MB | 81.49 | 3350.4 textos/s | 232 MB |
-| int16 | 87 MB | 81.20 | no disponible | no disponible |
-| q8 | 36 MB | 81.65 | 128.9 textos/s (CPU) | 89 MB |
-| mxfp4 | 44 MB | 83.34 | no disponible | no disponible |
-
-Notas del autor: la fidelidad se mide como similitud coseno frente al grafo float32; la velocidad y memoria de `fp8` son su ganancia sobre `fp16` en TensorRT aplicada a la fila de `fp16`; la calidad de `mxfp4` se midió decodificando los pesos a float16 porque ONNX Runtime 1.29 no dispone de kernel FP4 en la máquina de pruebas. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+| precision | punct_f1 (fleurs-fr, %) | fidelidad al fp32 |
+|---|---|---|
+| fp32 | 81.18 | referencia |
+| fp16 | 81.18 | no disponible numericamente |
+| fp8 | 81.49 | no disponible numericamente |
+| int16 | 81.20 | no disponible numericamente |
+| q8 | 81.65 | no disponible numericamente |
+| mxfp4 | 83.34 | medida con pesos decodificados a fp16 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 89 MB (q8 en CPU) y 371 MB (fp32 en GPU) según precisión y carga ligera; un lote mayor o el pool de memoria por defecto de ONNX Runtime incrementan el consumo.
-- GPU recomendadas: el autor midió con una NVIDIA RTX 4070 Ti (12 GB); `fp8` requiere TensorRT o CUDA; `mxfp4` está pensado para GPUs con cómputo FP4.
-- Cabe en GPU de consumo: sí, con amplio margen; cualquier GPU con al menos 12 GB (y en la práctica muchas inferiores) puede ejecutar las variantes fp16 o fp8.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#, transformers.js), onnxruntime-web 1.30+ para WebGPU y WASM, TensorRT para fp8 y mxfp4; también WebNN para int16.
-- Latencia y throughput estimados: 2396.8 textos/s en fp32, 3112.7 en fp16 y 3350.4 en fp8 sobre RTX 4070 Ti; 128.9 textos/s en q8 sobre CPU (i7-8700K).
+- Memoria por proceso (carga ligera): 371 MB en fp32, 291 MB en fp16, 232 MB en fp8 y 89 MB en q8. mxfp4 e int16 no reportan memoria.
+- GPU recomendadas: la medicion se realizo en una NVIDIA RTX 4070 Ti de 12 GB; fp8 requiere TensorRT o CUDA y mxfp4 esta pensado para GPUs que calculen FP4 en hardware.
+- Cabe sobradamente en cualquier GPU de consumo, incluso integradas, y funciona en CPU sin GPU segun la tabla de precisiones.
+- Opciones de despliegue: cualquier runtime ONNX (Python, C++, C#, transformers.js), onnxruntime-web 1.30 o superior para WebGPU/WASM (importar `onnxruntime-web/webgpu`), TensorRT para fp8/mxfp4, WebNN para int16.
+- Throughput medido: 2396.8 texts/s en fp32 GPU, 3112.7 texts/s en fp16 GPU, 3350.4 texts/s en fp8 GPU y 128.9 texts/s en q8 CPU. La latencia individual no se documenta.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad (punct_f1 fleurs-fr) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| punctuation_fullstop_truecase_romance-ONNX (este) | no disponible | no disponible | 81.18 (fp32) / 83.34 (mxfp4) | Apache 2.0 | ONNX en 6 precisiones, HF |
-| 1-800-BAD-CODE/punctuation_fullstop_truecase_romance | no disponible | no disponible | no disponible | Apache 2.0 | Modelo base en HF |
-| Otras alternativas de puntuación multilingüe | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se han publicado comparativas con otros modelos en la informacion disponible. Como referencia del mismo ecosistema, la model card enlaza al modelo base `1-800-BAD-CODE/punctuation_fullstop_truecase_romance`, del que este es su export ONNX.
 
-No se dispone en la información proporcionada de datos sobre modelos comparables de la misma categoría (restauración de puntuación y truecasing en lenguas romances).
+| Modelo | Tarea | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Este repositorio (ONNX) | Punctuacion + truecase | es, ca, fr, pt, it, ro | apache-2.0 | Hugging Face (0.6 GB) |
+| 1-800-BAD-CODE/punctuation_fullstop_truecase_romance | Punctuacion + truecase | mismos | apache-2.0 | Hugging Face |
+| Otros modelos de punctuacion para romances | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No se documentan sesgos conocidos del modelo base ni de esta conversión.
-- Riesgo de alucinación: no se han publicado evaluaciones específicas; al tratarse de una tarea de generación texto-a-texto, existe riesgo de insertar o alterar contenido, aunque la métrica punct_f1 sugiere un comportamiento controlado en francés.
-- Cobertura lingüística limitada a seis lenguas romances (es, ca, fr, pt, it, ro); no se garantiza su comportamiento en otros idiomas.
-- La calidad se ha medido únicamente en fleurs-fr; no hay métricas publicadas para el resto de idiomas.
-- En navegador, la variante `fp16` con el import `onnxruntime-web` antiguo puede dar salidas incorrectas por su proveedor WebGPU anterior; es necesario `onnxruntime-web/webgpu` 1.30 o superior.
-- `mxfp4` no tiene velocidad ni memoria medidas en las condiciones de prueba, y su calidad se obtuvo decodificando pesos a float16; requiere GPUs con soporte FP4 para aprovecharse realmente.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base en caso de redistribución.
-- El repositorio ocupa 0.6 GB por incluir todas las precisiones; en producción conviene descargar solo la variante necesaria.
+- La model card no documenta sesgos conocidos ni datos demograficos del entrenamiento.
+- Como cualquier modelo de token-classification, puede cometer errores de puntuacion en textos muy ruidosos o dominios alejados del entrenamiento; las cifras publicadas (~81%) implican una tasa de error considerable en frances.
+- La cobertura linguistica se limita a es, ca, fr, pt, it, ro; otros idiomas o dialectos no estan soportados.
+- La longitud de contexto no esta documentada; no se recomienda asumir ventanas largas sin validar.
+- `mxfp4` no ha sido ejecutado con un kernel FP4 real en las pruebas; su velocidad y memoria no estan verificadas y su uso requiere hardware compatible.
+- En navegador, usar `onnxruntime-web` sin el import `webgpu` (1.30 o superior) puede producir salidas incorrectas en algunos grafos fp16.
+- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion; conservar aviso de licencia y cumplir las condiciones de la licencia del modelo base.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Younicorn/punctuation_fullstop_truecase_romance-ONNX
+- Modelo en Hugging Face: https://huggingface.co/Younicorn/punctuation_fullstop_truecase_romance-ONNX
 - Modelo base: https://huggingface.co/1-800-BAD-CODE/punctuation_fullstop_truecase_romance
+- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la busqueda web.

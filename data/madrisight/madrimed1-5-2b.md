@@ -1,109 +1,100 @@
 # madrisight/madrimed1.5-2B
 
 ## Resumen
+MadriMed 1.5 2B (`madrisight/madrimed1.5-2B`) es un modelo vision-lenguaje multimodal de 2.127.532.032 parametros orientado a dominio medico, desarrollado por Madrisight. Se construye como un fine-tune de `Qwen/Qwen3-VL-2B-Thinking`, por lo que hereda la arquitectura Qwen3-VL (transformador multimodal con torre de vision y cabeza de lenguaje de 2B) y el modo de razonamiento por etiquetas think del modelo base. Su pipeline declarado en Hugging Face es `image-text-to-text`, con soporte de `transformers` y pesos en `safetensors`.
 
-MadriMed 1.5 (identificador `madrisight/madrimed1.5-2B`) es un modelo de vision-lenguaje multimodal de 2B parametros especializado en dominio medico, desarrollado por Madrisight. Se construye por ajuste fino sobre `Qwen/Qwen3-VL-2B-Thinking`, del que hereda la arquitectura transformer multimodal con torre de vision y decodificador de lenguaje, y esta orientado a tareas de razonamiento clinico, VQA medica (radiologia, histopatologia) y literatura biomedica. Su interes actual radica en que demuestra que un modelo de escala pequena (2B) puede alcanzar resultados competitivos frente a modelos medicos multimodales de mayor tamano en benchmarks como MedXpertQA-MM, donde supera a MedGemma 4B.
+El modelo aborda la respuesta a preguntas visuales medicas (VQA) sobre imagen clinica: radiologia (CT, MRI, rayos X), histopatologia y literatura biomedica. Su relevancia actual radica en que ofrece capacidades de razonamiento clinico con solo 2B de parametros, un tamano que cabe en GPU de consumo y en Apple Silicon (MPS), lo que facilita despliegues locales en entornos con restricciones de hardware o de privacidad de datos clinicos.
 
-El modelo se distribuye bajo licencia Apache 2.0, lo que facilita su adopcion en entornos de investigacion y prototipado clinico. Su entrenamiento no se basa en un ajuste fino convencional completo, sino en una tecnica denominada Weight-Space Programming (WSP), que combina fusion progresiva de checkpoints LoRA, edicion de pesos en espacio nulo (AlphaEdit Null-Space MEMIT) y steering de activaciones contrastivas por capas. Esto permite recalibrar las fronteras de decision clinica sin llevar a cabo un entrenamiento por gradiente adicional.
-
-Con 2.127.532.032 parametros y un repositorio de 8,5 GB, el modelo esta pensado para ejecutarse en hardware modesto, incluyendo Apple Silicon (MPS) y GPUs de consumo, lo que lo posiciona como una alternativa ligera para asistentes clinicos, analisis de imagenes medicas y respuesta a preguntas biomedicas en entornos con recursos limitados.
+La version 1.5 se presenta como continuacion directa de `madriMed-VL-2B` y `madrimed1.2-VL-2B`, con mejoras medidas en PubMedQA (71,80 %), SLAKE (69,74 %), PathVQA (50,82 %) y MedXpertQA-MM (24,70 %). La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (vision-lenguaje), basada en Qwen3-VL-2B-Thinking |
-| Parametros totales | 2.127.532.032 |
+| Arquitectura | Qwen3-VL multimodal (torre de vision + modelo de lenguaje; fine-tune de Qwen/Qwen3-VL-2B-Thinking) |
+| Parametros totales | 2.127.532.032 (metadatos del Hub) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (en) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | ingles (`en` segun la model card); no se documentan otros idiomas |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (tamano del repositorio: 8,5 GB) |
 
 ## Arquitectura y entrenamiento
+El modelo parte de `Qwen/Qwen3-VL-2B-Thinking`, es decir, un transformador multimodal con codificador visual y decodificador de lenguaje de aproximadamente 2,1B parametros que incorpora un modo de razonamiento explicito mediante etiquetas think. Sobre esa base, Madrisight aplica lo que la model card denomina Weight-Space Programming (WSP), una combinacion de tres tecnicas: fusion progresiva de checkpoints LoRA, AlphaEdit Null-Space MEMIT a nivel de activaciones sobre `layers 24-27 mlp.down_proj`, y Contrastive Activation Steering en capas intermedias (`layers 16-20`).
 
-MadriMed 1.5 parte de `Qwen/Qwen3-VL-2B-Thinking`, un modelo multimodal de la familia Qwen3-VL que combina una torre de vision con un decodificador de lenguaje de 2B parametros y modo de razonamiento (thinking). Sobre esta base, el autor aplica Weight-Space Programming (WSP), una estrategia que no requiere entrenamiento por gradiente adicional y que integra tres componentes: fusion progresiva de checkpoints LoRA, AlphaEdit Null-Space MEMIT aplicado en las capas 24 a 27 sobre `mlp.down_proj`, y steering de activaciones contrastivas en las capas 16 a 20. El objetivo declarado es calibrar las fronteras de decision clinica del modelo.
-
-No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO. Los benchmarks citados (VQA-RAD, SLAKE, PathVQA, MedXpertQA, MedMCQA, PubMedQA, MedQA) sugieren que el ajuste se apoya en conjuntos de datos medicos multimodales y de literatura biomedica, pero no se detalla su mezcla ni el proceso de curado. La innovacion tecnica principal es el uso de WSP para modificar el comportamiento clinico del modelo sin reentrenamiento completo, lo que reduce coste computacional y permite iteraciones rapidas entre versiones (1.0, 1.2 y 1.5).
+Segun la documentacion del autor, el objetivo de WSP es calibrar las fronteras de decision clinica sin entrenamiento adicional por gradiente. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon etapas de RLHF o DPO. Las referencias a benchmarks de evaluacion (VQA-RAD, SLAKE, MedXpertQA, MedMCQA, PubMedQA, MedQA, PathVQA) aparecen como etiquetas y como resultados, pero no se especifica si forman parte del conjunto de entrenamiento.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento clinico estructurado, incluyendo cadenas de razonamiento paso a paso (modo thinking heredado de la base).
-- Respuesta a preguntas visuales medicas (medical VQA) sobre imagenes de radiologia (CT, MRI, rayos X) e histopatologia.
-- Analisis de imagenes medicas multimodales: interpretacion de hallazgos, eliminacion de opciones diagnosticas y conclusion clinica.
-- Razonamiento sobre literatura biomedica y preguntas de tipo USMLE (MedQA).
-- Soporte de entrada imagen-texto para tareas de image-text-to-text.
-- Capacidades multilingues limitadas al ingles segun la model card.
-- No se documenta soporte explicito de tool calling, function calling ni comportamiento agentico multi-paso en la informacion disponible.
-- No se documentan capacidades de audio ni de video.
+- Generacion de texto y razonamiento multimodal: responde preguntas sobre imagenes clinicas combinadas con contexto textual.
+- Razonamiento clinico paso a paso: el prompt de ejemplo de la model card solicita una estructura explicita de hallazgos clave, diagnostico diferencial, eliminacion de opciones y conclusion final.
+- Modo de razonamiento con etiquetas think, heredado del modelo base Qwen3-VL-2B-Thinking.
+- Visual question answering medico en radiologia (CT, MRI, rayos X) e histopatologia.
+- Preguntas de opcion multiple de tipo tablero medico (formatos USMLE y MedXpertQA).
+- Comprension de literatura biomedica en formato textual (PubMedQA, MedQA).
+- Soporte de conversacion multi-turno segun las etiquetas del modelo (`conversational`).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y multi-step reasoning: no disponible explicitamente; el razonamiento estructurado por pasos se induce por prompt.
 
 ## Casos de uso
-
-- Apoyo al diagnostico radiologico: el modelo puede analizar radiografias, CT o MRI y responder preguntas de opcion multiple sobre hallazgos, gracias a su entrenamiento especifico en VQA-RAD y SLAKE; es adecuado como segunda opinion o herramienta de formacion.
-- Analisis histopatologico asistido: con resultados de 50,82% en PathVQA, puede emplearse para responder preguntas sobre laminas de histopatologia en entornos de investigacion y docencia, siempre con supervision experta.
-- Formacion medica y simulacion de examenes: su rendimiento en MedQA-USMLE (42,26%) y MedXpertQA permite usarlo como generador de preguntas y explicaciones razonadas para estudiantes de medicina.
-- Revisions de literatura biomedica: con 71,80% en PubMedQA, puede resumir y responder preguntas sobre abstracts y articulos, integrado en pipelines de revision sistematica.
-- Triaje y soporte a la decision clinica en entornos con recursos limitados: al caber en hardware de consumo (Apple Silicon, GPUs modestas), puede desplegarse en clinicas o dispositivos locales para preanalisis de imagenes antes de derivar a especialista.
-- Prototipado de asistentes clinicos multimodales: su licencia Apache 2.0 y su tamano de 2B permiten integrarlo en demos y productos experimentales de bajo coste, con validacion posterior obligatoria.
-- Investigacion en tecnicas de edicion de pesos: el uso de WSP lo convierte en un caso de estudio para investigadores interesados en modificaciones de comportamiento sin reentrenamiento.
+- Triaje asistido de radiologia: el modelo analiza una imagen (por ejemplo, una mamografia o una radiografia de torax) junto con la historia clinica en texto y genera un diagnostico diferencial con justificacion por opciones. Su tamano de 2B permite ejecutarlo en una estacion de trabajo local dentro del hospital.
+- Apoyo a la docencia medica: generacion de explicaciones paso a paso para preguntas tipo USMLE o MedXpertQA, utiles para simulacros de examen con imagenes asociadas.
+- Revision de histopatologia en investigacion: clasificacion y descripcion de laminas (PathVQA) para priorizar casos en estudios retrospectivos, con 50,82 % de acierto global y 64,00 % en preguntas binarias.
+- Busqueda y resumen de literatura biomedica: respuesta a preguntas cerradas sobre articulos (PubMedQA, 71,80 %) para filtrar candidatos antes de una revision manual.
+- Prototipos de asistente clinico multilingue limitado a ingles: conversaciones multi-turno sobre casos con imagenes adjuntas, desplegables en Apple Silicon via MPS o en GPU de consumo.
+- Evaluacion comparativa de modelos medicos: uso como linea base de 2B para medir el efecto de tecnicas de edicion de pesos (WSP) frente a fine-tuning clasico en benchmarks de VQA medica.
+- Documentacion automatica de estudios de imagen: generacion de borradores de informe con hallazgos clave y alternativas diagnosticas para revision posterior por un especialista.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | MadriMed 1.5 | MadriMed 1.2 | Referencia |
+| Benchmark | MadriMed 1.5 2B | MadriMed 1.2 2B | Referencia adicional |
 |---|---|---|---|
-| PubMedQA | 71,80% | 66,60% | - |
-| MedQA-USMLE (4 opciones) | 42,26% | 41,56% | - |
-| SLAKE (radiologia) | 69,74% | 69,36% | - |
-| SLAKE binario | 73,80% | no disponible | - |
-| SLAKE abierto | 67,71% | no disponible | - |
-| SLAKE modalidad (EM) | 92,9% | no disponible | - |
-| SLAKE cantidad (EM) | 88,5% | no disponible | - |
-| PathVQA (validacion) | 50,82% | 48,29% | - |
-| PathVQA binario | 64,00% | no disponible | - |
-| PathVQA abierto | 37,68% | no disponible | - |
-| VQA-RAD (test) | 64,30% | no disponible | - |
-| VQA-RAD binario | 69,32% | no disponible | - |
-| VQA-RAD abierto | 58,00% | no disponible | - |
-| MedXpertQA global | 19,16% | 18,02% | - |
-| MedXpertQA multimodal | 24,70% | 23,50% | MedGemma 4B: 24,43% |
-| MedXpertQA texto | 14,65% | 13,55% | - |
+| PubMedQA | 71,80 % | 66,60 % | no disponible |
+| MedQA-USMLE (4 opciones) | 42,26 % | 41,56 % | no disponible |
+| SLAKE (Radiologia) | 69,74 % | 69,36 % | no disponible |
+| SLAKE binario / abierto | 73,80 % / 67,71 % | no disponible | no disponible |
+| SLAKE Modality EM / Quantity EM | 92,9 % / 88,5 % | no disponible | no disponible |
+| PathVQA (validacion) | 50,82 % | 48,29 % | no disponible |
+| PathVQA binario / abierto | 64,00 % / 37,68 % | no disponible | no disponible |
+| VQA-RAD (test) | 64,30 % | no disponible | no disponible |
+| VQA-RAD binario / abierto | 69,32 % / 58,00 % | no disponible | no disponible |
+| MedXpertQA global | 19,16 % | 18,02 % | no disponible |
+| MedXpertQA multimodal | 24,70 % | 23,50 % | MedGemma 4B: 24,43 % |
+| MedXpertQA texto | 14,65 % | 13,55 % | no disponible |
+
+No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks generalistas.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma oficial; con 2,13B parametros, en fp16 requeriria aproximadamente 4,3 GB solo para pesos, mas overhead de la torre de vision y del procesador. En cuantizacion de 8 bits o 4 bits (si estuviera disponible, no documentada) cabria en GPUs de 6-8 GB.
-- GPU recomendadas: el autor documenta ejecucion en Apple Silicon (MPS) y en CUDA; por tamano, es adecuado para RTX 3060/4060/4090, A100 y H100, aunque no se publican latencias ni throughput.
-- Cabe en GPU de consumo: si, dado el tamano de 2B; el ejemplo oficial usa `dtype=torch.float32` en MPS/CUDA/CPU.
-- Opciones de despliegue: la model card solo documenta Transformers con `Qwen3VLForConditionalGeneration` y `AutoProcessor`; no se confirma soporte de vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita. Con 2,127B parametros, en FP16/BF16 el peso ocupa aproximadamente 4,3 GB; en FP32, unos 8,5 GB (coincide con el tamano del repositorio). El ejemplo de la model card usa `dtype=torch.float32`.
+- GPU recomendadas: no se indica una lista oficial. La model card muestra un distintivo de Apple Silicon (MPS) y el codigo de ejemplo selecciona `mps`, `cuda` o `cpu` automaticamente.
+- GPU de consumo: por tamano (2,1B), es compatible con GPU de consumo con al menos 8 GB de VRAM en FP16; no se publican mediciones especificas.
+- Opciones de despliegue: `transformers` con `AutoProcessor` y `Qwen3VLForConditionalGeneration`. No se documentan vLLM, llama.cpp, Ollama ni TGI, y no hay pesos GGUF publicados. El Hub marca `endpoints_compatible`.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MedXpertQA-MM | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento relevante | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MadriMed 1.5 | 2,13B | no disponible | 24,70% | Apache 2.0 | Hugging Face |
-| MedGemma 4B | 4B (aprox.) | no disponible | 24,43% | no disponible en la informacion | no disponible en la informacion |
-| Qwen3-VL-2B-Thinking (base) | 2B | no disponible | no disponible | no disponible en la informacion | Hugging Face |
-
-La comparativa se limita a los datos aportados en la model card; no se dispone de resultados de otros modelos medicos multimodales de escala similar en la informacion proporcionada.
+| MadriMed 1.5 2B | 2,127B | no disponible | PubMedQA 71,80 %; SLAKE 69,74 %; PathVQA 50,82 %; MedXpertQA-MM 24,70 % | Apache 2.0 | Hugging Face |
+| MadriMed 1.2 2B | ~2B (no confirmado) | no disponible | PubMedQA 66,60 %; SLAKE 69,36 %; PathVQA 48,29 %; MedXpertQA-MM 23,50 % | no disponible | Hugging Face |
+| MedGemma 4B | 4B (segun la model card) | no disponible | MedXpertQA-MM 24,43 % | no disponible en esta ficha | referenciado en la model card |
+| Qwen3-VL-2B-Thinking (base) | ~2,1B | no disponible | no disponible | no disponible en esta ficha | Hugging Face |
 
 ## Limitaciones y advertencias
-
-- Modelo de uso experimental en dominio clinico: no debe emplearse como sustituto del juicio de un profesional sanitario; los resultados en benchmarks son moderados (PathVQA abierto 37,68%, MedXpertQA texto 14,65%) y reflejan alta incertidumbre.
-- Riesgo de alucinacion: como todo modelo de lenguaje, puede generar hallazgos o diagnosticos plausibles pero incorrectos, especialmente en preguntas abiertas.
-- Sesgos conocidos: no documentados en la informacion disponible; al entrenarse sobre datos biomedicos en ingles, puede presentar sesgos de poblacion y de dominio.
-- Limitacion idiomatica: solo se declara soporte de ingles; el rendimiento en castellano no esta evaluado.
-- Longitud de contexto no documentada: no se puede garantizar el manejo de historiales clinicos largos.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la responsabilidad regulatoria (por ejemplo, marcado CE como dispositivo medico) recae en el integrador.
-- Fecha de creacion futura en la metadata (2026-12-07): conviene verificar la vigencia y el mantenimiento del repositorio antes de adoptarlo en produccion.
-- No se documenta soporte de tool calling ni de agentes, lo que limita su integracion en flujos automatizados complejos.
+- Modelo de uso asistencial, no diagnostico: no debe emplearse como unico criterio en decisiones clinicas; sus puntuaciones en MedQA-USMLE (42,26 %) y MedXpertQA (19,16 %) estan lejos de un rendimiento fiable para uso autonomo.
+- Riesgo de alucinacion en imagenes y hallazgos: como VLM de 2B, puede generar descripciones visuales plausibles pero incorrectas; requiere validacion por especialista.
+- Sesgos: no se documentan analisis de sesgo por poblacion, modalidad o equipo de imagen en la informacion disponible.
+- Idioma: solo se declara ingles; no hay garantia de rendimiento en castellano.
+- Datos de entrenamiento no transparentes: no se detallan la composicion del dataset ni si los benchmarks de evaluacion se solapan con datos de entrenamiento, lo que limita la interpretacion de los resultados.
+- Longitud de contexto: no publicada, lo que impide planificar cargas con historiales clinicos extensos.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la licencia no cubre la responsabilidad regulatoria del uso medico; en la UE puede aplicar el Reglamento de IA para sistemas de alto riesgo en sanidad.
+- Cuantizacion: no hay variantes cuantizadas oficiales publicadas; el despliegue en hardware limitado exige cuantizar por cuenta propia.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/madrisight/madrimed1.5-2B
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-2B-Thinking
-- Version anterior MadriMed-VL-2B: https://huggingface.co/madrisight/madriMed-VL-2B
-- Version anterior MadriMed 1.2: https://huggingface.co/madrisight/madrimed1.2-VL-2B
-- Logo del autor: https://raw.githubusercontent.com/krrish-v/all_huggingface/main/icon/madrisight_logo.png
-- Grafico comparativo MedXpertQA: https://raw.githubusercontent.com/krrish-v/all_huggingface/main/model_evaluation/medexperqa_comp.png
-- Imagenes de ejemplo de entrada: https://raw.githubusercontent.com/krrish-v/all_huggingface/main/input/MM-1-a.png y https://raw.githubusercontent.com/krrish-v/all_huggingface/main/input/MM-1-b.png
+- Version anterior: https://huggingface.co/madrisight/madriMed-VL-2B
+- Version anterior: https://huggingface.co/madrisight/madrimed1.2-VL-2B
+- Repositorio de imagenes de la model card: https://github.com/krrish-v/all_huggingface
+- Paper o blog tecnico: no disponible en la informacion proporcionada
+- Demo: no disponible en la informacion proporcionada

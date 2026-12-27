@@ -2,101 +2,124 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-AX8860-llama.cpp es un paquete de ejecución ligero publicado por AXERA-TECH para desplegar el modelo DeepSeek-V4.1-Flash en cuatro tarjetas NPU Axera AX8860 mediante llama.cpp con el backend ggml-axera. El repositorio no contiene los pesos (476 GB en NVFP4 oficial de NVIDIA), sino los activos necesarios para ejecutarlo: binarios estáticos x86-64 de llama-server y llama-cli, un GGUF "shell" de tokenizador sin tensores válido para 4K a 256K de contexto, un paquete de kernels Strict-AOT en formato .axmodel y una interfaz web de chat.
+DeepSeek-V4.1-Flash-AX8860-llama.cpp es un paquete de despliegue listo para ejecutar el modelo DeepSeek-V4.1-Flash sobre hardware NPU AX8860 de AXERA, utilizando llama.cpp con el backend ggml-axera. Lo publica AXERA-TECH y no contiene los pesos del modelo, sino los activos ligeros de ejecucion: binarios estaticos, contenedores de kernels AOT `.axmodel`, interfaz web y scripts de arranque. Los pesos oficiales (476 GB en formato ModelOpt NVFP4) se referencian desde nvidia/DeepSeek-V4.1-Flash-NVFP4 y deepseek-ai/DeepSeek-V4.1-Flash.
 
-El modelo base es un MoE de DeepSeek con pesos cuantizados en NVFP4 generados con ModelOpt, y esta integración aplica paralelismo experto puro (Pure-EP4 SP4) en prefill y decodificación especulativa MTP de tres capas (DSpark) combinada con N-gram, alcanzando hasta 5.111 tok/s de prefill a 32K y 62,5 tok/s de decode con verificación K=5. Es relevante ahora porque demuestra que un modelo de clase frontier puede servirse fuera de GPUs NVIDIA sobre hardware NPU propio, con ventanas de hasta 256K y una latencia por token inferior a 40 ms en el peor caso medido.
+El modelo base es un transformer MoE con arquitectura de comparticion de KV entre capas (CED de 20 capas) y soporte de decodificacion especulativa mediante MTP DSpark de 3 capas. La configuracion objetivo son 4 NPU AX8860 conectadas por PCIe Gen4x4 con interconexion C2C NeuLink y memoria compartida AXSHMEM, sin `libaxccl`. El repositorio ocupa 2.8 GB e incluye 251 kernels `.axmodel` (327.6 MiB) que cubren contextos de 4K a 256K tokens con concurrencia de hasta 8 peticiones.
 
-La ficha se publica bajo licencia MIT, con 1.211 descargas y un tamaño de repositorio de 2,5 GB, y está orientada a text-generation conversacional en chino e inglés.
+Su relevancia radica en que demuestra inferencia de un MoE de gran tamano (hasta 262.144 tokens de contexto) sobre aceleradores NPU discretos con un rendimiento medido superior a 5.000 tok/s en prefill y entre 53 y 88 tok/s en decode segun configuracion, con licencia MIT y compatibilidad con endpoints estandar de llama.cpp.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (según modelo base DeepSeek-V4.1-Flash); backend de inferencia llama.cpp con ggml-axera y decodificación especulativa MTP |
-| Parámetros totales | No disponible en la información proporcionada (los pesos NVFP4 oficiales ocupan 476 GB) |
-| Parámetros activos | No disponible (arquitectura MoE confirmada; no se detalla el número de expertos activos) |
-| Longitud de contexto | Hasta 256.000 tokens (perfiles 64K, 128K y 256K mediante manifiestos de kernels separados) |
-| Tipos de cuantización | NVFP4 (pesos oficiales ModelOpt); intermedios en BF16 para verificación de índice y expertos; implementación MXFP8 en chip para top-1 y LM-Head |
-| Idiomas soportados | Chino (zh) e inglés (en) |
+| Arquitectura | Transformer MoE con comparticion de KV entre capas (20L CED) y MTP DSpark de 3 capas |
+| Parametros totales | No disponible (pesos oficiales de 476 GB en NVFP4) |
+| Parametros activos | No disponible |
+| Longitud de contexto | 262.144 tokens (256K) |
+| Tipos de cuantizacion | NVFP4 (oficial ModelOpt), MXFP8/BF16 para LM-Head |
+| Idiomas soportados | zh, en |
 | Licencia | MIT |
-| Formato de pesos | GGUF (shell de tokenizador sin tensores) + pesos externos NVFP4 del repositorio nvidia/DeepSeek-V4.1-Flash-NVFP4; kernels en .axmodel |
+| Formato de pesos | GGUF (shell de tokenizer sin tensores), kernels `.axmodel` AOT; pesos upstream en NVFP4 |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no documenta el entrenamiento del modelo base (número de tokens, composición del dataset ni fases de RLHF o DPO); esa información corresponde a deepseek-ai/DeepSeek-V4.1-Flash y no se incluye aquí. Lo que sí detalla es la pila de ejecución: `ggml-axera` sobre llama.cpp con Pure-EP4 SP4 en prefill, repartiendo expertos entre las cuatro AX8860 mediante un anillo NeuLink C2C gestionado con AXSHMEM y sin `libaxccl`, lo que reduce las sincronizaciones entre tarjetas.
+El modelo base DeepSeek-V4.1-Flash emplea una arquitectura MoE con una innovacion clave: las 20 primeras capas (CED-L20) codifican de forma completa y escriben en una KV compartida, mientras que solo el tramo final (capas L20-L39) se ejecuta durante el prefill para emitir los logits del primer token. Esto reduce el coste de prefill en contextos largos frente a un prefill completo de 40 capas. El repositorio de AXERA implementa esta estrategia como "20L CED-L20" y soporta contextos de 4K a 256K en un unico paquete de kernels.
 
-En decodificación se usa decodificación especulativa MTP de tres capas (DSpark) más N-gram, con verificación colaborativa en cuatro núcleos BF16 del Indexer, prefetch de expertos compartidos y verificación en dos pasadas (`5+2`) para K≤7. Los kernels son Strict-AOT y se distribuyen en tres manifiestos (64K con 298 entradas; 128K y 256K con 218 entradas más 170 ficheros compartidos en `ctx_256k`). El paquete completo son 388 ficheros .axmodel (675,3 MiB).
+Para decodificacion, se anade un MTP DSpark de 3 capas con decodificacion especulativa y propuesta N-gram en complejidad O(1), con salida temprana por confianza y K adaptativo. La cuantizacion NVFP4 proviene de ModelOpt (NVIDIA), y la LM-Head opera en MXFP8/BF16 en chip. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron RLHF o DPO en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional multilingüe en chino e inglés.
-- Razonamiento y matemáticas: la interfaz web incorpora renderizado de LaTeX, orientado a respuestas con fórmulas.
-- Generación de código con resaltado multilingüe en la interfaz integrada.
-- Lectura de documentos: subida y análisis de ficheros en varios formatos desde la Web UI.
-- Contexto largo real de hasta 256K tokens con recall del 100 % en las pruebas del autor.
-- Decodificación especulativa configurable para reducir TPOT en latencias interactivas.
-- No se documenta soporte explícito de tool calling, function calling ni uso como agente multi-paso.
-- No se documentan capacidades de visión ni audio.
+- Generacion de texto conversacional en chino e ingles.
+- Razonamiento de multiples pasos y resolucion de problemas matematicos (escenario "maths" medido en los benchmarks del autor).
+- Generacion de codigo, con soporte de muestreo recomendado (`temp=0.7, top_p=0.8`).
+- Traduccion chino-ingles.
+- Generacion de Markdown estructurado (incluye tablas).
+- Soporte de contexto largo hasta 262.144 tokens con cache de prefijo y cache LRU+TTL con vencimiento.
+- Decodificacion especulativa con MTP DSpark y N-gram, activada por defecto.
+- Concurrencia multiusuario (`-np 1..8`) con memoria compartida entre procesos (AXSHMEM).
+- Interfaz web integrada con renderizado de formulas LaTeX, resaltado de codigo multilingue y parseo de documentos en multiples formatos.
+- Compatibilidad con endpoints de llama.cpp.
+- No se documenta soporte de tool calling, function calling ni capacidades de vision o audio en la informacion disponible.
 
 ## Casos de uso
 
-- Análisis de documentación técnica extensa: con 256K de contexto y recall del 100 % medido, se puede cargar un repositorio completo o un manual regulatorio en una sola petición (TTFT de 55,5 s para 256K, 12,9 s para 64K).
-- Asistencia a la programación sobre base de código local: la Web UI parsea y sube ficheros de código y produce respuestas con resaltado, útil en entornos con NPU y sin acceso a GPU NVIDIA.
-- Atención al cliente en chino e inglés: el perfil de 64K con decodificación especulativa K=5 ofrece 56,5–62,5 tok/s y 17,5 ms por token, suficiente para conversación multi-turno fluida.
-- Resumen y extracción de contratos o informes largos: combinación de prefill de 4.963 tok/s a 64K con TPOT bajo permite procesar lotes documentales en un nodo único de cuatro NPU.
-- Despliegue on-premise en ámbitos con restricciones de suministro de GPU: el stack funciona sobre AX8860 PCIe Gen4×4 con memoria LPDDR5X de 239,9 GB/s por chip (959,5 GB/s agregados) y licencia MIT.
-- Reproducción y benchmarking de infraestructura: el repositorio incluye `bench.sh`, manifiestos y sumas de verificación, de modo que se puede validar el rendimiento de un clúster NPU antes de llevarlo a producción.
-- Chat con fórmulas y matemáticas: pensado para entornos educativos o de ingeniería donde las respuestas incluyen ecuaciones renderizadas.
+- Atencion al cliente multilingue: el modelo puede mantener conversaciones multi-turno con hasta 262.144 tokens de contexto y cache de prefijo (TTFT caliente de 290,8 ms en el cuarto turno segun el autor), lo que permite reutilizar historial largo sin reprocesar.
+- Generacion de codigo asistida: con aceptacion especulativa del 52,1% en codigo y 62,85 tok/s de media (86,82 tok/s de pico), es adecuado para autocompletado y generacion de fragmentos en un IDE integrado por API local.
+- Traduccion chino-ingles en produccion: escenario medido con 55,92 tok/s de media y TTFT caliente de 38 ms, util para pipelines de traduccion por lotes con baja latencia.
+- Extraccion y generacion de tablas Markdown: el mayor rendimiento medido (72,92 tok/s de media, 61% de aceptacion especulativa) encaja con tareas de estructuracion de datos y resumenes tabulares.
+- Documentos de contexto largo (hasta 256K tokens): con 4.515 tok/s de prefill en 256K y 79,4 GiB de CMM de pico, sirve para analisis de expedientes, contratos o codigos extensos.
+- Servicio multiusuario en edge/on-premise: con `-np 8` alcanza 88 tok/s agregados y 98,31 tok/s de pico, adecuado para un asistente interno desplegado sobre NPU locales sin GPUs de datacenter.
+- Resolucion de problemas matematicos: escenario medido con 53,33 tok/s de media y TTFT caliente de 453 ms, util para tutores o asistentes de calculo.
+- Chat conversacional con interfaz web propia: el repositorio incluye Web UI con renderizado LaTeX y selector de ventana 4K-256K, lo que permite demos o entornos de evaluacion sin desarrollo adicional.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor sobre 4×AX8860 PCIe Gen4×4, NPU a 1000 MHz, C2C/SHARE_OCM a 1000 MHz y LPDDR5X a 7496 Mbps, con AXCL 3.1.0/3.2.0 y sin `libaxccl`:
+Medidos por el autor sobre 4xAX8860 (NPU 1000 MHz, LPDDR5X 7496 Mbps, 239,9 GB/s por chip, 959,5 GB/s agregados, AXCL 3.1.0/3.2.0):
 
-| Escenario | Prefill (tok/s) | TTFT | Decode (tok/s) | TPOT (ms/tok) | Observaciones |
-|---|---:|---:|---:|---:|---|
-| 64K, 4K E2E / 20L estable | 4.621 / 5.251 | 0,88 s | OFF 34,83 · V4 58,28 · V8 50,82 | 17,16 (V4) | bad_utf8=0, 5/5 determinista |
-| 64K, 32K / 64K E2E | 5.111 / 4.963 | 6,40 / 12,90 s | OFF 34,48 · V4 57,07 · V6 56,50 | 17,52 (V4) | recall 100 %, ΔCMM=0 B |
-| 128K E2E | 4.811 | 26,11 s | OFF 28,2–30,1 | 33,3 | recall 100 % |
-| 256K E2E | 4.515 | 55,53 s | OFF 25,8–26,1 | 38,3 | recall 100 %, pico CMM 79,4 GiB, ΔCMM=0 B |
+| Escenario | Plain (tok/s) | Con投机 spec. (tok/s) | Pico 1s (tok/s) | TTFT caliente | Aceptacion |
+|---|---:|---:|---:|---:|---:|
+| Codigo (greedy) | 32,62 | 62,85 | 86,82 | 280 ms | 52,1% |
+| Traduccion zh->en (greedy) | 31,92 | 55,92 | 69,59 | 38 ms | 48,0% |
+| Tabla Markdown (greedy) | 31,32 | 72,92 | 104,91 | 245 ms | 61,0% |
+| Matematicas (greedy) | 32,52 | 53,33 | 74,08 | 453 ms | 40,8% |
+| Ensayo chino (greedy) | 30,17 | 39,63 | 52,31 | 233 ms | 26,6% |
+| Historia inglesa (greedy) | 31,04 | 35,48 | 44,02 | 202 ms | 24,3% |
+| Codigo (temp=0,7, top_p=0,8) | 33,77 | 66,37 | 87,13 | 278 ms | 55,2% |
 
-No se han publicado resultados de benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K u otros) en la información disponible; los datos anteriores son de rendimiento de inferencia.
+| Prefill (20L CED) | Tok/s |
+|---|---:|
+| 4K | 4.624,3 |
+| 16K | 5.177,4 |
+| 32K | 5.230,0 (pico) |
+| 64K | 5.157,8 |
+| 128K | 4.781,2 |
+| 256K | 4.515,0 |
+
+| Concurrencia (`-np 8 -c 262144`) | TTFT medio | Agregado medio/pico | E2E medio/pico |
+|---|---:|---:|---:|
+| N = 1 | 300,3 ms | 60,89 / 68,39 | 56,45 / 63,82 |
+| N = 2 | 1.008,8 ms | 66,69 / 67,90 | 47,69 / 49,41 |
+| N = 4 | 2.102,1 ms | 84,95 / 98,31 | 60,80 / 69,58 |
+| N = 8 | 2.441,5 ms | 88,00 / 91,80 | 55,02 / 58,44 |
+
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible. Las cifras anteriores son mediciones de sistema del autor, no de calidad del modelo.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: cuatro tarjetas Axera AX8860 conectadas por PCIe Gen4×4 con enlace C2C/NeuLink, con 4 procesos AXSHMEM y AXCL 3.1.0 o 3.2.0.
-- VRAM/NPU: no se indica un requisito de memoria exacto más allá del pico de CMM medido de 79,4 GiB a 256K; los pesos NVFP4 oficiales ocupan 476 GB y no están incluidos en el repositorio.
-- No cabe en GPU de consumo: el stack depende de kernels .axmodel y del backend ggml-axera, no de CUDA.
-- Despliegue: binarios estáticos x86-64 `llama-server` y `llama-cli` (23 MB), scripts `run.sh` y `bench.sh`, y Web UI embebida; no se documenta compatibilidad con vLLM, TGI, Ollama ni llama.cpp estándar sobre otros aceleradores.
-- Almacenamiento adicional: 2,5 GB para el repositorio más los pesos NVFP4 descargados por separado.
-- Rendimiento esperado: según los datos del autor, entre 25,8 y 34,8 tok/s en decodificación sin especulación y hasta 62,5 tok/s con verificación K=5; la latencia empeora al subir el perfil de contexto (de 17,5 ms a 38,3 ms por token).
+- Plataforma objetivo: 4xAXERA AX8860 NPU por PCIe Gen4x4, con interconexion NeuLink C2C y memoria compartida AXSHMEM entre 4 procesos.
+- Memoria: LPDDR5X a 7496 Mbps; pico de CMM de 79,4 GiB con contexto de 256K y salida limpia (ΔCMM = 0 B, SHM = 0).
+- Software: AXCL 3.1.0 o 3.2.0, sin `libaxccl` ni `.so` personalizados; llama.cpp con backend ggml-axera compilado de forma estatica en C++.
+- Pesos: los 476 GB de pesos oficiales NVFP4 no estan incluidos en el repositorio (2,8 GB) y deben cargarse desde nvidia/DeepSeek-V4.1-Flash-NVFP4 o deepseek-ai/DeepSeek-V4.1-Flash.
+- No cabe en GPU consumer; no hay datos de despliegue en RTX 4090, A100 ni H100 en la informacion disponible.
+- Opciones de despliegue documentadas: llama.cpp con backend ggml-axera, scripts de arranque incluidos y Web UI integrada; no se documenta vLLM, Ollama ni TGI para esta configuracion.
+- Throughput y latencia: ver la seccion de benchmarks (4.515-5.230 tok/s en prefill, 31-88 tok/s en decode segun modo y concurrencia, TTFT caliente desde 38 ms).
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la información proporcionada para comparar parámetros, contexto o rendimiento con alternativas de la misma categoría. Los dos artefactos relacionados son los propios pesos precursores:
+No se dispone de datos de rendimiento de modelos competidores en la misma plataforma NPU ni de resultados de calidad del modelo base en la informacion proporcionada.
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Nota |
-|---|---|---|---|---|---|
-| AXERA-TECH/DeepSeek-V4.1-Flash-AX8860-llama.cpp (este) | No disponible | 256K | MIT | Hugging Face | Paquete de ejecución sin pesos, específico para AX8860 |
-| nvidia/DeepSeek-V4.1-Flash-NVFP4 | No disponible | No disponible | MIT | Hugging Face | Pesos oficiales NVFP4 (476 GB) que consume este paquete |
-| deepseek-ai/DeepSeek-V4.1-Flash | No disponible | No disponible | MIT | Hugging Face | Modelo base oficial |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| DeepSeek-V4.1-Flash (base) | No disponible (476 GB NVFP4) | No disponible | MIT | deepseek-ai/DeepSeek-V4.1-Flash |
+| DeepSeek-V4.1-Flash-NVFP4 | No disponible (476 GB) | No disponible | MIT | nvidia/DeepSeek-V4.1-Flash-NVFP4 |
+| AX8860-llama.cpp (este repo) | Shell sin tensores (2,8 GB) | 262.144 tokens | MIT | AXERA-TECH en Hugging Face |
+| Alternativas en GPU | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene los pesos: sin descargar nvidia/DeepSeek-V4.1-Flash-NVFP4 no es funcional. El tamaño de 2,5 GB puede inducir a error.
-- Dependencia fuerte del hardware: requiere cuatro AX8860, AXCL 3.1/3.2 y binarios de la bifurcación UOPiceman/ZHEQIUSHUI de llama.cpp y ax-dsl-kernels; no es portable a GPU NVIDIA, AMD ni CPU.
-- Idiomas limitados a chino e inglés según la model card; el rendimiento en castellano u otros idiomas no está evaluado.
-- Riesgo de alucinación no evaluado en la documentación; no hay datos de benchmarks de calidad ni de calibración.
-- El recall del 100 % y la ausencia de bytes UTF-8 inválidos son mediciones internas del autor, no verificaciones independientes.
-- El script de arranque de la model card descarga desde `UOPiceman/Deepseek-V4.1-flash-AX8860-llama.cpp`, distinto del identificador AXERA-TECH del repositorio: conviene comprobar cuál es el origen canónico antes de automatizar despliegues.
-- No se documenta soporte de tool calling ni de uso agéntico, por lo que integrarlo en pipelines con llamadas a funciones requiere validación previa.
-- La licencia MIT aplica a los artefactos de este repositorio y, según la model card, también a los pesos base; aun así, revisar el NOTICE y los términos de DeepSeek y NVIDIA antes de uso comercial.
+- El repositorio no contiene pesos; descargar solo este repo no permite ejecutar el modelo sin los 476 GB de pesos upstream.
+- El despliegue esta ligado a hardware AXERA AX8860 y a AXCL 3.1/3.2; no es portable a GPU o CPU sin cambios.
+- Idiomas soportados limitados a chino e ingles; no se documenta calidad en castellano.
+- Las cifras de rendimiento son del autor, en su banco de pruebas, y no equivalen a benchmarks de calidad (no hay MMLU, HumanEval ni GSM8K).
+- La decodificacion especulativa depende del contenido: la aceptacion cae al 24,3% en historia inglesa y 26,6% en ensayo chino, con menor ganancia.
+- Los escenarios con TTFT caliente alto (matematicas, 453 ms) y concurrencia (TTFT de 2.441 ms a N=8) pueden afectar aplicaciones interactivas.
+- No se documentan sesgos conocidos ni tasas de alucinacion.
+- Aunque la licencia es MIT, la cuantizacion NVFP4 y el modelo base proceden de terceros; conviene verificar condiciones upstream antes de uso comercial.
+- El paquete requiere exactamente 4 NPU y 4 procesos AXSHMEM; configuraciones con menos NPU no estan documentadas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AXERA-TECH/DeepSeek-V4.1-Flash-AX8860-llama.cpp
-- Pesos NVFP4 oficiales: https://huggingface.co/nvidia/DeepSeek-V4.1-Flash-NVFP4
+- Repositorio en Hugging Face: https://huggingface.co/AXERA-TECH/DeepSeek-V4.1-Flash-AX8860-llama.cpp
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
-- llama.cpp (bifurcación): https://github.com/UOPiceman/llama.cpp/tree/feat/dsv41-ep4-sp4-256k
-- llama.cpp (upstream): https://github.com/ZHEQIUSHUI/llama.cpp
-- Kernels ax-dsl (bifurcación): https://github.com/UOPiceman/ax-dsl-kernels-fork/tree/feat/dsv41-ep4-sp4-256k
-- Kernels ax-dsl (upstream): https://github.com/ZHEQIUSHUI/ax-dsl-kernels
+- Pesos NVFP4: https://huggingface.co/nvidia/DeepSeek-V4.1-Flash-NVFP4
+- README en ingles: https://huggingface.co/AXERA-TECH/DeepSeek-V4.1-Flash-AX8860-llama.cpp/blob/main/README_EN.md

@@ -1,92 +1,81 @@
 # aikexue170/rewrite3-4b-exp-q4km
 
 ## Resumen
+rewrite3-exp-4B es un modelo de lenguaje de 4.326 millones de parametros (4,326 M) especializado en reescritura de texto narrativo generado por IA (webnovel chino) para reducir marcas estilisticas tipicas de AIGC. Lo desarrolla el usuario aikexue170 como distribucion GGUF Q4_K_M del proyecto rewrite de bei-leng, y esta afinado sobre la base Qwen3.5-4B mediante LoRA SFT con fusion posterior. Su tarea especifica es recibir texto con marcas de puntuacion por frase y devolver una version reescrita en un rango de 0,4 a 1,0 veces la longitud original (mediana ~0,7), acompanada de una cadena de razonamiento entrenada (etiquetas think).
 
-rewrite3-exp-4B es un modelo de 4.326.350.848 parametros (4,33 mil millones) desarrollado por aikexue170 (autor del repositorio) y basado en el trabajo del proyecto bei-leng/rewrite, especializado en una tarea muy concreta: reescribir texto generado por IA en chino para que se parezca mas a prosa humana, manteniendo el significado original. El modelo no es un asistente generalista, sino un "editor" que analiza el texto, detecta patrones de escritura tipicos de IA (estructura repetitiva, frases de relleno, exceso de paralelismos) y devuelve una version reescrita.
-
-La version publicada en este repositorio es un GGUF cuantizado en Q4_K_M, orientado a inferencia en local con llama.cpp. El modelo destaca por incorporar razonamiento en cadena (chain of thought, "etiquetas think") entrenado de forma endogena: primero analiza el texto frase a frase, evalua el grado de "artificialidad" de cada frase y luego produce la reescritura. Es una variante experimental ("exp") de la serie rewrite3, concebida para reducir la longitud del texto (objetivo de 0,4 a 1,0 veces la longitud original, mediana en 0,7), ya que el texto generado por IA suele ser mas extenso que el texto humano equivalente.
-
-El modelo es relevante para desarrolladores que trabajan en pipelines de post-procesado de texto en chino, particularmente en el dominio de la novela web, donde el detectar y eliminar "flavor AIGC" se ha convertido en una necesidad practica. Su base es Qwen3.5-4B, con un cabezal MTP (multi-token prediction) entrenado para decodificacion especulativa.
+La relevancia de esta ficha es acotada: se trata de una version experimental ("exp") archivada, sin actualizaciones previstas, cuya utilidad depende de integrarse con el backend externo bei-leng/rewrite y de un modelo auxiliar de puntuacion (jev-novel-3-0.8b). La distribucion incluye un cabezal MTP para decodificacion especulativa dentro del propio archivo GGUF, lo que reduce la necesidad de un modelo draft separado en GPUs de gama media.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (basado en Qwen3.5-4B) con cabezal MTP para decodificacion especulativa |
+| Arquitectura | Transformer decoder-only denso (base Qwen3.5-4B) con cabezal MTP integrado |
 | Parametros totales | 4.326.350.848 (4,33 B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8192 tokens en la configuracion recomendada de llama.cpp |
-| Tipos de cuantizacion | GGUF Q4_K_M |
-| Idiomas soportados | no disponible (tarea y datos en chino) |
-| Licencia | no disponible en el repositorio; el autor remite a la licencia del modelo base Qwen3.5 |
-| Formato de pesos | GGUF |
+| Longitud de contexto | no disponible en la model card; la configuracion de ejemplo usa `-c 8192` |
+| Tipos de cuantizacion | GGUF Q4_K_M (esta distribucion) |
+| Idiomas soportados | no disponible (el material de la model card esta en chino y la tarea es sobre webnovel en chino) |
+| Licencia | no disponible en metadatos; la model card indica "权重遵循 Qwen3.5 基座的许可" (los pesos siguen la licencia de la base Qwen3.5) |
+| Formato de pesos | GGUF (tamano del repositorio: 2,8 GB) |
 
 ## Arquitectura y entrenamiento
+El modelo es un transformer denso derivado de Qwen3.5-4B, ajustado con LoRA SFT y fusionado. Se anade un cabezal MTP entrenado aparte para decodificacion especulativa, embebido en el archivo principal (`block_count=33`), con metricas declaradas de teacher-forced top1 del 72,8 % y accept_proxy del 83,7 %.
 
-El modelo parte de Qwen3.5-4B y se afino mediante LoRA SFT, con posterior fusion de los adaptadores. Sobre esta base, se entreno un cabezal MTP (multi-token prediction) para acelerar la decodificacion especulativa, integrado directamente en los pesos: "teacher-forced top1 72,8 %", "accept_proxy 83,7 %". El repositorio GGUF consume este cabezal con `--spec-type draft-mtp --spec-draft-n-max 3` y `block_count=33`, sin necesidad de un modelo draft separado.
-
-El entrenamiento se basa en un corpus de 20.000 textos humanos de novelas web (SFW y NSFW) de buena calidad. A partir de ellos se generaron pares de datos: se resumio un catalogo de mas de 100 patrones de estilo "AIGC" (estructura, ritmo, tono, imagenes, transiciones, explicaciones) y se "degradaron" los textos humanos usando un modelo generador (deepseek v4.1 flash 1017) para obtener textos malos. Un modelo maestro `jevnovel3` de 27B asigno a cada frase una probabilidad de "frase horrible" (ranura de 0 a 1). Finalmente, un modelo generador (gemini 4 argon) construyo cadenas de analisis (por que una frase es mala, en que consiste el problema, que dice la puntuacion, como la escribiria un humano) que se usaron como entrenamiento de CoT junto con las reescrituras. El CoT se entrena, no se inyecta con prompt. La tarea de este lote experimental es "reduccion": la longitud de salida siempre es menor que la de entrada (0,4 a 1,0 veces, mediana 0,7).
+El entrenamiento es especifico de dominio: se parte de 20.000 textos humanos de webnovel, se cataloga un centenar de patrones de "八股" (formulismo AIGC) y se genera un corpus de pares (texto bueno, texto degradado) mediante un modelo externo. Un modelo profesor de puntuacion (jevnovel3 27B) asigna a cada frase una probabilidad de "estar mal escrita"; un modelo generador construye las cadenas de analisis que vinculan frase degradada, tipo de formulismo, puntuacion y referencia humana. La cadena de razonamiento (etiquetas think) se entrena, no se inyecta por prompt. Esta variante exp aplica el objetivo de "outcome corto": comprimir la salida al 0,4-1,0 del texto de entrada.
 
 ## Capacidades
-
-- Generacion de texto en chino orientada a reescritura preservando la intencion original.
-- Razonamiento en cadena entrenado ("etiquetas think"): primero analiza cada frase y el plan de edicion, luego produce la reescritura.
-- Deteccion de patrones de escritura "AIGC" (frases plantilla, relleno explicativo, paralelismos forzados, exceso emocional, transiciones mecanicas).
-- Integracion de puntuaciones externas `jevnovel` a nivel de frase en la entrada (formato `【0,04】`, o `【NA】` si no hay puntuacion) para modular la agresividad de la edicion.
-- Capacidad de procesar textos extensos sin troceado manual (gracias al CoT, con mejor generalizacion de longitud que la generacion anterior).
-- Decodificacion especulativa con cabezal MTP embebido.
-- No se documenta soporte de tool calling, function calling, agentes, vision ni audio.
+- Reescritura de texto narrativo en chino con preservacion del sentido original y reorganizacion estilistica.
+- Cadena de razonamiento entrenada (etiquetas think) que analiza por frase el tipo de formulismo, su gravedad y el plan de edicion antes de escribir.
+- Interpretacion de puntuaciones por frase insertadas en el prompt (`【0.04】`), con `【NA】` como alternativa; las puntuaciones altas inducen reescrituras mas agresivas.
+- Generacion de salida en formato de dos secciones: analisis y texto reescrito, separados por `</think>`.
+- Procesamiento de textos de varios miles de caracteres sin fragmentacion previa (mejora de generalizacion frente a rewrite2-4b).
+- Decodificacion especulativa interna via cabezal MTP (aceleracion en GPU de gama baja y media).
+- Compatibilidad conversacional declarada en los tags (`conversational`, `endpoints_compatible`).
+- No se declaran capacidades de vision, audio, tool calling, agentes ni generacion de codigo.
 
 ## Casos de uso
-
-- Post-procesado de novelas web generadas por IA: el modelo recibe el texto marcado frase a frase con puntuaciones de jevnovel y devuelve una version reescrita mas corta y mas natural, reduciendo la longitud tipica a un 0,7 del original. Es el caso de uso principal para el que se ha entrenado.
-- Deteccion y "limpieza" de muletillas AIGC antes de publicar: en un pipeline editorial, el modelo identifica frases con patrones artificiales y las sustituye por formulaciones mas humanas; util para autores que quieren revisar rapido y luego ajustar a mano.
-- Integracion con SillyTavern (酒馆): el backend de referencia (github.com/bei-leng/rewrite) permite conectar el modelo para reescribir conversaciones de rol, eliminando el tono de IA en la generacion.
-- Servicio de API de reescritura: el backend expone un puerto que permite a aplicaciones de terceros enviar textos y recibir la reescritura, util para plataformas editoriales o herramientas de escritura.
-- Preparacion de datos de entrenamiento: sirve para sintetizar pares (texto AI, texto reescrito) y ampliar datasets de deteccion de generacion o de estilometria en chino.
-- Control de calidad en plataformas de fanfic: los moderadores pueden pasar borradores por el modelo para reducir la senal de "texto generado", sin perder el hilo argumental.
-- Investigacion en CoT de reescritura: el modelo es un caso de estudio de entrenamiento de CoT endogeno con puntuaciones auxiliares; util para experimentos reproductibles dado que el repositorio incluye `samples_autotavern.jsonl` y `SHA256SUMS`.
+- Limpieza de manuscritos generados con IA: una editorial o plataforma de webnovel pasa cada capitulo por el modelo con las puntuaciones de jev-novel para reducir formulismos, devolviendo un texto comprimido (0,7 veces de media) que el autor revisa ligeramente.
+- Integracion en el backend de edicion en linea bei-leng/rewrite: el modelo actua como motor de reescritura detras de una interfaz web que ya incorpora la localizacion de cuerpo (`locate`) y el puntuador `JEVnovel`, sin trabajo de preprocesado por parte del usuario.
+- Extension para SillyTavern (autotavem): el repositorio incluye `samples_autotavern.jsonl` con tres casos reales, lo que permite pilotar la reescritura dentro de un flujo conversacional de escritura asistida.
+- Servicio API de postprocesado textual: expuesto con `llama-server` en el puerto 8080, un pipeline de generacion de contenido puede enviar borradores, parsear por `</think>` y almacenar tanto el analisis (analitica de estilo) como el texto final.
+- Analisis de estilo y auditoria: al separar la salida en analisis y cuerpo, equipos de calidad pueden registrar que tipos de formulismo dominan en un lote de textos y priorizar correcciones editoriales.
+- Aceleracion de revision en equipos con hardware modesto: la cuantizacion Q4_K_M (2,8 GB) y el cabezal MTP permiten ejecutar la reescritura en una GPU de 16 GB con decodificacion especulativa, evitando infraestructura de servidor dedicada.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. El autor menciona metricas internas del cabezal MTP en la decodificacion especulativa ("teacher-forced top1 72,8 %", "accept_proxy 83,7 %"), pero no evaluaciones de tarea como MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas internas del cabezal MTP: teacher-forced top1 72,8 % y accept_proxy 83,7 %.
 
 ## Requisitos de hardware
-
-- VRAM estimada: el repositorio pesa 2,8 GB y el autor indica que "16 GB de GPU es suficiente" para la cuantizacion Q4_K_M.
-- GPU recomendadas: 16 GB o superior (RTX 4090, RTX 4080, A100, H100). En tarjetas de 16 GB entra con holgura.
-- Cabe en GPU de consumo: si, con 16 GB (RTX 4060 Ti 16 GB, RTX 4080, RTX 4090). En tarjetas de 8-12 GB el margen es limitado por el contexto (8192 tokens) y los buffers de KV.
-- Opciones de despliegue: llama.cpp / llama-server (requiere soporte de Qwen3.5 MTP, b11946 o posterior), con la opcion `--spec-type draft-mtp --spec-draft-n-max 3` para activar la decodificacion especulativa. No se documenta vLLM, TGI ni Ollama.
-- Latencia y throughput: no disponible (no se publican mediciones). Se menciona que la decodificacion especulativa con MTP acelera en tarjetas de gama baja.
-- Parametros de muestreo recomendados: `temperature=0,9`, `top_p=0,95`, `repetition_penalty=1,05`, `max_tokens=6144` (el CoT suele consumir 3.000-4.000 tokens, por lo que un limite bajo puede provocar cortes sin reescritura).
+- VRAM estimada: el archivo GGUF Q4_K_M ocupa 2,8 GB; con contexto de 8.192 tokens y margen para KV cache, el consumo realista se situa en torno a 4-6 GB, dependiendo de la implementacion.
+- Segun la propia model card, "16GB 显卡就能舒服跑" (16 GB de VRAM es suficiente para ejecutarlo con comodidad).
+- Compatible con GPUs de consumo de 8 GB o mas, siempre que la ventana de contexto se recorte por debajo de 8.192 tokens.
+- GPU recomendadas: no se especifican; para el cabezal MTP y la carga completa, cualquier GPU con 12-16 GB o mas es adecuada. No hay datos para A100/H100.
+- Despliegue: llamacpp/llama-server con soporte de Qwen3.5 MTP (build b11946 o posterior), indicado en la model card con `--spec-type draft-mtp --spec-draft-n-max 3 -ngl 99 --jinja -c 8192`. No hay instrucciones para vLLM, TGI ni Ollama.
+- Latencia y throughput: no disponibles; la model card solo afirma que la decodificacion especulativa supone una mejora notable en tarjetas de gama baja.
+- Parametros de muestreo recomendados: `temperature=0.9`, `top_p=0.95`, `repetition_penalty=1.05`, `max_tokens=6144`; con `max_tokens` inferior la cadena de razonamiento puede consumir la salida completa y no producir texto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Estado |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| rewrite3-exp-4B (este) | 4,33 B | 8192 | Reescritura humana de texto chino con CoT | no disponible (base Qwen3.5) | experimental, archivado |
-| rewrite2-4b (beileng, GGUF) | ~4 B | no disponible | Reescritura sin CoT | no disponible | generacion anterior |
-| Qwen3.5-4B (base) | ~4 B | no disponible | LLM generalista | Qwen3.5 | disponible |
-| Modelo generico instruct 4B (p. ej. Qwen3 4B) | ~4 B | no disponible | Generalista | no disponible | disponible |
+| rewrite3-exp-4B Q4_K_M (este) | 4,33 B | no disponible (ejemplo: 8.192) | no disponible (hereda Qwen3.5) | GGUF, 155 descargas, 0 likes | Especializado en reescritura anti-AIGC en chino; CoT entrenada; MTP embebido |
+| rewrite2-4b GGUF (beileng) | ~4 B | no disponible | no disponible | GGUF en Hugging Face | Generacion anterior sin CoT; requiere fragmentacion del texto; este repro aporta mejora de generalizacion |
+| jev-novel-3-0.8b-fp8 (beileng) | ~0,8 B | no disponible | no disponible | FP8 en Hugging Face | Complementario, no alternativo: puntua el texto, no reescribe |
 
-La comparacion con modelos generalistas es poco significativa: rewrite3-exp-4B esta especializado en una unica tarea y no tiene capacidades de chat general, razonamiento matematico ni codigo. En la misma categoria, su predecesor rewrite2-4b carece de CoT y requiere troceado manual del texto. No se dispone de otros modelos comparables en la informacion proporcionada.
+No se dispone de datos de benchmarks para ninguno de los tres, por lo que no es posible establecer comparativa cuantitativa de rendimiento.
 
 ## Limitaciones y advertencias
-
-- El propio autor la califica como "experimental" (exp): es un lote previo a rewrite3 oficial, sin actualizaciones y con mejora sustancial anunciada para la version definitiva.
-- La salida es siempre mas corta que la entrada (objetivo 0,4-1,0, mediana 0,7). No puede conservar la longitud original; no es un fallo, sino la definicion de la tarea.
-- Depende fuertemente de las puntuaciones jevnovel en la entrada. Sin ellas (`【NA】`) la edicion suele ser timida y menos efectiva.
-- Esta entrenada y evaluada en chino; no hay evidencia de calidad en castellano ni en otros idiomas.
-- Entrena sobre novelas web, incluyendo contenido NSFW; el dominio y el sesgo del corpus pueden sesgar el estilo hacia generos de ficcion.
-- Riesgo de alucinacion en la reescritura: aunque el objetivo es preservar el significado, el modelo podria cambiar matices o inventar detalles. Requiere revision humana en produccion.
-- El CoT consume 3.000-4.000 tokens; con `max_tokens` insuficiente el modelo devuelve solo analisis sin reescritura.
-- Licencia no disponible de forma explicita en este repositorio: debe verificarse la del modelo base Qwen3.5 antes de usar en produccion o en productos comerciales.
-- Incluye un cabezal MTP embebido; requiere una version de llama.cpp con soporte de Qwen3.5 MTP (b11946 o posterior), lo que restringe las alternativas de despliegue.
-- Repositorio con 107 descargas y 0 likes: proyecto pequeno y sin validacion comunitaria amplia.
+- Version experimental archivada: la propia model card advierte que la version estable de rewrite3 llegara con mejoras significativas y que esta variante no recibira actualizaciones.
+- La salida siempre es mas corta que la entrada (0,4-1,0 veces, mediana ~0,7). No es posible conservar la longitud original, por lo que no sirve para tareas de expansion o parafrasis neutra.
+- Dependencia de un modelo externo para el puntuado de frases: sin puntuaciones (todo `【NA】`) la reescritura es menos agresiva y el resultado se degrada.
+- Dependencia de un backend externo (bei-leng/rewrite) y de un prompt de sistema especifico de esta version; mezclar prompts entre generaciones degrada el resultado.
+- Riesgo de alucinacion: no se documenta. El objetivo de compresion puede eliminar informacion util si el original ya era denso.
+- Ambito idiomatico limitado: los datos de entrenamiento y el dominio son webnovel en chino; no hay informacion sobre comportamiento en castellano.
+- Licencia: los metadatos de Hub no indican licencia; la model card remite a la licencia de Qwen3.5, cuyo texto no se cita. Verificar antes de uso comercial.
+- Contexto: no se especifica longitud maxima; la configuracion de ejemplo (8.192) es responsabilidad del usuario y un valor mal dimensionado con `max_tokens` insuficiente produce salida truncada sin texto reescrito.
+- Estado de metadatos pobre (0 likes, sin pipeline declarado, sin idiomas declarados): escasa validacion externa de terceros.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/aikexue170/rewrite3-4b-exp-q4km
-- Repositorio de backend de reescritura: https://github.com/bei-leng/rewrite
-- Modelo jevnovel 0.8B (puntuador de referencia): https://huggingface.co/beileng/jev-novel-3-0.8b-fp8
-- Modelo predecesor rewrite2-4b: https://huggingface.co/beileng/rewrite2-4b-gguf
+- Backend y utilidades: https://github.com/bei-leng/rewrite
+- Generacion anterior (rewrite2-4b GGUF): https://huggingface.co/beileng/rewrite2-4b-gguf
+- Puntuador de frases (jev-novel-3-0.8b-fp8): https://huggingface.co/beileng/jev-novel-3-0.8b-fp8

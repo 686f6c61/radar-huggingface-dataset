@@ -2,105 +2,104 @@
 
 ## Resumen
 
-Ling-3.0-tiny-MLX-6bit es una cuantizacion de 6 bits en formato MLX del modelo inclusionAI/Ling-3.0-tiny, preparada por Xylolabs para ejecucion en Apple Silicon. El modelo base es un MoE hibrido de razonamiento con 7,9 mil millones de parametros totales y solo 1,3 mil millones activados por token, disenado para despliegue local y en el borde con coste de inferencia reducido. Esta version concreta aplica cuantizacion OBS/GPTQ especifica para MLX, con pesos en safetensors y mapas de precision mixta que preservan determinadas capas en BF16.
+Ling-3.0-tiny-MLX-6bit es una cuantizacion en 6 bits del modelo inclusionAI/Ling-3.0-tiny, publicada por Xylolabs en formato MLX para ejecucion en Apple Silicon a traves de mlx-lm. El modelo original es un MoE hibrido de razonamiento con 7,9B parametros totales y 1,3B parametros activos por token, disenado para despliegue local en MacBook, Mac mini y dispositivos como NVIDIA DGX Spark sin necesidad de GPU de centro de datos.
 
-La relevancia de esta variante radica en que permite ejecutar un modelo MoE de casi 8B con arquitectura de atencion hibrida en un MacBook o Mac mini, manteniendo una divergencia KL muy baja respecto al modelo BF16 de referencia (0,0168 en WikiText-2 y 0,0086 en chat de texto plano). Xylolabs publica ademas variantes de 4 y 8 bits para ajustar el equilibrio entre tamano y fidelidad numerica.
+La cuantizacion de Xylolabs aplica un mapa de precision mixta: mantiene en BF16/FP32 (sin perdida) las proyecciones `embed_q` y `unembed_out` de capas concretas, aplica 8 bits afines (group_size=64) a `lm_head`, MLPs de la primera capa, atencion no `embed_q`/`unembed_out` y `shared_experts`, y 6 bits afines (group_size=64) a `word_embeddings` y a las proyecciones `gate`, `up` y `down` de `switch_mlp` en las 23 capas de 128 expertos. El resultado es un checkpoint de 6,607 GB que conserva una divergencia KL muy baja frente a BF16 (KL de 0,016817 en WikiText-2 y 94,14% de acuerdo top-1).
 
-El modelo base integra atencion lineal KDA (Kimi Delta Attention) alternada 3:1 con MLA (Multi-Head Latent Attention) y un FFN MoE disperso de 128 expertos enrutados, con modo de razonamiento configurable por peticion mediante `enable_thinking`.
+Es relevante para desarrolladores que quieran ejecutar un modelo de razonamiento y uso agentico de factura reciente en hardware de consumo Apple con licencia MIT, obteniendo un ahorro de ~25% de tamano frente a la variante de 8 bits con una degradacion marginal en calidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE hibrido lineal con atencion KDA + MLA (3:1) y FFN disperso de 128 expertos; etiqueta `bailing_hybrid` en MLX |
-| Parametros totales | 7,9B (modelo base) |
-| Parametros activos | 1,3B por token |
-| Longitud de contexto | no disponible (la model card menciona un consumo pico de 8,34 GiB a 8K de contexto, pero no declara el maximo) |
-| Tipos de cuantizacion | 6 bits con precision mixta (afin de grupo 64); variantes adicionales de 4 y 8 bits publicadas por el mismo autor |
-| Idiomas soportados | no disponible |
+| Arquitectura | Hybrid linear attention: bloques 3:1 KDA (Kimi Delta Attention) y MLA (Multi-Head Latent Attention), con FFN MoE disperso de 128 expertos ruteados + 1 compartido |
+| Parametros totales | 7,9B (modelo base); el recuento de parametros de la cuantizacion no esta verificado |
+| Parametros activos | 1,3B por token (modelo base) |
+| Longitud de contexto | No disponible en la informacion proporcionada (la model card menciona validacion a 8K de contexto, sin declarar maximo) |
+| Tipos de cuantizacion | 6-bit affine (group_size=64) en embeddings y `switch_mlp`; 8-bit affine (group_size=64) en el resto; BF16/FP32 sin perdida en `embed_q`/`unembed_out` de capas 3, 7, 11, 15, 19, 23 y en normas/convs del modelo base |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (formato MLX) |
+| Formato de pesos | safetensors (MLX), checkpoint de 6,607 GB; libreria `mlx` |
+| Modelo base | inclusionAI/Ling-3.0-tiny (`9a98e35fe1c9`) |
 | Tamano del repositorio | 6,6 GB |
-| Libreria | mlx-lm (mencionado mlx-lm 0.32.2 en las pruebas) |
-| Modelo base | inclusionAI/Ling-3.0-tiny (relacion: quantized) |
 
 ## Arquitectura y entrenamiento
 
-Ling-3.0-tiny emplea una arquitectura de atencion hibrida lineal: bloques de 4 capas con 3 capas KDA (Kimi Delta Attention) seguidas de 1 capa MLA (Multi-Head Latent Attention). El FFN es un MoE disperso con 128 expertos enrutados donde cada token activa 8 expertos enrutados y 1 experto compartido. Esta combinacion busca equilibrar modelado de contexto largo y coste computacional con solo 1,3B parametros activos por token.
+El modelo base Ling-3.0-tiny combina una atencion lineal hibrida con una pila alternada de 3 capas de KDA (Kimi Delta Attention) seguidas de 1 capa de MLA por cada bloque de 4 capas. Esta disposicion apila 6 bloques en total (24 capas si se cuenta por la referencia a `layers.{3,7,11,15,19,23}`), reduciendo el coste de modelado de contexto largo frente a atencion cuadratica completa. La FFN es un MoE disperso con 128 expertos ruteados mas 1 experto compartido, que activa 8 expertos ruteados y 1 compartido por token, lo que explica los 1,3B de parametros activos sobre 7,9B totales.
 
-La cuantizacion de Xylolabs usa un mapa de precision mixta. Las proyecciones `embed_q` y `unembed_out` de las capas de atencion 3, 7, 11, 15, 19 y 23, junto con normas y convoluciones, permanecen en BF16/FP32 sin perdida para mantener compatibilidad con mlx-lm estandar. `lm_head`, las MLP de las capas y las proyecciones de atencion no especiales se cuantizan a 8 bits afin con group_size 64. Los `word_embeddings` y las proyecciones `switch_mlp` del MoE en las 23 capas se cuantizan a 6 bits afin con group_size 64. No se han publicado detalles sobre el volumen de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en la informacion disponible.
+Ademas del pipeline de entrenamiento del modelo base, la cuantizacion realizada por Xylolabs introduce una innovacion tecnica a nivel de checkpoint: un mapa de precision por grupo de capas (`precision map`) que evita cuantizar a 6 bits las proyecciones de atencion `embed_q`/`unembed_out` de capas seleccionadas, manteniendolas en BF16/FP32. Esta decision preserva la fidelidad de las representaciones de atencion critica y se traduce en un acuerdo top-1 del 96,29% en la evaluacion de chat frente a BF16 en mlx-lm 0.32.2. No se han publicado detalles sobre tokens de entrenamiento, composicion del dataset, RLHF o DPO en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto conversacional con pipeline `text-generation`.
-- Razonamiento hibrido: la model card del base indica soporte de respuestas rapidas y razonamiento multi-paso mediante modo pensamiento configurable por peticion con `enable_thinking`.
-- Capacidades agenticas: el base declara desempeno en tareas de agente generales y seguimiento de instrucciones.
-- Codigo y razonamiento matematico y cientifico, segun la descripcion del modelo base.
-- Procesamiento de contexto largo mediante atencion lineal KDA combinada con MLA.
-- Inferencia eficiente al activar solo 1,3B parametros por token.
-- Idiomas y soporte explicito de tool calling/function calling: no disponibles en la informacion proporcionada.
+- Generacion de texto y respuesta conversacional multi-turno.
+- Razonamiento hibrido: la model card describe soporte de respuestas rapidas y razonamiento multi-paso en un mismo modelo, con modo de pensamiento configurable por peticion mediante el parametro `enable_thinking`.
+- Capacidades agenticas: la model card indica rendimiento equilibrado en tareas generales de agente.
+- Generacion de codigo y ejecucion asistida en flujos de desarrollo.
+- Razonamiento matematico y cientifico.
+- Seguimiento de instrucciones.
+- Soporte de contexto largo eficiente gracias a la atencion lineal KDA+MLA (validado a 8K en el modelo base).
+- La model card no menciona tool calling/function calling explicito, ni vision ni audio.
 
 ## Casos de uso
 
-- Agente local en portatil Apple Silicon: ejecucion de tareas multi-paso con modo pensamiento activable por peticion sobre mlx-lm, aprovechando que solo se activan 1,3B parametros por token y que el repositorio ocupa 6,6 GB.
-- Asistente de programacion offline en MacBook: integracion via `mlx_lm.generate` o API local para autocompletado y explicacion de codigo sin conexion a servicios externos.
-- Razonamiento matematico y cientifico de escritorio: uso del modo pensamiento para descomponer problemas complejos en un entorno local con 8,34 GiB de memoria pico a 8K de contexto.
-- Prototipado de flujos agenticos en DGX Spark: la model card del base reporta 100-105 tokens/s en FP8 sobre DGX Spark, lo que permite iterar sobre pipelines de agentes sin depender de GPUs de centro de datos.
-- Chat conversacional de bajo coste: el benchmark interno de chat en texto plano muestra un 96,29 % de acuerdo top-1 con el modelo BF16, lo que respalda su uso en conversacion multi-turno.
-- Evaluacion comparativa de cuantizaciones: este repositorio sirve como referencia de punto medio (6 bits) frente a las variantes de 4 y 8 bits para decidir el equilibrio entre 5,5 y 8,9 GB de disco.
+- Agentes de codigo locales: el modelo puede actuar como backend de un agente de programacion en Apple Silicon o DGX Spark usando mlx-lm, sin enviar codigo a terceros, gracias a la licencia MIT y al bajo consumo de memoria (~8,34 GiB pico del modelo base en FP8 a 8K).
+- Asistentes conversacionales embebidos en un Mac mini: el reducido consumo (1,3B parametros activos por token) permite servir conversaciones multi-turno a latencia baja (~86-90 tok/s en M4 Pro en FP8) en hardware domestico.
+- Razonamiento matematico asistido en local: el modo `enable_thinking` permite generar cadenas de razonamiento en un mismo modelo para ejercicios y comprobaciones cientificas sin depender de una GPU dedicada.
+- Automatizacion de agentes multi-paso en flujos de trabajo personales: tareas como resumen, clasificacion y planificacion encadenadas donde el coste por token importa y el hardware es limitado.
+- Prototipado de pipelines sobre Apple Silicon: desarrolladores que trabajan en mac y necesitan ejecutar un LLM habilitado para agentes en M1/M2/M3/M4 sin cambiar de plataforma.
+- Evaluacion comparativa de cuantizaciones: dado que Xylolabs publica variantes 4-bit, 6-bit y 8-bit con metricas de divergencia KL y acuerdo top-1, este checkpoint sirve como referencia para calibrar la precision optima de despliegue.
+- Servicio de asistente de documentacion o soporte local: con ventana de 8K validada, gestiona conversaciones y consultas sobre documentacion corporativa sin salir del dispositivo.
 
 ## Benchmarks y rendimiento
 
-Datos de fidelidad de la cuantizacion respecto al BF16 de referencia publicados por Xylolabs (WikiText-2 80x512, chat 37x512, prosa reservada 40x512; top-1 es acuerdo de prediccion, KL es divergencia):
+Metricas publicadas por Xylolabs evaluando la cuantizacion frente a BF16 con mlx-lm 0.32.2 (ventanas de 80x512 en WikiText-2, 37x512 en chat y 40x512 en prosa retenida):
 
-| Variante | Tamano (GB) | WikiText-2 KL | WikiText-2 top-1 | Chat KL | Chat top-1 | Reservado KL | Reservado top-1 | Answer check |
+| Variante | Tamano (GB) | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 | Answer check |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| MLX 6-bit (este repo) | 6,607 | 0,016817 | 94,14 % | 0,008599 | 96,29 % | 0,012662 | 94,72 % | 6/7 |
-| MLX 8-bit | 8,868 | 0,011073 | 95,44 % | 0,005724 | 96,97 % | 0,008039 | 95,87 % | 6/7 |
-| MLX 4-bit | 5,521 | 0,061203 | 89,65 % | 0,027711 | 93,25 % | 0,038613 | 90,60 % | 6/7 |
-| BF16 (referencia) | — | — | — | — | — | — | — | 6/7 |
+| Xylolabs MLX 6-bit | 6,607 | 0,016817 | 94,14% | 0,008599 | 96,29% | 0,012662 | 94,72% | 6/7 |
+| Xylolabs MLX 8-bit | 8,868 | 0,011073 | 95,44% | 0,005724 | 96,97% | 0,008039 | 95,87% | 6/7 |
+| Xylolabs MLX 4-bit | 5,521 | 0,061203 | 89,65% | 0,027711 | 93,25% | 0,038613 | 90,60% | 6/7 |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) para esta cuantizacion en la informacion disponible. Las cifras de throughput mencionadas corresponden al modelo base en FP8: aproximadamente 100-105 tokens/s en NVIDIA DGX Spark y 86-90 tokens/s en un M4 Pro, con ~8,34 GiB de memoria pico a 8K de contexto.
 
 ## Requisitos de hardware
 
-- El repositorio de pesos ocupa 6,6 GB; con precision mixta y overhead de ejecucion, se recomienda al menos 8 GB de memoria unificada en Apple Silicon dedicados al modelo.
-- La model card del base reporta aproximadamente 8,34 GiB de memoria pico a 8K de contexto, lo que encaja en equipos Apple Silicon con 16 GB o mas de memoria unificada.
-- Hardware validado para el modelo base: NVIDIA DGX Spark, Apple Silicon MacBook y Mac mini.
-- Rendimiento reportado para el modelo base en FP8: 100-105 tokens/s en DGX Spark y 86-90 tokens/s en un M4 Pro MacBook. No se han publicado cifras de rendimiento especificas para esta cuantizacion de 6 bits.
-- Despliegue: libreria MLX (`mlx_lm.generate --model Xylolabs/Ling-3.0-tiny-MLX-6bit`), con soporte en mlx-lm 0.32.2. Otras opciones (vLLM, llama.cpp, Ollama, TGI) no estan declaradas para este formato safetensors/MLX.
-- En GPUs consumer NVIDIA no es directamente desplegable este repositorio MLX: para esas plataformas el modelo base ofrece pesos BF16, FP8 e INT4.
+- Tamano del checkpoint: 6,607 GB (0,016 bits extra en proyecciones BF16/FP32). En Apple Silicon unificado, los 8 GB recomendados de memoria unificada serian insuficientes para 6,6 GB + KV cache; se recomienda 16 GB o mas en MacBook/Mac mini.
+- GPU recomendadas para Mac: cualquier Apple Silicon con memoria unificada >= 16 GB (M1/M2/M3/M4, incluidos M4 Pro). La model card valida el modelo base en MacBook y Mac mini.
+- GPU NVIDIA: la cuantizacion MLX es especifica de Apple MLX; en NVIDIA se recomienda usar los pesos BF16/FP8/INT4 del modelo base, validados en DGX Spark.
+- Opciones de despliegue: `mlx-lm` (comando `mlx_lm.generate --model Xylolabs/Ling-3.0-tiny-MLX-6bit --prompt "Hello"`). Para otros stacks (vLLM, llama.cpp, Ollama, TGI) seria necesario usar el modelo base, ya que este checkpoint es MLX y safetensors.
+- Latencia y throughput: no disponibles especificamente para esta cuantizacion; las cifras del modelo base en FP8 (~100-105 tok/s en DGX Spark y 86-90 tok/s en M4 Pro) sirven como referencia orientativa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos/token | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Ling-3.0-tiny-MLX-6bit | 7,9B | 1,3B | no disponible | KL 0,0168 WikiText-2 vs BF16; 6/7 answer check | MIT | Hugging Face (MLX) |
-| Ling-3.0-tiny-MLX-8bit | 7,9B | 1,3B | no disponible | KL 0,0111 WikiText-2; 6/7 answer check | MIT | Hugging Face (MLX) |
-| Ling-3.0-tiny-MLX-4bit | 7,9B | 1,3B | no disponible | KL 0,0612 WikiText-2; 6/7 answer check | MIT | Hugging Face (MLX) |
-| inclusionAI/Ling-3.0-tiny (BF16/FP8/INT4) | 7,9B | 1,3B | no disponible | referencia BF16 (6/7 answer check) | no disponible en la informacion proporcionada | Hugging Face y ModelScope |
+| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Xylolabs/Ling-3.0-tiny-MLX-6bit | 7,9B (base) | 1,3B | 8K validado (max no disponible) | MIT | Hugging Face, libreria mlx |
+| Xylolabs/Ling-3.0-tiny-MLX-8bit | 7,9B (base) | 1,3B | 8K validado | MIT | Hugging Face, 8,868 GB |
+| Xylolabs/Ling-3.0-tiny-MLX-4bit | 7,9B (base) | 1,3B | 8K validado | MIT | Hugging Face, 5,521 GB |
+| inclusionAI/Ling-3.0-tiny (BF16/FP8/INT4) | 7,9B | 1,3B | 8K validado | MIT | Hugging Face, ModelScope, OpenRouter |
 
-No se ha aportado informacion sobre modelos de otras familias con los que comparar.
+No se han identificado en la informacion proporcionada modelos de otras familias con los que comparar rendimiento de forma directa; las alternativas descritas son las variantes de cuantizacion del mismo modelo base.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion introduce degradacion medible frente al BF16: el KL de WikiText-2 pasa de 0,0111 en 8 bits a 0,0168 en 6 bits, y a 0,0612 en 4 bits.
-- La exactitud de las proyecciones `embed_q` y `unembed_out` se mantiene en BF16 por compatibilidad con mlx-lm; el resto de componentes pierde precision de forma no uniforme.
-- El formato safetensors MLX y la etiqueta `bailing_hybrid` requieren versiones recientes de mlx-lm; no hay soporte declarado para otros motores de inferencia.
-- El modelo base no publica idiomas soportados; no se puede asumir cobertura multilingue sin validacion propia.
-- No se dispone de datos de sesgo, riesgo de alucinacion ni evaluaciones de seguridad para el modelo base o esta cuantizacion.
-- La licencia MIT facilita el uso comercial, pero conviene verificar los terminos del modelo base inclusionAI/Ling-3.0-tiny, cuyo texto de licencia no aparece en la informacion proporcionada.
-- Las cifras de throughput citadas (100-105 tokens/s en DGX Spark y 86-90 tokens/s en M4 Pro) corresponden al modelo base en FP8, no a esta cuantizacion de 6 bits.
-- El recuento de parametros de 7,9B procede de la model card del base; el campo de parametros de Hugging Face no esta verificado.
+- La cuantizacion a 6 bits introduce degradacion medible frente a BF16: acuerdo top-1 del 94,14% en WikiText-2 y del 94,72% en prosa retenida, con KL no nulos en todas las evaluaciones. Para tareas sensibles a fidelidad de texto se recomienda la variante 8-bit.
+- El checkpoint esta disenado especificamente para MLX; no es directamente utilizable en vLLM, llama.cpp, Ollama ni TGI sin reconversion.
+- No se especifica en la informacion disponible la longitud maxima de contexto; la cifra 8K corresponde a una validacion de memoria y no necesariamente al limite arquitectonico.
+- No se proporciona listado de idiomas soportados; el modelo base es de origen inclusionAI (China) y el rendimiento en castellano no esta verificado.
+- Riesgo de alucinacion no cuantificado en la informacion proporcionada; como cualquier LLM de 7,9B totales y 1,3B activos, su fiabilidad factual es inferior a modelos de mayor capacidad.
+- Aunque la licencia MIT permite uso comercial, la model card original incluye la marca inclusionAI y recomienda revisar los terminos del modelo base antes de redistribucion en producto.
+- No se ha verificado el contenido del repositorio fuera del checkpoint y metadatos (descargas 461, 0 likes, creado en diciembre de 2026 y actualizado el 26 de diciembre de 2026).
 
 ## Enlaces
 
-- Hugging Face (este modelo): https://huggingface.co/Xylolabs/Ling-3.0-tiny-MLX-6bit
+- Hugging Face: https://huggingface.co/Xylolabs/Ling-3.0-tiny-MLX-6bit
+- Modelo base: https://huggingface.co/inclusionAI/Ling-3.0-tiny
 - Variante 8-bit: https://huggingface.co/Xylolabs/Ling-3.0-tiny-MLX-8bit
 - Variante 4-bit: https://huggingface.co/Xylolabs/Ling-3.0-tiny-MLX-4bit
-- Modelo base: https://huggingface.co/inclusionAI/Ling-3.0-tiny
-- Organizacion inclusionAI en Hugging Face: https://huggingface.co/inclusionAI
-- ModelScope de inclusionAI: https://modelscope.cn/organization/inclusionAI
-- OpenRouter (Ling-3.0-tiny, tier gratuito): https://openrouter.ai/inclusionai/ling-3.0-tiny:free
-- Repositorio de herramientas de cuantizacion de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks detallados: disponible en el repositorio como BENCHMARKS.md, sin URL directa en la informacion proporcionada
+- Guia de ejecucion Model Zoo: https://modelzoo.xylolabs.com/m/ling-3.0-tiny-mlx-6bit/
+- mlx-lm: https://github.com/ml-explore/mlx-lm
+- Repositorio de herramientas Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- inclusionAI en Hugging Face: https://huggingface.co/inclusionAI
+- inclusionAI en ModelScope: https://modelscope.cn/organization/inclusionAI
+- Ling-3.0-tiny en OpenRouter: https://openrouter.ai/inclusionai/ling-3.0-tiny:free

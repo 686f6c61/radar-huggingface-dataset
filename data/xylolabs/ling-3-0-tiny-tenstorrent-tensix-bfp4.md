@@ -2,106 +2,108 @@
 
 ## Resumen
 
-Ling-3.0-tiny-Tenstorrent-Tensix-BFP4 es una version cuantizada en bloque de punto flotante (block floating point, formato `bfloat4_b`) del modelo base inclusionAI/Ling-3.0-tiny, publicada por Xylolabs para su ejecucion sobre las NPU Tensix de Tenstorrent (Wormhole y Blackhole). El modelo conserva la arquitectura hibrida `bailing_hybrid` del original —con atencion KDA y MLA combinadas con capas de mezcla de expertos— y se distribuye en un unico paquete de pesos de 4,794 GB empaquetados (frente a los 15,8 GB del repositorio completo).
+Ling-3.0-tiny-Tenstorrent-Tensix-BFP4 es una cuantización comunitaria del modelo base inclusionAI/Ling-3.0-tiny, publicada por Xylolabs con el objetivo de ejecutar el modelo sobre aceleradores NPU de Tenstorrent (arquitecturas Tensix Wormhole y Blackhole) mediante la pila de software tt-metal/ttnn/tt-forge. El peso de la contribución no es el modelo en sí, sino el formato de cuantización BFP4 (block-floating-point con tipo `bfloat4_b`) aplicado a los módulos KDA y MLA, a los MLP densos, a los expertos y a la LM head, manteniendo el resto en bf16/float32.
 
-La cuantizacion afecta a KDA, MLA, MLP denso, expertos y LM head en `bfloat4_b`, mientras que el resto de tensores permanece en bf16 o float32. El autor reporta una divergencia media de KL de 0,0903 frente al modelo BF16 sobre 16.276 posiciones de texto en ingles y coreano (WikiText-2 y Wikipedia en coreano), dentro de un limite de 1,5 veces la referencia Q4_K_M. La relevancia actual radica en que permite ejecutar un modelo de lenguaje moderno sobre hardware de inferencia no-GPU con un presupuesto de 38,3 W y 2,102 J/token en decodificacion.
+La arquitectura subyacente es `bailing_hybrid` (combinación de atención lineal KDA y MLA con MLP de mezcla de expertos, según los tags de la model card), con código de modelado personalizado que requiere `trust_remote_code=True`, Transformers 4.57.1 y flash-linear-attention 0.4.2. La carpeta `bfp4/` empaquetada ocupa 4,794 GB y presenta una KL media de 0,0903 frente a BF16 medida sobre 16.276 posiciones de inglés y coreano.
 
-La licencia es MIT, heredada del modelo original, y el proyecto se declara independiente de Tenstorrent Inc. El paquete incluye scripts de empaquetado y verificacion (`pack_tensix.py`, `verify_grid.py`) y requiere el codigo de modelado original con `trust_remote_code=True`, Transformers 4.57.1 y flash-linear-attention 0.4.2.
+Su relevancia es acotada pero concreta: permite desplegar un modelo híbrido de atención lineal sobre hardware Tenstorrent con un consumo medido de 38,3 W y 2,102 J/token en un chip Blackhole p300c, lo que lo sitúa en el nicho de inferencia de bajo consumo energético fuera de la pila CUDA. La licencia es MIT, heredada del modelo original, lo que facilita el uso comercial.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido `bailing_hybrid` (atencion KDA y MLA, MLP denso y mezcla de expertos) |
-| Parametros totales | no disponible |
+| Arquitectura | `bailing_hybrid` (KDA + MLA, MLP denso y expertos) |
+| Parametros totales | no disponible (el recuento del repo no está verificado) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Block floating point `bfloat4_b` (BFP4) en KDA, MLA, MLP denso, expertos y LM head; bf16/float32 en el resto |
-| Idiomas soportados | no disponible (la evaluacion KL cubre ingles y coreano) |
-| Licencia | MIT (modelo original); codigo de modelado original bajo Apache-2.0 |
-| Formato de pesos | safetensors empaquetados para Tensix (`bfp4/`), 4,794 GB empaquetados |
-| Tamano del repositorio | 15,8 GB |
-| Modelo base | inclusionAI/Ling-3.0-tiny |
-| Libreria | transformers (con `trust_remote_code=True`) |
-| Hardware objetivo | Tenstorrent Tensix (Wormhole, Blackhole) via tt-metal, ttnn, tt-forge |
+| Longitud de contexto | no disponible (en la medición se evalúan posiciones hasta 4096) |
+| Tipos de cuantizacion | BFP4 con tipo de dato `bfloat4_b` (block floating point) en KDA, MLA, MLP densos, expertos y LM head; resto en bf16/float32 |
+| Idiomas soportados | no disponible (la evaluación de KL cubre inglés y coreano) |
+| Licencia | MIT (código de modelado original con cabecera Apache-2.0; scripts en `LICENSE-CODE`) |
+| Formato de pesos | safetensors, empaquetado propietario para TT-NN en la carpeta `bfp4/` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion del base inclusionAI/Ling-3.0-tiny, que emplea la arquitectura `bailing_hybrid`: combina mecanismos de atencion lineal KDA (kernel-based linear attention) y MLA (multi-head latent attention) con bloques de MLP denso y capas de mezcla de expertos. La cuantizacion BFP4 se aplica de forma selectiva: KDA, MLA, MLP denso, expertos y LM head pasan a `bfloat4_b` (bloques de punto flotante de 4 bits con exponente compartido), mientras que el resto de tensores se mantiene en bf16 o float32 para preservar precision numerica.
+El modelo base, inclusionAI/Ling-3.0-tiny, usa una arquitectura híbrida identificada en los tags como `bailing_hybrid`. Los componentes cuantizados de forma explícita en la model card son los módulos KDA (atención lineal), MLA (multi-head latent attention), el MLP denso, los expertos de la mezcla y la LM head. El resto de tensores permanece en bf16 o float32. La cuantización es de tipo block-floating-point con formato `bfloat4_b`, aplicada mediante un pipeline GPTQ de Xylolabs (`tensix-bfp-gptq`).
 
-El proceso de cuantizacion se describe en el repositorio `XylolabsInc/tensix-bfp-gptq` y requiere un reempaquetado especifico de pesos: en las capas 3, 7, 11, 15, 19 y 23, las proyecciones `q_b_proj` y `kv_a_proj_with_mqa` mantienen sus primeras 128 y 512 filas respectivamente y reordenan las ultimas 64 filas en indices pares seguidos de impares, de modo que los pares rotatorios se alineen con el formato de empaquetado Tensix. El autor no publica detalles sobre datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo RLHF o DPO; esa informacion corresponde al modelo base y no esta disponible en esta ficha.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni sobre fases de RLHF o DPO del modelo base en la información proporcionada. La innovación técnica destacable en esta ficha es el empaquetado específico para TT-NN: los módulos `q_b_proj` y `kv_a_proj_with_mqa` de las capas 3, 7, 11, 15, 19 y 23 requieren un reordenamiento concreto (conservar las primeras 128 filas de cada cabeza de `q_b_proj` y permutar las 64 últimas en pares pares/impares; conservar las primeras 512 filas de `kv_a_proj_with_mqa` y aplicar la misma permutación a sus 64 últimas filas), con índices relativos al sufijo rotatorio empezando en cero. Cualquier implementación debe alinear los pares rotatorios con este orden de empaquetado.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en modo base y con plantilla de chat (la evaluacion KL cubre ambos formatos).
-- Razonamiento y generacion de codigo: capacidades heredadas del modelo base Ling-3.0-tiny (no se detallan en la model card).
-- Capacidades multilingues: la evaluacion de cuantizacion incluye ingles y coreano; el conjunto completo de idiomas no esta disponible.
-- Ejecucion sobre NPU Tensix: soporte nativo para Wormhole y Blackhole mediante tt-metal, ttnn y tt-forge.
-- Inferencia con atencion lineal (KDA) y MLA, lo que reduce el coste de memoria de la cache KV frente a atencion cuadratica clasica.
-- Soporte de tool calling, function calling, agentes y modo de razonamiento: no disponible en la informacion proporcionada.
-- Capacidades de vision o audio: no disponible.
+- Generación de texto autoregresiva (pipeline `text-generation`).
+- Atención lineal (KDA) combinada con atención latente multi-cabeza (MLA) para secuencias largas con coste subcuadrático en el componente lineal.
+- Razonamiento y generación de código: no hay documentación explícita en la información disponible.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles; la evaluación de calidad de cuantización cubre inglés y coreano.
+- Ejecución sobre NPUs Tenstorrent Wormhole y Blackhole mediante tt-metal, ttnn y tt-forge.
+- Modo «thinking» o etiquetas think: no disponible.
 
 ## Casos de uso
 
-- Inferencia de bajo consumo en edge: el modelo se ejecuta en un chip Blackhole p300c con un limite de 180 W y un consumo medio de 38,3 W durante la decodificacion, lo que lo hace adecuado para despliegues en entornos con restricciones termicas o electricas donde no hay GPU disponible.
-- Servidores de inferencia sobre NPU Tenstorrent: integracion en nodos TT-QuietBox 2 o similares mediante `tensix-runner`, con un throughput de 18,04 tok/s en tg128 y 285,93 tok/s en prefill pp512 sobre un solo chip.
-- Prototipado de modelos hibridos con atencion lineal: util para investigadores que quieran evaluar el comportamiento de KDA y MLA en hardware no-GPU y comparar la divergencia numerica frente al modelo BF16.
-- Despliegue con presupuesto de memoria reducido: el paquete empaquetado de 4,794 GB permite cargar el modelo en dispositivos con memoria limitada, frente a los 15,8 GB del repositorio completo.
-- Evaluacion de tecnicas de cuantizacion BFP4: el modelo sirve como referencia reproducible para medir el impacto de `bfloat4_b` con una KL media de 0,0903 sobre 16.276 posiciones.
-- Chat multilingue en ingles y coreano: la evaluacion del autor cubre ambos idiomas en modo plantilla de chat, por lo que es un caso de uso validado numericamente.
-- Investigacion sobre reempaquetado de pesos para aceleradores: los scripts `pack_tensix.py` y `verify_grid.py` documentan el flujo de conversion de proyecciones con sufijo rotatorio.
+- Inferencia de bajo consumo en hardware Tenstorrent: el modelo se ha medido en un chip Blackhole p300c con un límite de 180 W, obteniendo 38,3 W de media y 2,102 J/token en decodificación de 512 tokens; es adecuado para despliegues con restricciones de energía o de refrigeración.
+- Servicio de generación de texto en FPGA/NPU fuera de la pila NVIDIA: al estar empaquetado para TT-NN y contar con `pack_tensix.py` y `verify_grid.py`, se puede integrar en nodos TT-QuietBox 2 sin dependencias CUDA en tiempo de ejecución (aunque el empaquetado sí las requiere).
+- Evaluación de calidad de cuantización en producción: la model card publica una KL media de 0,0903 frente a BF16 sobre 16.276 posiciones, lo que permite fijar ese valor como umbral de aceptación antes de sustituir un despliegue BF16 por BFP4.
+- Investigación en atención lineal híbrida: el modelo combina KDA y MLA en un mismo bloque, por lo que sirve como banco de pruebas para estudiar el comportamiento de atención lineal a ventanas de hasta 4096 tokens en el proceso de decodificación medido.
+- Llama a agentes de código para el empaquetado: la model card incluye un prompt listo para dar a un agente de programación que descargue los pesos y los empaquete para TT-NN, útil como caso de automatización de flujos de despliegue.
+- Integración en pipelines de transformers con código remoto: al usar `trust_remote_code=True` con Transformers 4.57.1 y flash-linear-attention 0.4.2, se puede envolver en un servicio HTTP interno para pruebas de regresión del modelo original versus la versión cuantizada.
+- Reproducción de benchmarks en nodos Tenstorrent: los datos de `pp512`, `tg128` (a distancia 0 y 4096) y `tg512` permiten validar nodos TT-QuietBox 2 y detectar degradaciones de versión de ttnn.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en un chip Tenstorrent Blackhole p300c (TT-QuietBox 2, limite de 180 W), `tensix-runner` commit `9321318`, ttnn 0.83.0, un usuario, decodificacion sin trazar, media de 3 ejecuciones. Potencia y energia corresponden al chip sobre una decodificacion de 512 tokens.
+Calidad de cuantización (KL media a BF16, 16.276 posiciones de WikiText-2 test y Wikipedia en coreano, en texto plano y con plantilla de chat; límite de KL media fijado en 1,5 veces la referencia Q4_K_M):
 
-| Carpeta | Chips | pp512 (tok/s) | tg128 d0 (tok/s) | tg128 d4096 (tok/s) | tg512 (tok/s) | Potencia (W) | Energia (J/tok) |
+| Carpeta | Formatos | Tamaño empaquetado (GB) | KL media a BF16 |
+|---|---|---:|---:|
+| `bfp4/` | KDA, MLA, MLP densos, expertos y LM head en bfloat4_b; resto bf16/float32 | 4,794 | 0,0903 |
+
+Rendimiento en un chip Tenstorrent Blackhole p300c (TT-QuietBox 2, límite 180 W), `tensix-runner` commit `9321318`, ttnn 0.83.0, un usuario, decodificación sin trazar, media de 3 ejecuciones; potencia y energía del chip sobre 512 tokens de decodificación:
+
+| Carpeta | Chips | pp512 (tok/s) | tg128 d0 (tok/s) | tg128 d4096 (tok/s) | tg512 (tok/s) | Potencia (W) | Energía (J/tok) |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | `bfp4/` | 1 | 285,93 | 18,04 | 18,25 | 18,22 | 38,3 | 2,102 |
 
-Calidad de cuantizacion:
-
-| Carpeta | Formato | Tamano empaquetado (GB) | KL media frente a BF16 |
-|---|---|---:|---:|
-| `bfp4/` | BFP4 (`bfloat4_b`) | 4,794 | 0,0903 |
-
-La KL media se calcula sobre 16.276 posiciones de texto en ingles y coreano (WikiText-2 test y Wikipedia en coreano), en modo plano y con plantilla de chat, con un limite de 1,5 veces la referencia Q4_K_M. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica directamente; el modelo esta cuantizado para NPU Tensix. El paquete empaquetado ocupa 4,794 GB en disco y el repositorio completo 15,8 GB.
-- GPU recomendadas: no disponible para GPU; el modelo esta orientado a Tenstorrent Wormhole y Blackhole. La quickstart requiere dependencias CUDA/FLA del codigo original, pero no se documentan requisitos de GPU.
-- Cabe en GPU consumer: no disponible.
-- Opciones de despliegue: `tensix-runner` (repositorio XylolabsInc/tensix-runner) sobre tt-metal, ttnn 0.83.0 y tt-forge; Transformers 4.57.1 con `trust_remote_code=True` y flash-linear-attention 0.4.2 para el flujo de referencia.
-- Latencia y throughput: 18,04 tok/s en tg128 con contexto 0, 18,25 tok/s con contexto 4096 y 18,22 tok/s en tg512; prefill pp512 a 285,93 tok/s; 38,3 W y 2,102 J/tok en decodificacion de 512 tokens sobre un Blackhole p300c.
-- Flujo de preparacion: descarga con `hf download ... --include "bfp4/*"`, seguida de `pack_tensix.py` y `verify_grid.py`.
+- VRAM estimada: no aplica directamente; la carpeta BFP4 empaquetada ocupa 4,794 GB, pero el despliegue objetivo es sobre NPU Tenstorrent con memoria propia.
+- Hardware objetivo: NPUs Tensix de Tenstorrent, arquitecturas Wormhole y Blackhole; el rendimiento publicado corresponde a un único chip Blackhole p300c en TT-QuietBox 2.
+- GPU consumidoras: el empaquetado (`pack_tensix.py`) y el modelo original en Hugging Face requieren dependencias CUDA/FLA, pero la inferencia publicada es sobre Tensix, no sobre GPU.
+- Opciones de despliegue: `tensix-runner` de Xylolabs y la guía del Model Zoo (`modelzoo.xylolabs.com/m/ling-3.0-tiny-tenstorrent-tensix/`); la carga con Transformers requiere `trust_remote_code=True`, Transformers 4.57.1 y flash-linear-attention 0.4.2. No hay referencias a vLLM, llama.cpp, Ollama ni TGI.
+- Throughput medido: 285,93 tok/s en prefill de 512 tokens y 18,04-18,25 tok/s en decodificación, prácticamente invariante entre distancia 0 y 4096.
+- Eficiencia energética: 2,102 J/token con 38,3 W de media en decodificación de 512 tokens.
+- Verificación: se incluyen `pack_tensix.py` y `verify_grid.py` en `bfp4/` para el empaquetado y la comprobación.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / hardware | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Hardware objetivo |
 |---|---|---|---|---|---|
-| Ling-3.0-tiny-Tenstorrent-Tensix-BFP4 | no disponible | no disponible | BFP4 para Tensix (Wormhole, Blackhole) | MIT | Hugging Face, 51 descargas |
-| inclusionAI/Ling-3.0-tiny (base) | no disponible | no disponible | BF16, GPU/CPU | MIT | Hugging Face |
-| Referencia Q4_K_M del autor | no disponible | no disponible | Q4_K_M (GGUF) | no disponible | no disponible |
+| Ling-3.0-tiny-Tenstorrent-Tensix-BFP4 | no disponible | no disponible | BFP4 empaquetado TT-NN (4,794 GB), safetensors | MIT | Tensix (Wormhole, Blackhole) |
+| inclusionAI/Ling-3.0-tiny (original) | no disponible | no disponible | safetensors bf16 | MIT (según la model card) | GPU (CUDA, FLA) |
+| Referencia Q4_K_M citada en la model card | no disponible | no disponible | cuantización Q4_K_M | no disponible | no disponible |
 
-La comparativa se limita al modelo base y a la referencia Q4_K_M citada en la model card, ya que no se proporcionan datos de parametros, contexto ni rendimiento de alternativas de la misma categoria. No disponible para modelos comparables adicionales.
+No se han documentado en la información disponible otros modelos cuantizados específicamente para NPU Tenstorrent con los que comparar parámetros o rendimiento.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion BFP4 introduce una divergencia media de KL de 0,0903 frente al modelo BF16; en tareas sensibles a precision numerica puede degradar la calidad respecto al original.
-- El modelo requiere reempaquetado especifico de `q_b_proj` y `kv_a_proj_with_mqa` en las capas 3, 7, 11, 15, 19 y 23; una implementacion que no respete el orden de pares rotatorios producira resultados incorrectos.
-- Depende de codigo de modelado personalizado (`trust_remote_code=True`), Transformers 4.57.1 y flash-linear-attention 0.4.2; versiones distintas pueden romper la compatibilidad.
-- La evaluacion de calidad solo cubre ingles y coreano; el comportamiento en otros idiomas no esta verificado.
-- No se documentan sesgos conocidos, riesgo de alucinacion ni limitaciones de contexto en la informacion disponible.
-- El proyecto es una iniciativa comunitaria independiente, no afiliada ni respaldada por Tenstorrent Inc.; las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.
-- La licencia MIT se hereda del modelo original; el codigo de modelado original conserva su cabecera Apache-2.0 y los scripts de Xylolabs tienen su propia licencia en `LICENSE-CODE`.
-- El recuento de parametros no esta verificado y no debe inferirse el tamano ni la VRAM a partir de el.
+- No se dispone de datos del modelo base sobre parámetros totales, parámetros activos, longitud de contexto máxima ni idiomas soportados; cualquier decisión de producción en esos ejes requiere consultar la card original.
+- La cuantización introduce una pérdida medible: KL media de 0,0903 frente a BF16, aunque dentro del límite declarado de 1,5 veces la referencia Q4_K_M.
+- El código de modelado original exige `trust_remote_code=True`, lo que implica ejecutar código no auditado; conviene revisarlo antes de desplegar.
+- El proceso de empaquetado depende de versiones fijas (Transformers 4.57.1, flash-linear-attention 0.4.2, ttnn 0.83.0, commit `9321318` de `tensix-runner`); otras versiones pueden romper la disposición de pesos.
+- Requiere un reordenamiento específico de `q_b_proj` y `kv_a_proj_with_mqa` en las capas 3, 7, 11, 15, 19 y 23; una implementación que no respete el orden de pares rotatorios producirá resultados silenciosamente incorrectos.
+- El reordenamiento indicado se limita a esas seis capas según la documentación; no se explicita el tratamiento de las capas restantes, lo que constituye una laguna documental.
+- La medición de rendimiento es de un único caso (un chip, un usuario, decodificación sin trazar, media de 3 ejecuciones); no hay datos de concurrencia, lotes mayores ni multi-chip.
+- El proyecto es comunitario e independiente: no está afiliado, respaldado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
+- La licencia MIT aplica al modelo; el archivo de modelado original conserva cabecera Apache-2.0 y los scripts propios se rigen por `LICENSE-CODE`, por lo que hay que revisar los tres textos antes de redistribuir.
+- Riesgo de alucinación y sesgos: no disponible en la información proporcionada.
+- Uso comercial: permitido en principio por la licencia MIT, sujeta a las condiciones del código Apache-2.0 incluido.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Ling-3.0-tiny-Tenstorrent-Tensix-BFP4
-- Modelo base: https://huggingface.co/inclusionAI/Ling-3.0-tiny
-- Repositorio de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Runner: https://github.com/XylolabsInc/tensix-runner
-- Guia del Model Zoo: https://modelzoo.xylolabs.com/m/ling-3.0-tiny-tenstorrent-tensix/
-- Benchmarks del repositorio: ./BENCHMARKS.md
+- [Modelo en Hugging Face](https://huggingface.co/Xylolabs/Ling-3.0-tiny-Tenstorrent-Tensix-BFP4)
+- [Modelo base inclusionAI/Ling-3.0-tiny](https://huggingface.co/inclusionAI/Ling-3.0-tiny)
+- [Guía en el Model Zoo de Xylolabs](https://modelzoo.xylolabs.com/m/ling-3.0-tiny-tenstorrent-tensix/)
+- [Repositorio XylolabsInc/tensix-runner](https://github.com/XylolabsInc/tensix-runner)
+- [Commit de referencia 9321318 de tensix-runner](https://github.com/XylolabsInc/tensix-runner/tree/9321318d563400d3d7c6b881439fbe96f6af324d)
+- [Repositorio tensix-bfp-gptq](https://github.com/XylolabsInc/tensix-bfp-gptq)
+- [BENCHMARKS.md del repositorio](https://huggingface.co/Xylolabs/Ling-3.0-tiny-Tenstorrent-Tensix-BFP4/blob/main/BENCHMARKS.md)

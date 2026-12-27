@@ -2,51 +2,50 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-Coder393-Spellbreak-NInfer es un artefacto single-file en formato NInfer v4 que combina tres linajes derivados del modelo base meta-models/Muse-Glimmer-1.5-30B: un master afinado para codigo y razonamiento eficiente (nerkyor/Muse-Glimmer-1.5-30B-Coder393-EfficientThink), un LoRA de solo atencion sin censura (spellbreak/Muse-Glimmer-1.5-30B-uncensored) y una torre de vision cuantizada tomada de la variante NVFP4 del modelo base. El resultado es un unico archivo de unos 20,6 GB pensado para servir con el motor NInfer en GPU de 16 y 24 GB.
+Muse-Glimmer-1.5-30B-Coder393-Spellbreak-NInfer es un artefacto de inferencia empaquetado por el usuario RXieT que combina el modelo base meta-models/Muse-Glimmer-1.5-30B (Meta, Apache-2.0) con el post-entrenamiento Coder393-EfficientThink de nerkyor y un LoRA de atencion de spellbreak orientado a eliminar restricciones de contenido. El resultado se distribuye en dos ficheros unicos en formato NInfer v4, orientados a reducir el consumo de VRAM manteniendo capacidad de codificacion y vision.
 
-Su interes radica en que consolida en un solo binario una cuantizacion mixta (imatrix MLP en Q3_LynnStyle, tabla de tokens en BF16, cabeza de salida en Q6_K, drafter DFlash-2 en Q4_K_M y torre de vision en MXFP8/NVFP4) junto con 208 proyecciones de auto-atencion fusionadas y re-cuantizadas a gguf_q8_0, de modo que la fusion del LoRA no degrade el resultado frente al modelo original. Ademas incorpora el pipeline image-text-to-text, capacidades de codigo y decodificacion especulativa integrada en el propio formato.
+La propuesta tecnica se apoya en cuantizacion NVFP4 calibrada con Cholesky-Hessian para las MLP, un tronco MLP en Q3_LynnStyle para entornos de 16-24 GB, vision en MXFP8/NVFP4 y un drafter DFlash-2 en Q4_K_M para decodificacion especulativa. El objetivo declarado es ejecutar un modelo de 30B en GPUs como la NVIDIA L4 (22,5 GB) o tarjetas de consumo, con ventana de contexto de hasta 262.144 tokens configurada en el script de arranque.
 
-Tiene 0 descargas y 0 likes en el momento de la consulta y se publico el 24 de diciembre de 2026, por lo que debe tratarse como un artefacto experimental de la comunidad antes que como un modelo de produccion contrastado.
+Es relevante ahora porque demuestra una receta completa de descomposicion y reempaquetado de un modelo multimodal grande (fusion de LoRA en FP32, calibracion por capas, cuantizacion mixta y decodificacion especulativa) publicada bajo licencia Apache-2.0 el 24 de diciembre de 2026, con 3.483 descargas en sus primeros dias y un repositorio de 39,8 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso con torre de vision; 52 capas segun la model card; no se indica explicitamente si es MoE |
-| Parametros totales | 30B (segun el nombre del modelo); no disponible desglose confirmado |
-| Parametros activos | no disponible |
-| Longitud de contexto | Hasta 102.400 tokens segun el ejemplo de lanzamiento con `--max-context 102400` |
-| Tipos de cuantizacion | Mezcla de precisiones: Q3_LynnStyle (imatrix) en MLP, BF16 en token embedding, Q6_K en output head, Q4_K_M en drafter DFlash-2, MXFP8/NVFP4 en torre de vision y gguf_q8_0 en las 208 proyecciones de atencion editadas |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer de 52 capas (deducido del LoRA: 208 matrices q/k/v/o_proj en todas las capas); multimodal image-text-to-text |
+| Parametros totales | 30B (segun nombre del modelo base) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | Hasta 262.144 tokens en la configuracion de ejemplo (`--max-context 262144`) |
+| Tipos de cuantizacion | NVFP4 (MLP calibradas, atencion fusionada), MXFP8/NVFP4 (vision), Q3_LynnStyle (variante compacta), Q4_K_M (drafter DFlash-2), gguf_q8_0 (atencion en la variante Q3_LynnStyle), KV cache INT8 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | NInfer v4 single-file (`.ninfer`), con libreria `ninfer`; descripcion parcial en GGUF (`gguf_q8_0`, `Q6_K`, `Q4_K_M`) |
+| Formato de pesos | `.ninfer` (NInfer v4, fichero unico) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de meta-models/Muse-Glimmer-1.5-30B (licencia Apache-2.0) y hereda del linaje Coder393-EfficientThink la receta de post-entrenamiento orientada a codigo y al modo EfficientThink. La torre de vision procede de meta-models/Muse-Glimmer-1.5-30B-NVFP4 en precisiones MXFP8/NVFP4, lo que da soporte image-text-to-text. El trabajo de este artefacto no es principalmente de entrenamiento, sino de fusion y cuantizacion: las 208 matrices de auto-atencion (`q_proj`, `k_proj`, `v_proj` y `o_proj` en las 52 capas) del LoRA de spellbreak se fusionaron en FP32 sobre el master BF16 sin perdida mediante la formula W_bf16 + (alpha/r) * B @ A, y despues se cuantizaron a gguf_q8_0, siguiendo la recomendacion `--protect-edited` del autor del LoRA para evitar degradacion en bits bajos.
+El modelo hereda la arquitectura del base Muse-Glimmer-1.5-30B de Meta, un transformer de 52 capas con capacidad multimodal (procesa imagen y texto como entrada y genera texto). Sobre ese base se aplican dos capas de post-entrenamiento: primero el pipeline Coder393-EfficientThink de nerkyor, que incluye el modo think de razonamiento eficiente y las recetas de calibracion Cholesky-Hessian para NVFP4; despues se fusiona un LoRA de spellbreak con 208 matrices de autoatencion en todas las capas mediante `zerosft_ipo`, integrado en FP32 desde BF16 sin perdida antes de cuantizar a NVFP4.
 
-El resto de los tensores (419 en total: MLPs, `attn_gate`, normas, embedding BF16, output head Q6_K, torre de vision y drafter DFlash-2) se mantienen byte a byte del build Q3_LynnStyle de Coder393. El formato NInfer v4 incluye soporte explicito para decodificacion especulativa (`--spec dflash2`, `--draft-tokens 4`), graph CUDA y KV cache en int8, motores de inferencia donde el modelo puede convivir con una GPU de 24 GB o, con embedding en host, incluso de 16 GB.
+El empaquetado NInfer v4 usa cuantizacion mixta diferenciada por componente: MLP en NVFP4 calibrada, atencion fusionada en NVFP4 (variante principal) o gguf_q8_0 (variante compacta Q3_LynnStyle), torre de vision en MXFP8/NVFP4 y un modelo auxiliar DFlash-2 de decodificacion especulativa en Q4_K_M con hasta 15 tokens de borrador y umbral `draft-min-joint-p` de 0,2. El script de arranque habilita kernels `--fast-prefill` (tensor cores INT8 en Ada sm_89), CUDA graphs, KV cache INT8, residencia de embeddings en host, vision en modo overlay y muestreo Gumbel combinado con lookup de n-gramas (8 de ventana, 31 tokens de borrador). No se especifica el numero de tokens de entrenamiento ni la composicion del dataset.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso.
-- Generacion y asistencia sobre codigo (herencia del linaje Coder393), incluyendo la CPU de pensamiento eficiente del modo EfficientThink, que en la model card se menciona de forma implicita.
-- comprension de imagenes junto con texto (pipeline image-text-to-text) gracias a la torre de vision MXFP8/NVFP4.
-- Decodificacion especulativa con drafter DFlash-2 integrado en el archivo, orientada a reducir latencia de generacion.
-- Produccion de respuestas sin censura (linaje uncensored de spellbreak), con implicaciones de riesgo que se detallan mas abajo.
-- Compatible con KV cache en int8 para ahorrar memoria a contextos largos (hasta 102.400 tokens).
-- Ejecución orientada a GPU consumer de 16 y 24 GB (etiquetas `16gb-vram` y `24gb-vram`).
-- Soporte de tool calling y agentes: no disponible de forma explicita en la model card; debe verificarse en el modelo base.
+- Generacion de texto y razonamiento en modo think eficiente (heredado de Coder393-EfficientThink).
+- Generacion y asistencia de codigo como especialidad declarada (tags `coding`, `coder393`).
+- Entrada multimodal de imagen y texto (pipeline `image-text-to-text`), con la torre de vision activada via `--vision --vision-residency overlay`.
+- Decodificacion especulativa integrada con drafter DFlash-2 y decodificacion lookup por n-gramas para reducir latencia.
+- Conversaciones de contexto largo: el ejemplo arranca con 262.144 tokens de ventana y KV cache en INT8.
+- Modo "uncensored" por fusion del LoRA de spellbreak, sin restricciones de contenido impuestas por el post-entrenamiento del autor del LoRA.
+- Capacidades de tool calling y uso como agente: no detalladas en la informacion disponible.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada multi-turno: con un contexto configurable de hasta 102.400 tokens, el modelo puede mantener conversaciones largas sin recomprension constante de la historia; el prompt de arranque (`ninfer-serve` con `--kv-dtype int8`) permite incluso mantener el embedding en host para GPU de 16 GB.
-- Generacion de codigo en produccion: el linaje Coder393 esta afinado para programacion, y la decodificacion especulativa con DFlash-2 y `--draft-tokens 4` reduce la latencia, lo que lo hace apto para integrarse en pipelines de CI/CD de revisión y autocompletado.
-- Asistente de desarrollo en estacion local: la cuantizacion mixta Q3_LynnStyle con attn en Q6_K/Q8_0 cabe en GPU de 16-24 GB, permitiendo un asistente de codigo privado sin enviar codigo a terceros.
-- Revision de codigo con capturas: al soportar image-text-to-text, puede recibir una captura de error en pantalla o un diagrama de arquitectura junto con el codigo y comentar inconsistencias.
-- Analisis de documentos con imagenes escaneadas: la torre de vision integrada permite extraer informacion de capturas, diagramas y tablas fotografiadas como contexto para tareas de extraccion y resumen.
-- Entornos de investigacion y red-teaming: el modelo integra un LoRA uncensored que permite estudiar comportamientos de modelos sin las restricciones habituales de seguridad, siempre que se respeten los terminos de la licencia Apache-2.0 y las politicas internas.
-- Servicio de inferencia multimodal auto-hospedado: `ninfer-serve` expone un endpoint HTTP en el puerto 8080 apto para pruebas en entornos aislados o detras de un proxy.
+- Autocompletado y asistencia de codigo integrada en IDE: el modelo se sirve con `ninfer-serve` en puerto 8080 y responde a peticiones de chat; su especializacion en codigo procede de Coder393 y su baja huella VRAM permite tenerlo en la misma maquina del desarrollador.
+- Atender repositorios grandes: la ventana de 262.144 tokens con KV cache INT8 permite cargar ficheros y contexto de proyecto extenso en una sola peticion.
+- Analisis de capturas o diagramas de arquitectura: la torre de vision permite pasar imagenes junto con prompts de texto, util para depurar errores de UI o revisar diagramas.
+- Agente de ejecucion de codigo multi-paso: la combinacion de contexto largo y muestreo Gumbel con lookup n-gramas en servidores L4 ofrece latencia baja con `--max-concurrency 1`, adecuado para tareas en serie.
+- Despliegue en hardware restringido de servidor L4 (22,5 GB): el fichero NVFP4 esta pensado para esta GPU, por lo que es una opcion viable para un servicio interno de codigo en un solo equipo.
+- Entornos donde no se quiere cuantizacion agresiva pero el presupuesto es 16-24 GB: la variante Q3_LynnStyle con atencion q8_0 y vision integrada permite correr el modelo en GPUs de consumo a cambio de menor precision en el tronco MLP.
+- Generacion de codigo sin filtros de contenido del post-entrenamiento, en laboratorios de investigacion sobre evaluacion de seguridad.
 
 ## Benchmarks y rendimiento
 
@@ -54,40 +53,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo ocupa 20,6 GB; las etiquetas del autor apuntan a ejecucion en GPU de 16 GB y 24 GB, aunque no se detallan cifras exactas de VRAM pico en inferencia.
-- GPU recomendadas: el ejemplo de arranque menciona NVIDIA L4 y GPUs de 24 GB y 16 GB. No hay recomendaciones explicitas para A100, H100 o RTX 4090.
-- GPU consumer: cabe en tarjetas de 24 GB (RTX 4090, RTX 3090) y, con `--embedding-residency host`, en tarjetas de 16 GB; la segregacion exacta de memoria no se especifica.
-- Despliegue: motor NInfer (`ninfer-serve`) del repositorio iamwavecut/ninfer-all. No se menciona compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Rendimiento: con `--cuda-graph`, `--spec dflash2` y `--draft-tokens 4` se espera mejora de latencia por decodificacion especulativa, pero no se publican cifras de throughput o TTFT.
-- Concurrencia: el ejemplo usa `--max-concurrency 1`, lo que sugiere un despliegue de un unico concurso por instancia.
+- VRAM estimada: el repositorio marca como objetivo 22,5 GB (L4) en la variante NVFP4, y 16-24 GB en la variante Q3_LynnStyle.
+- GPUs recomendadas: NVIDIA L4, RTX 4090, A100 y RTX 5090 para NVFP4, segun el autor; Ada `sm_89` (L4, 4090, 6000 Ada) desbloquea el prefill rapido con tensor cores INT8.
+- Cabe en GPU de consumo: si, RTX 4090 (24 GB) con la variante NVFP4 y, con Q3_LynnStyle, en GPUs de 16 y 24 GB.
+- Opciones de despliegue: `ninfer-serve` sobre el formato `.ninfer` con kernels CUDA (CUDA graph, `--fast-prefill`), KV cache INT8, residencia de embeddings y vision en host o overlay, drafter DFlash-2. No se mencionan soporte en vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no se han publicado valores concretos; solo el ejemplo de configuracion con concurrencia 1, KV cache INT8, draft tokens 15 y prefill rapido en L4.
+- Tamanos de repositorio: 39,8 GB totales, tipicamente dos ficheros `.ninfer` (no se detalla el peso exacto de cada uno).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento benchmark |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-Coder393-Spellbreak-NInfer (este) | 30B | hasta 102.400 tokens | sin benchmarks | Apache-2.0 | NInfer v4, repo de 20,6 GB |
-| meta-models/Muse-Glimmer-1.5-30B | 30B (base del linaje) | no disponible | no disponible | Apache-2.0 | HF |
-| nerkyor/Muse-Glimmer-1.5-30B-Coder393-EfficientThink | no disponible (mismo linaje 30B) | no disponible | no disponible | Apache-2.0 | HF |
-| spellbreak/Muse-Glimmer-1.5-30B-uncensored | no disponible (mismo linaje 30B) | no disponible | no disponible | Apache-2.0 | HF |
+| Muse-Glimmer-1.5-30B-Coder393-Spellbreak-NInfer | 30B | 262.144 (config.) | Apache-2.0 | Hugging Face (NInfer) | No disponible |
+| meta-models/Muse-Glimmer-1.5-30B | 30B | No disponible | Apache-2.0 | Hugging Face | No disponible |
+| nerkyor/Muse-Glimmer-1.5-30B-Coder393-EfficientThink | 30B | No disponible | Apache-2.0 | Hugging Face | No disponible |
+| spellbreak/Muse-Glimmer-1.5-30B-uncensored | 30B (LoRA) | No disponible | Apache-2.0 | Hugging Face | No disponible |
 
-No se dispone de datos de rendimiento cuantitativos para comparar entre familias (Qwen, Llama, etc.) porque la informacion proporcionada no los incluye.
+Los tres modelos de referencia son los componentes del presente empaquetado, no alternativas independientes. No se han encontrado otros modelos comparables en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Riesgo elevado de alucinacion: el LoRA de spellbreak elimina restricciones de seguridad y censura, lo que facilita contenido incorrecto o sensible; debe desplegarse con filtros y politicas de guardarrailes propios si se expone a usuarios.
-- Al ser una fusión de tres linajes no se han validado benchmarks, por lo que no hay garantia de que la combinacion preserve el rendimiento del base o del Coder393 original.
-- Repo con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en produccion ni de validacion por terceros.
-- La cuantizacion mixta Q3_LynnStyle en MLPs y Q6_K/Q8_0 en proyecciones criticas introduce una perdida dificil de cuantificar sin evaluaciones comparativas publicadas.
-- No hay datos sobre idiomas soportados, sesgos conocidos ni evaluciones especificas en castellano; no se puede asumir calidad multilingue.
-- La licencia Apache-2.0 permite uso comercial, pero es responsabilidad del usuario la conformidad con normativas locales derivadas del contenido no filtrado que puede generar.
-- El formato `.ninfer` es propietario de NInfer; la portabilidad a otros motores (vLLM, llama.cpp, Ollama, TGI) no esta documentada.
-- El modelo base, el linaje Coder393 y el LoRA de spellbreak son proyectos comunitarios sin publicacion de benchmark en la informacion disponible; piloto antes de uso en produccion.
+- El modelo hereda la "desinhibicion" del LoRA de spellbreak: puede generar contenido sensible que no estaria permitido en usos comerciales regulados y debe evaluarse por seguridad antes de exponerlo a usuarios finales.
+- El resultado depende de la combinacion de un LoRA de atencion fusionado sobre un checkpoint de codigo: no hay evaluacion publicada que verifique la perdida de capacidades tras esa fusion.
+- No se documentan idiomas soportados; no se puede asumir castellano u otra lengua distinta del ingles con calidad.
+- La etiqueta `uncensored` implica menor adherencia a instrucciones de rechazo, algo a tener en cuenta en agentes autonomos con acceso a herramientas.
+- La cuantizacion NVFP4 y Q3_LynnStyle introducen perdida de precision en las MLP; el autor indica que la variante Q3_LynnStyle es un "fallback" compacto, sugiriendo menor fidelidad que NVFP4.
+- El motor NInfer v4 es especifico de este formato y esta orientado a CUDA (sm_89); no hay confirmacion de portabilidad a otras plataformas o backends.
+- El ejemplo de arranque usa `--embedding-residency host`, por lo que parte de la memoria recae en RAM del host, que debe estar dimensionada en consecuencia.
+- La licencia Apache-2.0 es permisiva, pero el uso comercial debe ponderarse con las implicaciones de un modelo marcado como uncensored.
+- No hay datos de sesgos, alucinacion ni evaluations de seguridad en la informacion disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/RXieT/Muse-Glimmer-1.5-30B-Coder393-Spellbreak-NInfer
+- Modelo en Hugging Face: https://huggingface.co/RXieT/Muse-Glimmer-1.5-30B-Coder393-Spellbreak-NInfer
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Base NVFP4: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4
-- Linaje Coder393-EfficientThink: https://huggingface.co/nerkyor/Muse-Glimmer-1.5-30B-Coder393-EfficientThink
+- Post-entrenamiento Coder393-EfficientThink: https://huggingface.co/nerkyor/Muse-Glimmer-1.5-30B-Coder393-EfficientThink
 - LoRA uncensored de spellbreak: https://huggingface.co/spellbreak/Muse-Glimmer-1.5-30B-uncensored
-- Repositorio del motor NInfer: iamwavecut/ninfer-all (mencionado en la model card; no se proporciona URL directa en la informacion disponible)
+- Motor de inferencia y conversor NInfer: https://github.com/iamwavecut/ninfer-all

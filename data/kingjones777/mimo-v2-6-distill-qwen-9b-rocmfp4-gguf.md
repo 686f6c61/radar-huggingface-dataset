@@ -2,131 +2,115 @@
 
 ## Resumen
 
-MiMo-V2.6-Distill-Qwen-9B-ROCmFP4-GGUF es una cuantización en formato GGUF del modelo multimodal XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B, publicada por el usuario kingjones777. Se trata de un modelo denso de aproximadamente 8.950 millones de parámetros, derivado de la familia Qwen y destilado por Xiaomi, que combina capacidades de visión y lenguaje (pipeline image-text-to-text) con soporte para uso agéntico y llamadas a herramientas.
+MiMo-V2.6-Distill-Qwen-9B-ROCmFP4-GGUF es una cuantización en formato ROCmFP4 de 4 bits del modelo multimodal XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B, publicada por el usuario kingjones777. Se trata de un modelo denso de aproximadamente 8.950 millones de parámetros (8,95 B) orientado a tareas de visión-lenguaje (pipeline image-text-to-text), razonamiento agéntico y uso de herramientas, derivado de la familia Qwen y destilado por Xiaomi.
 
-La particularidad de esta publicación es su formato de cuantización ROCmFP4, diseñado específicamente para GPUs AMD con arquitectura RDNA 3.5 (gfx1151), en particular el chip Strix Halo (Ryzen AI Max+ 395 con gráficos Radeon 8060S). El autor publica dos variantes de pesos (STRIX_LEAN y FAST) más un proyector multimodal mmproj en F16, con métricas de rendimiento medidas sobre hardware real.
+El interés de esta publicación no reside en un modelo nuevo, sino en el formato de cuantización: ROCmFP4 es un esquema de 4 bits diseñado específicamente para GPUs AMD, con 4,25 o 4,5 bits por peso según la variante. El repositorio ofrece dos niveles de compresión (FAST y STRIX_LEAN) junto con la torre de visión exportada como fichero `mmproj` en FP16, todo pensado para ejecutarse en placas AMD Strix Halo (Ryzen AI Max+ 395, Radeon 8060S, gfx1151) mediante el motor de inferencia Super Roc, construido sobre llama.cpp/ggml.
 
-Es relevante ahora porque ofrece una vía práctica para ejecutar un modelo multimodal de 9B en GPUs integradas AMD con memoria unificada, un nicho donde el soporte de cuantizaciones de 4 bits optimizadas para ROCm era limitado. El modelo se distribuye bajo licencia MIT.
+La relevancia actual es práctica: permite ejecutar un modelo de 9 B con contexto de hasta 131.072 tokens en hardware AMD de memoria unificada, con velocidades medidas de aproximadamente 40-43 tokens/s en generación y cerca de 2.000 tokens/s en preprocesado de prompt. La licencia MIT y los 1.515 descargas registradas reflejan un uso activo dentro de la comunidad de inferencia local en AMD.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal (base Qwen destilada por Xiaomi); no se especifica el detalle interno en la informacion disponible |
-| Parametros totales | 8.953.803.264 (~8,95 B) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | 131.072 tokens (configurado y cargado en las pruebas del autor) |
-| Tipos de cuantizacion | ROCmFP4 (tipos ggml 100-106); variantes Q4_0-ROCmFP4-STRIX_LEAN (ftype 106) y Q4_0-ROCmFP4-FAST (ftype 103); proyector visual en F16 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer denso (no MoE), multimodal con torre de visión; modelo base derivado de Qwen |
+| Parametros totales | 8.953.803.264 (8,95 B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 131.072 tokens (configurado en el ejemplo de ejecución de Super Roc) |
+| Tipos de cuantizacion | ROCmFP4 (4,25 bits/peso), Q6_K (6,56 bits), Q5_K (5,5 bits), FP16 (mmproj); escalas y normas en FP32 |
+| Idiomas soportados | No disponible en la informacion proporcionada |
 | Licencia | MIT |
-| Formato de pesos | GGUF (llama.cpp); incluye mmproj GGUF para la torre de visión |
+| Formato de pesos | GGUF (llama.cpp / Super Roc) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B, un modelo denso de ~9B parámetros con torre de visión, destilado a partir de la familia Qwen. La model card de esta cuantización no detalla la arquitectura interna, el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO; esos datos corresponden al modelo base y no están incluidos en la información disponible.
+El modelo base es un transformer denso de 9 B de la familia Qwen, destilado por Xiaomi y adaptado para tareas multimodales y agénticas (etiquetas `vision`, `multimodal`, `agentic`, `tool-use`). Incluye una torre de visión separada que el autor del repositorio exporta como `mmproj-MiMo-V2.6-Distill-Qwen-9B-F16.gguf` (918 MB, FP16), aunque la propia model card advierte de que la build de Super Roc 0.20.0 no soporta todavía visión.
 
-La innovación técnica de esta publicación reside en la cuantización: el autor aplica formatos ROCmFP4 (desarrollados por el equipo ROCmFPX sobre llama.cpp/ggml) que requieren un build de llama.cpp con soporte para los tipos ggml 100-106, ya que el llama.cpp estándar rechaza estos tipos de tensor. La variante STRIX_LEAN protege la cabeza de salida con q6_K, lo que añade 0,45 GB y reduce la velocidad de decodificación un 6,1 % a cambio de mejorar la perplejidad un 4,9 % (8,2378 frente a 8,6603 en wikitext-2). El proyector multimodal se exporta por separado como mmproj en F16.
+Esta publicación no entrena un modelo nuevo: toma los pesos de XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B y los convierte a ROCmFP4, un formato de 4 bits desarrollado por la comunidad ROCmFPX para GPUs AMD. ROCmFP4 almacena 4,25 bits por peso con una escala cada 32 pesos, o 4,5 bits por peso con dos escalas cada 32 pesos. En los ficheros de este repositorio se aplica a capas feed-forward, atención, cabeza de salida, embedding de entrada y capas recurrentes; las normas y escalas permanecen en FP32. La variante STRIX_LEAN protege además la cabeza de salida en Q6_K y el embedding de entrada en Q5_K.
+
+No se dispone en la información proporcionada de datos sobre el número de tokens de entrenamiento del modelo base, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. El autor del repositorio también publica una build con matriz de importancia en un repositorio separado (`MiMo-V2.6-Distill-Qwen-9B-ROCmFP4-imatrix-GGUF`).
 
 ## Capacidades
 
-- Generación de texto y razonamiento conversacional en formato chat (pipeline conversational).
-- Procesamiento de imagen y texto (image-text-to-text) mediante el proyector mmproj; no obstante, la build medida por el autor indica "vision: unsupported by this build", por lo que el soporte visual depende de la build de llama.cpp utilizada.
-- Soporte de tool calling / function calling: el autor reporta 6/8 llamadas correctas en modo required y 5/8 en modo auto.
-- Capacidades agénticas y de razonamiento multi-paso (etiquetadas como agentic y tool-use).
-- Modo de razonamiento ("thinking") activable por petición mediante chat_template_kwargs.enable_thinking; en el comando de ejemplo se desactiva con --think off.
-- Capacidades multilingües: no disponible (los idiomas no están listados en la información).
+- Generación de texto y razonamiento de forma conversacional (pipeline `image-text-to-text`, etiqueta `conversational`).
+- Capacidad multimodal: el repositorio incluye el `mmproj` FP16 de la torre de visión, aunque la build de Super Roc 0.20.0 no la soporta todavía y la model card la marca como "unsupported by this build".
+- Uso de herramientas (tool calling / function calling), con métricas medidas de 6/8 llamadas correctas en modo required y 5/8 en modo auto.
+- Flujos agénticos y razonamiento multi-paso (etiqueta `agentic`).
+- Modo de razonamiento explícito (thinking) activable por petición mediante `chat_template_kwargs.enable_thinking`; el autor recomienda desactivarlo en la invocación por defecto (`--think off`).
+- Soporte de contexto largo: 131.072 tokens cargados, con caché de prompt que conserva 6.962 de 6.986 tokens del prompt en el segundo turno.
+- Compatibilidad con endpoints (`endpoints_compatible`) para servidores de inferencia estilo OpenAI.
 
 ## Casos de uso
 
-- Asistente local en Ryzen AI Max+ 395: el modelo cabe en la memoria unificada de 128 GB del chip y ofrece ~42 tok/s de generación con 131.072 tokens de contexto, adecuado para un asistente personal offline con historial largo.
-- Automatización agéntica con herramientas: el soporte de tool calling (5-6 de 8 llamadas correctas según el autor) permite integrarlo en flujos que consultan APIs o ejecutan funciones, aunque la tasa de acierto aconseja validación en producción.
-- Generación de código asistida: el autor mide 42,9 tok/s en prompts de código, suficiente para autocompletado y generación de fragmentos en entornos de desarrollo locales.
-- Procesamiento de documentos largos: la ventana de 131.072 tokens permite resumir o extraer información de documentos extensos en una sola pasada, con caché de prompt (6.962 de 6.986 tokens reutilizados en el segundo turno).
-- Análisis de imágenes en local: con el mmproj F16 y una build compatible, el modelo puede describir o responder preguntas sobre imágenes sin salir del equipo, útil para privacidad de datos.
-- Despliegue en servidor compatible con OpenAI: la etiqueta endpoints_compatible y el uso de llama-server permiten exponer el modelo en 127.0.0.1:8080 y conectarlo a clientes existentes.
-- Integración con Lemonade: el autor documenta comandos para descargar y usar el modelo desde Lemonade, orientado a usuarios de escritorio AMD.
+- Asistente local con contexto muy largo: con 131.072 tokens de ventana y una caché de prompt que retiene casi el 99,7 % del contexto entre turnos, resulta adecuado para asistentes que mantienen conversaciones extensas o analizan documentos largos sin reiniciar el contexto.
+- Programación asistida en local: la build STRIX_LEAN genera 42,9 tokens/s en prompts de código (media de dos), lo que permite completar y refactorizar funciones en un entorno de desarrollo sin conexión.
+- Agentes con uso de herramientas sobre hardware AMD: la tasa de tool calling de 6/8 en modo obligatorio permite construir agentes de varios pasos (búsqueda, consulta de APIs, ejecución de acciones) en un Ryzen AI Max+ 395 sin depender de la nube.
+- Servidor de inferencia autoalojado: el comando `superroc serve` expone un servicio HTTP compatible con endpoints, útil para despliegues internos de un único nodo en ámbitos donde los datos no deben salir de la máquina.
+- Integración con Lemonade: la model card documenta la carga directa del modelo en Lemonade (`lemonade pull` y `lemonade chat`), una vía sencilla para añadir el modelo a un entorno de IA local ya configurado.
+- Evaluación y comparación de formatos de cuantización: al publicar dos niveles (FAST y STRIX_LEAN) con perplejidad medida sobre wikitext-2, el repositorio sirve de banco de pruebas para medir la pérdida de calidad de ROCmFP4 frente al BF16 fuente.
+- Base para flujos de visión en cuanto la build lo soporte: la inclusión del `mmproj` FP16 permite prever un pipeline de imagen-texto en entornos Strix Halo cuando Super Roc añada el soporte, pero conviene señalar que hoy no hay capacidad de visión operativa en esta build.
 
 ## Benchmarks y rendimiento
 
-Métricas medidas por el autor en un Ryzen AI Max+ 395 (Radeon 8060S, 128 GiB unificados), Super Roc 0.20.0, una petición a la vez, 2026-11-23:
+Las cifras disponibles son mediciones de inferencia y de perplejidad proporcionadas por el autor, no benchmarks estandarizados como MMLU, HumanEval o GSM8K.
 
 | Metrica | Valor |
 |---|---|
+| Prompt processing (p1k) | 1937,6 tok/s |
+| Prompt processing (p8k) | 2014,9 tok/s |
+| Generacion (p1k) | 42,64 tok/s |
+| Generacion (p8k) | 39,4 tok/s |
+| Generacion de codigo | 42,9 tok/s (media de 2 prompts) |
+| Tool calling (required / auto) | 6/8 / 5/8 |
+| Cache de prompt, turno 2 | 6962 / 6986 tokens |
 | Tiempo de carga | 7 s |
-| Prompt tok/s (p1k) | 1937,6 |
-| Prompt tok/s (p8k) | 2014,9 |
-| Generacion tok/s (p1k) | 42,64 |
-| Generacion tok/s (p8k) | 39,4 |
-| Generacion de codigo tok/s | 42,9 (media de 2 prompts) |
-| Tool calls (required / auto) | 6/8 / 5/8 |
-| Cache de prompt turno 2 | 6962 / 6986 tokens |
-| Contexto cargado | 131.072 tokens |
-| Vision | no soportada por esta build |
-| Drafter | off |
+| Vision | No soportada en esta build |
 
-Comparativa de ficheros (perplejidad en wikitext-2, muestra de 40 chunks):
-
-| Fichero | Bytes | ftype | decode tok/s | prefill tok/s | PPL |
+| Fichero | Tamano (bytes) | ftype | Decode tok/s | Prefill tok/s | PPL (wikitext-2) |
 |---|---:|---:|---:|---:|---:|
-| Q4_0-ROCmFP4-STRIX_LEAN | 5.251.552.384 | 106 | 40,97 | 650,6 | 8,2378 ±0,079 |
-| Q4_0-ROCmFP4-FAST | 4.771.353.728 | 103 | 43,46 | 681,4 | 8,6603 ±0,084 |
+| STRIX_LEAN.gguf | 5.251.552.384 | 106 | 40,97 | 650,6 | 8,2378 ±0,079 |
+| FAST.gguf | 4.771.353.728 | 103 | 43,46 | 681,4 | 8,6603 ±0,084 |
 | BF16 fuente (referencia) | 17.920.693.376 | — | — | — | 8,4921 ±0,084 |
 
-Backend y decodificación especulativa (nivel FAST, generaciones de 256 tokens):
-
-| Backend | --spec-type | decode tok/s | prefill tok/s |
-|---|---|---:|---:|
-| ROCm0 | none | 43,48 | 687,6 |
-| ROCm0 | ngram-map-k | 43,48 | 688,4 |
-| ROCm0 | ngram-simple | 43,23 | 689,6 |
-| ROCm0 | ngram-mod | 43,42 | 682,6 |
-| ROCm0 | ngram-cache | 42,19 | 681,3 |
-| Vulkan0 | none | 42,14 | 509,9 |
-| Vulkan0 | ngram-simple | 41,66 | 519,5 |
-| Vulkan0 | ngram-cache | 41,69 | 509,4 |
-| Vulkan0 | ngram-map-k | 41,59 | 517,0 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Estas cifras se midieron en un Ryzen AI Max+ 395 con 128 GB de memoria unificada, Super Roc 0.20.0, una sola petición a la vez y el equipo dedicado en reposo, el 23 de noviembre de 2026. El propio autor advierte de que la perplejidad de STRIX_LEAN (8,2378) por debajo del BF16 fuente (8,4921) procede de una muestra de 40 fragmentos de wikitext-2 y no debe interpretarse como una victoria del 4 bits sobre el 16 bits.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: el fichero STRIX_LEAN ocupa ~5,25 GB y el FAST ~4,77 GB; el mmproj F16 añade ~0,92 GB. Con 131.072 tokens de contexto se necesita memoria adicional para la caché KV.
-- GPU objetivo: AMD Strix Halo (Ryzen AI Max+ 395, gfx1151, Radeon 8060S) con 128 GB de memoria unificada; es el chip para el que están afinadas las velocidades publicadas.
-- Otras GPUs AMD: build de vista previa para RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), otras RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201); sin velocidades publicadas. En GPUs con menos memoria que el modelo, algunas capas pueden residir en memoria del sistema a menor velocidad.
-- GPUs NVIDIA: no disponible (los formatos ROCmFP4 requieren soporte específico; el llama.cpp estándar rechaza estos tipos de tensor).
-- Despliegue: Super Roc (motor del autor), llama-server con build de llama.cpp con soporte ROCmFP4 (tipos ggml 100-106), Lemonade. Con Vulkan0 funciona pero con prefill más lento (~510 frente a ~688 tok/s).
-- Latencia y throughput: carga en 7 s; ~42,6 tok/s de generación y ~1938 tok/s de prompt a 1k de contexto; ~39,4 tok/s y ~2015 tok/s a 8k.
+- Hardware objetivo: AMD Ryzen AI Max+ 395 con Radeon 8060S y memoria unificada (gfx1151, Strix Halo). Las 128 GB unificadas del equipo de pruebas alojan cómodamente el modelo.
+- VRAM/espacio necesario: 4,76 GB para FAST, 5,24 GB para STRIX_LEAN y 0,92 GB adicionales para el `mmproj` FP16. El repositorio completo ocupa 10,9 GB.
+- Compatibilidad con otras GPU AMD: build preliminary para RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201) mediante "AMD Preview 1", sin velocidades publicadas. Si la GPU tiene menos memoria que el modelo, algunas capas se desplazan a memoria del sistema con menor velocidad.
+- GPU consumer: el modelo cabe en cualquier GPU con 6-8 GB de VRAM si se usa FAST o STRIX_LEAN, pero las velocidades medidas pertenecen exclusivamente a Strix Halo; no hay datos para RTX 4090, A100 ni H100.
+- Motor de despliegue: Super Roc (sobre llama.cpp/ggml) y Lemonade mediante configuración de binarios llama.cpp de ROCm. La model card no menciona soporte específico de vLLM, Ollama o TGI.
+- Latencia y throughput: carga en 7 s, prefill de 1.937-2.015 tok/s, generación de 39-43 tok/s. STRIX_LEAN cuesta un 6,1 % de velocidad de decodificación a cambio de 0,45 GB más y mejor perplejidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato y cuantizacion | Licencia | Hardware objetivo |
 |---|---|---|---|---|---|
-| MiMo-V2.6-Distill-Qwen-9B-ROCmFP4-GGUF (esta ficha) | ~8,95 B | 131.072 | ~42 tok/s gen en Ryzen AI Max+ 395; PPL 8,24 (STRIX_LEAN) | MIT | Hugging Face, GGUF para llama.cpp/Super Roc |
-| MiMo-V2.6-Distill-Qwen-9B (base, BF16) | ~8,95 B | no disponible | PPL 8,49 en wikitext-2 (referencia) | MIT (según modelo base) | Hugging Face |
-| MiMo-V2.6-Distill-Qwen-9B-ROCmFP4-imatrix-GGUF | ~8,95 B | no disponible | no disponible | MIT | Hugging Face (repo del mismo autor) |
+| MiMo-V2.6-Distill-Qwen-9B-ROCmFP4-GGUF | 8,95 B | 131.072 tokens | GGUF, ROCmFP4 4 bits (FAST/STRIX_LEAN) | MIT | AMD Strix Halo (gfx1151) |
+| MiMo-V2.6-Distill-Qwen-9B-ROCmFP4-imatrix-GGUF | 8,95 B (base) | No disponible | GGUF, ROCmFP4 con matriz de importancia | MIT (segun base) | AMD Strix Halo |
+| XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B (base) | 8,95 B | No disponible | Safetensors/BF16 (17,92 GB en referencia) | MIT | GPUs generales |
+| Otras cuantizaciones del mismo base (Q4_0, Q5_K, etc.) | 8,95 B | Segun build | GGUF estandar llama.cpp | MIT | GPUs generales |
 
-No se dispone de datos de modelos comparables de otros autores en la información proporcionada.
+La comparativa con modelos de distinta familia del mismo tamanio no esta disponible en la informacion proporcionada. Dentro de la propia familia, la diferencia clave entre este repositorio y el base es el formato ROCmFP4 optimizado para AMD, con una perdida de perplejidad medible (8,24 frente a 8,49 en BF16) y una reduccion del tamanio de aproximadamente un 70 % respecto al BF16.
 
 ## Limitaciones y advertencias
 
-- Requiere un build de llama.cpp con soporte ROCmFP4 (tipos ggml 100-106); el llama.cpp estándar rechaza estos tensores.
-- La build medida no soporta visión ("vision: unsupported by this build"), aunque el proyector mmproj se distribuye; el soporte visual depende de la build empleada.
-- Las velocidades publicadas están medidas exclusivamente en Strix Halo (gfx1151); en otras GPUs AMD no hay datos y el rendimiento puede degradarse si parte de las capas residen en memoria del sistema.
-- La tasa de tool calling medida es de 6/8 en modo required y 5/8 en modo auto, insuficiente para producción sin validación.
-- La mejora de perplejidad de STRIX_LEAN frente al BF16 fuente (8,2378 frente a 8,4921) se midió en una muestra estrecha de 40 chunks con ±0,08 de error; el autor advierte que no debe interpretarse como que 4 bits superen a 16.
-- La cuantización de 4 bits introduce ruido; la variante FAST es un 6,1 % más rápida pero empeora la perplejidad un 4,9 %.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinación: no disponible (no hay evaluación publicada).
-- Idiomas soportados: no disponible.
-- Licencia MIT: permite uso comercial con atribución; verificar las condiciones del modelo base XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B.
+- La vision no funciona en la build de Super Roc 0.20.0, pese a que el repositorio incluye el `mmproj` FP16 y el pipeline figure como image-text-to-text.
+- Las velocidades publicadas corresponden exclusivamente a Ryzen AI Max+ 395 (gfx1151); para otras GPU AMD no hay mediciones y el soporte es de vista previa.
+- La cuantizacion a 4 bits introduce ruido medible: la perplejidad de FAST (8,6603) empeora respecto al BF16 fuente (8,4921) y solo STRIX_LEAN queda por debajo, con un margen estrecho y en una evaluacion de 40 fragmentos.
+- La etiqueta de cuantizacion que muestra Hugging Face puede no corresponder al formato real, porque la plataforma no reconoce los tipos de tensor ROCmFP4; el autor indica que las cifras validas son las leidas de las cabeceras del fichero.
+- El modo de razonamiento thinking esta desactivado por defecto en el comando de ejemplo y debe habilitarse explicitamente por peticion, lo que conviene tener en cuenta en despliegues automaticos.
+- No se dispone de datos sobre sesgos, idiomas soportados ni riesgos de alucinacion especificos del modelo base en la informacion proporcionada; al ser un modelo destilado de 9 B, la exposicion a alucinacion es plausible y requiere validacion en tareas criticas.
+- La licencia MIT permite uso comercial sin restricciones conocidas, pero conviene verificar la licencia y los terminos del modelo base XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B.
+- La build depende de Super Roc, un motor de inferencia local con compatibilidad limitada a una gama concreta de chips AMD; no hay confirmacion de funcionamiento en vLLM, Ollama o TGI.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/kingjones777/MiMo-V2.6-Distill-Qwen-9B-ROCmFP4-GGUF
 - Modelo base: https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B
-- Repo imatrix del mismo autor: https://huggingface.co/kingjones777/MiMo-V2.6-Distill-Qwen-9B-ROCmFP4-imatrix-GGUF
-- Super Roc (motor de inferencia): https://github.com/kingjones30/superroc
+- Repositorio imatrix: https://huggingface.co/kingjones777/MiMo-V2.6-Distill-Qwen-9B-ROCmFP4-imatrix-GGUF
+- Motor Super Roc: https://github.com/kingjones30/superroc
 - Release AMD Preview 1: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
-- Issue de reportes para otras GPUs AMD: https://github.com/kingjones30/superroc/issues/4
-- Documentación de Lemonade: https://github.com/kingjones30/superroc/blob/main/docs/LEMONADE.md
-- ROCmFPX: https://github.com/charlie12345/ROCmFPX
+- Issue de reportes de compatibilidad: https://github.com/kingjones30/superroc/issues/4
+- Documentacion de Lemonade: https://github.com/kingjones30/superroc/blob/main/docs/LEMONADE.md
+- Proyecto ROCmFPX: https://github.com/charlie12345/ROCmFPX

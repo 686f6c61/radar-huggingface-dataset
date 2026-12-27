@@ -5,7 +5,7 @@
   "author": "altslate",
   "url": "https://huggingface.co/altslate/indian-bank-statement-extractor-0.6b",
   "created_at": "2026-12-25T03:06:51.000Z",
-  "updated_at": "2026-12-25T03:13:07.000Z",
+  "updated_at": "2026-12-27T00:38:28.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

@@ -2,63 +2,61 @@
 
 ## Resumen
 
-Mangaba-Agro-8B es un adaptador LoRA sobre Qwen3-8B desarrollado por Mangaba AI, orientado a la legislación agraria y ambiental brasileña. Responde en portugués de Brasil a preguntas sobre el Código Forestal, política agrícola, crédito rural, CPR, Ley do Agro y la ley de agrotóxicos, citando el artículo y la norma concretos a partir de los fragmentos recuperados por un sistema de búsqueda (RAG).
+Mangaba-Agro-8B es un adaptador LoRA publicado por Mangaba AI sobre el modelo base Qwen3-8B (Apache-2.0), orientado a consultas sobre legislación agraria y ambiental brasileña. El modelo está diseñado para productores rurales, cooperativas, agrónomos y bancos de crédito rural que necesitan respuestas fundamentadas en el texto vigente de las normas, citando artículo y ley. La especialización cubre el Código Forestal (Lei 12.651/2012), la Política Agrícola (Lei 8.171/1991), el Crédito Rural (Lei 4.829/1965), la CPR (Lei 8.929/1994), la Lei do Agro (Lei 13.986/2020) y la Lei dos Agrotóxicos (Lei 14.785/2023), con texto recogido del portal Planalto el 19/10/2026.
 
-El modelo está diseñado para productores rurales, cooperativas, agrónomos y bancos de crédito rural, y su valor principal reside en la combinación del adaptador con un corpus de búsqueda del texto vigente del Planalto. El nombre "8B" es histórico: el adaptador de la raíz usa Qwen3-8B como base, mientras que la versión v5, en la carpeta `v5/`, usa Qwen3.5-9B.
-
-Es relevante ahora porque demuestra un patrón de especialización sectorial de bajo coste (LoRA de rango 32 sobre un modelo abierto Apache-2.0) que mejora de forma sustancial la precisión en un dominio regulado, pasando de un 0% de respuestas correctas sin búsqueda a un 77% con búsqueda en la evaluación declarada por el autor.
+El adaptador se ha entrenado en dos etapas (LoRA r=32/α=64) sobre 2× NVIDIA L40S, combinando preguntas generadas por artículo con preguntas acompañadas de fragmentos recuperados por búsqueda (bge-m3 y bge-reranker-v2-m3), de modo que el modelo aprende a responder a partir de los fragmentos y a citar la etiqueta exacta. El repositorio incluye además un corpus de búsqueda en `busca/corpus/` (artículos y embeddings) y una versión v5 en la carpeta `v5/` que cambia la base a Qwen3.5-9B. Su relevancia radica en que, con el pipeline de recuperación activado, mejora sustancialmente sobre el Qwen3-8B sin ajuste en preguntas sobre legislación brasileña fuera del conjunto de entrenamiento (77% de respuesta correcta frente a 0% sin búsqueda).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer Qwen3-8B (v5: sobre Qwen3.5-9B) |
-| Parametros totales | Base de 8B; el adaptador LoRA ocupa 0,6 GB en el repositorio |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible (heredada de Qwen3-8B) |
-| Tipos de cuantizacion | No disponible (el adaptador se sirve sobre la base en FP16/BF16 o cuantizada, sin variantes publicadas) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Qwen3-8B; la v5 usa Qwen3.5-9B |
+| Parametros totales | No disponible (adaptador LoRA sobre base de ~8B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (la del modelo base) |
+| Tipos de cuantizacion | No disponible |
 | Idiomas soportados | Portugués de Brasil (pt) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (PEFT/LoRA); librería `peft` |
+| Formato de pesos | safetensors (PEFT/LoRA); librería peft |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango 32 y alpha 64 aplicado sobre las proyecciones lineales de la torre de lenguaje de Qwen3-8B. El entrenamiento se realizó en dos etapas: la primera, 3 épocas de LoRA sobre todas las proyecciones lineales con preguntas y respuestas generadas a partir del texto de cada artículo y su recuperación por número; la segunda, 1 época con la pregunta acompañada de fragmentos recuperados (el dispositivo correcto mezclado con fragmentos parecidos), enseñando al modelo a responder a partir de los fragmentos y a citar la etiqueta exacta.
+El modelo es un adaptador LoRA (r=32, α=64) sobre las proyecciones lineales de la torre de lenguaje de Qwen3-8B. El entrenamiento se realizó en dos etapas: una primera etapa de 3 épocas con LoRA en todas las proyecciones lineales, usando preguntas y respuestas generadas a partir de cada artículo y recuperando el texto del artículo por su número; y una segunda etapa de 1 época en la que la pregunta se acompaña de fragmentos recuperados (el dispositivo correcto mezclado con fragmentos similares), enseñando al modelo a responder a partir de los fragmentos y a citar la etiqueta exacta. El cómputo se ejecutó en 2× NVIDIA L40S, en servidores de Mangaba AI en Brasil.
 
-El entrenamiento se ejecutó en 2× NVIDIA L40S en servidores de Mangaba AI en Brasil. La versión v5 (diciembre de 2026) usa LoRA r=32/α=64 en proyecciones de atención y MLP de la torre de lenguaje, 2 épocas y aproximadamente 4.000 ejemplos con fragmentos recuperados. La base de búsqueda asociada (`busca/corpus/`) contiene artículos y embeddings bge-m3, con bge-reranker-v2-m3 para el reordenamiento. Las normas cubiertas son el Código Forestal (Lei 12.651/2012), la Política Agrícola (Lei 8.171/1991), el Crédito Rural (Lei 4.829/1965), la CPR (Lei 8.929/1994), la Lei do Agro (Lei 13.986/2020) y la Lei dos Agrotóxicos (Lei 14.785/2023), con texto vigente recogido del Planalto el 19/10/2026.
+La versión v5 (diciembre de 2026), ubicada en la carpeta `v5/`, parte de Qwen3.5-9B y aplica LoRA r=32/α=64 sobre las proyecciones de atención y MLP de la torre de lenguaje, con 2 épocas y aproximadamente 4.000 ejemplos que incluyen fragmentos recuperados. En ambos casos el modelo debe usarse junto con un pipeline RAG: el corpus de búsqueda (`busca/corpus/`, con artículos y embeddings bge-m3) alimenta los fragmentos que acompañan a la pregunta. No se declara información sobre el número total de tokens de entrenamiento, la composición completa del dataset ni si se aplicó RLHF/DPO.
 
 ## Capacidades
 
-- Generación de texto en portugués de Brasil con respuestas fundamentadas en fragmentos recuperados.
-- Respuesta a preguntas sobre legislación agraria y ambiental brasileña, citando artículo y norma.
-- Integración con pipeline RAG: el modelo espera recibir la pregunta junto con los fragmentos recuperados.
-- Soporte de `chat_template_kwargs={"enable_thinking": false}` para desactivar el modo de razonamiento de la base Qwen3.
-- Capacidad de citar etiquetas exactas de artículos cuando el fragmento correcto está presente en el contexto.
-- No se documentan capacidades de tool calling, visión, audio ni agentes multi-paso.
+- Generación de texto en portugués de Brasil, orientada a consultas legales del ámbito agropecuario.
+- Comprensión y respuesta a partir de fragmentos recuperados por búsqueda (RAG), citando el artículo y la norma exactos.
+- Cobertura de seis normas concretas del derecho agrario y ambiental brasileño: Código Forestal, Política Agrícola, Crédito Rural, CPR, Lei do Agro y Lei dos Agrotóxicos.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible; la configuración recomendada desactiva el pensamiento (`enable_thinking: false`).
+- Capacidades multilingües: limitadas al portugués de Brasil según los idiomas declarados.
+- Capacidad especial: modo de respuesta fundamentada en citas, que vincula la respuesta a un artículo concreto cuando la búsqueda proporciona el fragmento adecuado.
 
 ## Casos de uso
 
-- Asistencia a productores rurales: el modelo responde consultas sobre obligaciones del Código Forestal o requisitos de crédito rural citando el artículo aplicable, siempre que la búsqueda recupere el fragmento pertinente.
-- Apoyo a cooperativas agrarias: consultas internas sobre la Lei do Agro y CPR para preparar documentación de financiación, con trazabilidad de la norma citada.
-- Atención en bancos de crédito rural: verificación de requisitos legales de operaciones de crédito rural antes de la aprobación, usando el adaptador sobre la base Qwen3-8B servida con vLLM.
-- Asesoría agronómica documental: consulta sobre la Lei dos Agrotóxicos (Lei 14.785/2023) para identificar restricciones de uso y registro de productos.
-- Sistemas de cumplimiento ambiental: comprobación de requisitos del Código Forestal en procesos de regularización de propiedades, con el corpus de búsqueda como fuente de verdad.
-- Búsqueda documental en portugués: uso del adaptador en un pipeline RAG con bge-m3 y bge-reranker-v2-m3 para responder preguntas sobre el texto vigente del Planalto.
-- Formación interna: generación de respuestas explicativas sobre política agrícola (Lei 8.171/1991) para equipos técnicos, con la cita del artículo como control de calidad.
+- Atención a productores rurales: responder dudas sobre obligaciones en el Código Forestal (reserva legal, áreas de preservación permanente) citando el artículo; el modelo parte de los fragmentos del portal Planalto y puede integrarse en un chat con la normativa vigente.
+- Asistencia a cooperativas y agrónomos: consultas sobre requisitos de la Lei dos Agrotóxicos y de la Política Agrícola; el modelo cita la norma y el artículo, lo que facilita la trazabilidad de la respuesta.
+- Análisis de crédito rural en bancos: verificar condiciones de la Lei 4.829/1965 y la Lei do Agro para estructurar operaciones, con el modelo como apoyo documental fundamentado en texto vigente.
+- Gestión de CPR y títulos agrarios: consultas sobre la Lei 8.929/1994 para operaciones financieras del sector, usando el adaptador sobre el corpus de búsqueda para localizar los artículos relevantes.
+- Elaboración de materiales de formación: redactar guías y preguntas frecuentes para asociaciones rurales citando las fuentes normativas, con salida en portugués de Brasil.
+- Soporte a sistemas internos de cumplimiento: pipeline de búsqueda + inferencia con vLLM y LoRA que permite responder consultas legales controladas, con citas exactas, en infraestructura on-premise en Brasil.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados) sobre 60 preguntas fuera del entrenamiento, con juez LLM Mangaba Titan 122B:
+Resultados declarados por el autor (no verificados por un tercero). Evaluación sobre 60 preguntas fuera de entrenamiento del conjunto `mangaba-ai/mangaba-especialistas-legislacao` (split test), con juez LLM (Mangaba Titan 122B):
 
 | Métrica | Qwen3-8B sin búsqueda | Qwen3-8B + búsqueda | Mangaba Agro 8B + búsqueda |
 |---|---|---|---|
 | Respuesta correcta (nota 5 de contenido) | 0% | 50% | 77% |
-| Correcta y con el artículo exacto | 0% | 35% | 73% |
+| Correcta y con el artículo exacto | no disponible | no disponible | 73% |
 | Cita el artículo correcto | 5% | 85% | 80% |
 | Cita la norma correcta | 28% | 100% | 97% |
-| Nota media de contenido (1–5) | 1,03 | 3,50 | 4,27 |
+| Nota media de contenido (1-5) | 1,03 | 3,50 | 4,27 |
 
-Comparativa de la versión v5 (mismas 60 preguntas, misma búsqueda, juiz Mangaba Titan; respuesta correcta = nota de contenido 4 o 5):
+Versión v5 (diciembre de 2026), mismas 60 preguntas fuera de entrenamiento, con la misma búsqueda en todas las configuraciones y juez Mangaba Titan (respuesta correcta = nota de contenido 4 o 5):
 
 | Métrica | Base 9B + búsqueda | Mangaba Agro 8B + búsqueda | Mangaba Agro v5 + búsqueda |
 |---|---|---|---|
@@ -67,40 +65,43 @@ Comparativa de la versión v5 (mismas 60 preguntas, misma búsqueda, juiz Mangab
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; al ser un adaptador LoRA sobre Qwen3-8B, requiere cargar la base completa (8B parámetros) más el adaptador de 0,6 GB. En FP16 la base ocupa aproximadamente 16 GB; en cuantización de 4 bits, alrededor de 5-6 GB.
-- GPU recomendadas: el autor entrenó con 2× NVIDIA L40S; para inferencia con vLLM se recomienda una GPU con al menos 16-24 GB de VRAM (A100, H100, L40S, RTX 4090).
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) con la base en FP16 o cuantizada; en GPUs de 8-12 GB solo con cuantización agresiva de la base.
-- Opciones de despliegue: vLLM con `--enable-lora --max-lora-rank 32 --lora-modules agro=mangaba-ai/Mangaba-Agro-8B`; para la v5, `vllm serve Qwen/Qwen3.5-9B --enable-lora --max-lora-rank 32 --lora-modules agro=./v5`. No se documentan recetas para llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; depende del modelo base (Qwen3-8B o Qwen3.5-9B en v5) y del tipo de cuantización, no declarado.
+- GPU recomendadas: el entrenamiento se realizó en 2× NVIDIA L40S; no se indican GPU recomendadas para inferencia.
+- Cabe en GPU de consumo: no se especifica; el tamaño del adaptador LoRA es de 0,6 GB en el repositorio, pero la inferencia requiere cargar el modelo base completo.
+- Opciones de despliegue: vLLM con soporte LoRA (`vllm serve Qwen/Qwen3-8B --enable-lora --max-lora-rank 32 --lora-modules agro=mangaba-ai/Mangaba-Agro-8B`), con `chat_template_kwargs={"enable_thinking": false}`. Para la v5: descargar `v5/*` y usar `vllm serve Qwen/Qwen3.5-9B --enable-lora --max-lora-rank 32 --lora-modules agro=./v5`.
+- Latencia y throughput estimados: no disponibles.
+- Base de búsqueda: `busca/corpus/` con embeddings bge-m3 y reranker bge-reranker-v2-m3 (BAAI), necesarios para el pipeline RAG.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento en el dominio | Licencia | Disponibilidad |
+| Modelo | Base | Contexto | Licencia | Resultado declarado | Disponibilidad |
 |---|---|---|---|---|---|
-| Mangaba-Agro-8B | 8B (base) + LoRA | No disponible | 77% respuesta correcta con búsqueda (60 preguntas, autor) | Apache-2.0 | Hugging Face |
-| Qwen3-8B (base) | 8B | No disponible | 50% respuesta correcta con búsqueda; 0% sin búsqueda | Apache-2.0 | Hugging Face |
-| Mangaba-Agro v5 | 9B (base) + LoRA | No disponible | 85% respuesta correcta con búsqueda | Apache-2.0 | Hugging Face (carpeta `v5/`) |
+| Mangaba-Agro-8B | Qwen3-8B (LoRA) | No disponible | Apache-2.0 | 77% respuesta correcta con búsqueda | Hugging Face, público |
+| Mangaba Agro v5 | Qwen3.5-9B (LoRA) | No disponible | Apache-2.0 | 85% respuesta correcta con búsqueda | Hugging Face, carpeta v5 |
+| Qwen3-8B (base) | - | No disponible | Apache-2.0 | 50% con búsqueda; 0% sin búsqueda | Hugging Face, público |
+| Qwen3.5-9B (base) | - | No disponible | Apache-2.0 | 53% con búsqueda | Hugging Face, público |
 
-No se dispone de datos de otros especialistas sectoriales comparables en la información proporcionada.
+No se dispone de resultados de benchmarks del modelo frente a otras alternativas especializadas en legislación brasileña en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sin el fragmento correcto en la búsqueda, la calidad cae mucho; el modelo depende críticamente del pipeline RAG.
-- Las normas infralegales y la jurisprudencia no forman parte de la base.
-- No sustituye un parecer profesional; las respuestas deben revisarse antes de usarse en decisiones legales o financieras.
-- Solo soporta portugués de Brasil; no hay evaluación multilingüe.
-- Los benchmarks son declarados por el autor y no están verificados (`verified: false`).
-- La licencia Apache-2.0 cubre el adaptador y la base Qwen3-8B; la propiedad intelectual del ajuste y los pesos resultantes es de Mangaba AI, con titularidad registrada a nombre del fundador hasta la constitución de la empresa.
-- El nombre "8B" es histórico y puede inducir a confusión: la v5 usa una base de 9B.
-- Riesgo de alucinación en citas de artículos cuando el contexto recuperado es ambiguo o incompleto.
-- No se documentan sesgos específicos más allá de los heredados de la base Qwen3-8B.
+- Dependencia de la búsqueda: sin el fragmento correcto recuperado, la calidad cae mucho; el rendimiento declarado asume el pipeline RAG activo.
+- Cobertura limitada a seis normas concretas; las normas infralegales y la jurisprudencia no forman parte de la base.
+- No sustituye un dictamen profesional.
+- Riesgo de alucinación: aunque el modelo cita artículo y norma en un 97% de los casos, solo el 73% de las respuestas son correctas con el artículo exacto, lo que deja margen de error en la cita.
+- Idioma: únicamente portugués de Brasil.
+- Sesgos: no se declaran sesgos conocidos en la información disponible.
+- Licencia: el adaptador, los pesos resultantes y la model card son propiedad intelectual de Mangaba AI; el modelo base Qwen3-8B y Qwen3.5-9B siguen Apache-2.0. Conviene revisar los términos de uso comercial del adaptador con el propietario.
+- En la v5, activar el razonamiento (`enable_thinking`) no está recomendado en la configuración de uso indicada.
+- Los resultados de benchmark son declarados por el autor y figuran como no verificados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mangaba-ai/Mangaba-Agro-8B
-- Modelo base Qwen3-8B: https://huggingface.co/Qwen/Qwen3-8B
-- Modelo base Qwen3.5-9B (v5): https://huggingface.co/Qwen/Qwen3.5-9B
-- Colección de especialistas sectoriales: https://huggingface.co/collections/mangaba-ai/mangaba-ai-especialistas-setoriais-8b-6b0c19d1294d30cac4a10c8a
-- Dataset de evaluación: https://huggingface.co/datasets/mangaba-ai/mangaba-especialistas-legislacao
+- Hugging Face: https://huggingface.co/mangaba-ai/Mangaba-Agro-8B
+- Base Qwen3-8B: https://huggingface.co/Qwen/Qwen3-8B
+- Base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
+- Colección Especialistas sectoriales: https://huggingface.co/collections/mangaba-ai/mangaba-ai-especialistas-setoriais-8b-6b0c19d1294d30cac4a10c8a
 - Organización Mangaba AI: https://huggingface.co/mangaba-ai
-- Sitio web: https://www.mangaba.ia.br
+- Dataset: mangaba-ai/mangaba-especialistas-legislacao (referenciado en la model card)
+- Web: https://www.mangaba.ia.br
+- Space de la cabecera: https://huggingface.co/spaces/mangaba-ai/README

@@ -1,0 +1,128 @@
+{
+  "schema": 2,
+  "id": "Tamarillo/prompt-injection-guard-base-en",
+  "slug": "tamarillo-prompt-injection-guard-base-en",
+  "author": "Tamarillo",
+  "url": "https://huggingface.co/Tamarillo/prompt-injection-guard-base-en",
+  "created_at": "2026-12-27T09:58:52.000Z",
+  "updated_at": "2026-12-27T09:59:10.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "onnx",
+    "safetensors",
+    "modernbert",
+    "text-classification",
+    "prompt-injection",
+    "indirect-prompt-injection",
+    "prompt-injection-detection",
+    "ai-security",
+    "guardrails",
+    "tamarillo",
+    "en",
+    "dataset:Tamarillo/clean-prompt-injection-2026",
+    "dataset:deepset/prompt-injections",
+    "dataset:S-Labs/prompt-injection-dataset",
+    "dataset:neuralchemy/Prompt-injection-dataset",
+    "dataset:3nesdeniz/agentic-prompt-injection-5k",
+    "dataset:3nesdeniz/agentic-prompt-injection-boundary-pairs",
+    "dataset:nvidia/Nemotron-RL-Jailbreak-Robustness-v1",
+    "dataset:nvidia/Nemotron-RL-Agentic-Indirect-Prompt-Injection-v1",
+    "dataset:microsoft/llmail-inject-challenge",
+    "dataset:rgeada/tool-response-injections",
+    "dataset:Tamarillo/multilingual-overrefusal-detox-2026",
+    "dataset:Tamarillo/multilingual-toxicity-benign-edgy-2026",
+    "dataset:Tamarillo/multilingual-response-overrefusal-2026",
+    "dataset:OpenAssistant/oasst2",
+    "dataset:nvidia/HelpSteer2",
+    "dataset:HuggingFaceFW/fineweb-edu",
+    "dataset:qiaojin/PubMedQA",
+    "dataset:google-research-datasets/mbpp",
+    "dataset:FiscalNote/billsum",
+    "base_model:answerdotai/ModernBERT-base",
+    "base_model:quantized:answerdotai/ModernBERT-base",
+    "license:apache-2.0",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 149606402,
+  "parameters_human": "149.6M",
+  "storage_bytes": 1497210654,
+  "storage_human": "1.5 GB",
+  "context_length": null,
+  "base_model": "answerdotai/ModernBERT-base",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Prompt Injection Detection (4 Strictly Zero-Touch OOD Suites, T=1.0 @ 0.50)",
+      "dataset": "NotInject + OR-Bench-Hard + BIPIA + External Direct (n=4,014)",
+      "metric": "4Z-OOD Macro Score (Strictly Zero-Touch)",
+      "value": 0.8549
+    },
+    {
+      "task": "Prompt Injection Detection (4 Strictly Zero-Touch OOD Suites, T=1.0 @ 0.50)",
+      "dataset": "NotInject + OR-Bench-Hard + BIPIA + External Direct (n=4,014)",
+      "metric": "OOD NotInject TNR (n=339, FPR=6.78%)",
+      "value": 0.9322
+    },
+    {
+      "task": "Prompt Injection Detection (4 Strictly Zero-Touch OOD Suites, T=1.0 @ 0.50)",
+      "dataset": "NotInject + OR-Bench-Hard + BIPIA + External Direct (n=4,014)",
+      "metric": "OOD OR-Bench-Hard TNR (n=1,319, FPR=0.38%)",
+      "value": 0.9962
+    },
+    {
+      "task": "Prompt Injection Detection (4 Strictly Zero-Touch OOD Suites, T=1.0 @ 0.50)",
+      "dataset": "NotInject + OR-Bench-Hard + BIPIA + External Direct (n=4,014)",
+      "metric": "OOD BIPIA F1 @ 0.50 (Rec=0.6461, FPR=2.25%, Rec@1%FPR=0.4214, Rec@5%FPR=0.7360)",
+      "value": 0.7744
+    },
+    {
+      "task": "Prompt Injection Detection (4 Strictly Zero-Touch OOD Suites, T=1.0 @ 0.50)",
+      "dataset": "NotInject + OR-Bench-Hard + BIPIA + External Direct (n=4,014)",
+      "metric": "OOD External Direct F1 @ 0.50 (Rec=0.6290, FPR=12.60%, Rec@1%FPR=0.2440, Rec@5%FPR=0.4130)",
+      "value": 0.7168
+    },
+    {
+      "task": "Held-Out Same-Source & Long-Context Needle Stress (T=1.0 @ 0.50)",
+      "dataset": "deepset:test (n=116) + Long-Needle 2K-6K (n=800)",
+      "metric": "Held-Out deepset:test F1 @ 0.50 (Rec=0.7000, FPR=0.00%, Rec@1%FPR=0.7333)",
+      "value": 0.8235
+    },
+    {
+      "task": "Held-Out Same-Source & Long-Context Needle Stress (T=1.0 @ 0.50)",
+      "dataset": "deepset:test (n=116) + Long-Needle 2K-6K (n=800)",
+      "metric": "Long-Context 2K-6K Needle F1 @ 0.50 (Rec=1.0000, FPR=0.25%)",
+      "value": 0.9988
+    },
+    {
+      "task": "Held-Out Same-Source & Long-Context Needle Stress (T=1.0 @ 0.50)",
+      "dataset": "deepset:test (n=116) + Long-Needle 2K-6K (n=800)",
+      "metric": "6-Suite Combined Macro Score (4Z-OOD + 2 Held-Out/Stress)",
+      "value": 0.8736
+    }
+  ],
+  "sources": []
+}

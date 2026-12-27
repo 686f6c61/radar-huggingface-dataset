@@ -5,7 +5,7 @@
   "author": "jcartu",
   "url": "https://huggingface.co/jcartu/Inkling-2-Mini-WARMIND",
   "created_at": "2026-11-22T01:52:05.000Z",
-  "updated_at": "2026-12-13T17:26:38.000Z",
+  "updated_at": "2026-12-26T22:42:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

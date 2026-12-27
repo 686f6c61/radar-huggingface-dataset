@@ -2,92 +2,95 @@
 
 ## Resumen
 
-Cyberdonia-24B-v15-i1-GGUF es un conjunto de cuantizaciones en formato GGUF generadas por mradermacher a partir del modelo base 24B-Suite/Cyberdonia-24B-v15, un modelo conversacional de aproximadamente 23,57 mil millones de parametros con pesos completos de 23.572.403.200 parametros segun los metadatos del Hub. El repositorio recoge variantes cuantizadas con metodo imatrix (calibracion por importancia de pesos) e imatrix ponderada, orientadas a ejecucion local o en entornos con VRAM limitada. El autor de las cuantizaciones es mradermacher, con agradecimientos a nethype GmbH y a @nicoboss por el acceso a hardware para generar los quants.
+Cyberdonia-24B-v15-i1-GGUF es la coleccion de cuantizaciones GGUF con calibracion imatrix del modelo Cyberdonia-24B-v15, publicada por mradermacher. El modelo original pertenece a 24B-Suite y tiene 23.572.403.200 parametros (unos 23,6 B), por lo que se trata de un modelo denso de gran tamano orientado a generacion de texto conversacional en ingles.
 
-El modelo base esta etiquetado como conversacional y con soporte unicamente para ingles (`language: en`). El repositorio tiene un tamano de 68,2 GB e incluye una lista de tipos de cuantizacion que abarca desde IQ1_S e IQ2_XXS hasta Q6_K, pasando por IQ3, IQ4 y Q5 en distintas variantes. Estructuralmente es un transformer denso de 24B (no se indica que sea MoE: no hay parametros activos distintos de los totales en la informacion disponible). No se dispone de datos sobre longitud de contexto, arquitectura concreta, datos de entrenamiento, licencia ni benchmarks en la informacion proporcionada.
+La relevancia de esta publicacion reside en que permite ejecutar un modelo de ~24 B en hardware de consumo mediante cuantizacion de 1 a 6 bits, con 23 variantes de cuantizacion que abarcan desde 5,4 GB (IQ1_S) hasta 19,4 GB (Q6_K). Las cuantizaciones i1 emplean una matriz de importancia (imatrix) generada por el autor para reducir la perdida de calidad en niveles bajos de bits, lo que resulta especialmente util en modelos de este tamano donde Q4_K_M ocupa unos 14,4 GB.
 
-Su relevancia reside en que permite desplegar un modelo de 24B en hardware consumer o GPUs de gama media-alta mediante GGUF cuantizado, con soporte en llama.cpp, Ollama y otros motores compatibles con GGUF, sin necesidad de infraestructura de servidor de gran escala. El repositorio fue creado y actualizado el 24 de diciembre de 2026 (version de cuantizacion 2, `output_tensor_quantised: 1`, `convert_type: hf`).
+La model card no documenta arquitectura interna, longitud de contexto, datos de entrenamiento, licencia ni benchmarks. Los metadatos del Hub solo indican `transformers`, `gguf`, idioma `en`, etiqueta `conversational` y modelo base `24B-Suite/Cyberdonia-24B-v15`. La fecha de creacion del repositorio es el 24 de diciembre de 2026 y acumula 5.108 descargas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (no se especifica variante en la informacion disponible) |
-| Parametros totales | 23.572.403.200 (aprox. 24B) |
-| Parametros activos | no disponible (modelo no MoE segun los datos proporcionados) |
+| Arquitectura | Transformer denso (no confirmado en la model card; inferido del nombre 24B y el formato GGUF) |
+| Parametros totales | 23.572.403.200 (~23,6 B) |
+| Parametros activos | no disponible (no es MoE segun los metadatos) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ3_XXL, IQ3_L, IQ3, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, Q4_K_S, Q4_K_M, IQ4_NL, IQ4_XS, Q5_K_S, Q5_K_M, Q6_K (metodo imatrix e imatrix ponderada; tambien static quants en repositorio separado) |
-| Idiomas soportados | Ingles (`en`) |
+| Tipos de cuantizacion | i1 con imatrix: IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K. Tambien se ofrece el fichero imatrix.gguf (0,1 GB) y cuantizaciones estaticas en el repo Cyberdonia-24B-v15-GGUF |
+| Idiomas soportados | ingles (en) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones) e imatrix GGUF (fichero de calibracion); el modelo base ofrece pesos completos en formato HF/transformers |
+| Formato de pesos | GGUF (cuantizado); el modelo base se distribuye en formato compatible con transformers |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura del modelo base 24B-Suite/Cyberdonia-24B-v15 mas alla de que es un modelo transformer conversacional de aproximadamente 23,57 mil millones de parametros y que su modelo base es 24B-Suite/Cyberdonia-24B-v15. No se han publicado en los datos facilitados detalles sobre atencion, capas, tipos de normalizacion, RLHF, DPO o composicion del dataset de entrenamiento.
+No se han publicado detalles en la informacion disponible sobre el numero de capas, dimension del modelo, mecanismo de atencion (completa, GQA, sliding window) ni funcion de activacion. El recuento de parametros (23,57 B) y la ausencia de etiqueta MoE apuntan a un transformer denso de aproximadamente 24 B de parametros. El pipeline declarado en el Hub es `text-generation` con etiqueta `conversational`, y la model card no contiene seccion de arquitectura ni de proceso de entrenamiento.
 
-Lo que si se detalla es el proceso de cuantizacion: mradermacher emplea cuantizacion por importancia (imatrix) con `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, generando un fichero imatrix (`Cyberdonia-24B-v15.imatrix.gguf`, 0,1 GB) que permite crear cuantizaciones propias con mejor calidad que las cuantizaciones de cuantizacion no ponderada. La model card indica que las IQ-quants suelen ser preferibles frente a quants no-IQ de tamano similar y recomienda consultar la grafica de ikawrakow y el gist de Artefact2 sobre calidad de cuantizacion.
+Respecto al proceso de cuantizacion, mradermacher indica en la model card las etiquetas internas `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que significa que las cuantizaciones se generaron a partir de los tensores en formato Hugging Face del modelo base y que se aplico cuantizacion por tensor de salida. Las variantes `i1` usan un fichero imatrix aportado en el repositorio para calibrar la cuantizacion de forma ponderada. No hay informacion sobre RLHF, DPO ni datos de entrenamiento del modelo original.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles (modelo etiquetado como `conversational`).
-- Razonamiento y generacion de codigo: no hay datos especificos en la informacion disponible sobre rendimiento en estas tareas.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas al ingles segun el campo `language: en`.
-- Capacidad especial de cuantizacion: ejecucion local con GGUF, compatible con endpoints y despliegues ligeros.
-- Vision, audio o modo pensamiento (thinking): no disponible en la informacion proporcionada.
+- Generacion de texto conversacional en ingles, segun el pipeline y la etiqueta `conversational` del Hub.
+- Compatible con endpoints de inferencia (`endpoints_compatible` en los tags).
+- Ejecucion en transformers tanto con los pesos GGUF como, presumiblemente, con el modelo base original.
+- No se documenta soporte de tool calling / function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso (campo `pipeline` no disponible en el repo cuantizado).
+- No se documentan capacidades de codigo, matematicas, vision, audio ni modo de razonamiento explicito.
+- Multilingue: no; unicamente ingles.
+- Capacidades especiales: no disponible.
 
 ## Casos de uso
 
-- Despliegue local en escritorio para asistencia conversacional en ingles: el modelo puede ejecutarse con llama.cpp u Ollama cargando una cuantizacion Q4_K_M o Q5_K_M, ofreciendo un chatbot local de 24B sin necesidad de API externa ni envio de datos a terceros.
-- Prototipado rapido de aplicaciones conversacionales: el formato GGUF con `endpoints_compatible` permite montar un endpoint compatible con la API de OpenAI y conectar asistentes y agentes sencillos en fases tempranas de desarrollo.
-- Inferencia en entornos con CPU o GPU con poca VRAM: las variantes IQ2_XXS, IQ3_XXS e IQ4_XS permiten cargar el modelo en GPUs consumer de 16 a 24 GB o incluso parcialmente en RAM, sacrificando calidad para ampliar el acceso.
-- Evaluacion comparativa de cuantizaciones: el repositorio incluye el fichero imatrix y multiples variantes, lo que permite a investigadores medir la degradacion de perplejidad entre Q2_K y Q6_K sobre el mismo modelo base.
-- Integracion en pipelines locales de generacion de texto en ingles: como resumidores, redactores o asistentes de documentacion tecnica en un entorno sin conexion.
-- Base para destilacion, ajuste fino o evaluacion interna: al disponer del modelo base 24B-Suite/Cyberdonia-24B-v15 en pesos completos, los equipos pueden cuantizarlo a medida con el imatrix proporcionado para adaptarlo a su hardware.
+- Inferencia local en estacion de trabajo con GPU de 24 GB: cargar la cuantizacion Q4_K_M (14,4 GB) o Q5_K_M (16,9 GB) en una RTX 4090 o RTX 3090 permite ejecutar un modelo de ~24 B completamente en VRAM. Es el caso de uso principal de esta publicacion, ya que el modelo base sin cuantizar requeriria aproximadamente 47 GB en fp16.
+- Prototipado de asistentes conversacionales en ingles: la etiqueta `conversational` y el formato GGUF permiten integrar el modelo en aplicaciones de chat mediante llama.cpp, Ollama o servidores compatibles con la API de OpenAI. La ausencia de informacion sobre contexto impide garantizar conversaciones de mas de unos miles de tokens.
+- Experimentacion en portatiles con GPU de 8-12 GB: las cuantizaciones i1-Q3_M (10,8 GB) o i1-IQ3_S (10,5 GB) permiten ejecutar el modelo con calidad degradada de forma controlada gracias al calibrado imatrix, algo que las cuantizaciones estaticas Q2/Q3 consiguen con mayor perdida.
+- Servidores de bajo presupuesto en CPU: con la variante i1-Q2_K (9,0 GB) o i1-IQ2_M (8,2 GB) y llama.cpp en CPU se puede servir el modelo en entornos sin GPU; el coste es una perdida de calidad significativa.
+- Evaluacion comparativa de cuantizaciones: las 23 variantes del repo permiten medir en un mismo modelo la degradacion por nivel de bits y decidir el compromiso entre tamano en disco y calidad para cada aplicacion.
+- Investigacion sobre cuantizacion: el fichero imatrix.gguf incluido permite a terceros generar cuantizaciones propias o reproducir las de mradermacher, util para estudiar el impacto del calibrado en modelos de ~24 B.
+- Despliegue en entornos con GPU con memoria limitada frente a fp16: en una A100 de 40 GB caben las variantes Q6_K (19,4 GB) sobradamente, dejando espacio para batch grande y KV cache; en una H100 de 80 GB se puede tambien ejecutar el modelo base en bf16 si se desea.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. Ni la model card del repo cuantizado ni los metadatos del Hub incluyen tablas de MMLU, HumanEval, GSM8K ni metricas de perplejidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada segun cuantizacion (aproximaciones tipicas para 24B, no confirmadas por la model card): Q4_K_M alrededor de 13-15 GB, Q5_K_M alrededor de 16-18 GB, Q6_K alrededor de 19-21 GB, IQ3/IQ2 en el rango de 7-11 GB. El repositorio completo pesa 68,2 GB, por lo que se debe descargar solo la variante deseada.
-- GPUs recomendadas: RTX 4090 (24 GB), RTX 3090 (24 GB) o A6000 para cuantizaciones Q5/Q6; A100 40/80 GB o H100 para Q6_K y margen de contexto.
-- Cabe en GPUs consumer: si, en tarjetas de 24 GB con Q4/Q5/Q6 y en tarjetas de 12-16 GB con IQ2/IQ3 o descarga parcial a RAM.
-- Opciones de despliegue: llama.cpp, Ollama, motores compatibles con GGUF y servidores con endpoints compatibles. El repositorio incluye la etiqueta `endpoints_compatible`.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia (solo pesos, mas KV cache y overhead): IQ1_S ~5,4 GB; IQ2_M ~8,2 GB; Q3_K_M ~11,6 GB; Q4_K_M ~14,4 GB; Q5_K_M ~16,9 GB; Q6_K ~19,4 GB. A estos valores hay que anadir entre 1 y 4 GB segun la longitud de contexto y el tamano de batch.
+- GPU recomendadas: A100 40/80 GB, H100 80 GB o L40S 48 GB para todas las cuantizaciones con contexto amplio; RTX 4090 (24 GB) o RTX 3090 (24 GB) para hasta Q6_K; RTX 4080/4070 Ti Super (16 GB) para Q4_K_M o IQ4_XS; RTX 3070/3060 de 8-12 GB solo con cuantizaciones IQ2 o Q3.
+- Cabe en GPU de consumo: si en RTX 4090, 3090 y 4080; de forma justa en GPU de 16 GB con Q4_K_M y contexto moderado; en GPU de 12 GB solo con IQ2_XS/IQ2_S o i1-Q2_K.
+- Opciones de despliegue: llama.cpp, Ollama, cada framework que cargue GGUF (por ejemplo, servidores compatibles con API OpenAI segun la etiqueta `endpoints_compatible`), vLLM con soporte GGUF y TGI. El uso indicado por el autor en la model card es GGUF con llama.cpp.
+- Latencia y throughput estimados: no disponible. Dependera de la GPU, la cuantizacion y la longitud de contexto; no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Cyberdonia-24B-v15-i1-GGUF (este repo) | 23,57B | no disponible | no disponible | Hugging Face, GGUF | Cuantizaciones imatrix en ingles; modelo base 24B-Suite/Cyberdonia-24B-v15 |
-| Cyberdonia-24B-v15-GGUF (static quants) | 23,57B | no disponible | no disponible | Hugging Face, GGUF | Mismo modelo base, cuantizaciones estaticas en lugar de imatrix ponderada |
-| 24B-Suite/Cyberdonia-24B-v15 | 23,57B | no disponible | no disponible | Hugging Face, pesos transformers | Modelo base sin cuantizar |
+No se conoce con detalle la arquitectura del modelo base ni hay benchmarks publicados, por lo que no es posible comparar rendimiento. En cuanto a parametros, contexto y disponibilidad:
 
-No se dispone de modelos comparables con datos de rendimiento en la informacion facilitada; la comparativa se limita a variantes del mismo modelo.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Cyberdonia-24B-v15-i1-GGUF | 23,6 B | no disponible | no disponible | GGUF en Hugging Face (mradermacher) |
+| Cyberdonia-24B-v15 (base) | 23,6 B | no disponible | no disponible | Hugging Face (24B-Suite) |
+| Cyberdonia-24B-v15-GGUF (estaticas) | 23,6 B | no disponible | no disponible | GGUF en Hugging Face (mradermacher) |
+| Alternativas de ~24 B | no disponible | no disponible | no disponible | no disponible |
+
+La unica comparativa documentada dentro del ecosistema de este modelo es entre cuantizaciones i1 (calibradas con imatrix) y las estaticas del repo `Cyberdonia-24B-v15-GGUF`, donde la model card recomienda IQ-quants sobre no-IQ de tamano similar. No hay informacion sobre otros modelos de la misma categoria para comparar rendimiento o calidad.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- Riesgo de alucinacion: no hay evaluaciones publicadas; al ser un modelo conversacional de 24B sin benchmarks, se debe validar en produccion antes de usar en tareas criticas.
-- Limitaciones de idioma: solo soporta ingles (`language: en`); el rendimiento en castellano u otros idiomas no esta garantizado.
-- Limitaciones de contexto: la longitud de contexto no esta disponible, por lo que no se debe asumir ventanas largas en produccion.
-- Licencia: no disponible; antes de uso comercial es imprescindible verificar la licencia del modelo base 24B-Suite/Cyberdonia-24B-v15 y la del repositorio de cuantizaciones.
-- Cuantizacion: las variantes IQ1 e IQ2 sacrifican calidad de forma notable; para tareas de razonamiento o codigo se recomiendan Q4_K_M o superiores.
-- Fecha de creacion reciente (diciembre de 2026) y cero descargas y likes en el momento de la ficha; el repositorio esta poco validado por la comunidad.
-- El autor indica que es una cuantizacion de terceros; cualquier problema del modelo base se traslada a estas variantes.
+- Licencia no disponible: el uso comercial, la redistribucion y la modificacion no pueden verificarse con la informacion publicada. Es imprescindible consultar la licencia del modelo base `24B-Suite/Cyberdonia-24B-v15` antes de cualquier uso en produccion.
+- Solo ingles: no se documenta soporte multilingue; el uso en castellano u otros idiomas producira calidad inferior o errores.
+- Longitud de contexto no disponible: no se puede planificar aplicaciones que requieran ventanas largas sin verificar la configuracion del modelo base.
+- Las cuantizaciones de menos de 4 bits (IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S) degradan notablemente la calidad; el propio autor las califica como "for the desperate" o "mostly desperate". En produccion conviene usar Q4_K_M o superior.
+- Riesgo de alucinacion no cuantificado: no hay benchmarks ni datos de evaluacion publicados, por lo que no es posible estimar la fiabilidad factual del modelo.
+- Sesgos conocidos: no disponibles en la informacion publicada.
+- La informacion sobre arquitectura, contexto y entrenamiento es escasa, lo que dificulta auditar el modelo para casos de uso regulados.
+- El tamano total del repositorio es de 253,6 GB debido a las 23 variantes de cuantizacion; descargar solo el fichero GGUF necesario y no el repo completo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/Cyberdonia-24B-v15-i1-GGUF
+- Repositorio Hugging Face (cuantizaciones i1): https://huggingface.co/mradermacher/Cyberdonia-24B-v15-i1-GGUF
 - Modelo base: https://huggingface.co/24B-Suite/Cyberdonia-24B-v15
 - Cuantizaciones estaticas: https://huggingface.co/mradermacher/Cyberdonia-24B-v15-GGUF
-- Pagina de resumen de cuantizaciones: https://hf.tst.eu/model#Cyberdonia-24B-v15-i1-GGUF
-- Peticiones de modelos (FAQ): https://huggingface.co/mradermacher/model_requests
-- Grafica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Listado de ficheros del modelo: https://hf.tst.eu/model#Cyberdonia-24B-v15-i1-GGUF
+- Preguntas frecuentes y peticiones de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Grafica comparativa de calidades de cuantizacion (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
 - Notas de Artefact2 sobre cuantizacion: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- README de referencia de TheBloke sobre uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- nethype GmbH: https://www.nethype.de/
-- Perfil de @nicoboss: https://huggingface.co/nicoboss
+- Ejemplo de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

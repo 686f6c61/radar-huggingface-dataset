@@ -5,7 +5,7 @@
   "author": "litetune",
   "url": "https://huggingface.co/litetune/qwen3-0.6b-litert-lm",
   "created_at": "2026-12-26T02:16:04.000Z",
-  "updated_at": "2026-12-26T02:21:01.000Z",
+  "updated_at": "2026-12-26T17:31:05.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

@@ -5,7 +5,7 @@
   "author": "ThakiCloud",
   "url": "https://huggingface.co/ThakiCloud/SKILLRET-Edge-22M-drift-mixed",
   "created_at": "2026-09-16T05:13:43.000Z",
-  "updated_at": "2026-11-02T23:18:52.000Z",
+  "updated_at": "2026-12-23T16:45:04.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "feature-extraction",
@@ -15,8 +15,8 @@
   ],
   "tags": [
     "sentence-transformers",
-    "safetensors",
     "bert",
+    "custom_code",
     "feature-extraction",
     "retrieval",
     "skill-retrieval",
@@ -37,17 +37,15 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 7,
+  "downloads_30d": 53,
   "trending_score": 0,
   "parameters": 22713216,
   "parameters_human": "22.7M",
-  "storage_bytes": 59578144,
+  "storage_bytes": 59646968,
   "storage_human": "60 MB",
   "context_length": null,
   "base_model": "ThakiCloud/SKILLRET-Edge-22M",
-  "formats": [
-    "safetensors"
-  ],
+  "formats": [],
   "is_conversational": false,
   "gated": false,
   "disabled": false,
@@ -57,11 +55,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - daveebbelaar/document-copilot",
-      "url": "https://github.com/daveebbelaar/document-copilot",
-      "snippet": "Driftwood Capital — fictional independent investment research firm. Their analysts spend half their week reading 10-Ks and 10-Qs …"
-    }
-  ]
+  "sources": []
 }

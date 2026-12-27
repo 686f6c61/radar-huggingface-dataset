@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Unlimited-SVG-MLX-8bit",
   "created_at": "2026-12-01T08:39:18.000Z",
-  "updated_at": "2026-12-24T09:53:07.000Z",
+  "updated_at": "2026-12-26T08:26:36.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 3,
-  "downloads_30d": 1521,
+  "downloads_30d": 1541,
   "trending_score": 0,
   "parameters": 3336106240,
   "parameters_human": "3.34B",

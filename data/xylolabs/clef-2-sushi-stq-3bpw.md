@@ -2,93 +2,105 @@
 
 ## Resumen
 
-clef-2-Sushi-STQ-3bpw es una version cuantizada del modelo Cloudflare/clef-2, desarrollada por Xylolabs y publicada en diciembre de 2026. Se trata de una cuantizacion trellis STQ de 3 bits por peso (3bpw) generada con el framework Sushi, que comprime los pesos expertos del modelo original a 12,24 GB mientras mantiene el total de pesos en 56,98 GB, con el resto de componentes (torre de vision, `joint_head` y fragmentos PLE n-gram) en BF16 sin modificar.
+clef-2-Sushi-STQ-3bpw es un paquete de pesos cuantizados a 3 bits por peso (bpw) del modelo Cloudflare/clef-2, generado por Xylolabs mediante su metodo STQ y empaquetado para el runtime Sushi. El modelo base es un modelo de decision multimodal (pipeline image-text-to-text) con arquitectura MoE denominada qwen4_moe segun las etiquetas del repositorio, aunque no se publican el numero de parametros ni la longitud de contexto.
 
-El modelo es un image-text-to-text basado en la arquitectura Qwen4 MoE y orientado a tareas de decision (los tags incluyen `decision-model`, `cloudflare` y `clef-2`), con una cabeza de decision `JointSchemaHead` que responde a preguntas de opcion multiple, `noul` y `score`. Su relevancia radica en que permite desplegar un modelo multimodal de gran tamano con calidad casi identica al BF16 original: una tasa de acuerdo del 100% en las 49 preguntas de decision evaluadas y un KL medio de 0,12 en texto.
+La relevancia de esta ficha radica en que la cuantizacion a 3 bpw reduce el peso total del pack a 56,98 GB (frente a 61,01 GB de la variante de 4 bpw) manteniendo los 49/49 aciertos de decision respecto al BF16 original, con una KL media de tokens de 0,1209 y un Top-1 del 85,8 %. Es un artefacto de despliegue, no un modelo entrenado desde cero: requiere descargar diez ficheros ngram del repositorio upstream Cloudflare/clef-2 para completar el pack.
 
-La ficha no dispone de informacion del autor sobre numero de parametros, contexto, idiomas ni datos de entrenamiento; esos campos se marcan como no disponibles.
+La licencia Apache 2.0 del modelo original se mantiene sin cambios y el repositorio incluye un fichero NOTICE con las modificaciones introducidas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen4 MoE (segun tags `qwen4_moe`, `qwen4`); multimodal image-text-to-text con `joint_head` de decision |
-| Parametros totales | no disponible |
+| Arquitectura | qwen4_moe (MoE, segun etiquetas del repositorio); detalles de capas no disponibles |
+| Parametros totales | no disponible (el recuento de parametros no esta verificado) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | STQ trellis a 3 bits por peso (3bpw) en capas expertas; BF16 en torre de vision, `joint_head` y PLE n-gram |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (LICENSE de upstream incluido sin cambios; NOTICE con modificaciones) |
-| Formato de pesos | safetensors (repo de 18,8 GB; total de pesos 56,98 GB) |
+| Tipos de cuantizacion | STQ a 3 bits por peso (3 bpw); el repositorio incluye etiqueta "8-bit" sin detalle adicional |
+| Idiomas soportados | no disponibles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 18,8 GB |
+| Tamano del pack completo | 56,98 GB (incluye pesos de expertos: 12,24 GB) |
+| Modelo base | Cloudflare/clef-2 (revision 0fe0dd34811ce7402715d7f37ea48ae3147394df) |
+| Pipeline | image-text-to-text |
+| Runtime | Sushi (beamivalice/sushi) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Cloudflare/clef-2, una arquitectura MoE Qwen4 de tipo image-text-to-text con una cabeza de decision adicional (`joint_head`, 218,4 MB en BF16) y modulos PLE n-gram almacenados en fragmentos separados (`ngram-00000..00009` no incluidos en este repo) mas `mtp-0.safetensors`. La cuantizacion ha sido aplicada exclusivamente a las capas expertas mediante Sushi STQ trellis y el framework `tensix-bfp-gptq` de Xylolabs; no hay un proceso de entrenamiento propio, es una transformacion post-entrenamiento del checkpoint `0fe0dd34811c`.
+El modelo base Cloudflare/clef-2 se etiqueta como qwen4_moe, lo que indica una arquitectura de mezcla de expertos, y como decision-model, orientado a tareas de decision multimodal (entrada de imagen y texto). No se dispone de informacion sobre el numero de capas, dimensiones ocultas, numero de expertos, tokens de entrenamiento, composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documenta ninguna innovacion de atencion o decodificacion especulativa.
 
-La evaluacion del autor se realizo en una NVIDIA H200 con PyTorch y decodificacion STQ trellis exacta, comparando contra el BF16 de upstream en WikiText-2, chat, texto reservado y 20 registros de decision deterministicos de Clef-2 (49 preguntas de tipo `choice`, `noul` y `score`) usando la cabeza BF16 sin modificar. No se proporciona informacion sobre tokens de entrenamiento, composicion del dataset ni fases de RLHF/DPO.
+El trabajo de Xylolabs consiste exclusivamente en la cuantizacion post-entrenamiento: genera pesos STQ a 3 bpw y los empaqueta para el runtime Sushi. El proceso de reconstruccion exige completar el pack con los ficheros ngram-00000 a ngram-00009 descargados del repositorio upstream y verificar su integridad con el fichero ngram-upstream.sha256. La evaluacion publicada por el autor compara la fidelidad de la cuantizacion frente al modelo BF16 en WikiText-2, chat y texto reservado, midiendo KL media de tokens, acuerdo Top-1 y coincidencia en decisiones.
 
 ## Capacidades
 
-- Generacion de texto en un modelo MoE multimodal (tags `image-text-to-text`, `qwen4_moe`).
-- Tareas de decision estructurada mediante `JointSchemaHead`: preguntas de `choice` (opcion multiple), `noul` y `score`.
-- Entrada de imagen y texto (pipeline image-text-to-text).
-- Mecanismo MTP (multi-token prediction) presente en el checkpoint (`mtp-0.safetensors`).
-- Componente PLE n-gram para prediccion asistida por n-gramas.
-- No hay evidencia en la informacion proporcionada de soporte de tool calling, agentes o modos de razonamiento adicionales.
+- Generacion de texto y razonamiento multimodal image-text-to-text, segun el pipeline declarado.
+- Clasificacion y toma de decisiones: el autor reporta 49/49 coincidencias de decision frente al BF16 de referencia.
+- Cuantizacion a 3 bpw con runtime Sushi, pensada para reducir huella de memoria frente a la variante de 4 bpw y al modelo original.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles (no se declaran idiomas).
+- Capacidades especiales (modo thinking, vision, audio): solo se confirma la entrada image-text-to-text; no hay detalle sobre modo thinking ni audio.
 
 ## Casos de uso
 
-- Enrutamiento y clasificacion de decisiones: el `joint_head` permite emitir decisiones estructuradas (`choice`, `noul`, `score`) con un KL medio de 0,001135 frente al BF16, adecuado para pipelines de enrutamiento automatico que requieren respuestas cerradas y verificables.
-- Inferencia multimodal de bajo coste de memoria: con los pesos expertos en 12,24 GB, se puede servir el modelo en GPUs de 24-48 GB reduciendo la huella respecto al BF16 completo (56,98 GB de pesos totales).
-- Evaluacion de calidad de cuantizacion en modelos MoE: el repo publica KL medio, Top-1 y acuerdo de decision, por lo que sirve como baseline reproducido para comparar otras cuantizaciones trellis.
-- Servicio de texto y chat con degradacion controlada: el acuerdo Top-1 del 85,80% y KL medio de 0,120941 en WikiText-2, chat y texto reservado permiten usar el modelo en tareas generativas donde un 3bpw es aceptable.
-- Investigacion sobre prediccion multi-token y n-gramas: el checkpoint incluye `mtp-0.safetensors` y el mecanismo PLE n-gram, util para experimentos de decodificacion especulativa o aceleracion por n-gramas.
-- Despliegue en entornos con licencia permisiva: al conservar Apache-2.0, se puede integrar en productos propietarios manteniendo el NOTICE de modificaciones.
+- Despliegue de un modelo de decision multimodal en infraestructura con memoria limitada: el pack de 56,98 GB con 12,24 GB de pesos de expertos permite servir clef-2 en nodos donde la variante BF16 o la de 4 bpw no caben, manteniendo 49/49 coincidencias de decision.
+- Validacion de calidad de cuantizacion en pipelines internos: el autor publica metricas de KL media, Top-1 y coincidencia de decision que permiten comparar 3 bpw frente a 4 bpw (KL 0,1209 frente a 0,0682; Top-1 85,8 % frente a 89,2 %) antes de adoptar una variante.
+- Reproduccion de evaluaciones sobre WikiText-2 y texto reservado: el repositorio incluye BENCHMARKS.md con textos y metodo, lo que facilita auditar la degradacion introducida por la cuantizacion.
+- Clasificacion de pares imagen-texto en entornos de investigacion: al ser un decision-model con pipeline image-text-to-text, encaja en tareas de evaluacion de decisiones condicionadas por imagen y texto.
+- Integracion en el runtime Sushi: el flujo de descarga y verificacion con ngram-upstream.sha256 permite montar el pack en despliegues que ya usan beamivalice/sushi.
+- Comparativa de variantes de cuantizacion en un model zoo: la guia de Model Zoo de Xylolabs documenta el recorrido de ejecucion de este checkpoint, util para seleccionar entre 3 bpw y 4 bpw segun restricciones de memoria y tolerancia a perdida de fidelidad.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (medidos en NVIDIA H200, PyTorch, decodificacion STQ trellis exacta contra BF16 de upstream):
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor publica metricas de fidelidad de cuantizacion frente al BF16:
 
-| Variante | Capas expertas | Pesos totales | Mean KL | Mean Top-1 | Decision agree (49 Q) | Decision KL |
-|---|---:|---:|---:|---:|---:|---:|
-| `Sushi-STQ-3bpw` | 12,24 GB | 56,98 GB | 0,120941 | 85,80% | 49/49 (100,00%) | 0,001135 |
+| Checkpoint | Peso total | Pesos de expertos | KL media de tokens | Token Top-1 | Coincidencias de decision | KL de decision |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Sushi STQ 3 bpw | 56,98 GB | 12,24 GB | 0,1209 | 85,8 % | 49/49 | 0,0011 |
+| Sushi STQ 4 bpw | 61,01 GB | 16,26 GB | 0,0682 | 89,2 % | 49/49 | 0,0007 |
 
-No se han publicado resultados de benchmarks clasicos (MMLU, HumanEval, GSM8K) en la informacion disponible. El desglose por split esta en `BENCHMARKS.md` del repositorio.
+Las metricas se calculan sobre WikiText-2, chat y texto reservado. Una KL media de tokens menor indica mayor cercania a las probabilidades del BF16 upstream.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Como referencia dimensional, el repo ocupa 18,8 GB y las capas expertas cuantizadas suman 12,24 GB; los pesos totales del modelo base son 56,98 GB.
-- GPU recomendadas: NVIDIA H200 para la evaluacion publicada con decodificacion trellis exacta; no se especifican otras GPU.
-- GPU de consumo: no confirmado. El tamano del repo (18,8 GB) y los 12,24 GB de expertos sugieren que no cabe en GPUs de 8-12 GB, pero el autor no da una estimacion de VRAM de inferencia.
-- Opciones de despliegue: no se enumeran frameworks de servido (vLLM, llama.cpp, Ollama o TGI no aparecen en la informacion). El repo incluye `joint_schema_model.py` y la guia de ejecucion de Model Zoo.
+- El pack completo ocupa 56,98 GB en disco, de los cuales 12,24 GB corresponden a pesos de expertos; el repositorio descargado pesa 18,8 GB y requiere anadir los diez ficheros ngram del upstream.
+- VRAM estimada para inferencia: no disponible. No se publican requisitos de memoria ni se puede inferir el tamano de pesos a partir del recuento de parametros no verificado.
+- GPU recomendadas: no disponible. Dado el volumen del pack, un despliegue completo excede la memoria de cualquier GPU de consumo individual; no obstante, el autor no publica configuraciones de referencia.
+- Cabe en GPU de consumo: no disponible.
+- Opciones de despliegue: runtime Sushi (beamivalice/sushi) es el unico runtime documentado. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este checkpoint.
 - Latencia y throughput: no disponibles.
-- Nota operativa: es necesario descargar y renombrar los fragmentos `ngram-00000..00009` desde Cloudflare/clef-2 en la revision `0fe0dd34811ce7402715d7f37ea48ae3147394df` y verificar los SHA-256 antes de usar el modelo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Xylolabs/clef-2-Sushi-STQ-3bpw | no disponible (expertos 12,24 GB; total 56,98 GB) | no disponible | Mean KL 0,120941; Top-1 85,80%; decision 49/49; KL 0,001135 | Apache-2.0 | Hugging Face, 128 descargas |
-| Cloudflare/clef-2 (BF16 original) | no disponible (pesos totales 56,98 GB) | no disponible | Referencia de evaluacion (BF16) | Apache-2.0 | Hugging Face |
-| Otras cuantizaciones STQ del mismo base | no disponible | no disponible | el grafico del repo compara KL medio y Top-1 por tamano de cuantizacion, sin cifras en texto | Apache-2.0 | no disponible |
+| Modelo | Pesos totales | Pesos de expertos | KL media de tokens | Token Top-1 | Coincidencias de decision | Licencia |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| clef-2-Sushi-STQ-3bpw | 56,98 GB | 12,24 GB | 0,1209 | 85,8 % | 49/49 | Apache 2.0 |
+| clef-2-Sushi-STQ-4bpw | 61,01 GB | 16,26 GB | 0,0682 | 89,2 % | 49/49 | Apache 2.0 |
+| Cloudflare/clef-2 (BF16 upstream) | no disponible | no disponible | referencia | referencia | referencia | Apache 2.0 |
 
-No hay disponibilidad de datos de otros modelos comparables dentro de la informacion proporcionada.
+No se dispone de datos de otros modelos comparables de la misma categoria (decision-model multimodal MoE) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La informacion del autor no detalla tamano de parametros, contexto, idiomas ni sesgos; cualquier uso en produccion debe validarse contra esos huecos.
-- La cuantizacion introduce degradacion medible: Mean KL de 0,120941 y Top-1 de 85,80%, lo que implica un 14,20% de no coincidencia a nivel de top-1 en texto.
-- La evaluacion de decision se limita a 49 preguntas y 20 registros; es una muestra pequena para garantizar comportamiento en dominios diferentes.
-- El repo no es autocontenido: faltan los fragmentos `ngram-00000..00009`, que deben descargarse de Cloudflare/clef-2 y renombrarse; sin ellos el modelo no funciona correctamente.
-- Licencia Apache-2.0 con obligacion de conservar LICENSE y NOTICE de modificaciones; revisar el aviso antes de redistribuir.
-- No se documentan limitaciones de contexto, idioma, alucinacion o seguridad; se recomienda evaluar antes de exponerlo a usuarios finales.
-- Existe riesgo de alucinacion propio de los modelos generativos, no cuantificado en la informacion disponible.
+- El checkpoint no es autocontenido: sin los ficheros ngram-00000 a ngram-00009 del upstream Cloudflare/clef-2 y la verificacion con ngram-upstream.sha256, el pack no es funcional.
+- La cuantizacion a 3 bpw degrada la fidelidad frente a 4 bpw: KL media de tokens de 0,1209 frente a 0,0682 y Top-1 del 85,8 % frente al 89,2 %. Aunque las decisiones coinciden en 49/49, la distribucion de probabilidades por token es menos fiel.
+- Sesgos conocidos: no disponibles.
+- Riesgo de alucinacion: no cuantificado en la informacion proporcionada.
+- Idiomas soportados: no declarados; se desconoce la cobertura multilingue.
+- Longitud de contexto: no disponible, lo que impide planificar cargas de contexto largo.
+- Restricciones de licencia: Apache 2.0 sin cambios respecto al upstream; las modificaciones se detallan en el fichero NOTICE del repositorio. No se identifican clausulas adicionales en la informacion disponible.
+- Advertencia de produccion: el recuento de parametros del repositorio no esta verificado y no debe usarse para estimar VRAM ni tamano de pesos; las cifras de memoria deben obtenerse de despliegues reales con el runtime Sushi.
+- La informacion sobre el modelo base es escasa: no hay datos de arquitectura detallada, entrenamiento ni benchmarks estandar publicados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/clef-2-Sushi-STQ-3bpw
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/clef-2-Sushi-STQ-3bpw
 - Modelo base: https://huggingface.co/Cloudflare/clef-2
-- Guia de ejecucion Model Zoo: https://modelzoo.xylolabs.com/m/clef-2-sushi-stq-3bpw/
-- Framework Sushi: https://github.com/beamivalice/sushi
-- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks por split: https://huggingface.co/Xylolabs/clef-2-Sushi-STQ-3bpw/blob/main/BENCHMARKS.md
+- Variante de 4 bpw: https://huggingface.co/Xylolabs/clef-2-Sushi-STQ-4bpw
+- Guia de ejecucion en el Model Zoo de Xylolabs: https://modelzoo.xylolabs.com/m/clef-2-sushi-stq-3bpw/
+- Runtime Sushi: https://github.com/beamivalice/sushi
+- Repositorio tensix-bfp-gptq (referenciado en los recursos graficos): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Fichero de benchmarks (relativo al repositorio): ./BENCHMARKS.md
+- Licencia (relativa al repositorio): ./LICENSE
+- Aviso de modificaciones (relativo al repositorio): ./NOTICE

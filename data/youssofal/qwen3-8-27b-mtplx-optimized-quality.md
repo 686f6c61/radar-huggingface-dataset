@@ -2,122 +2,106 @@
 
 ## Resumen
 
-Qwen3.8-27B-MTPLX-Optimized-Quality es una cuantización de 8 bits del checkpoint Qwen3.8-27B (27.356.723.952 parámetros) empaquetada por el usuario Youssofal para MTPLX, un runtime de decodificación especulativa con predicción multi-token (MTP) nativo sobre Apple Silicon. El modelo no introduce pesos nuevos: es un artefacto de distribución que preserva la cabeza MTP del modelo original y mantiene en 16 bits las partes sensibles (kernels de convolución GDN, estado recurrente, normalizaciones y toda la cabeza MTP), mientras cuantiza a 8 bits con grupos de 64 pesos el resto de matrices. Su propósito es ejecutar Qwen 3.8 27B en un Mac con fidelidad casi bf16 y velocidades superiores a 40 tok/s.
+Qwen3.8-27B-MTPLX-Optimized-Quality es un paquete de pesos cuantizados a 8 bits en formato MLX del modelo Qwen/Qwen3.8-27B, preparado por el usuario Youssofal para ejecutarse con MTPLX, un runtime de inferencia optimizado para Apple Silicon. El modelo base, desarrollado por Qwen (Alibaba), es un transformer denso de 27.000 millones de parametros con torre de vision, ventana de contexto de 262.144 tokens y un cabezal de borrador (draft head) propio para decodificacion especulativa.
 
-La relevancia de esta ficha es doble. Por un lado, documenta una práctica creciente: la publicación de artefactos de inferencia específicos de hardware (MLX, Apple Silicon) en lugar de pesos genéricos. Por otro, cuantifica el compromiso calidad/velocidad con métricas concretas: el autor reporta un 99,3 % de acuerdo top-1 y una divergencia KL de 0,0005 frente al checkpoint bf16, medidos sobre 2.389 posiciones de código, prosa, JSON y un aviso multilingüe.
-
-El contexto declarado es de 262.144 tokens, el peso descargable es de 29,4 GB y el pico de memoria unificada medido es de 32,7 GB, lo que exige un Mac con 36 GB o más. La licencia del artefacto es Apache 2.0, heredada del modelo base. No se dispone de información sobre idiomas soportados en los metadatos de Hugging Face ni en la model card.
+La relevancia de este paquete radica en que conserva casi toda la distribucion de probabilidad original en BF16 —divergencia KL media de 0,00105 en textos de codigo y 0,0005 en textos mixtos, con un 99,3 % de coincidencia en el top-1— mientras reduce el espacio en disco a 29,97 GB. Está pensado para Macs con Apple Silicon de las series M3, M4 y M5 con 64 GB de memoria unificada o mas (ajustado en 48 GB), y soporta vision, tool calling y agentes de programacion como Claude Code, Codex, OpenCode, Pi y Hermes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Qwen3.8 con cabeza MTP y capas GDN (según referencias del autor a kernels de convolución GDN); detalles completos del modelo base no disponibles |
-| Parametros totales | 27.356.723.952 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | 8 bits dinámica con grupos de 64 pesos; componentes sensibles en 16 bits (kernels GDN, estado recurrente, normas, cabeza MTP) |
+| Arquitectura | Transformer denso con torre de vision y cabezal de borrador para decodificacion especulativa (multi-token prediction) |
+| Parametros totales | 27.000 millones (modelo base Qwen/Qwen3.8-27B) |
+| Parametros activos | No aplica: modelo denso, todos los parametros participan en cada token |
+| Longitud de contexto | 262.144 tokens (65.536 tokens en equipos de 48 GB) |
+| Tipos de cuantizacion | 8 bits en grupos de 64 para todas las matrices del LM y del cabezal de borrador; convoluciones, normalizaciones y torre de vision (333 tensores) en 16 bits |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería mtplx); configuración adicional en `mtplx_runtime.json` |
-
-Datos adicionales del artefacto: tamaño del repositorio 30,8 GB, descarga declarada 29,4 GB, pico de memoria unificada medido 32,7 GB, profundidad MTP 3, 3.683 descargas y 71 likes en el momento de la consulta.
+| Formato de pesos | Safetensors en formato MLX (libreria mtplx), 29,97 GB de descarga, 30,8 GB de repositorio |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no entrena ningún modelo: es una cuantización del checkpoint Qwen/Qwen3.8-27B. La model card menciona que el modelo base emplea capas GDN (cuyos kernels de convolución y parámetros de estado recurrente se conservan en 16 bits por su sensibilidad numérica) y una cabeza de predicción multi-token (MTP) que se mantiene íntegra en 16 bits para que MTPLX pueda generar borradores y verificarlos en una sola pasada. El resto de matrices de pesos se cuantiza a 8 bits con grupos de 64 pesos, lo que sitúa el artefacto como la variante de mayor fidelidad de las tres publicadas por el autor (frente a Optimized Speed, de 4 bits, y Bare Speed).
+El modelo base es un transformer denso de 27.000 millones de parametros de Qwen, con torre de vision integrada para entrada image-text-to-text. Al ser denso, todos los parametros se activan en cada token, lo que lo hace mas lento que un modelo MoE de tamano equivalente. Incluye un cabezal de borrador propio que permite a MTPLX proponer hasta tres tokens por adelantado, validados despues por el modelo completo con la regla exacta de rechazo, de modo que las respuestas conservan las probabilidades originales del modelo.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si el modelo base utilizó RLHF, DPO u otras técnicas de alineamiento. La innovación técnica destacable no está en los pesos sino en el runtime: MTPLX aplica decodificación especulativa exacta, aceptando borradores mediante la regla de razón de probabilidades más remuestreo residual, de modo que la salida sigue la distribución del modelo a cualquier temperatura. El autor reporta aceptación de borradores por profundidad de 0,96, 0,88 y 0,79 en una tarea de código, con un coste de verificación de 63,5 ms por ronda, y una mejora del 19,9 % de profundidad 3 sobre profundidad 2 en razonamiento largo.
+Este paquete concreto no ha sido reentrenado: es una cuantizacion de Qwen/Qwen3.8-27B. La cuantizacion aplica 8 bits en grupos de 64 a todas las matrices del modelo de lenguaje y del cabezal de borrador, manteniendo en 16 bits las convoluciones, las normalizaciones y los 333 tensores de la torre de vision. El autor no proporciona detalles sobre los datos de entrenamiento originales del modelo base (numero de tokens, composicion del dataset, RLHF/DPO), por lo que no estan disponibles en esta ficha.
 
 ## Capacidades
 
-- Generación de texto conversacional y de código: el autor etiqueta el artefacto explícitamente para coding y lo prueba con tareas de reescritura de ficheros y generación desde cero.
-- Razonamiento con niveles de esfuerzo configurables: la model card indica que funcionan los niveles xhigh, medium y low, y que el "thinking preservado" fluye por la ruta MTP.
-- Razonamiento de contexto largo: se reportan respuestas de 34.000 y 46.000 tokens en modo xhigh, dentro de una ventana de 262.144 tokens.
-- Decodificación especulativa exacta: los borradores se aceptan con regla de razón de probabilidades y remuestreo residual, por lo que la distribución de salida se mantiene a cualquier temperatura.
-- Generación de JSON y prosa técnica: el conjunto de evaluación de calidad incluye JSON, código, prosa y un aviso multilingüe.
-- Integración con herramientas de desarrollo: las etiquetas mencionan opencode y claude-code, aunque la model card no detalla el mecanismo de integración.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y multi-step reasoning: no disponible de forma explícita; el modo de razonamiento largo y la integración con editores de código son indicios, pero no se documenta un bucle de agente.
-- Capacidades multimodales (visión, audio): no disponible; el pipeline declarado es text-generation.
+- Generacion de texto y razonamiento con niveles de esfuerzo configurables: low, medium y xhigh.
+- Generacion y edicion de codigo, con soporte declarado para agentes de programacion (Claude Code, Codex, OpenCode, Pi, Hermes).
+- Vision: lectura de capturas de pantalla, diagramas y fotografias mediante la torre de vision completa incluida en el paquete.
+- Tool calling y function calling.
+- Agentes y razonamiento multi-paso.
+- Memoria de conversacion: en un chat, cada mensaje nuevo solo relee lo que ha cambiado respecto a lo ya leido.
+- Decodificacion especulativa mediante cabezal de borrador con validacion exacta por rechazo.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- API compatible con OpenAI y Anthropic mediante `mtplx serve` en `127.0.0.1:8000`.
 
 ## Casos de uso
 
-- Asistencia de código en local sobre MacBook Pro: con 48,3 tok/s en una tarea de código con razonamiento medio dentro de la app MTPLX, el modelo es adecuado para autocompletado, refactorización y revisión de parches sin enviar código a servicios externos, lo que resulta relevante en entornos con requisitos de confidencialidad.
-- Reescritura y mantenimiento de ficheros existentes: el autor mide 87,6 tok/s en la variante Optimized Speed reescribiendo un fichero que acaba de escribir; con esta variante de 8 bits, el caso encaja en tareas de edición iterativa donde la fidelidad al modelo original importa más que la velocidad punta.
-- Razonamiento largo con salidas extensas: con respuestas de 34.000 y 46.000 tokens a 33,2 y 33,1 tok/s en modo xhigh, sirve para análisis de documentos técnicos, auditorías de código o generación de especificaciones extensas dentro de la ventana de 262.144 tokens.
-- Generación estructurada de JSON: el conjunto de evaluación de calidad incluye JSON, y la preservación de la distribución original reduce el riesgo de formatos inválidos en pipelines que consumen la salida de forma programática.
-- Sustitución local de APIs en flujos de desarrollo: la mención a opencode y claude-code sugiere su uso como backend local para asistentes de terminal o IDE, evitando costes por token y dependencia de red.
-- Prototipado e investigación en decodificación especulativa: al conservar la cabeza MTP en 16 bits y publicar métricas de aceptación por profundidad, el artefacto es útil para estudiar el equilibrio entre profundidad de borrador, coste de verificación y throughput.
-- Evaluación de cuantizaciones: con 99,3 % de acuerdo top-1 y KL 0,0005 frente a bf16, sirve como referencia de "cuantización casi sin pérdida" para comparar esquemas de 4 y 8 bits en tareas de código y prosa.
+- Asistente de programacion local: el modelo se ejecuta con `mtplx start claude-code --model Youssofal/Qwen3.8-27B-MTPLX-Optimized-Quality`, integrandose directamente como backend de Claude Code, Codex, OpenCode, Pi o Hermes, sin salida de datos a la nube.
+- Analisis de capturas y diagramas: la torre de vision completa permite introducir imagenes de interfaz, esquemas tecnicos o fotos y pedir explicaciones o cambios de codigo derivados de la imagen.
+- Agentes autonomos con herramientas: el soporte de tool calling y de razonamiento multi-paso habilita flujos de agente que consultan APIs, ejecutan comandos y encadenan decisiones.
+- Procesamiento de documentos largos: con 262.144 tokens de contexto en equipos de 64 GB o mas, se pueden analizar repositorios completos, contratos extensos o logs largos en una sola ventana.
+- Atencion al cliente y chat multi-turno: las conversaciones de hasta 65.536 tokens en 48 GB, junto con la relectura incremental del contexto, permiten sesiones largas sin recargar todo el historial.
+- Inferencia local con privacidad estricta: al ejecutarse integramente en Apple Silicon con MTPLX, el modelo resulta adecuado para entornos donde los datos no pueden salir del equipo.
+- Generacion de codigo con calidad casi identica al BF16: con una divergencia KL de 0,00105 en textos de codigo y un 99,3 % de coincidencia en el top-1, es una alternativa practica cuando no caben los pesos originales en 16 bits.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido por el autor en un MacBook Pro M5 Max, ventiladores al máximo, un solo flujo, muestreo oficial de Qwen 3.8 (temperatura 1,0, top-p 0,95, top-k 20):
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor sí publica metricas de fidelidad de la cuantizacion frente al modelo original en BF16:
 
-| Prueba | tok/s | Runtime |
-|---|---|---|
-| Tarea de código, razonamiento medio, app MTPLX | 48,3 | MTPLX 2.11.3 |
-| Razonamiento largo xhigh, respuesta de 34k tokens | 33,2 | MTPLX 2.11.3 |
-| Razonamiento largo xhigh, respuesta de 46k tokens | 33,1 | MTPLX 2.11.3 |
-| Optimized Speed reescribiendo fichero propio (referencia) | 87,6 | MTPLX 2.10.0 |
-| Bare Speed en tarea de código nueva (referencia) | 65,2 | MTPLX 2.7.0 |
-| Optimized Speed en respuesta de chat de 3k tokens (referencia) | 64,3 | MTPLX 2.10.0 |
+| Paquete | Descarga | Cuantizacion | KL media en codigo | KL media en textos mixtos | Coincidencia top-1 en textos mixtos |
+|---|---:|---|---:|---:|---:|
+| Bare Speed | 16,31 GB | 4 bits | 0,0376 | no medido | no medido |
+| Optimized Speed | 20,70 GB | 4 bits, partes sensibles a 8 bits | 0,0220 | 0,012 | 96,0 % |
+| Optimized Quality | 29,97 GB | 8 bits | 0,00105 | 0,0005 | 99,3 % |
 
-Calidad frente al checkpoint bf16 de Qwen3.8-27B, evaluada con teacher forcing sobre 2.389 posiciones de código, prosa, JSON y un aviso multilingüe (16 de septiembre de 2026):
-
-| Variante | Acuerdo top-1 | KL |
-|---|---|---|
-| Optimized Quality (8 bits dinámica) | 99,3 % | 0,0005 |
-| Optimized Speed (4 bits dinámica) | 96,0 % | 0,012 |
-
-El autor indica además una KL de 0,00105 en su batería de código, 21 veces más cercana que Optimized Speed y 36 veces más que Bare Speed. En exactitud, mil extracciones de cuatro tokens por la ruta rápida coinciden con mil de la ruta simple dentro del propio ruido de esta última. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Las metricas comparan con el modelo original en BF16 sobre 2.389 fragmentos mixtos de codigo, prosa, JSON y otros lenguajes. Asimismo, el autor reporta un rendimiento de 48,3 tokens por segundo en una tarea de codigo con esfuerzo medio en la app de Mac sobre un MacBook Pro con M5 Max (MTPLX 2.7.0, muestreo de Qwen), y de 33,2 y 33,1 tokens por segundo en respuestas de 34.000 y 46.000 tokens con el esfuerzo mas alto.
 
 ## Requisitos de hardware
 
-- Memoria unificada: 36 GB o más para esta variante; el autor indica 32 GB como mínimo para la familia y 36 GB específicamente para Optimized Quality. Pico medido: 32,7 GB.
-- Espacio en disco: 29,4 GB de descarga (repositorio de 30,8 GB).
-- GPU recomendadas: Apple Silicon de la familia M1 a M5 (MacBook Pro, MacBook Air, Mac mini y Mac Studio). Las mediciones se hicieron en un M5 Max. En M1 o M2 el autor recomienda la variante FP16 de este mismo modelo.
-- Cabe en GPU de consumo: sí, en el sentido de Apple Silicon con memoria unificada suficiente; no se documenta soporte para GPU NVIDIA o AMD.
-- Opciones de despliegue: MTPLX, mediante la app de Mac o la CLI (`pip install mtplx` y `mtplx serve --model Youssofal/Qwen3.8-27B-MTPLX-Optimized-Quality`). No se menciona compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: 48,3 tok/s en código con razonamiento medio; 33,2 y 33,1 tok/s en razonamiento xhigh con salidas de 34k y 46k tokens; coste de verificación de 63,5 ms por ronda; aceptación de borradores por profundidad de 0,96, 0,88 y 0,79.
+- Memoria unificada: 64 GB o mas para la configuracion recomendada en M3, M4 y M5; ajuste posible con 48 GB. No es viable con 16-31 GB: el autor recomienda en ese caso Bonsai 2 27B o Qwen 3.5 9B.
+- Chips compatibles: Apple Silicon M3, M4 y M5 (etiquetas del repositorio incluyen M5 Max y M5 Ultra, MacBook Pro y Mac Studio). Para M1 y M2 existe una variante equivalente en FP16.
+- VRAM estimada: los pesos ocupan 29,97 GB, por lo que el requisito real es memoria unificada suficiente para pesos mas cache KV; a 48 GB el contexto maximo planificado es de 65.536 tokens, y a 64 GB o mas es de 262.144 tokens.
+- Despliegue: MTPLX (`brew install youssofal/mtplx/mtplx` o `pip install mtplx`), con comandos `mtplx start` y `mtplx serve`; requiere macOS 14 o posterior y una version actual de MTPLX.
+- Rendimiento estimado: 48,3 tokens por segundo en tarea de codigo y 33,1-33,2 tokens por segundo con contextos muy largos y esfuerzo maximo, segun el autor en un M5 Max.
+- No esta pensado para GPU NVIDIA; el formato MLX es especifico de Apple Silicon.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Calidad vs bf16 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Qwen3.8-27B-MTPLX-Optimized-Quality (este) | 27,36 B | 262.144 | 8 bits dinámica, grupos de 64 | 99,3 % top-1, KL 0,0005 | Apache 2.0 | Hugging Face, runtime MTPLX |
-| Qwen3.8-27B-MTPLX-Optimized-Speed | 27,36 B (base) | 262.144 (base) | 4 bits dinámica | 96,0 % top-1, KL 0,012 | Apache 2.0 | Hugging Face, runtime MTPLX |
-| Qwen3.8-27B-MTPLX-Bare-Speed | 27,36 B (base) | 262.144 (base) | no disponible | KL 0,00105 en batería de código (36 veces peor que este) | Apache 2.0 | Hugging Face, runtime MTPLX |
-| Qwen/Qwen3.8-27B (bf16) | 27,36 B | 262.144 | bf16 | referencia | Apache 2.0 (según artefacto derivado) | Hugging Face |
+| Modelo | Parametros | Contexto | Formato y tamano | Licencia | Plataforma |
+|---|---|---|---|---|---|
+| Qwen3.8-27B-MTPLX-Optimized-Quality (este) | 27.000 millones, denso | 262.144 tokens (65.536 en 48 GB) | MLX 8 bits, 29,97 GB | Apache 2.0 | Apple Silicon con MTPLX |
+| Qwen/Qwen3.8-27B (original) | 27.000 millones, denso | 262.144 tokens | BF16 | Apache 2.0 | GPUs convencionales y otros runtimes |
+| Qwen3.8-27B-MTPLX-Optimized-Speed | 27.000 millones, denso | 262.144 tokens | MLX 4/8 bits mixtos, 20,70 GB | Apache 2.0 | Apple Silicon con MTPLX |
+| Qwen3.8-27B-MTPLX-Bare-Speed | 27.000 millones, denso | no disponible | MLX 4 bits, 16,31 GB | Apache 2.0 | Apple Silicon con MTPLX |
+| Bonsai 2 27B (mismo modelo segun el autor, memoria reducida) | no disponible | no disponible | MLX con cuantizacion ternaria | Apache 2.0 | Apple Silicon con MTPLX |
 
-Los tres artefactos MTPLX comparten modelo base y ventana de contexto; la diferencia está en el esquema de cuantización y en el compromiso velocidad/fidelidad. No se dispone de datos para comparar con modelos de otros autores y tamaños similares.
+Nota: no se dispone de datos comparativos con modelos de otros fabricantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dependencia de hardware y runtime: el artefacto está empaquetado para MTPLX sobre Apple Silicon; no se documenta su uso con vLLM, llama.cpp, Ollama, TGI ni con GPU NVIDIA o AMD.
-- Requisito de memoria elevado para el segmento: 36 GB de memoria unificada, con un pico medido de 32,7 GB, deja poco margen para otras aplicaciones en máquinas de 36 GB.
-- Rendimiento medido en un único equipo: todas las cifras provienen de un MacBook Pro M5 Max con ventiladores al máximo; el rendimiento en M1, M2 o M3 será inferior, y el autor recomienda la variante FP16 en M1 y M2.
-- Sesgos conocidos: no disponibles en la información proporcionada. Al ser una cuantización del modelo base, hereda los sesgos de Qwen3.8-27B, que no se documentan en la model card.
-- Riesgo de alucinación: no cuantificado. La evaluación de calidad mide fidelidad a la distribución bf16, no veracidad factual.
-- Idiomas: no se especifican los idiomas soportados; la evaluación de calidad incluye un "aviso multilingüe" sin detallar qué lenguas.
-- Licencia: Apache 2.0 permite uso comercial, pero el artefacto deriva de Qwen3.8-27B y conviene verificar las condiciones del modelo base y de los datos con los que fue entrenado antes de desplegarlo en producción.
-- Ausencia de benchmarks estándar: no hay resultados publicados de MMLU, HumanEval, GSM8K ni similares, lo que impide comparar su calidad absoluta con otros modelos de 27B.
-- Métricas autoinformadas: las cifras de velocidad y calidad las publica el autor del artefacto y del runtime, sin verificación independiente en la información disponible.
-- Tool calling y uso agéntico: no se documentan de forma explícita, pese a las etiquetas que mencionan opencode y claude-code.
+- **Riesgo de alucinacion**: el autor no documenta tasas de alucinacion; como todo LLM, puede generar contenido plausible pero incorrecto, y la decodificacion especulativa no lo mitiga (aunque tampoco altera las probabilidades del modelo: cada borrador se verifica con la regla exacta de rechazo).
+- **Idiomas**: la lista de idiomas soportados no esta disponible en la ficha; el autor no detalla el soporte multilingue del modelo base.
+- **Cuota de memoria**: en equipos de 48 GB el contexto maximo planificado baja a 65.536 tokens, muy por debajo de los 262.144 tokens del modelo original.
+- **Plataforma exclusiva**: los pesos estan en formato MLX y solo se ejecutan con MTPLX en Apple Silicon; no son utilizables en vLLM, llama.cpp, Ollama ni GPU NVIDIA.
+- **Rendimiento medido con una sola configuracion**: los datos de velocidad (48,3 y 33 tokens por segundo) provienen de un M5 Max con MTPLX 2.7.0 y no se han remedido en versiones posteriores del runtime.
+- **Licencia**: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen/Qwen3.8-27B; el autor no incluye restricciones adicionales.
+- **Modo S-Mode**: intercambia exactitud por velocidad y esta desactivado por defecto; activarlo puede degradar la fidelidad de las respuestas.
+- **Formato de cuantizacion**: las matrices del LM y del cabezal de borrador estan en 8 bits en grupos de 64; la torre de vision y las normalizaciones permanecen en 16 bits, lo que explica el tamano relativamente elevado del paquete.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Youssofal/Qwen3.8-27B-MTPLX-Optimized-Quality
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Variante Optimized Speed (4 bits): https://huggingface.co/Youssofal/Qwen3.8-27B-MTPLX-Optimized-Speed
+- MTPLX: https://mtplx.com
+- Comparativa de MTPLX: https://mtplx.com/compare/
+- Variante Optimized Speed: https://huggingface.co/Youssofal/Qwen3.8-27B-MTPLX-Optimized-Speed
+- Variante Optimized Speed FP16: https://huggingface.co/Youssofal/Qwen3.8-27B-MTPLX-Optimized-Speed-FP16
+- Variante Optimized Quality FP16: https://huggingface.co/Youssofal/Qwen3.8-27B-MTPLX-Optimized-Quality-FP16
 - Variante Bare Speed: https://huggingface.co/Youssofal/Qwen3.8-27B-MTPLX-Bare-Speed
-- Variante FP16 para M1 y M2: https://huggingface.co/Youssofal/Qwen3.8-27B-MTPLX-Optimized-Quality-FP16
-- Sitio de MTPLX: https://mtplx.com
-- Benchmarks de MTPLX: https://mtplx.com/benchmarks/
-- Notas de la versión 2.11.3: https://mtplx.com/releases/2.11.3/
-- Guía para ejecutar Qwen 3.8 27B en Mac: https://mtplx.com/models/qwen3.8-27b/
-- Comparativa MTPLX vs mlx-serve: https://mtplx.com/compare/mtplx-vs-mlx-serve/
-- Comparativa MTPLX vs oMLX: https://mtplx.com/compare/mtplx-vs-omlx/
-- Comparativa MTPLX vs LM Studio: https://mtplx.com/compare/mtplx-vs-lm-studio/
-- Comparativa MTPLX vs Ollama: https://mtplx.com/compare/mtplx-vs-ollama/
+- Variante Bare Speed FP16: https://huggingface.co/Youssofal/Qwen3.8-27B-MTPLX-Bare-Speed-FP16
+- Bonsai 2 27B (cuantizacion ternaria): https://huggingface.co/Youssofal/Ternary-Bonsai-2-27B-MTPLX-Optimized-Speed
+- Qwen 4 35B-A3B (sugerido desde 36 GB): https://huggingface.co/Youssofal/Qwen4-35B-A3B-MTPLX-Bare-Speed
+- Qwen 3.5 9B FP16 (para equipos M1/M2 de 16-31 GB): https://huggingface.co/Youssofal/Qwen3.5-9B-MTPLX-Optimized-Speed-FP16

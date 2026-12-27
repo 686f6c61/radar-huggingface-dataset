@@ -1,105 +1,103 @@
 # NotSoCompany/notsosafety-vision-small
 
 ## Resumen
+NotSoSafety vision small (`v0.11-preview`) es un clasificador multi-etiqueta de seguridad de imágenes desarrollado por NotSoCompany y publicado bajo licencia Apache 2.0. Se trata de un modelo de destilación de 92.954.940 parámetros (~93 M) construido sobre el encoder de visión `google/siglip2-base-patch16-256`, al que se añade una única cabeza lineal que predice 30 etiquetas organizadas en una taxonomía con prefijo de modalidad (`vision/*`). El modelo actúa como clasificador de moderación de contenido: devuelve probabilidades calibradas en `[0, 1]` por etiqueta, y varias etiquetas pueden activarse simultáneamente en una misma imagen.
 
-NotSoSafety vision small es un clasificador de seguridad de imagenes multi-etiqueta desarrollado por NotSoCompany, publicado bajo licencia Apache 2.0. Se presenta como la version ligera y apta para navegador de la familia NotSoSafety vision, destilada del modelo grande `NotSoCompany/notsosafety-vision-large` (`v0.10-preview`, profesor a 384 px). El checkpoint actual es `v0.10-preview` (ejecucion de entrenamiento `s1-v5.1-small`).
+El problema que resuelve es la moderación automatizada de imágenes a bajo coste computacional: separa contenido sexual explícito, violencia, símbolos de odio, drogas, y distingue además el medio (foto, render 3D, dibujo, garabato) y el contexto (arte, desnudo artístico, imágenes médicas, contenido censurado) para reducir falsos positivos. Se distribuye junto con `thresholds.json`, que define tres perfiles de umbral operativos (`gate`, `block` y `strict`) con tasas de falsos positivos objetivo del 3 %, 1 % y 0,1 %, respectivamente, y con cuatro guardas semánticas opcionales que combinan varias etiquetas antes de bloquear.
 
-El modelo parte de la arquitectura SigLIP 2 Base a 256 px (`google/siglip2-base-patch16-256`) y le anade una cabeza lineal de classificacion, sumando unos 93 millones de parametros. Produce 30 etiquetas con taxonomia prefijada por modalidad (`vision/*`), agrupadas en sexual explicito, borderline, violencia y otros danos, medio, contexto y sujeto. Cada etiqueta devuelve una probabilidad calibrada en `[0, 1]`.
-
-Su relevancia practica es que ofrece un clasificador de moderacion de imagenes con umbrales por perfil (`gate`, `block`, `strict`) calibrados a tasa de falsos positivos objetivo, junto con cuatro guardas semanticas de produccion para reducir falsos positivos. El repositorio incluye pesos en safetensors y ONNX, lo que facilita el despliegue tanto en servidor como en cliente.
+Es relevante ahora porque combina un tamaño reducido con una licencia permisiva para uso comercial y artefactos listos para despliegue en navegador vía ONNX, lo que permite ejecutar la moderación en el cliente o en infraestructura de bajo coste. El modelo se entrenó sobre 512.136 imágenes y evaluó sobre 21.115 imágenes reales apartadas. Solo tiene versión en inglés (`language: en`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SigLIP 2 Base patch16 a 256 px con cabeza lineal multi-etiqueta |
-| Parametros totales | 92.954.940 (unos 93 millones); `model.safetensors` de 354,6 MiB |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision, entrada de imagen 256 x 256 px) |
-| Tipos de cuantizacion | ONNX (formato exportado incluido); no se detallan niveles de cuantizacion |
-| Idiomas soportados | en (etiquetas y entrenamiento en ingles; la salida son etiquetas, no texto libre) |
+| Arquitectura | Encoder de visión SigLIP 2 Base (patch 16, 256 px) con una cabeza lineal de clasificación multi-etiqueta |
+| Parametros totales | 92.954.940 (~93 M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (entrada de imagen; resolución fija de 256 × 256 píxeles) |
+| Tipos de cuantizacion | Pesos publicados en safetensors (`354,6 MiB`) y artefacto ONNX; no se detallan niveles de cuantización específicos |
+| Idiomas soportados | en (inglés); las etiquetas son cadenas en inglés |
 | Licencia | apache-2.0 |
 | Formato de pesos | safetensors y ONNX |
 
-Datos adicionales: resolucion de entrada 256 x 256 RGB con letterbox sobre `(128, 128, 128)` y normalizacion `(x / 255 - 0.5) / 0.5`. Tamano del repositorio: 2,1 GB. Pipeline: image-classification. La liberacion anterior `v0.9-preview` (`s1-v3*`, 28/4 etiquetas heredadas de dos partes) permanece fijada en su etiqueta git.
+Datos adicionales de despliegue: entrada en RGB 256 × 256 letterbox sobre `(128, 128, 128)`, normalización `(x / 255 - 0.5) / 0.5`. Tamaño total del repositorio: 3,1 GB. Checkpoint `v0.11-preview` (run de entrenamiento `s1-v5.2-small`).
 
 ## Arquitectura y entrenamiento
+El modelo parte del encoder de visión de `google/siglip2-base-patch16-256` y le añade una cabeza lineal que produce 30 salidas independientes, por lo que la tarea es clasificación multi-etiqueta, no softmax de clase única. Cada salida se presenta como probabilidad calibrada en `[0, 1]` y más de una etiqueta puede estar activa al mismo tiempo. Las etiquetas se agrupan en seis bloques: sexual explícito (8 etiquetas, bloqueantes por sí solas), borderline no bloqueante (6, nunca bloquean por sí solas), violencia y otros daños (6), medio (4), contexto (4) y sujeto (2).
 
-El modelo se basa en el codificador de vision SigLIP 2 Base (patch 16, 256 px) al que se anade una cabeza lineal para clasificacion multi-etiqueta sobre 30 etiquetas. No es un modelo generativo: no produce texto, sino un vector de probabilidades calibradas por etiqueta, y varias etiquetas pueden estar simultaneamente altas en la misma imagen.
+El entrenamiento utilizó 512.136 imágenes, de las cuales 245.778 son sintéticas o renderizadas y 266.358 son reales, con un conjunto de validación de 21.115 imágenes reales apartadas. El modelo se destiló desde el profesor `NotSoCompany/notsosafety-vision-large` (run `s1-v5.2`, resolución 384 px) con peso de destilación 0,7 y temperatura T=1,0, durante 1 época de entrenamiento de la cabeza y 6 épocas de ajuste fino completo. La model card no documenta uso de RLHF ni de DPO.
 
-El entrenamiento se realizo por destilacion desde `notsosafety-vision-large` (`s1-v5.1`, profesor a 384 px) con peso de destilacion 0,7 y temperatura T=1,0, durante 1 epoca de la cabeza y 6 epocas completas de ajuste fino. El corpus de entrenamiento consta de 514.070 imagenes (248.517 sinteticas y 265.553 reales), con 21.113 imagenes reales reservadas para validacion. El conjunto de etiquetas de entrenamiento se publica sin pixeles (`notsosafety-dataset-vision-images-labels`) y las imagenes sinteticas estan bajo acceso restringido (`notsosafety-dataset-vision-images-synthetic`).
+Como innovaciones operativas, destacan los perfiles de umbral sensibles al estilo (`thresholds.json`), que separan el corte para fotografías del corte para dibujos, y las cuatro guardas semánticas de falsos positivos usadas en NotSoBot / NotSoAPI: activación condicionada de `vision/sexual/extreme_fetish` (requiere ≥ 0,95 y `vision/sexual/suggestive` ≥ 0,65), confirmación de `vision/sexual/act` en fotos (máximo de genitalia, anus, breasts, semen o buttocks ≥ 0,20), confirmación de `vision/animal/sex_act` en fotos (requiere `vision/animal/genitalia` ≥ 0,25) y supresión de `vision/nudity/breasts` por debajo de 0,92 cuando `vision/nudity/male_chest` ≥ 0,80. Existe también la opción `allow_medical=True`.
 
 ## Capacidades
-
-- Clasificacion multi-etiqueta de imagenes con 30 etiquetas y probabilidades calibradas en `[0, 1]`.
-- Taxonomia prefijada por modalidad (`vision/*`) en tres partes, agrupada en: sexual explicito (8 etiquetas NSFW por si solas), borderline o no bloqueante (6), violencia y otros danos (6), medio (4), contexto (4) y sujeto (2).
-- Perfiles de umbral calibrados (`thresholds.json`): `gate` (3% FPR objetivo), `block` (1% FPR objetivo) y `strict` (0,1% FPR objetivo), con cut-off diferenciado para fotos y para dibujos.
-- Guardas semanticas opcionales (`semantic_guards=True`): cuatro reglas de produccion para reducir falsos positivos (fetichismo extremo, acto sexual en foto, sexo animal en foto y pecho masculino desnudo).
-- Excepcion opcional para contenido medico en 2D (`allow_medical=True`).
-- Soporte de inferencia en PyTorch y exportacion ONNX para ejecucion en navegador o cliente.
-- Idiomas: ingles (la salida es codificacion de etiquetas, no generacion de texto).
-- No es un modelo de vision-lenguaje generativo; no realiza razonamiento textual, generacion de codigo ni tool calling.
+- Clasificación multi-etiqueta de imágenes con 30 etiquetas de moderación y salidas calibradas en `[0, 1]`.
+- Detección de contenido sexual explícito en 8 etiquetas (`vision/nudity/genitalia_male`, `vision/nudity/genitalia_female`, `vision/nudity/anus`, `vision/nudity/breasts`, `vision/sexual/act`, `vision/sexual/semen`, `vision/sexual/extreme_fetish`, `vision/animal/sex_act`).
+- Etiquetas borderline no bloqueantes: `vision/nudity/buttocks`, `vision/sexual/suggestive`, `vision/sexual/toys`, `vision/animal/genitalia`, `vision/nudity/male_chest`, `vision/nudity/covered_contour`.
+- Detección de violencia y otros daños: `vision/violence/gore`, `vision/violence/self_harm`, `vision/violence/assault`, `vision/violence/weapons`, `vision/abuse/drugs`, `vision/hate/symbols`.
+- Clasificación del medio de la imagen: `vision/medium/photo`, `vision/medium/render_3d`, `vision/medium/drawing`, `vision/medium/doodle`.
+- Clasificación de contexto: `vision/context/fine_art`, `vision/context/artistic_nude`, `vision/context/medical`, `vision/context/censored`.
+- Etiquetas de sujeto: `vision/subject/furry` y `vision/subject/minor` (esta última como señal de enrutamiento a revisión humana, no como clasificador de CSAM).
+- Decisión agregada con perfiles de umbral (`gate`, `block`, `strict`) y guardas semánticas opcionales.
+- Distribución en formato ONNX para inferencia en navegador y en safetensors para PyTorch.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión generativa ni audio: es exclusivamente un clasificador de imágenes.
 
 ## Casos de uso
-
-- Moderacion de contenido en plataformas UGC: clasificar imagenes subidas por usuarios con los perfiles `block` o `strict` segun tolerancia de falsos positivos, y enrutar las positivas a revision humana o a cierre automatico.
-- Filtrado en el cliente o navegador: gracias a la exportacion ONNX y al tamano de 93 millones de parametros, puede ejecutarse en dispositivos de usuario para prefiltrar imagenes antes de subirlas al servidor.
-- Distincion entre fotos y dibujos para politicas diferenciadas: la etiqueta `vision/medium/photo` y los cut-off especificos por tipo de medio permiten aplicar politicas mas o menos estrictas a contenido artistico o dibujado.
-- Automatizacion de bandejas de revision: usar las etiquetas de contexto (`vision/context/medical`, `vision/context/fine_art`, `vision/context/artistic_nude`, `vision/context/censored`) para priorizar o eximir casos en flujos de moderacion.
-- Senalizacion de violencia, autolesion, armas y simbolos de odio: detectar imagenes potencialmente problemáticas en foros o sistemas de mensajeria y marcarlas para revision.
-- Enrutamiento de imagenes sensibles sobre menores (`vision/subject/minor`): usar la etiqueta como senal de enrutamiento a revision humana, nunca como clasificador de CSAM.
-- Generacion de etiquetas de bajo coste en pipelines de anotacion: preetiquetar lotes de imagenes con las 30 categorias para acelerar anotacion humana.
-- Sistemas de recomendacion y publicidad segura: bloquear o degradar contenido NSFW en flujos de anuncios y feeds personalizados.
+- Moderación de subidas de imágenes de usuario en plataformas UGC: el modelo puntúa 30 etiquetas sobre una imagen 256 × 256 y, aplicando el perfil `block` (FPR objetivo del 1 %), bloquea las que superan el corte de explícito sin necesidad de un modelo grande en producción.
+- Filtrado previo en pipelines de entrenamiento de modelos génicos: con el perfil `gate` (FPR del 3 %, 99,66 % de fotos explícitas detectadas), se descarta o revisa el dataset antes de entrenar o ajustar modelos de difusión.
+- Ejecución en el navegador del cliente: el artefacto ONNX permite ejecutar el clasificador en el dispositivo antes de subir la imagen, lo que reduce el tráfico de contenido sensible al servidor y aporta una primera barrera de privacidad.
+- Enrutamiento de casos ambiguos a revisión humana: las etiquetas `vision/subject/minor`, las borderline y los contextos de arte o médico permiten construir colas de revisión priorizadas en lugar de decisiones binarias automáticas.
+- Desenfocado y etiquetado selectivo de imágenes de catálogo: la distinción entre medio (foto, render 3D, dibujo, garabato) y contexto (arte, desnudo artístico, contenido censurado) permite aplicar desenfoque solo a fotografías explícitas y conservar pinturas o material médico sin alteración.
+- Detección de símbolos de odio y drogas en foros moderados: las etiquetas `vision/hate/symbols` y `vision/abuse/drugs` permiten marcar publicaciones para revisión, con la cautela de que su soporte en validación es reducido (67 y 39 positivos).
+- Clasificación y archivado de bibliotecas de imágenes: las etiquetas de medio y contexto sirven para catalogar automáticamente colecciones patrimoniales o médicas y separarlas de contenido sexual.
 
 ## Benchmarks y rendimiento
+El autor publica resultados en el conjunto de validación de 21.115 imágenes reales apartadas (292 explícitas / 7.811 fotos seguras; 4.888 explícitas / 8.124 dibujos seguros). La puntuación de explícito es el máximo sobre las etiquetas sexuales explícitas y `is_photo` se determina con `vision/medium/photo >= 0.5`:
 
-Los datos publicados en la model card corresponden a la evaluacion de los perfiles de umbral sobre 21.113 imagenes reales de validacion (308 explicitas / 7.791 fotos seguras; 4.897 explicitas / 8.117 dibujos seguros). La puntuacion explicita es el maximo sobre las etiquetas sexuales explicitas y `is_photo = scores["vision/medium/photo"] >= 0.5`.
-
-| Perfil | FPR objetivo | Cut-off foto | Cut-off dibujo | Explicitas en foto detectadas | Explicitas en dibujo detectadas |
+| Perfil | FPR objetivo | Corte foto | Corte dibujo | Explícitos en foto detectados | Explícitos en dibujo detectados |
 |---|---|---|---|---|---|
-| `gate` | 3% | 0.0465 | 0.9101 | 99,68% | 82,52% |
-| `block` | 1% | 0.4140 | 0.9598 | 97,73% | 69,31% |
-| `strict` | 0,1% | 0.9615 | 0.9979 | 81,82% | 7,86% |
+| `gate` | 3 % | 0,0331 | 0,9083 | 99,66 % | 82,88 % |
+| `block` | 1 % | 0,2786 | 0,9592 | 98,97 % | 69,01 % |
+| `strict` | 0,1 % | 0,9512 | 0,9975 | 86,99 % | 9,17 % |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u equivalentes) en la informacion disponible; el conjunto de evaluacion propio esta publicado como `NotSoCompany/notsosafety-bench-vision-images` (`v1.0`).
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. Tampoco se detallan métricas por etiqueta individual más allá de los recuentos de positivos de validación mencionados (`vision/violence/self_harm`: 3 positivos; `vision/abuse/drugs`: 39; `vision/hate/symbols`: 67).
 
 ## Requisitos de hardware
-
-- El modelo tiene unos 93 millones de parametros; en fp32 ocupa aproximadamente 354,6 MiB en safetensors, por lo que cabe holgadamente en cualquier GPU consumer y en CPU.
-- GPU recomendadas: no se publican requisitos especificos; por tamano, cualquier GPU reciente (por ejemplo RTX 3060, RTX 4090, A100, H100) es suficiente, y el despliegue en CPU es viable.
-- Cabe en GPU consumer y tambien en clientes con ONNX (navegador o movil), segun el tagueado del autor.
-- Opciones de despliegue: inferencia PyTorch mediante el script `notsosafety_vision.py` del repositorio; exportacion ONNX; integracion en APIs propias como NotSoAPI. No se detalla compatibilidad con vLLM, llama.cpp ni TGI (no aplica a un modelo de vision de este tipo).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: ~93 M de parámetros; los pesos en safetensors ocupan 354,6 MiB, por lo que la inferencia en fp32 ronda el orden de 0,4-1 GB de VRAM incluyendo activaciones de un batch de imagen 256 × 256. No se publican cifras oficiales de VRAM.
+- GPU recomendadas: cualquier GPU con soporte CUDA es suficiente dada la escala; no hay requisitos de gama alta. El modelo está pensado para ejecución ligera y en navegador (ONNX) más que para GPU de centro de datos.
+- Cabe en GPU de consumo: sí, en cualquier RTX o incluso en GPU integrada vía ONNX; también es viable en CPU para volúmenes moderados.
+- Opciones de despliegue: script propio `notsosafety_vision.py` con `NotSoSafetyVision.download` / `NotSoSafetyVision.load` / `predict_image` / `classify_nsfw`; artefacto ONNX para inferencia en navegador. No se menciona soporte específico de vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un clasificador de imagen de este tipo.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Entrada | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| notsosafety-vision-small (`v0.10-preview`) | 93 M | Imagen 256 px | Clasificador multi-etiqueta de seguridad, destilado | apache-2.0 | Hugging Face, safetensors y ONNX |
-| notsosafety-vision-large (`v0.10-preview`) | no disponible (profesor a 384 px) | Imagen 384 px | Modelo profesor de la misma familia | no disponible en esta informacion | Hugging Face |
-| notsosafety-vision-nano | no disponible | no disponible | Variante aun mas pequena de la familia | no disponible en esta informacion | Hugging Face |
-| SigLIP 2 Base (`google/siglip2-base-patch16-256`) | ~93 M (base) | Imagen 256 px | Modelo base de vision-lenguaje, no especifico de moderacion | no disponible en esta informacion | Hugging Face |
+| NotSoCompany/notsosafety-vision-small (este) | ~93 M | 256 × 256 | 30 etiquetas multi-etiqueta | Apache 2.0 | Hugging Face + ONNX |
+| NotSoCompany/notsosafety-vision-large | No disponible | 384 px (según model card) | Misma taxonomía `vision/*` | No disponible | Hugging Face |
+| NotSoCompany/notsosafety-vision-nano | No disponible | No disponible | Misma taxonomía `vision/*` | No disponible | Hugging Face |
+| google/siglip2-base-patch16-256 | Modelo base del que se destila | 256 × 256 | Visión-lenguaje, no clasificación de seguridad | No disponible en los datos | Hugging Face |
 
-No se dispone de datos comparativos de rendimiento frente a clasificadores de moderacion de terceros en la informacion proporcionada.
+No hay datos de rendimiento de los modelos comparables en la información proporcionada, por lo que no se puede establecer una comparación cuantitativa más allá de la relación de destilación con el modelo `large` (profesor a 384 px) y la existencia de una variante `nano`.
 
 ## Limitaciones y advertencias
-
-- No debe usarse para deteccion de seguridad infantil / CSAM: la etiqueta `vision/subject/minor` es una senal de enrutamiento a revision humana, no un clasificador de CSAM.
-- No debe usarse como unica capa de seguridad cuando los falsos negativos son costosos; los numeros de benchmark muestran tasas de deteccion inferiores al 100% segun el perfil.
-- No infiere raza, tono de piel, genero ni identidad: ninguna de estas categorias es salida del modelo.
-- Etiquetas con muy pocos positivos de validacion: `vision/violence/self_harm` solo tiene 3 imagenes positivas (mas 39 de `vision/abuse/drugs` y 67 de `vision/hate/symbols`); las tres llevan un suelo de umbral minimo de 0,25 en `thresholds.json`. Estas etiquetas son poco fiables.
-- La deteccion de contenido explicito en dibujos es notablemente inferior a la de fotos (por ejemplo, 7,86% en perfil `strict` frente a 81,82% en fotos).
-- Riesgo de falsos positivos en contenido medico, artistico o de pecho masculino desnudo; las guardas semanticas y `allow_medical=True` mitigan parte de este riesgo, pero no lo eliminan.
-- Idioma: solo se declara soporte en ingles para las etiquetas; el modelo no procesa texto, pero la taxonomia y la calibracion estan orientadas al ingles.
-- Licencia Apache 2.0: permite uso comercial, con las obligaciones habituales de atribucion y aviso de licencia.
-- Version `v0.10-preview`: es una version preliminar; la model card avisa de que la taxonomia y los umbrales pueden cambiar entre versiones.
+- No debe usarse para detección de CSAM ni seguridad infantil: `vision/subject/minor` es solo una señal de enrutamiento a revisión humana.
+- No debe usarse como única capa de seguridad cuando los falsos negativos tienen coste alto; los propios datos del autor muestran caídas marcadas en el perfil `strict` (9,17 % de dibujos explícitos detectados).
+- No infiere raza, tono de piel, género ni identidad; ninguna de esas categorías es salida del modelo.
+- Desequilibrio severo en varias etiquetas: `vision/violence/self_harm` tiene solo 3 imágenes positivas de validación, `vision/abuse/drugs` 39 y `vision/hate/symbols` 67; las tres llevan un suelo de umbral mínimo de 0,25 en `thresholds.json`, por lo que su fiabilidad es baja.
+- Rendimiento mucho peor en dibujos que en fotos: con el perfil `block`, se detecta el 98,97 % de fotos explícitas frente al 69,01 % de dibujos explícitos; con `strict` baja al 9,17 % en dibujos.
+- Sesgo de dominio: el entrenamiento mezcla 245.778 imágenes sintéticas y 266.358 reales; el comportamiento sobre dominios no representados en ese mezcla no está documentado.
+- Idioma: la model card declara `language: en`; no hay evaluación multilingüe.
+- Riesgo de alucinación: no aplica en el sentido generativo (es un clasificador), pero sí existe riesgo de falsos positivos y falsos negativos en la clasificación; las guardas semánticas opcionales están orientadas a mitigar falsos positivos concretos (desnudo artístico, pecho masculino, fetichismo extremo).
+- Restricciones de licencia: Apache 2.0 permite uso comercial; el repositorio de imágenes sintéticas está restringido con gating.
+- Es una versión `preview` (`v0.11-preview`): el autor mantiene versiones anteriores fijadas por tag (`v0.10-preview`, `v0.9-preview`), lo que indica que la taxonomía y los umbrales pueden cambiar entre revisiones.
+- No hay datos publicados de latencia ni throughput, necesarios para dimensionar producción.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/NotSoCompany/notsosafety-vision-small
-- Modelo grande de la familia: https://huggingface.co/NotSoCompany/notsosafety-vision-large
-- Variante nano: https://huggingface.co/NotSoCompany/notsosafety-vision-nano
-- Dataset de benchmark: https://huggingface.co/datasets/NotSoCompany/notsosafety-bench-vision-images
-- Dataset de etiquetas de entrenamiento (sin pixeles): https://huggingface.co/datasets/NotSoCompany/notsosafety-dataset-vision-images-labels
-- Dataset de imagenes sinteticas (acceso restringido): https://huggingface.co/datasets/NotSoCompany/notsosafety-dataset-vision-images-synthetic
 - Modelo base: https://huggingface.co/google/siglip2-base-patch16-256
+- Modelo grande (profesor): https://huggingface.co/NotSoCompany/notsosafety-vision-large
+- Modelo nano: https://huggingface.co/NotSoCompany/notsosafety-vision-nano
+- Benchmark: https://huggingface.co/datasets/NotSoCompany/notsosafety-bench-vision-images
+- Etiquetas de entrenamiento (sin píxeles): https://huggingface.co/datasets/NotSoCompany/notsosafety-dataset-vision-images-labels
+- Imágenes sintéticas (gated): https://huggingface.co/datasets/NotSoCompany/notsosafety-dataset-vision-images-synthetic
+- Licencia: https://huggingface.co/NotSoCompany/notsosafety-vision-small/blob/main/LICENSE

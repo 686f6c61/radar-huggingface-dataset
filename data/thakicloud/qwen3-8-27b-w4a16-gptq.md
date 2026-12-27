@@ -1,119 +1,112 @@
 # ThakiCloud/Qwen3.8-27B-W4A16-GPTQ
 
 ## Resumen
+Qwen3.8-27B-W4A16-GPTQ es una version cuantizada a 4 bits (W4A16, GPTQ) del modelo Qwen/Qwen3.8-27B, publicada por ThakiCloud. El checkpoint ocupa 18,57 GB en disco y pesa 5,43 bits por peso sobre los 27,36 B de parametros que incluye (el cabezal de prediccion multi-token de 0,42 B del original no se distribuye). Se presenta como la alternativa mas compacta del modelo base para tarjetas de 32 GB, donde una build NVFP4 de 30,14 GB no deja espacio para la cache KV.
 
-Qwen3.8-27B-W4A16-GPTQ es una cuantización de tipo GPTQ (W4A16, pesos int4 con activaciones en 16 bits) del modelo base Qwen/Qwen3.8-27B, publicada por ThakiCloud. El checkpoint ocupa 18,59 GB y está pensado específicamente para tarjetas de 32 GB de VRAM, donde la versión NVFP4 del mismo modelo (30,14 GB) no deja espacio para la caché KV. La licencia es Apache 2.0 y los idiomas declarados son inglés y coreano.
+El modelo base es un VL hibrido (64 capas: 16 de atencion completa y 48 de atencion lineal GDN) con torre de vision. La cuantizacion int4 con grupo 128 se aplica solo a las capas lineales del modelo de lenguaje; embeddings, `lm_head`, torre de vision y parametros no lineales pequenos permanecen en BF16, lo que explica que el archivo pese 18,59 GB en lugar de los ~13,5 GB del calculo naif. La ficha incluye un aviso notable sobre no reproducibilidad del pipeline GPTQ en comportamiento de abstención, con diferencias de hasta 27 pp entre dos builds de la misma receta.
 
-El modelo subyacente es un transformador híbrido multimodal de 64 capas: 16 de atención completa y 48 de atención lineal recurrente (GDN, *gated delta network*). Esa mezcla hace que la aritmética ingenua "27B a 4 bits ≈ 13,5 GB" no se cumpla, porque la torre de visión, los embeddings y el estado recurrente se mantienen en precisión original (`re:.*vision.*`, `re:.*visual.*`, `lm_head`, `re:.*embed_tokens.*`). El contexto nativo del modelo base es de 262.144 tokens.
-
-La ficha incluye un aviso metodológico del propio autor que es tan relevante como las especificaciones: dos construcciones con la exactamente misma receta GPTQ no son reproducibles en comportamiento de abstención, con una diferencia de hasta 27,08 puntos porcentuales en tasa de fabricación en un test de RAG con información ausente. Si el modelo se va a usar como sistema de preguntas y respuestas sobre documentos, conviene leer la sección de limitaciones antes de elegirlo.
+Su relevancia actual radica en que llena un hueco de despliegue concreto (32 GB) a costa de rendimiento: es 3,52 veces mas lento que la build NVFP4 en un B200 (1.022,8 frente a 3.597,9 tok/s) y con TTFT 5,1 veces peor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido multimodal: 64 capas, 16 de atención completa y 48 de atención lineal recurrente (GDN) |
-| Parametros totales | 27B (según nombre de modelo y metadatos; recuento no verificado) |
-| Parametros activos | No aplica (no es MoE); no disponible |
-| Longitud de contexto | 262.144 tokens nativos; la configuración de servicio publicada usa `--max-model-len 131072` |
-| Tipos de cuantizacion | GPTQ W4A16, `pack-quantized`, grupo de tamaño 128, int4 simétrico, `actorder: static`, `dampening_frac: 0.01`; vision tower, embeddings y `lm_head` sin cuantizar |
-| Idiomas soportados | Inglés y coreano (declarados en la model card) |
+| Arquitectura | Híbrida VL: transformer con 64 capas (16 atencion completa + 48 atencion lineal GDN), torre de vision, modelo base qwen3_5 |
+| Parametros totales | 27,36 B en el checkpoint distribuido (27,78 B en el modelo base, sin el cabezal MTP de 0,42 B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible (nota: KV de 64 KiB/token sobre las 16 capas de atencion completa; `--kv-cache-dtype fp8` la reduce a la mitad y duplica la pool KV, 1,95x) |
+| Tipos de cuantizacion | GPTQ W4A16, pack-quantized, grupo 128, int4 simetrico, `actorder: static`, `dampening_frac: 0.01` |
+| Idiomas soportados | en, ko |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors con compressed-tensors (compatible con transformers y vLLM); cuantización realizada con `llmcompressor` |
+| Formato de pesos | safetensors (compressed-tensors); repo de 18,6 GB, pesos de 18.568.390.152 bytes |
 
 ## Arquitectura y entrenamiento
+El checkpoint es una cuantizacion del modelo Qwen/Qwen3.8-27B realizada con `llmcompressor`. Las capas lineales del modelo de lenguaje se cuantizan a int4 simetrico por grupos de 128; se excluyen explicitamente de la cuantizacion `lm_head`, las capas que casan con `.*embed_tokens.*`, `.*vision.*` y `.*visual.*`, ademas de normas y otros parametros no lineales pequenos. El modelo base es hibrido: de sus 64 capas, 16 usan atencion completa y 48 usan atencion lineal (GDN), por lo que el estado recurrente y el proyecto de vision mantienen precision BF16. El calibrado se realizo con 1.024 muestras de 2.048 tokens y el proceso completo tardo aproximadamente 38 minutos en una sola GPU.
 
-El checkpoint es una cuantización del base Qwen/Qwen3.8-27B mediante `llmcompressor`, con calibración sobre 1.024 muestras de 2.048 tokens y un tiempo de cuantización aproximado de 38 minutos en una sola GPU. El modelo base combina 16 capas de atención completa con 48 capas de atención lineal recurrente (GDN), lo que lo convierte en un híbrido SSM/transformer; por ello, el servidor de vLLM exige `--mamba-cache-mode align`. La torre de visión, los embeddings y la cabeza de salida se dejaron en precisión original, de modo que el archivo final pesa 18,59 GB en lugar de los ~14 GB que sugeriría un 27B a 4 bits. El orden de cuantización es estático (`actorder: static`).
-
-No se dispone de datos sobre el entrenamiento del modelo base (número de tokens, composición del corpus, fases de RLHF/DPO) en la información proporcionada. Tampoco se describe en la card ninguna innovación adicional específica del checkpoint cuantizado más allá del esquema W4A16, salvo el detalle de que las capas recurrentes y la torre visual se mantienen a mayor precisión.
+La model card documenta un problema de reproducibilidad del pipeline: al repetir la misma receta con idénticos ajustes y calibrado, dos builds difirieron en tasa de fabricacion en tareas RAG con informacion ausente (9,17% frente a 36,25%, con n=240, diferencia de 27,08 pp, 7,5 sigma). La precision de extraccion fue mayor en la build de 36%, por lo que un control basado solo en exactitud no detectaria el fallo. El autor recomienda, si la abstención es critica, usar un artefacto congelado de terceros o evaluar el archivo concreto que se vaya a desplegar.
 
 ## Capacidades
-
-- Generación de texto conversacional, con pipeline `text-generation` y también etiquetado como `image-text-to-text` (capacidad multimodal del modelo base).
-- Soporte multilingüe limitado a inglés y coreano según los metadatos de la model card.
-- Capacidad de razonamiento matemático evaluada sobre el conjunto completo de GSM8K (1.319 ítems) en inglés y coreano.
-- Los metadatos incluyen la etiqueta `endpoints_compatible`, compatible con endpoints de inferencia estándar.
-- Ejecución con vLLM, incluyendo caché KV en fp8 y modo de caché Mamba; el modelo es apto para despliegue en entornos de produción con `--mamba-cache-mode align`.
-- El modelo base es una versión híbrida VL (vision-language), por lo que se espera soporte de entrada imagen-texto; la model card no detalla el pipeline de visión en la cuantización.
+- Generacion de texto conversacional multi-turno en inglés y coreano.
+- Entrada de imagen y texto (`image-text-to-text`), gracias a la torre de vision que permanece en BF16.
+- Razonamiento matematico sobre problemas tipo GSM8K, con los resultados documentados en la tabla de calidad.
+- Respuesta concreta con extraccion flexible, aunque con el caveat de formato en modo estricto.
+- Soporte limitado de contexto disperso: solo 16 capas de atencion completa contribuyen a la cache KV.
+- No con herramientas declaradas por el autor: no se documenta tool calling, function calling ni soporte de agentes.
+- No se documenta modo de pensamiento ni entrada de audio.
+- No se documenta decodificacion especulativa ni otras tecnicas de aceleracion mas alla del kernel Marlin para dequantizacion.
 
 ## Casos de uso
-
-- Atención al cliente bilingüe inglés-coreano: el modelo puede gestionar conversaciones multi-turno en ambos idiomas con una ventana de hasta 262.144 tokens nativos, lo que permite mantener historiales largos o bases de conocimiento inyectadas en contexto. La configuración publicada de servicio con 131.072 tokens y `--max-num-seqs 256` es adecuada para cargas de alta concurrencia en tarjetas de 32 GB.
-- Asistencia matemática y resolución de problemas numéricos: la modelo card valida GSM8K en el conjunto completo en inglés y coreano, con métricas flexible y estricta, lo que lo hace apto para asistentes de tutoría o cálculo paso a paso en ambos idiomas.
-- Extracción y consulta sobre documentos de contratación pública (coreano): el autor validó el checkpoint con una suite RAG sobre documentos de compra coreanos, por lo que el modelo es aplicable a tareas de respuestas fundamentadas en documentos con la salvedad de abstención detallada en limitaciones.
-- Inferencia en tarjetas de 32 GB (edge y servidores de gama media): el checkpoint de 18,59 GB deja aproximadamente 13 GB de margen para caché KV incluso con un contexto amplio, lo que permite desplegar un modelo de 27B en hardware como GGX de 32 GB con `--kv-cache-dtype fp8` (que duplica el pool de caché KV).
-- Evaluación comparativa de recetas de cuantización: el autor publica el dataset de ruido de reconstrucción (`ThakiCloud/quantization-rebuild-noise-floor`), útil para investigadores que quieran medir la variabilidad entre reconstrucciones del mismo esquema GPTQ.
-- Despliegue de un modelo codificador-generador multimodal en pipelines de captura de imágenes y texto (etiqueta `image-text-to-text`), siempre que se valide la calidad de la torre de visión con la cuantización aplicada.
-- Servicio de generación de texto con vLLM en producción: soportado por compressed-tensors y vLLM 0.27.1 según los resultados del autor, con configuración verificada de `--mamba-cache-mode align`.
+- Despliegue en tarjetas de 32 GB con torre de vision: el checkpoint de 18,59 GB deja espacio para cache KV, mientras que la build NVFP4 de 30,14 GB no lo deja; adecuado cuando el presupuesto de VRAM es el factor limitante.
+- Servicio de chat conversacional en inglés y coreano: el modelo conserva capacidad multilingue del base y la cuantizacion int4 no degrada de forma distinguible en las tareas medidas en formato flexible.
+- Tareas con imagen y texto (lectura de documentos, descripcion y respuesta a pregunta sobre imagenes): la torre de vision no se cuantiza, por lo que mantiene precision BF16.
+- Experimentos de investigacion sobre cuantizacion: el checkpoint sirve como referencia reproducible del pipeline de ThakiCloud y el conjuto de datos del ruido de reconstruccion permite analizar la variabilidad entre builds.
+- Evaluacion de compromisos de despliegue (velocidad frente a memoria): util para decidir entre esta W4A16 y la NVFP4 segun la tarjeta disponible (32 GB frente a 96 GB).
+- Prototipos offline con GPU de 32 GB: dado que no requiere vLLM para funcionar (tags de transformers y safetensors), sirve para pruebas con la libreria `transformers`.
+- No recomendado para pipelines con requisito estricto de abstención (RAG con respuesta a partir de documentos): la tasa de fabricacion medida es de 9,17% en una build y 36,25% en la otra.
 
 ## Benchmarks y rendimiento
-
-El autor publica resultados de GSM8K (conjunto completo de 1.319 ítems, greedy, vLLM 0.27.1 + lm-eval 0.4.12). El autor aclara en una corrección de 2026-12-24 que las filas comparadas no provienen de una única sesión de servicio, aunque la configuración de servicio es idéntica.
+GSM8K, conjunto completo de 1.319 items, decodificacion greedy, vLLM 0.27.1 y lm-eval 0.4.12, con misma configuracion de servicio y distinta ruta de modelo (con la correccion del autor de que bf16 y esta build provienen de ejecuciones diferentes: 31-08-2026 la primera, 30-08-2026 la segunda).
 
 | Modelo | en strict | en flexible | ko strict | ko flexible |
 |---|---|---|---|---|
-| bf16 | 0.5421 | 0.5481 | 0.6171 | 0.6353 |
-| **Qwen3.8-27B-W4A16-GPTQ (este build)** | **0.5155** | **0.5603** | **0.5785** | **0.6505** |
-| INT4 de terceros | no disponible en este extracto | no disponible | no disponible | no disponible |
+| bf16 (base) | 0.5421 | 0.5481 | 0.6171 | 0.6353 |
+| Esta build | 0.5155 | 0.5603 | 0.5785 | 0.6505 |
+| INT4 de terceros | - | - | - | - |
 
-El autor reporta que, frente a bf16 en extracción flexible, este checkpoint obtiene +2,28 pp en inglés y +1,52 pp en coreano, dentro de ruido; frente a un build INT4 de terceros, +0,76 pp / +0,08 pp. Recomienda evaluar con `flexible-extract`, ya que `strict-match` penaliza respuestas correctas por formato (35 de 40 casos disputados revisados por cuatro jueces ciegos eran respuestas correctas rechazadas por formato).
+Diferencia frente a bf16 en extraccion flexible: +2,28 pp (en) y +1,52 pp (ko). Frente a la build INT4 de terceros: +0,76 pp (en) y +0,08 pp (ko). El autor indica que, en estas tareas, las tres variantes no son distinguibles. Una tercera ejecucion del brazo bf16 dio 0.5542 / 0.5550 / 0.6149 / 0.6315, con ~1,2 pp de diferencia frente a la fila bf16 de la tabla.
 
-Ruido de reconstrucción: el autor reconstruyó el mismo checkpoint con la misma receta y la misma calibración, y midió las siguientes diferencias entre ambos builds:
+Ruido de reconstruccion documentado (dos builds de la misma receta):
 
-| Tarea | Métrica | Diferencia entre dos builds idénticos |
+| Tarea | Metrica | Brecha entre builds |
 |---|---|---|
 | GSM8K (en) | strict | 3,56 pp |
 | GSM8K (en) | flexible | 2,27 pp |
 | GSM8K (ko) | strict / flexible | 2,13 pp / 1,37 pp |
-| RAG, información ausente | tasa de fabricación | 27,08 pp (7,5σ) |
+| RAG, informacion ausente | tasa de fabricacion | 27,08 pp (7,5 sigma) |
 
-En RAG con información ausente (n=240), este build fabricó una respuesta el 9,17% de las veces; el segundo build idéntico, el 36,25%; un INT4 de terceros, el 1,25%; y bf16, el 3,33%.
+Throughput en un B200, misma configuracion de servicio, 2.048 entrada / 256 salida:
 
-Rendimiento (B200, configuración de servicio idéntica, 2.048 tokens de entrada / 256 de salida):
-
-| Build | Techo tok/s | TTFT | Tamaño |
+| Build | Techo (tok/s) | TTFT | Tamano |
 |---|---|---|---|
-| NVFP4 (`-NVFP4-GPTQ-txt`) | 3.597,9 | 2,09 s | 30,14 GB |
-| **W4A16 Marlin (este build)** | **1.022,8** | **10,66 s** | **18,59 GB** |
+| NVFP4 | 3.597,9 | 2,09 s | 30,14 GB |
+| Esta (W4A16, Marlin) | 1.022,8 | 10,66 s | 18,59 GB |
 
-El autor indica que este build es 3,52 veces más lento en techo y 5,1 veces peor en TTFT que el NVFP4, porque W4A16 pasa por descompresión Marlin mientras NVFP4 usa un kernel nativo de Blackwell. Con `--kv-cache-dtype fp8` se duplica el pool de KV (1,95×) sin coste medido de calidad ni throughput, ya que el KV de este modelo es de 64 KiB/token y solo las 16 capas de atención completa contribuyen a él.
-
-No hay datos de MMLU, HumanEval ni otros benchmarks fuera de GSM8K, la suite RAG coreana y las mediciones de rendimiento.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- Tamaño del checkpoint: 18,59 GB en disco (el repositorio ocupa 18,6 GB). Es el checkpoint más pequeño publicado por el autor para este modelo base.
-- Tarjeta de 32 GB: caso de uso principal; deja aproximadamente 13 GB para caché KV, pesos del grafo y overhead. Con `--kv-cache-dtype fp8` el pool de KV se duplica.
-- Tarjeta de 96 GB (p. ej. H100, B200): el NVFP4 de 30,14 GB es preferible por rendimiento, según el propio autor, ya que el ahorro de memoria no aporta nada en ese hardware.
-- No cabe en GPUs de consumo de 24 GB (RTX 4090/3090) en esta configuración, salvo con reducción de contexto. No se dispone de datos de VRAM de inferencia exactos, solo del tamaño del archivo.
-- Opciones de despliegue: vLLM 0.27.1 (configuración publicada con `--max-model-len 131072 --max-num-seqs 256 --kv-cache-dtype fp8 --mamba-cache-mode align`), transformers con compressed-tensors. No hay soporte confirmado de llama.cpp ni Ollama en la información disponible.
-- Latencia y throughput: 1.022,8 tok/s de techo y TTFT de 10,66 s en B200 con 2.048 tokens de entrada / 256 de salida, según el autor.
+- VRAM estimada: el checkpoint ocupa 18,59 GB en disco y 18.568.390.152 bytes; en inferencia con vLLM hay que sumar cache KV. Con `--kv-cache-dtype fp8` se reduce a la mitad el consumo de KV, que es de 64 KiB/token en FP16 sobre las 16 capas de atencion completa.
+- Cabida en consumer GPU: cabe en tarjetas de 32 GB (es exactamente el caso de uso declarado por el autor), dejando margen para cache KV. No cabe en tarjetas de 24 GB con margen operativo para cache KV, segun el tamano del checkpoint.
+- GPU recomendadas: el autor reporto mediciones en B200; la build NVFP4 requiere GPU de 96 GB (Blackwell) para tener margen. Para esta W4A16 el objetivo son tarjetas de 32 GB, que el autor no especifica en detalle.
+- Opciones de despliegue: vLLM (probado con vLLM 0.27.1), `transformers` (tag de libreria), kernels Marlin para dequantizacion. No se documentan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: techo de 1.022,8 tok/s y TTFT de 10,66 s en B200 con 2.048 in / 256 out; 3,52x mas lento y 5,1x peor TTFT que la build NVFP4 en la misma configuracion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Calidad GSM8K (flexible en/ko) | Licencia | Tamaño | Disponibilidad |
+| Modelo | Parametros | Contexto | Calidad GSM8K flexible (en) | Throughput cecho (B200) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Qwen3.8-27B-W4A16-GPTQ (este) | 27B (no verificado) | 262.144 nativos | 0.5603 / 0.6505 | Apache 2.0 | 18,59 GB | Hugging Face, 74 descargas |
-| Qwen3.8-27B-NVFP4-GPTQ-txt | 27B (no verificado) | 262.144 nativos | no disponible | Apache 2.0 (heredada) | 30,14 GB | Hugging Face |
-| Qwen3.8-27B bf16 | 27B (no verificado) | 262.144 nativos | 0.5481 / 0.6353 | Apache 2.0 | no disponible | no disponible |
-| INT4 de terceros (mismo base) | no disponible | no disponible | no disponible; diferencia frente a este build de +0,76 pp (en) | no disponible | no disponible | no disponible |
+| Qwen3.8-27B bf16 | 27,78 B | No disponible | 0,5481 | No disponible | Apache 2.0 | Base |
+| Qwen3.8-27B W4A16 GPTQ (esta) | 27,36 B | No disponible | 0,5603 | 1.022,8 tok/s | Apache 2.0 | 18,59 GB |
+| Qwen3.8-27B NVFP4 | No disponible | No disponible | No disponible | 3.597,9 tok/s | Apache 2.0 | 30,14 GB |
+| INT4 de terceros | No disponible | No disponible | 0,5527 (derivado del +0,76 pp) | No disponible | No disponible | No disponible |
+
+La eleccion entre esta build y la NVFP4 depende de la VRAM disponible: 32 GB lleva a esta W4A16; 96 GB lleva a NVFP4, ya que el ahorro de memoria no aporta beneficio. No hay datos de MMLU, HumanEval u otros benchmarks para comparar con alternativas de otros proveedores.
 
 ## Limitaciones y advertencias
-
-- No reproducibilidad de la abstención: dos reconstrucciones del mismo checkpoint con la misma receta y calibración produjeron tasas de fabricación de 9,17% y 36,25% en un test RAG con información ausente (n=240). El autor no conoce la causa y recomienda usar un artefacto congelado de terceros o evaluar el archivo concreto que se vaya a desplegar si la abstención es crítica.
-- Esta falla es invisible a las métricas de precisión: el build con 36,25% de fabricación tuvo la mayor precisión de extracción de los cuatro brazos comparados y puntuación idéntica de respuesta fundamentada; una puerta basada solo en precisión lo aprobaría.
-- Regla de ruido: el autor indica que una diferencia inferior al doble del suelo de ruido para esa métrica no es atribuible a la receta; esto invalida varias comparaciones que ellos mismos publicaron, incluidas algunas en sus fichas hermanas.
-- Benchmark con `strict-match` penaliza este tipo de builds cuantizados: 35 de 40 respuestas rechazadas por formato eran correctas; evaluar con `flexible-extract`.
-- Cobertura de idiomas limitada a inglés y coreano según metadatos; el modelo no está verificado en castellano.
-- Sesgos: no se documentan sesgos específicos en la información proporcionada.
-- Licencia Apache 2.0: uso comercial permitido con las condiciones estándar de la licencia; sin restricción adicional declarada.
-- En producción, es necesario `--mamba-cache-mode align` en vLLM (modelo híbrido SSM); omitirlo puede causar errores de ejecución.
-- El alcance de validación es limitado: GSM8K (en/ko), una suite RAG de contratación pública coreana (n=240) y rendimiento en una B200; no hay cobertura de otros benchmarks ni de tareas de visión en la cuantización.
+- No reproducibilidad del pipeline GPTQ: dos builds de la misma receta pueden diferir 27,08 pp en tasa de fabricacion en tareas RAG con informacion ausente (9,17% frente a 36,25%); la causa no esta identificada.
+- El fallo de abstención es invisible a metricas de exactitud: la build con 36% de fabricacion tuvo la mayor precision de extraccion y puntuacion identica en respuestas fundamentadas.
+- Riesgo de alucinacion medido: 9,17% en esta build (n=240) en preguntas cuya respuesta no esta en el documento recuperado.
+- Formato de respuesta: las builds 4 bits tienden a responder correctamente sin el envoltorio que exige strict-match; 35 de 40 casos disputados eran respuestas correctas rechazadas por formato. Evaluar con extraccion flexible.
+- Tasa de fabricacion y divergencia considerable entre builds: cualquier diferencia inferior a 2 veces el suelo de ruido de la metrica no es atribuible a la receta.
+- Rendimiento: 3,52x mas lento y TTFT 5,1x peor que la NVFP4 en B200; W4A16 pasa por dequantizacion Marlin, sin kernel nativo Blackwell equivalente.
+- Idiomas: solo inglés y coreano; no se declaran otros idiomas, por lo que el rendimiento en castellano no esta documentado.
+- Contexto no documentado en la ficha; la cache KV es de 64 KiB/token con solo 16 capas de atencion completa.
+- Licencia Apache 2.0 permite uso comercial, aunque no se documenta el modelo base completo ni su procedencia de entrenamiento en esta ficha.
+- No se documenta soporte de tool calling ni uso en agentes; no asumir esa capacidad en produccion sin evaluacion propia.
+- Recomendacion del autor: si la abstención es critica, usar un artefacto congelado de terceros o evaluar el archivo concreto a desplegar.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/ThakiCloud/Qwen3.8-27B-W4A16-GPTQ
-- Dataset de ruido de reconstrucción: https://huggingface.co/datasets/ThakiCloud/quantization-rebuild-noise-floor
-- Modelo base: Qwen/Qwen3.8-27B (en Hugging Face)
-- Modelo hermano NVFP4: `ThakiCloud/Qwen3.8-27B-NVFP4-GPTQ-txt` (referenciado en la model card)
-- No se han encontrado paper, blog, repositorio adicional ni demo en la información proporcionada.
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Conjunto de datos del suelo de ruido de reconstruccion: https://huggingface.co/datasets/ThakiCloud/quantization-rebuild-noise-floor
+- Build NVFP4 de referencia (mencionada en la model card): no disponible como enlace directo
+- Paper, blog o repositorio adicional: no disponible

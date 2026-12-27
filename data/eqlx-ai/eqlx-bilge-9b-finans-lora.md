@@ -2,98 +2,114 @@
 
 ## Resumen
 
-eqlx-Bilge-9B-Finans-LoRA es un adaptador LoRA de tipo PEFT desarrollado por eqlx que especializa el modelo base turco Bilge-9B-base (de TÜBİTAK BİLGEM) en la extracción de información estructurada y la respuesta a preguntas sobre documentos financieros en turco. El adaptador no incluye los pesos completos del modelo base: con 378 MB de tamaño, se aplica sobre Bilge-9B-base, que debe descargarse por separado tras aceptar su licencia. Resuelve un problema concreto: la lectura fiable de comunicaciones KAP (el sistema turco de divulgación de información material) y otros documentos financieros, convirtiendo cifras, riesgos y garantías dispersas en JSON estructurado.
+eqlx-Bilge-9B-Finans-LoRA es un adaptador LoRA de tipo PEFT desarrollado por eqlx sobre el modelo base BILGEM-AI/Bilge-9B-base, un modelo abierto de 9B creado por TÜBİTAK BİLGEM. El adaptador especializa el modelo base en finanzas turcas: extraccion estructurada de informacion financiera a JSON, razonamiento sobre documentos de KAP y del Banco Central de Turquia (TCMB), valoracion de empresas, analisis de credito y generacion de respuestas con citas de fuentes (RAG multi-documento) sobre textos regulatorios.
 
-La propuesta de valor se apoya en métricas medidas sobre 155 comunicaciones KAP reales: el número de datos mal extraídos baja de 156 a 58 sobre 1.662 campos, los documentos leídos sin error pasan del 53% al 72% y las respuestas correctas sobre el documento suben del 51% al 76%. El adaptador está entrenado con un corpus sintético propio de 55.696 ejemplos y 81.206 respuestas, sin datos de clientes ni comunicaciones KAP reales en el entrenamiento.
+El modelo aborda un problema concreto: los modelos generalistas producen errores graves al extraer campos financieros o al razonar sobre normativa cuando se trabaja con documentacion en turco. El adaptador integra en un unico modelo de 9B la extraccion en JSON canonico de 12 campos, la valoracion financiera paso a paso (EV/EBITDA, WACC, NPV/IRR, break-even), el analisis de estres sobre estados financieros y la capacidad de rechazar respuestas cuando la informacion no esta en las fuentes.
 
-Es relevante ahora porque demuestra un patrón de especialización vertical barato (un adaptador de menos de 400 MB) sobre un modelo soberano turco de 9B parámetros, con despliegue en servidor propio y un enfoque explícito en la abstención: el 63% de los campos de los ejemplos de extracción están deliberadamente vacíos para enseñar al modelo a no inventar datos ausentes.
+Su relevancia actual radica en que, segun la evaluacion interna publicada por el autor (3.002 preguntas en 5 examenes), el adaptador mejora respecto al modelo base en tareas de extraccion (de 217 a 65 errores en 1.810 campos de 159 documentos reales de KAP), valoracion (de 36,8% a 88,8%) y trampas regulatorias (de 37,4% a 100%), partiendo de una base que solo tiene 64 descargas y 0 likes en el momento de redactar esta ficha.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only Bilge-9B-base |
-| Parámetros totales | no disponible (adaptador de 378 MB; el modelo base es de 9B) |
-| Parámetros activos | no aplica (no es MoE) |
+| Arquitectura | LoRA (PEFT) sobre transformer BILGEM-AI/Bilge-9B-base |
+| Parametros totales | 9B (modelo base); tamano del repo del adaptador: 0,8 GB |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (el ejemplo de uso emplea bfloat16) |
-| Idiomas soportados | turco (tr), inglés (en) |
-| Licencia | bilge-community-1.0 (other) |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Tipos de cuantizacion | no disponible (el adaptador es PEFT/safetensors; la cuantizacion depende del modelo base) |
+| Idiomas soportados | turco (tr), ingles (en) |
+| Licencia | bilge-community-1.0 (etiquetada como "other" en HF) |
+| Formato de pesos | safetensors (PEFT LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se monta mediante PEFT sobre Bilge-9B-base, un transformer decoder-only de 9B parámetros. El repositorio solo contiene los pesos LoRA (0,4 GB), de modo que la inferencia requiere cargar el modelo base en bfloat16 y aplicar el adaptador con `PeftModel.from_pretrained`. La model card no detalla el rango del adaptador ni qué módulos se adaptan.
+El modelo es un adaptador LoRA de bajo rango que se aplica sobre BILGEM-AI/Bilge-9B-base, un transformer de 9B parametros desarrollado por TÜBİTAK BİLGEM. La libreria declarada es PEFT y el pipeline es text-generation. El adaptador no se distribuye junto al modelo base: el usuario debe cargar BILGEM-AI/Bilge-9B-base y aplicar despues el adaptador LoRA. No se detalla en la informacion disponible el rango de la LoRA, el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
-El entrenamiento se realizó sobre un dataset sintético diseñado desde cero: 55.696 ejemplos distintos y 81.206 respuestas. La metodología invierte el orden habitual: primero se define una empresa ficticia coherente (balance, créditos, socios, garantías y riesgos) y después se genera el texto a partir de esos datos, de forma que la respuesta correcta se conoce a priori y no se infiere del documento. Se cubren siete tipos de documento (balance y cuenta de resultados, informe de actividad, declaración de situación especial, nota de prensa, noticia periodística, nota de analista de crédito y solicitud de préstamo), múltiples formatos numéricos ("566,7 mn TL", "270.971 bin TL", pérdidas entre paréntesis, TL, dólar y euro), trampas deliberadas (cifras del ejercicio anterior, préstamos cancelados, negaciones como "no existe litigio") y ocho categorías de riesgo (concordato, impago, litigio, sanción fiscal, opinión de auditor condicionada, incertidumbre de continuidad, concentración de clientes y riesgo de tipo de cambio). El 63% de los campos de los ejemplos de extracción se dejaron vacíos a propósito para entrenar la abstención. El dataset no se publica y no se especifican detalles de RLHF o DPO.
+Segun la model card, la evaluacion se realizo con una calculadora en linea que verifica los calculos intermedios, y el adaptador se entreno para reforzar cinco capacidades: extraccion JSON canonica, RAG multi-documento con citas ("Kaynak N") y rechazo de alucinaciones, matematica de valoracion financiera, analisis de estres sobre datos reales de KAP y TCMB, y deteccion de trampas regulatorias y contables. La evaluacion comparativa publicada usa el modelo base en 2-shot frente al adaptador en 0-shot.
 
 ## Capacidades
 
-- Extracción de información financiera a JSON estructurado: ingresos, beneficio, deuda, préstamos, garantías, socios y riesgos.
-- Respuesta a preguntas sobre el documento (document question answering) con grounding en el texto aportado.
-- Manejo de formatos numéricos turcos heterogéneos: millones, miles, paréntesis para pérdidas, liras, dólares y euros.
-- Abstención calibrada: omite campos ausentes en lugar de inventarlos.
-- Discriminación de trampas documentales: cifras del ejercicio anterior, préstamos cerrados, negaciones ("no incurrió en impago") que no deben registrarse como riesgo.
-- Clasificación de ocho tipos de riesgo financiero.
-- Uso conversacional mediante plantilla de chat (`apply_chat_template`).
-- Idiomas: turco como idioma principal de trabajo; inglés declarado en los metadatos.
-- No se documentan capacidades de tool calling, agentes, visión ni audio.
+- Extraccion estructurada de informacion financiera a JSON canonico de 12 campos (periodo, moneda, ingresos, EBITDA, beneficio neto, caja, deuda, patrimonio, creditos, garantias, socios y riesgos) desde balances, memorias, noticias de credito y comunicados de KAP.
+- RAG multi-documento con atribucion de fuentes mediante referencias del tipo "Kaynak N".
+- Rechazo explicito de alucinacion: si la respuesta no esta en las fuentes, el modelo indica que la informacion no aparece en los documentos proporcionados.
+- Valoracion y matematica corporativa paso a paso: multiplo EV/EBITDA, valor del patrimonio, punto de equilibrio, unidades de beneficio objetivo, WACC, NPV/IRR y analisis de sensibilidad.
+- Deteccion de entradas incompletas: rechaza el calculo y enumera los datos que faltan.
+- Analisis de estres sobre estados financieros de dos ejercicios (subida de tipos, descuento de inventario, choque de deuda a corto plazo) y comparativa sectorial trimestral con datos de TCMB 2025.
+- Conversacion sobre documentos y deteccion de trampas normativas y contables (por ejemplo, negaciones del tipo "no ha incurrido en impago").
+- Soporte multilingue limitado a turco e ingles.
+- Tool calling, capacidades de agente, vision y audio: no disponible / no declaradas en la informacion proporcionada.
 
 ## Casos de uso
 
-- Concesión de crédito: extraer de la carta de solicitud los préstamos vigentes, vencimientos y garantías en una lista JSON que alimente el sistema de scoring, evitando la lectura manual de cada expediente.
-- Análisis financiero: volcar a una tabla los ingresos, EBITDA, deuda y patrimonio recogidos en el texto de un informe, con normalización automática de unidades (millones, miles).
-- Relaciones con inversores e investigación: localizar en una declaración de empresa la información sobre préstamos, participaciones y riesgos para alimentar notas de research.
-- Cumplimiento y seguimiento regulatorio: procesar comunicaciones KAP y marcar automáticamente las que contengan riesgos de las ocho categorías entrenadas (concordato, impago, sanción fiscal, etc.).
-- Despliegue en servidor propio: al ejecutarse en infraestructura interna con unos 20 GB de VRAM, permite procesar documentos confidenciales sin enviarlos a la nube.
-- Primera pasada con revisión humana: el modelo hace la lectura inicial y el especialista valida, reduciendo el tiempo de triaje en equipos de análisis de crédito.
-- Extracción de datos para bases de datos financieras: poblar un almacén estructurado a partir de notas de prensa y notas de analista con formato libre.
+- Concesion de credito y riesgo: convertir expedientes de solicitud (creditos, garantias, riesgos) en JSON estructurado y realizar test de estres sobre dos ejercicios de balance. El modelo reduce a 65 los errores sobre 1.810 campos en 159 comunicados reales de KAP frente a los 217 del base, por lo que es adecuado para preextraccion automatizada antes de revision humana.
+- Valoracion en corporate finance: calcular EV/EBITDA, punto de equilibrio, escenarios y precio objetivo a partir de datos de entrada. En la evaluacion publicada obtiene 88,8% frente a 36,8% del base, y en el caso val5-40 produce la cadena completa 680 x 8,5 = 5.780 -> 5.780 - 2.530 = 3.250 -> 3.250 / 50 = 65 TL.
+- Cumplimiento normativo y control interno: RAG con citas sobre reglamentos internos y textos de BDDK, SPL y leyes. La capacidad de citar ("Kaynak N", 73,3% frente a 3,3% del base) y de abstenerse cuando la respuesta no existe (86,7% frente a 73,3%) lo hace util en consultoria regulatoria con trazabilidad.
+- Analisis financiero e investor relations: extraer y resumir comunicados de KAP a JSON canonico y generar resumenes de tendencia a partir de los campos extraidos, con la ventaja de que el modelo produce 12 campos consistentes y no texto libre.
+- Analisis sectorial con TCMB: situar a una empresa frente a la comparativa trimestral sectorial de TCMB 2025. En el examen publicado alcanza el 97,1%, igual que el modelo base, pero el adaptador mantiene ese nivel con 0-shot.
+- Analisis de estres de credito sobre datos reales de KAP: el adaptador resuelve el caso credit5-7 (Alcatel Lucent Teletas 2025) aplicando un aumento del 30% en gastos financieros (59.912 x 1,30 aprox. 77.886 -> 315.173 / 77.886 aprox. 4,05x), frente al 0,67 del base. Aun asi, la tasa global del examen de estres real de credito es solo del 55,6%, por lo que conviene validar la salida.
+- Deteccion de informacion crediticia ausente: cuando faltan datos en una solicitud, el modelo indica que no hay informacion suficiente (92,0% frente a 0,0% del base). Es util para impedir que un pipeline de scoring emita recomendaciones con datos incompletos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre 155 comunicaciones KAP reales (no usadas en entrenamiento):
+Resultados publicados en la model card (evaluacion interna de 3.002 preguntas en 5 examenes; base en 2-shot, LoRA en 0-shot; con calculadora en linea para verificacion de cuentas intermedias):
 
-| Métrica | Bilge-9B-Base | Con LoRA eqlx |
-|---|---|---|
-| Datos mal extraídos (sobre 1.662 campos) | 156 | 58 |
-| Documentos leídos sin error | 53% | 72% |
-| Respuestas correctas sobre el documento | 51% | 76% |
+| Seccion del examen | Preguntas | Bilge-9B-Base (2-shot) | eqlx LoRA (0-shot) | Diferencia |
+|---|---:|---:|---:|---:|
+| Extraccion de informacion, 159 KAP reales (12 campos) | 1.810 campos | 217 errores | 65 errores | -70% errores |
+| Extraccion de informacion (sin moneda) | 1.662 campos | 169 errores | 63 errores | -63% errores |
+| Documentos de validacion (sft_val, documento completo) | 360 | 9,4% | 97,8% | +88,4 ptos |
+| Trampas normativas y de reglas | 262 | 37,4% | 100,0% | +62,6 ptos |
+| Respuesta RAG multi-documento | 60 | 6,7% | 76,7% | +70,0 ptos |
+| Atribucion correcta de fuente ("Kaynak N") | 60 | 3,3% | 73,3% | +70,0 ptos |
+| Rechazo de alucinacion ("RAG yok") | 120 | 73,3% | 86,7% | +13,4 ptos |
+| Valoracion y finanzas corporativas | 125 | 36,8% | 88,8% | +52,0 ptos |
+| Deteccion de entradas incompletas (val5) | 35 | 45,7% | 97,1% | +51,4 ptos |
+| Estres crediticio real sobre KAP | 45 | 40,0% | 55,6% | +15,6 ptos |
+| Comparativa sectorial TCMB 2025 | 35 | 97,1% | 97,1% | 0,0 ptos |
+| Escaneo de banderas rojas en credito | 35 | 25,7% | 17,1% | -8,6 ptos |
+| Rechazo de credito con informacion incompleta | 25 | 0,0% | 92,0% | +92,0 ptos |
+| Chat sobre documentos (talk, examenes 1-2) | 322 | 56,5% | 72,7% | +16,2 ptos |
+| Calculo financiero clasico (calculation, examenes 1-2) | 120 | 55,0% | 85,0% | +30,0 ptos |
+| Examen 3 (formula ensenada / no ensenada) | 40 / 40 | 42,5% / 42,5% | 50,0% / 40,0% | +7,5 / -2,5 ptos |
+| Respuestas cortadas (length) | 3.002 | 254 | 34 | -220 |
 
-Ejemplo cualitativo del autor sobre un documento sintético no visto en entrenamiento: el modelo base multiplicó por diez los ingresos (5.667.000.000 frente a 566.700.000) y los pasivos totales (2.863.000.000 frente a 286.300.000), no detectó el riesgo de sanción fiscal y el adaptador corrigió ambos importes y sí identificó la sanción. No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Notas: segun la model card, el base tiende a decir "no esta en las fuentes" indiscriminadamente, lo que infla su porcentaje en "RAG yok" (73,3%) pese a responder solo 4/60 (6,7%) de las preguntas respondibles; igualmente el rechazo crediticio del base es 0/25 (0,0%) y 231 de sus respuestas quedaron cortadas. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 20 GB para el modelo base en bfloat16 más el adaptador (según la model card).
-- GPU recomendadas: A100 40 GB, H100, L40S o RTX 4090 (24 GB) para bfloat16; GPUs de 24 GB en adelante son el mínimo práctico.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) y previsiblemente en RTX 3090; con cuantización del modelo base cabría en GPUs de 16 GB, aunque el adaptador no documenta recetas de cuantización.
-- Opciones de despliegue: transformers (>=5) + peft + accelerate, según el ejemplo oficial; no se documentan vLLM, llama.cpp, Ollama ni TGI para este adaptador.
+- VRAM estimada: no disponible en la informacion proporcionada. Al tratarse de un adaptador LoRA sobre un modelo de 9B, la huella de inferencia la determina el modelo base: en BF16 9B requiere aproximadamente 18-20 GB de VRAM (estimacion generica por tamano, no publicada por el autor); en cuantizacion de 4 bits, aproximadamente 5-6 GB.
+- GPU recomendadas: no disponible. Por tamano del modelo base serian necesarias A100/H100 para BF16 y RTX 4090 o similares para cuantizacion.
+- Cabe en GPU de consumo: no disponible como dato verificado; el adaptador en si ocupa 0,8 GB en disco, pero hay que cargar el base.
+- Opciones de despliegue: el adaptador usa la libreria PEFT; no se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI en la model card.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Enfoque | Licencia |
-|---|---|---|---|---|---|
-| eqlx-Bilge-9B-Finans-LoRA | LoRA sobre Bilge-9B | 9B (base) | no disponible | Extracción financiera en turco | bilge-community-1.0 |
-| Bilge-9B-base | Modelo base | 9B | no disponible | Propósito general en turco | bilge-community-1.0 |
-| Alternativas especializadas en finanzas en turco | no disponible | no disponible | no disponible | no disponible | no disponible |
+La informacion proporcionada solo permite comparar con el modelo base sobre el que se aplica el adaptador. No se ofrecen datos de otros modelos independientes de finanzas en turco.
 
-No se dispone de información sobre otros adaptadores o modelos comparables de la misma categoría en la documentación proporcionada.
+| Modelo | Tipo | Parametros | Contexto | Rendimiento en la evaluacion del adaptador | Licencia | Disponibilidad |
+|---|---|---:|---|---|---|---|
+| eqlx-Bilge-9B-Finans-LoRA | LoRA sobre Bilge-9B-Base | 9B (base) | no disponible | 0-shot: 65 errores, 88,8% valoracion, 100% trampas normativas | bilge-community-1.0 | Hugging Face (64 descargas, 0 likes) |
+| BILGEM-AI/Bilge-9B-base | Modelo base | 9B | no disponible | 2-shot: 217 errores, 36,8% valoracion, 37,4% trampas normativas | no disponible | Hugging Face (modelo base) |
+
+No se dispone de informacion de otros modelos comparables de la misma categoria (finanzas en turco, 9B, adaptador LoRA) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo se distribuye el adaptador: es imprescindible descargar Bilge-9B-base y aceptar previamente su licencia en Hugging Face.
-- El modelo está especializado en turco; el rendimiento en inglés u otros idiomas no está medido.
-- Entrenado exclusivamente con datos sintéticos: puede degradarse ante estilos documentales reales no representados (escaneos, tablas complejas, OCR ruidoso).
-- Riesgo de alucinación persistente: aunque se entrena la abstención, un 28% de documentos siguen leyéndose con algún error y un 24% de preguntas se responden incorrectamente; requiere validación humana en producción.
-- Licencia bilge-community-1.0: conviene revisar el texto completo antes de uso comercial; el autor no especifica restricciones concretas en la model card.
-- Sin relación ni respaldo de TÜBİTAK o TÜBİTAK BİLGEM; el nombre "Bilge" se usa solo como referencia al modelo base.
-- El dataset de entrenamiento y la instrucción de extracción (`cikarim_talimati.txt`) determinan el formato de salida: usar otras instrucciones puede degradar la calidad del JSON.
-- No se documentan contexto máximo, cuantizaciones soportadas ni latencias, lo que dificulta planificar despliegues a gran escala.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema y validación externa todavía inexistentes.
+- Sesgos y errores conocidos: la evaluacion publicada es interna del autor y no ha sido revisada externamente; no hay benchmarks estandar (MMLU, HumanEval) publicados para verificar la calidad general. En la seccion de banderas rojas de credito el adaptador empeora frente al base (17,1% frente a 25,7%), por lo que ese subtipo de tarea presenta un rendimiento bajo y no debe usarse sin verificacion manual.
+- Rendimiento limitado en tareas concretas: el estres crediticio sobre datos reales de KAP solo llega al 55,6% (frente al 40% del base), y la respuesta RAG multi-documento al 76,7%. Son resultados por debajo de lo que se esperaria de un sistema en produccion sin supervision humana.
+- Alucinacion: aunque el modelo tiene capacidad de rechazo (86,7% en el examen de "RAG yok"), el porcentaje no es el 100%, por lo que pueden aparecer respuestas inventadas cuando la informacion no esta en las fuentes.
+- Idiomas: solo turco e ingles; no hay soporte declarado para castellano ni otros idiomas.
+- Longitud de contexto: no disponible, lo que impide calcular cuantos documentos pueden incluirse en una ventana de RAG sin truncar.
+- Licencia: bilge-community-1.0 con etiqueta "other" en Hugging Face. La model card enlaza a LICENSE y a bilge.gov.tr/license, e indica que el modelo se deriva de Bilge-9B-Base de TÜBİTAK BİLGEM y que no existe asociacion ni aprobacion de TÜBİTAK o BİLGEM. Conviene revisar las condiciones exactas de uso comercial antes de integrarlo en un producto.
+- Dependencia del modelo base: el adaptador no es autonomo; hay que cargar BILGEM-AI/Bilge-9B-base, cuyas condiciones de licencia son independientes.
+- Baja adopcion: 64 descargas y 0 likes en el momento de crear esta ficha; no hay evidencia publica de uso en produccion ni de revisiones de terceros.
+- Evaluacion no replicada: los datos de la tabla de "3.002 preguntas" proceden solo del autor; no hay un benchmark publico independiente ni codigo de evaluacion publicado en la informacion disponible.
 
 ## Enlaces
 
-- Adaptador en Hugging Face: https://huggingface.co/eqlx-ai/eqlx-Bilge-9B-Finans-LoRA
+- Modelo en Hugging Face: https://huggingface.co/eqlx-ai/eqlx-Bilge-9B-Finans-LoRA
 - Modelo base: https://huggingface.co/BILGEM-AI/Bilge-9B-base
-- Licencia Bilge: https://bilge.gov.tr/license
 - Sitio del autor: https://eqlx.ai/tr
+- Licencia Bilge: https://bilge.gov.tr/license
+- Licencia del adaptador: LICENSE (en el repositorio de Hugging Face)

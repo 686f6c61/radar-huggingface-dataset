@@ -2,94 +2,116 @@
 
 ## Resumen
 
-El modelo `kingjones777/Granite-4.2-30B-ROCmFP4-STRIX_LEAN-GGUF` es una cuantizacion GGUF del modelo `ibm-granite/granite-4.2-30b`, creada por el usuario kingjones777 específicamente para el runtime ROCmFPX, un fork experimental de llama.cpp con kernels optimizados para hardware AMD. La variante STRIX_LEAN es la cuarta capa de un conjunto de cuantizaciones del mismo autor, pensada para ejecutar un modelo de 30 000 millones de parametros en APUs AMD Strix Halo (gfx1151, Ryzen AI MAX+ 395) con la memoria unificada del sistema.
+Granite-4.2-30B-ROCmFP4-STRIX_LEAN-GGUF es una cuantizacion en formato GGUF del modelo base ibm-granite/granite-4.2-30b, publicada por el usuario kingjones777. Se trata de un build de 4 bits (4,31 bits por peso de media, 15.758.521.024 bytes) disenado especificamente para ejecutarse con el fork ROCmFPX de llama.cpp sobre GPUs AMD Strix Halo (gfx1151, Ryzen AI MAX+ 395).
 
-Esta ficha se centra en el archivo GGUF publicado, no en el modelo base completo. El archivo pesa 14,68 GiB, con una precision de 4,31 bits por peso (bpw) y una longitud de contexto de 131 072 tokens. La cuantizacion usa el formato propietario `Q4_0_ROCMFP4_STRIX_LEAN`, que solo carga en el fork ROCmFPX de llama.cpp, no en la version estandar. El autor ha medido una velocidad de generacion de 13,99 tok/s en su hardware de referencia (Ryzen AI MAX+ 395 con ROCm 7.2.4 y descarga completa a GPU).
+El modelo resuelve un problema de despliegue concreto: permitir cargar un modelo de aproximadamente 29.276.770.304 parametros en memoria unificada de un SoC AMD con una huella de 14,68 GiB, preservando la cabeza de salida (LM head) en Q6_K y los embeddings de entrada en Q5_K para no degradar la calidad de los logits. Su relevancia radica en que demuestra una via de inferencia local para modelos de ~30B en hardware consumer AMD, aunque requiere un runtime no estandar.
 
-La relevancia de este modelo es doble: por un lado, demuestra la viabilidad de ejecutar un modelo de 30B en hardware de consumo AMD sin GPU discreta, gracias a la memoria unificada del Strix Halo; por otro, introduce una cuantizacion ROCmFP4 que protege la cabeza de salida (`output.weight`) con Q6_K para preservar la calidad de los logits, algo que el autor considera critico en modelos con `tie_word_embeddings: false`.
+La arquitectura subyacente es Granite de IBM (campo `architecture: granite` en el fichero GGUF), con una longitud de contexto declarada de 131.072 tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (desconocida en detalle; modelo base de IBM Granite 4.2) |
-| Parametros totales | 29.276.770.304 (30B) |
-| Parametros activos | No es MoE, todos activos |
-| Longitud de contexto | 131.072 tokens (segun el archivo GGUF) |
-| Tipos de cuantizacion | Q4_0_ROCMFP4_STRIX_LEAN (ftype 106, 4.31 bpw) |
-| Idiomas soportados | No disponible (el modelo base de IBM Granite 4.2 soporta varios idiomas, pero la cuantizacion no especifica) |
-| Licencia | Apache-2.0 (tanto el modelo base como esta cuantizacion) |
-| Formato de pesos | GGUF (solo compatible con el fork ROCmFPX de llama.cpp) |
+| Arquitectura | Granite (transformer; campo `architecture: granite` en el GGUF) |
+| Parametros totales | 29.276.770.304 (metadatos del Hub) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 131.072 tokens |
+| Tipos de cuantizacion | Q4_0_ROCMFP4_STRIX_LEAN (ftype 106): ROCmFP4 para capas feed-forward y atencion, Q6_K para `output.weight`, Q5_K para embeddings de entrada, F32 para normas y escalas |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (579 tensores; 14,68 GiB) |
+
+Detalle de precision por componente segun cabeceras del fichero:
+
+| Parte del modelo | Almacenamiento | Bits por peso | Tamano |
+|---|---|---:|---:|
+| Capas feed-forward y atencion | ROCmFP4 | 4,25 a 4,5 | 15,13 GB |
+| Cabeza de salida | Q6_K | 6,56 | 0,34 GB |
+| Embedding de entrada | Q5_K | 5,5 | 0,28 GB |
+| Normas y escalas | FP32 | 32 | 2 MB |
+
+Histograma de tipos declarado por el autor: `Q4_0_ROCMFP4_FAST x320, F32 x129, Q4_0_ROCMFP4 x128, Q6_K x1, Q5_K x1`.
+
+Otros metadatos del repositorio: tamano del repo 15,8 GB, 164 descargas, 0 likes, creado el 2026-08-26 y actualizado el 2026-12-27.
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base `ibm-granite/granite-4.2-30b` en la documentacion de esta cuantizacion. El autor se limita a indicar que se trata de un modelo de 30B de la serie Granite 4.2 de IBM, con `tie_word_embeddings: false` (es decir, la capa de salida no comparte pesos con las embeddings). La cuantizacion se realizo con `convert_hf_to_gguf.py` del arbol `rocmfpx-dspark-halo` y despues se cuantizo con `llama-quantize` usando `--output-tensor-type q6_K` para proteger la cabeza de salida.
+El fichero conserva la arquitectura Granite original del modelo base ibm-granite/granite-4.2-30b y el parametro `tie_word_embeddings: false`, lo que implica que `output.weight` es un tensor independiente y no compartido con los embeddings de entrada. El proceso de construccion descrito por el autor fue: descarga y verificacion byte a byte de 24 ficheros del modelo base (11 shards safetensors, 58.553.607.904 bytes), conversion con `convert_hf_to_gguf.py` a bf16 (579 tensores, 58.558.182.080 bytes) y cuantizacion con `llama-quantize` usando `--output-tensor-type q6_K`.
 
-El formato ROCmFP4 es una extension experimental de GGUF que define kernels de cuantizacion de 4 bits para AMD ROCm y Vulkan, desarrollada en el repositorio ROCmFPX de charlie12345. La variante STRIX_LEAN utiliza un esquema de cuantizacion que combina la calidad de atencion K/V de la serie STRIX con una tabla de embeddings reducida a Q5_K para ahorrar espacio (la parte LEAN). No hay informacion publica sobre el entrenamiento del modelo base, numero de tokens, composicion del dataset ni tecnicas de alineamiento (RLHF/DPO).
+La innovacion tecnica principal es el formato ROCmFP4, un esquema de 4 bits disenado para GPUs AMD que emplea 4,25 bits por peso con una escala por cada 32 pesos y 4,5 bits por peso con dos escalas por cada 32 pesos. La variante STRIX_LEAN aplica ademas la receta de calidad de atencion K/V para Strix Halo y recorta la tabla de embeddings a Q5_K. No se dispone de informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion (RLHF/DPO) del modelo original en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto: el modelo base Granite 4.2 es un LLM de proposito general, y esta cuantizacion mantiene la capacidad de generar texto coherente en lenguaje natural.
-- Razonamiento y codigo: no se han publicado evaluaciones especificas, pero la serie Granite 4.2 de IBM incluye modelos optimizados para tareas de razonamiento y generacion de codigo.
-- Tool calling: existe una variante llamada `Q8_0-AGENT` del mismo autor, lo que sugiere que el modelo base soporta llamadas a herramientas y uso en agentes, aunque esta variante STRIX_LEAN no lo garantiza explicitamente.
-- Multilingue: no se ha especificado la cobertura de idiomas para esta cuantizacion.
-- Integracion con ROCmFPX: la capacidad de ejecucion en AMD Strix Halo es la caracteristica principal, gracias al formato de pesos especializado.
+- Generacion de texto conversacional (`pipeline_tag: text-generation`, tag `conversational`).
+- Razonamiento y generacion de codigo: capacidades heredadas del modelo base Granite 4.2-30B; no se detallan en la informacion disponible.
+- Ventana de contexto de 131.072 tokens, adecuada para documentos largos y conversaciones multi-turno extensas.
+- Capacidades multilingues: no disponible.
+- Tool calling, agentes y multi-step reasoning: no disponible en la informacion proporcionada (el autor menciona una variante Q8_0-AGENT para trabajo de tool-calling, pero no describe las capacidades de esta variante).
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-- **Inferencia local en AMD Strix Halo**: ejecutar un LLM de 30B en un APU Ryzen AI MAX+ 395 sin GPU dedicada, aprovechando la memoria unificada y el soporte ROCmFPX. El archivo esta optimizado para el hardware gfx1151, con un rendimiento de 13,99 tok/s en descarga completa.
-- **Desarrollo de aplicaciones de chat local**: usar `llama-server` con el comando indicado en la model card para servir el modelo en una red local, con un contexto de hasta 131K tokens para conversaciones largas.
-- **Prototipado de agentes con tool calling**: aunque esta variante no es la especifica para agentes, el modelo base soporta tool calling, y el autor ofrece una variante AGENT (Q8_0-AGENT) para ese uso. STRIX_LEAN puede ser util para pruebas rapidas con menos requisitos de memoria.
-- **Experimentos con cuantizacion ROCmFP4**: para desarrolladores interesados en evaluar la calidad de la cuantizacion de 4 bits con cabeza Q6_K en comparacion con otras cuantizaciones, como Q8_0.
-- **Despliegue en entornos con recursos limitados**: el peso de 14,68 GiB cabe en un sistema con 32 GiB de RAM unificada, lo que permite ejecutar un modelo de 30B en portatiles o mini PCs con Strix Halo.
-- **Investigacion de rendimiento**: medir el rendimiento de la cuantizacion ROCmFP4 en diferentes hardware AMD, aunque el autor no ha publicado benchmarks de calidad, solo de velocidad.
+- Inferencia local de un modelo de ~30B en un Ryzen AI MAX+ 395: el fichero ocupa 14,68 GiB y el autor lo ejecuta con carga completa en GPU (`-ngl 999`) sobre Strix Halo con ROCm 7.2.4, lo que hace viable un modelo de 4 bits en memoria unificada consumer sin GPU discreta.
+- Asistente de codigo en estacion de trabajo Linux con GPU AMD: con 131.072 tokens de contexto y formato GGUF, puede servirse via `llama-server` como endpoint compatible con APIs de OpenAI para autocompletado y revision de parches en repositorios grandes.
+- Procesamiento de documentos extensos en local: la ventana de 131.072 tokens permite resumir o extraer informacion de ficheros tecnicos y normativos de forma privada, sin enviar datos a la nube.
+- Chatbot conversacional multi-turno en entornos con restricciones de conectividad: el tag `conversational` y el servidor GGUF permiten desplegar un asistente en una maquina individual con un unico fichero de pesos.
+- Prototipado de agentes sobre hardware AMD: aunque las capacidades de tool calling no estan documentadas en esta ficha, el modelo base y la variante Q8_0-AGENT del mismo autor en el ecosistema sugieren una via de experimentacion con function calling en local.
+- Evaluacion de cuantizaciones y rutas de inferencia AMD: gracias a su tamano reducido y al ftype documentado (106, Q4_0_ROCMFP4_STRIX_LEAN), es util para equipos que comparan precision y velocidad de flujos ROCmFPX frente a cuantizaciones estandar de llama.cpp.
+- Reproduccion de cadenas de conversion: el autor documenta el comando exacto de `convert_hf_to_gguf.py` y `llama-quantize`, lo que permite auditar o regenerar el fichero en un entorno propio.
 
 ## Benchmarks y rendimiento
 
-El autor no ha publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Solo indica la velocidad de generacion medida en su hardware de referencia:
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no ha realizado barridos de benchmark, de contexto ni de perplejidad, y que no publica numeros de offload parcial.
 
-| Hardware | Velocidad (tok/s) | Condiciones |
-|---|---|---|
-| Ryzen AI MAX+ 395 (Strix Halo, gfx1151, ROCm 7.2.4) | 13,99 | 128-token greedy, descarga completa (`-ngl 999`) |
+Los unicos datos de rendimiento publicados son las velocidades de generacion (128 tokens, decodificacion greedy, carga completa en GPU `-ngl 999`, Ryzen AI MAX+ 395 con ROCm 7.2.4) de toda su familia de cuantizaciones:
 
-No hay datos de perplejidad ni comparaciones con otros modelos.
+| Build | Tamano | tok/s (full GPU offload) |
+|---|---:|---:|
+| STRIX_LEAN (este repositorio) | 14,68 GiB | 13,99 |
+| COHERENT | 15,54 GiB | 13,03 |
+| Q8_0 | 28,12 GiB | 7,10 |
+| Q8_0-AGENT | 28,60 GiB | 6,92 |
+
+Nota: el autor senala que la velocidad de esta variante esta pendiente de medicion en una maquina ociosa y que la cifra de la tabla corresponde a su comparativa de variantes; no se afinade el estado en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- **VRAM**: el archivo pesa 14,68 GiB. En un sistema Strix Halo con memoria unificada, se necesita al menos 16 GiB de RAM libre para la descarga completa. Con cuantizacion parcial (no recomendado por el autor) se puede reducir, pero el autor no publica cifras de rendimiento para esa configuracion.
-- **GPU recomendada**: AMD APU con arquitectura gfx1151 (Ryzen AI MAX 300 series). No se garantiza compatibilidad con otros GPUs AMD, aunque el fork ROCmFPX tambien soporta Vulkan.
-- **Software**: es imprescindible el fork ROCmFPX de llama.cpp (https://github.com/charlie12345/ROCmFPX). El llama.cpp estandar no carga este archivo.
-- **Opciones de despliegue**: `llama-server` con el comando `llama-server -m granite-4.2-30b-Q4_0_ROCMFP4_STRIX_LEAN.gguf -dev ROCm0 -fa on -ngl 999 -c 8192`. No es compatible con vLLM, Ollama u otros motores que usen GGUF estandar.
-- **Latencia y throughput**: 13,99 tok/s en el hardware de referencia, medido con generacion greedy de 128 tokens y descarga completa.
+- VRAM/memoria unificada estimada: 14,68 GiB para el fichero de pesos; hay que sumar el cache KV y la memoria del runtime, por lo que se recomienda al menos 20-24 GiB de memoria unificada o VRAM para el contexto completo.
+- GPU recomendadas: AMD Strix Halo (Ryzen AI MAX+ 395, gfx1151) con ROCm 7.2.4, la plataforma para la que esta optimizado el formato.
+- Compatibilidad con consumer GPU NVIDIA: no disponible; el formato `Q4_0_ROCMFP4_STRIX_LEAN` es especifico de ROCmFPX y no se declara que funcione en GPUs NVIDIA.
+- Opciones de despliegue: llama.cpp del fork ROCmFPX (requerido); el comando documentado es `llama-server -m granite-4.2-30b-Q4_0_ROCMFP4_STRIX_LEAN.gguf -dev ROCm0 -fa on -ngl 999 -c 8192`. No es compatible con el llama.cpp estandar, Ollama ni vLLM tal como se describe.
+- Latencia y throughput: 13,99 tok/s en la comparativa del autor para carga completa en GPU; el autor aclara que no publica cifras de offload parcial.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks para comparar con otros modelos de 30B como Llama 3.1 30B o Qwen 2.5 32B. La unica comparacion posible es con las otras variantes del mismo autor:
+Comparativa con las otras cuantizaciones del mismo modelo base publicadas por el mismo autor:
 
-| Variante | Tamano | bpw | Velocidad (tok/s) | Notas |
-|---|---|---|---|---|
-| STRIX_LEAN (este) | 14,68 GiB | 4,31 | 13,99 | Embeddings Q5_K, head Q6_K |
-| COHERENT | 15,54 GiB | 4,31 | 13,03 | Embeddings Q6_K, head Q6_K |
-| Q8_0 | 28,12 GiB | 8,0 | 7,10 | Mayor fidelidad |
-| Q8_0-AGENT | 28,60 GiB | 8,0 | 6,92 | Especializado en tool calling |
+| Build | Bits | Tamano | tok/s | Cabeza de salida | Licencia |
+|---|---|---:|---:|---|---|
+| STRIX_LEAN (este) | ROCmFP4 + Q6_K + Q5_K | 14,68 GiB | 13,99 | Q6_K | Apache 2.0 |
+| COHERENT | ROCmFP4 + Q6_K | 15,54 GiB | 13,03 | Q6_K | Apache 2.0 (presumible) |
+| Q8_0 | ROCmFPX 8 bits | 28,12 GiB | 7,10 | no especificada | Apache 2.0 (presumible) |
+| Q8_0-AGENT | ROCmFPX 8 bits, conjunto de tensores orientado a agentes | 28,60 GiB | 6,92 | no especificada | Apache 2.0 (presumible) |
 
-La comparativa con otros modelos de 30B no esta disponible por falta de datos.
+Alternativas de cuantizacion convencional de Granite 4.2-30B en GGUF (Q4_K_M, Q5_K_M, IQ4_XS): no disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Incompatibilidad con llama.cpp estandar**: el formato `Q4_0_ROCMFP4_STRIX_LEAN` es propietario del fork ROCmFPX. Si se intenta cargar con llama.cpp oficial, el modelo no se cargara.
-- **Hardware limitado**: el modelo esta optimizado para AMD Strix Halo (gfx1151). No se garantiza que funcione en otras GPUs AMD o NVIDIA, y el autor no publica resultados en otros hardware.
-- **Cuantizacion experimental**: ROCmFP4 es un formato experimental, con posibles errores o cambios de rendimiento. El propio autor advierte que "las APIs, ajustes y rendimiento pueden cambiar".
-- **Sin evaluacion de calidad**: el autor no ha publicado resultados de perplejidad ni benchmarks de calidad. La cuantizacion de 4 bits puede degradar el rendimiento en tareas de razonamiento complejo o codigo.
-- **Sesgos y alucinaciones**: no se ha evaluado el modelo para sesgos o alucinaciones. Como cualquier LLM, puede generar contenido incorrecto o sesgado.
-- **Licencia**: Apache-2.0, pero el runtime ROCmFPX es de terceros y sus terminos se aplican al software de ejecucion, no a los pesos.
+- Incompatibilidad con llama.cpp estandar: el ftype `Q4_0_ROCMFP4_STRIX_LEAN` solo existe en el fork ROCmFPX; el fichero no cargara en binarios normales ni en Ollama, vLLM o TGI.
+- Dependencia de un runtime de terceros: el autor indica que los terminos de ROCmFPX se aplican al runtime, no a los pesos; conviene revisar su licencia antes de produccion.
+- Sin benchmarks ni mediciones de perplejidad: no hay evidencia publicada del impacto de la cuantizacion de 4,31 bpw sobre la calidad del modelo base.
+- Velocidad medida en una unica plataforma (Strix Halo) y en condiciones de carga que el propio autor matiza; no hay datos de latencia en otras configuraciones.
+- Riesgo de alucinacion: no se documenta; es un riesgo inherente de los modelos generativos de ~30B y no hay datos de evaluacion especificos.
+- Sesgos: no disponible.
+- Idiomas soportados: no disponible; no se garantiza castellano ni otras lenguas distintas del conjunto de entrenamiento original.
+- Licencia: Apache 2.0 permite uso comercial de los pesos, pero la cadena de cuantizacion depende de un runtime cuyo licenciamiento debe verificarse por separado.
+- Etiquetas de metadatos del Hub: el autor advierte que Hugging Face no reconoce los tipos de tensor ROCmFP4 y puede mostrar un numero de bits incorrecto en la etiqueta del repositorio; la referencia valida es la tabla de precision leida del propio fichero.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/kingjones777/Granite-4.2-30B-ROCmFP4-STRIX_LEAN-GGUF)
-- [Modelo base: ibm-granite/granite-4.2-30b](https://huggingface.co/ibm-granite/granite-4.2-30b)
-- [Repositorio ROCmFPX (fork de llama.cpp)](https://github.com/charlie12345/ROCmFPX)
-- [Repositorio ROCmFP4 (integracion limpia)](https://github.com/charlie12345/rocmfp4)
-- [Variante COHERENT](https://huggingface.co/kingjones777/Granite-4.2-30B-ROCmFP4-COHERENT-GGUF)
-- [Variante Q8_0](https://huggingface.co/kingjones777/Granite-4.2-30B-ROCmFPX-Q8_0-GGUF)
-- [Variante Q8_0-AGENT](https://huggingface.co/kingjones777/Granite-4.2-30B-ROCmFPX-Q8_0-AGENT-GGUF)
+- Repositorio Hugging Face: https://huggingface.co/kingjones777/Granite-4.2-30B-ROCmFP4-STRIX_LEAN-GGUF
+- Modelo base: https://huggingface.co/ibm-granite/granite-4.2-30b
+- Fork ROCmFPX de llama.cpp: https://github.com/charlie12345/ROCmFPX
+- Variante COHERENT: https://huggingface.co/kingjones777/Granite-4.2-30B-ROCmFP4-COHERENT-GGUF
+- Variante Q8_0: https://huggingface.co/kingjones777/Granite-4.2-30B-ROCmFPX-Q8_0-GGUF
+- Variante Q8_0-AGENT: https://huggingface.co/kingjones777/Granite-4.2-30B-ROCmFPX-Q8_0-AGENT-GGUF

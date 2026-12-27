@@ -1,53 +1,60 @@
 # Hygaard/NemoChonk-Flash-422B-A24B-Unshackled-oQ4e-mtp
 
 ## Resumen
-NemoChonk-Flash-422B-A24B-Unshackled-oQ4e-mtp es una cuantización de 4 bits publicada por Hygaard sobre el checkpoint Derisked de Blackfrost Research, un modelo multimodal (image-text-to-text) con arquitectura de mezcla de expertos (MoE) de 422B parámetros totales y 24B parámetros activos. El modelo original combina un backbone de lenguaje de 422B, un codificador de visión, un proyector y pesos MTP (multi-token prediction), todo bajo la licencia del ecosistema Mistral 5.
 
-El uso práctico de este checkpoint es permitir la ejecución completa en memoria de los 422B parámetros en un Mac Apple Silicon de 256 GB, manteniendo todos los expertos electrónicos. Hygaard reporta 57,8 tokens/s de decodificación con un prompt de 128K en un M5 Ultra, y hasta 70,4 tokens/s a 32K en modo monousuario.
+NemoChonk Flash 422B A24B Unshackled en formato oQ4e es una cuantizacion de 4,46 bits por peso del checkpoint Derisked de Blackfrost Research, publicada por Hygaard el 24 de diciembre de 2026. El modelo original es un transformer MoE multimodal (entrada de imagen y texto, salida de texto) asociado a la familia Mistral 5, con 422.000 millones de parametros totales y 24.000 millones activos por token, orientado a inferencia local en Apple Silicon.
 
-El paquete usa quantización affine de 8 bits con grupo de 64 para embeddings, cabeza de salida, expertos compartidos, capas densas y ciertas proyecciones de atención y MTP, manteniendo los expertos enrutados en MXFP4 original. El repositorio ocupa 242,9 GB y contiene 66 archivos de pesos.
+El problema que resuelve esta version concreta es la huella de memoria: partiendo de un backbone BF16 con expertos enrutados en MXFP4, la conversion reduce los 66 ficheros de pesos a 226,20 GiB, lo que permite cargar el modelo completo, incluido el codificador visual, el proyector y los pesos MTP, en un Mac de 256 GB de memoria unificada con todos los expertos en memoria. El autor reporta 57,8 tokens/s en decodificacion con un prompt de 128K en un M5 Ultra.
 
-## Especificaciones técnicas
+Su relevancia es practica: demuestra que un MoE de 422B activando 24B puede ejecutarse en hardware de consumo de gama alta (Apple Silicon con 256 GB) con precision efectiva de 4,46 BPW y sin sacrificar apenas fidelidad en las ediciones del modelo base (98,84% de coincidencia en top-1 frente a las ediciones en BF16). La licencia es la Mistral 5 Ecosystem Open Weight License, por lo que conviene revisar sus terminos antes de cualquier uso comercial.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mezcla de expertos) con encoder de visión, proyector y MTP; base mistral_large5 |
-| Parámetros totales | 422B (según el autor y el nombre del modelo) |
-| Parámetros activos | 24B |
-| Longitud de contexto | Hasta 128K en los benchmarks publicados |
-| Tipos de cuantización | oQ4e (4,46 BPW), MXFP4 en expertos enrutados, INT8 affine con grupo 64 en otras capas, BF16 en encoder de visión y proyector |
+| Arquitectura | Transformer MoE multimodal (familia mistral_large5) con pesos MTP para decodificacion especulativa |
+| Parametros totales | 422B (recuento no verificado por la plataforma) |
+| Parametros activos | 24B |
+| Longitud de contexto | No indicada en la model card; se han medido prompts de hasta 128K |
+| Tipos de cuantizacion | oQ4e a 4,46 BPW: expertos enrutados en MXFP4 con sus escalas originales; cuantizacion afin de 8 bits con grupo de 64 para embeddings, output head, expertos compartidos, capas densas y proyecciones seleccionadas de atencion y MTP |
 | Idiomas soportados | No disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license |
-| Formato de pesos | MLX safetensors (66 archivos, 226,20 GiB de pesos totales) |
+| Licencia | mistral-5-ecosystem-open-weight-license (etiqueta `license: other`) |
+| Formato de pesos | safetensors (MLX), 66 ficheros, 226,20 GiB en total |
+
+Datos adicionales del repositorio: tamano del repo 242,9 GB, libreria `mlx`, pipeline `image-text-to-text`, modelo base `Blackfrost-Research/NemoChonk-Flash-422B-A24B-Derisked`, etiquetas `oq4e`, `omlx`, `apple-silicon`, `mxfp4`, `moe`, `mtp`, `dwm`.
 
 ## Arquitectura y entrenamiento
-El modelo base es un MoE de 422B parámetros con 24B activos por token, perteneciente a la familia mistral_large5. Incluye un codificador de visión y un proyector, lo que lo habilita para la tarea image-text-to-text. También conserva los pesos MTP (multi-token prediction), donde la cabeza de predicción auxiliar se usa como mecanismo de decodificación especulativa.
 
-El checkpoint publicado por Blackfrost con sufijo Derisked aplica DWM (Domain Weight Modification) con ponderación por curvatura sobre 80 matrices editadas. Hygaard convirtió estas matrices a INT8: la comparación reportada muestra un 98,84 % de top-1 coincidente sobre 8.192 posiciones y una KL divergencia media de 0,001713 nats, con una pérdida de fidelidad mínima frente al referente BF16. No se dispone de información sobre el dataset de entrenamiento, el número de tokens consumidos ni si se aplicó RLHF o DPO.
+El modelo es un transformer de mezcla de expertos (MoE) con 422B parametros totales y 24B activos, integrado en la familia mistral_large5. Incluye un codificador visual y un proyector para entrada de imagen y texto, ademas de cabezas MTP (Multi-Token Prediction) que habilitan decodificacion especulativa. El checkpoint base de Blackfrost Research se construye sobre un backbone en BF16 con los expertos enrutados ya en MXFP4.
+
+La modificacion distintiva del modelo base es la Domain Weight Modification (DWM) de Blackfrost, que edita 80 matrices con ponderacion por curvatura. Hygaard mantiene esas 80 matrices cuantizadas a INT8 (un ahorro de 1,65 GiB) y verifica la fidelidad: sobre 8.192 posiciones de prediccion de siguiente token en cuatro categorias (prosa general, matematicas y ciencia, software, documentacion tecnica), la coincidencia top-1 es del 98,84% con una divergencia KL media de 0,001713 nats respecto a las ediciones en BF16. La negativa log-verosimilitud media pasa de 1,14902 nats/token (ediciones BF16) a 1,14818 (ediciones INT8). No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO.
 
 ## Capacidades
-- Generación de texto y razonamiento multilingüe (idiomas exactos no disponibles).
-- Capacidad multimodal imagen-a-texto gracias al codificador de visión y proyector.
-- Razonamiento y tareas de matemáticas y ciencia según los textos de evaluación del autor.
-- Generación de código y documentación técnica, también evaluada en las pruebas de fidelidad de cuantización.
-- Decodificación especulativa mediante MTP y cabeza de borrador INT4 según el parche PR 6993 de oMLX.
-- Soporte de tool calling y agentes: no disponible de forma explícita en la información.
-- Modos de razonamiento extendido (etiquetas think): no disponible.
+
+- Generacion de texto conversacional en modo image-text-to-text: acepta imagenes y texto como entrada y devuelve texto.
+- Razonamiento y procesamiento de documentos extensos, con prompts medidos de hasta 128K tokens.
+- Decodificacion especulativa mediante cabezas MTP: el runtime oMLX crea una copia INT4 de la output head en memoria para el borrador y verifica con la cabeza INT8.
+- Procesamiento de software y datos estructurados: la prueba de rendimiento consiste en transformar registros de trabajos simulados en JSON Lines.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Tool calling, function calling y uso como agente: no se documenta de forma explicita en la model card.
+- Modo de razonamiento con etiquetas think: no se menciona en la informacion disponible.
 
 ## Casos de uso
-- Ejecución local de un modelo de 422B en estaciones de trabajo Mac: permite mantener los 422B parámetros y todos los expertos en memoria en un M5 Ultra de 256 GB con 57,8 tokens/s a 128K, útil para prototipado sin depender de APIs.
-- Análisis de documentos largos con visión: combina el contexto de 128K con el encoder de imagen para revisar informes extensos con gráficos o capturas adjuntas en una sola pasada.
-- Revisión de código en pipelines internos: la cuantización fue evaluada sobre código y documentación técnica con alta coincidencia top-1 (98,97 % y 99,02 %) respecto a los pesos BF16, indicando un impacto bajo en tareas de programación.
-- Procesamiento de logs y conversión a estructuras: el propio autor midió rendimiento generando JSON Lines a partir de logs de trabajos, lo que lo hace adecuado para pipelines ETL locales con prompts largos.
-- Investigación sobre cuantización y derisking: la ficha del autor describe métodos reproducibles (DWM, comparaciones KL, fidelidad de ediciones) que sirven como base para estudiar el efecto de la cuantización en modelos MoE grandes.
-- Servicio conversacional de baja concurrencia: con dos slots simultáneos a 128K se obtuvieron 62,1 tokens/s combinados durante el solapamiento, apto para asistentes internos con dos sesiones activas.
-- Evaluación de estrategias de decodificación especulativa: el uso de una cabeza INT4 de borrador y verificación con cabeza INT8 ofrece un campo de pruebas para técnicas de aceleración en MLX.
+
+- Analisis de documentos largos en local: con un prompt de 128K tokens el modelo mantiene 57,8 tokens/s de decodificacion en un M5 Ultra con un solo slot, lo que permite resumir o extraer datos de contratos, informes o expedientes sin salir del equipo.
+- Procesamiento de imagenes y texto combinados: al ser un modelo image-text-to-text con codificador visual incluido en los pesos, puede describir capturas, extraer informacion de documentos escaneados o responder preguntas sobre imagenes en un flujo conversacional.
+- Conversion de registros a JSON Lines: el benchmark del autor demuestra el uso para transformar logs de trabajos en datos estructurados, un caso tipico de ETL semiautomatizada con validacion posterior.
+- Asistencia tecnica offline con datos sensibles: la ejecucion integra en memoria unificada, sin envio a la nube, encaja en entornos con requisitos de confidencialidad donde no se admite salida de datos.
+- Tareas de software y documentacion tecnica: las pruebas de fidelidad cubren categorias de software y documentacion tecnica con coincidencia top-1 del 98,97% y 99,02%, lo que respalda su uso en generacion y revision de codigo o textos tecnicos en local.
+- Razonamiento matematico y cientifico: la categoria de matematicas y ciencia muestra la mayor fidelidad tras la cuantizacion (99,17% top-1, KL 0,001421 nats), adecuada para asistencia en calculo y analisis tecnico.
+- Servicio con dos solicitudes concurrentes: con dos slots a 16K se obtienen 91,5 tokens/s combinados de decodificacion, util para servir a dos usuarios o dos flujos internos en un mismo equipo.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor sí publica mediciones de rendimiento del runtime MLX oMLX 0.8.9 sobre M5 Ultra con prompts de 2.048 tokens de salida, resumidas a continuación:
 
-| Contexto | Streams | Prefill por petición (tokens/s) | Prefill combinado | Decode por petición | Decode combinado |
-| --- | ---: | ---: | ---: | ---: | ---: |
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Si hay metricas de rendimiento de inferencia y de fidelidad de cuantizacion, medidas por el autor en un M5 Ultra de 256 GB con oMLX 0.8.9, prompts sin cache y 2.048 tokens de salida por solicitud:
+
+| Contexto | Flujos | Prefill por solicitud (tok/s) | Prefill combinado (tok/s) | Decode por solicitud (tok/s) | Decode combinado (tok/s) |
+|---|---:|---:|---:|---:|---:|
 | 4K | 1 | 1.636 | 1.636 | 63,4 | 63,4 |
 | 4K | 2 | 1.055 | 1.222 | 37,4 | 76,7 |
 | 8K | 1 | 1.772 | 1.772 | 63,2 | 63,2 |
@@ -61,52 +68,52 @@ No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K, 
 | 128K | 1 | 1.441 | 1.441 | 57,8 | 57,8 |
 | 128K | 2 | 1.009 | 1.176 | 27,9 | 62,1 |
 
-Fidelidad de la cuantización sobre las 80 matrices DWM editadas:
+La tasa maxima de un solo flujo fue de 70,4 tokens/s a 32K. En el caso de dos solicitudes a 128K, la primera empezo a devolver tokens a los 92 segundos y la segunda a los 223 segundos; la decodificacion combinada fue de 62,1 tokens/s durante los 14 segundos de solapamiento, pero de 22,7 tokens/s sobre toda la ventana de salida. Fidelidad de las 80 matrices editadas con INT8 frente a BF16:
 
 | Texto | Posiciones | Coincidencia top-1 | KL media (nats) |
-| --- | ---: | ---: | ---: |
-| Prosa general | 2.048 | 98,19 % | 0,000947 |
-| Matemáticas y ciencia | 2.048 | 99,17 % | 0,001421 |
-| Software | 2.048 | 98,97 % | 0,001810 |
-| Documentación técnica | 2.048 | 99,02 % | 0,002672 |
-| Total | 8.192 | 98,84 % | 0,001713 |
+|---|---:|---:|---:|
+| Prosa general | 2.048 | 98,19% | 0,000947 |
+| Matematicas y ciencia | 2.048 | 99,17% | 0,001421 |
+| Software | 2.048 | 98,97% | 0,001810 |
+| Documentacion tecnica | 2.048 | 99,02% | 0,002672 |
+| Total | 8.192 | 98,84% | 0,001713 |
 
 ## Requisitos de hardware
-- VRAM/almacenamiento: el repositorio ocupa 242,9 GB; los 66 archivos de pesos suman 226,20 GiB, por lo que se necesita un equipo con al menos 256 GB de memoria unificada para cargar todo en memoria.
-- Plataforma objetivo: Apple Silicon (M5 Ultra de 256 GB según las pruebas del autor); no se documenta uso en GPU NVIDIA.
-- Encaje en GPU de consumo: no aplica al formato MLX; en el formato GGUF no se ha publicado una versión equivalente oficial.
-- Runtime: oMLX 0.8.9 con el parche PR 6993 que crea una cabeza de borrador INT4 en memoria; también se requiere soporte para cabezas MTP e INT8 de verificación.
-- Prefill medido: entre 1.009 y 1.772 tokens/s por petición según contexto y concurrencia.
-- Decode medido: 57,8 tokens/s a 128K en un stream; 27,9 tokens/s por petición y 62,1 tokens/s combinados con dos streams a 128K.
-- Tiempo hasta el primer token: 92 s para la primera petición y 223 s para la segunda a 128K con dos stream simultáneos.
-- Alternativas de despliegue: llama.cpp, vLLM, TGI u Ollama no están documentadas para este checkpoint; ninguna de ellas soporta directamente safetensors MLX.
+
+- Memoria: 226,20 GiB de pesos en 66 ficheros safetensors; el autor lo ejecuta en un Mac con 256 GB de memoria unificada, cargando todos los expertos en memoria.
+- GPU recomendadas: Apple Silicon de gama alta con 256 GB, en concreto un M5 Ultra segun las mediciones del autor. No hay datos de ejecucion en GPU NVIDIA.
+- Cabe en GPU de consumo: no en tarjetas de 24-48 GB; solo en equipos Apple Silicon con 256 GB de memoria unificada, segun la informacion disponible.
+- Opciones de despliegue: oMLX 0.8.9 (libreria MLX) con el parche del autor para la cabeza de borrador INT4; no se documenta soporte en vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: prefill de 1.636 tok/s a 4K con un flujo, 1.441 tok/s a 128K; decodificacion entre 57,8 y 70,4 tok/s con un flujo segun contexto; hasta 91,5 tok/s combinados con dos flujos a 16K.
+- Almacenamiento: el repositorio ocupa 242,9 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-| --- | --- | --- | --- | --- |
-| NemoChonk-Flash-422B-A24B-Unshackled-oQ4e-mtp | 422B totales / 24B activos | Hasta 128K medidos | mistral-5-ecosystem-open-weight-license | MLX safetensors 4,46 BPW |
-| Blackfrost/NemoChonk-Flash-422B-A24B-Derisked (checkpoint base) | 422B totales / 24B activos | 128K (asumido del base) | no disponible | BF16 / MXFP4 en Hugging Face |
-| Alternativas de igual tamaño en MoE (por ejemplo, familias Mistral Large o similares) | No disponible en la información | No disponible | No disponible | No disponible |
+No hay datos en la informacion disponible sobre modelos comparables de la misma categoria (MoE de aproximadamente 400B con 24B activos en cuantizacion 4 bits para Apple Silicon). Los unicos puntos de referencia disponibles son el checkpoint base del que deriva:
 
-No se han encontrado otros modelos comparables de mismo tamaño y familia documentados en la información proporcionada.
+| Modelo | Parametros | Contexto | Formato | Cuantizacion | Licencia |
+|---|---|---|---|---|---|
+| Hygaard/NemoChonk-Flash-422B-A24B-Unshackled-oQ4e-mtp | 422B totales / 24B activos | Prompts medidos hasta 128K | MLX safetensors, 226,20 GiB | oQ4e, 4,46 BPW | mistral-5-ecosystem-open-weight-license |
+| Blackfrost-Research/NemoChonk-Flash-422B-A24B-Derisked | 422B totales / 24B activos | no disponible | BF16 con expertos enrutados MXFP4 | BF16/MXFP4 | no disponible en la informacion proporcionada |
 
 ## Limitaciones y advertencias
-- La licencia `mistral-5-ecosystem-open-weight-license` puede contener restricciones de uso comercial o de redistribución; revisar `LICENSE.md` antes de producción.
-- Es un checkpoint cuantizado a 4,46 BPW: aunque la fidelidad top-1 respecto al BF16 es alta en las pruebas del autor, puede degradarse en tareas fuera del dominio evaluado.
-- Los idiomas soportados no se especifican; el comportamiento multilingüe no está documentado.
-- No se han publicado benchmarks estándar de calidad (MMLU, HumanEval, GSM8K), por lo que las comparativas de rendimiento intelectual son imposibles de verificar.
-- El caso de uso está orientado a Mac Apple Silicon MLX; no se ha verificado funcionamiento en CUDA ni en vLLM.
-- Para prompts largos interactivos el propio autor recomienda un solo slot: con dos streams a 128K el decode por petición cae hasta 27,9 tokens/s.
-- Riesgo de alucinación y sesgos: no documentado; estos rasgos dependen del modelo base y no se han caracterizado.
-- El tiempo hasta el primer token con prompts de 128K y dos peticiones es de 223 s, lo que limita su uso en aplicaciones en tiempo real.
-- No se dispone de información sobre el dataset de entrenamiento ni sobre si se aplicó RLHF/DPO, lo que dificulta evaluar posibles sesgos heredados.
+
+- El recuento de parametros de la plataforma no esta verificado; el tamano de 422B procede del nombre del modelo y de la model card.
+- Las metricas de rendimiento se midieron con un caso de prueba concreto (conversion de logs a JSON Lines) y prompts sin cache; el propio autor advierte de que no debe esperarse la misma tasa en prosa libre.
+- El rendimiento con dos solicitudes concurrentes degrada la decodificacion por solicitud (de 57,8 a 27,9 tokens/s a 128K) y la latencia hasta el primer token crece (92 y 223 segundos en la prueba a 128K); para uso interactivo el autor recomienda un solo slot.
+- La cuantizacion introduce una divergencia medible frente a las ediciones en BF16 (KL media de 0,001713 nats, coincidencia top-1 del 98,84%); el analisis cubre las 80 matrices editadas y no es una comparacion del modelo completo frente al checkpoint de origen.
+- Solo se documenta ejecucion en Apple Silicon con MLX y oMLX, y la decodificacion especulativa requiere un parche especifico del runtime; no hay informacion sobre despliegue en NVIDIA, vLLM, llama.cpp u Ollama.
+- La licencia es la Mistral 5 Ecosystem Open Weight License, con la etiqueta `license: other`; no se detallan en la informacion disponible las restricciones de uso comercial, por lo que hay que consultar el fichero LICENSE.md del repositorio.
+- No se documentan idiomas soportados, sesgos conocidos, tasas de alucinacion, soporte de tool calling ni comportamiento en modo agente; conviene evaluarlos en el caso de uso concreto antes de produccion.
+- El modelo base se describe como "Unshackled" y "Derisked" con ediciones DWM sobre 80 matrices; el efecto de esas ediciones en seguridad, alineacion o dominio no se cuantifica en la informacion disponible.
+- Descargas muy bajas (79 descargas, 0 likes en la fecha de consulta) y publicacion reciente (24 de diciembre de 2026): existe poca validacion externa.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/Hygaard/NemoChonk-Flash-422B-A24B-Unshackled-oQ4e-mtp
-- Modelo base (Derisked): https://huggingface.co/Blackfrost-Research/NemoChonk-Flash-422B-A24B-Derisked
+- Modelo base: https://huggingface.co/Blackfrost-Research/NemoChonk-Flash-422B-A24B-Derisked/tree/8ab2dd9468352d043f3291d3dead4c53643c9bbc
 - Runtime oMLX: https://github.com/jundot/omlx
-- Parche de cabeza borrador INT4 (PR 6993): https://github.com/jundot/omlx/pull/6993
-- Resultados de rendimiento (CSV): https://huggingface.co/Hygaard/NemoChonk-Flash-422B-A24B-Unshackled-oQ4e-mtp/resolve/main/performance.csv
-- Gráfico de throughput por contexto: https://huggingface.co/Hygaard/NemoChonk-Flash-422B-A24B-Unshackled-oQ4e-mtp/resolve/main/charts/lines.png
-- Gráfico de tasas por petición y totales: https://huggingface.co/Hygaard/NemoChonk-Flash-422B-A24B-Unshackled-oQ4e-mtp/resolve/main/charts/bars.png
+- Parche de cabeza de borrador INT4 para Flash: https://github.com/jundot/omlx/pull/6993
+- Graficas de rendimiento: https://huggingface.co/Hygaard/NemoChonk-Flash-422B-A24B-Unshackled-oQ4e-mtp-256GB/resolve/main/charts/lines.png y https://huggingface.co/Hygaard/NemoChonk-Flash-422B-A24B-Unshackled-oQ4e-mtp-256GB/resolve/main/charts/bars.png
+- Resultados completos en CSV: https://huggingface.co/Hygaard/NemoChonk-Flash-422B-A24B-Unshackled-oQ4e-mtp-256GB/resolve/main/performance.csv
+- Licencia (en el repositorio): LICENSE.md

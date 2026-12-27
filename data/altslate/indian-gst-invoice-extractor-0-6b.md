@@ -2,101 +2,120 @@
 
 ## Resumen
 
-El modelo `altslate/indian-gst-invoice-extractor-0.6b` es un ajuste fino completo de Qwen3-0.6B especializado en extraer datos estructurados en JSON a partir del texto de facturas indias con GST (Goods and Services Tax). Lo desarrolla el usuario altslate sobre el proyecto open source `statute`, cuyo esquema `extraction.v2` define la estructura de salida: datos del proveedor y receptor (nombre, direccion, GSTIN, codigo de estado), numero y fechas de factura, lugar de suministro, reverse charge, lineas de detalle con HSN/SAC, cantidades, tasas y desglose de CGST/SGST/IGST, cargos adicionales y totales, incluyendo el importe en letras convertido a numero.
+Indian GST invoice extractor (0.6B) es un modelo especializado en extracción de información estructurada a partir del texto de facturas indias con GST (Impuesto sobre Bienes y Servicios). Lo desarrolla el usuario altslate y parte de un ajuste completo (full fine-tune) de Qwen3-0.6B, con 596 millones de parámetros. Convierte el texto obtenido por OCR o extraído de un PDF en un único objeto JSON estructurado que sigue el esquema abierto `extraction.v2` del proyecto statute.
 
-Con 596 millones de parametros, el modelo esta pensado para ejecutarse en CPU o en GPUs de consumo, lo que lo hace adecuado para pipelines de contabilidad y facturacion en produccion donde el coste por inferencia importa. Su relevancia actual radica en que iguala en precision a un modelo de 1.7B con licencia CC-BY-NC (no comercial) en formatos de factura ocultos, pero con licencia Apache-2.0 y un tamano tres veces menor, lo que facilita su despliegue y uso comercial.
+El modelo cubre los campos habituales de una factura GST: proveedor y destinatario (nombre, dirección, GSTIN, código de estado), número y fechas de factura, lugar de suministro, reverse charge, líneas de detalle (HSN/SAC, cantidad, precio, valor imponible, tipos y cuantías de CGST/SGST/IGST), otros cargos, totales y el importe en letras convertido a número. La versión v3 (diciembre de 2026) se entrenó con facturas mayoristas reales con columnas de pack, lote, caducidad, MRP, cantidad gratuita y descuento, donde las versiones anteriores fallaban.
+
+Su relevancia actual radica en que un modelo de 0.6B ejecutable en CPU, con licencia Apache-2.0 y GGUF F16 incluido, ofrece una alternativa de bajo coste para automatizar la contabilidad y el cumplimiento fiscal en India. El propio autor advierte de que la precisión en facturas reales de farmacia es todavía limitada (61 % de líneas correctas), por lo que el modelo debe usarse con validaciones posteriores y revisión humana.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3-0.6B) |
-| Parametros totales | 596.049.920 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (ejemplo de llama.cpp usa `-c 8192`) |
-| Tipos de cuantizacion | bf16 (transformers), F16 GGUF (unica cuantizacion GGUF publicada) |
-| Idiomas soportados | en (ingles) |
+| Arquitectura | Transformer decoder-only (Qwen3) |
+| Parametros totales | 596.049.920 (0.6B) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | no disponible (el ejemplo de llama.cpp usa `-c 8192`) |
+| Tipos de cuantizacion | F16 (GGUF incluido); Q8_0 mencionado pero descartado segun la regla del autor; otros no disponibles |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors, GGUF (F16) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un ajuste fino completo (full fine-tune) de Qwen3-0.6B, un transformer decoder-only de 596 millones de parametros. El entrenamiento duro 1 epoca con learning rate 2e-5 y calculo de loss unicamente sobre la respuesta del asistente. El checkpoint final se selecciono por field accuracy sobre 200 de las 285 facturas del conjunto de desarrollo.
+El modelo es un ajuste completo de Qwen3-0.6B, un transformer decoder-only denso de 596 millones de parámetros. No se ha modificado la arquitectura base; el ajuste se centró en la tarea de extracción de JSON a partir de texto de facturas. El autor indica que se usó el prompt de sistema `SFT_SYSTEM` del proyecto statute (licencia Apache-2.0), incluido en el repositorio como `system_prompt.txt`, y que el turno de usuario es `"INVOICE TEXT:\n"` seguido del texto de la factura. La decodificación recomendada es greedy y con el modo thinking desactivado (etiquetas think desactivadas mediante `enable_thinking=False`).
 
-Los datos de entrenamiento suman 24.000 facturas, todas con licencia Apache-2.0 y sin texto generado por LLMs. 12.000 provienen del conjunto SFT de statute (`priyansh2308/statute-indian-gst-sft`, 3.939 filas) y de su generador (`src/gen`, commit 44b8469). Las otras 12.000 son re-renderizados de facturas del propio generador en estilos variados (etiquetas, separadores, orden de secciones, estilos de partes y lineas, formatos de numero y fecha, lineas de relleno) realizados con un renderer propio. Esta segunda mitad se anadio tras descubrir que una version anterior, entrenada solo con los layouts estandar del generador, memorizaba esos layouts y fallaba en layouts no vistos (0.9353 de field accuracy frente al umbral de 0.9687). La version publicada incorpora re-renderizado procedural y seleccion de checkpoint sobre layouts re-renderizados retenidos.
+El dataset de entrenamiento citado en los metadatos es `priyansh2308/statute-indian-gst-sft`, correspondiente al proyecto statute. La versión v3 se entrenó con facturas mayoristas reales (incluyendo facturas de farmacia con columnas de pack, lote, caducidad, MRP, cantidad gratuita y descuento) además de facturas sintéticas generadas por statute. No se dispone de información detallada sobre número de tokens de entrenamiento, composición exacta del dataset ni sobre si se aplicó RLHF o DPO. El autor señala que los conjuntos de test no contienen texto de entrenamiento y que los resultados se puntuaron una sola vez tras fijar el modelo y las reglas de evaluación.
 
 ## Capacidades
 
-- Extraccion de informacion estructurada a JSON siguiendo el esquema `extraction.v2` del proyecto statute.
-- Parseo de facturas GST indias: datos de proveedor y receptor, GSTIN, codigo de estado, numero y fechas, lugar de suministro, reverse charge, lineas con HSN/SAC, tasas CGST/SGST/IGST, totales y conversion del importe en palabras a numero.
-- Generacion de texto conversacional (hereda las capacidades base de Qwen3-0.6B, aunque el ajuste esta orientado a la tarea de extraccion).
-- Modo thinking desactivado por defecto en el ejemplo de uso (`enable_thinking=False`).
-- No se documentan capacidades de tool calling, agentes, vision ni audio en la informacion disponible.
+- Extracción de información estructurada: convierte texto de factura GST en un objeto JSON conforme al esquema `extraction.v2`.
+- Generación de texto y formato JSON válido: en los tests reportados produce JSON válido en el 100 % de las facturas sintéticas (114/114) y el 100 % de las facturas reales evaluadas (68/68).
+- Extracción de campos de cabecera: número de factura, fechas, nombres, GSTIN, totales.
+- Extracción de líneas de detalle: HSN/SAC, cantidad, precio, valor imponible, tipos y cuantías de CGST/SGST/IGST.
+- Conversión del importe en letras a número.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible (el autor recomienda desactivar el modo thinking).
+- Capacidades multilingües: solo inglés; el texto de factura procesado está en inglés.
+- Capacidad especial: salida estructurada JSON con esquema abierto del proyecto statute; ejecutable en CPU.
 
 ## Casos de uso
 
-- Automatizacion contable: el modelo convierte el texto OCR de facturas GST en JSON listo para insertar en un ERP o sistema de contabilidad, eliminando la introduccion manual de lineas y totales.
-- Digitalizacion de archivos historicos: permite procesar lotes de PDFs de facturas antiguas almacenadas como texto y poblar una base de datos fiscal estructurada.
-- Validacion de cumplimiento GST: al extraer GSTIN, codigo de estado, lugar de suministro y desglose CGST/SGST/IGST, se pueden cruzar los campos contra reglas de validacion tributaria antes de registrar la factura.
-- Pipeline de OCR + extraccion: encaja como segundo eslabon tras un motor OCR; su tamano de 0.6B permite ejecutarlo en CPU junto al OCR sin necesidad de GPU dedicada.
-- Procesamiento en el borde o en servidores modestos: con el GGUF F16 y llama.cpp (`llama-server --jinja -c 8192`) puede correr en portatiles o servidores sin GPU, adecuado para despachos pequenos.
-- Auditoria y conciliacion: la salida JSON determinista (decodificacion greedy) facilita comparar facturas de proveedor contra registros internos y detectar discrepancias en importes o tasas.
-- Extraccion de importes en letras: convierte el importe escrito en palabras a numero, util para detectar manipulaciones o errores en facturas donde la cifra y el texto no coinciden.
+- Automatización contable en pymes: el modelo recibe el texto OCR de una factura GST y devuelve el JSON con proveedor, destinatario, líneas y totales, que puede volcarse a un ERP sin transcripción manual. Es adecuado por su tamaño (0.6B) y porque corre en CPU sin GPU.
+- Procesamiento por lotes de facturas de proveedores: con llama.cpp o Transformers se pueden procesar cientos de facturas en un servidor sin GPU, aplicando después comprobaciones de suma de valores imponibles y revisión manual de las que fallen.
+- Prellenado de declaraciones fiscales: la extracción de desgloses CGST/SGST/IGST por línea facilita la preparación de resúmenes para la declaración de GST, siempre que un humano valide los importes.
+- Digitalización de archivos de farmacias y distribuidores: el modelo v3 se entrenó específicamente con facturas mayoristas reales de farmacia, por lo que es una opción para digitalizar facturas con columnas de lote, caducidad y MRP, con revisión obligatoria de las líneas.
+- Integración en pipelines de OCR + extracción: el modelo encaja como paso intermedio entre un motor OCR (por ejemplo PP-OCRv5) y una base de datos, siempre que el texto se pase en orden de lectura y con las celdas de una fila en la misma línea.
+- Validación de facturas recibidas: al comparar el JSON extraído con los datos esperados de un pedido se pueden detectar discrepancias de precios o cantidades, usando el modelo como primer filtro y derivando a revisión humana los casos dudosos.
+- Generación de datasets etiquetados: el modelo puede usarse para preetiquetar facturas y que un revisor corrija solo las discrepancias, reduciendo el coste de anotación.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre dos conjuntos de test frescos de 600 facturas cada uno, generados con el generador de statute desde semillas no usadas en entrenamiento ni seleccion de modelo, con el mismo prompt de sistema, decodificacion greedy y hasta 3.000 tokens nuevos:
+Resultados reportados por el autor (decodificación greedy, mismo prompt de sistema para todos los modelos, test puntuados una vez tras fijar modelo y reglas).
 
-| Test (600 facturas cada uno) | Este modelo (0.6B) | lfm3-1.7b-indian-gst-invoice (1.7B, Q8) |
-|---|---|---|
-| Formatos ocultos (etiquetas, formatos de linea, nombres, pares de estados reservados) - field accuracy | 0.9956 | 0.9948 |
-| Formatos ocultos - JSON valido / invoice exact | 0.998 / 0.885 | 1.000 / 0.737 |
-| Layouts de pagina no vistos (8 layouts ausentes del entrenamiento) - field accuracy | 0.9721 | 0.9795 |
-| Layouts no vistos - JSON valido / invoice exact | 0.997 / 0.543 | 1.000 / 0.528 |
+Facturas reales: 68 facturas GST distribuidor-farmacia del conjunto `blind` de `indian-pharmacy-invoices` (CC BY 4.0), como texto OCR; 124 líneas etiquetadas de comprimidos y cápsulas. Una línea se considera correcta si coinciden la cantidad y uno de los importes impresos.
 
-Puntos debiles en layouts no vistos (field accuracy, este modelo / lfm3): O1 0.893 / 0.930; O5 0.969 / 0.988; O7 0.985 / 0.998. En O4 el JSON fue invalido en 2 de 80 facturas (0.975). Mejor que lfm3 en O0 (0.973 / 0.961) y O3 (0.998 / 0.992).
-
-Rendimiento por cuantizacion sobre 285 facturas de desarrollo con layouts dificiles retenidos (llama.cpp, greedy):
-
-| Fichero | Field accuracy dev | JSON valido | Publicado |
+| Metrica | v3 (0.6B) | v2 (0.6B) | lfm3-1.7b-indian-gst-invoice (1.7B, Q8) |
 |---|---|---|---|
-| transformers (bf16) | 0.9266 | 0.996 | si |
-| F16 GGUF | 0.9254 | 0.996 | si |
-| Q8_0 | 0.9195 | 0.993 | no (-0.71) |
-| Q4_K_M | 0.9110 | 0.986 | no (-1.56) |
+| Lineas correctas | 76 / 124 (61%) | 10 / 124 (8%) | 6 / 124 (5%) |
+| JSON valido | 68 / 68 | 62 / 68 | 56 / 68 |
+
+Facturas sintéticas de terceros: 114 páginas limpias y escaneadas del conjunto de test de `Divya52/indian-gst-invoices` (CC BY 4.0), leídas con PP-OCRv5.
+
+| Metrica | v3 | v2 | lfm3 (1.7B) |
+|---|---|---|---|
+| Campos de cabecera correctos (numero, fecha, nombres, GSTIN, totales) | 0.988 | 0.957 | 0.962 |
+| Lineas de detalle, F1 (cantidad, precio y valor imponible coinciden) | 0.982 | 0.978 | 0.939 |
+| JSON valido | 114 / 114 | 113 / 114 | 112 / 114 |
+
+Facturas nuevas del generador de statute: 600 facturas por modelo, semillas nuevas, metrica del propio proyecto statute. *Invoice exact* significa que todos los campos son correctos.
+
+| Metrica | v3 | v2 |
+|---|---|---|
+| Formatos retenidos por el generador: precision de campos / invoice exact | 0.9984 / 0.930 | 0.9958 / 0.915 |
+| Disenos de página ausentes en todo el entrenamiento: precision de campos / invoice exact | 0.9777 / 0.628 | 0.9745 / 0.543 |
+
+Regresiones señaladas por el autor: en el diseno O1, v3 obtiene 0.869 frente a 0.888 de v2 (ninguna factura O1 completamente correcta en v3, frente al 30 % en v2); en el diseno O4, 0.989 frente a 0.998. lfm3 no se evaluó en estos dos conjuntos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: alrededor de 1,2 GB en bf16/F16 (596M parametros a 2 bytes); en CPU el consumo de RAM es similar.
-- GPU recomendadas: cualquier GPU consumer con 2 GB o mas de VRAM (RTX 3050, RTX 4060, etc.); tambien A100, H100 o T4 para despliegues en servidor, aunque el modelo no las aprovecha especialmente por su tamano.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna con 2 GB de VRAM; el autor indica que corre en CPU.
-- Opciones de despliegue: transformers (safetensors), llama.cpp con el GGUF F16 (`llama-server -m indian-gst-invoice-extractor-0.6b-F16.gguf --jinja -c 8192`), Ollama y LM Studio (el GGUF incluye la plantilla de chat); compatible con text-generation-inference y endpoints compatibles segun los tags del Hub.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; con 0.6B parámetros en F16 el peso de los pesos es de aproximadamente 1.2 GB, y el repositorio completo ocupa 4.8 GB (incluye safetensors y GGUF).
+- GPU recomendadas: no disponible; el autor indica que el modelo se ejecuta en CPU.
+- Cabe en GPU de consumo: sí, con 0.6B parámetros es viable en cualquier GPU consumer; modelos concretos no disponibles.
+- Opciones de despliegue: transformers, llama.cpp (`llama-server -m indian-gst-invoice-extractor-0.6b-F16.gguf --jinja -c 8192`), Ollama, LM Studio y text-generation-inference (etiqueta `text-generation-inference` en el repositorio).
+- Latencia y throughput estimados: no disponibles.
+- Recomendación del autor: usar GGUF F16 (el único formato GGUF incluido); Q8_0 y otras cuantizaciones se descartaron por su regla de no perder más de 0.5 puntos frente a F16 en cuatro medidas de desarrollo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Licencia | Field accuracy formatos ocultos | Field accuracy layouts no vistos | JSON valido (layouts no vistos) |
+| Modelo | Parametros | Contexto | Rendimiento (facturas reales) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| altslate/indian-gst-invoice-extractor-0.6b | 0.6B | Apache-2.0 | 0.9956 | 0.9721 | 0.997 |
-| thelaggingway/lfm3-1.7b-indian-gst-invoice (Q8) | 1.7B | CC-BY-NC | 0.9948 | 0.9795 | 1.000 |
+| altslate/indian-gst-invoice-extractor-0.6b (v3) | 0.6B | no disponible | 76/124 lineas (61%), 68/68 JSON valido | Apache-2.0 | Hugging Face, GGUF F16, ejecutable en CPU |
+| altslate/indian-gst-invoice-extractor-0.6b (v2) | 0.6B | no disponible | 10/124 lineas (8%), 62/68 JSON valido | Apache-2.0 | Etiqueta `v2` en el mismo repositorio |
+| thelaggingway/lfm3-1.7b-indian-gst-invoice (Q8) | 1.7B | no disponible | 6/124 lineas (5%), 56/68 JSON valido | no disponible | Hugging Face |
 
-El modelo de 0.6B ofrece practicamente la misma precision que el de 1.7B en formatos ocultos, con mejor invoice exact (0.885 frente a 0.737), y cede 0.7 puntos en layouts nunca vistos. La ventaja decisiva es la licencia Apache-2.0 frente a CC-BY-NC del 1.7B, que impide uso comercial. No se dispone de datos de otros modelos comparables en la informacion proporcionada.
+En facturas sintéticas, v3 destaca sobre v2 y lfm3 (0.988 frente a 0.957 y 0.962 en campos de cabecera; 0.982 frente a 0.978 y 0.939 en F1 de líneas). El autor calcula una ventaja de v3 sobre lfm3 de 56 puntos en facturas reales, con intervalo de confianza del 95 % de 44 a 69.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la model card; el modelo esta entrenado exclusivamente con facturas GST indias generadas proceduralmente, por lo que su dominio es estrecho.
-- Riesgo de alucinacion: en layouts no vistos la field accuracy baja a 0.9721 y el invoice exact a 0.543; el autor recomienda verificar una muestra si las facturas se alejan de los formatos tipicos de Tally/ERP indios.
-- Limitacion de layouts: en los layouts O1, O5 y O7 el rendimiento cae por debajo del modelo de 1.7B; en O4 se produjeron 2 JSON invalidos de 80 facturas.
-- Limitacion de idioma: solo soporta ingles; facturas con texto en otros idiomas o alfabetos no estan cubiertas.
-- Restricciones de licencia: Apache-2.0, uso comercial permitido.
-- Caveat de cuantizacion: solo se publica F16 GGUF; Q8_0 y Q4_K_M se descartaron por perder mas de 0.5 puntos de field accuracy frente al modelo completo, por lo que no hay versiones mas ligeras verificadas.
-- Requiere el prompt de sistema exacto (`system_prompt.txt`) y decodificacion greedy con thinking desactivado; desviarse de esta configuracion puede degradar la calidad de extraccion.
-- El modelo espera texto de factura ya extraido (OCR o PDF); no realiza OCR por si mismo.
+- Precisión insuficiente en facturas reales: el autor advierte de que v3 falla en unas 4 de cada 10 líneas de facturas reales de farmacia; la salida debe revisarse antes de archivar, pagar o contabilizar.
+- Tamaño del conjunto de evaluación: las facturas reales provienen de una única colección de farmacias de una ciudad y se revisaron 66 facturas adicionales de la misma colección durante el diseño del entrenamiento. Otros sectores y formatos de factura no se han medido.
+- Regresión en disenos O1 y O4 del generador de statute respecto a v2.
+- Campo `discount` poco fiable: en 66 facturas de desarrollo el modelo rellenó el descuento en 46 casos y solo 2 sumaban como importes en rupias; a menudo copia el porcentaje o un número vecino.
+- Recomendación de validación: comprobar que los valores imponibles de las líneas suman el total imponible y que ningún valor imponible supera cantidad × precio; enviar a una persona las facturas que fallen.
+- Alucinación inherente a un modelo generativo: produce JSON válido pero los valores pueden ser incorrectos, especialmente con OCR de mala calidad.
+- Idiomas: solo inglés.
+- Calidad del texto de entrada: debe pasarse en orden de lectura, con las celdas de una fila de tabla en la misma línea y los escaneos enderezados antes del OCR, o las celdas pueden acabar en la fila equivocada.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero conviene revisar también la licencia del prompt de sistema de statute (Apache-2.0) y de los datasets utilizados.
+- Repositorio de 4.8 GB: contiene múltiples formatos de pesos, lo que aumenta los requisitos de almacenamiento.
+- Modelo con pocas descargas (298) y ningún like en el momento de la consulta: adopción limitada y poca validación por parte de terceros.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/altslate/indian-gst-invoice-extractor-0.6b
+- Proyecto statute (GitHub): https://github.com/priyansh-narang2308/statute
 - Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
-- Proyecto statute: https://github.com/priyansh-narang2308/statute
 - Dataset de entrenamiento: https://huggingface.co/datasets/priyansh2308/statute-indian-gst-sft
-- Modelo comparable (lfm3-1.7b-indian-gst-invoice): https://huggingface.co/thelaggingway/lfm3-1.7b-indian-gst-invoice
+- Dataset de facturas reales de farmacia: https://huggingface.co/datasets/rajdeepsingh67/indian-pharmacy-invoices
+- Dataset de facturas sintéticas: https://huggingface.co/datasets/Divya52/indian-gst-invoices
+- Modelo comparable lfm3: https://huggingface.co/thelaggingway/lfm3-1.7b-indian-gst-invoice

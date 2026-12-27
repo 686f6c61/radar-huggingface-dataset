@@ -2,92 +2,91 @@
 
 ## Resumen
 
-Sage-A1.5-27B-i1-GGUF es una recopilación de cuantizaciones en formato GGUF del modelo base Sage-A1.5-27B, publicada por el usuario mradermacher en Hugging Face. Es una conversión derivada —no un modelo entrenado desde cero— que toma los pesos del modelo original de InternScience y los comprime en múltiples niveles de precisión para hacer viable la inferencia local. El modelo base tiene aproximadamente 27.000 millones de parámetros en bf16 (5.924.024.000 pesos en el repositorio convertido), y esta ficha describe la versión cuantizada.
+Sage-A1.5-27B-i1-GGUF es una coleccion de cuantizaciones GGUF generadas con la tecnica de imatrix (importance matrix) por el usuario mradermacher a partir del modelo base InternScience/Sage-A1.5-27B, un modelo de lenguaje multimodal (VLM) de 27.320.697.856 parametros orientado a tareas de vision, agentes, codigo y uso de herramientas. La relevancia de esta publicacion radica en que permite ejecutar un VLM de 27B en hardware de consumo mediante cuantizacion agresiva, con 26 variantes de cuantizacion que van desde 7,9 GB (IQ1_S) hasta 22,6 GB (Q6_K).
 
-El interés práctico de esta publicación es doble: por un lado, permite ejecutar un modelo de 27B en hardware de consumo o en servidores modestos sin necesidad de GPU de clase enterprise, y por otro, ofrece un espectro amplio de cuantizaciones (desde Q2_K hasta Q6_K y cuantizaciones de tipo IQ) para ajustar el compromiso entre tamaño y pérdida de calidad. La generación de las cuantizaciones utiliza pesos ponderados (weighted/imatrix), técnica que reduce el error de cuantización en comparación con métodos no ponderados.
+El modelo esta etiquetado para ingles (language: en), soporta el pipeline conversational y esta marcado como compatible con endpoints de Hugging Face. La licencia declarada tanto en el modelo base como en la cuantizacion es Apache 2.0, lo que facilita su uso comercial y su integracion en produccion.
 
-No obstante, la información pública del repositorio es mínima: no hay licencia declarada, no hay idiomas especificados, no hay benchmarks, no hay arquitectura documentada en la model card y el número de descargas y likes es 0. Todo lo que sigue se limita a lo que puede deducirse de los metadatos del Hub y de la propia model card, marcando explícitamente "no disponible" donde no hay datos.
+Con 4417 descargas y 3 likes desde su creacion el 24 de diciembre de 2026, se trata de una publicacion reciente centrada en facilitar el despliegue en local de una arquitectura multimodal de gran tamano, ofreciendo archivos imatrix y cuantizaciones optimizadas siguiendo la metodologia habitual de mradermacher.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base: InternScience/Sage-A1.5-27B; arquitectura no documentada en la informacion proporcionada) |
-| Parametros totales | ~27B segun la nomenclatura del nombre (5.924.024.000 pesos en el repo GGUF convertido) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, Q2_S, Q2_XXS, IQ2_S, IQ2_M, IQ2_XS, IQ2_XXS, IQ3_XXS, IQ3_M, IQ3_S, IQ3_XS, Q3_K_S, Q3_K_M, Q3_K_L, small-IQ4_NL, IQ4_XS, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizacion sobre el modelo base en formato Hugging Face; etiqueta convert_type: hf) |
+| Arquitectura | No disponible (modelo multimodal VLM con backbone transformer; detalles concretos no publicados en la informacion disponible) |
+| Parametros totales | 27.320.697.856 (27,3B) |
+| Parametros activos | No disponible (no se indica si es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF imatrix i1 (tipo quantize_version 2, output_tensor_quantised 1): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, Q3_K_S, IQ3_XS, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K, ademas de imatrix y versión estatica en repositorio separado |
+| Idiomas soportados | Ingles (language: en en la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizado); pesos completos via transformers en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-No hay información en el repositorio sobre la arquitectura del modelo base Sage-A1.5-27B: no se documenta si es un transformer denso, un MoE o un modelo híbrido, ni se indican detalles de atención, ventana de contexto o metodología de entrenamiento. La model card de esta publicación es únicamente un artefacto de cuantización y no reproduce la ficha del modelo original.
+La informacion disponible describe el modelo como un VLM (vision-language model), lo que implica un componente de procesamiento visual acoplado a un modelo de lenguaje de tipo transformer. El modelo base es InternScience/Sage-A1.5-27B, con 27.320.697.856 parametros. No se dispone de informacion sobre el numero de capas, dimension de embeddings, mecanismos de atencion ni sobre si se emplea decodificacion especulativa o atencion lineal.
 
-Lo único verificable es el proceso de conversión: los archivos GGUF se generaron con `quantize_version: 2`, `convert_type: hf` y `output_tensor_quantised: 1`, aplicando cuantizaciones ponderadas con imatrix (etiqueta `weighted/imatrix quants`). Esta técnica utiliza una matriz de importancia calculada sobre un corpus de calibración para asignar más bits a los tensores más sensibles, lo que reduce la degradación a bajas precisiones. Se ofrecen 26 variantes de cuantización, lo que permite desde formatos extremos (Q2_K, IQ1_S) hasta Q6_K. No se indica si se omitió el proyector multimodal (`skip_mmproj` está vacío), aunque el modelo base no consta como multimodal en la información disponible.
+Los detalles de entrenamiento (numero de tokens, composicion del corpus, uso de RLHF, DPO u otras tecnicas de alineacion) no estan publicados en la informacion proporcionada. La cuantizacion aqui presentada utiliza la tecnica de importance matrix (imatrix) con longitud de cuantizacion tipo i1 y convert_type hf, orientada a preservar la calidad mediante pesos ponderados, segun la metodologia documentada en el repositorio de mradermacher.
 
 ## Capacidades
 
-- Generación de texto en el idioma y dominio del modelo base, cuya calidad concreta no está documentada.
-- Razonamiento y conocimiento general: presumibles de un modelo de ~27B, pero sin datos de benchmarks que lo respalden.
-- Código, matemáticas y capacidades multilingües: no disponible; no se enumeran por el autor.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Modo "thinking" o formatos de razonamiento: no disponible.
-- Capacidades de visión o audio: no disponible.
-- Ejecución local vía llama.cpp y derivados (Ollama, LM Studio, etc.) gracias al formato GGUF y al amplio catálogo de cuantizaciones.
+- Generacion de texto conversacional (pipeline conversational).
+- Comprension de imagenes y vision (etiqueta vision / vlm); los archivos mmproj para proyeccion visual se encuentran en el repositorio estatico Sage-A1.5-27B-GGUF.
+- Generacion y comprension de codigo (etiqueta code).
+- Uso de herramientas y function calling (etiquetas tool-use).
+- Comportamiento agentico y razonamiento multi-paso (etiqueta agentic).
+- Compatibilidad con endpoints de Hugging Face (endpoints_compatible).
+- Capacidad multilingue de ingles (no se declaran otros idiomas).
 
 ## Casos de uso
 
-- Despliegue local de un modelo de ~27B en estación de trabajo con una sola GPU de consumo: las variantes Q4_K_M o Q5_K_M permiten cargar el modelo en GPUs de 24 GB (RTX 3090/4090) o con descarga parcial a CPU, manteniendo calidad cercana a bf16.
-- Inferencia en servidores sin GPU dedicada: las variantes Q2_K/IQ2_M, de tamaño aproximado de 9-12 GB, caben en RAM de portátil y permiten experimentar con el modelo sin acelerador.
-- Evaluación comparativa de cuantizaciones: el repositorio ofrece un mismo modelo en 26 precisiones, lo que permite medir la pérdida de perplejidad o calidad entre niveles para elegir el mejor compromiso tamaño/calidad.
-- Integración en aplicaciones locales mediante llama.cpp: el formato GGUF permite usar el modelo con `llama-server` como API compatible con OpenAI, útil para prototipos de chat o asistentes offline.
-- Documentación y análisis en entornos con restricciones de datos: al ejecutarse en local no se envían prompts a servicios externos, escenario típico para pruebas de confidencialidad.
-- Pruebas de investigación sobre cuantización pondérica con imatrix: las variantes `weighted/imatrix` permiten reproducir experimentos de cuantización y compararlos con cuantizaciones estándar.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno respaldadas por su naturaleza conversational y, en los escenarios que lo requieran, analizar imagenes adjuntas del cliente (capturas, capturas de errores) gracias a su capacidad VLM y su siguiente llamada a herramientas.
+- Agentes de automatizacion con herramientas: su etiqueta tool-use y agentic permite orquestar flujos en los que el modelo decide que herramienta llamar, interpreta resultados y continua el razonamiento multi-paso.
+- Generacion de codigo asistida: integracion en IDE o en pipelines de revision para autocompletar, explicar y generar codigo, aprovechando la etiqueta code y el soporte de tool calling para invocar ejecuciones o validadores.
+- Procesamiento de documentos con imagenes: extraccion e interpretacion de informacion a partir de capturas, digitos escaneados o diagramas mediante el componente visual (usando las variantes GGUF con mmproj del repositorio estatico).
+- Asistentes de investigacion sobre imagenes tecnicas: analisis de planos, esquemas o graficas en entornos de ingenieria, con la ventaja de poder ejecutar el modelo en local por la disponibilidad de cuantizaciones de 8-22 GB.
+- Despliegue edge y en estacion de trabajo: ejecucion en local con llama.cpp u Ollama usando cuantizaciones Q4_K_M (17,1 GB) o IQ4_XS (15,7 GB) para prototipos sin dependencia de servicios en la nube.
+- Cherry-picking de precision y latencia: uso de variantes ligeras (IQ2_XS de 9,8 GB o IQ3_S de 12,9 GB) para entornos con VRAM limitada donde hay que priorizar el encaje en memoria sobre la fidelidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye datos de MMLU, HumanEval, GSM8K ni de evaluaciones multimodales, y solo aporta comparativas cualitativas de calidad relativa entre tipos de cuantizacion (por ejemplo, IQ3_S "beats Q3_K*" o Q2_K_S "very low quality").
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia, orientativa según cuantización y tamaño típico de un modelo de ~27B:
-  - Q6_K: en torno a 22-23 GB; requiere 24 GB o más.
-  - Q5_K_M / Q4_K_M: en torno a 18-20 GB y 16-17 GB respectivamente; aptas para GPU de 24 GB.
-  - Q4_0 / Q4_1 / Q3_K_L: alrededor de 14-16 GB; caben en GPUs de 16 GB o con offload parcial.
-  - Q2_K / IQ2_M: alrededor de 9-12 GB; viables en GPUs de 12 GB o en RAM de sistema con CPU.
-- GPU recomendadas: NVIDIA A100 40/80 GB o H100 para servir bf16/alta precisión; RTX 4090/3090 (24 GB) para Q4_K_M/Q5_K_M; RTX 4070 Ti/4080 (16 GB) para cuantizaciones Q3-Q4; GPUs de 12 GB con cuantizaciones Q2/IQ2 o descarga a CPU.
-- Cabe en consumer GPU: sí, en las cuantizaciones Q4_K_M o superiores en 24 GB; en 16 GB con Q3/Q4 y offload parcial.
-- Opciones de despliegue: llama.cpp (principal), Ollama, LM Studio, KoboldCpp, y servidores GGUF como `llama-cpp-python`; el modelo puede convertirse o servirse con vLLM/TGI solo tras reconversión a safetensors, no directamente en GGUF.
-- Latencia y throughput: no disponible; dependerá de la cuantización, el hardware y el backend.
-- Nota: el repositorio ocupa 0.0 GB en el Hub en el momento de la consulta, lo que sugiere que los archivos GGUF pueden no estar subidos o que el tamaño se muestra redondeado de forma no fiable; verificar antes de descargar.
+- VRAM estimada para inferencia (dependiendo de la cuantizacion y del contexto): entre ~8-9 GB para IQ1_S/IQ1_M (calidad muy baja) y ~23 GB para Q6_K (22,6 GB de archivo). Referencia practica: IQ4_XS ~15,7 GB, Q4_K_M ~17,1 GB, Q5_K_M ~19,8 GB, Q6_K ~22,6 GB. Hay que sumar la VRAM del contexto y de los tensores de proyeccion visual (mmproj) si se usa la capacidad VLM.
+- GPU recomendadas: NVIDIA A100 40/80 GB, H100 80 GB, RTX 4090 (24 GB) para cuantizaciones Q4_K_M o Q5_K_M con contexto moderado; L40S o A6000 (48 GB) para cuantizaciones altas con contexto largo.
+- Cabe en GPU de consumo: si para cuantizaciones hasta ~13-16 GB con contexto moderado en RTX 4090 (24 GB); variantes Q4_K_M (17,1 GB) e IQ4_XS (15,7 GB) caben con margen estrecho en RTX 4090/3090 (24 GB) segun longitud de contexto. En GPUs de 8-12 GB (RTX 3060/4060 Ti) solo caben las cuantizaciones de 8-12 GB con calidad comprometida o via descarga parcial a CPU.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y bindings de GGUF; el modelo base admite transformers para pesos completos. vLLM y TGI no estan confirmados en la informacion disponible para esta cuantizacion GGUF.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Sage-A1.5-27B-i1-GGUF (mradermacher) | ~27B | no disponible | GGUF (26 cuantizaciones) | no disponible | Hub, 0 descargas |
-| Sage-A1.5-27B (InternScience) | ~27B | no disponible | safetensors (HF) | no disponible | Hub (modelo base) |
-| Alternativas GGUF de 27B de otros autores | ~27B | variable | GGUF | variable | Hub |
-
-No hay datos de rendimiento ni ficha técnica pública del modelo base en la información proporcionada, por lo que no puede establecerse una comparación cuantitativa con modelos de la misma categoría (Gemma 2 27B, Mistral Large derivados, Qwen 2.5 32B, etc.). La comparativa se limita a la relación entre esta publicación y su modelo origen.
+| Sage-A1.5-27B-i1-GGUF (este) | 27,3B | No disponible | Apache 2.0 | GGUF imatrix desde 7,9 GB | VLM con tool-use, agentic y code; solo ingles declarado |
+| Sage-A1.5-27B (base) | 27,3B | No disponible | Apache 2.0 | Pesos completos HF via transformers | Modelo original sin cuantizar |
+| Sage-A1.5-27B-GGUF (estatico) | 27,3B | No disponible | Apache 2.0 | GGUF estatico | Variante estatica, incluye mmproj para vision |
+| Alternativas de 27B VLM | No disponible | No disponible | No disponible | No disponible | No se identifican modelos comparables en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no puede asumirse uso comercial permitido; consultar el modelo base InternScience/Sage-A1.5-27B antes de cualquier despliegue en producción.
-- Idiomas no especificados: no hay garantía de calidad multilingüe.
-- Sin benchmarks: el rendimiento real del modelo base es desconocido en la información disponible.
-- Cuantizaciones extremas (Q2_K, IQ1_M, IQ2_XXS) pueden degradar notablemente la calidad; no se han publicado mediciones de perplejidad ni evaluaciones de calidad para ninguna variante.
-- El repositorio muestra tamaño 0.0 GB y metadatos incompletos (sin pipeline, sin tags de idioma), lo que puede indicar subida incompleta o en curso; verificar los archivos antes de integrarlo.
-- Riesgo de alucinación: no evaluado; inherente a cualquier modelo generativo sin datos específicos.
-- No hay soporte documentado de contexto largo, tool calling ni agentes; no asumir estas capacidades.
-- No se indica la existencia de proyector multimodal ni de capacidades de visión; tratar el modelo como solo texto.
-- Al ser una publicación de cuantización de terceros, no hay garantía de correspondencia exacta entre los pesos cuantizados y el modelo original en todos los casos; conviene validar la salida.
+- Riesgo de alucinacion propio de modelos generativos; no hay evaluaciones publicadas que cuantifiquen el rendimiento en tareas factuales.
+- Las cuantizaciones de baja precision (IQ1_*, IQ2_*, Q2_K_S) degradan notablemente la calidad; la propia model card las marca como "for the desperate" o "very low quality" y recomienda IQ3_S o superiores.
+- El modelo declara unicamente ingles (`language: en`); el multilingue no esta garantizado ni evaluado.
+- La etiqueta `base_model` apunta a InternScience/Sage-A1.5-27B; si el modelo base cambia o se retira, las referencias pueden quedar obsoletas.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones que InternScience aplique en la model card original (no disponible en esta informacion).
+- La capacidad de vision depende de los archivos mmproj alojados en el repositorio estatico; no estan empaquetados en estos GGUF imatrix.
+- El repositorio ocupa 311,1 GB en total; si se descarga el conjunto completo hay que planificar el almacenamiento.
+- No hay datos publicados sobre longitud de contexto efectiva, sesgos ni evaluaciones de seguridad.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Sage-A1.5-27B-i1-GGUF
+- Repositorio principal de la cuantizacion: https://huggingface.co/mradermacher/Sage-A1.5-27B-i1-GGUF
 - Modelo base: https://huggingface.co/InternScience/Sage-A1.5-27B
-- Otros enlaces (paper, blog, demo, repo): no disponibles en la información proporcionada.
+- Repositorio de cuantizaciones estaticas (incluye mmproj): https://huggingface.co/mradermacher/Sage-A1.5-27B-GGUF
+- Resumen y lista de descargas de la cuantizacion: https://hf.tst.eu/model#Sage-A1.5-27B-i1-GGUF
+- FAQ y solicitudes de modelos: https://huggingface.co/mradermacher/model_requests
+- Referencia de uso de archivos GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- nethype GmbH: https://www.nethype.de/

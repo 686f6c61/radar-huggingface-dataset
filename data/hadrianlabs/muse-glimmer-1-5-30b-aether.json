@@ -62,7 +62,7 @@
       "task": "Mathematical Reasoning",
       "dataset": "MATH-500",
       "metric": "Accuracy (effort=low)",
-      "value": 88.6
+      "value": 96.6
     },
     {
       "task": "Broad Knowledge & Reasoning",

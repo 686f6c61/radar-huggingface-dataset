@@ -2,88 +2,90 @@
 
 ## Resumen
 
-PixArt-XL-2-1024-MS-nbx es un modelo de generacion de imagenes texto-a-imagen (text-to-image) publicado por Neurobrix. Se trata de un ajuste fino (finetune) del modelo PixArt-alpha/PixArt-XL-2-1024-MS, orientado a inferencia local mediante un stack propio denominado neurobrix/nbx con soporte de kernels Triton. El modelo base es una arquitectura de difusion transformer (DiT) de PixArt-alpha, disenada para generar imagenes de 1024 x 1024 pixeles a partir de prompts textuales.
+PixArt-XL-2-1024-MS-nbx es una redistribución del modelo PixArt-XL-2-1024-MS de PixArt-alpha, publicada por Neurobrix en formato NBX (biblioteca `neurobrix`) con kernels Triton para inferencia local. El modelo original es un transformer de difusión (DiT, Diffusion Transformer) especializado en generación de imágenes texto-a-imagen a resolución 1024x1024, con el sufijo "MS" indicando entrenamiento multi-aspecto y multi-resolución.
 
-Su relevancia radica en que propone una alternativa de ejecucion local con kernels Triton, lo que puede reducir la dependencia de librerias de difusion convencionales y facilitar el despliegue en entornos controlados. El repo ocupa 87,4 GB y el acceso a los pesos esta restringido (gated) en Hugging Face, por lo que el uso requiere aceptar las condiciones del autor. La licencia es OpenRAIL++, que impone restricciones de uso basadas en aplicaciones.
+El modelo resuelve la tarea de síntesis de imágenes condicionada por prompt de texto, con una arquitectura compacta de aproximadamente 0,6 mil millones de parámetros, lo que lo posiciona como una alternativa eficiente frente a difusores U-Net más pesados. La versión de Neurobrix es relevante porque empaqueta los pesos en su formato NBX propio con kernels Triton, orientado a despliegue local sin depender del stack estándar de PyTorch Diffusers.
 
-No se dispone de informacion detallada sobre el numero exacto de parametros, el numero de pasos de entrenamiento ni los datos utilizados en el ajuste fino; esta ficha refleja unicamente lo disponible en la metadatos publicados.
+El repositorio ocupa 23,4 GB y el acceso está restringido: es necesario aceptar las condiciones de Hugging Face antes de descargarlo. La licencia heredada es OpenRAIL++.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion Transformer (DiT) de PixArt-alpha; ajuste fino del modelo base PixArt-XL-2-1024-MS con stack neurobrix/nbx y kernels Triton |
-| Parametros totales | no disponible (el modelo base PixArt-XL-2-1024-MS se asocia habitualmente a la familia de aproximadamente 0,6 B de parametros del transformer de difusion; el dato exacto del ajuste no esta publicado) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible; la condicion textual se procesa mediante el codificador de texto T5 del modelo base (limite tipico de 120 tokens en PixArt base, no confirmado para este ajuste) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles (prompts en ingles recomendado por el modelo base; no confirmado para este ajuste) |
+| Arquitectura | Diffusion Transformer (DiT) con aten cion multi-cabeza y condicionamiento por cross-attention |
+| Parametros totales | Aproximadamente 0,6 mil millones (arquitectura PixArt-XL) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (encoder de texto T5-XXL con 120 tokens de prompt segun el modelo base) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (prompts en ingles segun el modelo base) |
 | Licencia | OpenRAIL++ |
-| Formato de pesos | no disponible (repo de 87,4 GB; libreria neurobrix) |
+| Formato de pesos | Formato propietario NBX; el modelo base se distribuye en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en PixArt-XL-2-1024-MS, un modelo de difusion con backbone transformer (Diffusion Transformer, DiT) que sustituye el clasico UNet por bloques de atencion y MLP con condicionamiento cruzado sobre embeddings de texto (T5). El ajuste publicado por Neurobrix incorpora la libreria neurobrix/nbx y kernels Triton, lo que sugiere optimizacion del paso de inferencia (operaciones de atencion y normalizacion) para ejecucion local.
+La arquitectura heredada del modelo base es un Diffusion Transformer (DiT) que procesa latentes de imagen mediante bloques de auto-atención y cross-attention con embeddings de texto generados por un encoder T5-XXL. El entrenamiento de PixArt-XL-2-1024-MS se realizó sobre el dataset de PixArt-alpha con múltiples resoluciones y proporciones de aspecto (de ahí el sufijo "MS", multi-scale). El modelo opera con un VAE (según información del modelo base) y un scheduler de difusión estándar.
 
-No se ha publicado informacion sobre el numero de tokens o imagenes utilizados en el ajuste fino, la composicion del dataset, ni si se emplearon tecnicas de preferencia como RLHF o DPO. Tampoco se detallan innovaciones especificas del ajuste mas alla del stack de inferencia con Triton. Los 87,4 GB del repositorio sugieren la inclusion de multiples artefactos (posibles pesos en varios formatos, checkpoints o dependencias), aunque el desglose no esta disponible. El acceso gated implica que el autor controla la distribucion de los pesos.
+La versión de Neurobrix añade la capa de compatibilidad con su runtime propio mediante kernels Triton, ofreciendo un camino alternativo de inferencia local. No se dispone de información específica sobre reentrenamiento, fine-tuning adicional ni técnicas como RLHF en la información proporcionada; el modelo surge de una conversión del checkpoint base `PixArt-alpha/PixArt-XL-2-1024-MS`.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen a 1024 x 1024 pixeles (heredada del modelo base PixArt-XL-2-1024-MS).
-- Condicionamiento mediante prompts textuales procesados por el codificador de texto T5 del modelo base.
-- Inferencia local con el stack neurobrix/nbx y kernels Triton.
-- Compatible con el pipeline text-to-image declarado en Hugging Face.
-- No se ha documentado soporte de tool calling, agentes, vision de entrada, audio, thinking mode ni razonamiento multi-paso; es un modelo puramente generativo de imagen.
-- Capacidades multilingues: no confirmadas; el modelo base PixArt-alpha esta entrenado principalmente con prompts en ingles.
+- Generación de imágenes texto-a-imagen a 1024x1024 y varias proporciones de aspecto.
+- Condicionamiento mediante prompts de texto en inglés (típicamente limitados a ~120 tokens por el encoder T5).
+- Inferencia local mediante biblioteca `neurobrix` con kernels Triton.
+- Compatible con la pipeline `text-to-image` de Hugging Face para descubrimiento y carga.
+- No incluye capacidades de visión (image-to-image, inpainting, control) en la información disponible.
+- Soporte de tool calling, agentes o razonamiento multi-paso: no aplica (modelo generativo de imagen).
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Generacion de ilustraciones para articulos y blogs: el modelo produce imagenes de 1024 x 1024 a partir de descripciones textuales, adecuado para crear cabeceras y material grafico sin depender de servicios externos.
-- Creacion de assets para videojuegos y prototipado: permite generar conceptos visuales y sprites base rapidamente en local con el stack nbx/Triton.
-- Diseno de mockups y material de marketing: integrable en pipelines internos para iterar variaciones de imagenes a partir de prompts controlados.
-- Generacion de datasets sinteticos de imagenes: util para aumentar datos de entrenamiento o validacion en proyectos de vision por computador.
-- Experimentacion en investigacion sobre modelos de difusion: al ser un finetune con stack de inferencia propio, sirve para estudiar el efecto de kernels Triton en calidad y latencia.
-- Prototipado de interfaces creativas: aplicaciones de escritorio o servidor que ofrecen generacion de imagenes sin conexion a APIs en la nube.
-- Evaluacion comparativa de backends de difusion: permite contrastar el rendimiento del stack neurobrix frente a implementaciones convencionales (Diffusers) sobre el mismo modelo base.
+- Prototipado rápido de ilustraciones para documentación técnica: el modelo genera imágenes 1024x1024 condicionadas por prompt, útil para portadas y diagramas conceptuales sin requerir GPUs de gran capacidad.
+- Generación de fondos y assets para interfaces: la resolución nativa y las múltiples proporciones de aspecto permiten producir banners y avatares ajustados a distintos formatos de UI.
+- Herramientas de diseño asistido en local: la integración por Triton y runtime NBX facilita ejecutar el modelo en estaciones de trabajo sin conexión a servicios externos de generación de imágenes.
+- Aumento de datos sintéticos para entrenamiento de clasificadores: el modelo puede producir un volumen amplio de imágenes etiquetadas a partir de prompts para tareas de visión que escasean de datos.
+- Mura les y piezas creativas: con prompts bien detallados se logran composiciones artísticas utilizables en proyectos creativos personales.
+- Educación y demostraciones de difusión: su tamaño reducido y arquitectura DiT lo hacen práctico para enseñar pipelines de difusión sin requerir hardware empresarial.
+- Evaluación comparativa de estrategias de inferencia: la distribución Triton permite medir latencia y rendimiento con distintos schedulers y pasos de muestreo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay puntuaciones de FID, CLIP score, MMLU ni otras metricas para este ajuste concreto. El modelo base PixArt-XL-2-1024-MS cuenta con evaluaciones publicadas por PixArt-alpha, pero no se trasladan automaticamente a este finetune sin datos del autor.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Por comparacion con el modelo base PixArt-XL-2-1024-MS (familia de ~0,6 B de parametros en el transformer de difusion mas codificador T5), la inferencia en precision completa suele requerir entre 12 y 24 GB de VRAM; con cuantizacion podria bajar de 8-12 GB, pero no esta confirmado para este ajuste.
-- GPU recomendadas: no especificadas. Para modelos de la familia PixArt a 1024 px se suelen usar RTX 3090/4090, A100 o H100.
-- Compatibilidad con GPU de consumo: probable en RTX 4090 y RTX 3090 por capacidad de VRAM, aunque no confirmado por el autor; en GPUs con 8 GB puede requerir cuantizacion o tecnicas de offload.
-- Opciones de despliegue: el modelo esta asociado a la libreria neurobrix/nbx con soporte Triton. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI (son orientados a LLM, no a difusion). Diffusers podria requerir conversion de pesos, no confirmada.
-- Latencia y throughput estimados: no disponibles. El uso de kernels Triton sugiere mejoras frente a implementaciones sin optimizar, pero no hay cifras publicadas.
+- Repositorio completo: 23,4 GB en disco según el tamaño informado de la repo (puede incluir pesos en varias precisiones).
+- VRAM estimada para inferencia: no disponible de forma específica para la versión NBX. Considerando la arquitectura base (~0,6B parámetros DiT más T5-XXL y VAE), se espera un consumo típico en el entorno de 12-16 GB en fp16, menor con cuantización (no confirmado).
+- GPUs recomendadas: no especificadas. Por tamaño, es viable en tarjetas consumer de gama alta como RTX 4090 o RTX 3090, y también en A100/H100 si se busca más margen y throughput.
+- Cabría en GPU consumer: previsiblemente sí en RTX 3090/4090 y modelos con ≥12 GB; no hay confirmación oficial.
+- Opciones de despliegue: biblioteca `neurobrix` (con kernels Triton) es la vía principal. El modelo base se puede desplegar con Diffusers; no consta soporte de vLLM, llama.cpp, Ollama o TGI (incompatibles con difusión de imágenes).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / resolucion | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Neurobrix/PixArt-XL-2-1024-MS-nbx | no disponible (base PixArt-XL-2-1024-MS) | 1024 x 1024 | OpenRAIL++ | Gated en Hugging Face | Finetune con stack neurobrix/nbx y Triton |
-| PixArt-alpha/PixArt-XL-2-1024-MS | ~0,6 B (transformer de difusion) | 1024 x 1024 | OpenRAIL++ | Publico en Hugging Face | Modelo base original |
-| Stable Diffusion XL (SDXL) | ~2,6 B UNet | 1024 x 1024 | CreativeML OpenRAIL++-M | Publico | Mayor ecosistema y herramientas |
-| PixArt-Sigma | ~0,6 B | hasta 4K (segun variante) | OpenRAIL++ | Publico | Evolucion posterior de PixArt |
+| Modelo | Parámetros | Contexto de prompt | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| PixArt-XL-2-1024-MS-nbx | ~0,6B (DiT) | ~120 tokens (T5-XXL) | OpenRAIL++ | Gated, librería `neurobrix` |
+| PixArt-XL-2-1024-MS (base) | ~0,6B (DiT) | ~120 tokens (T5-XXL) | OpenRAIL++ | Público en HF, Diffusers |
+| SDXL 1.0 | ~3,5B (UNet + refiner) | ~77 tokens por chunk | CreativeML OpenRAIL-M | Público en HF |
+| SD 1.5 | ~0,9B (UNet) | ~77 tokens | CreativeML OpenRAIL-M | Público en HF |
 
-La comparativa se limita a datos publicos conocidos de los modelos base; no hay metricas comparativas directas del ajuste neurobrix frente a estas alternativas.
+La versión de Neurobrix mantiene el mismo tamaño y licencia que el base; la diferencia radica en el runtime (NBX/Triton) y en el acceso restringido en Hugging Face.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: heredados del modelo base y de los datos de entrenamiento de PixArt-alpha; no se documenta un analisis de sesgos especifico para este finetune.
-- Riesgo de alucinacion visual: como todo modelo de difusion, puede generar contenido incoherente, artefactos en manos, texto o estructuras complejas.
-- Limitaciones de contexto e idioma: el condicionamiento textual depende del codificador T5 del modelo base; los prompts en ingles suelen funcionar mejor. No hay datos sobre soporte multilingue.
-- Restricciones de licencia: OpenRAIL++ incluye clausulas de uso responsable que pueden restringir aplicaciones concretas (por ejemplo, generacion de contenido enganoso o danino). Es necesario revisar el texto completo antes de uso comercial.
-- Acceso restringido: el repositorio es gated, por lo que la descarga requiere aceptar condiciones en Hugging Face y puede no ser automatica en pipelines de CI/CD.
-- Formato de pesos no documentado: la integracion con herramientas estandar (Diffusers, ComfyUI) puede requerir conversion; el stack neurobrix/nbx y Triton implican una dependencia tecnica adicional.
-- Repositorio de 87,4 GB: el almacenamiento y la transferencia son considerables; conviene verificar que artefactos se necesitan realmente antes de descargar.
-- Sin benchmarks publicados: no es posible validar la calidad del ajuste frente al modelo base con datos objetivos.
+- Acceso restringido (gated): es obligatorio aceptar las condiciones de Hugging Face antes de descargar.
+- Licencia OpenRAIL++: permite uso comercial con restricciones de uso (uso responsable), pero conviene revisar los términos antes de producción.
+- Riesgo de alucinación visual: como todo modelo de difusión, puede generar artefactos, anatomías incorrectas, texto ilegible o composiciones incoherentes.
+- Dependencia del idioma: el modelo base está optimizado para inglés; prompts en castellano pueden degradar la calidad.
+- Límite de prompt: la ventana de condicionamiento de T5-XXL (~120 tokens) restringe la complejidad del prompt.
+- Sesgos del dataset de entrenamiento: pueden reproducirse estereotipos de género, etnia o contenido del corpus de imágenes.
+- Runtime atado a Triton/NBX: la portabilidad frente al ecosistema Diffusers no está garantizada y puede requerir conversión adicional.
+- No se han proporcionado benchmarks verificables para esta redistribución.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Neurobrix/PixArt-XL-2-1024-MS-nbx
-- Modelo base: https://huggingface.co/PixArt-alpha/PixArt-XL-2-1024-MS
-- Repositorio PixArt-alpha (referencia del modelo base): https://github.com/PixArt-alpha/PixArt-alpha
-- Paper PixArt-alpha: https://arxiv.org/abs/2310.00426
-- Web de PixArt-alpha: https://pixart-alpha.github.io/
+- Repositorio Hugging Face: https://huggingface.co/Neurobrix/PixArt-XL-2-1024-MS-nbx
+- Modelo base en Hugging Face: https://huggingface.co/PixArt-alpha/PixArt-XL-2-1024-MS
+- Repositorio del modelo base (PixArt-alpha): https://github.com/PixArt-alpha/PixArt-alpha
+- Paper de PixArt-alpha: https://arxiv.org/abs/2310.00426
+- Librería `neurobrix`: no disponible en la información proporcionada.

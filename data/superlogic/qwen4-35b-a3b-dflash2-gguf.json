@@ -5,7 +5,7 @@
   "author": "SuperLogic",
   "url": "https://huggingface.co/SuperLogic/Qwen4-35B-A3B-Dflash2-GGUF",
   "created_at": "2026-12-08T03:21:13.000Z",
-  "updated_at": "2026-12-11T13:18:23.000Z",
+  "updated_at": "2026-12-26T09:18:35.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -38,7 +38,7 @@
     "conversational"
   ],
   "likes": 10,
-  "downloads_30d": 10850,
+  "downloads_30d": 10931,
   "trending_score": 0,
   "parameters": 35037607040,
   "parameters_human": "35.04B",

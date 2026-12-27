@@ -2,112 +2,120 @@
 
 ## Resumen
 
-Cyber-Tiel-Coder-35B-A3B-MTP-ROCmFP4-STRIX_LEAN-GGUF es una cuantización GGUF publicada por el usuario kingjones777 de un modelo de mezcla de expertos (MoE) de 35B parámetros totales y 3B activos, derivado de peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP y, en última instancia, de huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated. Está pensada para ejecutarse con Super Roc, un motor de inferencia optimizado para GPUs AMD (RDNA 3, RDNA 3.5 y RDNA 4), y en particular para el chip Strix Halo (Ryzen AI Max+ 395, gfx1151).
+Cyber-Tiel-Coder-35B-A3B-MTP-ROCmFP4-STRIX_LEAN-GGUF es una cuantizacion en formato GGUF de un modelo de mezcla de expertos (MoE) de 35B parametros totales y 3B activos, derivado de la familia Qwen3.5-35B-A3B. Lo publica el usuario kingjones777 sobre el checkpoint peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP, a su vez afinado desde huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated. La pieza diferencial es el formato ROCmFP4 STRIX_LEAN, disenado especificamente para GPUs AMD, que almacena el modelo con 4,42 bits por peso de media en un unico fichero de 18,29 GiB.
 
-El repositorio empaqueta el checkpoint en un único archivo ROCmFP4 STRIX_LEAN de 18,29 GiB con un bloque MTP (multi-token prediction) embebido en precisión de 8 bits (Q8_0), lo que permite decodificación especulativa sin archivo drafter separado. Incluye además un proyector de visión BF16 (`mmproj-BF16.gguf`) para entrada de imagen. La arquitectura declarada es `qwen35moe`, de 40 capas, con licencia MIT y soporte de inglés y chino.
+El repositorio incluye un bloque MTP (multi-token prediction) embebido a precision Q8_0, lo que permite decodificacion especulativa en el propio modelo sin fichero borrador externo. Segun las mediciones del autor en un Ryzen AI Max+ 395 con Radeon 8060S (gfx1151) y 128 GB de memoria, se alcanzan 1.750,5 tok/s de procesamiento de prompt y 91,6 tok/s de generacion, con hasta 119,6 tok/s en generacion de codigo. Tambien se distribuye un proyector de vision BF16 (mmproj-BF16.gguf, 0,84 GiB) que habilita entrada de imagenes.
 
-Su relevancia radica en que ofrece una alternativa de despliegue local para hardware AMD con memoria unificada, con velocidades medidas de hasta 91,6 tok/s en generación y 1.750,5 tok/s en procesamiento de prompt sobre Strix Halo, manteniendo una perplejidad solo un 0,90% superior a la del checkpoint fuente en Q8_K_XL.
+Su relevancia actual es doble: por un lado, demuestra que un MoE de 35B puede ejecutarse en hardware de consumo AMD con cuantizacion de 4 bits especifica para ROCm; por otro, el bloque MTP integrado y el modo Super Roc ofrecen aceleracion de decodificacion con equivalencia byte a byte verificada (12/12 prompts identicos frente a la inferencia sin drafter).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen35moe (MoE, 40 capas) |
-| Parametros totales | 35B |
-| Parametros activos | 3B |
-| Longitud de contexto | 131.072 tokens (configurado en el comando de ejemplo) |
-| Tipos de cuantizacion | ROCmFP4 STRIX_LEAN (4,4235 bits por peso en 753 tensores), bloque MTP embebido en Q8_0 |
+| Arquitectura | qwen35moe (mezcla de expertos, 40 capas, bloques recurrentes) |
+| Parametros totales | 35B (35.000 millones) |
+| Parametros activos | 3B (3.000 millones) |
+| Longitud de contexto | 131.072 tokens (configurado en el ejemplo de servido; soportado por la arquitectura qwen35moe) |
+| Tipos de cuantizacion | ROCmFP4 (4,25-4,5 bits/peso en expertos, atencion y capas recurrentes), Q8_0 (MTP head), Q6_K (output head), Q5_K (input embedding), FP32 (routers y capas recurrentes sensibles); media global 4,4235 bits/peso |
 | Idiomas soportados | en, zh |
 | Licencia | MIT |
-| Formato de pesos | GGUF (modelo) + GGUF BF16 (proyector de visión) |
+| Formato de pesos | GGUF (safetensors solo como origen del checkpoint fuente) |
+| Tamano del repositorio | 20,5 GB |
+| Ficheros | Cyber-Tiel-Coder-35B-A3B-MTP-Q4_0_ROCMFP4_STRIX_LEAN.gguf (18,29 GiB) y mmproj-BF16.gguf (0,84 GiB) |
+| Tarea (pipeline) | image-text-to-text |
+| Descargas | 2.016 |
+| Fecha de creacion | 2026-12-13 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de mezcla de expertos de 40 capas con 35B parámetros totales y 3B activos por token, identificado en los metadatos como `qwen35moe`. La cuantización se realizó con la herramienta `superroc-quant` en modo `ROCmFP4` `STRIX_LEAN` sin imatrix, almacenando el bloque MTP embebido en `Q8_0` (4,4235 bits por peso en 753 tensores). El checkpoint fuente es `Cyber-Tiel-Coder-35B-A3B-MTP-UD-Q8_K_XL.gguf` (revisión `04b28a94`) de peculiar-ragdoll, que a su vez parte de `huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated`.
+El modelo base es un MoE de 40 capas con nomenclatura `qwen35moe`, 35B parametros totales y 3B activos por token, lo que reduce de forma drastica el coste de inferencia por token en comparacion con un modelo denso de igual tamano. Incluye expertos compartidos y capas recurrentes que el cuantizador ha dejado a precision FP32 por su sensibilidad a la cuantizacion, junto con los routers que seleccionan expertos. Sobre esa base, el checkpoint Cyber-Tiel-Coder se ha afinado para generacion de codigo y uso conversacional, y aporta un bloque MTP (multi-token prediction) embebido que actua como drafter interno de decodificacion especulativa.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La innovación técnica destacable es la inclusión de un cabezal MTP (multi-token prediction) embebido que actúa como drafter para decodificación especulativa, con una tasa de aceptación medida del 80,0% en prompts de código con `-d 2` y del 69,2% con `-d 3`. En doce prompts de prueba a temperatura 0, las respuestas con decodificación especulativa MTP `-d 2` fueron idénticas byte a byte a las obtenidas sin drafter. El modelo también incorpora un proyector de visión BF16 para entrada de imagen.
+El proceso de cuantizacion se realizo con la herramienta `superroc-quant` en configuracion ROCmFP4 `STRIX_LEAN`, sin imatrix. El formato ROCmFP4 de 4 bits esta disenado para AMD y usa 4,25 bits/peso con una escala por cada 32 pesos o 4,5 bits/peso con dos escalas por cada 32 pesos; el bloque MTP se preserva a Q8_0 (8,5 bits/peso, 0,90 GiB) para no degradar la calidad del borrador. El impacto en calidad frente al origen UD-Q8_K_XL se mide con perplejidad en `long6k` (n_ctx 4096, 4.094 tokens evaluados): 8,28668 frente a 8,21256 de la fuente, un aumento del 0,90%. No se han publicado datos sobre el numero de tokens de entrenamiento, la composicion del dataset original ni si se empleo RLHF o DPO en el modelo base; el modelo parte de una variante "abliterated", lo que implica una eliminacion selectiva de capas de rechazo de seguridad respecto al modelo preajustado original.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y chino.
-- Generación de código, con rendimiento medido de 119,6 tok/s en prompts de código.
-- Razonamiento multi-turno con ventana de contexto de hasta 131.072 tokens.
-- Soporte de tool calling / function calling: 7/7 llamadas correctas en modo `tool_choice` required y 7/7 en modo auto, tanto con drafter como sin él.
-- Entrada de imagen mediante el proyector de visión `mmproj-BF16.gguf` (verificado con el drafter MTP `-d 2` cargado en la release 0.22.8).
-- Decodificación especulativa integrada mediante cabezal MTP embebido, sin archivo drafter externo.
-- Modo de razonamiento desactivable mediante el parámetro `--think off` en el servidor Super Roc.
-- Reutilización de caché de prefijo en dos turnos: 1.090/1.115 tokens (97,8%).
+- Generacion de texto conversacional en ingles y chino, con soporte de conversaciones multi-turno reforzado por prefijo cacheado (97,8% de reutilizacion medida en dos turnos).
+- Generacion de codigo: es el caso de uso con mejores cifras (119,6 tok/s de media en seis prompts de 256 tokens, rango 117,0-122,6).
+- Soporte de tool calling / function calling: 7/7 llamadas correctas tanto con `tool_choice` en modo `required` como en `auto`.
+- Modo de razonamiento controlable mediante etiquetas think, que el motor Super Roc puede desactivar con `--think off`.
+- Entrada multimodal de imagenes al cargar el proyector `mmproj-BF16.gguf`; la ruta de vision se valido en la release 0.22.8 con el drafter MTP `-d 2` activo.
+- Decodificacion especulativa nativa: el bloque MTP embebido actua como drafter sin fichero auxiliar; con `-d 2` se aceptan 934/1167 tokens borrador (80,0%) y con `-d 3` 1007/1455 (69,2%).
+- Equivalencia determinista verificada a temperatura 0: 12/12 respuestas byte a byte identicas entre uso con y sin drafter.
+- Contexto largo operativo: pruebas con prompts de 1.566, 13.384 y 26.821 tokens, y configuracion de ejemplo a 131.072 tokens.
 
 ## Casos de uso
 
-- Asistente de código en local sobre hardware AMD Strix Halo: el modelo alcanza 119,6 tok/s en generación de código con el drafter MTP activo, lo que lo hace viable para autocompletado y generación de funciones en un entorno de desarrollo sin GPU NVIDIA.
-- Atención al cliente multi-turno: la ventana de 131.072 tokens permite mantener conversaciones largas con historial extenso y documentos de referencia en contexto, con soporte de inglés y chino.
-- Agentes con tool calling: los 7/7 aciertos en llamadas a herramientas en modo required y auto lo habilitan para pipelines de agentes que invocan APIs externas o funciones del sistema.
-- Análisis de imágenes con texto asociado: el proyector BF16 permite tareas de image-text-to-text como descripción de capturas, extracción de información de diagramas o soporte a documentación técnica con imágenes.
-- Despliegue en servidores con memoria unificada: al caber en 18,29 GiB más 0,84 GiB del proyector, puede ejecutarse en equipos con 32 GB o más de memoria unificada en Strix Halo, sin necesidad de GPU dedicada de gran VRAM.
-- Procesamiento de prompts largos: con 1.750,5 tok/s en procesamiento de prompt de 1.566 tokens y 1.815,5 tok/s en 13.384 tokens, es adecuado para tareas de resumen o análisis sobre documentos extensos.
-- Experimentación con decodificación especulativa: el bloque MTP embebido permite comparar configuraciones (`-d 2`, `-d 3`, sin drafter) sin gestionar archivos adicionales, útil para investigación en optimización de inferencia.
+- Asistencia de codigo en local sobre GPU AMD: el modelo rinde 119,6 tok/s en generacion de codigo en un Ryzen AI Max+ 395, lo que permite autocompletado y generacion de funciones en un entorno de escritorio sin depender de la nube.
+- Agentes de desarrollo con tool calling: los 7/7 tool calls correctos en modos `required` y `auto` habilitan integraciones con editores y pipelines que invocan herramientas (ejecucion de tests, lectura de ficheros, consultas a APIs).
+- Procesamiento de codigo en repositorios con contexto largo: con prompts registrados de hasta 26.821 tokens a 79,5 tok/s de generacion (con `-d 2`), es viable resumir, revisar o refactorizar modulos extensos en una sola pasada.
+- Despliegue en servidor de desarrollo con API compatible OpenAI (`endpoints_compatible`): el comando `superroc serve` exponen el modelo con nombre `cyber-tiel-coder-35b-a3b`, por lo que puede conectarse a clientes que hablen el protocolo OpenAI.
+- Analisis de capturas de codigo o diagramas: al combinarse con `mmproj-BF16.gguf`, el modelo puede recibir imagenes (capturas de IDE, diagramas de arquitectura) y generar texto o codigo asociado.
+- Chat bilingue ingles-chino en atencion tecnica: los idiomas `en` y `zh` permiten soporte de documentacion y consultas en ambos idiomas, aunque no en castellano.
+- Evaluacion e investigacion sobre cuantizacion ROCmFP4: con perplejidad publicada (8,28668 frente a 8,21256 del origen) y SHA-256 de cada fichero, sirve para reproducir experimentos de cuantizacion de 4 bits en ROCm.
+- Despliegue en otras GPUs AMD con memoria insuficiente: el autor indica que las capas que no caben pueden residir en memoria del sistema a menor velocidad, lo que permite ejecutar el modelo en RDNA 3 y 4 con menos VRAM.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en Super Roc 0.22.8 sobre AMD Ryzen AI Max+ 395 (Radeon 8060S, gfx1151), 128 GB, ROCm 7.2.4, una petición a la vez, temperatura 0, caché de prompt en frío:
+Tabla de mediciones del autor en AMD Ryzen AI Max+ 395 (Radeon 8060S, gfx1151), 128 GB, ROCm 7.2.4, release 0.22.8, temperatura 0, una peticion a la vez, cache de prompt fria:
 
-| Medición | MTP `-d 2` | MTP `-d 3` | Sin drafter |
+| Medicion | MTP `-d 2` (recomendado) | MTP `-d 3` | Sin drafter |
 |---|---:|---:|---:|
-| Procesamiento de prompt, 1.566 tokens | 1.750,5 tok/s | 1.761,6 tok/s | 1.751,4 tok/s |
-| Generación tras prompt de 1.566 tokens (hasta 256 tokens) | 91,6 tok/s | 88,4 tok/s | 75,8 tok/s |
-| Procesamiento de prompt, 13.384 tokens | 1.815,5 tok/s | 1.836,7 tok/s | 1.860,5 tok/s |
-| Generación tras prompt de 13.384 tokens (hasta 256 tokens) | 75,5 tok/s | 80,2 tok/s | 68,5 tok/s |
-| Procesamiento de prompt, 26.821 tokens | 1.769,5 tok/s | 1.773,4 tok/s | 1.779,9 tok/s |
-| Generación tras prompt de 26.821 tokens (hasta 256 tokens) | 79,5 tok/s | 78,8 tok/s | 63,1 tok/s |
-| Generación de código, 6 prompts, hasta 256 tokens, media (rango) | 119,6 tok/s (117,0-122,6) | 119,5 tok/s (115,9-125,2) | 75,7 tok/s (75,6-75,7) |
-| Tokens draft aceptados en esos prompts | 934/1167 (80,0%) | 1007/1455 (69,2%) | sin drafter |
-| Llamadas a herramienta correctas, `tool_choice` required / auto | 7/7 / 7/7 | 7/7 / 7/7 | 7/7 / 7/7 |
+| Procesamiento de prompt 1.566 tokens (tok/s) | 1.750,5 | 1.761,6 | 1.751,4 |
+| Generacion tras prompt 1.566 tokens (tok/s) | 91,6 | 88,4 | 75,8 |
+| Procesamiento de prompt 13.384 tokens (tok/s) | 1.815,5 | 1.836,7 | 1.860,5 |
+| Generacion tras prompt 13.384 tokens (tok/s) | 75,5 | 80,2 | 68,5 |
+| Procesamiento de prompt 26.821 tokens (tok/s) | 1.769,5 | 1.773,4 | 1.779,9 |
+| Generacion tras prompt 26.821 tokens (tok/s) | 79,5 | 78,8 | 63,1 |
+| Code generation, 6 prompts de 256 tokens (tok/s) | 119,6 (117,0-122,6) | 119,5 (115,9-125,2) | 75,7 (75,6-75,7) |
+| Tokens draft aceptados | 934/1167 (80,0%) | 1007/1455 (69,2%) | n/a |
+| Tool calls correctos (`required` / `auto`) | 7/7 / 7/7 | 7/7 / 7/7 | 7/7 / 7/7 |
+| Reutilizacion de prefijo en dos turnos | 1.090/1.115 (97,8%) | n/a | n/a |
 
-Calidad (perplejidad en `long6k`, `n_ctx` 4096, 4.094 tokens evaluados):
+Tabla de calidad (perplejidad en `long6k`, n_ctx 4096, 4.094 tokens):
 
-| Archivo | Perplejidad | Delta vs fuente |
+| Fichero | Perplejidad | Delta frente a fuente |
 |---|---:|---:|
-| `Cyber-Tiel-Coder-35B-A3B-MTP-UD-Q8_K_XL.gguf` (fuente) | 8,21256 | baseline |
-| `Cyber-Tiel-Coder-35B-A3B-MTP-Q4_0_ROCMFP4_STRIX_LEAN.gguf` | 8,28668 | +0,07412 (+0,90%) |
+| Cyber-Tiel-Coder-35B-A3B-MTP-UD-Q8_K_XL.gguf (fuente) | 8,21256 | base |
+| Cyber-Tiel-Coder-35B-A3B-MTP-Q4_0_ROCMFP4_STRIX_LEAN.gguf | 8,28668 | +0,07412 (+0,90%) |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks academicos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el archivo del modelo ocupa 18,29 GiB y el proyector de visión 0,84 GiB; se requiere memoria suficiente para ambos más el contexto (el comando de ejemplo usa 131.072 tokens de contexto, lo que incrementa el uso de memoria).
-- GPU recomendadas: el hardware de referencia es AMD Ryzen AI Max+ 395 con Radeon 8060S (gfx1151, Strix Halo) y 128 GB de memoria unificada.
-- Otras GPUs AMD: hay una build preview (AMD Preview 1) que funciona en RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), otras RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201). No hay velocidades publicadas para estos chips. Si la GPU tiene menos memoria que el modelo, algunas capas pueden mantenerse en memoria del sistema a menor velocidad.
-- GPUs consumer: no se proporcionan datos de compatibilidad con GPUs NVIDIA ni con GPUs AMD consumer de gama de escritorio; el modelo está orientado a hardware AMD con memoria unificada.
-- Opciones de despliegue: Super Roc (`superroc serve`), con parámetros `--context 131072 --think off --speculative mtp -d 2 --min-draft-tokens 1 --prompt-lookup` y `--mmproj` para entrada de imagen. No se mencionan otras herramientas (llama.cpp, vLLM, Ollama, TGI) en la información disponible.
-- Latencia y throughput: ver la tabla de benchmarks; en Strix Halo se miden hasta 91,6 tok/s de generación y 1.750,5 tok/s de procesamiento de prompt.
+- VRAM/memoria necesaria: el fichero principal pesa 18,29 GiB y el proyector de vision 0,84 GiB; con overhead de contexto y KV cache, se recomienda al menos 24 GB de memoria gráfica o unificada para uso comodo.
+- GPU recomendada principal: AMD Ryzen AI Max+ 395 con Radeon 8060S (gfx1151) y 128 GB de memoria unificada, configuracion en la que se miden las cifras anteriores.
+- Otras GPU AMD: preview para RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), otras RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201). No hay velocidades publicadas para estas chips.
+- GPU NVIDIA: el formato ROCmFP4 es especifico de AMD y no hay confirmacion de; no se indica despliegue en CUDA en la informacion disponible.
+- Si la GPU tiene menos memoria que el modelo, algunas capas pueden residir en memoria del sistema a menor velocidad.
+- Motor de despliegue: `superroc serve` (release 0.22.8, proyecto kingjones30/superroc). Ejemplo: `superroc serve --host 127.0.0.1 --port 8080 llm -m <ruta>/Cyber-Tiel-Coder-35B-A3B-MTP-Q4_0_ROCMFP4_STRIX_LEAN.gguf --served-model-name cyber-tiel-coder-35b-a3b --context 131072 --think off --speculative mtp -d 2 --min-draft-tokens 1 --prompt-lookup`, con `--mmproj <ruta>/mmproj-BF16.gguf` para imagenes. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI en la informacion disponible, ya que ROCmFP4 no es un tipo de tensor reconocido por Hugging Face.
+- Latencia y throughput: prompt processing 1.750,5 tok/s con 1.566 tokens y 1.769,5 tok/s con 26.821 tokens; generacion entre 75,5 y 91,6 tok/s segun longitud y modo; 119,6 tok/s en codigo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento medido | Licencia | Disponibilidad |
+| Modelo | Parametros totales/activos | Contexto | Rendimiento publicado | Licencia | Formato/disponibilidad |
 |---|---|---|---|---|---|
-| Cyber-Tiel-Coder-35B-A3B-MTP-ROCmFP4-STRIX_LEAN | 35B totales / 3B activos | 131.072 tokens | 91,6 tok/s generación, 1.750,5 tok/s prompt (Strix Halo) | MIT | Hugging Face (GGUF) |
-| Cyber-Tiel-Coder-35B-A3B-MTP-UD-Q8_K_XL (fuente) | 35B totales / 3B activos | no disponible | Perplejidad 8,21256 en `long6k` | no disponible | Hugging Face |
-| Huihui-Ornith-1.5-35B-A3B-abliterated (base) | 35B totales / 3B activos | no disponible | no disponible | no disponible | Hugging Face |
+| Cyber-Tiel-Coder-35B-A3B-MTP-ROCmFP4-STRIX_LEAN (este) | 35B / 3B (MoE) | 131.072 (config. ejemplo) | 1.750,5 tok/s prompt, 91,6 tok/s generacion, 119,6 tok/s codigo (Ryzen AI Max+ 395) | MIT | GGUF ROCmFP4, 20,5 GB, 2.016 descargas |
+| Cyber-Tiel-Coder-35B-A3B-MTP-UD-Q8_K_XL (fuente) | 35B / 3B (MoE) | no disponible | Perplejidad 8,21256 en `long6k` | no disponible | GGUF Q8_K_XL |
+| Huihui-Ornith-1.5-35B-A3B-abliterated (base) | 35B / 3B (MoE) | no disponible | no disponible | no disponible | safetensors/GGUF (no especificado) |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría en la información proporcionada.
+La comparativa se limita a la cadena de derivacion; no se dispone de datos de rendimiento de modelos alternativos de igual tamano (por ejemplo, otros MoE de 35B o de 30B-40B) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo es una cuantización ROCmFP4 STRIX_LEAN sin imatrix, con una pérdida de calidad del 0,90% en perplejidad frente al checkpoint fuente Q8_K_XL; puede degradar tareas sensibles a precisión.
-- El modelo base es una versión "abliterated", lo que implica que se han eliminado o reducido los mecanismos de rechazo; existe riesgo de generar contenido no deseado o inapropiado y de sesgos no documentados.
-- Solo se declaran inglés y chino como idiomas soportados; no hay datos sobre calidad en otros idiomas.
-- Las velocidades publicadas corresponden exclusivamente a Strix Halo (gfx1151); no hay mediciones para otras GPUs AMD ni para NVIDIA, y el soporte en otras arquitecturas AMD es una build preview sin cifras de rendimiento.
-- La decodificación especulativa MTP está verificada como equivalente byte a byte solo a temperatura 0 en doce prompts; a temperaturas mayores la equivalencia no está garantizada.
-- El despliegue depende de Super Roc, un motor específico; no se documenta compatibilidad con llama.cpp, vLLM, Ollama u otras herramientas.
-- El recuento de parámetros (35B totales / 3B activos) proviene de la model card y no está verificado de forma independiente.
-- La licencia MIT se aplica al repositorio de la cuantización; no se especifica la licencia del checkpoint base ni de los modelos intermedios.
-- El tamaño del repositorio es de 20,5 GB, lo que puede limitar el despliegue en equipos con menos memoria.
+- Idiomas restringidos a ingles y chino: el rendimiento en castellano no esta validado y puede ser notablemente inferior.
+- El modelo parte de una variante "abliterated", lo que implica que se han eliminado mecanismos de rechazo; esto incrementa el riesgo de generar contenido sensible y requiere filtros propios en produccion.
+- Riesgo de alucinacion propio de los modelos de lenguaje; no hay datos de evaluacion de veracidad en la informacion disponible.
+- La cuantizacion a ROCmFP4 introduce un aumento de perplejidad del 0,90% frente al origen Q8_K_XL; en tareas sensibles puede degradar mas que en el conjunto `long6k`.
+- Formato ROCmFP4 dependiente de Super Roc y de GPUs AMD; Hugging Face no reconoce aun estos tipos de tensor, y el autor no documenta compatibilidad con llama.cpp, Ollama, vLLM ni TGI.
+- Las cifras de rendimiento se han medido con una sola peticion a la vez, temperatura 0 y cache de prompt fria; no hay datos de concurrencia ni de throughput agregado.
+- Sin velocidades publicadas para chips RDNA 3 y 4 en preview; el comportamiento en esas GPUs es experimental.
+- La licencia MIT no impone restricciones de uso comercial, pero el estado "abliterated" y la ausencia de filtros de seguridad recomiendan revision legal y de contenido antes de exponer el modelo a usuarios finales.
+- El recuento de parametros de Hugging Face no esta verificado y no debe usarse para estimar VRAM; las cifras de memoria deben tomarse de los tamanos de fichero publicados.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/kingjones777/Cyber-Tiel-Coder-35B-A3B-MTP-ROCmFP4-STRIX_LEAN-GGUF
 - Checkpoint fuente: https://huggingface.co/peculiar-ragdoll/Cyber-Tiel-Coder-35B-A3B-GGUF-MTP
 - Modelo base: https://huggingface.co/huihui-ai/Huihui-Ornith-1.5-35B-A3B-abliterated
-- Release AMD Preview 1 de Super Roc: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
-- Issue de compatibilidad con GPUs AMD: https://github.com/kingjones30/superroc/issues/4
+- Release AMD Preview 1 (Super Roc): https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
+- Issue de compatibilidad de GPUs AMD: https://github.com/kingjones30/superroc/issues/4

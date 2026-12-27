@@ -2,98 +2,97 @@
 
 ## Resumen
 
-xlm-r-rogsent-ctx-si es un modelo de clasificación de texto desarrollado por Ivan Porupski (Jožef Stefan Institute) y publicado bajo el usuario classla. Se trata de un regresor escalar de sentimiento para esloveno, afinado sobre el modelo base classla/xlm-r-parlasent, que asigna a cada turno de diálogo un valor continuo en el rango [0, 5] de la escala ordinal ParlaSent. Su particularidad es que incorpora contexto conversacional causal: el modelo recibe el turno objetivo junto con hasta unas 40 palabras de turnos previos de la misma conversación, lo que permite resolver casos de sentimiento dependiente del contexto en diálogos hablados.
+`classla/xlm-r-rogsent-ctx-si` es un modelo de regresión de sentimiento para esloveno desarrollado por Ivan Porupski en el Instituto Jožef Stefan, construido mediante ajuste fino de `classla/xlm-r-parlasent` sobre el corpus ROG-Dialog v2 de diálogo hablado en esloveno. El modelo predice un escalar continuo en el rango `[0, 5]` correspondiente a la escala ordinal ParlaSent, donde los valores bajos indican sentimiento negativo, los altos positivo y la zona central neutro. La particularidad técnica es que incorpora contexto conversacional causal: la entrada puede unirse a los turnos previos de la misma conversación mediante el separador `</s>` de XLM-R, con una ventana de aproximadamente 40 palabras de contexto anterior.
 
-El modelo está pensado para escenarios de diálogo en vivo, transcripción en streaming y asistentes de reuniones, donde solo se dispone de los turnos anteriores y nunca de los posteriores. Está afinado sobre el corpus ROG-Dialog v2 (14.114 enunciados en esloveno con anotación ordinal de 6 clases) y emplea la arquitectura XLM-RoBERTa con 559.891.457 parámetros. La licencia es CC BY-SA 4.0, heredada de los recursos de origen.
+Con 559,9 millones de parámetros en pesos y arquitectura XLM-Roberta (`xlm-roberta`), es un modelo base de tamaño medio, derivado de la familia XLM-R y orientado exclusivamente a análisis de sentimiento en esloveno. Su relevancia reside en que modela el sentimiento turno a turno en transcripciones y diálogos reales, manteniendo la causalidad (solo turnos anteriores, nunca futuros), lo que permite su despliegue en agentes en vivo, transcripción en streaming y asistentes de reunión. La versión "context" (`ctx`) complementa a su hermano `classla/xlm-r-rogsent-si`, que puntúa enunciados aislados sin historial.
 
-Su relevancia radica en que cubre una tarea poco habitual: análisis de sentimiento en esloveno sobre diálogo hablado con contexto multi-turno causal, un escenario donde los modelos genéricos multilingües rinden peor por la falta de contexto y la naturaleza oral del texto.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | XLM-RoBERTa (transformer encoder) |
-| Parametros totales | 559.891.457 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Ventana de entrenamiento de ~40 palabras de contexto previo; longitud máxima del encoder no disponible |
+| Arquitectura | XLM-Roberta (`xlm-roberta`, transformer encoder) con cabeza de regresión escalar |
+| Parámetros totales | 559.891.457 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | No se especifica en la model card; la ventana de contexto previo usada en entrenamiento es de ~40 palabras (W=40) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Esloveno (sl) |
+| Idiomas soportados | Esloveno (`sl`) |
 | Licencia | CC BY-SA 4.0 |
 | Formato de pesos | safetensors |
+| Pipeline | text-classification |
+| Modelo base | `classla/xlm-r-parlasent` |
+| Tamaño del repositorio | 2,3 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de classla/xlm-r-parlasent, un checkpoint basado en XLM-RoBERTa, y se afina como regresor escalar sobre la escala ordinal de 6 clases de ParlaSent (valores 0 a 5). La entrada se construye concatenando el turno objetivo con los turnos previos de la misma conversación mediante el separador `</s>` de XLM-R, marcando el turno a puntuar con prefijos del tipo `A: `, `B: `, etc. El renderizado es causal: un acumulador recorre hacia atrás desde el turno objetivo hasta alcanzar 40 palabras acumuladas, preservando turnos completos. Los turnos previos son opcionales, pero el modelo pierde precisión sin historial.
+El modelo es un encoder XLM-Roberta (`xlm-roberta`) sobre el que se añade una cabeza de regresión que produce un escalar continuo en `[0, 5]` sobre la escala ordinal ParlaSent. La entrada no es un único enunciado: cada objetivo de entrenamiento se renderiza conjuntamente con los turnos previos de la misma sesión. Un acumulador recorre hacia atrás desde el turno objetivo hasta alcanzar los 40 tokens-palabra acumulados, conservando los turnos completos. Los turnos previos se unen al objetivo con el separador `</s>` de XLM-R, y el turno objetivo se marca con prefijos del tipo `A: `, `B: `, etc., para que el modelo sepa qué turno debe puntuar. El renderizado es causal: solo se incluyen turnos anteriores, nunca posteriores, lo que lo hace apto para escenarios en los que el siguiente turno aún no está disponible.
 
-El entrenamiento se realizó sobre ROG-Dialog v2, un corpus de diálogo hablado en esloveno con anotación ordinal de sentimiento por enunciado: 10.558 enunciados de entrenamiento, 1.323 de desarrollo y 2.233 de test (14.114 en total). La distribución de etiquetas está sesgada hacia el neutro, con la clase positiva subrepresentada. ParlaSent-test, ParlaSpeech-SI-matched y la variante Chirp-3 ASR de ROG se reservaron como conjuntos de evaluación. No se indica en la información disponible si hubo RLHF, DPO u otras técnicas de ajuste por preferencias.
+El ajuste fino se realizó sobre ROG-Dialog v2 (Verdonik et al.), un corpus de diálogo hablado en esloveno con anotaciones de sentimiento ordinal en 6 clases por enunciado. La distribución de etiquetas está sesgada hacia neutral y el positivo está infrarrepresentado. El corpus se divide en 10.558 enunciados de entrenamiento, 1.323 de desarrollo y 2.233 de test, para un total de 14.114. ParlaSent-test y ParlaSpeech-SI-matched se reservaron como fuentes de evaluación held-out; la variante Chirp-3 ASR de ROG es también solo de evaluación. El checkpoint publicado corresponde a la semilla 42, y la model card agrega una estimación de ruido a 5 semillas (`mean ± σ`) para la métrica F1_3. No se documenta la composición exacta del dataset ni si hubo RLHF o DPO (en un modelo de clasificación pura no es lo esperable).
 
 ## Capacidades
 
-- Regresión de sentimiento en esloveno: devuelve un escalar continuo en [0, 5] sobre la escala ParlaSent (bajo = negativo, alto = positivo, centro = neutro).
-- Clasificación de sentimiento con colapso a 3 clases (negativo, neutro, positivo) mediante redondeo del escalar y agrupación de las 6 clases ordinales.
-- Procesamiento de contexto multi-turno causal: incorpora hasta ~40 palabras de turnos previos de la misma conversación.
-- Funcionamiento sobre enunciados aislados: puede puntuar un turno sin historial, aunque con menor precisión.
-- Manejo de texto procedente de ASR (transcripción automática), con evaluación específica sobre la variante Chirp-3 ASR.
-- No dispone de tool calling, capacidades de agente, visión, audio ni modo de razonamiento explícito.
+- Regresión de sentimiento escalar en esloveno sobre la escala ordinal ParlaSent `[0, 5]`.
+- Clasificación ordinal con colapso opcional a 3 clases (`negative`, `neutral`, `positive`) y a 6 clases en la escala completa.
+- Incorporación de contexto multi-turno causal: incluye únicamente turnos previos al objetivo, hasta ~40 palabras.
+- Funcionamiento también sobre enunciados aislados sin historial (aunque con pérdida de precisión).
+- Marcado del turno objetivo mediante prefijos `A:`, `B:`, etc., para indicar qué intervención hay que puntuar.
+- Uso en transcripciones ASR (evaluado sobre la variante Chirp-3 de ROG-Dialog).
+- No dispone de capacidades de generación de texto, tool calling, razonamiento en múltiples pasos ni visión: es un clasificador/regresor.
 
 ## Casos de uso
 
-- Análisis de sentimiento en transcripción en streaming: el modelo puede puntuar cada turno a medida que llega la transcripción ASR, ya que solo necesita los turnos anteriores y no los posteriores, lo que lo hace apto para pipelines en vivo.
-- Asistentes de reuniones: permite generar métricas de tono emocional por participante y por tramo de la reunión, usando el contexto previo para desambiguar turnos neutros que dependen de lo dicho antes.
-- Monitorización de atención al cliente en esloveno: clasificación automática de llamadas o chats para detectar escalado de negatividad a lo largo de la conversación.
-- Análisis de diálogo parlamentario o institucional: seguimiento del tono en intervenciones y debates, aprovechando la escala ordinal ParlaSent para comparar intensidad de sentimiento.
-- Investigación en lingüística computacional: generación de anotaciones automáticas de sentimiento con contexto en corpus de diálogo esloveno, como paso previo a estudios de polaridad conversacional.
-- Sistemas de enrutamiento de conversaciones: detección temprana de turnos negativos en un chat para escalar a un operador humano, usando el historial reciente como contexto causal.
-- Evaluación de calidad de transcripción ASR: comparar la predicción de sentimiento sobre texto gold frente a texto ASR para estimar el impacto de errores de transcripción en tareas posteriores.
+- **Análisis de sentimiento en transcripciones de reuniones y parlamentos**: el modelo puntúa cada intervención usando hasta 40 palabras de contexto previo, útil para medir el tono de debates grabados donde cada turno depende del anterior.
+- **Asistentes de reunión en tiempo real**: al ser causal (solo turnos anteriores), puede ejecutarse a medida que llegan transcripciones en streaming sin esperar el turno siguiente.
+- **Transcripción ASR en streaming**: evalúa directamente la variante ASR de ROG-Dialog, por lo que puede integrarse en pipelines de reconocimiento de voz en esloveno para etiquetar el sentimiento al vuelo.
+- **Análisis de diálogos de atención al cliente en esloveno**: permite detectar escalada de tono negativo en turnos sucesivos usando el historial inmediato como contexto.
+- **Investigación sobre la dinámica del sentimiento en la conversación**: la ventana de contexto y el renderizado causal permiten estudiar cómo evoluciona el tono turno a turno en corpus anotados.
+- **Etiquetado de corpus para entrenamiento**: útil como anotador automático de sentimiento en esloveno para generar conjuntos etiquetados de forma escalable.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index y la model card. F1_3 es el macro F1 tras redondear el escalar y colapsar las 6 clases ordinales a 3 (negativo, neutro, positivo). La columna s42 corresponde al checkpoint publicado (seed 42); la columna mean ± σ agrega 5 semillas.
+Resultados declarados por el autor en su model card (todas las evaluaciones ROG usan renderizado de contexto prev-only con W=40; ParlaSent se evalúa en modo aislado). El checkpoint publicado corresponde a la semilla 42; `F1_3 mean ± σ` agrega 5 semillas.
 
-| Conjunto de evaluacion | n | F1_3 mean ± σ (n=5) | F1_3 (s42) | Spearman ρ (s42) |
-|---|---:|---:|---:|---:|
-| ROG-gold-full (CTX) | 2233 | 0.578 ± 0.018 | 0.565 | 0.433 |
-| ROG-gold-2s (CTX) | 434 | 0.652 ± 0.016 | 0.633 | 0.541 |
-| ROG-asr-full (CTX, dev) | 2233 | 0.507 ± 0.017 | 0.496 | 0.358 |
-| ParlaSent-test (bare) | 366 | 0.467 ± 0.015 | 0.451 | 0.711 |
-| ParlaSpeech-matched (CTX) | 295 | 0.544 ± 0.016 | 0.536 | 0.587 |
+| Eval set | n | ρ_3 (s42) | F1_3 (s42) | ρ_6 (s42) | F1_6 (s42) | F1_3 mean ± σ (n=5) |
+|---|---:|---:|---:|---:|---:|---:|
+| ROG-gold-full (CTX) | 2233 | 0.402 | 0.565 | 0.453 | 0.243 | 0.578 ± 0.018 |
+| ROG-gold-2s (CTX) | 434 | 0.478 | 0.633 | 0.585 | 0.267 | 0.652 ± 0.016 |
+| ROG-asr-full (CTX, dev) | 2233 | 0.298 | 0.496 | 0.350 | 0.223 | 0.507 ± 0.017 |
 
-Nota del autor: el checkpoint publicado es la semilla 42; reentrenar con la misma semilla en otra máquina puede derivar aproximadamente la σ de 5 semillas mostrada.
+Advertencias de lectura: ρ_3 y F1_3 corresponden a la escala colapsada a 3 clases; ρ_6 y F1_6 a la escala ordinal completa de 6 clases. La métrica principal declarada es Spearman ρ_3 en ROG-asr-full (0.298). El F1_3 en la escala de 6 clases cae a 0.243 en ROG-gold-full, lo que indica que el modelo discrimina bien el orden general pero no las tonalidades finas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 2,2 GB solo de pesos (559,9 M de parámetros), más overhead de activaciones y tokenizador; en fp16/bf16 bajaría a unos 1,1 GB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para fp32; tarjetas consumer como RTX 3060, RTX 4060 o superiores son suficientes. Para despliegue en producción con alto throughput, A10, L4, A100 o H100.
-- Cabe en GPU consumer: sí, en la práctica totalidad de tarjetas con 4 GB o más.
-- Opciones de despliegue: transformers (librería declarada), text-embeddings-inference (etiqueta endpoints_compatible), y en general cualquier runtime compatible con safetensors y XLM-RoBERTa. No se indica soporte explícito de llama.cpp, Ollama, vLLM o TGI en la información disponible.
-- Latencia y throughput estimados: no disponibles.
+- **VRAM estimada para inferencia**: alrededor de 2,3 GB en fp32 (coincide con el tamaño del repositorio); el modelo se ejecuta cómodamente en GPU de consumo.
+- **GPU recomendadas**: ningún requisito mínimo declarado; cabe con holgura en RTX 3060/4060, RTX 4090, A100 o H100 indistintamente.
+- **Cabe en GPU de consumo**: sí, en cualquier GPU con al menos ~3–4 GB de VRAM disponible.
+- **Opciones de despliegue**: Hugging Face `transformers`, `text-embeddings-inference` (la model card lo marca `endpoints_compatible` y `text-embeddings-inference`), y despliegues estándar con vLLM/TGI para clasificación aunque no se documenta configuración específica. No se menciona GGUF/Ollama.
+- **Latencia y throughput**: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| classla/xlm-r-rogsent-ctx-si | 559,9 M | ~40 palabras de contexto previo | Regresion de sentimiento en esloveno con contexto causal | CC BY-SA 4.0 | Hugging Face |
-| classla/xlm-r-rogsent-si | no disponible | Sin contexto (enunciado aislado) | Regresion de sentimiento en esloveno | no disponible | Hugging Face |
-| classla/xlm-r-parlasent | no disponible | no disponible | Clasificacion de sentimiento en esloveno | no disponible | Hugging Face |
+| `classla/xlm-r-rogsent-ctx-si` | 559,9 M | ~40 palabras de contexto previo | Regresión de sentimiento en esloveno con contexto causal | CC BY-SA 4.0 | Hugging Face |
+| `classla/xlm-r-rogsent-si` (hermano) | no disponible | sin contexto (enunciado aislado) | Regresión de sentimiento en esloveno sin contexto | no disponible en la información | Hugging Face |
+| `classla/xlm-r-parlasent` (base) | no disponible | no disponible | Sentimiento parlamentario en esloveno | no disponible en la información | Hugging Face |
 
-El hermano classla/xlm-r-rogsent-si está diseñado para puntuar enunciados aislados y es la opción recomendada por el autor cuando no hay historial disponible. classla/xlm-r-parlasent es el modelo base sobre el que se afina este checkpoint.
+Comparativa limitada: los dos modelos comparables son de la misma familia y del mismo autor, por lo que la diferencia principal es el contexto causal (el modelo `ctx` frente al aislado `si`). No se dispone de otros modelos comparables de tamaño similar en esloveno en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgo de etiquetas: la distribución de ROG-Dialog v2 está dominada por la clase neutra y la positiva está subrepresentada, lo que puede sesgar las predicciones hacia el centro de la escala.
-- Dependencia del contexto: el modelo pierde precisión sin turnos previos; para enunciados aislados el autor recomienda usar el hermano classla/xlm-r-rogsent-si.
-- Solo esloveno: no está entrenado ni evaluado en otros idiomas.
-- Rendimiento moderado: el macro F1_3 en el conjunto de test principal es 0,565 y en la variante ASR baja a 0,496, lo que indica margen de mejora y una degradación notable con texto transcrito.
-- Riesgo de alucinación de etiquetas: al ser un regresor escalar, puede producir valores intermedios poco fiables en turnos ambiguos; el colapso a 3 clases mitiga parcialmente este efecto.
-- Restricción de licencia: CC BY-SA 4.0 exige atribución y compartir igual; para uso comercial hay que revisar las obligaciones de la licencia y las de los recursos de origen (ROG-Dialog v2, ParlaSent 1.0, ParlaSpeech-SI v4).
-- Caveat de evaluación: en ParlaSpeech-matched las etiquetas fueron producidas por classla/xlm-r-parlasent, por lo que la evaluación no es completamente independiente.
-- Nondeterminismo: el reentrenamiento con la misma semilla puede variar dentro de la σ de 5 semillas debido al orden de shuffle del dataloader y al desempate de mejor época en HF Trainer.
-- No se dispone de información sobre cuantización, latencia ni throughput en producción.
+- **Restricción de idioma**: solo esloveno (`sl`); no se garantiza comportamiento en otros idiomas.
+- **Necesita contexto para rendir**: la model card advierte de pérdida de precisión sin historial previo; para enunciados aislados recomienda `classla/xlm-r-rogsent-si`.
+- **Distribución de etiquetas sesgada**: el corpus ROG-Dialog v2 tiene mayor proporción de neutral y poco positivo, lo que sesga las predicciones hacia el centro de la escala.
+- **Desempeño bajo en tonalidades finas**: el F1_6 cae a 0.243 en ROG-gold-full, por lo que la escala ordinal de 6 clases no es fiable.
+- **Métricas no verificadas**: la model card marca las métricas como `verified: false`.
+- **Licencia share-alike**: CC BY-SA 4.0 exige que las obras derivadas mantengan la misma licencia; importante si se va a usar en producto comercial.
+- **No genera texto** ni ofrece tool calling, agentes o visión; es únicamente un clasificador/regresor de sentimiento.
+- **Riesgo de alucinación**: no aplica como generador, pero sí hay riesgo de clasificación errónea en casos ambiguos especialmente en tono neutro o mixto.
+- **Contexto truncado a ~40 palabras**: no captura contexto más allá de esa ventana.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/classla/xlm-r-rogsent-ctx-si
-- Modelo hermano (sin contexto): https://huggingface.co/classla/xlm-r-rogsent-si
+- Hugging Face: https://huggingface.co/classla/xlm-r-rogsent-ctx-si
+- Modelo hermano sin contexto: https://huggingface.co/classla/xlm-r-rogsent-si
 - Modelo base: https://huggingface.co/classla/xlm-r-parlasent
 - Corpus ROG-Dialog v2 (CLARIN.SI): https://www.clarin.si/repository/xmlui/handle/11356/2637
-- Paper de referencia (arXiv:2309.09783): https://arxiv.org/abs/2309.09783
+- Referencia arXiv en tags: https://arxiv.org/abs/2309.09783

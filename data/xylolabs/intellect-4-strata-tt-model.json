@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/INTELLECT-4-Strata-tt-model",
   "created_at": "2026-12-19T23:06:49.000Z",
-  "updated_at": "2026-12-24T17:46:23.000Z",
+  "updated_at": "2026-12-27T06:13:02.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -29,7 +29,7 @@
     "vllm",
     "text-generation",
     "base_model:PrimeIntellect/INTELLECT-4",
-    "base_model:finetune:PrimeIntellect/INTELLECT-4",
+    "base_model:quantized:PrimeIntellect/INTELLECT-4",
     "license:mit",
     "region:us"
   ],

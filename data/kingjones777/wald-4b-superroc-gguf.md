@@ -2,110 +2,117 @@
 
 ## Resumen
 
-Wald-4B-SuperRoc-GGUF es una cuantizacion en formato GGUF del modelo org2ai/Wald-4B, publicada por el usuario kingjones777. El modelo base tiene 4.326.350.848 parametros (aproximadamente 4,3 mil millones) y esta distribuido bajo licencia Apache 2.0. La cuantizacion emplea el formato ROCm-FP4 (denominado Q4_0-ROCmFP4-FAST-imatrix) y esta optimizada para ejecutarse con Super Roc, un motor de inferencia local desarrollado por el mismo autor para el chip Strix Halo (Ryzen AI Max+ 395, gfx1151).
+Wald-4B-SuperRoc-GGUF es una cuantización de precisión mixta (4 y 6 bits, 4,61 bits por peso de media) del modelo org2ai/Wald-4B, publicada por el usuario kingjones777. Emplea el formato ROCmFP4, un esquema de 4 bits disenado específicamente para GPU AMD (4,25 bits por peso con una escala cada 32 pesos), y está empaquetada en un único archivo GGUF de 2,51 GB. El repositorio apunta a despliegues locales sobre hardware AMD, en particular Strix Halo (Ryzen AI Max+ 395, gfx1151), mediante el motor de inferencia Super Roc.
 
-El interes de esta publicacion radica en su enfoque especifico para hardware AMD: frente a las cuantizaciones GGUF habituales orientadas a CUDA o CPU, esta variante aprovecha formatos ROCm-FP4 y un motor de inferencia ajustado para la arquitectura RDNA 3.5. El autor reporta velocidades de procesamiento de prompt de 3212,1 tok/s y generacion de 81,17 tok/s en un Ryzen AI Max+ 395 con 128 GB de memoria, con una perplejidad de 9,55 sobre un documento tecnico en ingles de 11K tokens (frente a 9,49 de la cuantizacion Q4_K_M estandar del mismo modelo).
+El modelo base tiene 4.326.350.848 parámetros (aproximadamente 4,3 mil millones) y una ventana de contexto declarada de 131.072 tokens en la configuración de ejemplo del autor. La ficha se centra en el artefacto cuantizado: no documenta la arquitectura interna, el dataset de entrenamiento ni los idiomas soportados del modelo original, por lo que esos datos figuran como no disponibles. La licencia es Apache 2.0, lo que permite uso comercial y modificación.
 
-La relevancia actual es acotada pero clara: cubre un nicho de despliegue local en equipos AMD con memoria unificada, donde la mayoria de cuantizaciones GGUF no estan optimizadas. No se dispone de informacion sobre el pipeline, los idiomas soportados ni la arquitectura interna del modelo base.
+Su relevancia radica en que demuestra que un modelo de 4B puede ejecutarse con cuantización de 4 bits nativa para ROCm manteniendo una perplejidad prácticamente idéntica a la de un Q4_K_M estándar (9,55 frente a 9,49 sobre un documento técnico en inglés de 11K tokens con contexto de 4096), con velocidades de generación de 81 a 140 tokens por segundo en un chip de consumo con memoria unificada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 4.326.350.848 (aproximadamente 4,3B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 131072 tokens (configurado en el ejemplo de ejecucion de Super Roc) |
-| Tipos de cuantizacion | ROCm-FP4 (archivo Q4_0-ROCmFP4-FAST-imatrix) |
+| Arquitectura | no disponible (el modelo base es org2ai/Wald-4B; el autor menciona capas feed-forward, atención y capas recurrentes, lo que sugiere un diseño híbrido con estado recurrente, sin detalle confirmado) |
+| Parámetros totales | 4.326.350.848 (metadatos del Hub) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 131.072 tokens (configuración de ejemplo del autor); perplejidad medida con contexto 4096 |
+| Tipos de cuantización | ROCmFP4 (4,25 bits/peso), Q6_K, Q8_0, FP32; media de 4,61 bits por peso |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (archivo único: Wald-4B-Q4_0-ROCmFP4-FAST-imatrix.gguf, 2,51 GB) |
+
+Distribución de precisión del archivo GGUF:
+
+| Parte del modelo | Almacenamiento | Bits por peso | Tamano |
+|---|---|---:|---:|
+| Capas feed-forward, atención, capas recurrentes y cabecera draft integrada | ROCmFP4 | 4,25 | 1,95 GB |
+| Embedding de entrada | Q6_K | 6,56 | 0,52 GB |
+| Cabecera draft integrada y capas recurrentes | Q8_0 | 8,5 | 18 MB |
+| Capas recurrentes, normas y escalas | FP32 | 32 | 4 MB |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo base org2ai/Wald-4B en la informacion disponible. Los metadatos del Hub indican un total de 4.326.350.848 parametros, lo que situa al modelo en la categoria de aproximadamente 4B. No se especifica si emplea un transformer denso, una arquitectura MoE, un modelo hibrido o SSM, ni se detallan los datos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO).
+La información disponible corresponde al artefacto cuantizado, no al entrenamiento del modelo base. El autor indica que el archivo se generó a partir de org2ai/Wald-4B mediante cuantización mixta con el formato ROCmFP4, derivado de los formatos ROCm-FP4 desarrollados por el equipo y los contribuidores de ROCmFPX, junto con trabajo de llama.cpp/ggml (MIT). El archivo se generó con una matriz de importancia (imatrix), según el nombre del fichero.
 
-La innovacion tecnica destacable de esta publicacion no reside en el modelo base, sino en el proceso de cuantizacion y el ecosistema de ejecucion: se emplea el formato ROCm-FP4 desarrollado por el equipo ROCmFPX (Carlo Pasquale y colaboradores), con una cuantizacion imatrix, y se distribuye junto a Super Roc, un motor de inferencia local construido sobre llama.cpp/ggml (MIT) y ajustado para Strix Halo. El modelo soporta un modo de razonamiento activable mediante chat_template_kwargs.enable_thinking (etiquetas think), desactivado por defecto en el comando de ejemplo. El autor tambien menciona una build de vista previa para RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), otras RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201), sin velocidades publicadas para esas GPU.
+La descripción de precisión del autor menciona explícitamente capas feed-forward, atención, capas recurrentes y una cabecera draft (drafter) integrada en el modelo. La presencia de capas recurrentes apunta a una arquitectura híbrida con estado recurrente, y la cabecera draft sugiere soporte para decodificación especulativa interna, aunque el autor indica que el drafter estaba desactivado en las mediciones publicadas. No hay datos disponibles sobre número de tokens de entrenamiento, composición del dataset, proceso de alineamiento (RLHF/DPO) ni innovaciones de entrenamiento del modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional (el tag conversational aparece en los metadatos del Hub).
-- Modo de razonamiento opcional mediante etiquetas think, activable por peticion con chat_template_kwargs.enable_thinking.
-- Soporte de tool calling / function calling: el autor reporta 7/8 en tool calls requeridos y 7/8 en modo automatico.
-- Cache de prompt: en la segunda vuelta de una conversacion se reutilizaron 6955 de 6979 tokens de prompt.
-- Capacidades multilingues: no disponible.
-- Vision, audio u otras modalidades: no disponibles.
-- Razonamiento multi-paso y uso como agente: no se documenta explicitamente, aunque el soporte de tool calling y el modo think apuntan a flujos agenticos basicos.
+- Generación de texto y código: el autor publica mediciones específicas de generación de código (139,6 tok/s de media en dos prompts de código).
+- Razonamiento con modo "thinking": el modelo admite activación por petición mediante `chat_template_kwargs.enable_thinking`; en el comando de ejemplo se desactiva con `--think off`.
+- Tool calling / function calling: medido por el autor con 7 aciertos de 8 en modo requerido y 7 de 8 en modo automático.
+- Conversación multi-turno con caché de prompt: en la segunda vuelta se reutilizaron 6.955 de 6.979 tokens de prompt.
+- Contexto largo: carga declarada de 131.072 tokens en el motor Super Roc.
+- Capacidades multilingües: no disponible.
+- Visión o audio: no disponible (el repositorio solo declara la etiqueta conversational).
 
 ## Casos de uso
 
-- Asistente conversacional local en equipos AMD Strix Halo: el modelo puede ejecutarse integramente en un Ryzen AI Max+ 395 con 128 GB de memoria unificada mediante Super Roc, sirviendo conversaciones multi-turno con cache de prompt que reutiliza mas del 99% de los tokens en turnos sucesivos (6955 de 6979 tokens en la medicion reportada).
-- Generacion de codigo en local: el autor reporta 139,6 tok/s en generacion de codigo (media de dos prompts), lo que permite usar el modelo como asistente de programacion offline en entornos sin acceso a la nube o con requisitos de privacidad.
-- Automatizacion con tool calling: con una tasa de exito de 7/8 en llamadas a herramientas, el modelo es adecuado para flujos que invocan funciones externas (consultas a APIs, operaciones sobre ficheros) en pipelines locales.
-- Procesamiento de documentos tecnicos largos: la ventana de contexto configurada de 131072 tokens y el rendimiento de prompt processing (3212,1 tok/s en p1k, 3297,6 tok/s en p8k) permiten analizar documentos extensos en una sola pasada.
-- Despliegue en entornos con restricciones de licencia: al estar bajo Apache 2.0, el modelo puede integrarse en productos comerciales sin las restricciones de licencias copyleft o de uso limitado.
-- Servidor de inferencia compatible con endpoints: el tag endpoints_compatible sugiere compatibilidad con APIs estilo OpenAI, lo que facilita integrarlo en aplicaciones existentes que ya consumen ese formato.
-- Evaluacion de motores de inferencia en hardware AMD: el modelo sirve como referencia para medir el rendimiento de Super Roc y comparar cuantizaciones ROCm-FP4 frente a Q4_K_M estandar (perplejidad 9,55 frente a 9,49).
+- Asistente local de programación en estaciones de trabajo AMD: el modelo puede servir un endpoint compatible con la API de OpenAI (el repositorio lleva la etiqueta endpoints_compatible) y generar código a 139,6 tok/s en Strix Halo, suficiente para autocompletado y chat de código interactivo sin salida a la nube.
+- Agentes de múltiples pasos con tool calling: con 7/8 llamadas correctas en las pruebas del autor, es viable para flujos de agente con funciones externas simples (búsqueda en documentos, ejecución de comandos locales, consultas a APIs), siempre que se validen las argumentaciones generadas.
+- Procesamiento de documentos largos en local: la ventana de 131.072 tokens permite resumir, extraer y responder preguntas sobre contratos, informes técnicos o repositorios completos en un equipo de escritorio con memoria unificada.
+- Análisis técnico de documentación en inglés: la perplejidad de 9,55 sobre un documento técnico de 11K tokens indica que el modelo mantiene calidad razonable en ese dominio, aunque el autor solo reporta esa medición.
+- Asistente conversacional privado con caché de prompt: la reutilización de 6.955 de 6.979 tokens en la segunda vuelta reduce el coste de las conversaciones multi-turno, útil para sesiones largas con contexto establecido (manuales, historiales).
+- Sustitución de un Q4_K_M estándar en pipelines existentes de llama.cpp: al ofrecer un rendimiento de perplejidad casi idéntico (9,55 frente a 9,49), puede emplearse como artefacto de sustitución directa en despliegues sobre GPU AMD sin revalidar la calidad de forma extensiva.
+- Inferencia offline en portátiles o mini-PC con GPU AMD RDNA 3/3.5/4: la build de vista previa para otras GPU AMD permite experimentar en hardware distinto de Strix Halo, dejando en memoria del sistema las capas que no caben en VRAM.
 
 ## Benchmarks y rendimiento
 
-El autor publica mediciones de rendimiento de inferencia, no de benchmarks academicos estandar (MMLU, HumanEval, GSM8K). No se han publicado resultados de benchmarks en la informacion disponible.
+El autor publica mediciones de velocidad y perplejidad propias, no resultados de benchmarks estándar (MMLU, HumanEval, GSM8K). No se han publicado resultados de benchmarks de calidad en la información disponible.
 
-| Metrica | Valor |
-|---|---|
-| Tiempo de carga (s) | 2 |
-| Prompt tok/s (p1k) | 3212,1 |
-| Prompt tok/s (p8k) | 3297,6 |
-| Generacion tok/s (p1k) | 81,17 |
-| Generacion tok/s (p8k) | 137,03 |
-| Generacion de codigo tok/s | 139,6 (media de 2 prompts) |
-| Tool calls (requerido / auto) | 7/8 / 7/8 |
-| Cache de prompt turno 2 (cacheado / prompt) | 6955 / 6979 |
-| Contexto cargado | 131072 tokens |
-| Drafter | off |
-| Perplejidad (documento tecnico en ingles de 11K tokens, contexto 4096) | 9,55 |
-| Perplejidad Q4_K_M estandar del mismo modelo | 9,49 |
-
-Las mediciones se realizaron en un Ryzen AI Max+ 395 con 128 GB, Super Roc 0.20.0 (release candidate), una peticion a la vez, el 2026-11-23.
+| Métrica | Valor | Entorno |
+|---|---|---|
+| Perplejidad (documento técnico inglés, 11K tokens, contexto 4096) | 9,55 | Strix Halo |
+| Perplejidad del Q4_K_M estándar del mismo modelo | 9,49 | Referencia del autor |
+| Tiempo de carga | 2 s | Ryzen AI Max+ 395, 128 GB, Super Roc 0.20.0 |
+| Prompt processing (p1k) | 3212,1 tok/s | Medición 2026-11-23 |
+| Prompt processing (p8k) | 3297,6 tok/s | Medición 2026-11-23 |
+| Generación (p1k) | 81,17 tok/s | Una petición a la vez |
+| Generación (p8k) | 137,03 tok/s | Una petición a la vez |
+| Generación de código | 139,6 tok/s | Media de 2 prompts de código |
+| Tool calls (required / auto) | 7/8 / 7/8 | Medición del autor |
+| Caché de prompt, turno 2 | 6955 / 6979 tokens | Medición del autor |
+| Contexto cargado | 131.072 tokens | Configuración de ejemplo |
+| Drafter | desactivado | Configuración de ejemplo |
 
 ## Requisitos de hardware
 
-- VRAM / memoria: el archivo GGUF ocupa 2,51 GB, por lo que necesita aproximadamente 2,5 GB de memoria para los pesos, mas el espacio para la cache KV segun la longitud de contexto configurada (131072 tokens en el ejemplo).
-- GPU recomendada: Ryzen AI Max+ 395 (Strix Halo, gfx1151) con 128 GB de memoria unificada, el chip para el que Super Roc esta ajustado.
-- Otras GPU AMD: build de vista previa para RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), otras RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201), sin velocidades publicadas.
-- GPU con menos memoria que el modelo: el autor indica que puede mantener algunas capas en memoria del sistema a menor velocidad.
-- Cabe en GPU consumer: si, en GPU AMD con al menos 2,5 GB de memoria libre para los pesos; no se documenta soporte para GPU NVIDIA en esta publicacion.
-- Opciones de despliegue: Super Roc (motor propio basado en llama.cpp/ggml), Lemonade (con configuracion llamacpp.rocm_bin=/opt/superroc/lemonade), y en principio cualquier runtime compatible con GGUF, aunque las optimizaciones ROCm-FP4 dependen de Super Roc.
-- Latencia y throughput: generacion de 81,17 tok/s en p1k y 137,03 tok/s en p8k; prompt processing de 3212,1 tok/s en p1k y 3297,6 tok/s en p8k; tiempo de carga de 2 s.
+- VRAM estimada: el archivo pesa 2,51 GB, por lo que la inferencia requiere del orden de 3 GB de memoria de modelo más la caché KV para el contexto elegido; con 131.072 tokens la caché KV domina el consumo total.
+- Hardware objetivo: Ryzen AI Max+ 395 (gfx1151, Strix Halo) con 128 GB de memoria unificada; el autor reporta 81 a 140 tok/s de generación y más de 3200 tok/s de prompt.
+- Otras GPU AMD: build de vista previa para RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201); no hay velocidades publicadas para esas variantes. Las GPU con menos memoria que el modelo pueden mantener capas en memoria del sistema a menor velocidad.
+- GPU NVIDIA: no se menciona soporte; el formato ROCmFP4 está orientado a GPU AMD y Hugging Face no reconoce esos tipos de tensor, por lo que la etiqueta del Hub puede mostrar un valor distinto.
+- Despliegue: motor Super Roc (`superroc serve`), compatible con un endpoint de API OpenAI y con la herramienta Lemonade mediante `lemonade config set llamacpp.rocm_bin=/opt/superroc/lemonade`. El autor indica que Super Roc se construye sobre llama.cpp/ggml.
+- Latencia y throughput: los únicos datos son los de la tabla anterior (medidos en Strix Halo, una petición simultánea, drafter desactivado).
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de benchmarks academicos ni de especificaciones del modelo base que permitan una comparativa rigurosa con alternativas de la misma categoria. La unica comparacion publicada es frente a la cuantizacion Q4_K_M estandar del mismo modelo org2ai/Wald-4B.
-
-| Modelo | Parametros | Contexto | Perplejidad (11K tokens, ctx 4096) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Wald-4B-SuperRoc-GGUF (ROCm-FP4) | 4,3B | 131072 (configurado) | 9,55 | Apache 2.0 | Hugging Face, GGUF |
-| Wald-4B Q4_K_M estandar | 4,3B | no disponible | 9,49 | Apache 2.0 (modelo base) | no disponible en esta ficha |
+| Wald-4B-SuperRoc-GGUF (este) | 4,33B (4,61 bits/peso, 2,51 GB) | 131.072 (configuración de ejemplo) | Perplejidad 9,55 (11K tokens, ctx 4096); 81-140 tok/s en Strix Halo | Apache 2.0 | Hugging Face, 457 descargas, 0 me gusta |
+| Wald-4B Q4_K_M (referencia del autor) | 4,33B | no disponible | Perplejidad 9,49 | no disponible | no disponible |
+| org2ai/Wald-4B (modelo base) | 4,33B | no disponible | no disponible | no disponible | Hugging Face (referenciado por el autor) |
+
+No se dispone de datos de otros modelos comparables de 4B en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; no se documenta nada sobre sesgos del modelo base.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad o alucinacion; con 4,3B parametros el riesgo es relevante en tareas de conocimiento factual.
-- Limitaciones de contexto o idioma: los idiomas soportados no estan documentados; la unica medicion de perplejidad se hizo sobre un documento en ingles. El contexto de 131072 tokens esta configurado en el ejemplo de ejecucion, pero no se confirma que el modelo base haya sido entrenado con esa longitud.
-- Restricciones de licencia: Apache 2.0 permite uso comercial y modificacion con atribucion; no obstante, conviene verificar la licencia del modelo base org2ai/Wald-4B de forma independiente.
-- Dependencia de hardware: las optimizaciones ROCm-FP4 y las velocidades reportadas estan medidas exclusivamente en Strix Halo (gfx1151) con Super Roc; en otras GPU AMD las velocidades no estan publicadas y en GPU NVIDIA no se documenta soporte.
-- Motor de inferencia: el rendimiento depende de Super Roc; otros runtimes GGUF pueden no aprovechar el formato ROCm-FP4 y ofrecer menor velocidad.
-- Tool calling: la tasa reportada es de 7/8, es decir, una de cada ocho llamadas puede fallar; en produccion conviene implementar reintentos o validacion.
-- Cuantizacion: la perplejidad empeora ligeramente frente a Q4_K_M (9,55 frente a 9,49), un coste pequeno pero medible.
-- Madurez: el proyecto Super Roc esta en version 0.20.0 y las builds para otras GPU AMD se etiquetan como vista previa; el modelo tiene 0 likes y 435 descargas en el momento de la consulta.
-- Fecha de creacion: los metadatos indican 2026-11-23, fecha posterior a la habitual; conviene verificar la integridad del repositorio (el SHA-256 del archivo esta publicado).
+- Calidad del modelo base no documentada: esta ficha no dispone de evaluaciones de MMLU, HumanEval, GSM8K ni de humanidad de respuestas; la única señal de calidad es la perplejidad reportada por el autor sobre un documento técnico en inglés.
+- Idiomas: no consta la cobertura multilingüe; la perplejidad medida es solo en inglés y no hay datos en castellano.
+- Riesgo de alucinación: no evaluado en la información disponible; la capacidad de tool calling (7/8) implica un 12,5 % de fallos en las pruebas del autor, por lo que conviene validar argumentos antes de ejecutarlos.
+- Dependencia de hardware específico: las velocidades publicadas corresponden exclusivamente a Strix Halo (gfx1151) con Super Roc 0.20.0; en otras GPU AMD solo existe una build de vista previa sin métricas, y no se menciona soporte para NVIDIA ni CPU.
+- Compatibilidad de lectura de pesos: Hugging Face no reconoce los tipos de tensor ROCmFP4, por lo que la etiqueta oficial del repositorio puede mostrar un tamaño o tipo incorrecto; el propio autor remite a la tabla leída de las cabeceras del archivo.
+- Tooling limitado: requiere Super Roc o una build con soporte ROCmFP4; un llama.cpp estándar puede no cargar los tensores ROCmFP4.
+- Contexto largo: aunque se cargan 131.072 tokens, la única medición de perplejidad se hizo con contexto 4096; no hay evidencia de degradación o retención en contextos extremos.
+- Memoria: en GPU con menos memoria que el modelo, la caída de capas a memoria del sistema reduce el rendimiento de forma no cuantificada.
+- Licencia Apache 2.0 en el artefacto; el repositorio base (org2ai/Wald-4B) no expone su licencia en la información disponible, por lo que conviene verificarla antes de uso comercial.
+- Datos del Hub consistentes con un uso marginal: 457 descargas y 0 me gusta; no hay comunidad que haya validado el artefacto.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kingjones777/Wald-4B-SuperRoc-GGUF
+- Repositorio en Hugging Face: https://huggingface.co/kingjones777/Wald-4B-SuperRoc-GGUF
 - Modelo base: https://huggingface.co/org2ai/Wald-4B
-- Super Roc (motor de inferencia): https://github.com/kingjones30/superroc
+- Motor Super Roc: https://github.com/kingjones30/superroc
 - Build de vista previa para otras GPU AMD: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
-- Issue de reporte de compatibilidad: https://github.com/kingjones30/superroc/issues/4
-- Documentacion de Lemonade: https://github.com/kingjones30/superroc/blob/main/docs/LEMONADE.md
-- ROCmFPX (formatos ROCm-FP4): https://github.com/charlie12345/ROCmFPX
+- Documentación de Lemonade: https://github.com/kingjones30/superroc/blob/main/docs/LEMONADE.md
+- Incidencia para reportar resultados en GPU AMD: https://github.com/kingjones30/superroc/issues/4
+- Proyecto ROCmFPX: https://github.com/charlie12345/ROCmFPX

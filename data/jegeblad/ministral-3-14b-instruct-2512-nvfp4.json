@@ -59,8 +59,8 @@
   "trending_score": 0,
   "parameters": 13945031680,
   "parameters_human": "13.95B",
-  "storage_bytes": 0,
-  "storage_human": null,
+  "storage_bytes": 10439079160,
+  "storage_human": "10.4 GB",
   "context_length": null,
   "base_model": "mistralai/Ministral-3-14B-Instruct-2512-BF16",
   "formats": [

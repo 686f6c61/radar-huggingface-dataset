@@ -5,7 +5,7 @@
   "author": "akumaburn",
   "url": "https://huggingface.co/akumaburn/Swift-Qwen4-35B-A3B-LiberShift-Basalt",
   "created_at": "2026-12-14T11:55:22.000Z",
-  "updated_at": "2026-12-14T12:07:15.000Z",
+  "updated_at": "2026-12-26T10:29:08.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 6,
-  "downloads_30d": 20860,
+  "downloads_30d": 20871,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

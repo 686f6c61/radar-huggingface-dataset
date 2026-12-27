@@ -2,107 +2,115 @@
 
 ## Resumen
 
-Player-1-35B-A3B-SuperRoc-GGUF es una cuantizacion GGUF en formato ROCm-FP4 del modelo multimodal yyyang/Player-1-35B-A3B, publicada por el usuario kingjones777. El modelo base es un modelo de arquitectura Mixture of Experts (MoE) de aproximadamente 35.000 millones de parametros totales con unos 3.000 millones de parametros activos por token (segun la nomenclatura "35B-A3B"), que procesa entradas de texto e imagen y genera texto. Esta version concreta esta optimizada para su ejecucion en GPUs AMD con arquitectura RDNA 3.5, en especial el chip Strix Halo (Ryzen AI Max+ 395, gfx1151), mediante el motor de inferencia Super Roc.
+Player-1-35B-A3B-SuperRoc-GGUF es una cuantizacion en formato GGUF del modelo yyyang/Player-1-35B-A3B, publicada por el usuario kingjones777. Se trata de un build con quantizacion ROCm-FP4 de 4 bits disenado especificamente para GPUs AMD, con enfasis en el chip Strix Halo (Ryzen AI Max+ 395, gfx1151), y pensado para ejecutarse con el motor de inferencia Super Roc, un fork de llama.cpp/ggml para hardware AMD.
 
-La relevancia de esta publicacion radica en dos factores. Por un lado, demuestra que un modelo MoE multimodal de ~35B puede ejecutarse de forma local en hardware AMD integrado con 128 GB de memoria unificada, alcanzando velocidades de generacion de 71,5 tok/s y de procesamiento de prompt de 1771,2 tok/s en el chip mencionado. Por otro lado, introduce un formato de cuantizacion especifico para ROCm (ROCm-FP4) que busca reducir la huella de memoria manteniendo una perplejidad competitiva (7,99 frente a 8,06 de la variante de control sin proteccion STRIX_LEAN).
+El modelo base es multimodal (pipeline image-text-to-text), de arquitectura con mezcla de expertos segun su denominacion 35B-A3B (35.000 millones de parametros totales, aproximadamente 3.000 millones activos), e incluye un proyector visual separado en BF16. El repositorio pesa 19,7 GB y contiene el fichero cuantizado principal de 18,79 GB mas el `mmproj` de 0,9 GB.
 
-El repositorio ocupa 19,7 GB e incluye el archivo de pesos cuantizado Q4_0-ROCmFP4-FAST-imatrix y un archivo mmproj en BF16 para el soporte de vision. La licencia declarada es Apache 2.0.
+Su relevancia radica en que proporciona un formato de 4 bits optimizado para GPUs AMD (ROCmFP4, 4,25 bits por peso) que permite cargar un modelo de 35B con ventana de contexto de 131.072 tokens en un chip con memoria unificada de 128 GB, con velocidades medidas de hasta 1.860 tok/s en preprocesado y 170 tok/s en generacion segun la longitud del prompt.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE), multimodal texto-imagen (no detallada en la informacion disponible) |
-| Parametros totales | 35B (segun nomenclatura del modelo; recuento no verificado por la plataforma) |
-| Parametros activos | 3B (segun nomenclatura "A3B"; no verificado) |
-| Longitud de contexto | 131.072 tokens (cargados en la medicion de Super Roc) |
-| Tipos de cuantizacion | Q4_0-ROCmFP4-FAST-imatrix (GGUF); mmproj en BF16 |
+| Arquitectura | Mezcla de expertos (MoE) con capas recurrentes y atencion (segun los tipos de tensor descritos en la model card; no se detalla la arquitectura completa del modelo base) |
+| Parametros totales | Indicado por el nombre como 35B; el recuento de parametros no esta verificado |
+| Parametros activos | Indicado por el nombre como A3B (aproximadamente 3B activos); sin verificar |
+| Longitud de contexto | 131.072 tokens (contexto cargado segun la model card del build GGUF) |
+| Tipos de cuantizacion | ROCmFP4 (4,25 bits/peso) en expertos, atencion, capas recurrentes y expertos compartidos; Q6_K en cabeza de salida y embeddings; FP32 en routers y algunas capas recurrentes; Q8_0 en otras capas recurrentes; media de 4,34 bits/peso; proyector visual en BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (ROCm-FP4) |
+| Formato de pesos | GGUF (mas los `mmproj` en GGUF; el modelo base en safetensors y/o formatos originales) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base yyyang/Player-1-35B-A3B emplea una arquitectura Mixture of Experts con aproximadamente 35.000 millones de parametros totales y unos 3.000 millones activos por token, lo que permite un coste computacional por token comparable al de un modelo denso mucho menor. La pipeline declarada es image-text-to-text, lo que indica que el modelo acepta imagenes como entrada ademas de texto; el repositorio incluye un archivo mmproj en BF16 que actua como proyector multimodal para el codificador de vision. No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo base yyyang/Player-1-35B-A3B es un modelo multimodal de tipo mezcla de expertos (MoE), segun su nomenclatura de parametros (35B totales, ~3B activos). La model card del GGUF no proporciona detalles del entrenamiento del modelo base: no se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se empleo RLHF o DPO. Tampoco se documenta la arquitectura completa (atencion, tipo de capas, ventana de contexto nativa).
 
-La innovacion tecnica destacable de esta publicacion es el formato de cuantizacion ROCm-FP4, desarrollado por el equipo ROCmFPX y adaptado por Super Roc para GPUs AMD. Segun la model card, la perplejidad medida sobre un documento tecnico en ingles de 11.000 tokens (con contexto de 4096) es de 7,99, ligeramente mejor que la variante de control STRIX_LEAN del mismo modelo (8,06). El archivo de pesos principal es un Q4_0-ROCmFP4-FAST-imatrix de 18.797.590.624 bytes, y el proyector multimodal mmproj-Player-1-35B-A3B-BF16.gguf ocupa 902.821.920 bytes. El modelo soporta un modo de razonamiento ("thinking") que se activa por peticion mediante chat_template_kwargs.enable_thinking y que en el comando de ejemplo aparece desactivado.
+La contribucion del build de kingjones777 es la cuantizacion ROCmFP4, un formato de 4 bits disenado para GPUs AMD que usa una escala por cada 32 pesos. La distribucion de precision es mixta: los tensores grandes (expertos, atencion, capas recurrentes, expertos compartidos) se guardan en ROCmFP4; la cabeza de salida y los embeddings en Q6_K; los routers y parte de las capas recurrentes permanecen en FP32 para preservar la precision en la seleccion de expertos; y otras capas recurrentes en Q8_0. El proyector visual se mantiene en BF16 para preservar la calidad de la vision.
+
+El build usa un metodo de cuantizacion imatrix (importancia de los pesos) y la model card reporta que la perplejidad en un documento tecnico en ingles de 11.000 tokens, con contexto de 4096, es de 7,99, frente a 8,06 de un control no protegido del mismo modelo.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento, con modo "thinking" activable por peticion.
-- Procesamiento de imagenes (pipeline image-text-to-text) mediante el proyector mmproj en BF16; la prueba de vision reportada es "pass".
-- Generacion de codigo: se midio una velocidad de 71,3 tok/s en una media de dos prompts de codigo.
-- Soporte de tool calling / function calling: la medicion reporta 7/8 llamadas correctas en modo requerido y 7/8 en modo automatico.
-- Capacidades de agente y razonamiento multi-paso: implicitas en el soporte de tool calling y en la ventana de contexto de 131.072 tokens.
-- Capacidades multilingues: no disponible (no se especifican idiomas soportados).
-- Cache de prompt: en el segundo turno de una conversacion se reutilizaron 6961 de 6986 tokens de prompt.
-- Contexto largo: se cargo una ventana de 131.072 tokens en la medicion.
+- Generacion de texto y conversacion multi-turno con ventana de hasta 131.072 tokens.
+- Procesamiento de imagenes (pipeline image-text-to-text) mediante el proyector `mmproj` en BF16; la model card reporta "Vision: pass".
+- Ejecucion de tool calling / function calling: en las pruebas del autor se obtuvo 7/8 en tool calls requeridos y 7/8 en modo automatico.
+- Modo de razonamiento opcional ("thinking"), controlable por peticion mediante `chat_template_kwargs.enable_thinking`; la model card lo muestra desactivado en el comando de ejemplo.
+- Generacion de codigo (medida la velocidad especifica en el benchmark del autor con dos prompts de codigo).
+- Razonamiento multi-paso y uso como agente, dada la ventana de contexto y el soporte de tool calling.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente local multimodal en estacion de trabajo AMD: el modelo puede procesar capturas de pantalla o imagenes junto con texto en un equipo con Ryzen AI Max+ 395 y 128 GB, gracias al soporte image-text-to-text y a la cuantizacion ROCm-FP4 que reduce la huella de memoria.
-- Generacion de codigo en entorno local: con 71,3 tok/s en generacion de codigo y soporte de tool calling, es adecuado para asistentes de programacion que ejecutan funciones o consultan herramientas desde el propio equipo sin depender de la nube.
-- Agentes multi-paso con contexto largo: la ventana de 131.072 tokens y el cache de prompt (6961 de 6986 tokens reutilizados en el segundo turno) permiten mantener conversaciones o tareas de agente extensas con coste reducido de reprocesamiento.
-- Automatizacion de atencion al cliente con entrada de imagenes: el modelo puede gestionar conversaciones multi-turno e interpretar imagenes enviadas por el usuario (por ejemplo, capturas de errores o documentos) gracias a su pipeline multimodal.
-- Analisis de documentos tecnicos extensos: la perplejidad medida sobre un documento tecnico de 11.000 tokens (7,99) y el contexto de 131.072 tokens lo hacen apto para resumir o responder preguntas sobre documentacion larga.
-- Despliegue en servidor local con Super Roc: el comando `superroc serve` expone el modelo como endpoint compatible con la API de chat en el puerto 8080, integrable en pipelines internos o en herramientas como Lemonade.
-- Evaluacion de cuantizaciones en hardware AMD: el repositorio sirve como referencia reproducible (con hashes SHA256 y metricas publicadas) para comparar el rendimiento de ROCm-FP4 frente a otras cuantizaciones en GPUs RDNA 3, 3.5 y 4.
+- Asistente multimodal local en estaciones de trabajo con GPU AMD: carga el modelo y el proyector visual en memoria unificada (chip tipo Strix Halo con 128 GB) para tareas de descripcion de imagenes, VQA y chat sobre capturas o documentos escaneados, sin depender de la nube.
+- Soporte a desarrolladores con contexto muy largo: con 131.072 tokens de ventana puede analizar repositorios, ficheros de configuracion y documentacion extensa en una sola pasada para responder preguntas o generar resumenes tecnicos.
+- Asistente de programacion en IDE o CLI: la generacion de codigo medida a 71,3 tok/s en la placa del autor permite completar y revisar codigo con feedback de baja latencia, integrable en flujos locales de desarrollo.
+- Agente automatizado con tool calling: el soporte de function calling (7/8 en pruebas) permite encadenar llamadas a herramientas en pipelines de automatizacion (busqueda, lectura de ficheros, ejecucion de comandos) ejecutandose completamente en local.
+- Analisis de documentos tecnicos extensos: la perplejidad reportada de 7,99 en un documento tecnico de 11K tokens sugiere una calidad de modelado aceptable para resumen, extraccion de datos y respuestas sobre manuales o papers.
+- Evaluacion y experimentation de quantizaciones para AMD: como build de referencia ROCmFP4 con imatrix, sirve a investigadores que quieren comparar calidad (perplejidad) y velocidad frente a otros formatos (Q4_0, Q6_K) en GPUs RDNA.
+- Asistente de atencion tecnica con historial largo: la ventana de 131K tokens permite mantener conversaciones extendidas con tickets o logs completos sin truncados agresivos.
 
 ## Benchmarks y rendimiento
 
-Las metricas publicadas en la model card corresponden a mediciones de rendimiento de inferencia en Ryzen AI Max+ 395 (128 GB) con Super Roc 0.20.3, una peticion a la vez, medidas el 2026-11-24. No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+Datos medidos por el autor en Ryzen AI Max+ 395 (128 GB), Super Roc 0.20.3, una peticion a la vez, 2026-11-24:
 
-| Metrica | Valor |
+| Metric | Value |
 |---|---|
-| Tiempo de carga (s) | 2 |
 | Prompt tok/s (p1k) | 1771,2 |
 | Prompt tok/s (p8k) | 1860,6 |
-| Generacion tok/s (p1k) | 71,5 |
-| Generacion tok/s (p8k) | 170,33 |
-| Generacion de codigo tok/s | 71,3 (media de 2 prompts) |
-| Tool calls (requerido / automatico) | 7/8 / 7/8 |
-| Cache de prompt turno 2 (cacheado / total) | 6961 / 6986 |
-| Contexto cargado | 131.072 tokens |
+| Generation tok/s (p1k) | 71,5 |
+| Generation tok/s (p8k) | 170,33 |
+| Code generation tok/s | 71,3 (media de 2 prompts de codigo) |
+| Tool calls (required / auto) | 7/8 / 7/8 |
+| Prompt cache turn 2 (cached / prompt tokens) | 6961 / 6986 |
+| Context loaded | 131.072 tokens |
 | Vision | pass |
-| Drafter | off |
-| Perplejidad (documento tecnico 11K, contexto 4096) | 7,99 (control STRIX_LEAN: 8,06) |
+| Load time (s) | 2 |
+
+| Metrica de calidad | Valor |
+|---|---|
+| Perplejidad en documento tecnico en ingles de 11K tokens (contexto 4096) | 7,99 |
+| Perplejidad control STRIX_LEAN no protegido (mismo modelo) | 8,06 |
+
+No se han publicado resultados de benchmarks de tareas estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo de pesos Q4_0-ROCmFP4 ocupa aproximadamente 18,8 GB y el proyector mmproj BF16 unos 0,9 GB, por lo que se necesita del orden de 20 GB de memoria para cargar ambos; con contexto de 131.072 tokens el consumo de KV cache anade memoria adicional no cuantificada en la informacion disponible.
-- GPU recomendadas: Ryzen AI Max+ 395 (Strix Halo, gfx1151) con 128 GB, que es el chip para el que Super Roc esta optimizado y donde se midieron las velocidades. Existe una compilacion de vista previa (AMD Preview 1) para RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), otras RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201), sin velocidades publicadas.
-- Cabe en GPU consumer: si, en GPUs AMD con memoria suficiente (Strix Halo con memoria unificada de 128 GB). En GPUs con menos memoria que el modelo, Super Roc mantiene algunas capas en memoria del sistema a menor velocidad.
-- Opciones de despliegue: Super Roc (motor principal, con `superroc serve`), Lemonade (integracion mediante `lemonade pull` y `lemonade chat`), y llama.cpp/ggml como base subyacente. No se mencionan vLLM, TGI ni Ollama en la informacion disponible.
-- Latencia y throughput estimados: 71,5 tok/s de generacion a p1k y 170,33 tok/s a p8k; 1771,2 tok/s de prompt a p1k y 1860,6 tok/s a p8k; tiempo de carga de 2 s; 71,3 tok/s en generacion de codigo. No se publican latencias de primera respuesta ni metricas para otras GPUs.
+- VRAM/ memoria necesaria: ~18,79 GB para el fichero GGUF principal + ~0,9 GB para el proyector visual; ~19,7 GB totales en disco. Con capas en memoria del sistema es posible ejecutar en GPUs con menos memoria, a menor velocidad.
+- GPU recomendadas: Ryzen AI Max+ 395 (Strix Halo, gfx1151, 128 GB) es el objetivo principal. Preview para RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201).
+- Cabe en consumer GPU: no con memoria dedicada estandar de 24 GB (p. ej. RTX 4090) sin descarga a memoria del sistema; si cabe en GPUs AMD con memoria unificada de 32 GB o mas, y en Strix Halo de 128 GB.
+- Opciones de despliegue: Super Roc (`superroc serve ...`), Lemonade (`lemonade pull kingjones777/Player-1-35B-A3B-SuperRoc-GGUF`), y servidores basados en llama.cpp/ggml (el proyecto deriva de llama.cpp); tecnicamente puede servir con cualquier frontend compatible con GGUF, aunque ROCmFP4 puede no ser reconocido por otros backends (la model card advierte de que Hugging Face aun no reconoce esos tipos de tensor).
+- Latencia y throughput: 2 s de carga; 1.771–1.860 tok/s en prompt; 71–170 tok/s en generacion segun longitud del prompt; 69,6K de tokens cacheados frente a 69,8K en la segunda vuelta de prompt cache. No se publican velocidades para RDNA 3/4.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de datos de modelos comparables de la misma categoria (MoE multimodal de ~35B con cuantizacion GGUF para AMD). La unica comparacion directa disponible es con la variante de control STRIX_LEAN del mismo modelo, que obtiene una perplejidad de 8,06 frente a 7,99 de esta version ROCm-FP4. Para el resto de alternativas, los datos son no disponibles.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Player-1-35B-A3B-SuperRoc-GGUF (este) | 35B totales / 3B activos | 131.072 tokens | Perplejidad 7,99; 71,5 tok/s gen. en Strix Halo | Apache 2.0 | Hugging Face (GGUF) |
-| Player-1-35B-A3B (control STRIX_LEAN) | 35B totales / 3B activos | no disponible | Perplejidad 8,06 | Apache 2.0 (heredada del base) | no disponible |
-| Otras alternativas MoE multimodales de ~35B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Player-1-35B-A3B-SuperRoc-GGUF (este) | 35B totales / ~3B activos (sin verificar) | 131.072 | Apache 2.0 | Hugging Face, Motor Super Roc / Lemonade | Cuantizacion ROCmFP4 optimizada para AMD; multimodal |
+| yyyang/Player-1-35B-A3B (base) | 35B totales / ~3B activos | No disponible en esta ficha | Apache 2.0 (heredada) | Hugging Face | Pesos originales sin cuantizar; sin detalles de arquitectura en la info disponible |
+| No disponible | No disponible | No disponible | No disponible | No disponible | No se han identificado alternativas comparables en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al ser un modelo base de terceros, hereda los sesgos de su dataset de entrenamiento, no detallado.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad o tasas de alucinacion; como todo modelo generativo, existe riesgo, especialmente en tareas de vision y razonamiento largo.
-- Limitaciones de contexto o idioma: no se especifican idiomas soportados; la unica medicion de perplejidad es sobre un documento en ingles. El contexto maximo cargado es de 131.072 tokens, pero no se detalla el comportamiento mas alla de esa ventana.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia y condiciones del modelo base yyyang/Player-1-35B-A3B, no incluidas en la informacion disponible.
-- Caveat de hardware: las velocidades publicadas solo aplican a Strix Halo (gfx1151) con Super Roc 0.20.3; para RDNA 3, RDNA 3.5 y RDNA 4 solo hay una compilacion de vista previa sin metricas. En GPUs con menos memoria que el modelo, parte de las capas residen en memoria del sistema con penalizacion de velocidad.
-- Caveat de cuantizacion: la cuantizacion Q4_0-ROCmFP4-FAST-imatrix degrada la precision respecto al modelo original; la perplejidad de 7,99 se midio con contexto 4096 sobre un documento de 11K tokens, no en el contexto maximo de 131.072.
-- Caveat de tool calling: la tasa de exito reportada es de 7/8 en ambos modos (requerido y automatico), lo que implica un 12,5% de fallos en las pruebas realizadas.
-- Caveat de parametros: el recuento de parametros (35B totales, 3B activos) proviene de la nomenclatura del modelo y no ha sido verificado por la plataforma; no debe inferirse tamano de pesos ni VRAM a partir de el.
-- Caveat de vision: la prueba de vision se reporta como "pass" sin detalle de la bateria de pruebas ni de la resolucion de imagen soportada.
+- El formato ROCmFP4 es especifico de GPUs AMD y no es reconocido por todas las herramientas; la model card advierte de que Hugging Face no reconoce esos tipos de tensor y puede mostrar una precision incorrecta.
+- Las velocidades publicadas estan medidas exclusivamente en Strix Halo (gfx1151); no hay datos de rendimiento para RDNA 3/3.5/4, donde el soporte esta en preview.
+- La cuantizacion de 4 bits introduce perdida de precision frente al modelo base; la perplejidad medida (7,99) es indicativa de esa degradacion, pero no se comparan benchmarks de tareas.
+- El recuento de parametros (35B / A3B) proviene del nombre del modelo y no esta verificado; no se deben inferir requisitos de VRAM a partir de el.
+- Riesgo de alucinacion: como cualquier modelo de lenguaje, puede generar contenido incorrecto, especialmente en contextos largos o con documentos ambiguos; no hay datos publicados de tasas de alucinacion.
+- Sesgos conocidos: no disponibles.
+- Idiomas soportados: no disponibles.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base tiene su propia licencia (tambien Apache 2.0 segun los metadatos); verificar condiciones de atribucion al distribuir derivados.
+- El modo "thinking" esta desactivado por defecto en el comando de ejemplo; debe activarse explicitamente por peticion.
+- El proyecto Super Roc y el formato ROCmFP4 son relativamente recientes (release 0.20.3); conviene validar el comportamiento en produccion.
+- No hay reporte de calidad en tareas de vision mas alla de "pass".
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/kingjones777/Player-1-35B-A3B-SuperRoc-GGUF
 - Modelo base: https://huggingface.co/yyyang/Player-1-35B-A3B
-- Motor Super Roc (GitHub): https://github.com/kingjones30/superroc
-- Compilacion de vista previa para GPUs AMD (RDNA 3, 3.5 y 4): https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
-- Issue de reportes de compatibilidad en otras GPUs AMD: https://github.com/kingjones30/superroc/issues/4
-- Documentacion de integracion con Lemonade: https://github.com/kingjones30/superroc/blob/main/docs/LEMONADE.md
+- Motor Super Roc: https://github.com/kingjones30/superroc
+- Documentacion de Lemonade: https://github.com/kingjones30/superroc/blob/main/docs/LEMONADE.md
+- Build preview AMD: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
 - Proyecto ROCmFPX: https://github.com/charlie12345/ROCmFPX
+- Issue de pruebas en otras GPUs AMD: https://github.com/kingjones30/superroc/issues/4
+- Perfil de Carlo Pasquale: https://github.com/charlie12345
+- Perfil de Donato Capitella: https://github.com/kyuz0

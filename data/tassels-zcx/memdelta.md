@@ -2,104 +2,95 @@
 
 ## Resumen
 
-MemDelta es un conjunto de checkpoints publicados por Chenxu Zhang y colaboradores (repositorio de Hugging Face `Tassels-zcx/MemDelta`) que implementa el mecanismo de memoria paramétrica de largo plazo descrito en el articulo "MemDelta: Learning Long-Term Parametric Memory for LLM Agents through Selective Delta-Rule Updates". No es un modelo de lenguaje completo, sino un conjunto de modulos que accompanan a un lector congelado (Qwen3-8B, Qwen3-4B o Ministral-3-8B-Instruct-2512) para almacenar informacion persistente entre sesiones en un estado fijo de 352 KiB.
+MemDelta es un sistema de memoria paramétrica de largo plazo para agentes LLM, publicado por Chenxu Zhang y colaboradores (repositorio de usuario Tassels-zcx) junto al artículo arXiv:2612.32931. En lugar de ampliar el contexto con texto histórico, MemDelta mantiene un estado de memoria de tamaño fijo de 352 KiB entre sesiones, que los LLM lectores congelados consumen sin reentrenarse. El sistema separa qué revisar (resta de proyección de rango 2 no expansiva) de cuánto escribir (una puerta de escritura selectiva en dos etapas).
 
-El sistema se compone de dos piezas: un compilador de sesion unica, entrenado para convertir texto de entrada en un vector de contexto compacto, y un escritor de memoria con regla delta selectiva que decide que revisar y con que intensidad escribir en el estado de memoria. Los escritores se empaquetan en formato `safetensors` (esquema `memdelta-v1`) con 889.956 parametros activos cuando incluyen la compuerta selectiva y 822.018 en la variante sin compuerta.
+El repositorio distribuye dos tipos de artefactos: compiladores de sesión única y decoders adaptadores (etapa 0 congelada) para Qwen3-8B, Qwen3-4B y Ministral-3-8B-Instruct-2512, y escritores MemDelta en formato `memdelta-v1` con 889.956 parámetros activos (3,56 MB) o 822.018 en la variante sin puerta. Los escritores están entrenados con reglas delta sobre el backbone congelado, con tres semillas (42, 73 y 101) por configuración y verificación de equivalencia bit a bit frente a los resultados del artículo.
 
-La relevancia practica reside en que permite a agentes LLM mantener memoria persistente de una sesion a otra sin reentrenar el modelo base y con un coste de estado muy reduzido, lo que lo hace atractivo para despliegues de agentes conversacionales con perfil de usuario o preferencias estables.
+La relevancia práctica está en que permite memoria persistente entre sesiones con un coste de almacenamiento de cientos de KiB y sin modificar los pesos del modelo base, algo útil para agentes que deben recordar preferencias o datos de usuario a lo largo de muchas interacciones. El repo ocupa 7,6 GB, es de diciembre de 2026 y cuenta con licencia Apache-2.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modulos de memoria paramétrica sobre backbone congelado (compilador + escritor con regla delta selectiva); backbone subyacente transformer |
-| Parametros totales | Compiladores: 657,3 M (Qwen3-8B), 580,7 M (Qwen3-4B), 659,7 M (Ministral-3-8B). Escritores: 889.956 activos (con compuerta) o 822.018 (sin compuerta) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
+| Arquitectura | Escritores de memoria paramétrica con regla delta selectiva sobre backbone transformer congelado; compilador de sesión única con decoder de 34-36 capas y encoder ModernBERT-base |
+| Parametros totales | 657,3 M (compilador Qwen3-8B), 580,7 M (compilador Qwen3-4B), 659,7 M (compilador Ministral-3-8B); escritores: 889.956 activos (con puerta) / 822.018 (sin puerta) |
+| Parametros activos | 889.956 (escritor `memdelta-v1` con puerta selectiva); 822.018 en `w/o Gate` |
+| Longitud de contexto | No disponible (el estado de memoria es de tamaño fijo: 352 KiB) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Compiladores en `pytorch_model.bin` (PyTorch); escritores en `.safetensors` con esquema `memdelta-v1` |
+| Formato de pesos | `.safetensors` (`memdelta-v1`) para escritores; `pytorch_model.bin` para compiladores; librería PyTorch |
 
 ## Arquitectura y entrenamiento
 
-MemDelta mantiene un estado de memoria paramétrica de tamano fijo (352 KiB) compartido entre sesiones, dejando el backbone del LLM completamente congelado. El mecanismo separa dos decisiones: "que revisar" mediante una resta de proyeccion de rango 2 no expansiva, y "con que intensidad escribir" mediante una compuerta de escritura selectiva en dos etapas. Cada sesion se procesa primero con un compilador de sesion unica y un codificador de contexto (ModernBERT-base), que produce la representacion sobre la que despues actua el escritor.
+MemDelta desacopla dos operaciones sobre el estado de memoria paramétrico: la corrección de contenido mediante una sustracción de proyección de rango 2 no expansiva (qué revisar) y la intensidad de la actualización mediante una puerta de escritura selectiva en dos etapas (cuánto escribir). El estado resultante tiene un tamaño fijo de 352 KiB por agente, independiente del número de sesiones acumuladas, y se inyecta en un lector LLM congelado.
 
-El repositorio incluye compiladores entrenados para tres backbones (Qwen3-8B con 51.885 pasos, Qwen3-4B y Ministral-3-8B con 10.377 pasos; 36 y 34 capas respectivamente) y escritores para el lector Qwen3-8B en tres tareas (shared-multitask, PersonaMem-v2 y PrefEval) con tres semillas (42, 73 y 101). Tambien hay un escritor cruzado de familia para Ministral-3-8B en PrefEval (semilla 42). Los checkpoints se han verificado con equivalencia bit-exacta en forward (`max_abs_diff = 0.0`) frente a las ejecuciones del articulo y se sellan con el digest SHA-256 del compilador de sesion unica correspondiente. No se han publicado datos en la informacion disponible sobre la composicion exacta del dataset de entrenamiento ni sobre el uso de RLHF o DPO.
+Los compiladores de sesión única se entrenaron como etapa 0 congelada: el de Qwen3-8B durante 51.885 pasos, y los de Qwen3-4B y Ministral-3-8B durante 10.377 pasos cada uno, todos con 34-36 capas y ModernBERT-base como encoder de contexto. Los escritores se entrenaron con reglas delta sobre el backbone congelado: 51K pasos en la configuración compartida multitarea de Qwen3-8B y 36K pasos en la variante sin puerta, con tres semillas por configuración. La verificación reportada alcanza una equivalencia bit a bit exacta (`max_abs_diff = 0.0`) frente a las ejecuciones del paper, y cada escritor incluye el digest SHA-256 de su compilador correspondiente. No se detalla en la información disponible la composición del dataset de entrenamiento ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Memoria parametrica persistente entre sesiones en un estado fijo de 352 KiB.
-- Actualizacion selectiva de memoria mediante regla delta con resta de proyeccion de rango 2.
-- Escritura controlada por compuerta selectiva en dos etapas (version `w/o Gate` disponible sin compuerta).
-- Compilacion de sesion unica con ModernBERT como codificador de contexto.
-- Adaptacion a tres backbones distintos: Qwen3-8B, Qwen3-4B y Ministral-3-8B-Instruct-2512.
-- Escritores especificos para tareas de memoria de usuario (PersonaMem-v2), preferencias (PrefEval) y multi-tarea compartida.
-- Generalizacion cruzada de familia para Ministral-3-8B en PrefEval.
-
-No se han documentado en la informacion disponible capacidades de vision, audio, tool calling o razonamiento multi-paso propias del modelo.
+- Memoria paramétrica de largo plazo entre sesiones con estado fijo de 352 KiB.
+- Actualización selectiva de memoria mediante regla delta y puerta de escritura en dos etapas.
+- Compilación de sesiones de conversación a un espacio de memoria consumible por un LLM lector congelado.
+- Compatibilidad con varios backbones: Qwen3-8B, Qwen3-4B y Ministral-3-8B-Instruct-2512, con ModernBERT-base como encoder de contexto.
+- Escritores multitarea compartidos y específicos de tarea (PersonaMem-v2, PrefEval).
+- Inferencia multipropósito mediante el comando `memdelta predict` del repositorio de código.
+- Formato portable `memdelta-v1` con metadatos y verificación SHA-256.
 
 ## Casos de uso
 
-- Personalizacion conversacional persistente: un asistente puede conservar preferencias del usuario entre sesiones (cambio de sonido de alarma, tono de respuesta, etc.) sin reenviar el historial completo, gracias al estado fijo de 352 KiB.
-- Agentes de atencion al cliente: el escritor mantiene hechos estables de cada cliente (plan contratado, incidencias previas) mediante actualizaciones selectivas que evitan interferencia entre recuerdos.
-- Recomendacion con memoria de perfil: integracion del escritor PersonaMem-v2 para almacenar y actualizar rasgos del usuario que condicionen futuras recomendaciones.
-- Alineacion con preferencias a largo plazo: uso del escritor PrefEval para registrar preferencias de estilo, formato o tono que el agente debe respetar en interacciones futuras.
-- Agentes con despliegue con backbone congelado: permite incorporar memoria a un LLM ya desplegado (Qwen3-8B o Ministral-3-8B) sin reentrenar el backbone, reduciendo coste de mantenimiento.
-- Investigacion en memoria paramétrica: uso de los checkpoints y del codigo asociado para reproducir experimentos de `delta-rule` en agentes con estado de memoria fijo.
-- Evaluacion de interferencia entre recuerdos: la variante shared-multitask reporta 24/24 en la prueba de interferencia del articulo, util como linea base en estudios comparativos.
+- Asistentes conversacionales con memoria de usuario: el escritor almacena preferencias y correcciones entre sesiones en 352 KiB, de modo que el lector congelado puede responder consultas sobre sesiones anteriores sin ampliar el contexto.
+- Agentes de atención al cliente multisesión: el estado de memoria persistente permite recordar cambios solicitados por el usuario (por ejemplo, ajustes de configuración) y aplicarlos en interacciones futuras.
+- Personalización de recomendaciones: los escritores entrenados sobre PersonaMem-v2 permiten mantener perfiles de usuario actualizados de forma incremental con un coste de almacenamiento mínimo.
+- Gestión de preferencias en sistemas de evaluación: los escritores de PrefEval mantienen preferencias a lo largo de hasta 300 turnos, adecuados para evaluar consistencia de un asistente en conversaciones largas.
+- Integración con backbones existentes sin reentrenamiento: al operar sobre Qwen3-8B, Qwen3-4B o Ministral-3-8B congelados, se puede añadir memoria persistente a pipelines ya desplegados sin tocar los pesos del lector.
+- Investigación en memoria de agentes: el formato `memdelta-v1` con digest SHA-256 y equivalencia bit a bit facilita reproducir los experimentos del artículo y comparar variantes con y sin puerta de escritura.
+- Despliegue en entornos con almacenamiento restringido: el estado de 352 KiB por agente permite almacenar memoria persistente para muchos usuarios en disco, sin crecer con el historial.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor en la model card:
-
-| Checkpoint | Backbone | Setting | Resultado |
+| Configuración | Backbone | Métrica | Resultado |
 |---|---|---|---|
-| `writers/qwen3-8b/shared-multitask` | Qwen3-8B | Shared multi-task (51K pasos) | 68,67% macro de 3 benchmarks; 24/24 en interferencia |
-| `writers/qwen3-8b/shared-multitask-wo-gate` | Qwen3-8B | Shared multi-task sin compuerta (36K pasos) | 67,38% macro de 3 benchmarks |
-| `writers/qwen3-8b/personamem-v2` | Qwen3-8B | PersonaMem-v2 task-specific | 44,15% Overall (media 3 semillas) |
-| `writers/qwen3-8b/prefeval` | Qwen3-8B | PrefEval task-specific | 77,12% Avg. (78,39% a 300 turnos) |
-| `writers/ministral-3-8b/prefeval` (seed 42) | Ministral-3-8B | Cross-family PrefEval | 73,27% (+6,11 pp frente a RPMem) |
+| Shared multi-task MemDelta (51K pasos) | Qwen3-8B | Macro de 3 benchmarks; interferencia | 68,67 %; 24/24 |
+| Shared multi-task `w/o Gate` (36K pasos) | Qwen3-8B | Macro de 3 benchmarks | 67,38 % |
+| PersonaMem-v2 task-specific | Qwen3-8B | Overall (media de 3 semillas) | 44,15 % |
+| PrefEval task-specific | Qwen3-8B | Avg.; a 300 turnos | 77,12 %; 78,39 % |
+| Cross-family PrefEval | Ministral-3-8B-Instruct-2512 | Avg. (vs. RPMem) | 73,27 % (+6,11 pp) |
 
-No se han publicado en la informacion disponible resultados comparativos de benchmarks generales tipo MMLU, HumanEval o GSM8K; los datos anteriores son especificos de las tareas de memoria evaluadas en el articulo.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- Compiladores: 2,32 GB (Qwen3-4B), 2,63 GB (Qwen3-8B) y 2,64 GB (Ministral-3-8B) en pesos; hay que sumar el backbone completo correspondiente (~4 a 8 mil millones de parametros, del orden de 8 a 16 GB en bf16 segun el modelo).
-- Escritores: 3,56 MB con compuerta y 3,29 MB sin compuerta; el estado de memoria consume 352 KiB.
-- GPU recomendadas: para Qwen3-8B o Ministral-3-8B en bf16 se requiere aproximadamente 16 a 24 GB de VRAM (A100, H100, L40S, RTX 4090). Para Qwen3-4B la demanda es menor y cabe en RTX 3090 o 4090 con margen.
-- Opciones de despliegue: el entorno soportado en la model card es `transformers==4.57.6` para el Quickstart de Qwen3-8B; Ministral-3-8B requiere una version de Transformers con soporte para el `ministral3` model config. No se han documentado integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- Los escritores `memdelta-v1` ocupan 3,56 MB (con puerta) o 3,29 MB (sin puerta), por lo que la memoria persistente por agente es despreciable en comparación con el lector.
+- Los compiladores ocupan 2,32-2,64 GB en disco y tienen 580,7-659,7 M de parámetros; la VRAM necesaria para inferencia depende además del backbone lector (Qwen3-8B, Qwen3-4B o Ministral-3-8B).
+- Para Qwen3-4B se estima que la inferencia completa cabe en GPU de consumo de 24 GB (por ejemplo, RTX 4090) si el lector se cuantiza; para Qwen3-8B y Ministral-3-8B se recomienda al menos 24 GB en cuantización y 40-80 GB (A100, H100) en precisión completa. Estas cifras son estimaciones basadas en el tamaño de los parámetros, no datos publicados en la información disponible.
+- No se especifican opciones de despliegue (vLLM, llama.cpp, Ollama, TGI) en la información disponible; el quickstart utiliza `transformers==4.57.6` y el paquete `memdelta` con extra `[hub,experiments]`.
+- No se informa de latencia ni throughput estimados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MemDelta (este repo) | Compilador 580,7-659,7 M + escritor hasta 889.956 activos | No disponible | 68,67% macro en shared-multitask; hasta 77,12% en PrefEval | Apache-2.0 | Hugging Face `Tassels-zcx/MemDelta` |
-| RPMem | No disponible en la informacion | No disponible | Referencia frente a la que se compara (Ministral-3-8B: +6,11 pp superior MemDelta) | No disponible | No disponible |
-| Memoria basada en contexto expandido (historial completo) | Backbone | Depende del LLM | No disponible | Segun backbone | Generalizada |
+| Modelo | Tipo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| MemDelta (este repo) | Memoria paramétrica de largo plazo | 889.956 activos (escritor); 580-660 M (compilador) | Estado fijo de 352 KiB | 68,67 % macro 3-bench; 77,12 % PrefEval | Apache-2.0 | Hugging Face (repo Tassels-zcx/MemDelta) |
+| RPMem | Memoria paramétrica de referencia | No disponible | No disponible | Base de comparación en PrefEval (-6,11 pp frente a MemDelta en Ministral) | No disponible | No disponible en la información proporcionada |
+| Memoria por contexto extendido (p. ej. ventanas largas del backbone) | Contexto textual | Depende del backbone | Depende del backbone | No comparable directamente | Depende del backbone | Depende del backbone |
 
-No se dispone de informacion suficiente en la fuente para construir una comparativa detallada con alternativas concretas mas alla de RPMem.
+No se dispone de datos suficientes en la información proporcionada para una comparativa cuantitativa más amplia.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: necesita un backbone congelado (Qwen3-8B, Qwen3-4B o Ministral-3-8B-Instruct-2512) y un codificador (ModernBERT-base) que no se redistribuyen en este repositorio.
-- La model card no reporta idiomas soportados ni cobertura multilingue; no se puede asumir buen comportamiento fuera del ingles.
-- No se especifica la longitud de contexto ni la latencia de actualizacion de memoria.
-- Los escritores solo existen para Qwen3-8B y Ministral-3-8B (este ultimo unicamente en PrefEval); para Qwen3-4B solo se proporciona compilador y hay que entrenar el escritor correspondiente.
-- Riesgo de olvido o interferencia entre recuerdos: aunque el setting shared-multitask reporta 24/24 en el test de interferencia, la memoria esta acotada a 352 KiB y puede no capturar informacion rica en detalles o numerica.
-- La version `w/o Gate` obtiene 67,38% frente a 68,67% con compuerta; prescindir de la compuerta selectiva implica sacrificar algo de rendimiento.
-- Los checkpoints estan sellados con SHA-256, pero no se documenta un uso comercial en produccion regulada; la licencia Apache-2.0 permite uso comercial con las obligaciones habituales (atribucion y aviso de cambios).
-- Requiere una version concreta de Transformers (`4.57.6`) para Qwen3-8B, lo que limita su integracion directa en stacks desactualizadas.
-- No se publican benchmarks generales (MMLU, HumanEval, GSM8K) que permitan situar la calidad del backbone subyacente.
+- Los backbones base (Qwen3-8B, Qwen3-4B, Ministral-3-8B, ModernBERT-base) y los datasets de evaluación (RPMem-data, PERMA, PersonaMem-v2, PrefEval, MINTEval) no se redistribuyen en el repositorio; deben descargarse de sus fuentes oficiales.
+- Para Qwen3-4B solo se proporciona el compilador; es necesario entrenar un escritor compatible con ese lector.
+- El quickstart está verificado con `transformers==4.57.6` para Qwen3-8B; Ministral-3-8B requiere una versión de Transformers que soporte la configuración `ministral3`.
+- No se detallan sesgos, idiomas soportados ni evaluación de alucinación en la información disponible.
+- El proyecto es muy reciente (diciembre de 2026) y con 0 descargas y 1 like en el momento de la consulta; no hay evidencia pública de uso en producción.
+- La licencia Apache-2.0 permite uso comercial, pero debe verificarse el cumplimiento de las licencias de los backbones y datasets de terceros utilizados en el entrenamiento y la evaluación.
+- No se especifican requisitos de cuantización ni formatos de despliegue alternativos, lo que limita las opciones de optimización en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Tassels-zcx/MemDelta
-- Repositorio de codigo: https://github.com/Tasselszcx/MemDelta
-- Pagina del proyecto: https://tasselszcx.github.io/MemDelta/
-- Backbone Qwen3-8B: https://huggingface.co/Qwen/Qwen3-8B
-- Backbone Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
-- Backbone Ministral-3-8B-Instruct-2512: https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512
-- Codificador ModernBERT-base: https://huggingface.co/answerdotai/ModernBERT-base
-- Dataset de referencia: https://huggingface.co/PolarSnowLeopard/RPMem-data
+- Modelo en Hugging Face: https://huggingface.co/Tassels-zcx/MemDelta
+- Artículo arXiv: https://arxiv.org/abs/2612.32931
+- Repositorio de código: https://github.com/Tasselszcx/MemDelta
+- Página del proyecto: https://tasselszcx.github.io/MemDelta/
+- Manifest con metadatos y digests: https://huggingface.co/Tassels-zcx/MemDelta/blob/main/manifest.json

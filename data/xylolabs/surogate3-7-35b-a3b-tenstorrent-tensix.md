@@ -2,67 +2,64 @@
 
 ## Resumen
 
-Surogate3.7-35B-A3B-Tenstorrent-Tensix es una version cuantizada del modelo MoE surogate/Surogate3.7-35B-A3B, redistribuida por Xylolabs como pesos empaquetados en tiles Tensix para aceleradores Tenstorrent (Wormhole y Blackhole). El paquete ocupa 21,655 GB empaquetados y emplea block floating point: `bfloat4_b` en MLP y expertos enrutados, `bfloat8_b` en atencion y `bf16` en normalizaciones y embeddings. Es relevante porque permite ejecutar un modelo de 35B parametros totales y 3B activos sobre NPUs Tensix sin GPU convencional, con una perdida de calidad moderada frente a BF16 (KL media de 0,04871 y Top-1 del 90,69 %).
+Surogate3.7-35B-A3B-Tenstorrent-Tensix es una version cuantizada del modelo surogate/Surogate3.7-35B-A3B, distribuida por Xylolabs y empaquetada especificamente para aceleradores Tenstorrent Tensix (Wormhole y Blackhole). El modelo base es un Mixture of Experts de 35.000 millones de parametros totales con 3.000 millones activos por token (según la nomenclatura 35B-A3B del identificador). Xylolabs aplica cuantizacion de bloque en coma flotante (block floating point) con formato `bfloat4_b` para MLP y expertos enrutados, `bfloat8_b` para atencion y `bf16` para norms y embeddings.
 
-El modelo base pertenece a la familia Surogate 3.7 y sigue una arquitectura de mezcla de expertos, con 35B de parametros totales y aproximadamente 3B activos por token (la nomenclatura A3B asi lo indica; la model card no detalla los parametros activos exactos). La ficha tecnica no documenta la longitud de contexto, los idiomas soportados ni los datos de entrenamiento del base.
+El problema que resuelve es la ejecucion de un modelo MoE de ese tamano sobre NPUs Tenstorrent, una alternativa hardware a GPUs que no usa CUDA ni formatos GGUF estandar. El paquete ocupa 21,655 GB en `bfp4-packed/` y se carga a traves de `tensix-runner` con kernels especificos (`tensix-kernels`) sobre TT-NN 0.83.0. La cuantizacion muestra una divergencia media KL de 0,04871 frente al modelo en BF16 y una coincidencia Top-1 del 90,69 %.
 
-La licencia Apache 2.0, identica a la del modelo base, permite uso comercial. La distribucion esta orientada casi exclusivamente a despliegue en hardware Tenstorrent mediante `tensix-runner`, por lo que para GPUs convencionales conviene acudir a los pesos originales del modelo base o desempaquetar a BF16 con `tensix-bfp-gptq`.
+Es relevante ahora porque permite desplegar un MoE de 35B en hardware de bajo consumo: segun las cifras del autor, una unica placa Blackhole p300c a 60,6 W sostenidos alcanza 79,82 tok/s en decodificacion (batch 1, decodificacion trazada, MTP desactivado) y 1.931,56 tok/s en prefill pp512.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso: no disponible (el base es MoE segun la nomenclatura A3B) |
-| Parametros totales | 35B (segun el nombre del modelo y del base) |
-| Parametros activos | 3B (inferido del sufijo A3B; no confirmado en la model card) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Block floating point: `bfloat4_b` (MLP y expertos enrutados), `bfloat8_b` (atencion), `bf16` (normalizaciones y embeddings); empaquetado en tiles Tensix |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer Mixture of Experts (segun nomenclatura del modelo base; detalle no disponible) |
+| Parametros totales | 35B (segun identificador; no disponible desglose oficial) |
+| Parametros activos | 3B (segun identificador; no disponible desglose oficial) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Block floating point: MLP y expertos enrutados en `bfloat4_b`, atencion en `bfloat8_b`, norms y embeddings en `bf16`; empaquetado en tiles Tensix (`bfp4-packed/`) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors empaquetados en `bfp4-packed/`; conversion a BF16 mediante `tensix-bfp-gptq` |
+| Formato de pesos | safetensors empaquetados como tiles Tensix en `bfp4-packed/`; conversion a BF16 con `tensix-bfp-gptq` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `surogate/Surogate3.7-35B-A3B` es un modelo de mezcla de expertos con 35B de parametros totales y unos 3B activos por token, segun la nomenclatura y los tags de la ficha. La cuantizacion de Xylolabs aplica block floating point en formato microscaling sobre los tensores del modelo: los bloques del MLP y de los expertos enrutados se almacenan en `bfloat4_b`, la atencion en `bfloat8_b` y las capas sensibles (normalizaciones y embeddings) permanecen en `bf16`. Los pesos resultantes se empaquetan como tiles Tensix especificos para los kernels de `tt-metal`/`ttnn` en Wormhole y Blackhole.
+El modelo base es `surogate/Surogate3.7-35B-A3B`, un Mixture of Experts con 35.000 millones de parametros totales y 3.000 millones activos por token. Los detalles de arquitectura del backbone (numero de capas, dimension de atencion, tipo de atencion, numero de expertos por capa, mecanismo de enrutamiento) no estan disponibles en la informacion proporcionada.
 
-No se dispone de informacion sobre el dataset de entrenamiento del modelo base, el numero de tokens entrenados, la composicion de datos ni si hubo fases de RLHF, DPO o RL de otro tipo. La model card de esta version unicamente documenta el proceso de cuantizacion, las metricas de fidelidad frente a BF16 (KL media de 0,04871 y Top-1 del 90,69 %) y la verificacion de que la salida de la decodificacion trazada coincide con la salida eager en silicio Blackhole (32/32 casos; la referencia en float32 de 35B en CPU supera el limite de 200 GB del host).
+La version de Xylolabs no entrena el modelo: aplica cuantizacion block-floating-point de 4 bits (`bfloat4_b`) sobre MLP y expertos enrutados, 8 bits (`bfloat8_b`) sobre las matrices de atencion y mantiene `bf16` en norms y embeddings, empaquetando los tensores como tiles Tensix. La fidelidad frente a BF16 se mide en KL media 0,04871 y 90,69 % de coincidencia Top-1. La ejecucion usada por el autor es decodificacion trazada (traced) sin MTP y verifica coincidencia trazada frente a eager en 32 de 32 salidas sobre silicio Blackhole; la referencia en float32 de CPU (35B) no cabe en el limite de host de 200 GB. Los datos de entrenamiento del modelo base (tokens, composicion del corpus, uso de RLHF o DPO) no estan disponibles.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva, con decodificacion trazada (traced decode) en `tensix-runner`.
-- Razonamiento y generacion de codigo: no confirmado en la documentacion disponible.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (los idiomas no estan documentados).
-- Soporte de modo thinking: no disponible.
-- Vision o audio: no disponibles (el pipeline declarado es `text-generation`).
-- Ejecucion sobre NPUs Tenstorrent Wormhole y Blackhole con kernels `tt-metal`/`ttnn`.
+- Generacion de texto en punto unico, con pipeline `text-generation`.
+- Razonamiento y estimacion de codigo, matematicas, generacion de codigo y tareas multilingues: capacidades esperadas por la categoria del modelo base, pero no documentadas en la informacion proporcionada.
+- Soporte de tool calling y function calling: no existe informacion que lo confirme, como tampoco la model card del modelo base.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Razonamiento con modo extendido (etiquetas think): no documentado.
+- La orquestacion apunta a despliegue en NPU Tensix, no a GPU.
+- Capacidad especial documentada: ejecucion con decodificacion trazada sobre Blackhole y Wormhole, batch 1, sin MTP, con coincidencia verificada trazada contra eager (32/32).
 
 ## Casos de uso
 
-- Inferencia sobre NPUs Tenstorrent en entornos sin GPU convencional: el paquete `bfp4-packed/` se carga directamente con `tensix-runner` sobre Wormhole o Blackhole, permitiendo servir un MoE de 35B en una sola tarjeta con 79,82 tok/s sostenidos y 60,6 W de consumo (Blackhole p300c, batch 1).
-- Servicio de chat con restricciones de consumo energetico: con 0,759 J/token en configuracion de un chip, el modelo es adecuado para despliegues donde el presupuesto de energia es el factor limitante, como edge computing en centros de datos academicos o laboratorios.
-- Investigacion en cuantizacion de bajo rango: el paquete sirve como estudio de caso reproducible de block floating point `bfloat4_b` en un MoE, con metricas de KL y Top-1 frente a BF16 y script de desempaquetado a BF16 mediante `tensix_bfp.packed unpack`.
-- Punto de partida para adaptaciones a hardware Tensix: el codigo fuente de `tensix-runner` y `tensix-kernels` permite modificar los kernels y volver a empaquetar pesos; util para desarrolladores que integran modulos de NPU en sistemas propios.
-- Evaluacion comparativa de escalado multi-chip: los datos de 1, 2 y 4 chips (95,21 tok/s de decode con 4 chips frente a 67,18 con uno) permiten dimensionar configuraciones como TT-QuietBox 2 antes de comprar o desplegar hardware.
-- Prototipado offline de aplicaciones de texto: para tareas batch sin requisitos de contexto largo conocidos, el modelo puede ejecutarse localmente con `tensix-runner` en una estacion con NPU, siempre que la aplicacion no dependa de tool calling ni de idiomas no documentados.
-- Verificacion de fidelidad de cuantizacion: el flujo de desempaquetado a BF16 y comparacion frente a las salidas del base `surogate/Surogate3.7-35B-A3B` permite validar en produccion la perdida introducida por la cuantizacion antes de adoptar el paquete.
+- Inferencia en NPU Tenstorrent: cargar el paquete `bfp4-packed/` con `tensix-runner run <dir> "<prompt>" --kernels <dir>` y usar Blackhole p300c como alternativa a GPU para generacion de texto en produccion, con 67,18 tok/s en tg128 a 60,6 W con una placa.
+- Despliegue multichip para servicio a usuario: escalar de 1 a 4 placas Blackhole eleva la decodificacion a 107,43 tok/s sostenidos; util para un endpoint interactivo de chat con latencia baja por decodificacion y prefill pp512 de 1.931,56 tot/s por placa.
+- Evaluacion de cuantizacion 4 bits: el paquete sirve para medir la perdida que impone `bfloat4_b` frente a BF16 (KL 0,04871, Top-1 90,69 %) antes de fijar un umbral de calidad en un despliegue propio.
+- Prototipado de agentes coding en local: el flujo documentado para agentes permite que un asistente de codigo descargue el tarball y arranque el servidor con una consola, sin necesidad de GPU CUDA.
+- Recuperacion de pesos BF16 para experimentos: `python -m tensix_bfp.packed unpack` descomprime el paquete a `bfp4-bf16` para compare con vuestra referencia o para entrenar adaptadores sobre la distribucion cuantizada.
+- Integracion en pipelines de evaluacion de hardware: los datos de `BENCHMARKS.md` (1, 2 y 4 placas; prefill pp512, decodificacion tg128 y d4096, consumo y J/tok) se usan para presupuestar densidad de rack y consumo energetico antes de dimensionar un despliegue.
+- Reproduccion de cargas en servidor domestico o de laboratorio: la placa Blackhole de 180 W con 60,6 W sostenidos permite ejecutar un MoE de 35B en espacios con limite de potencia, algo que un modelo de ese tamaño en BF16 no permite en GPU de consumo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card unicamente publica metricas de fidelidad de cuantizacion y throughput en hardware Tenstorrent.
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los datos que si publica el autor son de fidelidad de cuantizacion y de throughput en Blackhole.
 
-| Metrica | Valor |
-|---|---|
-| Carpeta | `bfp4-packed/` |
-| Formatos | MLP y expertos enrutados `bfloat4_b`; atencion `bfloat8_b`; normalizaciones y embeddings `bf16` |
-| Tamano empaquetado | 21,655 GB |
-| KL media frente a BF16 | 0,04871 |
-| Top-1 | 90,69 % |
+Fidelidad frente a BF16:
 
-Throughput en Tenstorrent Blackhole (TT-QuietBox 2, p300c con limite de 180 W, batch 1, trazado sin MTP):
+| Carpeta | Formato | Tamano empaquetado (GB) | KL media a BF16 | Top-1 (%) |
+|---|---|---:|---:|---:|
+| `bfp4-packed/` | MLP y expertos `bfloat4_b`; atencion `bfloat8_b`; norms y embeddings `bf16` | 21,655 | 0,04871 | 90,69 |
 
-| Chips | Prefill pp512 (tok/s) | Decode tg128 (tok/s) | Decode d4096 (tok/s) | Decode sostenido tg (tok/s) | Potencia (W) | Energia (J/tok) |
+Rendimiento en Tenstorrent Blackhole (TT-QuietBox 2, Blackhole p300c con limite de placa de 180 W, batch 1, decodificacion trazada, MTP desactivado, TT-NN 0.83.0):
+
+| Chips | Prefill pp512 (tok/s) | Decode tg128 (tok/s) | Decode d4096 (tok/s) | Sostenido tg (tok/s) | Potencia (W) | Energia (J/tok) |
 |---:|---:|---:|---:|---:|---:|---:|
 | 1 | 1.931,56 | 67,18 | 66,80 | 79,82 | 60,6 | 0,759 |
 | 2 | 2.460,84 | 86,60 | 85,11 | 95,89 | 102,9 | 1,073 |
@@ -70,47 +67,41 @@ Throughput en Tenstorrent Blackhole (TT-QuietBox 2, p300c con limite de 180 W, b
 
 ## Requisitos de hardware
 
-- Hardware objetivo: NPUs Tenstorrent Tensix (Wormhole y Blackhole); no esta pensado para GPU CUDA.
-- VRAM: no aplica en el sentido convencional; el despliegue requiere memoria del chip Tensix. En Blackhole p300c se han medido ejecuciones con 1, 2 y 4 chips; el paquete empaquetado ocupa 21,655 GB, por lo que la configuracion minima documentada es de un chip.
-- Memoria de host: el pipeline de desempaquetado a BF16 y las verificaciones frente al modelo base necesitan espacio suficiente en RAM; la referencia en float32 y 35B supera los 200 GB, por lo que la validacion se hizo solo frente a BF16 y salidas eager en silicio.
-- GPU consumer: no soportadas; el formato `bfp4-packed/` depende de `tt-metal`/`ttnn`. Para RTX 4090 u otras GPUs habria que usar el modelo base `surogate/Surogate3.7-35B-A3B` en formato GGUF o safetensors compatible (no disponible en esta ficha).
-- Opciones de despliegue: `tensix-runner` con `tensix-kernels` sobre TT-NN 0.83.0; `hf download` de Hugging Face para descargar los pesos; `tensix-bfp-gptq` para desempaquetar a BF16.
-- Latencia y throughput medidos (Blackhole p300c, batch 1): prefill pp512 entre 1.931 y 2.847 tok/s segun numero de chips; decode entre 66,80 y 107,43 tok/s; consumo entre 60,6 W (1 chip) y 187,1 W (4 chips); energia entre 0,759 y 1,742 J/token.
-- Compatibilidad: `ttnn` 0.83.0; verificada la coincidencia entre decodificacion trazada y eager (32/32) en silicio Blackhole.
+- VRAM/VRAM equivalente: el paquete `bfp4-packed/` pesa 21,655 GB; el repositorio completo ocupa 21,6 GB. La referencia en float32 del modelo de 35B no cabe en un host de 200 GB, luego no es viable una comparacion completa en CPU.
+- GPU: el modelo no esta preparado para GPU; el despliegue documentado es sobre NPU Tenstorrent Tensix, en concreto Wormhole y Blackhole (placa p300c con limite de 180 W).
+- Escalado: 1 placa alcanza 67,18 tok/s en tg128 y 1.931,56 tok/s en pp512; 2 placas, 86,60 y 2.460,84; 4 placas, 95,21 y 2.847,54, con una frecuencia sostenida de 79,82, 95,89 y 107,43 tok/s respectivamente.
+- Consumo: 60,6 W con una placa, 102,9 W con dos y 187,1 W con cuatro; la eficiencia energetica empeora de 0,759 a 1,073 y 1,742 J/tok al no ser lineal el reparto entre placas.
+- Despliegue: `tensix-runner` (repositorio XylolabsInc/tensix-runner) con `tensix-kernels`; opciones como vLLM, llama.cpp, Ollama o TGI no estan soportadas segun la documentacion disponible.
+- Latencia aproximada: con una placa, tg128 de 67,18 tok/s implica un orden de 15 ms por token en batch 1; no hay datos de latencia por peticion ni de concurrencia.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparaciones con otros modelos en la informacion disponible. Los unicos datos comparables disponibles son los del propio modelo base `surogate/Surogate3.7-35B-A3B`.
+| Modelo | Parametros | Activos | Contexto | Rendimiento | Licencia |
+|---|---|---|---|---|---|
+| Surogate3.7-35B-A3B-Tenstorrent-Tensix | 35B | 3B | No disponible | 67,18 tok/s (Blackhole 1 placa, tg128) | Apache 2.0 |
+| Surogate3.7-35B-A3B (modelo base) | 35B | 3B | No disponible | No disponible | Apache 2.0 |
+| Otros MoE de 35B en 4 bits (p. ej. familia Mixtral o Qwen MoE) | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-| Criterio | Surogate3.7-35B-A3B-Tenstorrent-Tensix | surogate/Surogate3.7-35B-A3B |
-|---|---|---|
-| Naturaleza | Version cuantizada para NPUs Tensix | Modelo base |
-| Parametros | 35B totales / 3B activos (inferido) | 35B totales / 3B activos (inferido) |
-| Precision | `bfloat4_b` / `bfloat8_b` / `bf16` | BF16 (segun la model card) |
-| Tamano | 21,655 GB empaquetado | no disponible |
-| Licencia | Apache 2.0 | Apache 2.0 |
-| Plataforma | Tenstorrent Wormhole y Blackhole | GPU o CPU con BF16 |
+No se dispone de datos de benchmarks de terceros en la informacion proporcionada, por lo que no se puede hacer una comparativa cuantitativa frente a alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Orientado exclusivamente a hardware Tenstorrent Tensix; no se ejecuta en CUDA, ROCm ni CPU convencional sin desempaquetar.
-- La cuantizacion introduce perdida respecto a BF16: KL media de 0,04871 y Top-1 del 90,69 %, lo que puede degradar tareas de razonamiento sensible.
-- No hay informacion sobre longitud de contexto, idiomas soportados ni capacidades de agentes o tool calling; no conviene asumirlas en produccion.
-- El modelo base es MoE; la model card de esta version no detalla cuantos expertos se enrutan ni si la cuantizacion afecta de forma uniforme a todos ellos.
-- Sesgos conocidos: no disponibles; al no documentarse el dataset de entrenamiento, el riesgo de sesgo es desconocido.
-- Riesgo de alucinacion: no evaluado; las metricas publicadas son de fidelidad frente a BF16, no de veracidad.
-- Consumo y rendimiento medidos con batch 1; con batching mayor el throughput y el consumo pueden cambiar y no esta documentado.
-- Descargas y likes nulos en Hugging Face (0/0) sugieren un uso comunitario muy limitado; verificar el estado del repositorio antes de depender de el.
-- El proyecto es independiente y no esta afiliado ni respaldado por Tenstorrent Inc.
-- La decodificacion trazada se probo sin MTP (multi-token prediction); no hay datos publicados con MTP activado.
-- Licencia Apache 2.0 permite uso comercial; las modificaciones se documentan en `NOTICE`.
+- La cuantizacion introduce perdida: KL media 0,04871 y 90,69 % de Top-1 frente a BF16; se ha validado la coincidencia trazada frente a eager en silicio, pero no hay comparacion frente a BF16 en GPU ni frente al original sin cuantizar en tareas de razonamiento.
+- Etiquetas `think` del modelo base: se han observado en otros modelos de la familia; en este modelo no hay informacion que confirme ni descarte modo de razonamiento.
+- No hay informacion sobre sesgos, riesgo de alucinacion ni seguridad del modelo base, por lo que se recomienda no desplegarlo en dominios sensibles sin evaluacion adicional.
+- Idiomas soportados: no disponibles; no se puede asumir un comportamiento multilingue sin validacion.
+- Longitud de contexto: no disponible; su ausencia impide planificar casos de uso con ventanas largas.
+- Restricciones de hardware: no funciona en GPU; requiere placas Tenstorrent Wormhole o Blackhole y la cadena `tensix-runner` + `tensix-kernels` sobre TT-NN 0.83.0. No se conoce que version de TT-NN soporten distribuciones anteriores o posteriores.
+- Rendimiento medido con batch 1 y decodificacion trazada, sin MTP; cualquier uso concurrente implica inferir sin datos.
+- Este proyecto no esta afiliado, respaldado ni patrocinado por Tenstorrent; Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
+- Licencia Apache 2.0: permite uso comercial, pero la documentacion es la del modelo base y las modificaciones solo se notifican en `NOTICE`; conviene revisarlo antes de redistribuir.
 
 ## Enlaces
 
-- [Hugging Face: Xylolabs/Surogate3.7-35B-A3B-Tenstorrent-Tensix](https://huggingface.co/Xylolabs/Surogate3.7-35B-A3B-Tenstorrent-Tensix)
-- [Modelo base: surogate/Surogate3.7-35B-A3B](https://huggingface.co/surogate/Surogate3.7-35B-A3B)
-- [Model Zoo run guide](https://modelzoo.xylolabs.com/m/surogate3.7-35b-a3b-tenstorrent-tensix/)
-- [XylolabsInc/tensix-runner](https://github.com/XylolabsInc/tensix-runner)
-- [XylolabsInc/tensix-bfp-gptq](https://github.com/XylolabsInc/tensix-bfp-gptq)
-- [XylolabsInc/tensix-kernels](https://github.com/XylolabsInc/tensix-kernels)
-- BENCHMARKS.md y NOTICE: incluidos en el repositorio del modelo en Hugging Face
+- Hugging Face: https://huggingface.co/Xylolabs/Surogate3.7-35B-A3B-Tenstorrent-Tensix
+- Modelo base: https://huggingface.co/surogate/Surogate3.7-35B-A3B
+- Model Zoo run guide: https://modelzoo.xylolabs.com/m/surogate3.7-35b-a3b-tenstorrent-tensix/
+- tensix-runner: https://github.com/XylolabsInc/tensix-runner
+- tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
+- BENCHMARKS.md: https://huggingface.co/Xylolabs/Surogate3.7-35B-A3B-Tenstorrent-Tensix/blob/main/BENCHMARKS.md

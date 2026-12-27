@@ -2,84 +2,89 @@
 
 ## Resumen
 
-Mistral-Small-4-119B-ROCmFPX-Q8_0-AGENT-GGUF es una cuantizacion de 8 bits del modelo Mistral Small 4 119B A6B, desarrollada por el usuario kingjones777 y publicada en Hugging Face. Se trata de una conversion a formato GGUF del modelo original de Mistral AI, optimizada especificamente para hardware AMD con soporte ROCm, utilizando el formato de cuantizacion propietario ROCmFPX. El modelo base, Mistral Small 4, es un modelo hibrido de 119.000 millones de parametros con arquitectura de mezcla de expertos (MoE) que activa solo 6.500 millones de parametros por token, lo que lo hace notablemente eficiente para su tamano.
+Esta ficha describe una cuantización GGUF de 8 bits del modelo Mistral-Small-4-119B-A6.5B, publicada por el usuario kingjones777. Se trata de una mezcla de expertos (MoE) con 118.972.826.624 parámetros totales y 6.500 millones de parámetros activos por token, derivada del modelo base `mistralai/Mistral-Small-4-119B-2603` en formato BF16 (222 GiB de origen). La cuantización emplea un formato propietario denominado ROCmFPX, orientado a GPUs AMD (gfx1151, Strix Halo, Ryzen AI MAX+ 395) y ejecutable mediante una bifurcación de llama.cpp.
 
-Esta version concreta emplea el tipo de cuantizacion Q8_0_ROCMFPX_AGENT, disenado para preservar la maxima fidelidad posible respecto al modelo original en precision BF16, a costa de un tamano de archivo considerable (116,15 GiB). La variante AGENT esta pensada para escenarios de agente y tool calling. Su relevancia radica en que permite ejecutar un modelo de 119B en hardware AMD de gama alta con ROCm, algo que no es trivial dado el ecosistema de inferencia tradicionalmente centrado en NVIDIA. Sin embargo, presenta una limitacion critica: no cabe en la memoria GPU de un AMD Ryzen AI MAX+ 395 con 128 GB, por lo que su uso practico se limita a sistemas con mas memoria o a inferencia parcial en CPU.
+El artefacto ocupa 116,15 GiB con 8,39 bits por peso, distribuidos en 579 tensores: expertos, expertos compartidos, cabezal de salida, embedding de entrada y atención en Q8_0 (8,5 bpw); parte de expertos y atención en ROCmFPX de 8 bits (8,25 bpw); y los routers en FP32 (32 bpw). Incluye 108 tensores de expertos compartidos tratados con la sobreescritura `shexp=q8_0`.
 
-## Especificaciones tecnicas
+Su relevancia es limitada pero específica: proporciona una fuente de 8 bits generada directamente desde BF16 (sin recuantización desde un build de menor precisión) para equipos con más de 128 GiB de memoria direccionable o para inferencia parcial en CPU. El propio autor advierte de que el build no cabe en un Strix Halo de 128 GB y que forzar `-ngl 999` provoca un bloqueo duro del equipo.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE), transformer hibrido |
-| Parametros totales | 118.972.826.624 (119B) |
-| Parametros activos | 6.500.000.000 (6,5B) |
+| Arquitectura | Mezcla de expertos (MoE) sobre transformer, según etiquetas `moe` y `mistral4` |
+| Parámetros totales | 118.972.826.624 (~119B) |
+| Parámetros activos | ~6,5B (A6.5B) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q8_0_ROCMFPX_AGENT (ftype 115), 8,38 bits por peso |
-| Idiomas soportados | Ingles |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (v3), safetensors para el modelo base |
+| Tipos de cuantización | Q8_0 (8,5 bpw), ROCmFPX 8-bit (8,25 bpw), routers en FP32; media 8,39 bpw |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Apache 2.0 (heredada del modelo base) |
+| Formato de pesos | GGUF v3, 579 tensores, 59 pares KV; ftype `Q8_0_ROCMFPX_AGENT` (115) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Mistral Small 4 119B A6B es un modelo hibrido que unifica las capacidades de tres familias anteriores de Mistral: Instruct, Reasoning (antes Magistral) y Devstral. Emplea una arquitectura de mezcla de expertos con 119.000 millones de parametros totales, de los cuales solo 6.500 millones se activan por token, lo que reduce significativamente el coste computacional por inferencia. El modelo es multimodal, acepta entrada de imagenes ademas de texto, y puede alternar entre modo instruccion general y modo razonamiento.
+La arquitectura subyacente es una mezcla de expertos de tipo Mistral 4, con 119B de parámetros totales y 6,5B activos por token. La cuantización conserva la topología del modelo fuente: 579 tensores y 59 pares KV coinciden con la estructura original. Los routers que seleccionan expertos se mantienen en FP32 (76 MB), mientras que el resto del modelo se almacena en Q8_0 o ROCmFPX de 8 bits. Los 108 tensores de expertos compartidos se cuantizaron específicamente con la regla `shexp=q8_0`.
 
-Esta cuantizacion concreta se construyo a partir de los pesos originales en BF16 (222 GiB), no como una recuantizacion de una version de menor precision. El proceso de conversion utilizo `--output-tensor-type q8_0 --token-embedding-type q8_0 --tensor-type shexp=q8_0`, aplicando cuantizacion de 8 bits a 108 tensores de expertos compartidos. El resultado es un archivo GGUF v3 con 579 tensores y 59 pares KV, estructuralmente identico al modelo fuente. No se aplico ningun entrenamiento adicional ni ajuste fino; es exclusivamente una conversion de formato.
+El proceso de cuantización parte del BF16 original (222 GiB) con el comando `--output-tensor-type q8_0 --token-embedding-type q8_0 --tensor-type shexp=q8_0`. No se dispone de información sobre el entrenamiento del modelo base (número de tokens, composición del dataset, RLHF/DPO) en la documentación proporcionada. La verificación estructural confirma GGUF v3 con 579 tensores y 59 pares KV; la verificación funcional se limitó a pruebas en CPU con `-ngl 0` (17×23 → 391, capital de Japón → Tokio, carga en 256 s desde disco).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: al heredar las capacidades del modelo base, puede actuar como modelo de instruccion general y como modelo de razonamiento, alternando entre ambos modos.
-- Soporte multimodal: el modelo base acepta entrada de imagenes, aunque esta cuantizacion no especifica si dicha capacidad se preserva integramente en el formato GGUF.
-- Tool calling y funciones: la variante AGENT esta especificamente disenada para escenarios de agente, lo que implica soporte para invocacion de herramientas y llamadas a funciones.
-- Codigo: hereda las capacidades de la familia Devstral, orientada a generacion y edicion de codigo.
-- Multilingue: el modelo base soporta multiples idiomas, aunque la ficha de esta cuantizacion solo declara ingles.
-- Eficiencia computacional: gracias a la arquitectura MoE con solo 6,5B parametros activos, el coste por token es comparable al de un modelo mucho mas pequeno.
+- Generación de texto conversacional en inglés (pipeline `text-generation`, etiqueta `conversational`).
+- Razonamiento aritmético básico y conocimiento factual verificados en pruebas de humo en CPU.
+- Soporte de mezcla de expertos con 6,5B de parámetros activos, lo que reduce el coste computacional por token frente a un modelo denso de 119B.
+- Capacidad de ejecución en llama.cpp mediante la bifurcación ROCmFPX (tipos GGML 111 y 115).
+- Capacidades de agente sugeridas por el sufijo `AGENT` del ftype, aunque no se han realizado pruebas de tool calling ni de razonamiento multi-paso.
+- No se documentan capacidades de visión, audio, ni modo de razonamiento extendido (etiquetas think).
 
 ## Casos de uso
 
-- Despliegue de agentes autonomos en hardware AMD: la variante AGENT esta optimizada para tool calling, lo que permite construir agentes que interactuan con APIs, ejecutan comandos y toman decisiones multi-paso. Su cuantizacion de 8 bits preserva la calidad del modelo original, critica para tareas de razonamiento complejo.
-- Razonamiento avanzado con alta fidelidad: para investigacion o aplicaciones donde la precision del modelo es prioritaria, esta cuantizacion de 8 bits ofrece la maxima calidad disponible en formato GGUF, a costa de requerir hardware con abundante memoria.
-- Generacion de codigo en entornos AMD: gracias a la herencia de Devstral, puede usarse para asistencia de programacion, generacion de tests y refactorizacion, con la ventaja de ejecutarse localmente en hardware AMD sin necesidad de GPU NVIDIA.
-- Analisis de documentos largos con contexto extenso: aunque la longitud de contexto no se especifica en esta ficha, el modelo base soporta ventanas de contexto amplias, util para procesar documentacion tecnica o legales completas.
-- Inferencia hibrida CPU-GPU: dado que no cabe en la memoria GPU de un Strix Halo, puede desplegarse con descarga parcial de capas a CPU, aprovechando la RAM del sistema para modelos que exceden la VRAM disponible.
-- Investigacion sobre cuantizacion ROCmFPX: este modelo sirve como referencia para evaluar el impacto de la cuantizacion de 8 bits en la calidad de salida frente a versiones de 4 bits, en plataformas AMD.
+- Inferencia en equipos con más de 128 GiB de memoria unificada o dedicada: el build de 116,15 GiB cabe en máquinas con esa capacidad, permitiendo ejecutar un MoE de 119B con calidad cercana a 8 bits.
+- Inferencia parcial en CPU: el autor indica que el build está pensado también para offload parcial o ejecución íntegra en CPU (`-ngl 0`), útil en servidores sin GPU AMD compatible.
+- Evaluación de cuantizaciones ROCmFPX: sirve como referencia de 8 bits generada desde BF16 para comparar perplejidad y calidad frente al build de 4 bits (63,07 GiB) del mismo autor.
+- Investigación sobre MoE en hardware AMD: el modelo permite estudiar el comportamiento de routers en FP32 y expertos compartidos en Q8_0 sobre GPUs gfx1151.
+- Desarrollo de pipelines de cuantización GGUF: el repositorio documenta el uso de `--tensor-type shexp=q8_0` y la verificación del recuento de tensores coincidentes, útil como plantilla para otros MoE.
+- Pruebas de estabilidad de llama.cpp en ROCm: el caso documentado de livelock SVM (`svm_range_cpu_invalidate_pagetables`) con `-ngl 999` sirve como referencia para reproducir y depurar fallos de memoria en Strix Halo.
+- Generación de texto en inglés en entornos con requisitos de licencia permisiva (Apache 2.0), siempre que se cumpla la atribución al modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no se realizaron pruebas de perplexity, ni comparaciones de calidad contra el modelo fuente, ni tests de contexto largo o tool calling. El unico dato de rendimiento verificado es la carga en CPU: 256 segundos desde disco con `-ngl 0`. No se proporciona ninguna cifra de tokens por segundo para inferencia con GPU, ya que el modelo no cabe en la memoria GPU del hardware de pruebas.
+No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que no hay medición de decodificación en GPU (el build no cabe en su hardware), ni ejecución de perplejidad, ni comparación A/B de calidad contra la fuente, ni pruebas de contexto largo o tool calling. Solo se documentan dos pruebas de corrección en CPU: 17×23 = 391 y capital de Japón = Tokio, con carga en 256 s desde disco. Como referencia del mismo autor, el build de 4 bits alcanza 37,86 tok/s en un Strix Halo de 128 GB, pero ese dato no es aplicable a este build de 8 bits.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo pesa 116,15 GiB, por lo que se necesita al menos esa cantidad de memoria disponible para cargar el modelo completo en GPU. En la practica, con overhead de ejecucion, se recomienda un minimo de 128 GiB de VRAM.
-- GPU recomendadas: AMD Instinct MI300X (192 GB), o configuraciones multi-GPU con suficiente memoria agregada. No cabe en un AMD Ryzen AI MAX+ 395 (128 GB direccionables, 113,03 GiB utiles).
-- GPU de consumo: no cabe en ninguna GPU de consumo actual, incluyendo RTX 4090 (24 GB) o RX 7900 XTX (24 GB).
-- Opciones de despliegue: llama.cpp con el fork ROCmFPX de charlie12345. No es compatible con llama.cpp estandar, que reporta `invalid ggml type 103`. Tampoco es compatible con vLLM, Ollama o TGI en sus versiones estandar.
-- Latencia y throughput: no medidos. El autor no proporciona cifras de tok/s para GPU. En CPU pura, la carga tarda 256 segundos, pero no se indica la velocidad de generacion.
-- Alternativa recomendada por el autor: para sistemas con 128 GB de memoria, usar la version de 4 bits (63,07 GiB, 37,86 tok/s en Strix Halo).
+- VRAM/memoria estimada: 116,15 GiB para el fichero GGUF; el autor indica que llama.cpp reporta 113,03 GiB direccionables en un Ryzen AI MAX+ 395, por lo que el build no cabe en Strix Halo de 128 GB.
+- GPU recomendadas: GPUs AMD con soporte ROCm (gfx1151 documentado); para 8 bits se requiere más de 128 GiB de memoria unificada o dedicada, o bien offload parcial.
+- GPU de consumo: no cabe en GPUs de consumo (RTX 4090, 24 GB) ni en Strix Halo de 128 GB. Para ese hardware el autor recomienda el build de 4 bits (63,07 GiB).
+- Opciones de despliegue: llama.cpp con la bifurcación `charlie12345/ROCmFPX` (el llama.cpp estándar devuelve `invalid ggml type 103`). No se documenta compatibilidad con vLLM, Ollama ni TGI.
+- Latencia y throughput: no medibles en el hardware del autor; no se cita cifra de tok/s. Carga en CPU: 256 s desde disco.
+- Advertencia de hardware: `-ngl 999` provoca un livelock SVM en D-state (`svm_range_cpu_invalidate_pagetables`) que sobrevive a un reinicio de GPU y requiere ciclo de alimentación. `-fit off` no evita el fallo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Cuantizacion | Licencia | Formato |
-|---|---|---|---|---|---|---|
-| Mistral-Small-4-119B-ROCmFPX-Q8_0-AGENT (este) | 119B | 6,5B | No disponible | 8 bits ROCmFPX | Apache 2.0 | GGUF |
-| Mistral-Small-4-119B-ROCmFP4-GGUF | 119B | 6,5B | No disponible | 4 bits ROCmFPX | Apache 2.0 | GGUF |
-| Mistral-Small-4-119B-2603 (original) | 119B | 6,5B | No disponible | BF16 | Apache 2.0 | Safetensors |
-
-La comparativa se limita a las variantes del mismo modelo base, ya que no se dispone de datos de modelos comparables de otros fabricantes en la informacion proporcionada. La diferencia principal entre las tres versiones es el nivel de cuantizacion: la version de 4 bits cabe en un Strix Halo y alcanza 37,86 tok/s, mientras que la de 8 bits requiere hardware con mas memoria. El modelo original en BF16 ocupa 222 GiB y es la referencia de calidad.
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Mistral-Small-4-119B-ROCmFPX-Q8_0-AGENT-GGUF (este) | 119B totales / 6,5B activos | No disponible | 8,39 bpw (116,15 GiB) | Apache 2.0 | Hugging Face, 165 descargas |
+| Mistral-Small-4-119B-ROCmFP4-GGUF (mismo autor) | 119B / 6,5B | No disponible | 4,55 bpw (63,07 GiB) | Apache 2.0 | Hugging Face; 37,86 tok/s en Strix Halo |
+| Mistral-Small-4-119B-ROCmFPX-Q8_0-GGUF (mismo autor) | 119B / 6,5B | No disponible | 8,26 bpw (114,38 GiB) | Apache 2.0 | Hugging Face |
+| mistralai/Mistral-Small-4-119B-2603 (modelo base) | 119B / 6,5B | No disponible | BF16 (222 GiB) | Apache 2.0 | Hugging Face (modelo oficial) |
 
 ## Limitaciones y advertencias
 
-- No cabe en un AMD Ryzen AI MAX+ 395 con 128 GB: el autor advierte que intentar cargarlo con `-ngl 999` produce un bloqueo grave del sistema (KFD SVM D-state livelock) que requiere reinicio fisico. No usar `-fit off` como solucion, ya que agrava el problema.
-- Requiere un fork especifico de llama.cpp: el tipo de cuantizacion Q8_0_ROCMFPX_AGENT solo existe en el repositorio ROCmFPX de charlie12345. El llama.cpp estandar no puede cargar este archivo.
-- Sin benchmarks de calidad: no se ha medido perplexity, ni comparado la calidad de salida contra el modelo original, ni probado tool calling o contexto largo. El unico test de correctitud es una operacion aritmetica y una pregunta de cultura general en CPU.
-- Sin cifras de rendimiento en GPU: no se proporciona ningun dato de tokens por segundo para inferencia acelerada por GPU.
-- Sesgos y alucinaciones: al ser una cuantizacion del modelo Mistral Small 4, hereda los sesgos y limitaciones del modelo base, que no se detallan en la informacion disponible.
-- Uso comercial: la licencia Apache 2.0 permite uso comercial sin restricciones, pero el autor de la cuantizacion no ofrece ninguna garantia sobre el funcionamiento en produccion.
-- Idioma: solo se declara soporte para ingles, aunque el modelo base podria soportar otros idiomas.
+- Sesgos conocidos: no documentados en la información disponible.
+- Riesgo de alucinación: no se ha evaluado perplejidad ni calidad frente al modelo base; las únicas pruebas son dos preguntas de humo.
+- Limitaciones de contexto e idioma: solo se declara inglés (`en`); la longitud de contexto no está disponible.
+- Restricciones de licencia: Apache 2.0 heredada del modelo base; se requiere atribución a los autores originales.
+- Caveat crítico de hardware: el build no cabe en un Strix Halo de 128 GB y forzar el offload completo (`-ngl 999`) bloquea el equipo de forma persistente.
+- Dependencia de una bifurcación no estándar de llama.cpp (`charlie12345/ROCmFPX`); el llama.cpp oficial no reconoce los tipos GGML 103/111/115.
+- Los comandos "Use this model" autogenerados por Hugging Face son incorrectos para este repositorio.
+- Las etiquetas de Hugging Face pueden mostrar un bpw distinto al real; el dato fiable es la tabla de precisión leída de las cabeceras del fichero.
+- No hay medición de tok/s, ni pruebas de tool calling, ni de contexto largo, pese al sufijo `AGENT`.
+- 165 descargas y 0 likes: el artefacto no cuenta con validación comunitaria significativa.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/kingjones777/Mistral-Small-4-119B-ROCmFPX-Q8_0-AGENT-GGUF
+- Hugging Face (este build): https://huggingface.co/kingjones777/Mistral-Small-4-119B-ROCmFPX-Q8_0-AGENT-GGUF
+- Build de 4 bits del mismo autor: https://huggingface.co/kingjones777/Mistral-Small-4-119B-ROCmFP4-GGUF
+- Build de 8 bits plano del mismo autor: https://huggingface.co/kingjones777/Mistral-Small-4-119B-ROCmFPX-Q8_0-GGUF
 - Modelo base: https://huggingface.co/mistralai/Mistral-Small-4-119B-2603
-- Version de 4 bits: https://huggingface.co/kingjones777/Mistral-Small-4-119B-ROCmFP4-GGUF
-- Version de 8 bits sin AGENT: https://huggingface.co/kingjones777/Mistral-Small-4-119B-ROCmFPX-Q8_0-GGUF
-- Fork de llama.cpp con ROCmFPX: https://github.com/charlie12345/ROCmFPX
+- Bifurcación de llama.cpp con tipos ROCmFPX: https://github.com/charlie12345/ROCmFPX

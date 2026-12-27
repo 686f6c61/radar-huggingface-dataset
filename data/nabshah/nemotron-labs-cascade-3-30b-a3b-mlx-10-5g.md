@@ -2,115 +2,105 @@
 
 ## Resumen
 
-Nemotron-Labs-Cascade-3-30B-A3B es un modelo de lenguaje de NVIDIA con arquitectura híbrida Mamba-2 + MoE (Mixture of Experts) y atención GQA. Cuenta con 31.580 millones de parámetros totales y 3.500 millones activos por token, lo que lo sitúa en la categoría de modelos MoE eficientes orientados a razonamiento, programación agéntica y tool calling.
+Nemotron-Labs-Cascade-3-30B-A3B MLX-10.5G es una cuantizacion mixta en precision mixta para Apple Silicon, publicada por el usuario nabshah, del modelo base nvidia/Nemotron-Labs-Cascade-3-30B-A3B. Se distribuye en formato MLX (safetensors) para su uso con mlx-lm y esta disenada para ejecutarse integramente en la memoria unificada de un Mac de 16 GB, con un peso de 10,68 GiB y un pico de asignacion Metal de 11,82 GiB verificado en un Apple M1 Pro de 16 GB.
 
-La ficha corresponde a la variante cuantizada MLX-10.5G publicada por el usuario nabshah, una conversión mixta en precisión para Apple Silicon que reduce los pesos a 10,68 GiB (2,68 bits por peso efectivos), lo que permite ejecutar el modelo íntegramente en memoria unificada de un Mac de 16 GB. La cuantización preserva las 23 capas Mamba-2, las 6 capas de atención GQA, los expertos compartidos, los routers MoE, los embeddings y el `lm_head` en 4–6 bits o BF16, mientras que los expertos MoE se cuantizan a 2–3 bits con formato afín `g64`.
+El modelo base es un hibrido Mamba-2 con atencion GQA de 6 capas y una mezcla de expertos de 128 expertos, con 31,58B parametros totales y 3,5B activos. La cuantizacion emplea grupos afines de 64 en MLX, con 2 o 3 bits para los pesos de los expertos segun calibracion, y mantiene mayor precision en las capas de espacio de estados, atencion, expertos compartidos, routers, embeddings y cabeza de salida.
 
-Es relevante porque demuestra que un modelo MoE de 31,6B puede caber en un portátil Apple con 16 GB sin forks personalizados de `mlx-lm`, manteniendo rendimiento competitivo en HumanEval (91,46%) y LiveCodeBench v6 (80%).
+Su relevancia radica en que permite ejecutar un modelo de razonamiento y codigo agentico de 31B en un portatil Apple de 16 GB sin bifurcaciones personalizadas de mlx-lm, con velocidades medidas de 56,26 tokens/s en generacion y 129,44 tokens/s en prefill.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida Mamba-2 (23 capas SSM) + MoE de 128 expertos + 6 capas GQA Attention |
-| Parametros totales | 31,58B |
-| Parametros activos | 3,5B |
-| Longitud de contexto | Verificada hasta 256K con KV cache de 4 bits; 32K en FP16 |
-| Tipos de cuantizacion | MLX `g64` affine mixta (2-bit / 3-bit expertos MoE, 4–6 bit / BF16 backbone), 2,68 bpw efectivos; también 4-bit KV cache |
+| Arquitectura | Hibrida Mamba-2 + MoE de 128 expertos + atencion GQA de 6 capas (nemotron_h) |
+| Parametros totales | 31,58B (modelo base) |
+| Parametros activos | 3,5B (modelo base) |
+| Longitud de contexto | Hasta 256K verificados con decodificacion sin OOM; 384K agota memoria en 16 GB; hasta 1M con KV de 4 bits en Mac de 24 GB+ |
+| Tipos de cuantizacion | MLX afin con grupos de 64; 2 o 3 bits en pesos de expertos; precision superior en SSM, atencion, routers, embeddings y cabeza de salida; KV en FP16 o 4 bits |
 | Idiomas soportados | No disponible |
 | Licencia | openmdw-1.1 |
-| Formato de pesos | safetensors (nativo MLX, librería `mlx-lm`) |
+| Formato de pesos | MLX safetensors (11,5 GB de repositorio) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `nvidia/Nemotron-Labs-Cascade-3-30B-A3B` combina 23 capas de espacio de estados Mamba-2 (de coste O(1) en la fase de decodificación) con 6 capas de atención GQA y un MoE de 128 expertos con 3,5B parámetros activos por token. Las dimensiones internas son `d_model = 2688` y `moe_intermediate = 1856`, ambas divisibles por 64 pero no por 256, lo que impide el uso de cuantizaciones K-quant e I-quant de bloque 256 sobre el 93,3% de los parámetros.
+El modelo base combina capas Mamba-2, con estados de complejidad O(1), y 6 capas de atencion GQA, lo que permite manejar contextos largos con un coste de cache KV reducido. La mezcla de expertos contiene 128 expertos con 3,5B parametros activos de 31,58B totales, lo que reduce el coste computacional por token frente a un modelo denso equivalente.
 
-La cuantización de este repositorio se realiza directamente desde los pesos BF16 oficiales de NVIDIA a formato afín `g64` de MLX con precisión mixta sensible al calibrado: los expertos MoE se asignan a 2 o 3 bits según sensibilidad por capa, y el backbone (capas Mamba-2, atención GQA, expertos compartidos, routers, embeddings, `lm_head`) se mantiene en 4–6 bits o BF16. El objetivo declarado es evitar la amplificación cuadrática del sesgo de cuantización a través de la activación ReLU² (`W_down · relu(W_up · x)²`), que degrada los modelos `nemotron_h_moe` en formatos Q2_0 simétricos.
-
-No se dispone de información sobre el número de tokens de entrenamiento, composición del dataset, ni si hubo etapas de RLHF o DPO del modelo base.
+La cuantizacion de este checkpoint asigna 2 o 3 bits a los pesos de los expertos en funcion de una calibracion, aprovechando que las dimensiones de experto 2.688 y 1.856 son divisibles por 64. Las capas de espacio de estados, atencion, expertos compartidos, routers, embeddings y cabeza de salida conservan mayor precision. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de tipo "thinking" (etiquetas think internas), con modo de razonamiento acotado por `--reasoning-budget`.
-- Programación y depuración de código (lenguajes como Python, C, Rust, entre otros inferidos por los benchmarks).
-- Matemáticas de nivel competitivo (AIME, MATH-500) y STEM (MMLU-Pro STEM).
-- Tool calling y function calling, con soporte para flujos de razonamiento en varios pasos.
-- Coding agéntico: resolución de tareas en terminal y contenedores Docker (Terminal-Bench 2.0 y 2.1).
-- Contexto largo funcional: recuperación exacta de Passkey documentada a 16K y 32K, con decodificación verificada hasta 256K usando KV cache de 4 bits.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generacion de texto conversacional y razonamiento multi-paso.
+- Codigo: 150/164 en HumanEval y 24/30 en una muestra estratificada de LiveCodeBench v6 con protocolo de reintentos.
+- Matematicas: 46/50 en GSM8K, 38/50 en MATH-500 y 16/30 en AIME 2024.
+- Razonamiento STEM: 43/60 en MMLU-Pro STEM.
+- Soporte de tool calling y function calling (segun las etiquetas del modelo).
+- Programacion agentica y tareas de terminal (Terminal-Bench 2.1: 3/8 resueltos en el protocolo indicado).
+- Recuperacion de informacion en contexto largo: passkey retrieval exacto a 16K y 32K tokens.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Programación asistida en local para desarrolladores con Mac de 16 GB: permite completar código, depurar y refactorizar sin GPU dedicada, manteniendo 91,46% en HumanEval en el mismo portátil.
-- Agentes de terminal y automatización de tareas en contenedores: los benchmarks de Harbor Terminal-Bench 2.0 y 2.1 muestran una tasa de resolución del 25% emparejada frente a un GGUF IQ4_XS de 16,96 GiB, lo que lo hace viable como agente `fix-git` o recuperación de repositorios.
-- Razonamiento matemático en local para investigación o docencia: AIME 2024 al 53,33% y GSM8K-50 al 92%, útil para talleres y validación con privacidad total de los datos.
-- Asistente de preguntas y respuestas sobre repositorios largos: la decodificación verificada hasta 256K con KV cache de 4 bits permite cargar documentación, logs o bases de código extensas en memoria unificada.
-- Análisis STEM reproducible con datos sensibles: el despliegue 100% local en Apple Silicon evita exponer consultas a la nube, adecuado para equipos con restricciones regulatorias.
-- Prototipado de tool calling y agentes multi-paso en entornos de desarrollo: el soporte MoE con 3,5B activos y `--reasoning-budget` acotado permite controlar latencia y coste en bucles de planificación.
-- Inferencia en borde para MacBooks de gama base: 10,68 GiB de pesos y 11,82 GiB de pico Metal encajan en memoria unificada de 16 GB sin ajustes del sistema operativo.
+- Asistente de codigo local en portatil: el modelo puede generar y completar codigo en un Mac de 16 GB con mlx-lm, con 56 tokens/s de generacion, adecuado para autocompletado y refactorizacion sin conexion.
+- Razonamiento matematico y STEM en el dispositivo: con 92% en GSM8K y 76% en MATH-500, sirve para resolver problemas paso a paso en entornos sin acceso a la nube.
+- Agentes de terminal y automatizacion de tareas: soporta tool calling y puede usarse en flujos agenticos como los evaluados en Terminal-Bench (resolucion de tareas como fix-git o pypi-server).
+- Procesamiento de documentos largos: con passkey retrieval verificado a 32K y decodificacion sin OOM a 256K, puede resumir o consultar documentos extensos con KV en 4 bits.
+- Chat de atencion al cliente en local: el modelo mantiene conversaciones multi-turno con contexto largo sin enviar datos a terceros.
+- Prototipado y evaluacion de modelos MoE en Apple Silicon: como referencia para desarrolladores que quieran medir rendimiento de arquitecturas hibridas Mamba-2 + MoE en hardware de consumo.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en Apple M1 Pro de 16 GB con `mlx-lm 0.32.2`:
+| Benchmark | Presupuesto 8k/16k | Presupuesto 32K | Resultado final 64K | Truncados restantes | Precision en completados |
+|---|---:|---:|---:|---:|---:|
+| GSM8K-50 | 46/50 (92,00%) | — | 46/50 (92,00%) | 2/50 | 46/48 (95,8%) |
+| HumanEval (n=164) | 144/164 (87,80%) | 150/164 (91,46%) | 150/164 (91,46%) | 0/164 | 150/164 (91,5%) |
+| LiveCodeBench v6 (n=30) | 16/30 (53,33%) | 20/30 (66,67%) | 24/30 (80,00%) | 4/30 | 24/26 (92,3%) |
+| MATH-500 (n=50) | 35/50 (70,00%) | 38/50 (76,00%) | 38/50 (76,00%) | 1/50 | 38/49 (77,6%) |
+| MMLU-Pro STEM (n=60) | 35/60 (58,33%) | 42/60 (70,00%) | 43/60 (71,67%) | 2/60 | 43/58 (74,1%) |
+| AIME 2024 (n=30) | 8/30 (26,67%) | 13/30 (43,33%) | 16/30 (53,33%) | 12/30 | 16/18 (88,9%) |
+| Suite de 334 problemas | 238/334 (71,26%) | 263/334 (78,74%) | 271/334 (81,14%) | 19/334 | 271/315 (86,0%) |
+| Terminal-Bench 2.1 (n=8) | 3/8 (37,5%) | — | 3/8 (37,5%) | 4 timeouts | — |
 
-| Benchmark / Prueba | Protocolo | Resultado | Velocidad | RAM Metal pico |
-|---|---|---:|---:|---:|
-| Throughput estándar | `pp512` / `tg128` | — | 129,44 pp / 56,26 tg tok/s | 11,82 GiB |
-| HumanEval (completo, n=164) | Sin límite, temp=1,0, top_p=0,95 | 150/164 (91,46%) | — | — |
-| LiveCodeBench v6 (n=30) | Estratificado | 24/30 (80,00%) | — | — |
-| MATH-500 (n=50) | Estratificado L1–L5 | 38/50 (76,00%) | — | — |
-| MMLU-Pro STEM (n=60) | Estratificado | 43/60 (71,67%) | — | — |
-| AIME 2024 (completo, n=30) | — | 16/30 (53,33%) | — | — |
-| GSM8K-50 | `test[0:50]`, max_tokens=8192 | 46/50 (92,0%) | 54,32 tok/s mediana | 11,38 GiB |
-| Passkey @ 16K | FP16 KV | PASS (100% exacto) | 126,2 pp / 53,7 tg tok/s | 11,10 GiB |
-| Passkey @ 32K | FP16 KV | PASS (100% exacto) | 125,7 pp / 52,2 tg tok/s | 11,19 GiB |
-| Decode @ 256K | KV 4 bits | Verificado | 14,26 tok/s | 11,38 GiB |
-| Terminal-Bench 2.0 + 2.1 | `--reasoning-budget 1536` | 5/20 (25,0%) emparejado con IQ4_XS | — | — |
-| WikiText-2 PPL (60×2048) | — | 9,3976 ± 0,100 | — | — |
+Presupuesto de razonamiento fijo (145 preguntas identicas):
 
-Comparativas internas mencionadas por el autor:
+| Muestra | MLX (10,68 GiB) | IQ4_XS (16,96 GiB) |
+|---|---:|---:|
+| HumanEval | 35/40 | 36/40 |
+| MMLU-Pro STEM | 30/40 | 29/40 |
+| LiveCodeBench v6 | 7/20 | 9/20 |
+| MATH-500 | 19/30 | 25/30 |
+| AIME 2024 | 2/15 | 4/15 |
+| Total | 93/145 (64,14%) | 103/145 (71,03%) |
 
-| Modelo / formato | Tamaño | HumanEval | LiveCodeBench v6 | WikiText-2 PPL |
-|---|---:|---:|---:|---:|
-| BF16 oficial (NVIDIA) | 5,9× mayor | — | 84,2% | — |
-| GGUF IQ4_XS | 16,96 GiB | — | — | — |
-| GGUF Q8_0 | 31,28 GiB | 87,8% | — | — |
-| ShimQuant (fork) | 10,45 GiB | 81,7% | — | — |
-| WarpBit-T2.5 | 10,72 GiB | — | — | 12,0153 |
-| MLX-10.5G (este repo) | 10,68 GiB | 91,46% | 80,00% | 9,3976 |
+Metricas de latencia y contexto en M1 Pro de 16 GB: 129,44 tok/s de prefill y 56,26 tok/s de generacion; 54,32 tok/s medianos en GSM8K; 36,56 tok/s a 64K con KV FP16; 21,90 tok/s a 128K con KV de 4 bits; 14,26 tok/s a 256K con KV de 4 bits.
 
 ## Requisitos de hardware
 
-- VRAM / memoria unificada: 10,68 GiB de pesos en disco, 11,82 GiB de pico en Metal ejecutando en FP16 KV. Verificado en Apple M1 Pro de 16 GB con tope por defecto de Metal de 11,84 GiB.
-- GPU recomendadas: Apple Silicon M1 Pro con 16 GB o superior. No hay datos de ejecución en GPU NVIDIA u otras plataformas porque el formato es MLX.
-- Compatibilidad con GPU de consumo: sí en Mac con 16 GB de memoria unificada; no está documentado para RTX 4090, A100 o H100.
-- Opciones de despliegue: `mlx-lm` estándar (sin forks); no aplica a vLLM, llama.cpp, Ollama o TGI para este formato.
-- Latencia y throughput: 56,26 tok/s de decodificación (`tg128`), 129,44 tok/s de prefill (`pp512`), carga en frío en 4,14 s; a 256K con KV de 4 bits baja a 14,26 tok/s.
-- Memoria adicional: el KV cache FP16 a 32K cabe dentro de los 11,19 GiB de pico; a 64K o más el autor usa KV cache de 4 bits.
+- Peso del checkpoint: 10,68 GiB; pico de asignacion Metal de 11,82 GiB verificado en M1 Pro de 16 GB.
+- Cabe en Mac de 16 GB Apple Silicon con limites por defecto (el limite de GPU por defecto es 11,84 GiB).
+- Contextos de 384K a 1M requieren elevar iogpu.wired_limit_mb a 13500-14000 en un Mac de 16 GB o usar un Mac de 24 GB o superior; el KV de 4 bits a 1M ocupa unos 1,6 GiB.
+- Despliegue: mlx-lm 0.32.2 en stock, sin bifurcaciones personalizadas.
+- Compatibilidad con vLLM, llama.cpp, Ollama o TGI: no disponible para este formato MLX.
+- Throughput medido: 56,26 tok/s de generacion y 129,44 tok/s de prefill en M1 Pro de 16 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo / formato | Parámetros | Tamaño en disco | Contexto | HumanEval | Licencia | Plataforma |
-|---|---|---:|---|---:|---|---|
-| Nemotron-Labs-Cascade-3-30B-A3B (BF16) | 31,58B / 3,5B activos | 5,9× mayor | 256K | — | openmdw-1.1 | Genérica |
-| Nemotron-Labs-Cascade-3-30B-A3B (GGUF IQ4_XS) | 31,58B / 3,5B activos | 16,96 GiB | — | — | openmdw-1.1 | llama.cpp |
-| Nemotron-Labs-Cascade-3-30B-A3B (GGUF Q8_0) | 31,58B / 3,5B activos | 31,28 GiB | — | 87,8% | openmdw-1.1 | llama.cpp |
-| Nemotron-Labs-Cascade-3-30B-A3B (ShimQuant, fork) | 31,58B / 3,5B activos | 10,45 GiB | — | 81,7% | openmdw-1.1 | Fork MLX |
-| **MLX-10.5G (este repo)** | 31,58B / 3,5B activos | 10,68 GiB | 256K (KV 4 bits) | 91,46% | openmdw-1.1 | Apple Silicon |
+| Modelo | Parametros | Contexto | Licencia | Formato | Rendimiento |
+|---|---|---|---|---|---|
+| Nemotron-Labs-Cascade-3-30B-A3B MLX-10.5G (este) | 31,58B totales / 3,5B activos | Hasta 256K verificados | openmdw-1.1 | MLX safetensors | 150/164 HumanEval; 93/145 en presupuesto fijo |
+| Mismo modelo en IQ4_XS | 31,58B totales / 3,5B activos | No disponible | openmdw-1.1 | GGUF | 103/145 en presupuesto fijo; 16,96 GiB |
+| Modelo base nvidia/Nemotron-Labs-Cascade-3-30B-A3B | 31,58B totales / 3,5B activos | No disponible | No disponible en esta informacion | No disponible | No disponible en esta informacion |
 
 ## Limitaciones y advertencias
 
-- La evaluación procede del propio autor de la cuantización y se ha ejecutado en un único M1 Pro de 16 GB; los resultados no son una validación independiente.
-- El modelo base es un MoE con ReLU² y alineamiento 64; formatos alternativos como Q2_0 simétrico degradan la perplejidad de WikiText-2 de 8,24 a 30,13 por la amplificación cuadrática del sesgo, por lo que no se recomienda sustituir este repositorio por un GGUF 2-bit estándar.
-- El razonamiento del modelo depende de presupuestos de tokens largos: con `--reasoning-budget` acotado a 1536 las métricas STEM y de código caen significativamente.
-- A 256K de contexto la velocidad de decodificación baja a 14 tok/s y requiere KV cache de 4 bits; el KV FP16 solo está verificado hasta 32K en 16 GB.
-- Licencia openmdw-1.1 de NVIDIA: es necesario revisar los términos para uso comercial y redistribución heredados del modelo base.
-- Idiomas soportados no documentados en el repo: el comportamiento multilingüe no está garantizado ni verificado más allá del inglés en los benchmarks.
-- Riesgo de alucinación propio de modelos de razonamiento con modo thinking largo: sin validación humana, las trazas pueden contener pasos plausibles pero incorrectos, especialmente en código agéntico (Terminal-Bench al 25%).
-- Es un formato exclusivo MLX: no se puede cargar en vLLM, llama.cpp, Ollama ni TGI, lo que limita su portabilidad fuera del ecosistema Apple Silicon.
+- La cuantizacion en 2 o 3 bits de los pesos de expertos degrada el rendimiento frente a IQ4_XS (64,14% frente a 71,03% en el conjunto de presupuesto fijo, con mayores diferencias en MATH-500 y AIME).
+- El protocolo de evaluacion con reintentos a 32K y 64K infla los resultados parciales; 19 de 334 respuestas no completaron con el limite de salida.
+- Las pruebas de contexto largo mas alla de 32K son sondas de decodificacion sin medicion de precision de recuperacion ni throughput sostenido; 384K agota la memoria en 16 GB.
+- Riesgo de alucinacion: no se han publicado tasas; la ausencia de datos multilingues impide garantizar calidad fuera del ingles.
+- La licencia openmdw-1.1 debe revisarse antes de uso comercial; las condiciones completas no estan detalladas en la informacion proporcionada.
+- Las etiquetas del modelo indican soporte de tool calling y razonamiento agentico, pero no se documenta la tasa de exito en tareas multi-turno fuera de los benchmarks indicados.
 
 ## Enlaces
 
-- Modelo cuantizado: https://huggingface.co/nabshah/Nemotron-Labs-Cascade-3-30B-A3B-MLX-10.5G
+- Modelo: https://huggingface.co/nabshah/Nemotron-Labs-Cascade-3-30B-A3B-MLX-10.5G
 - Modelo base: https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B
-- Licencia openmdw-1.1: https://openmdw.ai/license/1-1/
+- Licencia: https://openmdw.ai/license/1-1/

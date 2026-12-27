@@ -5,7 +5,7 @@
   "author": "lavendercomputing",
   "url": "https://huggingface.co/lavendercomputing/SOV-Omni-1-Mini-GGUF",
   "created_at": "2026-12-14T19:45:46.000Z",
-  "updated_at": "2026-12-14T23:26:29.000Z",
+  "updated_at": "2026-12-27T08:51:59.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "audio-text-to-text",
@@ -30,7 +30,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 4905,
+  "downloads_30d": 4917,
   "trending_score": 0,
   "parameters": 30697345596,
   "parameters_human": "30.70B",

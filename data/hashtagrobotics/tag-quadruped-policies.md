@@ -2,105 +2,80 @@
 
 ## Resumen
 
-HashtagRobotics/tag-quadruped-policies es un paquete de 13 políticas de locomoción y movimiento para #TAG Quadruped, un robot cuadrúpedo de código abierto con un brazo SO-101 montado en el lomo, disenado por Hashtag Robotics alrededor de servos Feetech STS3215 de bajo coste. Cada política es una red neuronal pequena en formato ONNX (menos de 1 MB) que convierte las lecturas de los sensores del propio robot en consignas para los servos a 50 Hz.
+`HashtagRobotics/tag-quadruped-policies` es una coleccion de 43 politicas de locomocion y movimiento para **#TAG Quadruped**, un perro robot de codigo abierto con un brazo SO-101 montado en el lomo, disenado por Hashtag Robotics sobre servos Feetech STS3215 de bajo coste. Cada politica es una red neuronal pequena en formato ONNX (menos de 1 MB por fichero) que transforma las lecturas de los sensores del propio robot en consignas de servo a 50 Hz.
 
-El paquete cubre tareas de locomoción (caminar, girar, caminar agachado), recuperación tras caída, gestos y maniobras (dar la pata, saludar, hacer la reverencia, bailar, flexiones, tocar el suelo con la pinza) y patadas a un balón. Todas las políticas comparten una pose de reposo, una escala de acción y un núcleo de observación comunes, lo que permite a un controlador cambiar entre ellas mientras el robot está de pie o caminando.
+El problema que resuelve es el control de bajo nivel de un cuadrupedo de bajo coste: en lugar de disenar controladores clasicos para cada gait, el repositorio entrega politicas entrenadas por refuerzo (PPO) en simulacion con MuJoCo y mjlab, cubriendo desde marcha y giro hasta acrobacias como handstand, apoyo en tres patas o danza. Su relevancia actual radica en que el robot completo y su pila de simulacion son abiertos y reproducibles, y las politicas se distribuyen en un formato (ONNX) pensado para ejecutarse embebido con muy pocos recursos.
 
-Es relevante porque demuestra un flujo de trabajo completo de refuerzo (PPO en simulación MuJoCo/mjlab) empaquetado como artefactos ONNX ligeros y desplegables, con métricas de evaluación publicadas tanto en robot nominal como perturbado. Advertencia importante: todo el contenido es exclusivamente de simulación; ninguna política se ha ejecutado todavía en un robot físico.
+Un caveat capital: se trata de politicas **solo de simulacion**. Todos los videos y metricas del repositorio provienen de MuJoCo y ninguna politica ha sido ejecutada todavia en un robot fisico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de política (no disponible el detalle de capas); entrenada con PPO en simulación MuJoCo/mjlab |
-| Parametros totales | No disponible (cada política ocupa menos de 1 MB en ONNX) |
+| Arquitectura | Redes neuronales pequenas (politicas de control) entrenadas con reinforcement learning (PPO); arquitectura interna no detallada en la model card |
+| Parametros totales | No disponible (tamano del fichero ONNX inferior a 1 MB por politica; el repo completo ocupa 0,1 GB) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (política de control reactiva, sin ventana de contexto) |
-| Tipos de cuantizacion | No disponible (artefactos ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | No aplica (modelo de robótica; sin capacidades lingüísticas) |
+| Longitud de contexto | No disponible (las politicas operan sobre observaciones por paso en tiempo real, no tienen ventana de contexto textual) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (modelo de robotica, sin procesamiento de lenguaje) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | ONNX |
-| Frecuencia de control | 50 Hz (consignas a servos) |
-| Número de políticas | 13 |
-| Hardware objetivo | #TAG Quadruped con servos Feetech STS3215 y brazo SO-101 |
-| Tamaño del repositorio | 0.0 GB (artefactos por debajo de 1 MB cada uno) |
 
 ## Arquitectura y entrenamiento
 
-El paquete agrupa 13 políticas independientes de control, cada una entrenada mediante refuerzo con el algoritmo PPO en simulación sobre MuJoCo y mjlab. Cada política mapea las observaciones de los sensores del robot (estado de las articulaciones, velocidad, etc., según el núcleo de observación compartido) a objetivos de servo a 50 Hz. No se documenta en la model card el número exacto de capas, neuronas ni el número de pasos de entrenamiento.
+Cada politica es una red neuronal ligera exportada a ONNX que implementa un bucle de control reactivo: recibe como entrada las observaciones del robot (sensores propios) y emite objetivos de posicion para los servos a una frecuencia de 50 Hz. El entrenamiento se realizo mediante aprendizaje por refuerzo con PPO en entornos simulados con MuJoCo, usando el framework mjlab, tal como reflejan las etiquetas del repositorio (reinforcement-learning, ppo, mujoco, mjlab, simulation).
 
-La innovación principal es de ingeniería de despliegue: todas las políticas comparten una pose de reposo, una escala de acción y un núcleo de observación comunes, de modo que un controlador de alto nivel puede conmutar entre ellas en caliente mientras el robot permanece de pie o camina. La card describe un ciclo de recuperación: tras una caída, la política `standup` levanta el robot (con ayuda del brazo) y después `walk` retoma la marcha. La evaluación se reporta en dos condiciones, robot nominal y robot perturbado, con métricas concretas por política (errores de velocidad, tasas de éxito, empujones de 1.0 m/s).
+El repositorio agrupa 43 politicas especializadas por tarea: marcha (`walk`), giro (`spin`), sentarse/tumbarse/levantarse (`sitstand`), patadas con pata derecha e izquierda (`kick_right`, `kick_left`), dar la pata (`paw`), saludo (`wave`), reverencia (`bow`), baile (`dance`), alcanzar el suelo (`ground_pick`), flexiones (`pushup`), marcha en terreno irregular (`walk_rough`), sigilo (`sneak`), marcha y levantada (`velstand`), marcha en arena (`walk_sand`), apoyo en patas traseras (`rear`), pino (`handstand`), marcha a tres patas (`tripod`), marcha en pendiente (`walk_hill`), marcha suave (`walk_soft`) y gateo (`crawl`), ademas de variantes adicionales hasta completar las 43. No se documenta el numero de pasos de entrenamiento, la composicion exacta de los dominios aleatorizados ni si hubo fases posteriores de ajuste.
+
+El hardware objetivo, #TAG Quadruped, emplea servos Feetech STS3215 de bajo coste y monta un brazo SO-101 en el lomo; la model card no detalla como interactuan las politicas de locomocion con dicho brazo.
 
 ## Capacidades
 
-- Locomoción: `walk` trota hacia delante, atrás y lateralmente hasta 0.35 m/s, gira sobre el sitio y se queda quieto con consigna cero.
-- Giro rápido: `spin` gira sobre el sitio a 1.8 rad/s (unos 100 grados por segundo).
-- Locomoción sigilosa: `sneak` camina agachado, unos 4 cm más bajo que `walk`, hacia delante, atrás y girando (no lateralmente).
-- Cambios de postura: `sitstand` se pone de pie, se sienta y se tumba bajo consigna, y se vuelve a levantar.
-- Recuperación tras caída: `standup` se levanta desde cualquier caída con ayuda del brazo.
-- Manipulación con patas: `kick_right` y `kick_left` lanzan un balón situado delante de la pata delantera correspondiente a unos 1.1 m/s (no detectan el balón).
-- Gestos: `paw` (sentarse y dar la pata), `wave` (saludar sobre tres patas), `bow` (reverencia de juego), `dance` (baile con las cuatro patas apoyadas), `pushup` (dos flexiones).
-- Brazo: `ground_pick` se inclina, toca el suelo con la pinza y vuelve a subir (todavía no agarra nada).
-- Conmutación en caliente entre políticas gracias a la pose, escala y observaciones compartidas.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades lingüísticas o multimodales.
+- Generacion de consignas de control de locomocion para un cuadrupedo de 4 patas a 50 Hz a partir de observaciones de sensores.
+- Repertorio de 43 comportamientos entrenados: marcha, giro, crawl, sneak, marcha suave, marcha en terreno irregular, arena y pendiente.
+- Habilidades de transicion postural: sentarse, tumbarse, levantarse, levantarse tras caminar y apoyo en patas traseras.
+- Acrobacias y gestos: handstand, apoyo en tres patas, patadas izquierda/derecha, dar la pata, saludo, reverencia, flexiones, baile y alcanzar el suelo.
+- Ejecucion embebible: modelos ONNX de menos de 1 MB, aptos para hardware con recursos limitados.
+- Integracion con el entorno de simulacion MuJoCo/mjlab para validacion y entrenamiento.
+- Sin soporte de tool calling, agentes, razonamiento simbolico, vision, audio ni capacidades multilingues: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Investigación en locomoción cuadrúpeda: usar `walk` y `sneak` como referencia reproducible en MuJoCo para comparar algoritmos de RL o ajustar recompensas, gracias a las métricas publicadas de error de velocidad y resistencia a empujones.
-- Desarrollo de controladores jerárquicos: integrar las 13 políticas en un controlador de alto nivel que conmute entre ellas en marcha, aprovechando la pose, escala y observaciones compartidas.
-- Demostraciones y robótica educativa: secuencias de gestos (`paw`, `wave`, `bow`, `dance`, `pushup`) para exhibiciones con el robot #TAG Quadruped en ferias o aulas.
-- Pruebas de robustez: evaluar la recuperación tras caída con `standup` (24 de 24 caídas en nominal, mediana 0.64 s) en escenarios con perturbaciones.
-- Fútbol robótico de bajo coste: las patadas `kick_right` y `kick_left` (39-40 de 40 aciertos en simulación) sirven como base para pruebas de tiro en entorno simulado antes de portar a hardware.
-- Validación de tuberías de despliegue ONNX en robótica: los artefactos por debajo de 1 MB a 50 Hz permiten probar inferencia embebida y medir latencias en placas de bajo consumo.
-- Prototipado de manipulación con el brazo SO-101: `ground_pick` sirve de punto de partida para añadir agarre en versiones futuras.
+- Simulacion de controladores en MuJoCo: cargar cualquiera de las politicas ONNX en mjlab para reproducir los comportamientos (marcha, handstand, tripod) y validar la pila de control antes de pasar al hardware.
+- Educacion e investigacion en robotica: usar el repertorio como banco de pruebas reproducible para comparar tecnicas de RL (PPO) y estudiar transferencia sim-a-real en un robot de bajo coste.
+- Prototipado de robots cuadrupedos DIY: el perro robot #TAG con servos Feetech STS3215 permite construir una plataforma open source y emplear las politicas como base de partida para control basico.
+- Demostraciones y contenido divulgativo: las 43 habilidades (danza, saludo, baile, flexiones) sirven para grabar demos en simulacion sin riesgo fisico.
+- Investigacion en acrobacias y locomocion en terrenos: comparar `walk_rough`, `walk_sand`, `walk_hill` y `crawl` para estudiar robustez en dominios distintos dentro del simulador.
+- Desarrollo de aplicaciones con el brazo SO-101: usar las politicas de postura (por ejemplo `ground_pick` o `tripod`) como estados base sobre los que coordinar maniobras de manipulacion, aunque la model card no documenta esa integracion.
+- Evaluacion de despliegue embebido: probar la latencia y el consumo de los ficheros ONNX (<1 MB) en microcontroladores o SBC con inferencia de 50 Hz.
 
 ## Benchmarks y rendimiento
 
-La model card publica métricas de evaluación en simulación MuJoCo (robot nominal y robot perturbado):
-
-| Política | Qué hace | Prueba: robot nominal | Prueba: robot perturbado |
-|---|---|---|---|
-| `walk` | Trote hasta 0.35 m/s, giro en el sitio, quieto a consigna cero | Error de velocidad hasta 0.01 m/s, sin caídas, aguanta empujones de 1.0 m/s | Error de velocidad hasta 0.07 m/s, sin caídas, aguanta empujones de 1.0 m/s |
-| `spin` | Giro rápido a 1.8 rad/s | Error de tasa de giro hasta 0.14 rad/s, sin caídas | Error de tasa de giro hasta 0.30 rad/s, sin caídas |
-| `sitstand` | De pie, sentado y tumbado bajo consigna | 8 de 8 cambios de postura | 8 de 8 cambios de postura |
-| `standup` | Levantarse desde cualquier caída con ayuda del brazo | 24 de 24 caídas, mediana 0.64 s | 24 de 24 caídas, mediana 0.76 s |
-| `kick_right` | Patada a balón delante de la pata delantera derecha, ~1.1 m/s | 39 de 40 patadas, balón a 1.2 m/s | 40 de 40 patadas, balón a 1.1 m/s |
-| `kick_left` | Patada espejo con la pata delantera izquierda | 40 de 40 patadas, balón a 1.2 m/s | 40 de 40 patadas, balón a 1.1 m/s |
-| `paw` | Sentarse y dar la pata | 6 de 6 ejecuciones | 6 de 6 ejecuciones |
-| `wave` | Saludar sobre tres patas | 8 s sin caída | 8 s sin caída |
-| `bow` | Reverencia de juego y volver a ponerse de pie | 6 de 6 ejecuciones | 6 de 6 ejecuciones |
-| `dance` | Baile con las cuatro patas apoyadas | 8 s sin caída | 8 s sin caída |
-| `ground_pick` | Tocar el suelo con la pinza y volver a subir | 6 de 6 ejecuciones | 6 de 6 ejecuciones |
-| `pushup` | Dos flexiones | 6 de 6 ejecuciones | 6 de 6 ejecuciones |
-| `sneak` | Caminar agachado ~4 cm más bajo | Error de velocidad hasta 0.02 m/s, sin caídas, aguanta empujones de 1.0 m/s | Error de velocidad hasta 0.06 m/s, sin caídas, aguanta empujones de 1.0 m/s |
-
-No se han publicado resultados de benchmarks comparativos con otros modelos en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que todas las metricas y videos proceden de MuJoCo y no de un robot fisico.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; cada política ONNX ocupa menos de 1 MB, por lo que el consumo de memoria es mínimo (del orden de megas) y cabe en cualquier CPU o microcontrolador con soporte ONNX.
-- GPU recomendadas: no se requiere GPU; cualquier CPU moderna puede ejecutar la inferencia a 50 Hz. No se documentan requisitos de A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: sí, y también en CPU embebida; no se especifican modelos concretos de placa.
-- Opciones de despliegue: runtime ONNX (ONNX Runtime) en el ordenador de control o en la placa del robot; el entrenamiento y la evaluación se realizan en MuJoCo/mjlab.
-- Latencia y throughput estimados: la frecuencia de control es de 50 Hz (20 ms por paso); no se publican latencias medidas de inferencia.
+- VRAM estimada para inferencia: practicamente nula en GPU; con ficheros ONNX de menos de 1 MB por politica, la inferencia es viable en CPU.
+- GPU recomendadas: no aplica; cualquier CPU moderna puede ejecutar las politicas a 50 Hz. Para entrenamiento con PPO en MuJoCo/mjlab se requerira, en general, una GPU (no se especifica en la informacion disponible).
+- Cabe en GPU de consumo: si, y tambien en microcontroladores o SBC (Raspberry Pi, etc.) por el tamano inferior a 1 MB de cada modelo.
+- Opciones de despliegue: ONNX Runtime (libreria declarada: `onnx`); simulacion en MuJoCo/mjlab.
+- Latencia y throughput estimados: no disponibles; el requisito de control es de 50 Hz (20 ms por ciclo).
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la información proporcionada. El paquete es específico del robot #TAG Quadruped y no se documentan alternativas de otros autores con las que compararlo (parámetros, contexto, rendimiento o licencia).
+No disponible. No se han proporcionado modelos comparables en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Exclusivamente simulación: ninguna política se ha ejecutado en un robot físico; los resultados en MuJoCo no garantizan transferencia al hardware real.
-- Las patadas no detectan el balón: `kick_right` y `kick_left` asumen que el balón está en una posición fija delante de la pata; no hay percepción visual.
-- `ground_pick` no agarra nada: solo toca el suelo con la pinza; la manipulación con agarre no está implementada.
-- `sneak` no soporta desplazamiento lateral.
-- Sin capacidades lingüísticas, de razonamiento ni multimodales; no es un modelo de propósito general.
-- No se documentan sesgos ni riesgos de alucinación por tratarse de un modelo de control, pero sí existe el riesgo de fallo de la política ante perturbaciones fuera del rango evaluado (empujones superiores a 1.0 m/s, terrenos no simulados).
-- Licencia Apache 2.0: permite uso comercial con atribución y sin garantías; conviene revisar las obligaciones de la licencia antes de integrarlo en producto.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; el soporte de la comunidad es inexistente.
+- **Solo simulacion**: todos los resultados y videos provienen de MuJoCo; ninguna politica ha sido probada en un robot fisico, por lo que la transferencia sim-a-real es una incognita.
+- Riesgo de alucinacion: no aplica (no es un modelo de lenguaje), pero no se garantiza que las politicas generalicen fuera de los dominios de entrenamiento.
+- No se documentan sesgos, limites de idioma ni de contexto textual porque el modelo no procesa lenguaje.
+- Licencia Apache 2.0, permisiva para uso comercial y modificacion, con atribucion y conservacion de avisos.
+- La model card no detalla arquitectura interna de cada politica, hiperparametros de entrenamiento, dominios de aleatorizacion ni metricas cuantitativas de rendimiento.
+- Advertencia de produccion: no desplegar estas politicas en un robot fisico sin una validacion previa y sin mecanismos de seguridad, dado la ausencia de pruebas reales.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/HashtagRobotics/tag-quadruped-policies
-- Hashtag Robotics: https://hashtagrobotics.tr
-- Vídeos de demostración (en el repositorio): media/crowd_walk.mp4, media/walk.mp4, media/spin.mp4, media/kick_right.mp4, media/kick_left.mp4, media/paw.mp4, media/wave.mp4, media/bow.mp4, media/dance.mp4, media/ground_pick.mp4, media/pushup.mp4, media/sneak.mp4
+- Sitio de Hashtag Robotics: https://hashtagrobotics.tr
+- Videos de simulacion (ejemplos): https://huggingface.co/HashtagRobotics/tag-quadruped-policies/resolve/main/media/walk.mp4 y https://huggingface.co/HashtagRobotics/tag-quadruped-policies/resolve/main/media/crowd_walk.mp4

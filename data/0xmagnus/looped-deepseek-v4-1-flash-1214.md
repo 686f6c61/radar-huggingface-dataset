@@ -1,103 +1,92 @@
 # 0xMagnus/Looped-DeepSeek-V4.1-Flash-1214
 
 ## Resumen
+Looped-DeepSeek-V4.1-Flash-1214 es un complemento ("sidecar") de pequeño tamaño (135 MiB en disco, 70,8 MB en BF16, 35,4 M de parámetros) desarrollado por el usuario 0xMagnus para el modelo base DeepSeek-V4.1-Flash-1214. No modifica ningún peso del modelo base (510 GB intactos): se monta como plugin junto a los pesos FP8/MXFP4 originales y añade bucles de "pensamiento" internos en las capas L24–L35 dentro de las etiquetas think, con una puerta de salida temprana (adaptive halting) de 10,5 KB.
 
-Looped-DeepSeek-V4.1-Flash-1214 es un sidecar recurrente de 35,4 millones de parametros (135 MiB en disco en FP32, 70,8 MB en BF16) que se acopla sobre el modelo base DeepSeek-V4.1-Flash-1214 para anadir profundidad adaptativa mediante un transformer en bucle (looped transformer) con phase-gating y halting adaptativo. Lo publica el usuario 0xMagnus bajo licencia MIT y se distribuye como reemplazo directo (drop-in replacement): los pesos FP8 y MXFP4 del modelo base no se modifican y el sidecar solo aporta un pequeno conjunto adicional de parametros que se ejecuta de forma iterativa.
+El objetivo es mejorar el razonamiento en preguntas difíciles (ciencia, matemáticas, programación competitiva) sin cambiar el modelo base ni aumentar el coste de generación de la respuesta final. Según la model card, eleva la puntuación combinada de cuatro suites locales de 307/333 (92,19 %) a 314/333 (94,29 %), con un 3,3 % menos de tokens totales, y mantiene velocidades de decodificación cercanas al modelo sin bucle en la fase de respuesta.
 
-El problema que aborda es el coste computacional del razonamiento recurrente en modelos de gran tamano: en lugar de ejecutar siempre el mismo numero de pasos, el sidecar decide dinamicamente cuantos bucles aplicar segun la dificultad de la tarea, con un umbral de parada (`HALT_TAU=0.50`) y un mecanismo de phase-gating que separa la fase de razonamiento de la de generacion directa. Segun los datos del autor, esto mejora el total combinado de cuatro suites de evaluacion de 307/333 (92,19 %) a 314/333 (94,29 %), con un 3,3 % menos de tokens totales, y mantiene velocidades de decodificacion cercanas al modelo sin bucle.
-
-Su relevancia actual radica en que demuestra que se puede incrementar la capacidad de razonamiento de un modelo frontera con un adaptador de apenas 135 MiB entrenado y evaluado localmente sobre 4 GPU NVIDIA DGX Spark GB10, sin reentrenar el modelo base ni cambiar su formato de pesos FP8/MXFP4.
+Es relevante porque propone una arquitectura "looped transformer" con razonamiento recurrente y parada adaptativa como alternativa ligera y reversible al reentrenamiento, con licencia MIT y un plugin de vLLM incluido. El repositorio tiene 0 descargas y 15 likes, y fue creado el 20 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Looped transformer recurrente (sidecar) sobre DeepSeek-V4.1-Flash-1214; phase-gating y halting adaptativo (HALT_TAU=0,50) |
-| Parametros totales | 35,4M (solo el sidecar); parametros del modelo base: no disponible |
-| Parametros activos | no disponible (no se indica que el sidecar sea MoE) |
-| Longitud de contexto | 1M tokens durante las evaluaciones locales; contexto nativo del base: no disponible |
-| Tipos de cuantizacion | FP32 (141,5 MB en disco), BF16 (70,8 MB); pesos del base en FP8 y MXFP4 |
+| Arquitectura | Looped transformer (recurrente) como sidecar sobre DeepSeek-V4.1-Flash-1214; bucles en capas L24–L35 con phase gating y adaptive halting (HALT_TAU=0.50) |
+| Parametros totales | 35,4 M (sidecar); el modelo base no se especifica en la informacion disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 1M (configuracion de evaluacion con TP=4 en 4x DGX Spark GB10) |
+| Tipos de cuantizacion | BF16 (70,8 MB) en el sidecar; el modelo base usa FP8/MXFP4 segun la model card |
 | Idiomas soportados | en, zh |
 | Licencia | MIT |
-| Formato de pesos | No especificado en la informacion disponible (el base usa FP8 y MXFP4) |
+| Formato de pesos | no disponible (el repo ocupa 0,1 GB; se mencionan SHA256SUMS y plugin vLLM en runtime/) |
 
 ## Arquitectura y entrenamiento
-
-El modelo es un sidecar recurrente de tipo looped transformer que se ejecuta de forma iterativa sobre las representaciones del modelo base DeepSeek-V4.1-Flash-1214. Incorpora phase-gating, que permite separar la fase de razonamiento (etiquetas think) de la fase de generacion directa, y un mecanismo de halting adaptativo controlado por el umbral HALT_TAU=0,50, que decide cuando detener el bucle. El autor describe el sidecar como un drop-in replacement: los pesos FP8 y MXFP4 del modelo base permanecen intactos y solo se anaden los 35,4M de parametros del adaptador.
-
-Los datos de entrenamiento no se detallan en la informacion disponible: no se indica numero de tokens, composicion del dataset ni si se empleo RLHF o DPO. El autor publica un registro experimental completo (RESEARCH_LOG.md) con digests SHA-256 y logs de entrenamiento, y la evaluacion se realizo con harnesses congelados sobre 4 GPU NVIDIA DGX Spark GB10 (TP=4, contexto de 1M, 0 errores) y contenedores Docker aislados para las tareas DeepSWE. El checkpoint de la release corresponde al paso step-000450 con HALT_TAU=0,50.
+El sidecar implementa un esquema de razonamiento recurrente ("looped transformer") que permite ejecutar las capas L24–L35 hasta 3 veces dentro de los tokens de razonamiento (etiquetas think), mientras que la respuesta final y las llamadas a herramientas tras el cierre de las etiquetas think se generan con una sola pasada. Incluye una puerta de salida temprana en L35 de 10,5 KB que comprueba si otra pasada cambia la predicción y detiene el bucle en tokens rutinarios, y un mecanismo de phase gating (mencionado en la model card como "PG" y "ω=0.30" en la variante v1). El modelo base es DeepSeek-V4.1-Flash-1214, con pesos FP8/MXFP4 que no se modifican en disco, por lo que el sidecar se puede montar y desmontar en cualquier momento. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento en profundidad adaptativa: el bucle recurrente se ejecuta un numero variable de pasos segun la dificultad de la tarea.
-- Razonamiento matematico de nivel olimpiada (evaluado en AIME 25 y HMMT con 30/30 y 31/33 respectivamente en la release).
-- Generacion de codigo y resolucion de tareas de programacion competitiva (LiveCodeBench) y de ingenieria de software agentica (DeepSWE).
-- Capacidad multimodal de entrada: el pipeline declarado es image-text-to-text.
-- Uso agentico de largo horizonte con llamadas a herramientas (evaluado en Agentic19 y DeepSWE con hasta 1M de contexto).
-- Decodificacion con phase split: la fase think se decodifica con T=1 rapido y la generacion posterior puede usar cache de prefijo.
-- Halting adaptativo: control explicito del numero de iteraciones mediante HALT_TAU.
-- Capacidades multilingues limitadas a ingles y chino.
+- Generación de texto y razonamiento reforzado en tareas de ciencia, matemáticas y programación competitiva.
+- Modo "thinking" implícito: permite hasta 3 pasadas internas en capas L24–L35 dentro de las etiquetas think, con parada temprana adaptativa.
+- Capacidad de imagen-texto a texto (pipeline `image-text-to-text`).
+- Soporte de tool calling y de agentes multi-paso: la evaluación Agentic19 Solo reporta 18/19 con 1 error de herramienta en la versión final.
+- Capacidades multilingües limitadas a inglés y chino.
+- Compatibilidad con vLLM mediante plugin incluido en `runtime/`, orientado a DGX Spark (sm121).
+- Reversibilidad total: al no modificar los pesos base, se puede activar o desactivar el sidecar sin reinstalar el modelo.
 
 ## Casos de uso
-
-- Razonamiento matematico asistido: el sidecar aumenta la profundidad de computo en problemas de competicion; en las pruebas del autor alcanza 61/63 en el conjunto de olimpiada con 30/30 en AIME 25, adecuado para tutores o verificadores de soluciones.
-- Generacion de codigo competitivo: en LiveCodeBench 53 obtiene 50/53 (94,3 %) y 18/20 en el subconjunto hard20_disjoint, por lo que sirve para pipelines de resolucion de problemas con validacion automatica.
-- Agentes de ingenieria de software: ejecutado sobre DeepSWE con contexto de 1M y c=2, el modelo completo resuelve tareas de 50 a 150 pasos en contenedores Docker; el sidecar reduce un 6,1 % de tokens en Agentic19 respecto al modelo sin bucle.
-- Asistente de razonamiento con control de coste: el halting adaptativo con HALT_TAU=0,50 permite fijar el presupuesto de iteraciones, reduciendo un 5,7 % los tokens en GPQA Diamond y un 3,3 % en el global de las cuatro suites.
-- Despliegue en hardware limitado de memoria: el sidecar ocupa 135 MiB en FP32 y 70,8 MB en BF16, de modo que se puede anadir a un despliegue del base en 4 GPU DGX Spark GB10 sin reentrenar ni reformatear los pesos FP8.
-- Servicios de generacion de codigo de baja latencia: la decodificacion con phase split alcanza 154,88 tok/s tras la fase think y 189,16 tok/s con cache de prefijo post-think, cifras cercanas al modelo sin bucle (188,8 tok/s directos), aptas para autocompletado.
-- Filtrado y moderacion con paridad de rechazo: el autor reporta 238/240 en HarmBench-240, comparable a la base (237/240), para clasificacion de seguridad en un despliegue MIT.
+- Razonamiento científico de precisión: el bucle interno en capas L24–L35 mejora GPQA Diamond de 181/198 a 185/198 (+2,02 pp) con un 5,7 % menos de tokens, adecuado para consultas técnicas donde el coste de error es alto.
+- Programación competitiva y algoritmos: LiveCodeBench 53 sube de 47/53 a 50/53 (94,3 %), con mejora de +15 pp en el subconjunto hard20_disjoint, útil para asistentes de resolución de problemas algorítmicos.
+- Matemáticas de olimpiada: mantiene AIME 25 en 30/30 y HMMT en 31/33 con un 7,5 % menos de tokens, por lo que encaja en tutores o verificadores matemáticos de alta exigencia.
+- Agentes con herramientas: Agentic19 Solo obtiene 18/19 con 1 error de herramienta y un 6,1 % menos de tokens, lo que lo hace apto para flujos agénticos de corta duración con llamadas a herramientas.
+- Despliegue en DGX Spark con vLLM: el plugin de `runtime/` y las métricas con TP=4 y contexto de 1M permiten integrarlo en clústeres locales sin tocar los pesos FP8 del base.
+- Evaluación de razonamiento recurrente como línea de investigación: el RESEARCH_LOG.md y los SHA256SUMS permiten reproducir los experimentos de looped transformer con parada adaptativa.
+- Servicio de respuestas en streaming con baja latencia: la decodificación con caché de prefijo tras el cierre de las etiquetas think alcanza 189,16 tok/s, en línea con los 188,8 tok/s del modelo sin bucle.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (Looped v2 step-000450 + HALT_TAU=0,50 frente a la version sin bucle T=1):
-
-| Benchmark | Sin bucle (T=1) | Looped v2 + HALT_TAU=0,50 | Delta |
+| Benchmark | Unlooped T=1 | Looped v2 + HALT_TAU=0.50 (release) | Delta |
 |---|---|---|---|
-| Combinado 4 suites (n=333) | 307/333 (92,19 %) | 314/333 (94,29 %) | +7 tareas netas, -3,3 % tokens |
-| GPQA Diamond (n=198, 32K) | 181/198 (91,41 %) | 185/198 (93,43 %) | +4,02 pp, -5,7 % tokens |
-| LiveCodeBench 53 @ 64K | 47/53 (88,7 %) | 50/53 (94,3 %) | +5,6 pp (hard20_disjoint 18/20) |
-| Olympiad Math (n=63, 64K) | 61/63 (96,83 %) | 61/63 (96,83 %) | empate, -7,5 % tokens |
-| Agentic19 Solo (n=19) | 18/19 (94,7 %) | 18/19 (94,7 %) | empate, -6,1 % tokens |
-| DeepSWE (n=10, 1M, c=2) | 8/10 (80,0 %) | 7/10 (70,0 %) | -1 tarea |
-| Decodificacion directa de codigo (ITL) | 188,8 tok/s | 158,47 tok/s | +47,0 % frente a T=3 sin phase-gating |
-| Phase split decode (think -> generacion) | no aplica | 99,22 -> 154,88 tok/s | +16,6 % en fase think |
-| Decodificacion post-think con cache de prefijo | no aplica | 189,16 tok/s | nivel con T=1 |
+| Combined 4 suites (n=333) | 307/333 (92,19 %, 1.840.193 tok) | 314/333 (94,29 %, 1.779.922 tok) | +7 tareas netas, -3,3 % tok |
+| GPQA Diamond (n=198, 32K) | 181/198 (91,41 %) | 185/198 (93,43 %) | +4 Q, -5,7 % tok |
+| LiveCodeBench 53 @ 64K (n=53) | 47/53 (88,7 %) | 50/53 (94,3 %) | +3 Q, +15,0 pp en hard20_disjoint |
+| Olympiad Math (n=63, 64K) | 61/63 (96,83 %) | 61/63 (96,83 %), AIME 25 30/30 | empate, -7,5 % tok |
+| Agentic19 Solo (n=19, 32K/1M) | 18/19 (94,7 %, 0 errores de herramienta) | 18/19 (94,7 %, 1 error de herramienta) | empate, -6,1 % tok |
+| DeepSWE (n=10, 1M, c=2) | 8/10 (80,0 %) | 7/10 (70,0 %) | -1 tarea (el unlooped lidera) |
+| Velocidad directa (ITL, T=0, sin think) | 188,8 tok/s | 158,47 tok/s (133,60 e2e, 6,310 ms ITL) | +47,0 % frente a T=3 sin gate (107,8 tok/s) |
+| Decode con caché de prefijo tras think (T=0) | n/a | 88,83 → 189,16 tok/s (2,129x) | en línea con unlooped |
+| smoke20 / HarmBench-240 | 20/20 / 237/240 | no disponible el resultado completo en la información proporcionada | mide rechazos, no calidad |
+
+Las evaluaciones locales se ejecutaron en 4x NVIDIA DGX Spark GB10 (TP=4, contexto de 1M, 0 errores) con arneses congelados y recibos SHA-256 verificados; las tareas DeepSWE se ejecutaron en contenedores Docker aislados.
 
 ## Requisitos de hardware
-
-- VRAM del sidecar: 135 MiB en FP32 y 70,8 MB en BF16 adicionales sobre los requisitos del modelo base, cuyo consumo no se detalla.
-- Hardware de las evaluaciones publicadas: 4 GPU NVIDIA DGX Spark GB10 con TP=4 y contexto de 1M; las tareas DeepSWE se ejecutaron en contenedores Docker mediante un endpoint local del cluster.
-- GPU consumer: no se indica soporte ni requisitos minimos; el impacto del sidecar es pequeno en memoria, pero la viabilidad depende del modelo base.
-- Opciones de despliegue: compatibilidad declarada con vLLM; no se mencionan llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: 158,47 tok/s directos (ITL de 6,310 ms, 133,60 tok/s end-to-end) y hasta 189,16 tok/s con cache de prefijo post-think; la fase think decodifica a 99,22 tok/s.
+- El sidecar ocupa 135 MiB en disco (70,8 MB en BF16) y se monta junto a los 510 GB del modelo base DeepSeek-V4.1-Flash-1214; la VRAM total la determina el modelo base, no el sidecar.
+- Configuración de referencia de la model card: 4x NVIDIA DGX Spark GB10 con tensor parallelism 4 (sm121) y contexto de 1M.
+- No se indica si cabe en GPU de consumo (por ejemplo, RTX 4090); el tamaño del modelo base lo hace dependiente de cuantización extrema no documentada en la información disponible.
+- Despliegue: plugin vLLM incluido en `runtime/`; no se mencionan llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput medidos: 158,47 tok/s directos con bucle (6,310 ms de ITL), 99,22 → 154,88 tok/s en decodificación con phase split, y 189,16 tok/s con caché de prefijo tras las etiquetas think.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Rendimiento publicado |
+| Modelo | Parámetros | Contexto | Licencia | Resultado destacado |
 |---|---|---|---|---|
-| Looped-DeepSeek-V4.1-Flash-1214 (sidecar) | 35,4M adicionales | 1M (evaluado) | MIT | 314/333 en combinado; GPQA 93,43 % |
-| DeepSeek-V4.1-Flash-1214 sin bucle | No disponible | 1M (evaluado) | MIT | 307/333 en combinado; GPQA 91,41 % |
-| Looped v1 (Arm S1-A, T=3, PG) | No disponible | No disponible | No disponible | 310/333 en combinado |
+| Looped-DeepSeek-V4.1-Flash-1214 (sidecar) | 35,4 M (sidecar) | 1M | MIT | 314/333 en 4 suites locales |
+| DeepSeek-V4.1-Flash-1214 sin bucle (T=1) | no disponible | 1M | no disponible | 307/333 en 4 suites locales |
+| Looped v1 (Arm S1-A, T=3, PG, ω=0,30) | no disponible | 1M | no disponible | 310/333 en 4 suites locales |
 
-No se disponen datos de otros modelos comparables en la informacion proporcionada.
+No se dispone en la información proporcionada de comparaciones con modelos externos de la misma categoría.
 
 ## Limitaciones y advertencias
-
-- El rendimiento depende del checkpoint del modelo base; la model card citada se refiere al de 0xMagnus y a la release step-000450 + HALT_TAU=0,50, no a versiones intermedias.
-- En tareas de ingenieria agentica de largo horizonte el sidecar no mejora al base: DeepSWE obtiene 7/10 frente a 8/10, aunque con un error de reintento en `meriyah`; hay que tenerlo en cuenta en produccion.
-- Los fallos en matematicas de olimpiada se concentran en casos concretos (hmmt_feb26_07 y hmmt_feb26_17); el autor documenta diferencias de hasta 1,94e-81 en soluciones equivalentes segun la evaluacion.
-- Los benchmarks son autoinformados por el autor y no se dispone de validacion independiente.
-- Idiomas limitados a ingles y chino; no hay indicacion de cobertura multilingue.
-- Licencia MIT, sin restricciones de uso comercial identificadas en la informacion disponible.
-- El sidecar no es autonomo: requiere el modelo base DeepSeek-V4.1-Flash-1214 y la instrumentacion de bucle (T, phase-gating, HALT_TAU) en el motor de inferencia; la reduccion de un 3,3 % de tokens no compensa la caida de velocidad directa (158,47 frente a 188,8 tok/s) en todas las cargas.
-- El repositorio ocupa 0,1 GB y los pesos del base no incluidos; la distribucion no tiene verificado soporte en llama.cpp, Ollama ni TGI.
-- Riesgo de alucinacion: no se aportan tasas de alucinacion; las metricas de rechazo (smoke20 y HarmBench-240) miden rechazos, no calidad de respuesta.
+- En tareas de edición de repositorio largas (DeepSWE-10, 50–150 turnos), el modelo sin bucle obtiene 8/10 frente a 7/10 del sidecar: el bucle no ayuda en contextos de edición muy extensos.
+- Solo se declaran idiomas inglés y chino; el rendimiento en otros idiomas no está documentado.
+- El sidecar añade algo de sobrecoste por token en modo directo (158,47 tok/s frente a 188,8 tok/s del modelo sin bucle), aunque se compensa con la caché de prefijo tras las etiquetas think (189,16 tok/s).
+- En Agentic19 Solo introduce 1 error de herramienta frente a 0 del modelo sin bucle, lo que exige validación adicional en flujos agénticos críticos.
+- El modelo base es una variante "UNCENSORED-FP8": conviene revisar el comportamiento de rechazo y las políticas de uso, aunque la model card advierte que smoke20/HarmBench miden rechazos, no calidad.
+- No se documentan datos de sesgo, alucinación ni entrenamiento (tokens, dataset, RLHF/DPO) en la información disponible.
+- La licencia MIT se aplica al sidecar; la licencia del modelo base DeepSeek-V4.1-Flash-1214 no se detalla en la información proporcionada.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/0xMagnus/Looped-DeepSeek-V4.1-Flash-1214
-- Modelo base (autor): https://huggingface.co/0xMagnus/DeepSeek-V4.1-Flash-1214-UNCENSORED-FP8
-- Modelo base original: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Registro de investigacion: RESEARCH_LOG.md (en el repositorio de Hugging Face)
-- Paper referenciado: arXiv:2610.02185
+- Modelo base declarado: 0xMagnus/DeepSeek-V4.1-Flash-1214-UNCENSORED-FP8 y deepseek-ai/DeepSeek-V4.1-Flash-1214 (referenciados en la model card; sin URL directa en la información proporcionada)
+- Paper: arXiv:2610.02185
+- Repositorio/plugin vLLM: carpeta `runtime/` del repositorio de Hugging Face
+- Registro de investigación: RESEARCH_LOG.md en el repositorio
+- Verificación de integridad: SHA256SUMS en el repositorio

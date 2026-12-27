@@ -2,84 +2,100 @@
 
 ## Resumen
 
-`mradermacher/Qwen4-35B-A3B-uncensored-lucid2-v2-i1-GGUF` es un repositorio de cuantizaciones GGUF generadas por mradermacher a partir del modelo base `electroglyph/Qwen4-35B-A3B-uncensored-lucid2-v2`. El nombre indica un modelo derivado de la familia Qwen4 con arquitectura MoE (35B de parametros totales y aproximadamente 3B activos) y una variante "uncensored" con ajuste adicional denominado "lucid2-v2". La model card del repositorio es practicamente un volcado de metadatos de la herramienta de cuantizacion y no incluye informacion tecnica narrativa, benchmarks ni detalles de entrenamiento.
+`mradermacher/Qwen4-35B-A3B-uncensored-lucid2-v2-i1-GGUF` es una colección de cuantizaciones GGUF con pesos calibrados mediante matriz de importancia (imatrix) del modelo base `electroglyph/Qwen4-35B-A3B-uncensored-lucid2-v2`. Lo publica mradermacher, un cuantizador habitual en Hugging Face, y va dirigido a equipos que quieren ejecutar en local un modelo de gran tamaño sin necesidad de la versión en precisión completa.
 
-El valor de este repositorio es practico: ofrece el modelo en multiples niveles de cuantizacion (desde IQ1_S e IQ2_XXS hasta Q6_K) para ejecucion local en llama.cpp y derivados. El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y la licencia, los idiomas y el pipeline no estan declarados. Al tratarse de una derivacion "uncensored" sin ficha tecnica del autor, la evaluacion en produccion exige auditar el comportamiento y los aspectos legales antes de su uso.
+El nombre indica una arquitectura de mezcla de expertos (MoE) con aproximadamente 35.000 millones de parámetros totales y unos 3.000 millones activos por token, aunque los metadatos del Hub registran 56.376.690.560 parámetros en los pesos completos, una cifra que no coincide con la nomenclatura del nombre y que conviene tratar con cautela. La model card solo documenta una versión afinada con «shared-subspace-steering» y orientada a conversación en inglés, sin detalles sobre entrenamiento, longitud de contexto ni licencia.
+
+Su relevancia práctica es acotada pero concreta: el repositorio ofrece 28 variantes de cuantización entre 20,1 GB (IQ1_S) y 51,8 GB (Q6_K), lo que permite desplegar modelos de este tamaño en estaciones de trabajo con 24-48 GB de VRAM o en configuraciones con descarga de capas a CPU. El repositorio completo ocupa 687,6 GB y acumula 8579 descargas y 0 «likes» en el momento de redactar esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE derivada de la familia Qwen4 (segun el identificador del modelo; no confirmada en la model card) |
-| Parametros totales | 35B (segun el identificador del modelo) |
-| Parametros activos | ~3B (segun el identificador "A3B") |
+| Arquitectura | Transformer con mezcla de expertos (MoE), segun la nomenclatura A3B del nombre; no se detalla en la model card |
+| Parametros totales | 56.376.690.560 segun metadatos del Hub; el nombre indica 35B (dato contradictorio, no confirmado) |
+| Parametros activos | 3.000 millones aproximados segun la nomenclatura A3B; no confirmado en la model card |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponibles |
+| Tipos de cuantizacion | i1 (imatrix dinámico): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_1, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K; también existe un repositorio de cuantizaciones estáticas |
+| Idiomas soportados | Ingles (segun la model card del modelo base; no se documentan otros) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones con imatrix/pesos ponderados) |
-| Versión de cuantizacion | quantize_version 2; output_tensor_quantised 1; convert_type hf |
+| Formato de pesos | GGUF (incluye fichero imatrix de 0,5 GB para generar cuantizaciones propias) |
 
 ## Arquitectura y entrenamiento
 
-Segun el identificador, el modelo sigue una arquitectura Mixture of Experts (MoE) de 35B parametros totales con ~3B activos por token. Los metadatos de la model card unicamente confirman que las cuantizaciones se han generado con la herramienta de mradermacher (quantize_version 2, output_tensor_quantised 1, convert_type hf) usando pesos ponderados e imatrix, a partir del modelo `electroglyph/Qwen4-35B-A3B-uncensored-lucid2-v2`.
+La model card únicamente declara que se trata de cuantizaciones «weighted/imatrix» del modelo `electroglyph/Qwen4-35B-A3B-uncensored-lucid2-v2`, con `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`. No aporta información sobre estructura interna, número de capas, dimensión de las cabezas de atención, número de expertos ni política de enrutamiento. Tampoco se indica la longitud de contexto nativa ni si el modelo incorpora mecanismos de atención lineal o decodificación especulativa.
 
-No hay informacion sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset, ni si se aplicaron tecnicas como RLHF, DPO o ajuste fino adicional en la variante "lucid2-v2". Tampoco se documentan innovaciones especificas de atencion o decodificacion. El sufijo "uncensored" indica que el ajuste elimina o reduce los filtros de rechazo del modelo original, sin que se detalle la metodologia.
+El tag `shared-subspace-steering` de la model card sugiere que el modelo base fue modificado mediante técnicas de direccionamiento en subespacios compartidos, presumiblemente para reducir los rechazos o el comportamiento censurado («uncensored» en el nombre). Se desconoce si el ajuste se aplicó antes o después del entrenamiento de instrucciones, qué datos se usaron y si hubo fases de RLHF o DPO. No hay información sobre el volumen de tokens de entrenamiento ni sobre la composición del corpus.
 
 ## Capacidades
 
-- Generacion de texto en base a la arquitectura Qwen4 original, aunque no hay evaluacion publicada en la model card.
-- Razonamiento y codigo: presumibles por la familia Qwen, sin datos verificables en el repositorio.
-- Capacidades multilingues: no disponibles (no declaradas en la model card).
-- Soporte de tool calling y function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Modo de razonamiento con etiquetas think: no disponible.
-- Vision y audio: no disponible.
-- Comportamiento "uncensored": sin filtros de rechazo segun la denominacion del autor, sin detalles tecnicos.
+- Generación de texto conversacional en inglés, orientada a diálogo multi-turno segun los tags `conversational` y `en`.
+- Razonamiento general y capacidad de seguir instrucciones, aunque no hay evaluación documentada que lo respalde.
+- Uso como modelo «uncensored», es decir, con probabilidad reducida de rechazar solicitudes gracias al direccionamiento en subespacios compartidos.
+- Compatibilidad con endpoints estándar del Hub (`endpoints_compatible`), lo que permite servirlo mediante la inferencia de Hugging Face o motores compatibles.
+- No consta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento con etiquetas think.
+- Multilingüismo: no documentado; la model card solo lista inglés.
+- Ejecución en CPU y GPU a través de llama.cpp y derivados gracias al formato GGUF.
 
 ## Casos de uso
 
-- Ejecucion local de un modelo MoE de 35B en hardware de consumo: las cuantizaciones IQ4_XS, Q4_K_M o Q3_K_M permiten desplegar el modelo en GPUs de 16-24 GB de VRAM, aprovechando que solo ~3B parametros estan activos por token.
-- Experimentacion en investigacion sobre alineamiento: el ajuste "uncensored" permite estudiar diferencias de comportamiento entre el modelo base y la variante sin filtros, siempre que el uso cumpla la politica de la institucion.
-- Generacion de codigo en local: si el modelo hereda las capacidades de Qwen4, puede integrarse en entornos de desarrollo sin conexion para autocompletado y explicacion de codigo.
-- Chat multi-turno offline: el formato GGUF y las cuantizaciones Q5_K_M o Q6_K permiten desplegar el modelo en llama.cpp/Ollama para conversaciones privadas sin enviar datos a servicios externos.
-- Prototipado de agentes: el modelo puede actuar como backend en frameworks de agentes para pruebas de concepto, aunque no hay confirmacion de soporte de tool calling.
-- Evaluacion comparativa de cuantizaciones: este repositorio es util para comparar calidad y velocidad entre los 24 niveles de cuantizacion disponibles (de IQ1_S a Q6_K) sobre el mismo modelo base.
+- Despliegue conversacional local: sirve para construir un asistente en inglés en estaciones de trabajo sin conexión externa, cargando la cuantización i1-Q4_K_M (36,7 GB) en un equipo con 48-64 GB de RAM o VRAM y atendiendo conversaciones multi-turno.
+- Prototipado e investigación sobre modelos MoE: los 28 niveles de cuantización permiten estudiar la degradación de calidad entre IQ1_S (20,1 GB) y Q6_K (51,8 GB) manteniendo la misma arquitectura base, útil para trabajos sobre pareto de cuantización.
+- Evaluación de direccionamiento de comportamiento: al venir de una versión «lucid2-v2» con shared-subspace-steering, es un candidato para comparar tasas de rechazo frente al modelo sin ajustar, siempre que se disponga de un banco de pruebas propio.
+- Generación de texto offline en entornos con requisitos de privacidad: con cuantizaciones de 20-30 GB se puede ejecutar en una única estación de trabajo usando llama.cpp, sin salida a internet.
+- Fine-tuning de bajo rango sobre GGUF y modelos de pesos abiertos: la disponibilidad del fichero imatrix (0,5 GB) y del repositorio de pesos originales facilita ajustes con LoRA/QLoRA antes de recuantizar.
+- Demostraciones y experimentación docente: la cantidad de variantes y la ausencia de pesos en formato safetensors en este repositorio simplifican la tarea de enseñar el flujo de cuantización con llama.cpp.
+- Integración en pipelines de inferencia compatibles con el Hub: el tag `endpoints_compatible` permite servirlo detrás de una API compatible con OpenAI a través de llama-cpp-python o vLLM en modo GGUF, siempre que la arquitectura esté soportada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni comparativas con modelos de referencia, y tampoco hay datos de perplexity por nivel de cuantización más allá de las notas cualitativas del autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2-3 GB con cuantizaciones IQ1_S/IQ2_XXS (calidad muy degradada), 6-8 GB con Q3_K_M/IQ3_S, 10-12 GB con Q4_K_M, 14-16 GB con Q5_K_M y 18-20 GB con Q6_K. Cifras aproximadas basadas en el tamano de 35B parametros y el tipo de cuantizacion; no confirmadas por el autor.
-- GPU recomendadas: RTX 4080/4090 (16-24 GB) para cuantizaciones Q4_0, Q4_K_M, Q5_K_M y Q6_K; L4/A10 (24 GB) o L40S/A100 (40-80 GB) para mayor throughput con mayor contexto.
-- Cabe en GPU de consumo: si, con cuantizaciones Q4_0, Q4_1, Q4_K_M, IQ4_XS y superiores en GPUs de 12-24 GB; las cuantizaciones Q2/Q3 permiten incluso GPUs de 6-8 GB con calidad inferior.
-- Opciones de despliegue: llama.cpp (formato nativo), Ollama, LM Studio, y servidores derivados como llama-server o vLLM si soporta GGUF via llamacpp backend.
-- Latencia y throughput estimados: no disponibles; al ser un MoE con ~3B activos, se espera una tasa de generacion similar a modelos de 3B densos en cuantizaciones Q4_K_M, pero no hay mediciones publicadas.
+- VRAM estimada segun cuantizacion (modelo de 56.376 millones de parámetros segun el Hub; si el nombre de 35B fuese correcto las cifras serian inferiores):
+  - i1-IQ1_S / IQ1_M: 20,1-20,9 GB -> cabe en GPU de 24 GB con margen muy ajustado; calidad muy degradada segun el autor.
+  - i1-IQ2_* / Q2_K: 22,2-25,7 GB -> RTX 4090 (24 GB) solo con cuantizaciones de 22-23 GB; por encima hay que repartir con CPU.
+  - i1-IQ3_* / Q3_K_*: 26,4-31,0 GB -> requiere A6000 (48 GB) o reparto entre GPU y RAM.
+  - i1-IQ4_XS / Q4_K_S / Q4_K_M: 31,6-36,7 GB -> una A100 40 GB o una RTX 6000 Ada 48 GB; en 24 GB hay que descargar capas a CPU.
+  - i1-Q5_K_* / Q6_K: 40,8-51,8 GB -> A100 80 GB, H100 80 GB o dos GPU de 24 GB con tensores paralelos.
+- GPU recomendadas: A100 80 GB o H100 80 GB para cuantizaciones Q5 y Q6; RTX 6000 Ada 48 GB o L40S 48 GB para Q4; RTX 4090 24 GB solo con IQ1/IQ2 o con descarga de capas.
+- Consumo en consumer GPU: cabe en una RTX 3090/4090 (24 GB) únicamente con cuantizaciones IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S o, muy justo, IQ2_M. Para Q4_K_M se recomienda 48 GB de VRAM o 64 GB de RAM combinados.
+- Opciones de despliegue: llama.cpp, llama-cpp-python y Ollama son los motores naturales para archivos GGUF. vLLM y TGI requieren soporte de la arquitectura concreta, no confirmado. Los endpoints del Hub son utilizables si la arquitectura está soportada.
+- Latencia y throughput: no disponibles. El propio autor advierte de que cuantizaciones como Q4_0 son «fast, low quality» y Q4_K_M «fast, recommended», pero sin cifras medidas.
 
 ## Comparativa con modelos similares
 
+No se dispone de datos de rendimiento ni de especificaciones del modelo original, por lo que la comparativa se limita a la disponibilidad de variantes.
+
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| mradermacher/Qwen4-35B-A3B-uncensored-lucid2-v2-i1-GGUF | 35B (3B activos) | no disponible | no disponible | no disponible | GGUF, 24 cuantizaciones |
-| electroglyph/Qwen4-35B-A3B-uncensored-lucid2-v2 (modelo fuente) | 35B (3B activos) | no disponible | no disponible | no disponible | safetensors presumible; no confirmado |
-| Modelo original Qwen4-35B-A3B | 35B (3B activos) | no disponible | no disponible | no disponible | no disponible |
+| Qwen4-35B-A3B-uncensored-lucid2-v2 (i1-GGUF, mradermacher) | 56.376M segun Hub (nombre indica 35B) | no disponible | no disponible | no disponible | Hugging Face, 28 cuantizaciones |
+| Qwen4-35B-A3B-uncensored-lucid2-v2 (electroglyph, original) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Qwen4-35B-A3B-uncensored-lucid2-v2-GGUF (mradermacher, cuantizaciones estáticas) | 56.376M segun Hub | no disponible | no disponible | no disponible | Hugging Face |
+| Otros modelos MoE ~35B-A3B en GGUF | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No hay datos publicados para comparar rendimiento, licencia ni contexto entre estas variantes.
+No hay datos suficientes para comparar frente a alternativas de la misma categoría (por ejemplo, modelos MoE de tamaño equivalente en inglés y sin censura), y cualquier afirmación al respecto sería especulativa.
 
 ## Limitaciones y advertencias
 
-- La model card no contiene informacion sobre licencia, idiomas, contexto ni evaluaciones; el uso comercial requiere verificar la licencia del modelo fuente (`electroglyph/Qwen4-35B-A3B-uncensored-lucid2-v2`).
-- El repositorio tiene 0 descargas y 0 likes, sin evidencia de validacion por parte de la comunidad.
-- El ajuste "uncensored" implica ausencia de filtros de rechazo; puede generar contenido sensible, sesgado o inapropiado y no es adecuado para aplicaciones de cara al usuario sin moderacion adicional.
-- Riesgo de alucinacion no medido; sin benchmarks publicados no se puede estimar su fiabilidad frente al modelo original.
-- Las cuantizaciones de baja precision (IQ1_S, IQ2_XXS, IQ2_S) degradan notablemente la calidad y el seguimiento de instrucciones.
-- No hay confirmacion de soporte de tool calling, razonamiento multi-paso ni multilinguismo.
-- Al ser un repositorio de cuantizaciones derivado, cambios o mejoras del modelo base pueden no estar reflejados.
+- Licencia no disponible: no se puede confirmar si se permite uso comercial. Este es el principal bloqueo antes de considerar despliegues en producción.
+- Discrepancia de tamaño: el nombre indica 35B-A3B pero los metadatos del Hub registran 56.376.690.560 parámetros. Hay que verificar la arquitectura real antes de planificar el hardware.
+- Idiomas: solo se documenta inglés. No hay garantía de comportamiento en castellano ni en otros idiomas.
+- Censura retirada: el apellido «uncensored» y el tag de shared-subspace-steering implican que el modelo puede generar contenido sensible que otros asistentes rechazarían. Se necesita filtrar la salida si se expone a usuarios finales.
+- Sin benchmarks: no hay datos objetivos de calidad ni de degradación por cuantización; las notas del autor («for the desperate», «lower quality») son subjetivas.
+- Modelo derivado de un tercero: `electroglyph/Qwen4-35B-A3B-uncensored-lucid2-v2` no documenta datos de entrenamiento, composición del corpus ni procedencia, lo que impide auditar sesgos o posibles contaminaciones.
+- Riesgo de alucinación: no hay evaluación; en ausencia de datos sobre RLHF o DPO, la fiabilidad factual no puede presumirse.
+- Formato GGUF: los ficheros de cuantización son de un solo uso para inferencia; el fine-tuning directo sobre ellos está limitado y requeriría trabajar con los pesos originales.
+- Tamaño del repositorio: 687,6 GB en total; descargar el repositorio completo no es viable en la mayoría de entornos, hay que elegir una única variante.
+- Fechas de creación y actualización muy recientes (24 y 25 de diciembre de 2026) con 0 «likes»: no hay evidencia de validación por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mradermacher/Qwen4-35B-A3B-uncensored-lucid2-v2-i1-GGUF
-- Modelo fuente: https://huggingface.co/electroglyph/Qwen4-35B-A3B-uncensored-lucid2-v2
-- Herramienta de cuantizacion de mradermacher: https://huggingface.co/mradermacher (perfil del autor)
+- Repositorio GGUF (i1): https://huggingface.co/mradermacher/Qwen4-35B-A3B-uncensored-lucid2-v2-i1-GGUF
+- Repositorio GGUF estático: https://huggingface.co/mradermacher/Qwen4-35B-A3B-uncensored-lucid2-v2-GGUF
+- Modelo base: https://huggingface.co/electroglyph/Qwen4-35B-A3B-uncensored-lucid2-v2
+- Vista general y lista de descargas (hf.tst.eu): https://hf.tst.eu/model#Qwen4-35B-A3B-uncensored-lucid2-v2-i1-GGUF
+- Fichero imatrix: https://huggingface.co/mradermacher/Qwen4-35B-A3B-uncensored-lucid2-v2-i1-GGUF/resolve/main/Qwen4-35B-A3B-uncensored-lucid2-v2.imatrix.gguf
+- Cuantización recomendada Q4_K_M: https://huggingface.co/mradermacher/Qwen4-35B-A3B-uncensored-lucid2-v2-i1-GGUF/resolve/main/Qwen4-35B-A3B-uncensored-lucid2-v2.i1-Q4_K_M.gguf
+- Guia de uso de GGUF enlazada por la model card: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

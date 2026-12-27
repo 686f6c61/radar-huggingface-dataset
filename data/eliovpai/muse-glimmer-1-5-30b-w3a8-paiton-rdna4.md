@@ -2,112 +2,109 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-W3A8-Paiton-RDNA4 es una cuantizacion de 3 bits (W3A8) del modelo multimodal Muse-Glimmer-1.5-30B de Meta, publicada por EliovpAI. El modelo base es un transformer de 30.000 millones de parametros con ventana de contexto de hasta 262.144 tokens y una torre de vision incluida en el repositorio. La cuantizacion se ha realizado con un proceso GPTQ propio que mantiene algunas matrices en 4 bits y otras en 3 bits, con escalas afinadas despues contra las salidas del modelo de 16 bits.
+Muse-Glimmer-1.5-30B-W3A8-Paiton-RDNA4 es una cuantizacion de 3 bits (W3A8) del checkpoint de 16 bits meta-models/Muse-Glimmer-1.5-30B, publicada por EliovpAI. El trabajo pertenece a un tercero y no cuenta con el respaldo de Meta. El objetivo es ejecutar un modelo de 30.000 millones de parametros con capacidad multimodal dentro de una unica GPU de consumo profesional AMD Radeon AI PRO R9700 de 32 GB (gfx1201), algo que el checkpoint original en BF16 no permite.
 
-El resultado ocupa 16,6 GB y esta disenado para ejecutarse en una unica GPU AMD Radeon AI PRO R9700 (gfx1201, 32 GB de VRAM) mediante el contenedor Paiton y el plugin paiton-vllm-plugin. Segun el autor, la perdida de calidad frente al modelo original es moderada: la divergencia KL es de 0,055 en textos de prueba y de 0,034 en textos de razonamiento, con caidas pequenas en GSM8K (97,0 % frente a 97,1 %) y HumanEval (99,1 % frente a 97,9 %).
+La cuantizacion emplea GPTQ propio con matrices mixtas de 3 y 4 bits, una base Hadamard-128 en bloque para las matrices de atencion y MLP, activaciones E4M3 de 8 bits por token y escalas ajustadas tras GPTQ. El repositorio pesa 16,6 GB e incluye la parte de vision sin modificar en BF16 (vision.safetensors, 3,8 GB). La ventana de contexto por defecto es de 262.144 tokens.
 
-Su relevancia radica en que permite desplegar un modelo de 30B con contexto muy largo y modo de razonamiento configurable en hardware AMD consumer/profesional de gama alta, un nicho tradicionalmente desatendido frente al ecosistema CUDA. No obstante, el formato es propietario de Paiton: otras herramientas como llama.cpp o vLLM estandar no pueden cargar estos pesos.
+Es relevante porque demuestra la viabilidad de inferencia de un modelo de 30B multimodal en hardware AMD con ROCm mediante el runtime Paiton (plugin sobre vLLM), con pares de decodificacion especulativa (drafter DFlash2 en repositorio aparte). Con 133 descargas y publicado el 24 de diciembre de 2026, se trata de un proyecto reciente y de nicho, destinado a usuarios de RDNA4.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (detalles internos no disponibles en la model card) |
-| Parametros totales | 30B (segun nombre del modelo base; recuento sin verificar) |
-| Parametros activos | no disponible |
-| Longitud de contexto | Hasta 262.144 tokens |
-| Tipos de cuantizacion | W3A8: pesos a 3 bits (con 1 bit adicional por cada 8 pesos, 3,125 bits efectivos) y activaciones a 8 bits (E4M3); algunas matrices a 4 bits y 5 bits |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer denso, 52 bloques (segun la tabla de formato de pesos); base del modelo meta-models/Muse-Glimmer-1.5-30B |
+| Parametros totales | 30B (segun el nombre del modelo y el modelo base; recuento sin verificar) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 262.144 tokens por defecto |
+| Tipos de cuantizacion | W3A8 (pesos de 3 bits, activaciones E4M3 de 8 bits); mezcla de 3 y 4 bits en o_proj y down_proj; salida en 5 bits; embeddings en int8; vision en BF16 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors con formato propietario Paiton (manifest en `trunk/w3rot-manifest.json`) |
+| Formato de pesos | safetensors, con manifiesto de formato en trunk/w3rot-manifest.json y sumas de comprobacion en SHA256SUMS; solo compatible con el runtime Paiton |
+| Tamano del repositorio | 16,6 GB |
+| Libreria | Paiton (plugin vLLM, ROCm) |
+| GPU objetivo | AMD Radeon AI PRO R9700, gfx1201, 32 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de 30B con torre de vision en BF16 (3,8 GB, archivo `vision.safetensors`) que todavia no esta activada en el lanzador; el modelo procesa solo texto por ahora. La cuantizacion cuantiza a 3 bits las proyecciones de atencion (q, k, v y gate) y las proyecciones MLP de gate y up de los 52 bloques, con una escala de 16 bits por fila mas un bit adicional por cada 8 pesos vecinos que los desplaza medio nivel. Las matrices de salida de atencion (`o_proj`) y MLP (`down_proj`) se reparten entre 3 y 4 bits (16 y 19 bloques a 3 bits; 36 y 33 a 4 bits respectivamente), con una escala de 16 bits por cada 128 pesos. La matriz de salida usa 5 bits y el embedding de tokens usa int8 por filas.
+El modelo base es un transformer de 52 bloques con atencion completa y MLP, mas un modulo de vision que el servidor activa con el flag `--vision`. La cuantizacion no retrena el modelo completo: aplica GPTQ sobre el checkpoint de 16 bits (revision `4bc2b405`) y, para las matrices principales de atencion (q, k, v y gate) y MLP (gate y up), usa 3 bits con niveles de -4 a 3, una escala de 16 bits por fila y un bit adicional por cada 8 pesos vecinos que desplaza medio nivel (3,125 bits por peso efectivos). Las capas o_proj y down_proj se reparten entre 3 y 4 bits (16/36 y 19/33 bloques respectivamente), la matriz de salida usa 5 bits y los embeddings int8 por filas.
 
-Las entradas de las matrices del primer grupo se transforman a una base Hadamard-128 en bloques y se cuantizan a 8 bits (E4M3) por token antes de multiplicar. Tras el proceso GPTQ, las escalas se afinaron solas contra las salidas del modelo de 16 bits sin cambiar los niveles almacenados. La calibracion utilizo 2 millones de tokens de FineWeb-Edu, OASST2, CodeFeedback, NuminaMath-CoT, Hermes function calling, Aya y Cosmopedia, ademas de trayectorias SWE-Gym (MIT) y 1 millon de tokens generados por el propio modelo para problemas matematicos y de codigo. Las escalas se entrenaron con 4 millones de tokens de las mismas fuentes.
-
-La decodificacion especulativa se apoya en un drafter separado, `EliovpAI/Muse-Glimmer-1.5-30B-DFlash2-W4A8-Paiton-RDNA4`, que ve solo los ultimos 2.048 tokens, por lo que el rendimiento decae en respuestas que repiten texto mas alla de esa ventana.
+Las entradas de las matrices en 3 bits se almacenan en una base Hadamard-128 en bloque; el runtime transforma las activaciones a esa base, las cuantiza a 8 bits E4M3 por token y multiplica. Tras el GPTQ solo se entrenaron las escalas contra las salidas del modelo de 16 bits, sin cambiar los niveles almacenados. La calibracion uso 2 millones de tokens de FineWeb-Edu, OASST2, CodeFeedback, NuminaMath-CoT, Hermes function calling, Aya, Cosmopedia y trayectorias de SWE-Gym, mas 1 millon de tokens generados por el propio modelo de 16 bits (problemas de matematicas, codigo y preguntas autoformuladas, con filtro de duplicados de 8 palabras frente a GSM8K y HumanEval). Las escalas se ajustaron con 4 millones de tokens de las mismas fuentes. No hay datos del entrenamiento original del modelo base en la informacion disponible. El autor ofrece un drafter separado (DFlash2 W4A8) para decodificacion especulativa, que observa solo los ultimos 2.048 tokens.
 
 ## Capacidades
 
-- Generacion de texto conversacional con modo de razonamiento configurable (`reasoning_effort`: `low`, `medium`, `high`, `xhigh`) y etiquetas think.
-- Razonamiento matemático y resolucion de problemas, con rendimiento en GSM8K de 97,1 %.
-- Generacion de codigo, con HumanEval de 97,9 % y capacidad de resolver tareas de SWE-Gym en calibracion.
-- Ventana de contexto muy larga: hasta 262.144 tokens, con lectura de prompts de 47.000 tokens a 3.036 tok/s.
-- Decodificacion especulativa con drafter dedicado, que eleva el throughput por encima del modelo base.
-- Vision: la torre de vision esta presente en el repositorio en BF16 pero el lanzador no la usa todavia; no es una capacidad activa.
-- Tool calling / function calling: los datos de calibracion incluyen Hermes function calling, pero la model card no detalla el soporte como capacidad de inferencia.
-- Idiomas adicionales aun no confirmados en la informacion disponible.
+- Generacion de texto conversacional y razonamiento con niveles de esfuerzo ajustables (`reasoning_effort`: low, medium, high, xhigh; por defecto xhigh).
+- Entrada multimodal de imagenes cuando el servidor se inicia con `--vision` (pesa 3,8 GB en BF16 y se mantiene sin cuantizar).
+- Codigo y matematicas: el autor reporta cifras de GSM8K, HumanEval, LiveCodeBench y MMLU-Pro frente al modelo de 16 bits.
+- Decodificacion especulativa con drafter externo (DFlash2 W4A8) para acelerar la generacion.
+- Atencion a contextos muy largos: 262.144 tokens por defecto; lectura de prompts de 47K tokens a 3.046 tok/s.
+- Compatibilidad con vLLM via plugin Paiton en ROCm (no usa llama.cpp, Ollama ni TGI).
+- No se documentan en la informacion disponible capacidades de tool calling, agentes o audio.
 
 ## Casos de uso
 
-- Despliegue en servidor AMD: el formato esta disenado para una unica Radeon AI PRO R9700 de 32 GB con el contenedor Paiton, lo que permite servir un modelo de 30B sin depender de NVIDIA ni CUDA.
-- Asistentes conversacionales de contexto largo: con 262.144 tokens de ventana, el modelo puede mantener conversaciones multicanal o revisar documentos extensos, aunque el throughput decrece con prompts muy largos.
-- Analisis de codigo a nivel de repositorio: el modo de razonamiento y la calibracion con trayectorias SWE-Gym lo hacen adecuado para tareas de depuracion y generacion de parches; su HumanEval de 97,9 % lo respalda para autocompletado y generacion de tests.
-- Generacion de problemas matematicos y resolucion asistida: con GSM8K al 97,1 % y calibracion con NuminaMath-CoT, sirve como tutoria o generador de ejercicios; el modo `reasoning_effort` permite ajustar coste entre rapidez y precision.
-- Inferencia con razonamiento en produccion: el modo `low` no presenta diferencias significativas frente al modelo de 16 bits en QualityBench, por lo que es la opcion recomendada cuando se prioriza latencia y calidad cercana al original.
-- Experimentacion en investigacion sobre cuantizacion: el repositorio documenta el procedimiento GPTQ, el formato de cada matriz y las metricas KL, lo que lo convierte en una referencia replicable para estudios de compresion a 3 bits con activaciones int8.
-- Servicio con alto throughput: con 8 peticiones simultaneas y prompts cortos alcanza 707,8 tok/s totales en una sola GPU, apto para entornos de evaluacion o prototipado de agentes.
+- Atencion al cliente automatizada: con 262.144 tokens de contexto, el modelo puede mantener conversaciones multi-turno largas y leer historiales extensos en una sola GPU R9700 de 32 GB, a 210-261 tok/s con decodificacion especulativa.
+- Analisis de documentos tecnicos largos: la lectura de prompts de 47K tokens a 3.046 tok/s permite procesar informes extensos en servidores de 32 GB sin dividir el contexto.
+- Analisis de imagenes en produccion: con `--vision`, el autor reporta 779/1.000 y 2.334/3.000 respuestas correctas en tareas visuales, dentro del rango del modelo de 16 bits en MI355X, lo que lo hace apto para inspeccion de imagenes o extraccion de informacion visual.
+- Generacion de codigo en pipelines de desarrollo: HumanEval de 97,9 % frente al 99,1 % del modelo de 16 bits; la degradacion es pequena y medible, con coste de memoria reducido a 16,6 GB.
+- Razonamiento matematico en step-by-step: GSM8K de 97,1 % (frente a 97,0 % del 16 bits) hace viable usar el modelo para asistencia matematica con razonamiento en el nivel low sin perdida estadisticamente apreciable.
+- Inferencia en hardware AMD de consumo profesional: es uno de los pocos caminos documentados para correr un 30B multimodal en ROCm/gfx1201 con vLLM, relevante para laboratorios con nodos RDNA4.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card para este conjunto de pesos cuantizado frente al modelo de 16 bits (Radeon AI PRO R9700 a 300 W, imagen `muse-glimmer-1.5-30b-rocm10-vllm033-20261223-r1`, salvo indicacion):
-
-| Prueba | Modelo 16 bits | W3A8 | Notas |
-|---|---|---|---|
-| GSM8K | 97,0 % | 97,1 % | Perdio 8 y gano 9 de 2.638 respuestas |
-| HumanEval | 99,1 % | 97,9 % | Perdio 4 y gano 0 de 328 respuestas |
-| LiveCodeBench | 83,4 % | 79,4 % | Medido con pesos en kernels estandar sobre MI355X |
-| MMLU-Pro | 83,8 % | 81,8 % | Medido con pesos en kernels estandar sobre MI355X |
-| KL en textos de prueba (127 textos) | — | 0,055 | Mismo token mas probable en 91,6 % |
-| KL en textos de razonamiento (359 textos) | — | 0,034 | — |
-| QualityBench (7 pruebas, 3.977 preguntas) | — | Perdida de 0,7 puntos con `xhigh`; sin diferencia significativa con `low` | Medido sobre MI355X |
-
-Rendimiento de inferencia en la Radeon AI PRO R9700 (prompts cortos de 180 a 320 tokens, salvo indicacion):
-
 | Metrica | Valor |
 |---|---|
-| Decodificacion con / sin razonamiento (1 peticion) | 208,6 / 231,0 tok/s |
-| Throughput total con 1 / 2 / 4 / 8 peticiones simultaneas | 185,3 / 332,9 / 501,0 / 707,8 tok/s |
-| Lectura de prompt (47.000 tokens) | 3.036 tok/s |
+| Decodificacion ponderada, 1 peticion (BetterBench, prompts cortos), con/sin razonamiento | 210,3 / 261,2 tok/s |
+| Throughput total con 1 / 2 / 4 / 8 peticiones simultaneas | 198,6 / 333,0 / 504,5 / 702,0 tok/s |
+| Lectura de prompt (47K tokens) | 3.046 tok/s |
+| KL frente al modelo de 16 bits (127 textos, mismo token mas probable) | 0,055; 91,6 % |
+| KL en 359 textos de razonamiento | 0,034 |
+| GSM8K (16-bit / este) | 97,0 / 97,1 % (perdio 8, gano 9 de 2.638) |
+| HumanEval (16-bit / este) | 99,1 / 97,9 % (perdio 4, gano 0 de 328) |
+| Preguntas visuales (1.000, R9700) | 779 correctas (3 ejecuciones: 761-779) frente a 774-781 del 16-bit en MI355X |
+| LiveCodeBench, QualityBench xhigh | 79,4 % frente a 83,4 % |
+| MMLU-Pro, QualityBench xhigh | 81,8 % frente a 83,8 % |
+| Diferencia global en QualityBench xhigh / low | -0,7 puntos / sin diferencia significativa |
+
+La comparativa 4-bit del mismo autor reporta un KL de 0,032 frente a 0,055 de esta versión de 3 bits.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 16,6 GB; la model card indica una Radeon AI PRO R9700 de 32 GB como configuracion de referencia, con margen para conversaciones largas.
-- GPU recomendada: AMD Radeon AI PRO R9700 (gfx1201, RDNA4) con 32 GB. Otras GPU AMD no han sido validadas en la informacion disponible.
-- GPU NVIDIA: incompatible con el formato actual; no se documenta soporte CUDA.
-- Opciones de despliegue: exclusivamente el contenedor Paiton con el plugin `paiton-vllm-plugin` y el script `models/Muse-Glimmer-1.5-30B/run-muse-glimmer.sh`. La model card advierte que otros programas no pueden cargar este formato.
-- Latencia y throughput: 208,6 a 231,0 tok/s de decodificacion por peticion y hasta 707,8 tok/s totales con 8 peticiones concurrentes en una R9700 a 300 W. El throughput decae con prompts largos por el mayor coste por paso; el drafter solo ve los ultimos 2.048 tokens.
+- VRAM estimada: el modelo pesa 16,6 GB en disco (incluida la vision BF16 de 3,8 GB); con overhead de KV cache y buffers para 262.144 tokens cabe en una GPU de 32 GB, segun el autor.
+- GPU recomendada: AMD Radeon AI PRO R9700 (gfx1201, 32 GB); las pruebas de precision se hicieron en MI355X.
+- No hay version CUDA documentada: el formato solo carga en el runtime Paiton.
+- Opciones de despliegue: Paiton (plugin de vLLM para ROCm), con lanzador `models/Muse-Glimmer-1.5-30B/run-muse-glimmer.sh`; llama.cpp, Ollama y TGI no estan soportados.
+- Decodificacion especulativa: drafter DFlash2 W4A8 en repositorio separado, con 2.048 tokens de ventana.
+- Latencia y throughput: 210,3 tok/s de decodificacion ponderada (1 peticion con razonamiento), 261,2 sin razonamiento; 702 tok/s con 8 peticiones; 3.046 tok/s leyendo 47K tokens. Los prompts largos reducen los tok/s por paso.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Rendimiento documentado |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-W3A8-Paiton-RDNA4 (este) | 30B | 262.144 tokens | W3A8 (3,125 bits efectivos) | Apache 2.0 | Solo en Paiton/RDNA4; 16,6 GB |
-| Muse-Glimmer-1.5-30B-W4A8-Paiton-RDNA4 | 30B | 262.144 tokens | W4A8 | Apache 2.0 | Mismo autor; KL 0,032 frente a 0,055; mas preciso pero mas lento y con mas consumo de memoria |
-| Muse-Glimmer-1.5-30B (original) | 30B | 262.144 tokens | BF16 | Apache 2.0 | Referencia de calidad; requiere mucho mas hardware |
-| Otros modelos de 30B cuantizados a 3-4 bits (llama.cpp, exl2) | variable | variable | GGUF/EXL2 | variable | No compatibles con el formato Paiton; no disponibles para comparacion directa en la informacion |
+| Este modelo (W3A8, RDNA4) | 30B | 262.144 | 3 bits, GPTQ, Hadamard | Apache 2.0 | KL 0,055; GSM8K 97,1 %; HumanEval 97,9 % |
+| Muse-Glimmer-1.5-30B-W4A8-Paiton-RDNA4 | 30B | 262.144 (mismo base) | 4 bits | Apache 2.0 | KL 0,032; recomendado por el autor si se busca maxima fidelidad |
+| Muse-Glimmer-1.5-30B (16 bits, meta-models) | 30B | 262.144 (mismo base) | BF16 | no disponible en la informacion | KL 0; GSM8K 97,0 %; HumanEval 99,1 %; no cabe en 32 GB |
+
+No hay en la informacion disponible otros modelos cuantizados de 30B para RDNA4 que sirvan de comparativa directa.
 
 ## Limitaciones y advertencias
 
-- El autor declara que no se han realizado pruebas de seguridad sobre los pesos modificados; los resultados de seguridad y benchmarks de Meta corresponden al modelo original y no son transferibles.
-- El formato es propietario de Paiton: no puede cargarse con llama.cpp, Ollama, TGI ni vLLM estandar. Requiere el repositorio `paiton-vllm-plugin` y una GPU RDNA4 compatible.
-- La torre de vision esta en el repositorio en BF16 pero el lanzador no la activa; el modelo solo procesa texto en la version actual.
-- La calidad se degrada respecto al original en LiveCodeBench (79,4 frente a 83,4 %) y MMLU-Pro (81,8 frente a 83,8 %), especialmente con `reasoning_effort` en `xhigh`; el modo `low` reduce la perdida a niveles no significativos.
-- El rendimiento cae con prompts largos y en respuestas que repiten texto mas alla de los ultimos 2.048 tokens, por la ventana del drafter.
-- No se dispone de informacion sobre sesgos conocidos ni sobre idiomas soportados; la model card no los documenta.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no esta afiliado a Meta ni avalado por ella; los pesos derivan de un checkpoint de Meta.
-- Los datos de calibracion incluyen FineWeb-Edu bajo ODC-BY 1.0, con obligaciones de atribucion.
-- El recuento de parametros de 30B no esta verificado y la model card no documenta la arquitectura interna (tipo de atencion, capas, dimensiones).
+- Solo funciona con el runtime Paiton: otros programas no pueden cargar el formato.
+- Perdida de precision medible con `reasoning_effort` en xhigh: 0,7 puntos en QualityBench, con peores resultados en LiveCodeBench (79,4 frente a 83,4 %) y MMLU-Pro (81,8 frente a 83,8 %).
+- Los benchmarks de QualityBench se corrieron con pesos en kernels estandar en MI355X, no en el servidor R9700; las cifras de velocidad y memoria son de builds anteriores de la imagen.
+- El drafter solo ve los ultimos 2.048 tokens, lo que reduce la tasa de aceptacion en tareas que repiten texto antiguo.
+- Sin datos sobre sesgos, idiomas soportados ni riesgo de alucinacion en la informacion disponible.
+- La licencia Apache 2.0 aplica a la cuantizacion; no se documenta la licencia del modelo base ni restricciones de uso comercial adicionales.
+- Es un proyecto de tercero no afiliado ni respaldado por Meta.
+- Se trata de un modelo reciente (24-25 de diciembre de 2026) con 133 descargas y sin likes: su nivel de mantenimiento y soporte comunitario es desconocido.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/EliovpAI/Muse-Glimmer-1.5-30B-W3A8-Paiton-RDNA4
+- Hugging Face: https://huggingface.co/EliovpAI/Muse-Glimmer-1.5-30B-W3A8-Paiton-RDNA4
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Version 4 bits del mismo autor: https://huggingface.co/EliovpAI/Muse-Glimmer-1.5-30B-W4A8-Paiton-RDNA4
-- Drafter para decodificacion especulativa: https://huggingface.co/EliovpAI/Muse-Glimmer-1.5-30B-DFlash2-W4A8-Paiton-RDNA4
-- Plugin Paiton para vLLM: https://github.com/Eliovp-BV/paiton-vllm-plugin
-- Guia del modelo: https://github.com/Eliovp-BV/paiton-vllm-plugin/tree/main/models/Muse-Glimmer-1.5-30B
-- Dataset FineWeb-Edu (calibracion): https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
-- Licencia ODC-BY 1.0: https://opendatacommons.org/licenses/by/1-0/
+- Version 4-bit: https://huggingface.co/EliovpAI/Muse-Glimmer-1.5-30B-W4A8-Paiton-RDNA4
+- Drafter DFlash2: https://huggingface.co/EliovpAI/Muse-Glimmer-1.5-30B-DFlash2-W4A8-Paiton-RDNA4
+- Repositorio del plugin Paiton: https://github.com/Eliovp-BV/paiton-vllm-plugin
+- Guia del modelo y opciones: https://github.com/Eliovp-BV/paiton-vllm-plugin/tree/main/models/Muse-Glimmer-1.5-30B
+- Instrucciones para imagenes: https://github.com/Eliovp-BV/paiton-vllm-plugin/tree/main/models/Muse-Glimmer-1.5-30B#pictures
+- Tablas de QualityBench: https://github.com/Eliovp-BV/paiton-vllm-plugin/tree/main/models/Muse-Glimmer-1.5-30B#qualitybench
+- Dataset FineWeb-Edu: https://huggingface.co/datasets/HuggingFaceFW/fine

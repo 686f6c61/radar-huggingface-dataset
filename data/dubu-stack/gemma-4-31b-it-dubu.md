@@ -2,91 +2,83 @@
 
 ## Resumen
 
-gemma-4-31b-it-DUBU es una version cuantizada del modelo google/gemma-4-31B-it publicada por el usuario dubu-stack (info de solo lectura en el repositorio). El modelo base es un transformer denso de aproximadamente 31.000 millones de parametros en su variante instruction-tuned, adaptado al formato de pesos propietario de la herramienta Dubu (archivos `.dubu`) para permitir su ejecucion local en memoria reducida mediante perfiles de cuantizacion con objetivos de memoria de 20 GB y 28 GB.
+`dubu-stack/gemma-4-31b-it-DUBU` es una cuantizacion nativa en formato `.dubu` del modelo `google/gemma-4-31B-it`, publicada por el usuario `dubu-stack` el 19 de diciembre de 2026. Su proposito es ofrecer los pesos del modelo de 31.000 millones de parametros de Google en dos perfiles de cuantizacion (20 GB y 28 GB) listos para ejecutarse con la herramienta de inferencia `dubu`, reduciendo los requisitos de memoria respecto a los pesos originales en precision completa.
 
-El problema que resuelve es la ejecucion local de un modelo de cerca de 31B en hardware de consumo o estaciones de trabajo con GPU de memoria limitada. La cuantizacion agresiva (perfil 20 GB con descarga de 17,27 GB; perfil 28 GB con descarga de 25,85 GB) reduce el peso de los pesos sin necesidad de transformarlos a GGUF o safetensors estandar, a costa de depender del ecosistema Dubu (`dubu pull` / `dubu serve`).
+El modelo hereda la arquitectura y las capacidades del modelo base de Google (Gemma 4, 31B, variante instruction-tuned), pero el repositorio no documenta detalles propios de arquitectura, datos de entrenamiento ni evaluaciones: unicamente las instrucciones de descarga, los hashes SHA-256 de cada perfil y la licencia. El repositorio ocupa 43,1 GB y no registra descargas ni "likes" en el momento de la consulta, lo que indica que se trata de una publicacion reciente y poco difundida.
 
-La relevancia actual es doble: por un lado, las tecnicas de cuantizacion permiten llevar modelos de 31B a un rango de 40-48 GB de VRAM total con KV cache en q8; por otro, el repositorio declara licencia Apache 2.0 sobre estas copias cuantizadas, aunque persiste la duda sobre la licencia original de Gemma. No hay resultados de benchmarks publicados en la informacion disponible.
+Es relevante para desarrolladores que ya utilicen el runtime `dubu` y necesiten desplegar en local un modelo de 31B con ventana de contexto configurable (hasta 32.768 tokens segun los comandos de ejemplo) y modo de razonamiento activable mediante el flag `--reasoning`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (inferido del modelo base google/gemma-4-31B-it; no confirmado en la ficha) |
-| Parametros totales | ~31.000 millones (segun denominacion del modelo base) |
-| Parametros activos | No aplica (denso) |
-| Longitud de contexto | No disponible (perfil 20gb soporta `--ctx 4096`; perfil 28gb `--ctx 8192`, segun perfil de ejecucion, no limites arquitectonicos) |
-| Tipos de cuantizacion | Perfiles `20gb` (objetivo de memoria, descarga 17,27 GB) y `28gb` (descarga 25,85 GB); detalle de bits/esquema no disponible |
-| Idiomas soportados | No disponibles |
-| Licencia | Apache 2.0 (declarada para estas copias cuantizadas; licencia original del modelo base no confirmada en la ficha) |
-| Formato de pesos | `.dubu` (formato propietario de Dubu), archivos `weights/<perfil>/model.dubu` |
+| Arquitectura | No disponible en la informacion proporcionada (hereda la del modelo base `google/gemma-4-31B-it`) |
+| Parametros totales | 31B (segun el nombre del modelo base) |
+| Parametros activos | No disponible |
+| Longitud de contexto | 32.768 tokens (valor usado en los comandos de ejemplo de `dubu serve --ctx 32768`); maximo oficial no disponible |
+| Tipos de cuantizacion | Dos perfiles nativos `.dubu`: `20gb` y `28gb` |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.dubu` (formato nativo del runtime Dubu; no se distribuyen safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-La ficha del repositorio no describe la arquitectura del modelo cuantizado mas alla de indicar que se ha derivado de google/gemma-4-31B-it (revision fijada 842da3794eaa0b77d5f08bae87a17459d91ff475) y que el proceso de cuantizacion se realizo contra la revision `b6299df6` de Dubu. No se documenta el esquema de cuantizacion exacto (escalas por canal, cuantizacion de la KV cache, bit-width de los pesos), ni la composicion del dataset de entrenamiento, ni si existio RLHF/DPO/RL. El modelo base (Gemma 4 31B IT) no es descrito en la informacion proporcionada.
+No se ha publicado informacion especifica sobre la arquitectura de esta version cuantizada. El modelo es una conversion de pesos de `google/gemma-4-31B-it` (commit fijado `842da3794eaa0b77d5f08bae87a17459d91ff475`), por lo que su arquitectura subyacente corresponde a la del modelo base Gemma 4 de 31B en su variante instruction-tuned. El autor no detalla el esquema de cuantizacion (por ejemplo, bits por peso, granularidad de grupo o si se cuantiza la KV cache), mas alla de que existen dos perfiles de tamano distinto y de que la KV cache se puede almacenar en `q8` mediante el flag `--kv-dtype q8`.
 
-Lo unico verificable es que los ficheros `.dubu` se acompanan de sumas SHA-256 y que el autor recomienda ejecutar con `--kv-dtype q8` para la cache de atencion, lo que reduce el coste por token de la ventana de contexto. Para ambos perfiles existen dos verificaciones independientes de integridad.
+Tampoco se documentan datos de entrenamiento, numero de tokens, composicion del dataset ni procesos de alineacion (RLHF, DPO). La unica informacion tecnica adicional en el repositorio son los hashes SHA-256 de los ficheros `weights/20gb/model.dubu` y `weights/28gb/model.dubu`, junto con los ficheros `SHA256SUMS`, `manifest.json` y `benchmarks.json`.
 
 ## Capacidades
 
-La ficha del autor no detalla las capacidades funcionales del modelo; cualquier afirmacion seria una extrapolacion del modelo base. A partir de las etiquetas y del nombre del modelo (variante `-it`, instruction-tuned) es razonable asumir generacion de texto instructiva, pero no esta documentado en la ficha. La ficha catalogada por el autor no incluye vision, audio, tool calling, agentes, ni modo de pensamiento (etiquetas think) de forma explicita.
-
-- Generacion de texto instructiva (inferida de `-it`, no confirmada en la ficha).
-- Capacidades de razonamiento, codigo, matematicas y multilingues: no disponibles.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y multi-step reasoning: no disponible.
-- Capacidades especiales (vision, audio, modo reflexivo): no disponibles.
+- Generacion de texto y conversacion en modo instruction-tuned, heredadas del modelo base `google/gemma-4-31B-it`.
+- Modo de razonamiento activable con el flag `--reasoning` en `dubu serve`.
+- Ventana de contexto de 32.768 tokens segun la configuracion de ejemplo.
+- KV cache cuantizada en `q8` para reducir el consumo de memoria durante la inferencia.
+- Capacidades de codigo, matematicas, vision, tool calling, agentes o multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-Dado que las capacidades concretas del modelo base no estan documentadas en la ficha, los casos de uso se plantean a nivel de perfil de despliegue mas que de tarea. Son aplicaciones realistas para un modelo denso de 31B cuantizado a 20-28 GB con ventanas de 4-8K tokens:
-
-- Despliegue en una workstation con una unica RTX 4090 (24 GB): el perfil `20gb` con `--ctx 4096 --kv-dtype q8` entra en 24 GB de VRAM, permitiendo inferencia local de un modelo de 31B sin cuantizacion adicional.
-- Servidor de desarrollo/inferencia de un solo modelo en una A6000 o RTX 6000 Ada (48 GB): el perfil `28gb` con `--ctx 8192` aprovecha la VRAM disponible y ofrece mayor fidelidad de pesos.
-- Asistentes tecnicos de documentacion o codigo en entornos con requisitos de privacidad: al ejecutarse localmente con pesos en disco, evita enviar prompts a APIs externas.
-- Generacion de resumenes y analisis de documentos largos (hasta 4-8K tokens en los perfiles documentados): util para informes extensos si se acepta truncamiento preliminar.
-- Prototipado de agentes conversacionales multi-turno: el perfil `20gb` sostiene ventanas de 4K tokens con KV cache en q8, suficiente para dialogos medios y pipelines RAG de trozos pequenos.
-- Evaluacion comparativa de tecnicas de cuantizacion: el repositorio permite medir perdida de calidad frente al modelo base comparando los perfiles 20gb y 28gb con las mismas semillas y prompts.
-- Demos academicas o de investigacion en equipos sin clúster: permite reproducir resultados de un modelo de 31B en un unico nodo con dos GPU consumer.
+- Despliegue local de un modelo de 31B en equipos con 20-28 GB de VRAM o memoria unificada: los dos perfiles `.dubu` permiten elegir el equilibrio entre huella de memoria y calidad, usando el perfil `20gb` cuando el hardware es limitado y `28gb` cuando hay margen.
+- Asistentes conversacionales de contexto medio: con 32.768 tokens de ventana se pueden gestionar sesiones multi-turno con historial extenso y documentos de referencia largos.
+- Razonamiento asistido en tareas complejas: el flag `--reasoning` permite activar el modo de razonamiento del modelo base para problemas de varios pasos, a costa de mayor latencia y consumo de tokens.
+- Integracion en pipelines internos del runtime Dubu: los comandos `dubu pull` y `dubu serve` con identificadores de perfil permiten versionar y desplegar el modelo de forma reproducible.
+- Verificacion de integridad en entornos regulados: los hashes SHA-256 publicados para cada perfil permiten auditar los pesos antes de usarlos en produccion.
+- Prototipado de aplicaciones sobre un modelo de 31B sin depender de infraestructura en la nube, siempre que el equipo cuente con la memoria necesaria para el perfil elegido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor no incluye metricas como MMLU, HumanEval o GSM8K en la ficha del repositorio, ni resultados de evaluacion respecto al modelo base original. El tag `eval-results` aparece en el listado de etiquetas del repositorio, pero no viene acompanado de cifras en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que las evaluaciones unificadas de 6 tareas con `lm-eval` (commit de `dubu` `c47a49e`, con razonamiento activado) estan en progreso y se publicaran en el repositorio cuando terminen. Existe un fichero `benchmarks.json` referenciado, pero su contenido no se incluye en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada (perfil 20gb, ctx 4096, kv q8): aproximadamente 20-22 GB incluyendo pesos y cache.
-- VRAM estimada (perfil 28gb, ctx 8192, kv q8): aproximadamente 28-30 GB.
-- GPU recomendadas: cualquier GPU con 24 GB o mas (RTX 4090, RTX 3090, A6000, RTX 6000 Ada, A100 40/80 GB) para el perfil 20gb; para el perfil 28gb conviene 40 GB o mas o un segundo dispositivo.
-- Cabe en GPU consumer: si, en RTX 4090/3090 (24 GB) con el perfil `20gb` y `--kv-dtype q8`; el perfil `28gb` no cabe en una sola GPU consumer.
-- Opciones de despliegue: el repositorio solo documenta el servidor propietario Dubu (`dubu pull` + `dubu serve`). No se ha publicado soporte para vLLM, llama.cpp, Ollama, TGI u otros motores en la informacion disponible.
-- Latencia y throughput estimados: no disponibles (dependen del backend Dubu y del hardware; no documentados en la ficha).
+- Perfil `20gb`: requiere aproximadamente 20 GB para los pesos; con KV cache en `q8` y contexto de 32.768 tokens hay que sumar la memoria adicional de la cache, que no se cuantifica en la informacion disponible.
+- Perfil `28gb`: requiere aproximadamente 28 GB para los pesos, mas el espacio de la KV cache.
+- GPU consumer: el perfil `20gb` encaja en GPUs con 24 GB de VRAM (por ejemplo, RTX 4090) dejando margen reducido para KV cache; el perfil `28gb` no cabe en una GPU consumer de 24 GB y requiere hardware con al menos 32 GB, como RTX 5090, A6000 o GPUs de centro de datos (A100 40/80 GB, H100).
+- Despliegue: el unico runtime documentado es `dubu` (`dubu pull` y `dubu serve`). No se menciona compatibilidad con vLLM, llama.cpp, Ollama o TGI, dado que el formato `.dubu` es propietario del runtime.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| google/gemma-4-31B-it (base) | ~31.000 millones | No disponible | No confirmada en la ficha (historico de Gemma: no apache-2.0) | Hugging Face |
-| dubu-stack/gemma-4-31b-it-DUBU (perfil 20gb) | ~31.000 millones | 4096 (ctx documentado en lanzamiento) | Apache 2.0 declarada por el autor | Hugging Face, formato Dubu |
-| dubu-stack/gemma-4-31b-it-DUBU (perfil 28gb) | ~31.000 millones | 8192 (ctx documentado en lanzamiento) | Apache 2.0 declarada por el autor | Hugging Face, formato Dubu |
+| Modelo | Parametros | Contexto | Cuantizacion / formato | Licencia | Rendimiento |
+|---|---|---|---|---|---|
+| `dubu-stack/gemma-4-31b-it-DUBU` | 31B | 32.768 (configuracion de ejemplo) | `.dubu` 20 GB y 28 GB | Apache 2.0 | Benchmarks en progreso |
+| `google/gemma-4-31B-it` (modelo base) | 31B | No disponible | Pesos originales (formato no disponible en la informacion) | No disponible en la informacion | No disponible |
+| GGUF de un modelo de 31B equivalente (por ejemplo, cuantizaciones Q4/Q5 de Gemma) | 31B | No disponible | GGUF | Depende del modelo base | No disponible |
 
-No se dispone de otros modelos comparables de 31B cuantizados en formato Dubu para contrastar en la informacion disponible. La comparativa con modelos cuantizados a GGUF o AWQ de la misma familia no puede completarse con los datos aportados.
+La comparativa con cuantizaciones GGUF de terceros no se puede completar con datos concretos porque la informacion proporcionada no incluye cifras de rendimiento ni de calidad para ninguno de los formatos.
 
 ## Limitaciones y advertencias
 
-- La ficha del autor no describe el esquema de cuantizacion (bits reales, uso de escalas, tratamiento de la atencion). El etiquetado `20gb`/`28gb` se refiere a un objetivo de memoria, no a precision de pesos garantizada.
-- La licencia Apache 2.0 se declara sobre estas copias cuantizadas, no sobre el modelo base. Si el modelo base original tiene licencia distinta, la redistribucion podria estar sujeta a terminos adicionales; consultar la licencia de google/gemma-4-31B-it antes de usar comercialmente.
-- No hay informacion publicada sobre sesgos, calidad tras la cuantizacion, tasa de alucinacion ni degradacion con ventanas de contexto largas.
-- No se documenta soporte multilingue; si el modelo base es multilingual, es una inferencia no confirmada en la ficha.
-- El modelo solo es utilizable a traves del servidor Dubu, un runtime propietario; no hay conversiones oficiales a safetensors, GGUF ni formatos abiertos.
-- La visibilidad publica del repositorio es muy reciente (0 descargas, 0 likes al momento de la ficha, creado el 19 de diciembre de 2026), por lo que no existe validacion comunitaria de calidad o estabilidad.
-- La ventana de contexto documentada en los comandos de ejemplo (4096 y 8192) es menor que la de modelos comparables modernos; puede limitar casos de uso con documentos extensos sin estrategias extras de truncamiento o RAG.
+- La model card no documenta la tecnica exacta de cuantizacion; por tanto, no se puede estimar la perdida de calidad frente al modelo base sin ejecutar evaluaciones propias.
+- Los benchmarks estan pendientes de publicacion; no hay evidencia numerica de que el modelo cuantizado mantenga el rendimiento del original.
+- No se especifican los idiomas soportados ni la ventana de contexto maxima oficial; el valor de 32.768 tokens proviene solo del comando de ejemplo.
+- El formato `.dubu` es nativo del runtime Dubu; el modelo no es directamente utilizable con ecosistemas estandar como llama.cpp, vLLM, Transformers o Ollama sin una conversion previa no documentada.
+- El repositorio no registra descargas ni "likes" y fue creado el 19 de diciembre de 2026, por lo que su grado de validacion por la comunidad es minimo.
+- La licencia declarada es Apache 2.0, pero el modelo base es de Google; conviene revisar los terminos y avisos de atribucion del modelo original antes de redistribuir o usar en produccion.
+- Como todo modelo de lenguaje, existe riesgo de alucinacion; no se han publicado tasas de error ni evaluaciones de seguridad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/dubu-stack/gemma-4-31b-it-DUBU
+- Repositorio en Hugging Face: https://huggingface.co/dubu-stack/gemma-4-31b-it-DUBU
 - Modelo base: https://huggingface.co/google/gemma-4-31B-it
-- Revision fijada del modelo base: https://huggingface.co/google/gemma-4-31B-it/tree/842da3794eaa0b77d5f08bae87a17459d91ff475
-- Repositorio de Dubu (referencia de proveencia `b6299df6`): no disponible en la informacion proporcionada
-- Web Dubu: https://www.dubu.co/ (segun resultados de busqueda; no verificado como sitio oficial del formato de pesos)
-- Otros resultados de busqueda (Liquipedia, YouTube, dubuphoto.fr, duburestaurant.com): entidades distintas no relacionadas con el modelo, no relevantes para esta ficha
+- Commit fijado del modelo base: https://huggingface.co/google/gemma-4-31B-it/tree/842da3794eaa0b77d5f08bae87a17459d91ff475
+- Ficheros referenciados en el repositorio: `SHA256SUMS`, `manifest.json`, `benchmarks.json`, `LICENSE` (rutas relativas dentro del repositorio)

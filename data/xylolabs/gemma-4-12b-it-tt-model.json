@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/gemma-4-12B-it-tt-model",
   "created_at": "2026-12-13T11:34:51.000Z",
-  "updated_at": "2026-12-24T16:14:33.000Z",
+  "updated_at": "2026-12-27T06:10:38.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 62,
+  "downloads_30d": 65,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

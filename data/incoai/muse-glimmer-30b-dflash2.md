@@ -2,54 +2,55 @@
 
 ## Resumen
 
-Muse-Glimmer-30B-DFlash2 es un modelo auxiliar de decodificación especulativa, no un modelo de lenguaje independiente. Ha sido desarrollado por Inco AI como un drafter de bloques (block-diffusion) para acelerar la inferencia del modelo objetivo `meta-models/Muse-Glimmer-30B`, un modelo agéntico multimodal de 30.000 millones de parámetros publicado por Meta. Este drafter se integra en servidores de inferencia como SGLang o vLLM y predice bloques completos de tokens que el modelo principal verifica, logrando aceleraciones de hasta 4,6 veces en throughput respecto a la decodificación autorregresiva.
+Muse-Glimmer-30B-DFlash2 es un modelo borrador (draft model) para decodificación especulativa, desarrollado por Inco AI y afinado a partir de meta-models/Muse-Glimmer-30B-assistant, el borrador oficial de Meta para el modelo objetivo meta-models/Muse-Glimmer-30B. No es un modelo de lenguaje autónomo: se ejecuta dentro de un servidor de decodificación especulativa (SGLang o vLLM) y propone bloques de tokens que el modelo objetivo verifica después.
 
-El modelo está finetuneado a partir del drafter oficial de Meta (`Muse-Glimmer-30B-assistant`) y utiliza la arquitectura DFlash 2, que introduce convoluciones dinámicas de dos taps para mantener la calidad del borrador en bloques largos. Con 2.772 millones de parámetros y un peso de 11,1 GB en formato safetensors, es un modelo ligero en comparación con el objetivo de 30B, lo que permite ejecutarlo en paralelo con el modelo principal sin un coste adicional significativo. Su relevancia radica en que permite desplegar modelos grandes en hardware de consumo con una latencia reducida, un aspecto crítico para aplicaciones agénticas en tiempo real.
+Su relevancia reside en que implementa DFlash 2, un mecanismo de block diffusion que predice un bloque completo de tokens en una sola pasada y conserva los mejores candidatos en cada posición, seleccionando después una trayectoria coherente mediante un selector ligero. Frente al borrador oficial DFlash y al borrador comunitario DSpark, DFlash 2 eleva la longitud de aceptación de 5,43 a 6,57 en GSM8K y el throughput a concurrencia 1 de 3,88× a 4,59× respecto a la decodificación autorregresiva, manteniendo una decodificación sin pérdida (la salida greedy coincide exactamente con el modelo objetivo).
+
+El checkpoint tiene 2.772.159.744 parámetros de pesos completos según los metadatos del Hub y un tamaño de repositorio de 5,5 GB. Se publica con licencia Apache 2.0 y está orientado exclusivamente a inferencia acelerada en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Block-diffusion drafter (DFlash 2) con convoluciones dinámicas de dos taps |
-| Parametros totales | 2.772.159.744 (2,77B) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (hereda la del modelo objetivo, no especificada en la ficha) |
-| Tipos de cuantizacion | No disponibles |
-| Idiomas soportados | No disponibles (depende del modelo objetivo Muse-Glimmer-30B) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Borrador de block diffusion (DFlash 2) con decodificación especulativa; backbone con convoluciones dinámicas de dos tomas |
+| Parametros totales | 2.772.159.744 |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (heredada del modelo objetivo, no especificada) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-DFlash 2 es un drafter de bloques para decodificación especulativa. A diferencia de los drafters autorregresivos tradicionales, predice un bloque completo de tokens en una sola pasada y mantiene los mejores candidatos en cada posición. Un selector ligero traza después una trayectoria coherente a través de esos candidatos. La columna vertebral incluye convoluciones dinámicas de dos taps que evitan que la calidad del borrador se degrade hacia el final del bloque. La decodificación es sin pérdidas: la salida greedy coincide exactamente con la del modelo objetivo y el muestreo conserva la distribución original.
+DFlash 2 es un drafter de difusión por bloques para decodificación especulativa. En lugar de generar tokens de forma autorregresiva, predice un bloque completo de tokens en una única pasada y mantiene los mejores candidatos en cada posición; un selector ligero traza después una única trayectoria coherente a través de esos candidatos. El backbone incorpora convoluciones dinámicas de dos tomas que evitan la degradación del borrador hacia el final del bloque. El resultado es una decodificación sin pérdida: la salida greedy coincide exactamente con la del modelo objetivo y el muestreo preserva su distribución.
 
-El modelo se finetunea a partir de `meta-models/Muse-Glimmer-30B-assistant`, el drafter oficial que Meta distribuye con Muse-Glimmer-30B. No se especifican los datos de entrenamiento ni el número de tokens utilizados en el finetune. La inferencia se realiza dentro de un servidor de decodificación especulativa (SGLang o vLLM) que ejecuta el drafter en paralelo con el modelo principal, verificando los tokens propuestos.
+El modelo está afinado desde meta-models/Muse-Glimmer-30B-assistant, el drafter oficial DFlash que Meta distribuye con Muse-Glimmer-30B. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. Existe un espejo del checkpoint en z-lab/Muse-Glimmer-30B-DFlash2. El método se apoya en el trabajo previo DFlash (ICML 2026) y en la publicación técnica DFlash 2 de Inco AI.
 
 ## Capacidades
 
-- No es un modelo de generación de texto independiente; su única función es proponer tokens candidatos para el modelo objetivo Muse-Glimmer-30B.
-- Soporta decodificación especulativa con bloques de hasta 16 tokens (15 tokens de borrador por paso de verificación).
-- Integración nativa con SGLang (algoritmo `DFLASH`) y vLLM (configuración `speculative-config` con método `dflash`).
-- Aceleración de inferencia sin pérdida de calidad: la salida greedy es idéntica a la del modelo objetivo y el muestreo preserva la distribución.
-- Capacidad de trabajar con alta concurrencia (hasta 32 peticiones simultáneas en las pruebas publicadas).
-- No tiene capacidades propias de razonamiento, visión ni tool calling; todas las capacidades funcionales las aporta el modelo objetivo.
+- Propuesta de bloques de tokens en paralelo para decodificación especulativa sobre Muse-Glimmer-30B.
+- Selección de trayectoria coherente entre los mejores candidatos por posición mediante un selector ligero.
+- Decodificación sin pérdida: coincidencia exacta con el objetivo en modo greedy y preservación de la distribución en muestreo.
+- Integración con SGLang (versión 1.0.1) y vLLM (rama del PR 52816) mediante los algoritmos `DFLASH`/`dflash`.
+- Soporte de bloques de 16 tokens (15 tokens de borrador por paso de verificación) y configuración de `num_speculative_tokens`.
+- Evaluado en tareas de razonamiento matemático (GSM8K, MATH-500), código (HumanEval, MBPP) y conversación (MT-Bench).
+- No es un modelo autónomo: no genera respuestas por sí mismo, no soporta tool calling ni capacidades de agente propias, y no se documentan capacidades multilingües, de visión o de audio.
 
 ## Casos de uso
 
-- Despliegue de Muse-Glimmer-30B en servidores de inferencia de baja latencia: el drafter se usa para reducir el tiempo de respuesta en aplicaciones agénticas que requieren interacción en tiempo real, como asistentes personales o agentes de automatización.
-- Aumento de throughput en entornos de producción con alta concurrencia: al acelerar la verificación de tokens, se puede atender a más usuarios simultáneos con el mismo hardware, reduciendo el coste por petición.
-- Ejecución de modelos grandes en hardware de consumo: aunque el modelo objetivo requiere GPUs con suficiente VRAM, el drafter ligero (2,77B) permite que la decodificación especulativa funcione en tarjetas de gama media (por ejemplo, RTX 4090) sin comprometer la velocidad.
-- Integración en pipelines de generación de código y razonamiento matemático: las pruebas muestran aceleraciones de 4,59× en GSM8K y 4,09× en HumanEval, lo que hace viable el uso interactivo de herramientas de programación asistida.
-- Optimización de costes en infraestructura cloud: al reducir el tiempo de cómputo por token, se disminuye el consumo de GPU y la factura asociada en despliegues de Muse-Glimmer-30B.
-- Investigación en decodificación especulativa: sirve como referencia para estudiar técnicas de block-diffusion y comparar con otros drafters como DSpark o el DFlash oficial.
+- Servicio de razonamiento matemático de baja latencia: desplegado con SGLang sobre Muse-Glimmer-30B, el borrador eleva la longitud de aceptación a 6,57 en GSM8K y multiplica por 4,59 el throughput a concurrencia 1 (293,7 tok/s frente a 63,9 autorregresivos), lo que reduce la latencia percibida en asistentes de resolución de problemas.
+- Generación de código en producción: en HumanEval y MBPP el borrador alcanza 5,66 y 5,30 tokens aceptados por paso de verificación, con 4,09× y 4,14× de speedup a concurrencia 1, adecuado para completado de código interactivo en IDE o pipelines de CI/CD.
+- Chat multi-turno de alto volumen: en MT-Bench mantiene 4,42 de longitud de aceptación y 3,08× de speedup a concurrencia 1, útil para despliegues de atención al cliente donde el coste por token es crítico.
+- Servidores con batching concurrente: a concurrencia 32 sigue ofreciendo 1,65× en GSM8K y 1,56× en MBPP, lo que permite amortizar el coste del borrador en cargas de producción agregadas.
+- Sustitución del drafter oficial: al estar afinado desde Muse-Glimmer-30B-assistant y usar la misma interfaz de motor, puede reemplazar al borrador oficial en despliegues existentes de SGLang o vLLM sin cambios de modelo objetivo.
+- Evaluación comparativa de técnicas de speculative decoding: sirve como referencia reproducible para medir aceptación y throughput frente a DFlash y DSpark con los mismos prompts y parámetros de muestreo.
 
 ## Benchmarks y rendimiento
 
-La model card publica resultados de aceptación de tokens y throughput en una NVIDIA H200 con SGLang, usando un bloque de especulación de 16 tokens (15 de borrador) y los parámetros de muestreo recomendados por Meta (temperatura 1,0, top-p 0,95, top-k 64). Se comparan cuatro métodos: decodificación autorregresiva, DFlash oficial, DSpark y DFlash 2.
+Longitud de aceptación (tokens de finalización por paso de verificación; mayor es mejor), con bloque de 16 y 15 tokens de borrador por verificación, en una NVIDIA H200 con FlashAttention 3:
 
-### Acceptance length (media de tokens aceptados por paso de verificación)
-
-| Tarea | DFlash oficial | DSpark | DFlash 2 |
+| Tarea | Official DFlash | DSpark | DFlash 2 |
 | :--- | ---: | ---: | ---: |
 | GSM8K | 5,43 | 5,45 | **6,57** |
 | MATH-500 | 5,39 | 5,01 | **6,56** |
@@ -57,11 +58,9 @@ La model card publica resultados de aceptación de tokens y throughput en una NV
 | MBPP | 3,74 | 4,02 | **5,30** |
 | MT-Bench | 3,52 | 3,59 | **4,42** |
 
-### Throughput (tok/s y speedup vs. autorregresivo)
+Throughput a concurrencia 1 (tokens de salida por segundo y speedup frente a autorregresivo):
 
-#### Concurrencia 1
-
-| Tarea | Autorregresivo | DFlash oficial | DSpark | DFlash 2 |
+| Tarea | Autoregressive | Official DFlash | DSpark | DFlash 2 |
 | :--- | ---: | ---: | ---: | ---: |
 | GSM8K | 63,9 | 247,8 (3,88×) | 236,5 (3,70×) | **293,7 (4,59×)** |
 | MATH-500 | 64,0 | 246,3 (3,85×) | 218,4 (3,41×) | **295,5 (4,62×)** |
@@ -69,9 +68,9 @@ La model card publica resultados de aceptación de tokens y throughput en una NV
 | MBPP | 63,9 | 196,8 (3,08×) | 192,7 (3,02×) | **264,8 (4,14×)** |
 | MT-Bench | 64,0 | 164,6 (2,57×) | 159,7 (2,49×) | **197,4 (3,08×)** |
 
-#### Concurrencia 8
+Throughput a concurrencia 8:
 
-| Tarea | Autorregresivo | DFlash oficial | DSpark | DFlash 2 |
+| Tarea | Autoregressive | Official DFlash | DSpark | DFlash 2 |
 | :--- | ---: | ---: | ---: | ---: |
 | GSM8K | 476,6 | 1.574,4 (3,30×) | 1.456,1 (3,06×) | **1.816,6 (3,81×)** |
 | MATH-500 | 466,0 | 1.582,9 (3,40×) | 1.386,0 (2,97×) | **1.859,3 (3,99×)** |
@@ -79,9 +78,9 @@ La model card publica resultados de aceptación de tokens y throughput en una NV
 | MBPP | 491,6 | 1.278,9 (2,60×) | 1.266,6 (2,58×) | **1.719,7 (3,50×)** |
 | MT-Bench | 470,0 | 1.078,4 (2,29×) | 1.052,6 (2,24×) | **1.288,9 (2,74×)** |
 
-#### Concurrencia 32
+Throughput a concurrencia 32:
 
-| Tarea | Autorregresivo | DFlash oficial | DSpark | DFlash 2 |
+| Tarea | Autoregressive | Official DFlash | DSpark | DFlash 2 |
 | :--- | ---: | ---: | ---: | ---: |
 | GSM8K | 1.705,6 | 2.330,3 (1,37×) | 2.301,7 (1,35×) | **2.818,3 (1,65×)** |
 | MATH-500 | 1.710,2 | 2.427,3 (1,42×) | 2.185,0 (1,28×) | **2.869,6 (1,68×)** |
@@ -89,42 +88,45 @@ La model card publica resultados de aceptación de tokens y throughput en una NV
 | MBPP | 1.717,5 | 1.964,6 (1,14×) | 2.006,5 (1,17×) | **2.685,4 (1,56×)** |
 | MT-Bench | 1.721,8 | 1.668,0 (0,97×) | 1.627,2 (0,95×) | **1.975,5 (1,15×)** |
 
+Condiciones de evaluación: SGLang sobre una NVIDIA H200 con FlashAttention 3 en atención de objetivo y borrador, bloque de especulación de 16, parámetros recomendados de Muse (temperatura 1,0, top-p 0,95, top-k 64), fuerza de razonamiento alta y máximo de 4096 tokens nuevos. Los prompts siguen el formato de z-lab/dflash.
+
 ## Requisitos de hardware
 
-- El drafter tiene 2,77B parámetros, lo que en FP16 ocupa aproximadamente 5,5 GB de VRAM (el repo pesa 11,1 GB en safetensors, probablemente con pesos en BF16/FP16 y posiblemente duplicados). Puede ejecutarse en GPUs con al menos 8 GB de VRAM, aunque el modelo objetivo Muse-Glimmer-30B requiere considerablemente más (típicamente 60-80 GB en FP16, o cuantizado para GPUs de consumo).
-- Las pruebas de la model card se realizaron en una NVIDIA H200 con FlashAttention 3 tanto para la atención del objetivo como para la del drafter.
-- Para uso en consumer GPU, se recomienda una RTX 4090 (24 GB) o similar, siempre que el modelo objetivo esté cuantizado (por ejemplo, AWQ o GPTQ) y el drafter se ejecute en FP16.
-- Opciones de despliegue: SGLang (con el flag `--speculative-algorithm DFLASH` y `--speculative-draft-model-path`) o vLLM (con `--speculative-config` indicando método `dflash`). También puede usarse con TGI si se adapta, aunque no está documentado.
-- La latencia y el throughput dependen del hardware y la concurrencia; los datos publicados muestran entre 197 y 2.870 tok/s según la tarea y la concurrencia en una H200.
+- El checkpoint ocupa 5,5 GB en el repositorio y suma 2.772.159.744 parámetros, por lo que el borrador debe residir junto al modelo objetivo Muse-Glimmer-30B; no se especifica VRAM adicional concreta en la model card.
+- Los datos de rendimiento se obtuvieron con una única NVIDIA H200 y FlashAttention 3; no se documentan resultados en otras GPU.
+- No se indica compatibilidad con GPU de consumo (RTX 4090 u otras); el requisito viene determinado por el modelo objetivo de 30B, no por el borrador.
+- Motores soportados: SGLang (requiere la versión 1.0.1 con `--speculative-algorithm DFLASH` y `--speculative-draft-model-path`) y vLLM (rama del PR 52816 con `--speculative-config` y método `dflash`). No se mencionan llama.cpp, Ollama ni TGI para este borrador.
+- Throughput observado: 197,4–295,5 tok/s a concurrencia 1, 1.288,9–1.859,3 tok/s a concurrencia 8 y 1.975,5–2.869,6 tok/s a concurrencia 32, según la tarea.
+- La model card marca `inference: false` en los metadatos de Hugging Face: no está pensado para cargarse de forma aislada en la librería transformers.
 
 ## Comparativa con modelos similares
 
-Este modelo se compara con otros drafters para el mismo objetivo Muse-Glimmer-30B. No es comparable con modelos de lenguaje completos.
-
-| Caracteristica | DFlash 2 (este modelo) | DFlash oficial (Meta) | DSpark (DaoCloud) |
-| :--- | :--- | :--- | :--- |
-| Parámetros | 2,77B | No disponible (similar al drafter oficial) | No disponible |
-| Arquitectura | Block-diffusion con convoluciones dinámicas | Block-diffusion (DFlash original) | No especificada |
-| Acceptance length media (GSM8K) | 6,57 | 5,43 | 5,45 |
-| Speedup vs. autorregresivo (GSM8K, conc. 1) | 4,59× | 3,88× | 3,70× |
-| Licencia | Apache 2.0 | Apache 2.0 (presumible) | No disponible |
-| Disponibilidad | Hugging Face (incoai y z-lab) | Hugging Face (meta-models) | Hugging Face (DaoCloud) |
+| Modelo | Papel | Parametros | Licencia | Disponibilidad | Rendimiento destacado |
+|---|---|---|---|---|---|
+| incoai/Muse-Glimmer-30B-DFlash2 | Borrador DFlash 2 | 2.772.159.744 | Apache 2.0 | Hugging Face (incoai y espejo z-lab) | 6,57 aceptación en GSM8K; 4,59× throughput a concurrencia 1 |
+| meta-models/Muse-Glimmer-30B-assistant | Borrador DFlash oficial | no disponible | no disponible | Hugging Face | 5,43 aceptación en GSM8K; 3,88× throughput a concurrencia 1 |
+| DaoCloud/Muse-Glimmer-30B-DSpark | Borrador DSpark comunitario | no disponible | no disponible | Hugging Face | 5,45 aceptación en GSM8K; 3,70× throughput a concurrencia 1 |
+| meta-models/Muse-Glimmer-30B | Modelo objetivo | 30B (según denominación) | no disponible | Hugging Face | Referencia autorregresiva: 63,9–65,1 tok/s a concurrencia 1 |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje autónomo: no puede generar texto, razonar ni ejecutar tareas por sí mismo. Solo funciona como drafter dentro de un servidor de decodificación especulativa junto al modelo objetivo.
-- Requiere el modelo objetivo `meta-models/Muse-Glimmer-30B` y un motor de inferencia compatible (SGLang o vLLM con soporte para DFLASH). Sin esa integración, el modelo es inútil.
-- Los idiomas soportados y la longitud de contexto dependen enteramente del modelo objetivo; no se especifican en la ficha del drafter.
-- No se han publicado datos sobre sesgos, alucinaciones o calidad de generación, ya que el modelo no genera contenido.
-- La licencia Apache 2.0 permite uso comercial, pero debe verificarse que el modelo objetivo también tenga una licencia compatible (Muse-Glimmer-30B de Meta tiene su propia licencia, que puede imponer restricciones adicionales).
-- Las pruebas de rendimiento se realizaron en una única configuración de hardware (H200) y con un tamaño de bloque fijo (16 tokens); los resultados pueden variar en otros entornos.
-- El modelo está pensado para entornos de producción con alta demanda; su beneficio se reduce en cargas muy bajas o con poca concurrencia, donde la sobrecarga del drafter puede no compensar.
+- No es un modelo autónomo: requiere siempre un servidor de decodificación especulativa y el modelo objetivo Muse-Glimmer-30B. Usarlo como modelo de texto independiente no funciona.
+- Los metadatos del Hub indican `inference: false`, por lo que no está previsto su uso directo en transformers.
+- vLLM necesita una rama específica (PR 52816) y SGLang la versión 1.0.1; versiones distintas pueden no soportar el método DFlash.
+- Los datos de rendimiento proceden de una sola configuración de hardware (H200, FlashAttention 3) y de un conjunto fijo de benchmarks; no hay garantía de trasladar esos speedups a otras GPU, cargas o modelos objetivo.
+- A concurrencia 32, el speedup en MT-Bench cae a 1,15×, y tanto DFlash oficial como DSpark quedan por debajo de 1× en esa misma configuración: el beneficio de la especulación puede desaparecer en escenarios de saturación.
+- La model card no documenta sesgos, tasas de alucinación ni idiomas soportados; al ser un borrador sin pérdida, la calidad final depende íntegramente del modelo objetivo, pero la información sobre sesgos del objetivo no está en esta ficha.
+- Aunque la licencia del borrador es Apache 2.0, la del modelo objetivo (meta-models/Muse-Glimmer-30B) no se especifica en la información disponible y debe verificarse antes de un uso comercial.
+- No se detallan cuantizaciones soportadas ni requisitos de VRAM adicionales para el borrador.
 
 ## Enlaces
 
-- [Página del modelo en Hugging Face](https://huggingface.co/incoai/Muse-Glimmer-30B-DFlash2)
-- [Espejo en Hugging Face (z-lab)](https://huggingface.co/z-lab/Muse-Glimmer-30B-DFlash2)
-- [Modelo objetivo Muse-Glimmer-30B](https://huggingface.co/meta-models/Muse-Glimmer-30B)
-- [Blog de DFlash 2](https://inco.ai/blog/dflash2/)
-- [Repositorio GitHub de DFlash](https://github.com/z-lab/dflash)
-- [Paper original de DFlash (ICML 2026)](https://github.com/z-lab/dflash) (referencia citada en la model card)
+- Hugging Face: https://huggingface.co/incoai/Muse-Glimmer-30B-DFlash2
+- Espejo del checkpoint: https://huggingface.co/z-lab/Muse-Glimmer-30B-DFlash2
+- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-30B
+- Borrador oficial de Meta: https://huggingface.co/meta-models/Muse-Glimmer-30B-assistant
+- Borrador DSpark comunitario: https://huggingface.co/DaoCloud/Muse-Glimmer-30B-DSpark
+- Blog DFlash 2: https://inco.ai/blog/dflash2/
+- Repositorio z-lab/dflash: https://github.com/z-lab/dflash
+- SGLang: https://github.com/sgl-project/sglang
+- vLLM: https://github.com/vllm-project/vllm

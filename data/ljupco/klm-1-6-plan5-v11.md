@@ -2,128 +2,120 @@
 
 ## Resumen
 
-`klm-1.6-plan5-v11` es un adaptador LoRA sobre el modelo base `MinimaLabs/KLM-1.6`, un modelo de lenguaje pequeno de 99 millones de parametros desarrollado por el usuario `ljupco`. El adaptador anade capacidades agenticas sobre ese modelo base: edicion de codigo en repositorios, llamadas a herramientas nativas (tool calling), razonamiento dentro de una maquina virtual WASM integrada, y una capa de calibracion de incertidumbre epistemica que permite al modelo declarar explicitamente cuando no sabe algo.
+`klm-1.6-plan5` es una adaptación LoRA de `MinimaLabs/KLM-1.6`, un modelo de lenguaje de 99 millones de parámetros orientado a generación de texto en inglés, publicada por el usuario `ljupco`. Su particularidad no está en el tamaño, sino en el entorno de ejecución: el modelo se distribuye junto a `klm-vm`, un motor propio escrito en Zig que ejecuta WASM (mediante wasm3), soporta decodificación especulativa y permite ejecutar recuperación aumentada (RAG) sobre repositorios locales dentro del propio servidor.
 
-El modelo esta disenado para ejecutarse en un runtime propio llamado `klm-vm`, escrito en Zig, que incrusta `wasm3` y carga el adaptador junto con bolt-ons (hint de n-gramas, decodificacion especulativa MTP y un router D-LSA para contexto largo). Segun la model card, el adaptador vigente es `v15.2` (fecha 2026-12-18), aunque el repositorio mantiene un nombre version-neutral; la version vive en el nombre del fichero del adaptador, en `--model-name` y en la tabla de linaje.
+La versión actual del repositorio es la `v15.3` (26 de diciembre de 2026), que cierra el ciclo del modelo base de 99M con cuatro añadidos: lectura de documentos con abstención ante evidencia ausente, decodificación especulativa MTP-2/3 sin pérdida, RAG "RepoMem" integrado en `klm-vm serve` y mejoras en WASM neuronal y precisión de abstención de herramientas. El repositorio mantiene un nombre neutro en versión para que la URL sea estable; la versión concreta reside en el nombre del adaptador, en `--model-name` y en la tabla de linaje.
 
-La relevancia de este modelo radica en su enfoque poco convencional: un modelo de 99M parametros que ejecuta su propia VM en sandbox, emite llamadas a herramientas nativas y reporta incertidumbre calibrada, con soporte declarado de contexto nativo de 128K mediante attention de tipo gated DeltaNet y un router disperso D-LSA. El repositorio ocupa 0.6 GB y la licencia es Apache 2.0.
+Es relevante ahora porque demuestra que un modelo de menos de 100M de parámetros puede combinar ejecución de código en sandbox, llamada a herramientas con abstención calibrada y contexto largo (hasta 128K en las pruebas NIAH declaradas) con un stack de inferencia propio que alcanza 486,6 tok/s en una RX 7900 XTX. La licencia es Apache 2.0 y el modelo base es `MinimaLabs/KLM-1.6`.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer con Gated DeltaNet y atencion con ABF (`θ=1e7 + log(t)`); runtime `klm-vm` con VM WASM incrustada (`wasm3`) |
-| Parametros totales | 99M (modelo base `MinimaLabs/KLM-1.6`) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 128K nativo (declarado); benchmarks NIAH hasta 128K y 256K con router D-LSA |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (`en`) |
+| Arquitectura | Transformer con capas Gated DeltaNet (atención lineal) y mecanismo "engram"; adaptación LoRA sobre `MinimaLabs/KLM-1.6` |
+| Parámetros totales | 99M (modelo base `KLM-1.6`) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | Hasta 128K evaluado en NIAH; `klm-vm dlsa-bench` reporta ejecución a 256K |
+| Tipos de cuantización | No disponible (el paquete distribuye adaptador LoRA y binarios; no se detallan formatos cuantizados) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (modelo base) + adaptador LoRA + bolt-ons binarios (`.bin`/`.safetensors` no especificado) |
-| Libreria | `klm-vm` |
-| Tamano del repositorio | 0.6 GB |
-| Modelo base | `MinimaLabs/KLM-1.6` |
-| Version del adaptador | `v15.2` (2026-12-18) |
-| ISA de la VM | ISA v8 (152 tokens quirurgicos) |
-| Binario `klm-vm` | 19 MB, `linux-x86_64`, sin dependencias mas alla de glibc/libm, `wasm3` incrustado, HIP cargado dinamicamente para GPU |
+| Formato de pesos | Adaptador LoRA (repositorio de 0,7 GB) más binarios del motor `klm-vm`; no se indica formato de pesos del base (safetensors/GGUF no disponible) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `MinimaLabs/KLM-1.6` es un transformer de 99M de parametros con atencion de tipo Gated DeltaNet, segun las etiquetas de la model card. Sobre el se aplica un adaptador LoRA (`lora/`) que anade un conjunto de capacidades: edicion de codigo agentica, tool calling nativo segun el formato BFCL, razonamiento dentro de una VM WASM con instrucciones ISA v8 (152 tokens dedicados), y una capa de "engram" para memoria de contexto largo. El runtime `klm-vm` carga el modelo base, el adaptador y varios bolt-ons: un `SessionNgramHintBoltOn` (1.05 MB), un `KlmMtpBoltOn` de decodificacion especulativa (4.47 MB) y un router D-LSA de 6 capas (293.6 KB) para atencion dispersa en contexto largo.
+El modelo base `MinimaLabs/KLM-1.6` es un transformer de 99M de parámetros con capas Gated DeltaNet, un mecanismo de atención lineal que permite escalar la ventana de contexto con coste subcuadrático. Sobre él, `klm-1.6-plan5` aplica un adaptador LoRA entrenado para tres competencias concretas: lectura de documentos con evidencia ("grounded reading"), llamada a herramientas con abstención ante casos irrelevantes y generación de WASM.
 
-El entrenamiento del adaptador `v15.2` se realizo sobre 71.26M tokens procedentes de `v8` mas dos micro-ajustes dirigidos (13.6 minutos en total), segun la model card. El corpus de edicion agentica se reconstruyo con un replay 50/50 limpio y un corpus SWE, corrigiendo bugs de "special-token shattering" y de shingles de 64 caracteres que afectaban a ejecuciones previas. No se especifica el uso de RLHF o DPO en la informacion disponible.
+El entrenamiento de la parte de lectura se realizó con contrastes emparejados "presente vs. ausente" sin fuga de datos y con pares de SQuAD 2.0, usando `AutoLat + SADL` con paridad base de `0.00e+00`. El adaptador se acompaña de "bolt-ons" emparejados `D-LSA` (atención dispersa para contexto largo) y `MTP-2/3` (predicción multi-token para decodificación especulativa sin pérdida), ambos opt-in. El motor `klm-vm`, escrito en Zig, integra wasm3 para ejecutar WASM generado por el propio modelo, Copy-Span para decodificación especulativa basada en copia de spans, y un modo `--repo-rag` que indexa y recupera pasajes de un directorio local.
 
-La innovacion tecnica mas destacable es el uso de una VM WASM incrustada (`wasm3`) que permite al modelo emitir codigo ejecutable en sandbox mediante etiquetas especiales (etiquetas think y etiquetas VM), asi como un mecanismo de "guards" epistemicos que hace que el modelo emita `<VM_BIG>` o `<VM_SAY>` cuando detecta incertidumbre o consultas fuera de su dominio. La decodificacion especulativa MTP (multi-token prediction) se implementa como bolt-on separado con coste `t+1` nulo declarado.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO en el base o en el adaptador.
 
 ## Capacidades
 
-- Generacion de texto en ingles con contexto nativo de hasta 128K tokens.
-- Razonamiento dentro de una VM WASM en sandbox mediante etiquetas VM dedicadas (ISA v8, 152 tokens quirurgicos).
-- Tool calling nativo segun el formato BFCL v4, con emision de llamadas en formato AST.
-- Edicion de codigo agentica en repositorios (SWE editing), con resultados declarados de 89.21% top-1 en edit BPB sobre dev repo-disjoint.
-- Razonamiento matematico y algebraico (GSM8K, MATH-500, algebra).
-- Calibracion de incertidumbre epistemica: el modelo puede declarar explicitamente que no sabe (`<VM_BIG>` defer, `<VM_SAY>`).
-- Capacidades de chat con guards que reducen la generacion de matematicas o WASM espurias (1.7% en `v12_chat_eval`).
-- Razonamiento multi-paso con tool calling y agentes.
-- Decodificacion especulativa MTP como bolt-on opcional.
-- Atencion dispersa D-LSA para contexto largo (hasta 256K con rendimiento 21.93x a 256K segun la model card).
-- Soporte multilingue limitado al ingles (`en`).
+- Generación de texto en inglés con ventana de contexto larga (hasta 128K en las pruebas declaradas).
+- Lectura de documentos con citación de evidencia y abstención cuando falta información: 100% en las seis métricas de lectura dev50 y 100% de abstención en el split sellado de 200 familias.
+- Ejecución de código WASM en sandbox dentro de `klm-vm` (wasm3), con evaluación de aritmética i64 y álgebra.
+- Llamada a herramientas (tool use) con abstención calibrada ante herramientas irrelevantes: 87,9% raw y 95,8% con umbral `--tool-ent-max 0.06` en BFCL v4 irrelevance.
+- Recuperación aumentada (RAG) integrada en el servidor: `--repo <dir> --repo-rag --repo-rag-top-k N` devuelve `x_klm.rag_hits`.
+- Decodificación especulativa MTP-2/3 opt-in (`--mtp`) y Copy-Span (`--self-spec --spec-k 3`).
+- "Modo de pensamiento" en sandbox: el modelo puede emitir código WASM que se ejecuta antes de responder (etiquetas think).
+- Capacidades multilingües: solo inglés declarado.
+- Aritmética y razonamiento lógico de pequeña escala (v5_algebra 93%, ZebraLogic 59%).
 
 ## Casos de uso
 
-- Edicion de codigo en repositorios: el adaptador esta entrenado especificamente para editar codigo en repositorios con un corpus SWE, alcanzando 89.21% top-1 en edit BPB sobre dev repo-disjoint; se usaria integrado en pipelines de revision o generacion de parches asistida.
-- Agentes de automatizacion con tool calling: el modelo emite llamadas nativas en formato BFCL v4 (88.50% top-1 en tool BPB), lo que permite integrarlo en flujos donde el modelo decide que herramienta invocar y con que argumentos.
-- Razonamiento matematico en sandbox: el modelo ejecuta codigo WASM para calculos trascendentales (EXP 100%, LOG 100%, POW 77.8%, TRIG 40.0%, POPCNT 85.0% en la suite `v14_think_wasm_eval`), util para tareas donde se requiere verificacion numerica sin salir del runtime.
-- Asistentes con contexto largo: con 128K nativos y NIAH 100% a 8K/32K/64K/128K, el modelo sirve para consultas sobre documentos extensos o historiales de conversacion largos, siempre en ingles.
-- Sistemas que requieren abstenerse ante incertidumbre: la capa de calibracion epistemica (`<VM_BIG>` defer, 69.6% en BFCL irrelevance) permite construir asistentes que declaren no saber en lugar de alucinar, util en entornos regulados o de soporte.
-- Despliegue en entornos con recursos limitados: al ser un modelo de 99M con runtime de 19 MB y sin dependencias mas alla de glibc/libm, puede ejecutarse en contenedores pequenos o en CPU/GPU de gama baja, con 1.93 GiB de VRAM total a 256K segun la model card.
-- Generacion de codigo con verificacion en VM: el modelo puede emitir codigo WASM que se ejecuta en sandbox para validar resultados antes de devolver la respuesta, adecuado para tareas de calculo o transformacion de datos.
-- Evaluacion de agentes en entornos de investigacion: por su tamano reducido y su runtime reproducible, es adecuado como banco de pruebas para estudiar tool calling, calibracion y razonamiento en VM.
+- Atención al cliente automatizada con abstención fiable: el modelo puede gestionar conversaciones multi-turno y, gracias al entrenamiento con contrastes presente/ausente, declarar "no lo sé" cuando la información no está en el contexto, reduciendo alucinaciones en dominios acotados.
+- Generación de código WASM en producción: el modelo emite módulos WASM que `klm-vm` ejecuta en sandbox, lo que permite validar la salida antes de servirla y limitar el impacto de código defectuoso.
+- Edición agéntica de repositorios: con 89,14% top-1 en edición de código (BPB 0,3228) sobre un conjunto dev disjunto del repositorio, es adecuado para tareas de edición acotadas en pipelines de CI.
+- Asistente de documentación con citas verificables: el modo `--repo-rag` recupera pasajes de un directorio local y el modelo los cita, con 91% de acierto en la variante "original" y 88,5% en "cambiado" del split sellado.
+- Enrutador de herramientas (tool router): con 95,8% de abstención en BFCL v4 irrelevance, puede actuar como primera capa que decide si una consulta debe invocar una herramienta o responderse directamente.
+- Evaluación de contexto largo en entornos con poca VRAM: 1,93 GiB de VRAM totales a 256K con `D-LSA` y `merged_lora=true`, lo que permite desplegar NIAH o resumen de documentos extensos en GPUs consumer.
+- Servidor local de bajo coste: 486,6 tok/s en RX 7900 XTX con Copy-Span + MTP-2/3 lo hace viable para inferencia interactiva en hardware de escritorio.
 
 ## Benchmarks y rendimiento
 
-Datos declarados en la model card (held-out, Zig GPU nativo, greedy `--select-n 1` salvo indicacion):
+Resultados declarados en la model card (greedy `--select-n 1`, GPU nativa en Zig). Las celdas "—" indican que la versión correspondiente no reporta ese dato.
 
-| Suite | v14 | v15.1 | v15.2 |
-|---|---:|---:|---:|
-| `v14_think_wasm_eval` (60 ISA v8 no vistas) | 73.3% (44/60) | 58.3% (35/60) | 71.7% (43/60) |
-| `v13_wasm_eval` (120 ISA v7 no vistas) | 96.7% (116/120) | 91.7% (110/120) | 86.7% (104/120) |
-| `GSM8K-100` (greedy) | 16.0% (18% n=16) | 19.0% | 19.0% (19/100) |
-| `v5_algebra_100` | 81.0% | 92.0% | 92.0% (92/100) |
-| `ZebraLogic-61` | 80.3% | 77.0% | 73.8% (45/61) |
-| `v12_sys_eval` Q1 algebra (20) | 20/20 | 20/20 | 20/20 |
-| `v12_chat_eval` bogus math/WASM (60) | 3.3% | 5.0% | 1.7% (1/60) |
-| `IFBench-300` (loose / strict) | 12.3% | 19.0% / 14.7% | 13.7% / 13.7% |
-| `MATH-500` (single sample greedy) | 4.0% (n=16 maj) | 1.8% (9/500) | 4.8% (24/500) |
-| `BFCL v4 multiple` (200, AST oficial) | 7.0% | 0.0% (0 calls) | 7.5% (15/200 AST; 156/200 calls emitidas) |
-| `BFCL v4 irrelevance` (240) | 83.8% | 100.0% (degenerado) | 69.6% (167/240 refusal no degenerado) |
+| Suite | v14 | v15.1 | v15.2.1 | v15.3 |
+|---|---:|---:|---:|---:|
+| Reading dev50 (orig / chg / miss_unk / all3) | — | — | ~0/50 | 50 / 50 / 50 / 50 (100%) |
+| Sealed 200-family Reading (orig / chg / miss / all3) | — | — | — | 91,0% / 88,5% / 100% / 84,5% (0 falsos dígitos) |
+| RepoMem E2E dev50 (orig / chg / miss_unk) | — | — | — | 43/50 · 43/50 · 48/50 |
+| SQuAD 2.0 dev200 (unans_abstain / overall F1) | — | — | ~0% / ~2% | 87,0% / 54,4% |
+| `v13_wasm_eval` (120) model-only | 96,7% | 91,7% | 86,7% (104/120) | 93,3% (112/120) |
+| `v13_wasm_eval` (120) default C.4 ON | — | — | 93,3% (112/120) | 95,8% (115/120) |
+| `v14_think_wasm_eval` (60, ISA v8 no vista) | 73,3% | 58,3% | 76,7% (46/60) | 75,0% (45/60) |
+| `v5_algebra_100` | 81,0% | 92,0% | 93,0% (93/100) | 93,0% (93/100) |
+| `ZebraLogic-61` | 80,3% | 77,0% | 73,8% (45/61) | 59,0% (36/61) |
+| `GSM8K-100` (greedy) | 16,0% | 19,0% | 19,0% (19/100) | 17,0% (17/100) |
+| `v12_sys_eval` Q1 algebra (20) | 20/20 | 20/20 | 20/20 | 20/20 |
+| `v12_chat_eval` bogus math/WASM (60) ↓ | 3,3% | 5,0% | 1,7% (1/60) | 3,3% (2/60) |
+| `SelfProfile` (15 closed / 20 flips / 50 FP) | — | — | 15/15 · 20/20 · 0/50 | 15/15 · 20/20 · 0/50 |
 
-Edicion agentica (dev repo-disjoint, 120 items, `v15` warm -> `v15.1` -> `v15.2`):
+Resultados adicionales de v15.3:
 
-| Metrica | v15 | v15.1 | v15.2 |
-|---|---:|---:|---:|
-| edit BPB | 0.6189 | 0.3613 | 0.3196 (top-1 89.21%; `scale-swe` 0.2864 / 90.12%; `open-swe-traces` 0.3722 / 87.77%) |
-| tool BPB | 0.7159 | 0.4035 | 0.3520 (top-1 88.50%) |
-| assistant BPB | 0.8323 | 0.5373 | 0.4810 (top-1 82.39%) |
-| MTP edit (t+2 / t+3) | no disponible | no disponible | 53.87% / 45.75% |
-| MTP tool (t+2 / t+3) | no disponible | no disponible | 55.08% / 47.58% |
-| MTP assistant (t+2 / t+3) | no disponible | no disponible | 50.09% / 42.83% |
-
-Contexto largo (3-needle dev NIAH, `n=6/6/4/4` por longitud): 100% / 100% / 100% / 100% a 8K / 32K / 64K / 128K, tanto denso (0.018 NLL a 128K) como disperso con D-LSA a `budget=2048` (0.005 NLL a 128K). `klm-vm dlsa-bench` (`merged_lora=true`, 1.93 GiB VRAM total a 256K): 128K de 18.3 a 178.6 tok/s (9.77x); 256K de 7.9 a 172.5 tok/s (21.93x); 4K sin cambios (284.5 -> 284.3 tok/s).
+| Métrica | Valor |
+|---|---|
+| Edit BPB / top-1 | 0,3228 / 89,14% (scale-swe 0,2886 / 90,08%; open-swe-traces 0,3771 / 87,66%) |
+| Tool BPB / top-1 | 0,3550 / 88,42% |
+| Assistant BPB / top-1 | 0,4836 / 82,32% |
+| MTP-2/3 edit (t+2 / t+3) | 57,37% / 46,32% |
+| MTP-2/3 tool (t+2 / t+3) | 58,30% / 48,36% |
+| MTP-2/3 assistant (t+2 / t+3) | 52,95% / 43,64% |
+| BFCL v4 irrelevance raw / gated | 87,9% / 95,8% (230/240) |
+| IFBench-300 loose / strict | 18,3% / 18,0% |
+| NIAH 3-agujas (8K / 32K / 64K / 128K) | 100% / 100% / 100% / 100% (denso y D-LSA budget=2048) |
+| NLL a 128K (denso) | 0,016 |
+| `dlsa-bench` 128K / 256K | 18,3 → 178,0 tok/s (9,71×) / 7,9 → 172,0 tok/s (21,74×) |
+| `spec-bench` SWE-edit (20 prompts, 1.920 tok, 0 discrepancias) | 238,0 → 380,2 (1,596×) → 486,6 tok/s (2,044×) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 1.93 GiB en total a 256K con `merged_lora=true` y D-LSA, segun `klm-vm dlsa-bench`; para 4K el consumo es menor (no se especifica el valor exacto).
-- GPU recomendadas: la model card menciona `--device gpu` con HIP cargado dinamicamente (entorno AMD ROCm) y un binario `klm-vm-linux-x86_64`; no se especifican modelos concretos de GPU (A100, H100, RTX 4090) en la informacion disponible.
-- Cabe en GPU de consumo: si, dado el tamano de 99M parametros y los 1.93 GiB declarados a 256K, aunque no se indica que tarjetas concretas se han probado.
-- Opciones de despliegue: `klm-vm` (servidor HTTP con `serve --device gpu --port 8089`), con soporte de `wasm3` incrustado; no se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: 284.3 tok/s a 4K, 178.6 tok/s a 128K y 172.5 tok/s a 256K con D-LSA activado (segun la model card).
-- Requisitos del runtime: `klm-vm` 19 MB, sin dependencias mas alla de glibc/libm; requiere el modelo base `MinimaLabs/KLM-1.6`, el adaptador y los bolt-ons.
+- VRAM estimada: no se publica una tabla de cuantizaciones para el modelo; sí se reporta 1,93 GiB de VRAM totales a 256K con `D-LSA` y `merged_lora=true` en `klm-vm`.
+- GPU de referencia declarada: AMD RX 7900 XTX (resultados de `spec-bench` y throughput de contexto largo).
+- Cabe en GPU consumer: sí, al menos en RX 7900 XTX con 24 GB; no se especifican mínimos para otras tarjetas.
+- Opciones de despliegue: `klm-vm` (motor propio en Zig con wasm3) en modo `serve` y modo CLI; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Throughput: 486,6 tok/s en edición SWE con Copy-Span + MTP-2/3; 178,0 tok/s a 128K y 172,0 tok/s a 256K con `D-LSA` en la misma GPU.
+- Latencia: no disponible.
+- CPU-only: no disponible.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas directas con modelos de la misma categoria en la informacion disponible. Los modelos de 99M de parametros con runtime propio y VM WASM incrustada no tienen equivalentes claros en el ecosistema abierto. Como referencia de categoria (modelos pequenos de 100M-1B para tool calling y agentes), se podrian considerar alternativas como Qwen2.5-0.5B o SmolLM2-135M, pero no se dispone de datos comparativos en la informacion proporcionada.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| `klm-1.6-plan5-v11` (adaptador sobre KLM-1.6) | 99M | 128K nativo (256K con D-LSA) | Apache 2.0 | Hugging Face + GitHub |
-| Alternativas de categoria | no disponible | no disponible | no disponible | no disponible |
+No se han publicado comparativas con modelos de terceros en la información disponible. Los únicos datos comparativos son internos: versiones previas del propio adaptador (`v14`, `v15.1`, `v15.2.1`) frente a `v15.3`. Para modelos de 99M de parámetros en inglés con licencia Apache 2.0 no hay datos en la ficha.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible.
-- Riesgo de alucinacion: la model card reporta tasas reducidas de matematicas o WASM espurias (1.7% en `v12_chat_eval`), pero los benchmarks de razonamiento general son bajos (GSM8K 19.0%, MATH-500 4.8%, IFBench 13.7%), lo que indica capacidad limitada en tareas fuera de su dominio entrenado.
-- Limitaciones de contexto o idioma: el modelo solo soporta ingles (`en`); no hay soporte multilingue declarado.
-- Restricciones de licencia: Apache 2.0, permite uso comercial con atribucion y sin garantias; no se indican restricciones adicionales.
-- Caveat importante para produccion: el modelo depende de un runtime propietario (`klm-vm`) y de bolt-ons binarios; el adaptador se actualiza en el mismo repositorio con nombre version-neutral, por lo que la version debe fijarse explicitamente en `--model-name` y en el nombre del fichero del adaptador para reproducibilidad.
-- El modelo base `MinimaLabs/KLM-1.6` debe descargarse por separado; el repositorio `ljupco/klm-1.6-plan5-v11` solo contiene el adaptador y los artefactos asociados.
-- Los resultados de benchmarks son autoinformados por el autor en la model card; no se ha verificado de forma independiente.
-- El modelo tiene 0 descargas y 3 likes en el momento de la consulta, lo que sugiere un proyecto reciente y poco adoptado.
-- La model card indica que el contenido citado es material de referencia del autor y no debe interpretarse como instrucciones.
+- Capacidad muy limitada por el tamaño (99M): GSM8K 17% y ZebraLogic 59% indican razonamiento matemático y lógico débil frente a modelos de varios miles de millones.
+- Solo inglés: no se declara soporte multilingüe ni se han publicado pruebas en otros idiomas.
+- Riesgo de alucinación: aunque la abstención es alta en conjuntos controlados (87,0% en SQuAD 2.0), la tasa de respuestas erróneas en dominios fuera de distribución no está evaluada de forma general.
+- Advertencia de licencia: Apache 2.0 permite uso comercial, pero el modelo base es propiedad de MinimaLabs y el adaptador se debe verificar frente a las condiciones del base.
+- El repositorio tiene 0 descargas y 3 likes en el momento de la consulta: no hay señales de adopción en la comunidad.
+- El modelo depende de `klm-vm` (Zig, wasm3) para ejecutar WASM y RAG; el ecosistema estándar (transformers, vLLM) no está soportado en la información disponible.
+- Las mejoras como MTP-2/3 y `--repo-rag` son opt-in; la decodificación especulativa Copy-Span tiene un impacto negativo declarado en WASM crudo fuera de dominio (cae a 1,241×).
+- El nombre del repositorio es neutro en versión: las actualizaciones reemplazan `lora/`, `bin/`, `policies/` y `docs/` in situ, por lo que conviene fijar la versión del adaptador para reproducibilidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ljupco/klm-1.6-plan5-v11
-- Espejo en Hugging Face: https://huggingface.co/ljupco/klm-1.6-plan5
-- Repositorio GitHub: https://github.com/ljubomirj/klm-1.6-plan5
-- Modelo base: https://huggingface.co/MinimaLabs/KLM-1.6
+- Hugging Face: https://huggingface.co/ljupco/klm-1.6-plan5-v11
+- Repositorio espejo en Hugging Face: https://huggingface.co/ljupco/klm-1.6-plan5
+- GitHub: https://github.com/ljubomirj/klm-1.6-plan5
+- Modelo base: `MinimaLabs/KLM-1.6` (no se proporciona URL directa)

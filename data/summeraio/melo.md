@@ -2,94 +2,77 @@
 
 ## Resumen
 
-MeLo es un modelo de lenguaje causal publicado por summerAIO en Hugging Face, con arquitectura sin atencion (*attention-free*): combina una GRU de 512 dimensiones y 4 capas (unos 40 millones de parametros) con un modulo denominado Gated Engramer, que implementa una memoria de sufijos dispersa en formato CSR plano. El modelo esta orientado a generacion de texto conversacional en japones e ingles y se distribuye como un repositorio de 0,5 GB con pesos en safetensors y codigo personalizado que requiere `trust_remote_code=True`.
+MeLo es un modelo de generacion de texto conversacional desarrollado por summerAIO, publicado en Hugging Face el 24 de diciembre de 2026. Su caracteristica principal es que prescinde por completo del mecanismo de atencion (attention-free): la arquitectura combina una red GRU de 512 dimensiones y 4 capas con un modulo denominado Multi-scale Engramer, un mecanismo de compuerta SmartEngramGate y una mascara de vocabulario completo (FullVocabTokenMask). El conjunto de pesos publicados suma aproximadamente 39,9 millones de parametros y el repositorio ocupa 0,8 GB.
 
-Su relevancia reside en el enfoque arquitectonico: prescinde de los mecanismos de atencion clasicos y explora una memoria externa dispersa como alternativa para retener informacion de contexto en modelos pequenos. La model card reporta mejoras de perdida en validacion (NLL de 4,435 a 3,749) al congelar el backbone y entrenar un modulo de compuerta dinamica, lo que lo convierte en un objeto de estudio interesante para experimentacion en arquitecturas eficientes mas que en un modelo listo para produccion.
+El modelo esta orientado a conversacion en japones e ingles y anade una funcionalidad poco habitual: memoria en linea mediante el metodo `add_memory`, que permite inyectar pares pregunta-respuesta en la memoria del modelo sin reentrenamiento y en milisegundos. Esta pensado para casos en los que se requiere actualizar conocimiento de forma instantanea sin pasar por un proceso de fine-tuning.
 
-El repositorio se creo el 24 de diciembre de 2026 y no registra descargas ni likes en el momento de redactar esta ficha, por lo que la informacion publica disponible es muy limitada.
+Por su tamano reducido y su diseno sin atencion, MeLo es relevante como experimento de arquitecturas alternativas al transformer clasico y como candidato a despliegue en hardware muy limitado. La model card no aporta informacion sobre datos de entrenamiento, licencia ni resultados de evaluacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GRU (512 dimensiones x 4 capas) sin atencion + Gated Engramer (memoria de sufijos dispersa en CSR plano) |
-| Parametros totales | 39.892.418 (segun metadatos del Hub) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | japones (ja) e ingles (en) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (biblioteca transformers con codigo personalizado) |
+| Arquitectura | GRU attention-free de 512 dimensiones y 4 capas, con Multi-scale Engramer, SmartEngramGate y FullVocabTokenMask |
+| Parametros totales | 39.913.832 (segun metadatos del Hub) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Japones (ja) e ingles (en) |
+| Licencia | No disponible |
+| Formato de pesos | Safetensors, con codigo personalizado (`trust_remote_code=True`) |
 
 ## Arquitectura y entrenamiento
 
-MeLo sustituye el bloque de atencion habitual por una red recurrente de tipo GRU con representacion de 512 dimensiones y 4 capas, lo que explica el tamano total de aproximadamente 40 millones de parametros. Sobre ese backbone se anade el modulo Engramer, descrito en la model card como una memoria de sufijos dispersa con representacion CSR (compressed sparse row) plana, gobernada por una compuerta dinamica aprendida (*EngramGate*). En el experimento reportado, el backbone permanecio congelado y solo se entreno el modulo de compuerta: la perdida NLL en validacion bajo de 4,435 a 3,749 (una mejora de 0,686), y la compuerta aprendio a activarse de forma diferenciada segun el tamano de la clave (0,392 para k >= 3 frente a 0,139 para k <= 2).
+MeLo es un modelo autorregresivo de tipo causal LM construido sobre una pila de 4 capas de GRU con dimension oculta de 512, sin capas de atencion. Sobre esa base incorpora un componente llamado Multi-scale Engramer, un mecanismo de compuerta SmartEngramGate y una mascara de vocabulario completo FullVocabTokenMask. La model card no detalla el funcionamiento interno de estos modulos ni su numero de parametros por componente.
 
-No se dispone de informacion sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset ni sobre el uso de tecnicas de alineacion como RLHF o DPO. Tampoco se documentan tecnicas de decodificacion especulativa ni optimizaciones de inferencia especificas. La ausencia de atencion implica que el modelo no tiene ventana de contexto en el sentido convencional de los transformers, pero la model card no detalla el mecanismo exacto de gestion de contexto ni su longitud efectiva.
+La model card tampoco especifica el volumen de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de ajuste por preferencias como RLHF o DPO. La unica innovacion documentada de forma explicita es OnlineEngram, expuesto a traves del metodo `add_memory`, que inserta pares de pregunta y respuesta en la memoria del modelo en tiempo de inferencia.
 
 ## Capacidades
 
-- Generacion de texto causal en japones e ingles, con formato de conversacion basico del tipo `User:` / `Assistant:`.
-- Memoria de sufijos dispersa para retener informacion de contexto a traves del modulo Engramer.
-- Compuerta dinamica aprendida que modula el acceso a la memoria segun la clave.
-- Inferencia compatible con la libreria `transformers` mediante `AutoModelForCausalLM` con `trust_remote_code=True`.
-- No se documentan capacidad de razonamiento avanzado, matematicas, generacion de codigo, vision ni audio.
-- No se documenta soporte de tool calling, function calling ni comportamiento agente.
-- No se documenta modo de razonamiento ni etiquetas think.
+- Generacion de texto conversacional en japones e ingles con formato de turnos "User:" / "Assistant:".
+- Memoria en linea sin entrenamiento mediante `add_memory(pregunta, respuesta, tokenizer)`, con inyeccion en milisegundos.
+- Arquitectura sin atencion, lo que evita el coste cuadratico asociado a la ventana de contexto de un transformer estandar.
+- Decodificacion determinista disponible (`do_sample=False`) en el ejemplo oficial.
+- No se documentan capacidades de tool calling, function calling, agentes, vision, audio, razonamiento multi-paso ni modo de pensamiento.
+- No se documenta soporte de codigo ni de matematicas mas alla de la generacion de texto general.
 
 ## Casos de uso
 
-- Experimentacion academica con arquitecturas sin atencion: el modelo sirve como banco de pruebas para comparar GRU con memoria dispersa frente a transformers de tamano similar en tareas de modelado de lenguaje.
-- Generacion de respuestas conversacionales breves en japones: con una ventana efectiva no confirmada y un maximo de 48 tokens nuevos en el ejemplo oficial, encaja en prototipos de chatbot con turnos cortos.
-- Estudio de mecanismos de memoria externa: el modulo Engramer permite analizar como una compuerta dinamica decide que informacion recuperar de una memoria CSR, util para investigacion sobre memorizacion en LLMs pequenos.
-- Prototipos educativos de modelado de lenguaje: los 40 millones de parametros permiten entrenar o afinar en equipos modestos y comprender el ciclo completo de un modelo causal.
-- Evaluacion de la perdida de rendimiento al eliminar la atencion: util para medir en datos propios cuanta calidad se sacrifica al cambiar atencion por recurrencia con memoria dispersa.
-- Generacion de texto en entornos con restricciones de memoria: al no requerir el coste cuadratico de atencion, puede ejecutarse en dispositivos con recursos limitados para tareas de autocompletado o continuacion de texto.
-- Investigacion sobre bilinguismo japones-ingles en modelos pequenos: permite estudiar el comportamiento de un modelo entrenado solo en esos dos idiomas en tareas de traduccion o mezcla de codigos.
+- Asistente conversacional ligero en japones: el emparejamiento de idiomas ja/en y el formato de turnos de la model card permiten desplegar un chatbot de bajo coste en entornos con pocos recursos.
+- Actualizacion de conocimiento sin reentrenamiento: `add_memory` permite incorporar respuestas nuevas (por ejemplo, la descripcion de un producto o una politica interna) en milisegundos, sin pasar por un pipeline de fine-tuning.
+- Prototipado de arquitecturas attention-free: el modelo sirve como referencia ejecutable para investigadores que comparan GRU y mecanismos Engramer frente a transformers en tareas de generacion.
+- Despliegue en dispositivos perifericos o CPU: con unos 40 millones de parametros y 0,8 GB de repositorio, es viable en portatiles, mini-PC y sistemas embebidos con memoria limitada.
+- Experimentos academicos de memoria externa en modelos de lenguaje: la combinacion de Engramer y OnlineEngram permite estudiar la inyeccion de hechos sin modificar los pesos.
+- Evaluacion comparativa de decodificacion greedy: el ejemplo oficial usa `do_sample=False` y `max_new_tokens=64`, apropiado para pruebas reproducibles de generacion corta.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada en la model card es la perdida en validacion (NLL) del experimento de congelacion del backbone con la compuerta EngramGate:
-
-| Metrica | Antes | Despues | Diferencia |
-|---|---|---|---|
-| Val NLL | 4,435 | 3,749 | -0,686 |
-
-No hay datos de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion estandar.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Con 39,9 millones de parametros en precision de 32 bits el peso ocuparia unos 160 MB, y en 16 bits unos 80 MB; el repositorio ocupa 0,5 GB en disco.
-- GPU recomendadas: al ser un modelo de ~40M parametros, cabe en cualquier GPU consumer (GTX 1060, RTX 3060, RTX 4090), e incluso puede ejecutarse en CPU.
-- Cabe en consumer GPU: si, en cualquier tarjeta con mas de ~1 GB de VRAM.
-- Opciones de despliegue: la model card solo documenta `transformers` con `trust_remote_code=True`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, y su compatibilidad no esta confirmada.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia en precision completa: en torno a 160 MB solo para los 39,9 millones de parametros (4 bytes por parametro), mas el estado recurrente de las 4 capas GRU.
+- Cuantizacion: no disponible; al ser un modelo pequeno, la inferencia en fp32 o fp16 es viable sin cuantizar.
+- GPU recomendadas: cualquier GPU consumer (RTX 3060, RTX 4090) esta sobradamente capacitada; tambien es ejecutable en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con mas de 1 GB de VRAM, y previsiblemente en CPU.
+- Opciones de despliegue: la model card solo documenta `transformers` con `trust_remote_code=True`. No se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de MeLo que permitan una comparativa rigurosa. A titulo orientativo, se comparan especificaciones publicas de modelos de tamano parecido:
-
-| Modelo | Parametros | Contexto | Arquitectura | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MeLo (summerAIO) | 39,9M | no disponible | GRU + memoria dispersa | no disponible | Hugging Face |
-| GPT-2 small | 124M | 1024 tokens | Transformer | MIT | Hugging Face |
-| Pythia-70M | 70M | 2048 tokens | Transformer | Apache 2.0 | Hugging Face |
-| DistilGPT-2 | 82M | 1024 tokens | Transformer | MIT | Hugging Face |
-
-MeLo es sensiblemente mas pequeno que estas alternativas y usa una arquitectura no estandar, pero no hay metricas comparables publicadas que permitan afirmar si su rendimiento es superior o inferior.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (GRU attention-free con memoria en linea) ni datos de rendimiento que permitan establecer una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada en el repositorio: no se puede asumir uso comercial sin consultar al autor.
-- No hay datos de sesgos, de alucinacion ni de evaluaciones de seguridad.
-- Idiomas limitados a japones e ingles; no se garantiza un comportamiento correcto en castellano ni en otros idiomas.
-- La longitud de contexto efectiva no esta documentada, lo que impide planificar aplicaciones que dependan de ventanas largas.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo arbitrario del autor al cargar el modelo; conviene auditar el codigo antes de usarlo en produccion.
-- El repositorio no registra descargas ni likes y se publico el mismo dia de esta ficha: es un modelo nuevo y sin validacion externa.
-- El ejemplo de la model card limita la generacion a 48 tokens nuevos, lo que sugiere un comportamiento no verificado en generaciones largas.
-- No se documentan tecnicas de cuantizacion ni formatos alternativos como GGUF, por lo que las opciones de despliegue eficiente son inciertas.
+- Licencia no disponible en los metadatos ni en la model card, por lo que no puede confirmarse si se permite el uso comercial.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo Python arbitrario publicado por el autor; conviene auditar los archivos del repositorio antes de usarlo en produccion.
+- Longitud de contexto no documentada; no se puede garantizar el comportamiento en conversaciones largas.
+- Cobertura linguistica limitada a japones e ingles.
+- Con 39,9 millones de parametros, es previsible un riesgo alto de alucinacion y de incoherencia en tareas de conocimiento general, aunque no hay evaluaciones publicadas que lo cuantifiquen.
+- No se documentan mecanismos de mitigacion de sesgos ni evaluaciones de seguridad.
+- No se dispone de informacion sobre los datos de entrenamiento, lo que impide evaluar sesgos de procedencia o posibles problemas de licencia derivados del corpus.
+- El modelo tiene un unico "like" y 151 descargas en el momento de la consulta; carece de validacion por parte de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/summerAIO/MeLo
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.

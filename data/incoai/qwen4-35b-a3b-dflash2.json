@@ -5,7 +5,7 @@
   "author": "incoai",
   "url": "https://huggingface.co/incoai/Qwen4-35B-A3B-DFlash2",
   "created_at": "2026-12-08T09:56:11.000Z",
-  "updated_at": "2026-12-08T09:58:30.000Z",
+  "updated_at": "2026-12-26T21:55:15.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -27,7 +27,7 @@
     "text-generation-inference",
     "region:us"
   ],
-  "likes": 60,
+  "likes": 62,
   "downloads_30d": 55843,
   "trending_score": 12,
   "parameters": 395158784,

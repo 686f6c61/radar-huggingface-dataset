@@ -5,9 +5,9 @@
   "author": "Suarify",
   "url": "https://huggingface.co/Suarify/kuih-tts-yana-rojak-1mb-fast-0.1",
   "created_at": "2026-12-24T02:41:25.000Z",
-  "updated_at": "2026-12-24T02:41:51.000Z",
-  "license": null,
-  "license_family": "unknown",
+  "updated_at": "2026-12-26T08:06:52.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
   "pipeline_tag": "text-to-speech",
   "library": "onnx",
   "languages": [
@@ -25,6 +25,7 @@
     "en",
     "ms",
     "zh",
+    "license:apache-2.0",
     "region:us"
   ],
   "likes": 0,

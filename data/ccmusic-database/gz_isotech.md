@@ -2,99 +2,103 @@
 
 ## Resumen
 
-GZ_IsoTech es un modelo de clasificación de audio entrenado para reconocer técnicas interpretativas del guzheng, un instrumento de cuerda pulsada de la tradición musical china. Lo desarrolla el proyecto ccmusic-database, un repositorio de investigación centrado en recuperación de información musical (MIR) sobre música china. El modelo resuelve un problema concreto de análisis musical: identificar automáticamente ocho técnicas de ejecución (vibrato o *chanyin*, deslizamiento ascendente o *shanghuayin*, descendente o *xiahuayin*, retorno o *huihuayin*, glissando o *guazou*/*huazhi*, pulsación con el pulgar o *yaozhi*, armónicos o *fanyin* y técnicas de pulsación como *gou*, *da*, *mo* y *tuo*) a partir de fragmentos de audio.
+GZ_IsoTech es un modelo de clasificacion de audio entrenado para reconocer ocho tecnicas de interpretacion de guzheng (citar chino): vibrato (chanyin), slide-up (shanghuayin), slide-down (xiahuayin), return slide (huihuayin), glissando (guazou, huazhi, etc.), thumb plucking (yaozhi), armonicos (fanyin) y tecnicas de pulsacion (gou, da, mo, tuo, etc.). Lo desarrolla el proyecto ccmusic-database, una base de datos abierta dedicada a la investigacion de recuperacion de informacion musical (MIR) de musica china.
 
-No es un modelo de lenguaje ni un transformer generativo: es un clasificador de audio basado en backbones de visión (ViT, ResNet, RegNet, MobileNet, MaxViT, ShuffleNet) aplicados sobre representaciones espectro-temporales del audio (Mel, CQT y Chroma). El modelo se distribuye como pesos entrenados con distintas combinaciones de backbone y representación, y su relevancia radica en que automatiza un análisis que tradicionalmente requiere oído experto, con aplicaciones en educación musical, etnomusicología y preservación del patrimonio.
+El modelo se ha finetuneado sobre el dataset GZ_IsoTech, compuesto por 2.824 clips de audio (2.328 procedentes de una libreria de sonido virtual y 496 interpretados por un interprete profesional), clasificados en las ocho tecnicas citadas. La tarea es de clasificacion multiclase a nivel de clip, con extractores de caracteristicas espectrales (Mel, CQT y Chroma) y backbones de la libreria timm (ViT-L/16, MaxViT-T, ResNeXt101, ResNet101, RegNet-Y, ShuffleNet y MobileNetV3).
 
-El repositorio ocupa 5,9 GB e incluye múltiples variantes de backbone. La mejor configuración reportada es `vit_l_16` con espectrograma Mel, que alcanza una exactitud de 0,855. La licencia es MIT y el modelo se publica junto con su dataset homónimo.
+Su relevancia radica en que, pese a no ser un modelo de lenguaje, cubre una tarea especializada con pocos recursos: el reconocimiento automatico y el analisis digital de tecnicas de guzheng, orientado a investigacion musicologica, preservacion del arte del instrumento y aplicaciones educativas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Clasificador de audio basado en backbones convolucionales y de visión (ViT-L/16, MaxViT-T, ResNeXt-101 64x4d, ResNet-101, RegNet-Y 8GF, ShuffleNetV2 x2.0, MobileNetV3-Large) sobre representaciones Mel, CQT y Chroma |
-| Parametros totales | Variable según backbone: 5,5 M (MobileNetV3-Large) a 304,3 M (ViT-L/16) |
+| Arquitectura | Vision Transformer / CNN (familia timm) sobre espectrogramas Mel, CQT o Chroma |
+| Parametros totales | Varios backbones: ViT-L/16 (304,3 M), MaxViT-T (30,9 M), ResNeXt101-64x4d (83,5 M), ResNet101 (44,5 M), RegNet-Y-8GF (39,4 M), ShuffleNetV2-x2.0 (7,4 M), MobileNetV3-Large (5,5 M) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de clasificación por fragmento de audio, no generativo) |
+| Longitud de contexto | No disponible (modelo de audio de ventana fija sobre clips) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (modelo de audio, no de texto) |
+| Idiomas soportados | zh, en (etiquetas de idioma del repo; el modelo procesa audio, no texto) |
 | Licencia | MIT |
-| Formato de pesos | No disponible en la información proporcionada (repo de 5,9 GB con pesos por variante) |
+| Formato de pesos | No disponible (repo Hugging Face compatible con timm; 5,9 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un pipeline clásico de clasificación de audio: extracción de características tiempo-frecuencia (espectrogramas Mel, Constant-Q Transform y Chroma), paso por un backbone de visión preentrenado y cabeza de clasificación sobre ocho clases de técnicas de guzheng. La model card menciona explícitamente el uso de "feature extraction, time-domain and frequency-domain analysis, and pattern recognition". Se evaluaron siete backbones con tres representaciones cada uno, lo que da 21 combinaciones posibles; los resultados se reportan en una tabla comparativa.
+El modelo se apoya en backbones de la libreria `timm`, utilizados como extractores de caracteristicas visuales sobre representaciones espectrales del audio (espectrogramas Mel, CQT y Chroma). Sobre cada backbone se aplica una cabeza de clasificacion para distinguir las ocho tecnicas de guzheng. La model card reporta una tabla comparativa de siete backbones evaluados frente a las tres representaciones espectrales, con ViT-L/16 y entrada Mel como mejor configuracion global.
 
-El entrenamiento se realizó sobre el dataset GZ_IsoTech, compuesto por 2.824 clips de audio: 2.328 procedentes de una librería de sonido virtual y 496 interpretados por un intérprete profesional de guzheng, cubriendo el rango tonal completo del instrumento. No se especifican en la información disponible el número de tokens, la composición exacta del dataset, ni si hubo técnicas de aumento de datos o regularización más allá de lo implícito en el entrenamiento supervisado. No se menciona RLHF, DPO ni innovaciones como decodificación especulativa, al no ser un modelo generativo.
+El entrenamiento y la evaluacion se han realizado sobre el dataset GZ_IsoTech: 2.824 clips etiquetados en ocho tecnicas, con 2.328 clips sinteticos de libreria virtual y 496 clips de interprete profesional. No hay informacion disponible sobre numero de tokens equivalentes, composicion detallada, tecnicas de aumento de datos, uso de RLHF o tecnicas avanzadas como decodificacion especulativa. La metrica optimizada en el autor es 1 (F1).
 
 ## Capacidades
 
-- Clasificación de audio en ocho clases de técnicas interpretativas de guzheng: vibrato (*chanyin*), deslizamiento ascendente (*shanghuayin*), descendente (*xiahuayin*), retorno (*huihuayin*), glissando (*guazou*, *huazhi*), pulsación con pulgar (*yaozhi*), armónicos (*fanyin*) y técnicas de pulsación (*gou*, *da*, *mo*, *tuo*).
-- Extracción de características en dominio temporal y frecuencial (Mel, CQT, Chroma).
-- Reconocimiento automático de técnicas para análisis digital y educativo.
-- No soporta tool calling ni function calling (no es un modelo de lenguaje).
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingües en sentido textual; opera sobre audio musical.
-- No dispone de modo "thinking", visión general, audio hablado ni otras capacidades generativas.
+- Clasificacion de audio mono-clip en ocho tecnicas de guzheng (vibrato, slide-up, slide-down, return slide, glissando, thumb plucking, armonicos y pulsaciones).
+- Extraccion de caracteristicas en multiples representaciones espectrales: Mel, CQT y Chroma, con comportamiento distinto en cada backbone.
+- Reconocimiento de patrones en tiempo y frecuencia sobre audio musical, util para analisis comparativo entre interpretaciones.
+- Soporte multilingue de etiquetas (zh, en), aunque el procesamiento es audio-especifico.
+- No implementa tool calling, funcion calling, agentes, razonamiento multi-paso ni modo thinking; no es un LLM.
+- No incluye capacidades de vision, generacion de texto ni audio generativo.
 
 ## Casos de uso
 
-- Educación musical asistida: un estudiante de guzheng graba un fragmento y el modelo identifica qué técnicas ha ejecutado, permitiendo retroalimentación automática sobre la corrección de vibratos, deslizamientos y glissandos.
-- Etiquetado automático de archivos de audio: digitalización de grabaciones históricas o de conservatorio para generar metadatos de técnica interpretativa que faciliten búsquedas y catalogación.
-- Análisis etnomusicológico a escala: procesamiento de corpus amplios de música de guzheng para estudiar la distribución y frecuencia de técnicas en distintas escuelas o intérpretes.
-- Preservación del patrimonio: documentación estructurada de las prácticas interpretativas del guzheng para su conservación y estudio académico.
-- Herramientas de práctica interactiva: integración en aplicaciones que detecten en tiempo casi real la técnica ejecutada y guíen al intérprete.
-- Evaluación objetiva en conservatorios: comparación cuantitativa de la ejecución de un alumno frente a referencias profesionales mediante la clasificación de técnicas.
-- Investigación en MIR: uso como baseline o componente en pipelines de recuperación de información musical sobre instrumentos tradicionales chinos.
+- Analisis musicologico automatizado de grabaciones de guzheng: clasificar cada clip en el corpus para estudiar la frecuencia y distribucion de tecnicas a lo largo de una obra o de un interprete.
+- Aplicacion educativa de guzheng: dar retroalimentacion al alumnado comparando sus tecnicas grabadas con las etiquetas del modelo, sirviendo como apoyo en clases practicas.
+- Archivado y catalogacion de bibliotecas de audio: etiquetar automaticamente grandes colecciones de guzheng con tecnicas concretas para indexarlas en sistemas MIR.
+- Preservacion digital del patrimonio: documentar y clasificar interpretaciones historicas de guzheng para estudios de evolucion estilistica.
+- Investigacion comparativa de interpetas: analizar la diferencia de uso de tecnicas entre el dataset sintetico (libreria virtual) y las grabaciones del interprete profesional.
+- Integracion en pipelines de recuperacion de informacion musical: como etapa de feature extraction para busqueda por tecnica o por similitud entre interpretaciones.
+- Evaluacion automatica de sistemas de transcripcion o sintesis de guzheng: comparar las etiquetas del modelo con las de otro sistema para detectar discrepancias.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card (exactitud por backbone y representación):
+Los resultados publicados en la model card se expresan como puntuacion 1 (F1) por backbone y representacion espectral:
 
-| Backbone | Tamaño (M) | Mel | CQT | Chroma |
-|---|---|---|---|---|
-| vit_l_16 | 304,3 | **0,855** | **0,824** | **0,770** |
+| Backbone | Tamano (M) | Mel | CQT | Chroma |
+|---|---:|---:|---:|---:|
+| vit_l_16 | 304,3 | 0,855 (mejor global) | 0,824 | 0,770 |
 | maxvit_t | 30,9 | 0,763 | 0,776 | 0,642 |
 | resnext101_64x4d | 83,5 | 0,713 | 0,765 | 0,639 |
-| resnet101 | 44,5 | 0,731 | 0,798 | **0,719** |
-| regnet_y_8gf | 39,4 | 0,804 | **0,807** | 0,716 |
+| resnet101 | 44,5 | 0,731 | 0,798 | 0,719 (mejor Chroma) |
+| regnet_y_8gf | 39,4 | 0,804 | 0,807 (mejor CQT) | 0,716 |
 | shufflenet_v2_x2_0 | 7,4 | 0,702 | 0,799 | 0,665 |
-| mobilenet_v3_large | 5,5 | **0,806** | 0,798 | 0,657 |
+| mobilenet_v3_large | 5,5 | 0,806 (mejor Mel ligero) | 0,798 | 0,657 |
 
-La mejor configuración global es `vit_l_16` con Mel (0,855). Destaca que `mobilenet_v3_large` con solo 5,5 M de parámetros alcanza 0,806 en Mel, muy cerca del mejor resultado con una fracción del coste computacional.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de LLM; la unica metrica es 1 (F1) sobre la tarea especifica.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño de los backbones (5,5 M a 304,3 M de parámetros), la inferencia es viable en GPUs de consumo con pocos GB de VRAM, especialmente para las variantes pequeñas (MobileNetV3, ShuffleNetV2).
-- GPU recomendadas: cualquier GPU moderna es suficiente; para `vit_l_16` se recomienda al menos una RTX 3060/4090 o equivalente, aunque el modelo es pequeño en términos absolutos.
-- Cabe en GPU de consumo: sí, todas las variantes caben holgadamente en GPUs consumer (RTX 3060 en adelante), e incluso las más pequeñas podrían ejecutarse en CPU con latencia aceptable.
-- Opciones de despliegue: no se especifican en la información disponible; el repo usa `huggingface_hub` para descarga y el demo está en un Space de Hugging Face. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- VRAM estimada para inferencia: depende del backbone seleccionado. El ViT-L/16 (304,3 M de parametros) requiere mas memoria que los backbones pequenos; no se han publicado cifras exactas de VRAM ni cuantizacion.
+- GPU recomendadas: no se especifican en la documentacion. Por tamano del backbone, ViT-L/16 se beneficia de GPU de 16 GB o superiores, mientras que backbones ligeros como ShuffleNetV2-x2.0 (7,4 M) o MobileNetV3-Large (5,5 M) caben en GPU consumer y en CPU.
+- Capacidad en GPU consumer: probablemente si para todos los backbones, ya que el mayor (304,3 M) es un modelo visual de tamano moderado; sin datos de VRAM confirmados.
+- Opciones de despliegue: al cargarse con la libreria `timm`, puede usarse via PyTorch; la model card incluye un script de descarga con `huggingface_hub.snapshot_download` y una demo en Hugging Face Spaces.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables de clasificación de técnicas de guzheng en la documentación proporcionada. La comparativa interna entre backbones del propio modelo se recoge en la sección de benchmarks. Como referencia de categoría, el modelo se enmarca en la línea de clasificadores de audio musical del proyecto CCMusic, pero no se aportan datos de otros modelos de la misma tarea para comparar parámetros, contexto, rendimiento o licencia.
+No hay comparativas con modelos de la misma categoria documentadas en la informacion disponible; los propios backbones del modelo (ViT-L/16, MaxViT-T, ResNeXt101, ResNet101, RegNet-Y, ShuffleNet, MobileNetV3) sirven como linea base interna.
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (1/F1) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GZ_IsoTech (vit_l_16 + Mel) | 304,3 M | No aplica | 0,855 exactitud | MIT | Hugging Face, ModelScope |
-| Alternativas de la misma tarea | No disponible | No disponible | No disponible | No disponible | No disponible |
+| ViT-L/16 (GZ_IsoTech) | 304,3 M | No disponible | 0,855 (Mel) | MIT | HF, ModelScope |
+| MaxViT-T (GZ_IsoTech) | 30,9 M | No disponible | 0,776 (CQT) | MIT | HF, ModelScope |
+| RegNet-Y-8GF (GZ_IsoTech) | 39,4 M | No disponible | 0,807 (CQT) | MIT | HF, ModelScope |
+| ResNet101 (GZ_IsoTech) | 44,5 M | No disponible | 0,798 (CQT) | MIT | HF, ModelScope |
+
+No se han identificado modelos publicos comparables de clasificacion de tecnicas de guzheng en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El dataset combina 2.328 clips de librería virtual y solo 496 de intérprete profesional, lo que puede introducir un sesgo hacia sonidos sintéticos y reducir la generalización a grabaciones reales con ruido o micrófonos distintos.
-- El modelo está entrenado exclusivamente para guzheng y ocho técnicas concretas; no reconoce otras técnicas, otros instrumentos ni otras tradiciones musicales.
-- Riesgo de confusión entre técnicas acústicamente próximas (por ejemplo, distintos tipos de deslizamiento), como sugiere la matriz de confusión incluida en la model card.
-- No se documentan sesgos demográficos ni de otro tipo, pero al ser un modelo de clasificación musical el riesgo de alucinación no aplica en el sentido generativo; sí puede producir clasificaciones erróneas con alta confianza.
-- La licencia MIT permite uso comercial, pero se recomienda verificar las condiciones del dataset subyacente (librería de sonido virtual) antes de explotación comercial.
-- No se especifican limitaciones de contexto ni de idioma al no ser un modelo textual.
-- Para producción, conviene validar el rendimiento en el dominio concreto de despliegue (tipo de micrófono, sala, intérprete) dado el posible desajuste entre datos sintéticos y reales.
+- Sesgos conocidos: el dataset es pequeno (2.824 clips) y mayoritariamente sintetico (2.328 de libreria virtual), por lo que puede no generalizar bien a grabaciones reales de otros interpretes.
+- Riesgo de error de clasificacion en tecnicas acusticamente solapadas (p. ej. glissando frente a slide-up/down, o variantes de pulsacion); la confusion no se ha cuantificado en la ficha.
+- Rendimiento irregular por representacion espectral: la mejor configuracion (ViT-L/16 + Mel) obtiene 0,855, mientras que configuraciones mas grandes como ResNeXt101 caen a 0,713 en Mel.
+- Dependencia de la ventana y del formato del clip: no se documentan limites de duracion ni preprocesado requerido.
+- Uso comercial: la licencia MIT permite uso comercial sin restricciones documentadas, pero la model card no aclara si el dataset de origen tiene restricciones adicionales.
+- No es un LLM ni un modelo generativo: no dispone de capacidades conversacionales, tool calling ni razonamiento multi-paso; su uso en pipelines debe limitarse a clasificacion de audio.
+- Idiomas: aunque el repo declara zh y en, el modelo opera sobre audio, no sobre texto; la utilidad multilingue es limitada al etiquetado.
+- No hay informacion sobre cuantizacion ni despliegue optimizado, lo que dificulta la planificacion de inferencia en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ccmusic-database/GZ_IsoTech
-- Demo (Space): https://huggingface.co/spaces/ccmusic-database/GZ_IsoTech
 - Dataset: https://huggingface.co/datasets/ccmusic-database/GZ_IsoTech
+- Demo (Hugging Face Spaces): https://huggingface.co/spaces/ccmusic-database/GZ_IsoTech
 - Mirror en ModelScope: https://www.modelscope.cn/models/ccmusic-database/GZ_IsoTech
-- Repositorio de evaluación: https://github.com/monetjoe/ccmusic_eval
-- Paper (CCMusic, TISMIR 2025): https://doi.org/10.5334/tismir.194
+- Repositorio de evaluacion: https://github.com/monetjoe/ccmusic_eval
+- Articulo de cita (CCMusic): https://doi.org/10.5334/tismir.194

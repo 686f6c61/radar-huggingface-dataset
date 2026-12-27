@@ -1,0 +1,75 @@
+{
+  "schema": 2,
+  "id": "spellbreak/Cydonia-24B-v4.3-uncensored",
+  "slug": "spellbreak-cydonia-24b-v4-3-uncensored",
+  "author": "spellbreak",
+  "url": "https://huggingface.co/spellbreak/Cydonia-24B-v4.3-uncensored",
+  "created_at": "2026-12-27T06:27:40.000Z",
+  "updated_at": "2026-12-27T06:42:37.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "mistral",
+    "uncensored",
+    "spellbreaker",
+    "vLLM",
+    "text-generation",
+    "conversational",
+    "base_model:TheDrummer/Cydonia-24B-v4.3",
+    "base_model:finetune:TheDrummer/Cydonia-24B-v4.3",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 414720,
+  "parameters_human": "414720",
+  "storage_bytes": 47319603425,
+  "storage_human": "47.3 GB",
+  "context_length": null,
+  "base_model": "TheDrummer/Cydonia-24B-v4.3",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Spellbreak - On the Future of Spellbreak - Steam News",
+      "url": "https://store.steampowered.com/news/app/1399780/view/3361394361464275094",
+      "snippet": "After more than four years of elemental magic and spell combinations, we’ve made the decision to end development of Spellbreak. …"
+    },
+    {
+      "title": "Elemental Fracture – The Hollow Lands still beckon, Breaker.",
+      "url": "https://elefrac.com/",
+      "snippet": "Our mission is simple: keep Spellbreak alive and growing. We're a group of volunteers who rebuilt the game's online services, so you …"
+    },
+    {
+      "title": "Spellbreak - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Spellbreak",
+      "snippet": "Spellbreak was a free-to-play, class-based third-person shooter video game developed by Proletariat for Microsoft Windows, …"
+    },
+    {
+      "title": "Spellbreak- Community Version by sbcommunity",
+      "url": "https://sbcommunity.itch.io/spellbreak-community-version",
+      "snippet": "In order to help memorialize Spellbreak and allow players to continue to enjoy the Hollow Lands, we created a standalone version …"
+    },
+    {
+      "title": "Spellbreak Has Arrived - Epic Games Store",
+      "url": "https://store.epicgames.com/news/spellbreak-out-now?lang=en-US",
+      "snippet": "Sep 3, 2020 · After 36 major patches (and countless minor ones), with 60,000 words of notes, hundreds of thousands of matches, …"
+    }
+  ]
+}

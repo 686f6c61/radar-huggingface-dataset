@@ -1,95 +1,103 @@
 # Xylolabs/Kolibri-1.1-MLX-8bit
 
 ## Resumen
+Kolibri-1.1-MLX-8bit es una conversion a formato MLX con cuantizacion de 8 bits del modelo Aleph-Alpha/Kolibri-1.1, realizada por Xylolabs. Se distribuye como checkpoint cuantizado listo para ejecutarse en Apple Silicon mediante la libreria mlx-lm, con pesos en safetensors y licencia Apache 2.0.
 
-Kolibri-1.1-MLX-8bit es una conversión cuantizada a 8 bits en formato MLX del modelo Kolibri-1.1 de Aleph-Alpha, publicada por Xylolabs para su ejecución en hardware Apple Silicon mediante la librería `mlx-lm`. El modelo mantiene la arquitectura MoE del original y está orientado a generación de texto conversacional en alemán e inglés, con una ventana de contexto de 256K tokens. El repositorio ocupa 79,9 GB y está distribuido en `safetensors` bajo MLX.
+El modelo base es un modelo de mezcla de expertos (MoE) orientado a generacion de texto y conversacion, con soporte declarado de aleman e ingles. El objetivo de esta publicacion es facilitar el despliegue local en equipos con memoria unificada de Apple sin renunciar apenas a la fidelidad numerica respecto al original en BF16: la cuantizacion de 8 bits mantiene un acuerdo top-1 del 92,94 % en WikiText-2 frente a los pesos originales.
 
-La relevancia de esta ficha radica en que permite ejecutar el modelo base en equipos con memoria unificada (Mac Studio M5 Max de 128 GB o M5 Ultra desde 96 GB) sin una GPU NVIDIA, manteniendo un acuerdo de top-1 con los pesos BF16 originales superior al 92 % en los conjuntos de evaluación reportados por Xylolabs. La licencia Apache 2.0 y la naturaleza MoE del original convierten a Kolibri-1.1 en una alternativa abierta para despliegues multilingües de contexto largo en entornos macOS.
+Su relevancia practica reside en que permite servir un modelo de gran tamano MoE en un Mac Studio de 96 GB o mas con una ventana declarada de 256K, a cambio de un fichero de 79,85 GB. No es un modelo nuevo desde cero, sino una variante de cuantizacion: conviene evaluarla por la calidad de la conversion y por la compatibilidad de despliegue, no como una arquitectura distinta.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts), transformer; cuantización MLX 8-bit |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | 256K tokens |
-| Tipos de cuantizacion | 8-bit MLX (existe también variante 4-bit de 43,6 GB) |
-| Idiomas soportados | alemán (de), inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX) |
+| Arquitectura | Mezcla de expertos (MoE), segun etiquetas del autor; estructura interna no disponible |
+| Parametros totales | No disponible (el recuento de parametros de la ficha no esta verificado; no se infiere tamano) |
+| Parametros activos | No disponible |
+| Longitud de contexto | 256K (segun la tabla de encaje en memoria de la model card) |
+| Tipos de cuantizacion | 8 bits (este repositorio); el autor publica tambien una variante de 4 bits |
+| Idiomas soportados | Aleman (de) e ingles (en) |
+| Licencia | Apache 2.0, con los terminos de la model card del modelo original |
+| Formato de pesos | MLX, safetensors |
+| Tamano del repositorio | 79,9 GB |
+| Libreria de ejecucion | mlx-lm (probado con la version 0.32.2) |
+| Modelo base | Aleph-Alpha/Kolibri-1.1 (relacion: cuantizado) |
 
 ## Arquitectura y entrenamiento
+El modelo base, Aleph-Alpha/Kolibri-1.1, es una arquitectura de mezcla de expertos segun la etiqueta `moe` de la ficha. La informacion disponible no detalla el numero de capas, la dimension oculta, el numero de expertos ni el regimen de enrutamiento; tampoco hay datos publicados aqui sobre tokens de entrenamiento, composicion del corpus ni uso de RLHF, DPO u otras tecnicas de alineamiento. La model card de esta variante no documenta entrenamiento adicional: Xylolabs solo describe una conversion a MLX y una cuantizacion de los pesos.
 
-Kolibri-1.1-MLX-8bit es una cuantización a 8 bits realizada por Xylolabs sobre el modelo original `Aleph-Alpha/Kolibri-1.1`, que sigue una arquitectura transformer con capas MoE. La model card referencia explícitamente la etiqueta `moe`, pero no detalla el número de expertos, la proporción de parámetros activos ni la distribución de capas densas. Los pesos se han convertido al formato MLX y cuantizado con la herramienta de Xylolabs, lo que permite un tamaño de fichero de 79,85 GB frente a las decenas o cientos de gigabytes que ocuparían los pesos BF16 originales.
-
-No hay información disponible sobre el dataset de entrenamiento, número de tokens, composición de datos o si se aplicaron técnicas de alineación como RLHF o DPO. La precisión reportada por Xylolabs se mide frente a los pesos BF16 originales: KL divergence de 0,037 en WikiText-2, 0,030 en Chat, 0,035 en Held-out y 0,024 en alemán, con acuerdos top-1 del 92,94 %, 94,04 %, 92,49 % y 93,47 % respectivamente. Bajo el contexto de cuantización, esto indica una pérdida mínima de fidelidad frente al modelo padre.
+La innovacion tecnica documentada es la cuantizacion en 8 bits con evaluacion de fidelidad frente al original en BF16. La model card reporta divergencias KL y acuerdos top-1 sobre cuatro conjuntos de evaluacion, lo que permite decidir entre la variante de 8 bits (79,85 GB) y la de 4 bits (43,61 GB). No se menciona decodificacion especulativa, atencion lineal ni hibridaciones SSM.
 
 ## Capacidades
-
-- Generación de texto conversacional multi-turno en alemán e inglés.
-- Razonamiento de largo alcance gracias a la ventana de contexto de 256K tokens.
-- Inferencia sobre Apple Silicon con memoria unificada, sin necesidad de GPU NVIDIA.
-- Uso como modelo base cuantizado para ajuste fino con MLX (`mlx-lm`) y adaptadores LoRA.
-- Aplicaciones de chat documental con contexto extenso.
-- No se documenta soporte de tool calling, function calling ni modos de razonamiento explícitos en la model card.
-- No se documentan capacidades multimodales (visión, audio) ni agentes autónomos.
+- Generacion de texto y conversacion multi-turno, con el preentrenamiento y ajuste del modelo base.
+- Razonamiento a traves de contexto largo: la model card declara soporte de hasta 256K tokens de contexto en los equipos listados.
+- Capacidad bilingue aleman-ingles, con evaluacion especifica en aleman (metrica "German KL" en la tabla de fidelidad).
+- Ejecucion local en Apple Silicon mediante mlx-lm, con utilidades de generacion (`mlx_lm.generate`) e interfaz interactiva (`mlx_lm.chat`).
+- Soporte de pesos cuantizados en 8 bits con degradacion medida frente a BF16.
+- Capacidades de agentes y tool calling: no documentadas en la informacion disponible.
+- Capacidades de vision o audio: no documentadas.
+- Modo de razonamiento extendido (etiquetas think): no documentado.
 
 ## Casos de uso
-
-- Chat conversacional local en Mac Studio: ejecutar Kolibri 8-bit mediante `mlx_lm.chat` con hasta 256K tokens de contexto para atención al cliente o asistencia personal en alemán e inglés, manteniendo los datos en el equipo sin salida a la nube.
-- Análisis de documentos largos: contratos, informes técnicos o transcripciones de larga duración que superan la ventana típica de 8K–32K, aprovechando la ventana de 256K para resúmenes y preguntas-respuestas sobre el texto completo.
-- Asistentes de programación y documentación: generación de explicaciones y snippets en inglés y alemán en entornos macOS, sin depender de proveedores externos.
-- Prototipado de POCs de IA en investigación con presupuesto de hardware limitado: usar la variante 4-bit (43,6 GB) en un Mac Studio M5 Max de 64 GB para experimentar con un MoE de gran tamaño antes de escalar a infraestructura NVIDIA.
-- Inferencia con memoria unificada como alternativa a H100: despliegues en equipos M5 Ultra de 96 GB o más, donde la versión 8-bit ocupa 79,9 GB del pool unificado y libera la GPU del sistema para otras tareas.
-- Evaluación de cuantización y destilación: usar la tabla de KL/top-1 frente a BF16 para validar técnicas de cuantización en proyectos que necesiten reproducir el modelo original con menor huella de memoria.
+- Despliegue local en Mac Studio con memoria unificada: la variante de 8 bits ocupa 79,9 GB y la propia model card la asigna a equipos de 96 GB o mas (M5 Ultra) y de 128 a 512 GB (M5 Max y M5 Ultra), manteniendo 256K de contexto. Es el escenario principal y mas realista de esta publicacion.
+- Asistente conversacional bilingue aleman-ingles: el modelo declara ambos idiomas y se evalua explicitamente en aleman, por lo que encaja en herramientas internas de equipos germanoparlantes donde no se quiera enviar datos a la nube.
+- Procesamiento de documentos largos: con una ventana declarada de 256K tokens, permite resumir, clasificar o extraer informacion de contratos, informes tecnicos o expedientes extensos en una sola pasada de inferencia.
+- Generacion y revision de codigo en local: util como asistente de programacion sin conexion en entornos con requisitos de confidencialidad, siempre que el contexto de trabajo quepa en memoria.
+- Prototipado de aplicaciones de investigacion sobre modelos MoE: el par 4 bits / 8 bits del mismo checkpoint base permite estudiar el impacto de la precision en los resultados sin variar el modelo de partida.
+- Generacion de contenido tecnico en aleman, como documentacion, articulos o explicaciones tecnicas; la propia model card propone como ejemplo explicar el funcionamiento de una bomba de calor en aleman.
+- Experimentos de evaluacion de cuantizacion: la tabla de KL y top-1 publicada sirve como referencia para quienes necesiten calibrar el tradeoff memoria/calidad en otros modelos MoE.
 
 ## Benchmarks y rendimiento
+La model card publica metricas de fidelidad frente a los pesos originales en BF16 (divergencia KL, menor es mejor; acuerdo top-1, mayor es mejor):
 
-Xylolabs no publica MMLU, HumanEval ni GSM8K; publica métricas de fidelidad frente a los pesos BF16 originales (KL divergence y top-1 agreement):
-
-| Modelo | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 | Aleman KL | top-1 |
+| Cuantizacion | Tamano | WikiText-2 KL | WikiText-2 top-1 | Chat KL | Chat top-1 | Held-out KL | Held-out top-1 | German KL | German top-1 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Xylolabs MLX 8-bit | 79,85 GB | 0,037269 | 92,94 % | 0,030178 | 94,04 % | 0,034909 | 92,49 % | 0,024459 | 93,47 % |
-| Xylolabs MLX 4-bit | 43,61 GB | 0,049350 | 91,22 % | 0,041060 | 92,37 % | 0,047258 | 90,35 % | 0,036535 | 91,76 % |
+| Xylolabs MLX 4-bit | 43,61 GB | 0,049350 | 91,225 % | 0,041060 | 92,373 % | 0,047258 | 90,353 % | 0,036535 | 91,765 % |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Las cifras anteriores miden fidelidad respecto al modelo original, no calidad absoluta de tareas.
 
 ## Requisitos de hardware
-
-- Memoria unificada mínima para 8-bit: 96 GB (Mac Studio M5 Ultra). Recomendado 128 GB (Mac Studio M5 Max) para dejar margen a la caché KV de 256K de contexto.
-- Alternativa 4-bit de 43,6 GB: cabe en Mac Studio M5 Max de 64 GB con contexto completo.
-- GPU NVIDIA: la model card no documenta ejecución en CUDA; la conversión MLX está orientada a Apple Silicon.
-- No cabe en GPUs de consumo estándar (RTX 4090 de 24 GB) ni en portátiles Apple con menos de 64 GB.
-- Despliegue: `mlx-lm==0.32.2` con `mlx_lm.generate` y `mlx_lm.chat`, usando `--trust-remote-code`. No hay información sobre vLLM, llama.cpp, Ollama o TGI para este fichero.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/memoria para inferencia: la variante de 8 bits pesa 79,85 GB, por lo que necesita al menos 96 GB de memoria unificada en Apple Silicon segun la tabla del autor; la de 4 bits ocupa 43,61 GB y encaja en 64 GB.
+- Hardware validado en la model card: Mac Studio M5 Max (128 GB) y Mac Studio M5 Ultra (96, 256 y 512 GB) con la variante de 8 bits; Mac Studio M5 Max (64 GB) con la variante de 4 bits.
+- GPU NVIDIA o AMD: no hay soporte documentado de MLX en esas plataformas; la comprobacion actual de la inferencia mas directa es usar el modelo base en BF16 con otro runtime, no esta variante concreta.
+- Opciones de despliegue: exclusivamente mlx-lm sobre MLX (version 0.32.2 recomendada), con los comandos `mlx_lm.generate` y `mlx_lm.chat` y `--trust-remote-code`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Aviso: el despliegue requiere confiar en codigo remoto (`--trust-remote-code`), lo que implica revisar el codigo del repositorio antes de usarlo en produccion.
 
 ## Comparativa con modelos similares
+| Aspecto | Xylolabs Kolibri-1.1 MLX 8-bit | Xylolabs Kolibri-1.1 MLX 4-bit | Aleph-Alpha/Kolibri-1.1 (BF16) |
+|---|---|---|---|
+| Tamano de pesos | 79,85 GB | 43,61 GB | No disponible en esta informacion |
+| Precision | 8 bits | 4 bits | BF16 |
+| Arquitectura | MoE | MoE | MoE |
+| Contexto | 256K (segun model card) | 256K (segun model card) | No disponible |
+| Idiomas | de, en | de, en | No disponible |
+| Fidelidad WikiText-2 (KL / top-1) | 0,037269 / 92,94 % | 0,049350 / 91,225 % | Referencia |
+| Licencia | Apache 2.0 | Apache 2.0 | Apache 2.0 (segun la model card citada) |
+| Runtime | mlx-lm (Apple Silicon) | mlx-lm (Apple Silicon) | Depende del runtime; no disponible |
+| Descargas publicadas | 685 | No disponible | No disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento |
-|---|---|---|---|---:|---|
-| Xylolabs/Kolibri-1.1-MLX-8bit | MoE, totales no disponibles | 256K | Apache 2.0 | Hugging Face (MLX) | KL/top-1 frente a BF16 documentados arriba |
-| Xylolabs/Kolibri-1.1-MLX-4bit | MoE, totales no disponibles | 256K | Apache 2.0 | Hugging Face (MLX) | KL 0,049 / top-1 91,2 % en WikiText-2 |
-| Aleph-Alpha/Kolibri-1.1 (BF16) | no disponible | 256K (asumido) | Apache 2.0 | Hugging Face | Reference original de las métricas |
-| Otros MoE abiertos de contexto largo | no disponible | no disponible | no disponible | no disponible | no disponible |
+No hay en la informacion disponible otros modelos comparables de terceros de la misma categoria.
 
 ## Limitaciones y advertencias
-
-- Solo soporta alemán e inglés; los idiomas taggeados son `de` y `en`, por lo que el rendimiento en castellano u otros idiomas no está avalado.
-- La cuantización 8-bit introduce una pérdida de fidelidad no nula frente a BF16 (KL de 0,037 en WikiText-2); para tareas muy sensibles puede ser preferible el modelo original.
-- El modelo hereda los sesgos, riesgos de alucinación y limitaciones del modelo base `Aleph-Alpha/Kolibri-1.1`; la model card no documenta filtros de seguridad adicionales.
-- Requiere `--trust-remote-code`, lo que implica ejecutar código del repositorio; conviene auditar los scripts antes de desplegar en producción.
-- Restringido de facto a Apple Silicon: no hay ruta de ejecución CUDA documentada para este fichero cuantizado.
-- No se documentan capacidades de tool calling, function calling ni agentes; si se necesitan, hay que construir el envoltorio externo.
-- La licencia Apache 2.0 permite uso comercial, pero se deben conservar los avisos del modelo original y del `NOTICE` que cita el autor.
-- Los benchmarks publicados son de fidelidad de cuantización, no de calidad de tarea (MMLU, HumanEval, GSM8K); no hay evidencia directa de rendimiento en tareas downstream.
+- Solo funcionamiento verificado en Apple Silicon con MLX; no es un formato portable a GPU NVIDIA, AMD ni CPU sin conversion adicional.
+- No existe soporte documentado de tool calling, agentes, vision ni modo de razonamiento extendido; conviene no asumirlo en produccion.
+- Cobertura linguistica limitada a aleman e ingles; el rendimiento en castellano u otros idiomas no esta evaluado.
+- Riesgo de alucinacion inherente a los modelos de lenguaje: no hay datos publicados de alineamiento, RLHF o mitigaciones, por lo que debe validarse antes de uso en dominios sensibles.
+- La evaluacion publicada mide unicamente fidelidad frente al modelo original, no calidad absoluta en tareas; un alto acuerdo top-1 no garantiza respuestas correctas.
+- Sesgos no documentados en la informacion disponible.
+- Licencia Apache 2.0 con los terminos de la model card del modelo original: hay que leer ambos textos, y el archivo NOTICE del repositorio, antes de un uso comercial.
+- El comando recomendado usa `--trust-remote-code`; ejecutar codigo arbitrario del repositorio es un riesgo de seguridad en entornos compartidos.
+- El recuento de parametros de la ficha no esta verificado y no se debe usar para estimar VRAM; guiarse por el tamano real del repositorio.
+- El requisito de memoria (96 GB o mas para la variante de 8 bits) descarta su uso en portatiles y GPUs de consumo habituales.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/Xylolabs/Kolibri-1.1-MLX-8bit
-- Modelo base: https://huggingface.co/Aleph-Alpha/Kolibri-1.1
-- Variante 4-bit: https://huggingface.co/Xylolabs/Kolibri-1.1-MLX-4bit
-- Guía de ejecución (Model Zoo): https://modelzoo.xylolabs.com/m/kolibri-1.1-mlx-8bit/
-- Repositorio MLX-LM: https://github.com/ml-explore/mlx-lm
-- Repositorio de conversión/benchmarks de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Fichero de benchmarks: https://huggingface.co/Xylolabs/Kolibri-1.1-MLX-8bit/resolve/main/BENCHMARKS.md
-- Gráfico de KL por tamaño: https://huggingface.co/Xylolabs/Kolibri-1.1-MLX-8bit/resolve/main/accuracy-kl-dark.png
-- Gráfico de top-1 por tamaño: https://huggingface.co/Xylolabs/Kolibri-1.1-MLX-8bit/resolve/main/accuracy-top1-dark.png
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Kolibri-1.1-MLX-8bit
+- Variante de 4 bits: https://huggingface.co/Xylolabs/Kolibri-1.1-MLX-4bit
+- Modelo base original: https://huggingface.co/Aleph-Alpha/Kolibri-1.1
+- Guia de ejecucion del Model Zoo: https://modelzoo.xylolabs.com/m/kolibri-1.1-mlx-8bit/
+- Repositorio mlx-lm: https://github.com/ml-explore/mlx-lm
+- Repositorio MLX: https://github.com/ml-explore/mlx
+- Repositorio de Xylolabs (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Tabla de benchmarks completa: https://huggingface.co/Xylolabs/Kolibri-1.1-MLX-8bit/blob/main/BENCHMARKS.md
+- Licencia: https://huggingface.co/Xylolabs/Kolibri-1.1-MLX-8bit/blob/main/LICENSE

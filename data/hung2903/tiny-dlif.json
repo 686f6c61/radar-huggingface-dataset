@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "hung2903/tiny-dlif",
+  "slug": "hung2903-tiny-dlif",
+  "author": "hung2903",
+  "url": "https://huggingface.co/hung2903/tiny-dlif",
+  "created_at": "2026-12-27T09:47:20.000Z",
+  "updated_at": "2026-12-27T09:47:33.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "onnx",
+    "safetensors",
+    "executorch",
+    "tiny_dlif",
+    "eeg",
+    "seizure-detection",
+    "spiking-neural-network",
+    "research-only",
+    "en",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 313921,
+  "parameters_human": "313921",
+  "storage_bytes": 2916657,
+  "storage_human": "3 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

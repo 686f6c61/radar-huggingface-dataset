@@ -2,82 +2,83 @@
 
 ## Resumen
 
-`bbarn4/medgemma-2-E4B-it-GPTQ-W4A16` es una cuantizacion de 4 bits en formato GPTQ con esquema W4A16 del modelo `google/medgemma-2-E4B-it`, un modelo multimodal de tipo image-text-to-text (pipeline `any-to-any`) orientado al ambito medico y desarrollado por Google como parte de la familia MedGemma. El repositorio esta publicado por el usuario `bbarn4` y su proposito es reducir el peso y los requisitos de memoria del modelo original manteniendo activaciones en 16 bits, de modo que pueda desplegarse en infraestructura mas modesta o servirse con vLLM.
+bbarn4/medgemma-2-E4B-it-GPTQ-W4A16 es una cuantización GPTQ en formato W4A16 (pesos de 4 bits, activaciones de 16 bits) del modelo google/medgemma-2-E4B-it, un modelo médico multimodal de la familia MedGemma 2 orientado a tareas de salud. Lo publica el usuario bbarn4 bajo la librería transformers y el formato compressed-tensors, compatible con vLLM y con endpoints de inferencia.
 
-La relevancia de esta ficha radica en que se trata de una variante cuantizada de un modelo medico base restringido: el acceso al repositorio esta limitado (gated) y la licencia es `health-ai-developer-foundations`, por lo que su uso comercial o clinico exige revisar las condiciones de acceso y las obligaciones asociadas. La informacion disponible en la model card es escasa: no se publican detalles de arquitectura interna, numero de parametros, longitud de contexto ni resultados de benchmarks, por lo que varios campos se marcan como no disponibles.
+El modelo base es un modelo any-to-any (procesa imagen y texto y genera texto), con arquitectura de la familia gemma4 y una nomenclatura "E4B" que indica una variante de aproximadamente 4 mil millones de parámetros efectivos, aunque no se dispone de desglose verificado de parámetros totales y activos. La cuantización W4A16 reduce el peso del repositorio a 10,0 GB, lo que facilita su despliegue en GPU de gama alta consumer y en servidores con vLLM.
 
-El modelo esta etiquetado con `gemma4` y `compressed-tensors`, lo que indica que la cuantizacion se ha generado con la libreria compressed-tensors y que el checkpoint se distribuye en safetensors con configuracion compatible con transformers y vLLM. El tamano del repositorio es de 10,0 GB.
+Su relevancia radica en que permite ejecutar un modelo médico multimodal de última generación con requisitos de memoria notablemente inferiores al modelo base en precisión completa, manteniendo el soporte de entrada de imagen y texto. El acceso al repositorio está restringido (gated) y requiere aceptar las condiciones de la licencia health-ai-developer-foundations.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta `gemma4`; multimodal image-text-to-text) |
+| Arquitectura | gemma4 (multimodal image-text-to-text, any-to-any) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GPTQ W4A16 (4 bits en pesos, 16 bits en activaciones) |
+| Tipos de cuantizacion | GPTQ W4A16 (pesos 4 bits, activaciones 16 bits), compressed-tensors |
 | Idiomas soportados | en (ingles) |
-| Licencia | health-ai-developer-foundations (acceso restringido, gated) |
-| Formato de pesos | safetensors (compressed-tensors) |
+| Licencia | health-ai-developer-foundations (otra, acceso restringido) |
+| Formato de pesos | safetensors (compressed-tensors), 10,0 GB en repositorio |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base `google/medgemma-2-E4B-it`. Las etiquetas del repositorio indican `gemma4` como familia de arquitectura y `image-text-to-text` como tarea, lo que implica un modelo multimodal capaz de recibir imagenes y texto y generar texto. El pipeline declarado es `any-to-any`.
+El modelo base google/medgemma-2-E4B-it pertenece a la familia MedGemma 2, derivada de la arquitectura Gemma 4 de Google. Se trata de un modelo multimodal de tipo image-text-to-text, es decir, acepta imágenes y texto como entrada y produce texto como salida. La nomenclatura "E4B" sugiere una variante optimizada para computación efectiva de aproximadamente 4B, pero no se ha publicado en la información disponible el detalle de parámetros totales, parámetros activos ni si emplea mezcla de expertos.
 
-El checkpoint aqui descrito no es un entrenamiento nuevo, sino una cuantizacion post-entrenamiento del modelo base: se aplica GPTQ con cuantizacion de pesos a 4 bits y activaciones a 16 bits (W4A16), generada con `compressed-tensors`. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si el modelo base empleo RLHF, DPO u otras tecnicas de alineacion. Tampoco se detallan innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal.
+Esta ficha corresponde a la versión cuantizada por bbarn4 mediante GPTQ con esquema W4A16: los pesos se comprimen a 4 bits mientras que las activaciones permanecen en 16 bits, lo que reduce la huella de memoria sin recurrir a cuantización de activaciones. El resultado se empaqueta en formato compressed-tensors, compatible con vLLM y con la librería transformers. No se dispone de información sobre los datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO) ni sobre innovaciones técnicas concretas más allá de la propia cuantización.
 
 ## Capacidades
 
-- Generacion de texto multimodal: el pipeline `any-to-any` y la tarea `image-text-to-text` indican soporte para entrada de imagenes y texto con salida de texto.
-- Aplicaciones medicas: el modelo esta etiquetado como `medgemma` y `medical`, orientado a tareas del dominio sanitario.
-- Idiomas: soporte declarado unicamente para ingles (`en`).
-- Compatibilidad con vLLM: el repositorio incluye la etiqueta `vllm` y `endpoints_compatible`.
-- Cuantizacion de 4 bits: reduce el peso del modelo para inferencia con menor huella de memoria.
-- No se documentan en la informacion disponible capacidades de tool calling, function calling, razonamiento multi-paso, modo thinking, audio ni otras modalidades adicionales.
+- Generación de texto en inglés con entrada multimodal de imagen y texto (image-text-to-text).
+- Procesamiento de imágenes médicas como entrada para tareas de descripción, interpretación y respuesta a preguntas.
+- Razonamiento sobre contenido textual y visual combinado (pipeline any-to-any).
+- Compatibilidad con vLLM y con endpoints de inferencia estándar de Hugging Face.
+- Soporte de cuantización W4A16 con compressed-tensors, orientado a despliegues con menor huella de VRAM.
+- Capacidad de tool calling, agentes o modo de razonamiento extendido: no disponible en la información proporcionada.
+- Capacidades multilingües: limitadas al inglés según los metadatos del modelo.
 
 ## Casos de uso
 
-- Analisis de imagenes medicas con soporte textual: el modelo puede recibir una imagen (por ejemplo, una radiografia o una fotografia clinica) junto con una pregunta en ingles y generar una descripcion o respuesta textual, gracias a su pipeline image-text-to-text.
-- Asistencia a la documentacion clinica: generacion y resumen de notas o informes en ingles a partir de texto e imagenes adjuntas, aprovechando la naturaleza multimodal del modelo.
-- Educacion y formacion medica: respuestas a preguntas sobre casos clinicos con imagenes de apoyo, en entornos de simulacion o estudio.
-- Investigacion en procesamiento de lenguaje medico: uso como base para experimentos de evaluacion de modelos multimodales en dominio sanitario, con la ventaja de una cuantizacion de 4 bits que reduce el coste de inferencia.
-- Despliegue en infraestructura limitada: al estar cuantizado en W4A16 y ser compatible con vLLM, puede servirse en GPUs con menos memoria que las necesarias para el modelo original en precision completa.
-- Prototipado de asistentes medicos en ingles: integracion en aplicaciones de demostracion o entornos de desarrollo donde se requiera un modelo medico multimodal con menor requisito de VRAM.
+- Asistencia en triaje de imágenes médicas: el modelo acepta imágenes y texto y puede generar descripciones preliminares de radiografías o fotografías clínicas en inglés, facilitando una primera lectura en herramientas de apoyo a profesionales sanitarios.
+- Preguntas y respuestas clínicas sobre documentación médica: al ser un modelo especializado en salud y con entrada de texto e imagen, permite consultar protocolos con referencias visuales de apoyo.
+- Extracción estructurada de información de informes médicos: el modelo puede reescribir o resumir contenido de informes en inglés, integrándose en pipelines de digitalización documental hospitalaria.
+- Generación de material formativo sanitario: redacción de explicaciones y resúmenes sobre patologías a partir de imágenes de apoyo, para uso en plataformas educativas médicas en inglés.
+- Despliegue en servidores con recursos limitados: la cuantización W4A16 y el formato compressed-tensors permiten servirlo con vLLM en GPU de 24 GB o inferiores, reduciendo costes de infraestructura frente al modelo base en precisión completa.
+- Integración en asistentes multimodal de consulta en inglés: al ser compatible con endpoints y transformers, puede conectarse a aplicaciones de chat médico que reciben imagen y texto del usuario.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamano del repositorio es de 10,0 GB, lo que da una referencia del espacio en disco de los pesos cuantizados, pero no se especifica la VRAM necesaria en ejecucion.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; la cuantizacion W4A16 sugiere que el modelo puede ejecutarse en GPUs con menos memoria que el modelo original, pero no se confirma ningun modelo concreto.
-- Opciones de despliegue: vLLM (etiqueta `vllm` y `endpoints_compatible`) y transformers (libreria declarada). No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- Tamaño del repositorio: 10,0 GB en safetensors con cuantización W4A16; la VRAM necesaria para inferencia debe ser superior a esta cifra para incluir activaciones, caché KV y overhead del runtime, aunque el valor exacto no está disponible.
+- GPU recomendadas: por el tamaño de pesos cuantizados, cabe en GPU consumer de 24 GB (RTX 4090, RTX 3090) y en GPU profesionales (A100, H100) con holgura; no está disponible una VRAM mínima verificada.
+- Opciones de despliegue: vLLM (soporte de compressed-tensors) y transformers; llama.cpp, Ollama o TGI no están confirmados en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas del modelo base en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa con alternativas. Como referencia cualitativa, el modelo base `google/medgemma-2-E4B-it` es la version sin cuantizar de este checkpoint; la diferencia principal es el esquema de cuantizacion GPTQ W4A16 y el menor tamano de pesos.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| bbarn4/medgemma-2-E4B-it-GPTQ-W4A16 | no disponible | no disponible | no disponible | health-ai-developer-foundations | gated en Hugging Face |
-| google/medgemma-2-E4B-it | no disponible | no disponible | no disponible | health-ai-developer-foundations | gated en Hugging Face |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| bbarn4/medgemma-2-E4B-it-GPTQ-W4A16 | no disponible (variante E4B) | no disponible | image-text-to-text (médico) | health-ai-developer-foundations | gated |
+| google/medgemma-2-E4B-it (base) | no disponible (variante E4B) | no disponible | image-text-to-text (médico) | health-ai-developer-foundations | gated |
+| Otros modelos médicos multimodales | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de otros modelos comparables en la información proporcionada; la única comparación directa posible es con google/medgemma-2-E4B-it, del que esta versión es una cuantización W4A16 con menor peso en disco (10,0 GB) y soporte específico para vLLM mediante compressed-tensors.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la informacion disponible; al ser un modelo medico entrenado principalmente en ingles, es previsible un sesgo hacia poblaciones y contextos anglosajones, aunque no se confirma en la model card.
-- Riesgo de alucinacion: no se cuantifica; en un modelo de dominio medico el riesgo de generar informacion clinica incorrecta es relevante y debe mitigarse con revision humana.
-- Limitaciones de contexto e idioma: solo se declara soporte de ingles (`en`); no se especifica la longitud de contexto.
-- Restricciones de licencia: la licencia `health-ai-developer-foundations` y el acceso restringido (gated) implican que el uso comercial o clinico requiere aceptar condiciones especificas en Hugging Face y revisar las obligaciones de la licencia.
-- Caveat de cuantizacion: al tratarse de una cuantizacion GPTQ W4A16, puede haber degradacion de calidad respecto al modelo base en precision completa; no se publican evaluaciones que cuantifiquen esa perdida.
-- Caveat de procedencia: el repositorio es una cuantizacion de terceros (`bbarn4`), no una publicacion oficial de Google; conviene verificar la fidelidad del checkpoint frente al modelo base.
-- Uso clinico: no se documentan validaciones regulatorias ni certificaciones; el modelo no debe utilizarse como sustituto del juicio medico profesional.
+- Acceso restringido (gated): es necesario aceptar las condiciones de la licencia health-ai-developer-foundations en Hugging Face para descargar el modelo.
+- La licencia limita el uso comercial a los términos de health-ai-developer-foundations; conviene revisar sus condiciones antes de integrarlo en productos sanitarios.
+- Modelo médico: no sustituye el criterio clínico; cualquier salida debe ser validada por profesionales sanitarios.
+- Riesgo de alucinación inherente a los modelos de lenguaje, especialmente en contextos médicos donde los errores tienen consecuencias graves.
+- Idioma: soporta únicamente inglés según los metadatos; no está pensado para español.
+- La cuantización W4A16 puede degradar la precisión respecto al modelo base, aunque no se han publicado evaluaciones al respecto.
+- No hay datos verificados sobre longitud de contexto, parámetros totales ni activos, por lo que no se puede estimar con rigor el rendimiento en secuencias largas.
+- El recuento de descargas y likes es 0, lo que indica una publicación reciente y sin validación comunitaria extensa.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/bbarn4/medgemma-2-E4B-it-GPTQ-W4A16
-- Modelo base: https://huggingface.co/google/medgemma-2-E4B-it
+- [Modelo en Hugging Face](https://huggingface.co/bbarn4/medgemma-2-E4B-it-GPTQ-W4A16)
+- Modelo base: [google/medgemma-2-E4B-it](https://huggingface.co/google/medgemma-2-E4B-it)

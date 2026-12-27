@@ -2,86 +2,93 @@
 
 ## Resumen
 
-zet-2.2-flash es un modelo de generacion de codigo especializado en escenas 3D y Three.js, desarrollado por el usuario dryson y publicado en Hugging Face. Se presenta como una evolucion de zet-2.1-pro, afinada mediante supervised fine-tuning (SFT) sobre codigo de activos 3D ya probado, y se distribuye como checkpoint fusionado completo en formato safetensors (shards) listo para cargar directamente, con un peso aproximado de 9,08 GB en bf16.
+zet-2.2-flash es un modelo multimodal de tipo image-text-to-text y generacion de texto publicado por el usuario dryson en Hugging Face el 24 de diciembre de 2026. La model card lo describe como un modelo de codificacion 3D y Three.js equilibrado entre varios dominios: destaca en activos 3D con Three.js y GLB, codigo Python, matematicas y conocimiento general. La arquitectura declarada en las etiquetas es qwen3_5, lo que sugiere una base derivada de la familia Qwen (el dato exacto de arquitectura interna no esta detallado en la informacion disponible).
 
-El modelo se apoya en la familia arquitectonica qwen3_5 (tag `qwen3_5`, pipeline `image-text-to-text`), lo que sugiere una base multimodal de Qwen 3.5, aunque la model card no detalla parametros totales, longitud de contexto ni composicion del entrenamiento. Su propuesta de valor es concreta: generar codigo Three.js y activos GLB de forma directa, sin bucles de razonamiento (etiquetas think), con una perdida de validacion que bajo de 1,31 a 0,18 durante el ajuste.
+El entrenamiento se presenta como un ajuste fino supervisado (SFT) reequilibrado sobre SciQ, ARC, GSM8K, AQuA, MBPP, instrucciones de Python y ejemplos curados de Three.js. El repositorio ocupa 45,1 GB, lo que indica pesos en precision alta o mixta, aunque no se especifica el numero de parametros. Su interes principal es que cubre un nicho poco comun: generacion de escenarios y activos 3D directamente como codigo Three.js y ficheros GLB, combinado con capacidades de codigo Python y matemeticas en un unico modelo.
 
-Es relevante para desarrolladores que necesitan generar escenas 3D interactivas, HTML autocontenido con Three.js y activos low-poly para juegos, un nicho poco cubierto por modelos generalistas. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y la licencia declarada en la model card es Apache-2.0, aunque el campo de licencia de Hugging Face figura como no disponible.
+La licencia declarada en la model card es Apache-2.0, aunque el campo de licencia en los metadatos de Hugging Face figura como no disponible y la propia card advierte de que se aplican las licencias upstream. El modelo lleva 196 descargas y 0 likes en el momento de redactar esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Basada en qwen3_5 (transformer multimodal image-text-to-text, segun tags); detalles no disponibles |
-| Parametros totales | no disponible (recuento sin verificar; no inferir del tamano del repo) |
+| Arquitectura | qwen3_5 (segun etiquetas); detalles internos no disponibles |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (checkpoint publicado en bf16; se incluye carpeta `lora/`) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 segun la model card (campo de licencia en HF: no disponible); aplican licencias upstream |
-| Formato de pesos | safetensors (shards, checkpoint fusionado bf16 de ~9,08 GB); se incluye `lora/` |
+| Licencia | Apache-2.0 segun la model card, con licencias upstream aplicables; el campo de licencia en HF figura como no disponible |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La model card indica que el modelo parte de zet-2.1-pro y se somete a supervised fine-tuning con prompt masking: la perdida se calcula unicamente sobre el codigo Three.js/GLB generado, no sobre el prompt. El ajuste se realizo sobre codigo de activos 3D probado, y la perdida de validacion en held-out bajo de 1,31 a 0,18. Se menciona tambien un entrenamiento orientado a evitar bucles de repeticion en las etiquetas think, de modo que el modelo emita codigo directamente.
+La model card identifica el modelo con la etiqueta qwen3_5, lo que apunta a una arquitectura transformer de la familia Qwen, pero no se detallan el numero de capas, dimensiones de atencion, tipo de normalizacion ni mecanismos de atencion especificos. Tampoco se indica si se trata de un modelo denso o de mezcla de expertos, ni el tamano total en mil millones de parametros. Las etiquetas de imagen-texto a texto y de generacion de texto indican que el modelo admite entradas multimodales, aunque la card no describe el codificador visual asociado.
 
-No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF o DPO. La arquitectura subyacente se etiqueta como qwen3_5 y el pipeline como image-text-to-text, lo que apunta a un modelo base multimodal, pero no se detallan innovaciones tecnicas adicionales (atencion lineal, decodificacion especulativa, etc.). El checkpoint se publica fusionado (merged) en bf16, con la carpeta `lora/` incluida por separado.
+El entrenamiento declarado es un SFT reequilibrado sobre conjuntos de datos de dominio variado: SciQ y ARC para conocimiento general y cientifico, GSM8K y AQuA para matematicas, MBPP e instrucciones de Python para codigo, ademas de ejemplos curados de Three.js. No se menciona el numero total de tokens de entrenamiento, la composicion exacta del dataset, la existencia de fases de RLHF o DPO, ni tecnicas de decodificacion especulativa o atencion lineal. Tampoco se aporta informacion sobre el proceso de filtrado o deduplicacion de los datos.
 
 ## Capacidades
 
-- Generacion de codigo Three.js: escenas 3D autocontenidas en HTML + Three.js.
-- Exportacion a GLB y generacion de activos low-poly para juegos.
-- Generacion de codigo directa, sin bucles de razonamiento (etiquetas think).
-- Pipeline declarado image-text-to-text, lo que sugiere entrada de imagen ademas de texto (no detallado en la model card).
-- Compatibilidad con endpoints (`endpoints_compatible` en los tags).
+- Generacion de texto conversacional y multiuso, segun las etiquetas text-generation y conversational.
+- Generacion de codigo Three.js y activos 3D en formato GLB, que es el dominio destacado en la model card.
+- Generacion y comprension de codigo Python, incluida la resolucion de problemas de programacion tipo MBPP.
+- Razonamiento matematico en problemas de aritmetica y razonamiento numerico tipo GSM8K y AQuA.
+- Conocimiento general y cientifico tipo SciQ y ARC.
+- Procesamiento de entradas de imagen y texto (image-text-to-text), aunque no se detallan tareas concretas de vision.
 - Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales adicionales (vision, audio, thinking mode): no disponible.
+- Capacidades multilingues: no disponibles (el campo de idiomas no esta informado).
+- Capacidades especiales (modo thinking, audio): no disponible.
 
 ## Casos de uso
 
-- Generacion de escenas 3D web: el modelo produce HTML autocontenido con Three.js, adecuado para prototipar visores 3D o demos interactivas sin escribir el codigo a mano.
-- Creacion de activos low-poly para juegos: genera codigo que construye mallas low-poly y exporta GLB, util en pipelines de prototipado rapido de assets.
-- Exportacion automatizada a GLB: integrable en scripts que convierten descripciones textuales en archivos GLB listos para motores como Unity o Godot.
-- Prototipado de escenas para visualizacion de datos 3D: permite generar rapidamente escenas con geometria y camaras configurables para demos tecnicas.
-- Asistente de codigo especializado en Three.js: util como modelo de autocompletado o generacion en editores para desarrolladores web que trabajan con WebGL.
-- Generacion de demos educativas de graficos 3D: produce ejemplos autocontenidos para ensenar conceptos de Three.js y geometria 3D.
-- Integracion via API compatible con endpoints: al estar marcado como `endpoints_compatible`, puede desplegarse detras de una API para generar codigo 3D bajo demanda.
+- Generacion de escenas Three.js para contenido web interactivo: el modelo puede producir codigo Three.js a partir de una descripcion textual, lo que permite prototipar visores 3D, escenas de producto o demos interactivas sin escribir el codigo a mano.
+- Creacion de activos 3D en GLB: la inclusion de ejemplos curados de GLB sugiere que puede generar o asistir en la generacion de activos 3D para pipelines de diseno y desarrollo web.
+- Asistencia en pipelines de Python: con entrenamiento en MBPP e instrucciones de Python, puede emplearse para autocompletar funciones, escribir tests o traducir especificaciones a codigo en entornos de desarrollo.
+- Tutoria y resolucion de problemas matematicos: los datos de GSM8K y AQuA lo orientan a resolver problemas de razonamiento aritmetico paso a paso en contextos educativos.
+- Responder preguntas de conocimiento general y cientifico: el entrenamiento sobre SciQ y ARC lo hace adecuado para bots de preguntas y respuestas en dominios cientificos basicos.
+- Mesas de ayuda tecnicas en desarrollo 3D: puede explicar errores de Three.js, proposiciones de refactorizacion de escenas o sugerir alternativas de renderizado dentro de conversaciones.
+- Prototipado rapido de aplicaciones con interfaz 3D: combinando codigo Python y Three.js, puede generar prototipos completos de backend minimo y frontend 3D en una misma sesion de desarrollo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento es la perdida de validacion en held-out, que paso de 1,31 a 0,18 durante el fine-tuning.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint bf16 pesa ~9,08 GB, por lo que se necesita al menos ~10-12 GB de VRAM para cargarlo en bf16 (estimacion basada en el tamano del checkpoint; el numero de parametros no esta verificado).
-- GPU recomendadas: no disponible en la informacion; por tamano, cabria en GPUs consumer de gama alta (p. ej. RTX 4090 de 24 GB) y en GPUs de datacenter (A100, H100).
-- Cabe en GPU consumer: probablemente si en GPUs con 16 GB o mas en bf16; con cuantizacion a 8 o 4 bits cabria en GPUs de 8-12 GB (no confirmado, no se publican cuantizaciones).
-- Opciones de despliegue: transformers (uso mostrado en la model card); vLLM, llama.cpp, Ollama o TGI no estan confirmados en la informacion disponible.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible. El repositorio de pesos ocupa 45,1 GB en safetensors, pero no se conoce el numero de parametros ni el tipo de precision, por lo que no es posible dar una cifra fiable de VRAM.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; la model card no informa de cuantizaciones ni de pesos reducidos.
+- Opciones de despliegue: la libreria declarada es transformers, por lo que la via documentada es la inferencia con la libreria de Hugging Face. No hay informacion sobre soporte en vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. Como referencia de categoria, el modelo se posiciona frente a modelos generalistas de generacion de codigo (por ejemplo, la familia Qwen-Coder) y frente a modelos multimodales de la familia Qwen 3.5, pero no hay datos verificables para una comparativa cuantitativa.
+No se dispone de datos de benchmarks ni de especificaciones de parametros y contexto de zet-2.2-flash, por lo que la comparativa no puede realizarse con rigor numerico. Como referencia cualitativa de categoria, se listan modelos de la misma familia y de tarea comparable, con los datos publicos habituales:
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| zet-2.2-flash | no disponible | no disponible | Apache-2.0 (segun model card) | Hugging Face, 0 descargas |
-| Alternativas de codigo generalistas | no disponible | no disponible | no disponible | no disponible |
+| zet-2.2-flash | no disponible | no disponible | Apache-2.0 (card) / no disponible (HF) | Enfasis en Three.js, GLB, Python, matematicas y conocimiento general |
+| Qwen2.5-Coder (variantes) | 1,5B a 32B | 32K a 128K | Apache-2.0 en la mayoria de variantes | Especializado en codigo, sin enfasis 3D |
+| Qwen2.5-VL (variantes) | 3B a 72B | 32K a 128K | Apache-2.0 / licencias especificas segun variante | Multimodal imagen-texto, sin enfoque Three.js |
+| DeepSeek-Coder (variantes) | 1,3B a 33B | 16K a 128K | Permisiva con restricciones | Codigo y matematicas, sin 3D |
+
+La comparativa detallada de rendimiento, contexto efectivo y disponibilidad de cuantizaciones no puede completarse con la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinacion: no cuantificado; al ser un modelo afinado para codigo 3D, puede generar APIs o propiedades de Three.js inexistentes.
-- Limitaciones de contexto o idioma: no disponible.
-- Restricciones de licencia: la model card declara Apache-2.0, pero el campo de licencia de Hugging Face figura como no disponible y se indica que aplican licencias upstream; conviene verificar la licencia del modelo base qwen3_5 antes de uso comercial.
-- El recuento de parametros no esta verificado y no debe inferirse del tamano del repositorio (18,5 GB, que incluye el checkpoint fusionado y la carpeta `lora/`).
-- Modelo con 0 descargas y 0 likes: sin validacion comunitaria ni evidencia de uso en produccion.
-- No se publican benchmarks ni datos de entrenamiento (tokens, dataset, RLHF/DPO), lo que limita la evaluacion rigurosa.
-- El pipeline declarado es text-generation pero los tags incluyen image-text-to-text; la naturaleza multimodal exacta no esta documentada.
+- Sesgos conocidos: no disponibles. La model card no documenta sesgos ni evaluaciones de seguridad.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad ni tasas de alucinacion; en tareas de generacion de codigo 3D es esperable que el modelo produzca llamadas a API de Three.js inexistentes o incorrectas si el ejemplo no esta bien representado en los datos de SFT.
+- Limitaciones de contexto: la longitud de contexto no esta informada, lo que impide garantizar el comportamiento en conversaciones largas o ficheros de codigo extensos.
+- Idiomas: no se especifican los idiomas soportados; la ficha de Hugging Face no incluye el campo de idiomas, por lo que el soporte multilingue no puede confirmarse.
+- Licencia: la model card declara Apache-2.0, pero el campo de licencia en Hugging Face figura como no disponible y se advierte de que aplican las licencias upstream. Antes de un uso comercial conviene verificar la licencia efectiva de los pesos base y de los datasets de SFT empleados (SciQ, ARC, GSM8K, AQuA, MBPP y ejemplos de Three.js tienen condiciones propias).
+- Repositorio de pesos de gran tamano: 45,1 GB en safetensors, lo que puede dificultar el despliegue en entornos con espacio limitado y no hay cuantizaciones publicadas para reducir la huella.
+- Modelo reciente y con poca validacion externa: 196 descargas y 0 likes en Hugging Face, sin benchmarks publicados ni evaluaciones independientes.
+- Metadatos incompletos: no se informan parametros, contexto, idiomas ni cuantizaciones, lo que limita las garantias para uso en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/dryson/zet-2.2-flash
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/dryson/zet-2.2-flash
+- Model card: https://huggingface.co/dryson/zet-2.2-flash/blob/main/README.md
+- Repositorio de archivos: https://huggingface.co/dryson/zet-2.2-flash/tree/main
+- Otros enlaces (papers, blogs, repos, demos): no disponibles en la informacion proporcionada.

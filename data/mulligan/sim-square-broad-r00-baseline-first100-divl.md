@@ -2,106 +2,99 @@
 
 ## Resumen
 
-`sim-square-broad-r00-baseline-first100-divl` es un agente de control robotico basado en estado publicado por mulligan como parte del proyecto Mulligan, un banco de pruebas de politicas de aprendizaje por refuerzo para tareas de manipulacion simulada. No es un modelo de lenguaje: es un checkpoint de politica entrenada para la tarea `sim-square-broad`, con una arquitectura compuesta por un actor de difusion congelado (heredado del checkpoint idql del mismo autor) y un critico DIVL de tipo distribucional. Se distribuye como ficheros `policy.pt` y `stats.json` por semilla, con cinco semillas independientes (1 a 5) en el repositorio.
+`sim-square-broad-r00-baseline-first100-divl` es un agente de control robótico basado en estado, publicado por el usuario `mulligan` dentro del proyecto Mulligan (arXiv:2610.05882, repositorio `ankile/mulligan`). Corresponde a la tarea de simulación `sim-square-broad` y a la ronda de modelos R0, en la celda de campaña `square_broad_r0_first100_baseline_uniform`. No es un modelo de lenguaje: el repositorio contiene pesos de una política de difusión congelada (`policy.pt`) y estadísticas normalizadas (`stats.json`), organizados en cinco carpetas, una por semilla (seeds 1 a 5), tras 250001 pasos de entrenamiento.
 
-El modelo resuelve el problema de aprender una politica de control a partir de datos de teleoperacion (dataset `sim-square-broad-c00-teleop-baseline-first100`) y se evalua sobre una rejilla de estados iniciales reservados. Su relevancia es acotada pero clara para quien investiga RL offline y evaluacion reproducible de politicas: publica resultados por rollout, configuraciones de ejecucion por semilla y hashes de integridad, lo que permite auditar y reproducir el entrenamiento. El checkpoint corresponde al paso de entrenamiento 250001 y al brazo `baseline-first100` de la campana `square_broad_r0_first100_baseline_uniform`.
+La contribución técnica es la sustitución del crítico de la política por un crítico distribucional DIVL, manteniendo congelado el actor de difusión heredado del modelo `sim-square-broad-r00-baseline-first100-idql`. El objetivo es servir de línea base reproducible (baseline) frente a la que comparar variantes de la campaña Mulligan, con evaluaciones liberadas por rollout en el conjunto `sim-square-broad-r00-r03-eval`.
 
-El tamano del repositorio es de 1,4 GB, coherente con cinco carpetas de checkpoint y artefactos de evaluacion. La licencia es MIT. No hay informacion sobre arquitectura de red concreta (numero de capas, dimensiones), parametros totales, contexto ni idiomas, por lo que esos campos se marcan como no disponibles.
+Es relevante ahora porque permite reproducir y auditar resultados de aprendizaje por refuerzo robótico con trazabilidad completa: configuración de ejecución por semilla, hashes SHA-256 en `release.json`, datos de entrenamiento enlazados y evaluaciones abiertas en Policy Arena. El tamaño del repositorio es de 1,4 GB y la licencia es MIT.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Actor de difusion congelado (heredado de `sim-square-broad-r00-baseline-first100-idql`) mas critico DIVL distribucional |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (agente de control basado en estado, no modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible (pesos PyTorch `.pt`) |
-| Idiomas soportados | no disponible (no es un modelo linguistico) |
+| Arquitectura | Política de difusión congelada (capa de actor) más crítico distribucional DIVL; agente basado en estado, no en lenguaje |
+| Parámetros totales | No disponible |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (entrada basada en estado, sin ventana de contexto textual) |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | No disponible (modelo robótico sin capacidades lingüísticas) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch pickle (`.pt`) mas `stats.json` por semilla |
-| Tarea | `sim-square-broad` |
-| Ronda del modelo | R0 |
-| Brazo | `baseline-first100` |
-| Celda de campana | `square_broad_r0_first100_baseline_uniform` |
-| Semillas incluidas | 1, 2, 3, 4, 5 (una carpeta por semilla) |
-| Paso de entrenamiento | 250001 |
-| Dataset de entrenamiento | `mulligan/sim-square-broad-c00-teleop-baseline-first100` |
-| Tamano del repositorio | 1,4 GB |
+| Formato de pesos | PyTorch pickle (`.pt`) y JSON (`stats.json`) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe el modelo como un agente basado en estado con el actor de difusion del modelo padre congelado y un critico DIVL (Distributional Implicit Value Learning) que aporta la senal de valor. El actor procede del checkpoint `sim-square-broad-r00-baseline-first100-idql`, de modo que este release se centra en el entrenamiento del critico sobre una politica fija, no en el aprendizaje conjunto de actor y critico. No se detalla el numero de capas, la dimension de las representaciones ni el tipo de encoder de estado; esa informacion no esta disponible en la model card.
+El modelo combina un actor de política de difusión congelado, heredado del checkpoint `sim-square-broad-r00-baseline-first100-idql`, con un crítico distribucional DIVL entrenado sobre la tarea `sim-square-broad`. El paquete incluye `policy.pt` y `stats.json` por semilla. Se entrenó a 250001 pasos en la celda de campaña `square_broad_r0_first100_baseline_uniform`, con cinco semillas independientes (1 a 5), cada una con su fichero de configuración de ejecución en `release/run-configs/`.
 
-El entrenamiento se realizo sobre el dataset de teleoperacion `sim-square-broad-c00-teleop-baseline-first100`, con cinco ejecuciones independientes (semillas 1 a 5) y 250001 pasos de entrenamiento. Cada semilla tiene su propia configuracion de ejecucion referenciada en `release/run-configs/` dentro del repositorio de codigo de Mulligan, y las recetas permiten reentrenar cada checkpoint. No se especifica el numero de transiciones del dataset, la composicion exacta ni si hubo etapas de ajuste adicionales; tampoco se documentan innovaciones como decodificacion especulativa o atencion lineal, que no aplican a este tipo de modelo. La integridad de los ficheros se verifica mediante SHA-256 registrado en `release.json`.
+Los datos de entrenamiento proceden del conjunto `sim-square-broad-c00-teleop-baseline-first100`, compuesto por teleoperaciones base de los primeros 100 episodios. La evaluación se realizó sobre una rejilla de estados iniciales mantenidos fuera de muestra (`sim-square-broad-r00-r03-eval`), con 32 rollouts por semilla y 30000 episodios registrados por semilla. No se dispone de información sobre número total de tokens o pasos de entorno, composición detallada del dataset, o uso de RLHF/DPO (no aplicable a un agente robótico de control).
 
 ## Capacidades
 
-- Control de politica para la tarea de manipulacion simulada `sim-square-broad`, a partir de observaciones de estado.
-- Generacion de acciones mediante un actor de difusion congelado, con el critico DIVL actuando como componente de evaluacion de valor.
-- Evaluacion reproducible: cada semilla incluye resultados de rollout sobre una rejilla de estados iniciales reservados.
-- Reproducibilidad de entrenamiento mediante configuraciones de ejecucion por semilla y recetas en el repositorio de codigo.
-- Verificacion de integridad de artefactos mediante hashes SHA-256 en `release.json`.
-- No soporta tool calling, function calling, razonamiento multi-paso en lenguaje natural, vision, audio ni capacidades multilingues; no es un modelo generativo de texto.
+- Control robótico basado en estado para la tarea de simulación `sim-square-broad`.
+- Ejecución de una política de difusión congelada con crítico distribucional DIVL para estimación de valor.
+- Soporte de múltiples semillas reproducibles (seed-1 a seed-5) con configuraciones de ejecución versionadas.
+- Trazabilidad de pesos mediante hashes SHA-256 en `release.json`.
+- Evaluación reproducible sobre rejilla de estados iniciales held-out con resultados por rollout publicados.
+- No dispone de generación de texto, razonamiento lingüístico, código, matemáticas, visión, tool calling, agentes conversacionales ni capacidades multilingües.
 
 ## Casos de uso
 
-- Investigacion en RL offline: usar el checkpoint como linea base (`baseline-first100`) para comparar variantes de critico o de actor en la tarea `sim-square-broad`, con cinco semillas que permiten estimar varianza entre ejecuciones.
-- Reproduccion de experimentos: cargar las configuraciones de `release/run-configs/` y las recetas de Mulligan para reentrenar exactamente cada semilla y contrastar los resultados publicados.
-- Evaluacion estandarizada de politicas: emplear la rejilla de estados iniciales reservados del dataset `sim-square-broad-r00-r03-eval` para medir tasas de exito de forma comparable entre modelos.
-- Analisis de estabilidad entre semillas: los resultados publicados (5788, 6214, 5506, 5849 y 6632 exitos sobre 30000 rollouts) permiten estudiar la dispersion del rendimiento y detectar semillas anomalas.
-- Estudio de criticos distribucionales: al mantener el actor congelado, el checkpoint aísla el efecto del critico DIVL, lo que facilita experimentos controlados sobre la funcion de valor.
-- Integracion en pipelines de simulacion robotica: desplegar la politica en el entorno simulado correspondiente para generar trayectorias y datos sinteticos adicionales con fines de analisis.
-- Auditoria de artefactos: verificar la cadena de procedencia (SHA-256, configuraciones, dataset referenciado) antes de reutilizar el checkpoint en un entorno de investigacion.
+- Línea base reproducible para experimentos RL: usar los cinco checkpoints como referencia fija al comparar nuevas variantes de crítico o actor en la tarea `sim-square-broad`, gracias a que cada semilla tiene su configuración de ejecución y evaluación publicada.
+- Evaluación de críticos distribucionales: emplear `policy.pt` y `stats.json` para medir la calidad de estimaciones de valor DIVL frente a alternativas (por ejemplo, la variante `idql` del mismo actor) sobre la rejilla held-out.
+- Auditoría de reproducibilidad: verificar la integridad de los pesos con los hashes SHA-256 de `release.json` antes de reentrenar con las recetas del repositorio `ankile/mulligan`.
+- Estudio de sensibilidad a semilla: analizar la dispersión de éxito entre las cinco semillas (de 5506 a 6632 éxitos sobre 30000 episodios en la evaluación) para caracterizar la varianza del algoritmo.
+- Benchmark interno de políticas robóticas: integrar el modelo en un pipeline de comparación automática contra otros checkpoints de la campaña Mulligan usando el conjunto `sim-square-broad-r00-r03-eval`.
+- Investigación en simulación de manipulación: emplear el agente como componente de control en entornos simulados de la tarea `sim-square-broad` para estudiar generalización a estados iniciales no vistos.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos de evaluacion publicados son los exitos por semilla sobre la rejilla de estados iniciales reservados del dataset `sim-square-broad-r00-r03-eval` (N = 32 por semilla, 30000 rollouts por semilla).
+Resultados de evaluación sobre la rejilla held-out `sim-square-broad-r00-r03-eval` (N=32 rollouts iniciales por semilla; éxitos sobre 30000 episodios registrados):
 
-| Semilla | N | Exitos / rollouts | Tasa de exito |
+| Semilla | N | Éxitos / Total | Tasa de éxito |
 |---|---|---|---|
-| seed-1 | 32 | 5788 / 30000 | 19,29 % |
-| seed-2 | 32 | 6214 / 30000 | 20,71 % |
-| seed-3 | 32 | 5506 / 30000 | 18,35 % |
-| seed-4 | 32 | 5849 / 30000 | 19,50 % |
-| seed-5 | 32 | 6632 / 30000 | 22,11 % |
+| seed-1 | 32 | 5788/30000 | 19,29 % |
+| seed-2 | 32 | 6214/30000 | 20,71 % |
+| seed-3 | 32 | 5506/30000 | 18,35 % |
+| seed-4 | 32 | 5849/30000 | 19,50 % |
+| seed-5 | 32 | 6632/30000 | 22,11 % |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible; no aplican a este tipo de modelo.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible; estos no aplican a un agente robótico de control.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 1,4 GB e incluye cinco checkpoints; el peso de un unico checkpoint es una fraccion de ese total, pero la model card no desglosa el tamano por fichero.
-- GPU recomendadas: no disponibles. Al tratarse de una politica de control de baja dimension con actor de difusion, es probable que quepa en GPU consumer, pero no hay datos publicados que lo confirmen.
-- Compatibilidad con GPU consumer: no confirmada en la informacion disponible.
-- Opciones de despliegue: carga mediante PyTorch (ficheros `.pt`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el repositorio ocupa 1,4 GB en disco, pero no se detalla el desglose por checkpoint ni el consumo en ejecución.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: carga directa de los ficheros `.pt` con PyTorch en un entorno de confianza (el autor advierte que son pickles de PyTorch); no se documentan servidores de inferencia como vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tarea | Semillas | Exitos medios publicados | Licencia |
+| Modelo | Tarea | Arquitectura | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `sim-square-broad-r00-baseline-first100-divl` (este) | Actor de difusion congelado + critico DIVL | `sim-square-broad` | 5 | 19,99 % (media de las cinco semillas) | MIT |
-| `sim-square-broad-r00-baseline-first100-idql` | Actor de difusion (modelo padre) | `sim-square-broad` | no disponible | no disponible | MIT |
+| `sim-square-broad-r00-baseline-first100-divl` (este) | `sim-square-broad` | Actor de difusión congelado + crítico DIVL | No aplica | MIT | Hugging Face |
+| `sim-square-broad-r00-baseline-first100-idql` | `sim-square-broad` | Actor de difusión congelado + crítico IDQL (origen del actor) | No aplica | No disponible en la información | Hugging Face |
+| Otras variantes de la campaña Mulligan R0 | Tareas de simulación del proyecto | No disponible | No aplica | No disponible | Organización `mulligan` en Hugging Face |
 
-No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada; la comparativa con alternativas externas al proyecto Mulligan queda como no disponible.
+No se dispone de datos de rendimiento de los modelos comparables en la información proporcionada, por lo que no se incluye comparación numérica.
 
 ## Limitaciones y advertencias
 
-- Modelo especifico de una unica tarea (`sim-square-broad`) en entorno simulado; no generaliza a otras tareas ni a robotica real sin validacion adicional.
-- Las tasas de exito son bajas (entre 18,35 % y 22,11 % por semilla), lo que refleja un brazo de linea base y no un modelo de produccion.
-- Alta variabilidad entre semillas (hasta casi 4 puntos porcentuales de diferencia), relevante para cualquier conclusion basada en una sola ejecucion.
-- No es un modelo de lenguaje: no admite prompts, tool calling ni razonamiento en lenguaje natural; las expectativas de uso deben ajustarse a control de politica.
-- Los ficheros `.pt` son pickles de PyTorch y deben cargarse solo en entornos de confianza, tal como advierte la propia model card.
-- No se documentan sesgos, riesgos de alucinacion ni limitaciones de contexto o idioma porque no aplican al tipo de modelo; cualquier evaluacion de sesgo requeriria analisis especifico del entorno simulado.
-- Licencia MIT: permite uso comercial y modificacion, pero el autor no ofrece garantias ni soporte; la responsabilidad de validacion recae en el usuario.
-- Para produccion, la falta de datos sobre latencia, requisitos de GPU y robustez fuera de la rejilla de evaluacion es un caveat importante.
+- Los ficheros `.pt` son pickles de PyTorch; deben cargarse únicamente en entornos de confianza por riesgo de ejecución de código arbitrario.
+- El modelo está especializado en una única tarea de simulación (`sim-square-broad`) y no generaliza a otras tareas ni dominios sin reentrenamiento.
+- La tasa de éxito en evaluación es moderada (entre el 18,35 % y el 22,11 % según semilla), con dispersión apreciable entre semillas.
+- No se documentan sesgos, riesgos de alucinación ni limitaciones de idioma porque el modelo no procesa lenguaje natural.
+- La licencia MIT permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en entornos reales fuera de simulación.
+- No se dispone de información sobre el número de parámetros, requisitos de hardware ni latencia, lo que dificulta planificar despliegues en producción.
+- La evaluación se limita a una rejilla de estados iniciales held-out con 32 rollouts por semilla; no se documentan pruebas en entornos físicos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mulligan/sim-square-broad-r00-baseline-first100-divl
-- Modelo padre (actor congelado): https://huggingface.co/mulligan/sim-square-broad-r00-baseline-first100-idql
+- Actor de origen (IDQL): https://huggingface.co/mulligan/sim-square-broad-r00-baseline-first100-idql
 - Dataset de entrenamiento: https://huggingface.co/datasets/mulligan/sim-square-broad-c00-teleop-baseline-first100
-- Dataset de evaluacion: https://huggingface.co/datasets/mulligan/sim-square-broad-r00-r03-eval
-- Organizacion Mulligan en Hugging Face: https://huggingface.co/mulligan
-- Proyecto Mulligan: https://mulligan.page
+- Dataset de evaluación: https://huggingface.co/datasets/mulligan/sim-square-broad-r00-r03-eval
+- Organización en Hugging Face: https://huggingface.co/mulligan
+- Paper: https://arxiv.org/abs/2610.05882
+- Código: https://github.com/ankile/mulligan
+- Sitio del proyecto: https://mulligan.page
 - Policy Arena (evaluaciones): https://arena.mulligan.page

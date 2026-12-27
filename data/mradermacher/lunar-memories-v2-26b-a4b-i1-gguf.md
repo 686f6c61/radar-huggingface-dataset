@@ -1,85 +1,95 @@
 # mradermacher/Lunar-Memories-V2-26B-A4B-i1-GGUF
 
 ## Resumen
+Lunar-Memories-V2-26B-A4B-i1-GGUF es la version cuantizada en formato GGUF del modelo Lunar-Memories-V2-26B-A4B, publicada por mradermacher el 24 de diciembre de 2026. El modelo original es un merge creado con mergekit (linea base `Sorihon/Lunar-Memories-V2-26B-A4B`) y ha sido empaquetado en cuantizaciones estáticas e imatrix/weighted (etiquetas "i1") para facilitar su despliegue en herramientas locales como llama.cpp, Ollama o LM Studio.
 
-Lunar-Memories-V2-26B-A4B-i1-GGUF es una colección de cuantizaciones en formato GGUF generadas por mradermacher a partir del modelo base Lunar-Memories-V2-26B-A4B, publicado por el usuario Sorihon en Hugging Face. El identificador "26B-A4B" indica un modelo Mixture of Experts (MoE) con aproximadamente 26 000 millones de parámetros totales y unos 4000 millones activos por token, aunque estos datos no se detallan en la información disponible.
+El nombre indica una arquitectura Mixture of Experts (MoE) con 26B de parámetros totales y 4B activos, aunque la model card no detalla la arquitectura interna ni los datos de entrenamiento del merge. El repositorio de cuantizaciones i1 incluye 25 ficheros GGUF desde 8,6 GB (i1-IQ1_S) hasta 23,3 GB (i1-Q6_K), además de un fichero imatrix de 0,2 GB para generar cuantizaciones propias.
 
-El repositorio contiene versiones cuantizadas en decenas de variantes (desde IQ1_S hasta Q6_K) pensadas para ejecución local con llama.cpp y derivados, con el objetivo de reducir el consumo de VRAM o RAM en función de las capacidades del hardware. Las cuantizaciones son de tipo "i1", es decir, generadas con un método basado en imatrix (matriz de importancia) para preservar calidad en rangos de bits bajos.
-
-La relevancia de este repositorio radica en que facilita el despliegue de un modelo MoE grande en equipos de consumo mediante GGUF; sin embargo, no se dispone de información detallada sobre la arquitectura interna, licencia, idiomas ni evaluación de benchmarks en el material consultado.
+Es relevante para desarrolladores que quieran ejecutar un MoE de ~26B con activaciones de ~4B en hardware consumer, aprovechando que las cuantizaciones i1 (imatrix) preservan mejor la perplejidad en bits bajos que las cuantizaciones estáticas equivalentes. La disponibilidad de licencia y de datos de evaluación no está declarada en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (según convención "A4B", no confirmada en la model card) |
-| Parametros totales | 25.971.339.550 (~26B) |
-| Parametros activos | ~4B (según denominación "A4B", no confirmado) |
+| Arquitectura | Mixture of Experts (MoE), inferida del sufijo A4B; no detallada en la model card |
+| Parametros totales | 25.971.339.550 (~26B, segun metadatos del Hub) |
+| Parametros activos | ~4B (inferido del sufijo A4B; no confirmado en la model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | GGUF i1 (imatrix): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K, Q2_K_S, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_1, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K; estaticas en repositorio separado |
+| Idiomas soportados | Ingles (etiqueta `language: en`) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (imatrix weighted) |
+| Formato de pesos | GGUF (el repositorio base usa safetensors/transformers) |
+| Tamano del repositorio | 309,0 GB (incluye todos los ficheros GGUF) |
+| Descargas / likes | 3.328 descargas / 1 like |
+| Creado / actualizado | 2026-12-24 08:02 UTC / 2026-12-24 09:14 UTC |
 
 ## Arquitectura y entrenamiento
+El modelo original es un merge construido con mergekit, segun las etiquetas `mergekit` y `merge` del repositorio. El sufijo A4B sugiere una arquitectura MoE con unos 26B de parámetros totales y aproximadamente 4B activos por token, aunque la model card del repositorio cuantizado no confirma la arquitectura interna ni el número exacto de expertos activos. Al ser un merge, no consta un entrenamiento adicional con datos nuevos: el conocimiento proviene de los modelos fuente combinados, que no se listan.
 
-No se ha publicado información detallada sobre la arquitectura interna del modelo base en el material disponible. La denominación "26B-A4B" es compatible con un transformer Mixture of Experts de ~26 000 millones de parámetros totales y ~4 000 millones activos por token, pero este dato no se confirma explícitamente en la model card.
-
-El repositorio contiene cuantizaciones cuantizadas con técnica imatrix ("i1"), lo que sugiere que las matrices se calibraron con un dataset de importancia para minimizar la pérdida de calidad en cuantizaciones de baja precisión. No hay datos sobre los datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF o DPO.
+La cuantizacion i1 se ha realizado con el esquema imatrix de mradermacher, con receta `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`. La model card indica que es un modelo de visión y que los ficheros `mmproj` (si existen) están en el repositorio estático `mradermacher/Lunar-Memories-V2-26B-A4B-GGUF`, no en este repositorio i1. No se disponen datos sobre dataset de entrenamiento, tokens vistos, RLHF, DPO ni innovaciones técnicas del merge.
 
 ## Capacidades
-
-- Generación de texto y razonamiento a partir de las capacidades heredadas del modelo base (no detalladas en la información disponible).
-- Soporte de cuantizaciones de baja precisión (IQ1, IQ2, IQ3) para entornos con recursos limitados.
-- Compatible con endpoints de Hugging Face (etiqueta "endpoints_compatible").
-- Uso como modelo de chat en herramientas que consumen GGUF via llama.cpp, Ollama u otras.
-- Capacidades multilingües: no disponible.
-- Tool calling, agentes o modos de razonamiento especial: no disponible.
+- Generacion de texto en ingles (unico idioma declarado).
+- Razonamiento y conversacion por herencia de los modelos base del merge; capacidades concretas no verificadas.
+- Soporte de vision indicado por la model card ("This is a vision model"), con ficheros `mmproj` en el repositorio estatico hermano.
+- Se infiere soporte MoE con activacion parcial (~4B), aunque no esta confirmado.
+- Compatibilidad con endpoints: etiqueta `endpoints_compatible`.
+- Capacidades de tool calling, agentes, matematicas, codigo o modo pensamiento: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
-
-- Despliegue local en estaciones de trabajo: cargar la variante Q4_K_M (o similar) con llama.cpp para obtener una inferencia MoE grande en GPU con 24-48 GB de VRAM, aprovechando los ~4B parámetros activos por token.
-- Evaluación rápida de calidad vs. coste: usar las variantes IQ2/IQ3 (menor tamaño) para prototipar y experimentar con el modelo en GPUs de gama media (RTX 3090/4090) antes de pasar a cuantizaciones superiores.
-- Investigación en cuantización: comparar el impacto de la técnica imatrix (i1) frente a cuantizaciones estándar del mismo modelo base usado para mediciones de calidad de inferencia.
-- Asistentes en entornos con memoria limitada: emplear las versiones Q2_K/Q3_K_L para despliegues en máquinas con 16-32 GB de RAM y CPU, priorizando latencia baja frente a calidad máxima.
-- Servicio de generación de texto batch: integrar llama.cpp server o llama-cpp-python en un pipeline con cuantización Q4_K_M para tareas de resumen, clasificación o generación sin exponer datos a API externas.
-- Experimentación educativa: usar el conjunto de cuantizaciones como material de estudio sobre cómo distintas resoluciones de cuantización afectan a un modelo MoE de ~26B.
-- Análisis de modelos MoE en inferencia local: probar distintas variantes para estudiar latencia y throughput según el número de parámetros activos (siempre que la naturaleza MoE se confirme).
+- Ejecucion local en equipos consumer: con cuantizaciones i1 de Q4_K_M (17,3 GB) o IQ4_XS (14,4 GB) es viable desplegar un MoE de ~26B en GPU con 16–24 GB de VRAM o en CPU con RAM suficiente, algo util para prototipar sin acceso a la nube.
+- Edicion y revision de texto en ingles: gracias a ~26B de capacidad total con ~4B activos, el modelo puede generar y revisar documentos largos en inglés manteniendo velocidad de inferencia tipo modelo de 4B.
+- Chat y asistencia en lote (batch offline): para pipelines de extraccion y resumen de correos, tickets o informes en ingles, porque el MoE reduce el coste computacional por token frente a un modelo denso de 26B.
+- Experimentos de investigacion con merges: como referencia para comparar cuantizaciones i1 frente a Q_K e IQ sin imatrix en el mismo modelo base, evaluando perplejidad y calidad con el imatrix incluido en el repo.
+- Despliegue en entornos air-gapped: el formato GGUF es autocontenido y no requiere Pytorch en inferencia, lo que facilita servidores sin internet que usen llama.cpp u Ollama.
+- Evaluacion de casos multimodales basicos: si se descarga el `mmproj` del repositorio estatico, puede usarse para tareas de vision-lenguaje (descripcion de imagenes, VQA) en ingles; sin datos de benchmarks que validen su calidad.
+- Ajuste y generacion de cuantizaciones propias: el fichero `imatrix.gguf` de 0,2 GB permite a otros autores crear sus propias cuantizaciones con calidad preservada.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible de forma oficial. Como referencia, un modelo de ~26B parámetros en GGUF Q4_K_M suele ocupar en torno a 15-17 GB de pesos; en Q2_K en torno a 9-10 GB; en Q6_K alrededor de 21-22 GB. Estas cifras son estimaciones basadas en proporciones habituales, no datos del repositorio.
-- GPU recomendadas: A100/H100 para las variantes Q4-Q6 con contexto amplio; RTX 4090/3090 para variantes Q3-Q4; GPUs con 16-24 GB para Q2/IQ2/IQ3.
-- Cabe en GPU consumer: sí, al menos en variantes Q2-Q4 en GPUs con 16-24 GB de VRAM (depende del contexto, que no está especificado).
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server), Ollama (previo empaquetado de Modelfile), llama-cpp-python, KoboldCpp y cualquier runtime que consuma GGUF.
-- Latencia y throughput: no disponibles. Al ser presumiblemente MoE con ~4B activos, la velocidad esperada sería superior a la de un modelo dense de 26B, pero no se han publicado mediciones.
+- VRAM estimada (solo pesos, sin KV cache ni overhead del runtime):
+  - i1-IQ1_S / IQ1_M: 8,6–9,0 GB.
+  - i1-IQ2_S / IQ2_M: 10,3–10,8 GB.
+  - i1-IQ3_S / Q3_K_M: 12,6–13,7 GB.
+  - i1-Q4_K_S / Q4_K_M: 16,0–17,3 GB (recomendadas).
+  - i1-Q5_K_M: 19,7 GB.
+  - i1-Q6_K: 23,3 GB.
+- Sumar overhead de contexto y runtime (entre 1 y 4 GB adicionales dependiendo de la ventana de contexto, no disponible).
+- GPU recomendadas: RTX 4090 (24 GB) para cuantizaciones Q4_K_M a Q6_K; A6000/RTX A5000 o A100/H100 para Q6_K en produccion; GPU consumer con 12–16 GB pueden usar IQ3_XXS a Q4_K_S con contexto reducido.
+- Cabe en GPU consumer: si, en tarjetas con 12–24 GB segun cuantizacion; tambien en Mac con memoria unificada >= 16 GB y en CPU+RAM con 16–32 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, KoboldCpp, text-generation-webui, y servidores compatibles con endpoints GGUF. vLLM y TGI no soportan GGUF directamente sin conversión previa.
+- Latencia y throughput: no disponibles (dependen de cuantizacion, hardware y numero de expertos activos; al ser MoE A4B el rendimiento será mas cercano a un modelo de 4B que a uno de 26B denso).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Lunar-Memories-V2-26B-A4B-i1-GGUF | ~26B totales (~4B activos, no confirmado) | no disponible | no disponible | Hugging Face | Cuantizaciones GGUF imatrix |
-| Modelo base Sorihon/Lunar-Memories-V2-26B-A4B | ~26B totales | no disponible | no disponible | Hugging Face | Pesos originales |
-| Otras cuantizaciones GGUF del mismo base | ~26B | no disponible | no disponible | Hugging Face | No identificadas en la información |
-| Modelos MoE similares de código abierto | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables publicados en el material |
+| Lunar-Memories-V2-26B-A4B-i1-GGUF (este) | ~26B totales / ~4B activos | no disponible | no disponible | GGUF i1 | Merge conmergekit, cuantizaciones imatrix, vision segun model card |
+| Lunar-Memories-V2-26B-A4B-GGUF (static) | ~26B totales / ~4B activos | no disponible | no disponible | GGUF estatico + mmproj | Mismo modelo, cuantizaciones sin imatrix |
+| Sorihon/Lunar-Memories-V2-26B-A4B (base) | ~26B totales / ~4B activos | no disponible | no disponible | safetensors/transformers | Modelo original sin cuantizar |
+| Otros MoE 26B/4B (p. ej. Qwen3-MoE o Mixtral-style) | no disponible en la busqueda | no disponible | no disponible | no disponible | No se han encontrado modelos comparables en la informacion proporcionada |
+
+La comparativa con alternativas externas no se puede cerrar con datos porque no se ha proporcionado informacion de otros modelos; se omite inventar cifras.
 
 ## Limitaciones y advertencias
-
-- La model card no especifica licencia, idiomas ni pipeline; el uso comercial no puede confirmarse sin consultar el modelo base.
-- No hay benchmarks ni evaluación de calidad publicada para esta cuantización.
-- Las cuantizaciones por debajo de Q4 (IQ1, Q2, IQ3) pueden degradar significativamente la calidad de salida, especialmente en modelos MoE, aunque la técnica imatrix amortigua el efecto.
-- Posible riesgo de alucinación inherente a modelos generativos; no se han publicado evaluaciones específicas.
-- La naturaleza MoE y el número de parámetros activos no están confirmados explícitamente en la model card.
-- El repositorio declara 0 descargas y 0 likes, por lo que no hay evidencia de uso generalizado ni de validación comunitaria.
-- Contexto máximo desconocido: no debe asumirse que soporta ventanas largas (>8k) sin consultar el modelo base.
-- Tamaño del repo 64,8 GB: incluye todas las cuantizaciones; descargar solo los archivos de la variante deseada.
+- Idioma: el modelo declara únicamente ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Licencia no declarada: no se puede asumir uso comercial sin consultar la licencia del modelo base `Sorihon/Lunar-Memories-V2-26B-A4B` y de los modelos del merge.
+- Calidad del merge no verificada: al ser un merge sin benchmarks publicados, la calidad real en tareas especificas (codigo, matematicas, tool calling) es incierta.
+- Riesgo de alucinacion estandar en LLM sin RLHF/DPO confirmado; no hay datos para acotarlo.
+- Cuantizaciones IQ1 e IQ2 se anotan en la propia model card como "for the desperate"/"very low quality": degradan notablemente el modelo.
+- Los `mmproj` (visión) estan en el repositorio estatico, por lo que el uso multimodal requiere descargar ficheros adicionales.
+- Sin longitud de contexto declarada: hay que verificar experimentalmente el limite soportado en llama.cpp antes de usar en tareas de contexto largo.
+- Ficheros multi-parte: algunas cuantizaciones se distribuyen en varios GGUF; hay que concatenarlas o apuntar el runtime al primer vector antes de usar.
+- El repositorio ocupa 309 GB; descargar por error el repositorio completo es un riesgo operativo.
 
 ## Enlaces
-
-- Hugging Face (cuantizaciones GGUF): https://huggingface.co/mradermacher/Lunar-Memories-V2-26B-A4B-i1-GGUF
+- Hugging Face (este repo): https://huggingface.co/mradermacher/Lunar-Memories-V2-26B-A4B-i1-GGUF
+- Repositorio estatico (incluye mmproj): https://huggingface.co/mradermacher/Lunar-Memories-V2-26B-A4B-GGUF
 - Modelo base: https://huggingface.co/Sorihon/Lunar-Memories-V2-26B-A4B
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.
+- Vista de resumen de cuantizaciones: https://hf.tst.eu/model#Lunar-Memories-V2-26B-A4B-i1-GGUF
+- Peticiones de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Referencia de uso GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

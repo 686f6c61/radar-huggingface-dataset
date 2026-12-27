@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "RonTon05/shieldnet-phobert-04-mtl-2phase-warmup-both-s42",
+  "slug": "ronton05-shieldnet-phobert-04-mtl-2phase-warmup-both-s42",
+  "author": "RonTon05",
+  "url": "https://huggingface.co/RonTon05/shieldnet-phobert-04-mtl-2phase-warmup-both-s42",
+  "created_at": "2026-12-27T06:47:33.000Z",
+  "updated_at": "2026-12-27T06:47:40.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "vi"
+  ],
+  "tags": [
+    "safetensors",
+    "roberta",
+    "shieldnet",
+    "phobert",
+    "domain-security",
+    "mtl",
+    "vi",
+    "base_model:vinai/phobert-base-v2",
+    "base_model:finetune:vinai/phobert-base-v2",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 136385033,
+  "parameters_human": "136.4M",
+  "storage_bytes": 545570181,
+  "storage_human": "546 MB",
+  "context_length": null,
+  "base_model": "vinai/phobert-base-v2",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

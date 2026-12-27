@@ -1,0 +1,78 @@
+{
+  "schema": 2,
+  "id": "Nukthean/TinyASR-Khmer",
+  "slug": "nukthean-tinyasr-khmer",
+  "author": "Nukthean",
+  "url": "https://huggingface.co/Nukthean/TinyASR-Khmer",
+  "created_at": "2026-12-27T09:57:17.000Z",
+  "updated_at": "2026-12-27T10:08:05.000Z",
+  "license": "gpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "tinyasr",
+  "languages": [
+    "km",
+    "en"
+  ],
+  "tags": [
+    "tinyasr",
+    "safetensors",
+    "asr",
+    "automatic-speech-recognition",
+    "speech-to-text",
+    "khmer",
+    "khmer-asr",
+    "cambodian",
+    "ភាសាខ្មែរ",
+    "zipformer",
+    "quantized",
+    "int4",
+    "on-device",
+    "streaming",
+    "wasm",
+    "km",
+    "en",
+    "dataset:espnet/yodas3",
+    "dataset:google/fleurs",
+    "base_model:TelegramMessenger/TinyASR",
+    "base_model:quantized:TelegramMessenger/TinyASR",
+    "license:gpl-3.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 279357284,
+  "storage_human": "279 MB",
+  "context_length": null,
+  "base_model": "TelegramMessenger/TinyASR",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "FLEURS km_kh (400 clips — Telegram benchmark)",
+      "metric": "CER (%)",
+      "value": 8.63
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "FLEURS km_kh (200 clean test)",
+      "metric": "CER (%)",
+      "value": 7.27
+    }
+  ],
+  "sources": []
+}

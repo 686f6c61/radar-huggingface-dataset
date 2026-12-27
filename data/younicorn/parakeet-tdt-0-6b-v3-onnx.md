@@ -2,98 +2,99 @@
 
 ## Resumen
 
-`Younicorn/parakeet-tdt-0.6b-v3-ONNX` es una conversion a formato ONNX del modelo de reconocimiento automatico del habla `nvidia/parakeet-tdt-0.6b-v3`, publicado por el usuario Younicorn. Se trata de un modelo de tipo Transducer TDT (Token-and-Duration Transducer) con encoder FastConformer de aproximadamente 0,6 mil millones de parametros, orientado a transcripcion de audio en 25 idiomas europeos. El repositorio empaqueta el modelo en seis precisiones distintas (fp16, q8f16, int16, int8, q4f16 y q4) para que cualquier runtime de ONNX Runtime pueda cargarlo directamente en Python, C++, C#, navegador (WebGPU/WASM) o aceleradores como NPU y TensorRT.
+Parakeet-tdt-0.6b-v3-ONNX es una version en formato ONNX de NVIDIA parakeet-tdt-0.6b-v3, un modelo de reconocimiento automatico de voz (ASR) basado en arquitectura FastConformer con decodificador Transducer (TDT). Lo publica el usuario de Hugging Face Younicorn, que no es el autor original del modelo sino que ha convertido y cuantizado el checkpoint de NVIDIA para su ejecucion multiplataforma.
 
-La relevancia de esta ficha radica en que ofrece una via de despliegue portable y cuantizada de un modelo ASR de NVIDIA que, en su forma original, esta pensado para el ecosistema NeMo. Al publicar grafos ONNX con pesos externos (`*.onnx_data`), el autor facilita su integracion en aplicaciones de escritorio, web y edge sin depender de PyTorch ni de NeMo. El repositorio ocupa 7,2 GB en total, aunque cada variante individual pesa entre 488 MB y 1.255 MB.
+El repositorio empaqueta todas las precisiones en un mismo conjunto de grafos: fp16, q8f16, int16, int8, q4f16 y q4, con pesos externos en ficheros `.onnx_data` adyacentes. Esta conversion permite cargar el modelo desde cualquier programa compatible con ONNX Runtime (Python, C++, C#, transformers.js) y, de forma destacable, ejecutarlo en navegador mediante onnxruntime-web con proveedores WebGPU o WASM.
+
+Su relevancia actual reside en que ofrece una ruta ligera y portable para transcripcion de voz en produccion: la variante q4f16 ocupa 488 MB y la q8f16 755 MB, frente a los 1,255 MB de fp16, con una fidelidad frente a float32 de 0,964 y 0,999 respectivamente. El modelo declara soporte para 25 idiomas europeos, cubriendo en, es, fr, de, bg, hr, cs, da, nl, et, fi, el, hu, it, lv, lt, mt, pl, pt, ro, sk, sl, sv, ru y uk.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transducer TDT con encoder FastConformer (Transformer/Conformer) |
-| Parametros totales | aproximadamente 0,6 mil millones (0.6b) |
+| Arquitectura | Transducer TDT sobre encoder FastConformer (Conformer) |
+| Parametros totales | aproximadamente 0,6 mil millones (segun el nombre del modelo; no se detalla desglose) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | fp16, q8f16, int16 (A16W8), int8 (W8A8), q4f16, q4 |
 | Idiomas soportados | en, es, fr, de, bg, hr, cs, da, nl, et, fi, el, hu, it, lv, lt, mt, pl, pt, ro, sk, sl, sv, ru, uk |
 | Licencia | cc-by-4.0 |
-| Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
-| Tarea | automatic-speech-recognition |
-| Libreria | onnx |
-| Modelo base | nvidia/parakeet-tdt-0.6b-v3 |
+| Formato de pesos | ONNX con pesos externos (`onnx/{component}_{precision}.onnx` y `*.onnx_data`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un Transducer TDT (Token-and-Duration Transducer) de NVIDIA, que combina un encoder FastConformer con un decoder de prediccion y una red conjunta que predice simultaneamente tokens y duraciones. Esta variante TDT permite saltos de tiempo variables durante la decodificacion, lo que reduce el numero de pasos frente a un Transducer clasico y acelera la inferencia. El encoder FastConformer es una variante optimizada del Conformer con submuestreo agresivo de la secuencia de audio.
+El modelo original NVIDIA parakeet-tdt-0.6b-v3 emplea una arquitectura FastConformer (familia Conformer, encoder de tipo Transformer con convoluciones) acoplada a un decodificador TDT (Token-and-Duration Transducer). En este repositorio los grafos se distribuyen como `onnx/{component}_{precision}.onnx`, de modo que cada componente del conjunto se carga por separado y referencia sus pesos externos adyacentes.
 
-No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO (poco habituales en ASR). Tampoco se documentan innovaciones adicionales mas alla de la propia arquitectura TDT/FastConformer. La conversion a ONNX no modifica la arquitectura, solo el formato de serializacion y la precision numerica de los pesos y activaciones.
+No se han publicado en la informacion disponible detalles sobre el corpus de entrenamiento del modelo original, el numero de tokens de audio procesados, la composicion del dataset ni si hubo fases de ajuste con RLHF o DPO, algo por otra parte poco habitual en un sistema ASR como este. La innovacion relevante del repositorio no esta en el entrenamiento sino en la conversion: se generan grafos cuantizados en multiples precisiones y se descartan las variantes que perdian calidad o no aportaban mejora, segun indica el autor.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (ASR) en 25 idiomas europeos, incluidos espanol, ingles, frances, aleman, italiano, portugues, neerlandes, polaco, ruso, ucraniano y varios idiomas balticos y eslavos.
-- Transcripcion de audio con arquitectura Transducer TDT, que modela explicitamente duraciones de token.
-- Ejecucion portable via ONNX Runtime en Python, C++, C#, navegador (WebGPU y WASM) y aceleradores NPU/TensorRT segun la precision.
-- Seis precisiones con distintos compromisos de tamano, velocidad y fidelidad respecto al grafo float32 de referencia.
-- No se documentan capacidades de traduccion, diarizacion, puntuacion, tool calling ni agentes; es un modelo especificamente de ASR.
+- Reconocimiento automatico de voz (transcripcion de audio a texto) mediante cabecera de tipo Transducer TDT.
+- Soporte multilingue declarado para 25 idiomas europeos, incluidos espanol, ingles, frances, aleman, italiano, portugues, neerlandes, polaco, rumano, griego, ruso, ucraniano y varios idiomas nordicos y balticos.
+- Ejecucion multiplataforma mediante ONNX Runtime en Python, C++, C# y transformers.js.
+- Ejecucion en navegador con onnxruntime-web 1.30 o posterior, usando proveedores WebGPU y WASM.
+- Eleccion de precision en tiempo de despliegue para equilibrar tamano, velocidad y fidelidad (fp16, q8f16, int16, int8, q4f16 o q4).
+- Compatibilidad con aceleradores especializados: NPU, TensorRT, WebNN en las precisiones int8 e int16.
+- No se declara tool calling, razonamiento multi-paso, vision ni otras modalidades distintas del audio; el pipeline es `automatic-speech-recognition`.
 
 ## Casos de uso
 
-- Transcripcion de reuniones y llamadas multilingues: el modelo cubre 25 idiomas europeos y puede integrarse en un pipeline ONNX Runtime para procesar audio en servidor o en cliente, eligiendo `q8f16` o `q4f16` segun el presupuesto de memoria.
-- Subtitulado en tiempo casi real en navegador: con la variante `q4f16` (488 MB) y `onnxruntime-web` 1.30 o superior con WebGPU, es posible ejecutar la transcripcion localmente sin enviar audio a la nube.
-- Aplicaciones de escritorio con C# o C++: los grafos ONNX se cargan directamente en cualquier programa ONNX Runtime, lo que facilita integrar ASR en herramientas ofimaticas o de accesibilidad.
-- Despliegue en edge con NPU: las variantes `int16` e `int8` estan pensadas para NPU, WebNN y TensorRT, utiles en dispositivos con aceleradores de bajo consumo.
-- Procesamiento por lotes en servidor con GPU: la variante `fp16` (1.255 MB, fidelidad 1.000 respecto a float32) ofrece la maxima calidad y 3,4 ejecuciones por segundo en una RTX 4070 Ti.
-- Archivado y busqueda de audio historico: transcripcion masiva de grabaciones en varios idiomas europeos con la variante `int8` o `q4` en CPU para reducir coste de infraestructura.
-- Sistemas de accesibilidad en tiempo real: transcripcion de voz a texto en aplicaciones de asistencia para personas con discapacidad auditiva, aprovechando la portabilidad de ONNX.
+- Transcripcion de reuniones y llamadas en aplicaciones de escritorio: con la variante q8f16 (755 MB) se obtiene una fidelidad de 0,999 frente a float32 y se ejecuta en GPU y CPU, viable en un portatil como servicio local que convierte audio a texto sin enviar datos a la nube.
+- Subtitulacion y transcripcion web sin servidor: cargando q4f16 (488 MB) en el navegador con onnxruntime-web y proveedor WebGPU, se puede transcribir audio directamente en el cliente, reduciendo latencia de red y coste de infraestructura.
+- Procesado por lotes de audios archivados en CPU: la variante int8 (895 MB) o q4 (657 MB) con ONNX Runtime en CPU (2,8 y 2,2 runs/s medidos con un i7-8700K) sirve para tareas offline no interactivas, como indexar grabaciones historicas o generar transcripciones masivas.
+- Atencion al cliente multilingue con deteccion por idioma: el modelo cubre 25 idiomas europeos, por lo que puede usarse como primera etapa ASR en un pipeline de analitica de llamadas para usuarios de distintos paises.
+- Despliegue en dispositivos con NPU: las precisiones int8 e int16 estan orientadas a NPU, TensorRT y WebNN, permitiendo integrar la transcripcion en hardware movil o edge sin GPU dedicada.
+- Integracion en asistentes por voz locales: al ejecutarse via ONNX Runtime en C++ o C#, puede embeberse en aplicaciones de escritorio o moviles que capturan microfono y generan texto para un asistente, manteniendo privacidad y funcionamiento sin conexion.
+- Aplicaciones de accesibilidad: generacion de texto en tiempo real para personas con dificultades auditivas, empleando q4f16 sobre GPU de consumo con 3,5 runs/s segun las mediciones del autor.
 
 ## Benchmarks y rendimiento
 
-La model card del repositorio no publica resultados de benchmarks estandar (WER, MMLU, etc.) del modelo base. Si incluye una tabla de fidelidad y rendimiento de las variantes cuantizadas respecto al grafo float32 de referencia:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, WER de referencia) en la informacion disponible. El autor del repositorio si publica mediciones de fidelidad, tamano, velocidad y memoria relativas al grafo float32 de referencia, medidos en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29:
 
-| Precision | Tamano | Ejecuta en | Fidelidad a float32 | Velocidad | Memoria |
+| Precision | Tamano | Plataformas | Fidelidad frente a float32 | Velocidad | Memoria del proceso |
 |---|---|---|---|---|---|
-| fp16 | 1.255 MB | GPU, CPU, WebGPU, WASM | 1.000 | 3,4 runs/s (GPU) | 1.681 MB |
-| q8f16 | 755 MB | GPU, CPU, WASM | 0.999 | 3,4 runs/s (GPU) | 1.203 MB |
-| int16 | 895 MB | NPU, CPU, WebNN, WASM | 0.998 | no disponible | no disponible |
-| int8 | 895 MB | NPU, TensorRT, CPU, WebNN, WASM | 0.975 | 3,0 runs/s (CPU) | 936 MB |
-| q4f16 | 488 MB | GPU, CPU, WebGPU, WASM | 0.964 | 3,5 runs/s (GPU) | 949 MB |
-| q4 | 657 MB | CPU, WASM | 0.950 | 2,2 runs/s | 691 MB |
+| fp16 | 1.255 MB | GPU, CPU, WebGPU, WASM | 1,000 | 3,4 runs/s (GPU) | 1.681 MB |
+| q8f16 | 755 MB | GPU, CPU, WASM | 0,999 | 3,4 runs/s (GPU) | 1.203 MB |
+| int16 | 895 MB | NPU, CPU, WebNN, WASM | 0,998 | no medida | no medida |
+| int8 | 895 MB | NPU, TensorRT, CPU, WebNN, WASM | 0,975 | 2,8 runs/s (CPU) | 932 MB |
+| q4f16 | 488 MB | GPU, CPU, WebGPU, WASM | 0,964 | 3,5 runs/s (GPU) | 949 MB |
+| q4 | 657 MB | CPU, WASM | 0,950 | 2,2 runs/s (CPU) | 691 MB |
 
-Mediciones realizadas en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29. La fidelidad es la similitud coseno de las salidas frente al grafo float32 sobre entradas reales. Una ejecucion corresponde a una llamada de todos los componentes sobre entradas grabadas.
+Nota del autor: la fidelidad es la similitud coseno de las salidas frente al grafo float32 sobre entradas reales; la memoria refleja el proceso en carga ligera y puede aumentar con lotes mayores o con el pool de memoria por defecto de ONNX Runtime; una ejecucion ("run") equivale a una llamada a todos los componentes con entradas grabadas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 691 MB y 1.681 MB de memoria de proceso segun la precision (q4 a fp16), en carga ligera.
-- GPU recomendadas: RTX 4070 Ti (12 GB) es la referencia medida; cualquier GPU con CUDA y al menos 2 GB de VRAM libre puede ejecutar las variantes fp16/q8f16/q4f16.
-- Cabe en GPU de consumo: si, practicamente cualquier GPU moderna con 2 GB o mas de VRAM; las variantes int8/int16/q4 estan disenadas tambien para CPU y NPU.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#), onnxruntime-web (WebGPU y WASM, version 1.30 o superior para WebGPU), TensorRT, WebNN y NPU.
-- Latencia y throughput: aproximadamente 3,4 ejecuciones por segundo en GPU con fp16/q8f16, 3,5 en GPU con q4f16, 3,0 en CPU con int8 y 2,2 en CPU con q4. Una ejecucion equivale a una llamada de todos los componentes sobre entradas grabadas.
+- VRAM estimada para inferencia: con q4f16 aproximadamente 950 MB de memoria de proceso; con fp16 aproximadamente 1,7 GB. Cabe holgadamente en cualquier GPU de consumo.
+- GPU recomendadas: el autor valida sobre NVIDIA RTX 4070 Ti (12 GB) con proveedor CUDA. Por el tamano, deben funcionar tambien GPUs de gama media como RTX 3060/4060, asi como cualquier GPU compatible con CUDA, WebGPU o TensorRT.
+- GPU de consumo: si cabe, tanto en tarjetas de gama media y baja (dentro de la RAM/VRAM disponible) como en iGPU via WebGPU.
+- Ejecucion en CPU: validada con Intel i7-8700K, con 2,8 runs/s en int8 y 2,2 runs/s en q4.
+- Aceleradores especificos: NPU y TensorRT para las variantes int8 e int16; WebNN para int8 e int16; WASM en casi todas las precisiones.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#), onnxruntime-web 1.30 o posterior para navegador con `executionProviders: ["webgpu"]`, y transformers.js. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo ASR en ONNX.
+- Latencia y throughput: 3,4 a 3,5 runs/s en GPU para fp16, q8f16 y q4f16; 2,8 runs/s en CPU para int8; 2,2 runs/s en CPU para q4.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Idiomas | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Younicorn/parakeet-tdt-0.6b-v3-ONNX | ~0,6B | no disponible | 25 europeos | cc-by-4.0 | ONNX cuantizado |
-| nvidia/parakeet-tdt-0.6b-v3 | ~0,6B | no disponible | 25 europeos | cc-by-4.0 | NeMo/PyTorch |
-| Whisper large-v3 | ~1,55B | 30 s de audio | multilingue amplio | MIT | PyTorch/safetensors |
-| Whisper small | ~244M | 30 s de audio | multilingue | MIT | PyTorch/safetensors |
+| Younicorn/parakeet-tdt-0.6b-v3-ONNX | ~0,6 B | 25 europeos | ONNX + pesos externos | cc-by-4.0 | Multiples precisiones, portable a navegador y edge |
+| nvidia/parakeet-tdt-0.6b-v3 | ~0,6 B | no disponible | PyTorch (NeMo) | cc-by-4.0 | Modelo base original; requiere NeMo para ejecucion |
+| Modelos Whisper de tamano similar | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | varios | no disponible en la informacion proporcionada | Alternativa frecuente en ASR, pero sin datos comparativos en esta ficha |
 
-La comparativa se limita a modelos conocidos de la misma categoria (ASR multilingue). El modelo base de NVIDIA y esta conversion comparten arquitectura y licencia; la diferencia principal es el formato ONNX cuantizado y la portabilidad. Frente a Whisper, Parakeet TDT ofrece una arquitectura Transducer optimizada para streaming y duraciones variables, aunque no se dispone de datos de WER comparativos en la informacion proporcionada.
+No se dispone de resultados de WER comparativos entre estos modelos en la informacion proporcionada, por lo que la comparativa se limita a datos de formato, licencia e idiomas.
 
 ## Limitaciones y advertencias
 
-- No se han publicado resultados de WER ni evaluaciones de calidad del modelo base en la informacion disponible; la fidelidad reportada es solo respecto al grafo float32, no frente a transcripciones de referencia.
-- La cobertura linguistica se limita a 25 idiomas europeos; no soporta otros idiomas fuera de esa lista.
-- El grafo float32 de referencia no se publica, solo las variantes cuantizadas; si se necesita maxima fidelidad hay que usar fp16.
-- En navegador, el proveedor WebGPU antiguo de `onnxruntime-web` puede dar salidas incorrectas con algunos grafos fp16; es obligatorio usar `onnxruntime-web/webgpu` 1.30 o superior.
-- La licencia cc-by-4.0 exige atribucion; es permisiva para uso comercial pero requiere citar al autor y al modelo base.
-- El repositorio es una conversion de terceros (Younicorn), no oficial de NVIDIA; conviene validar el comportamiento frente al modelo original antes de usarlo en produccion.
-- No se documentan sesgos conocidos ni tasas de alucinacion, pero al ser un modelo ASR el riesgo de transcripciones erroneas en audio ruidoso o con acentos no representados en el entrenamiento es inherente.
-- El tamano del repositorio (7,2 GB) incluye todas las precisiones; descargar solo la variante necesaria reduce el consumo de disco.
+- No es un modelo original: es una conversion cuantizada realizada por un tercero (Younicorn) del checkpoint de NVIDIA. Cualquier discrepancia de calidad frente al original depende de la conversion y no esta respaldada por evaluaciones de WER publicadas aqui.
+- La cuantizacion reduce fidelidad: q4f16 baja a 0,964 y q4 a 0,950 de similitud coseno frente a float32; en aplicaciones sensibles a errores de transcripcion conviene usar q8f16 o fp16.
+- En navegador es obligatorio onnxruntime-web 1.30 o posterior y el import `onnxruntime-web/webgpu` para el proveedor WebGPU; el import generico mantiene un proveedor mas antiguo y puede producir salidas incorrectas con algunos grafos fp16.
+- Los grafos float32 de referencia no se publican; solo estan disponibles las precisiones listadas.
+- Riesgo de alucinacion o transcripciones incorrectas propio de un sistema ASR sobre audio ruidoso o con acentos no representados en el entrenamiento original.
+- Idiomas soportados limitados a los 25 europeos listados; no se declaran otros.
+- Licencia cc-by-4.0: permite uso comercial con atribucion a NVIDIA (y, en su caso, al autor de la conversion), pero exige cumplir las condiciones de atribucion y no impone restricciones adicionales conocidas.
+- Algunas precisiones (int16, int8) no tienen mediciones de velocidad ni memoria en las condiciones de su propio despliegue; no hay latencia garantizada para hardware distinto al validado (RTX 4070 Ti, i7-8700K).
+- No se ha publicado informacion sobre sesgos del modelo, composicion del dataset de entrenamiento ni comportamiento en audio de baja calidad.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Younicorn/parakeet-tdt-0.6b-v3-ONNX
-- Modelo base: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
-- Documentacion de ONNX Runtime Web: no disponible en la informacion proporcionada
-- Paper o blog del modelo base: no disponible en la informacion proporcionada
+- Modelo base NVIDIA: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3

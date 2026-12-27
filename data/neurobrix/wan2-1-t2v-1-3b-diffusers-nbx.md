@@ -2,94 +2,77 @@
 
 ## Resumen
 
-Wan2.1-T2V-1.3B-Diffusers-nbx es un modelo de generacion de video a partir de texto (text-to-video) publicado por Neurobrix. Se trata de un ajuste fino (finetune) del modelo Wan-AI/Wan2.1-T2V-1.3B-Diffusers, el modelo de difusion de Wan-AI con 1.300 millones de parametros, reempaquetado y optimizado por Neurobrix para inferencia local sobre Triton. El repositorio declara 115,8 GB de peso, lo que indica que incluye multiples variantes de pesos y artefactos adicionales ademas de un unico checkpoint.
+Wan2.1-T2V-1.3B-Diffusers-nbx es una conversión al formato y runtime propietario de Neurobrix (extensión "nbx") del modelo de generación de vídeo texto-a-vídeo Wan2.1-T2V-1.3B-Diffusers, desarrollado originalmente por Alibaba (Wan-AI). El modelo base es un modelo de difusión de 1.300 millones de parámetros especializado en síntesis de vídeo a partir de prompts textuales, con una arquitectura DiT (Diffusion Transformer) optimizada para ejecución local.
 
-El modelo resuelve la generacion de clips de video a partir de una descripcion textual, tarea que hasta hace poco requeria GPUs de centro de datos y servicios en la nube. Su relevancia actual radica en tres factores: el tamano moderado del backbone (1,3B), la integracion con la pila de inferencia Neurobrix/NBX basada en Triton, y el tag explicito de `local-inference`, que apunta a despliegue en maquinas propias en lugar de APIs alojadas.
-
-No hay informacion publica en la ficha de Hugging Face sobre idiomas soportados, longitud de contexto ni detalles del dataset de ajuste. El acceso al repositorio esta restringido (gated) y requiere aceptar las condiciones en Hugging Face antes de descargarlo.
+La versión publicada por Neurobrix reempaqueta los pesos en un formato orientado a inferencia local con kernels Triton, eliminando dependencias del ecosistema Diffusers estándar y buscando despliegues más ligeros en hardware de consumo. Su relevancia radica en que democratiza la generación de vídeo texto-a-vídeo con un modelo de 1,3B parámetros bajo licencia Apache 2.0, aunque el repositorio está bajo acceso restringido (gated) y requiere aceptar condiciones en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion para generacion de video (text-to-video); backbone derivado de Wan2.1-T2V-1.3B-Diffusers, no disponible el detalle interno de bloques |
-| Parametros totales | 1.300 millones (1.3B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en la ficha; el repo es de 115,8 GB, lo que sugiere multiples formatos o precisiones empaquetadas |
-| Idiomas soportados | no disponible (los prompts de texto dependen del codificador de texto del modelo base; no se detalla) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | no disponible en la ficha; el prefijo `Diffusers` del modelo base apunta a checkpoints compatibles con la libreria Diffusers, y la libreria declarada es `neurobrix` |
-| Pipeline | text-to-video |
-| Libreria | neurobrix |
-| Modelo base | Wan-AI/Wan2.1-T2V-1.3B-Diffusers |
-| Tipo de ajuste | finetune sobre el modelo base |
-| Acceso | restringido (gated), requiere aceptar condiciones |
-| Tamano del repositorio | 115,8 GB |
-| Descargas / likes | 730 / 0 |
-| Fecha de creacion | 2026-11-13 |
-| Ultima actualizacion | 2026-12-24 |
+| Arquitectura | Diffusion Transformer (DiT) del modelo base Wan2.1-T2V-1.3B, repaquetada para runtime Neurobrix con kernels Triton |
+| Parametros totales | 1.300 millones (1.3B, segun el identificador del modelo base) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Formato nbx (runtime Neurobrix); tamano del repo 28,9 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un finetune de Wan2.1-T2V-1.3B-Diffusers, un modelo de difusion para generacion de video a partir de texto con 1.300 millones de parametros. La ficha de Neurobrix no documenta la arquitectura interna (numero de bloques, mecanismo de atencion, dimension del latente de video ni codificador de texto empleado); lo unico que se puede afirmar con certeza es la pertenencia a la familia Wan2.1 de Wan-AI y compatible con el pipeline `text-to-video` de Diffusers.
+El modelo base Wan2.1-T2V-1.3B utiliza una arquitectura de transformador de difusión (DiT) diseñada para generación de vídeo condicionada por texto, con compresión en espacio latente mediante un autoencoder de vídeo (VAE) y un codificador de texto para los embeddings de condición. La variante publicada por Neurobrix mantiene la arquitectura y pesos del original, pero sustituye el backend de ejecución por un runtime propio basado en Triton, orientado a despliegue local.
 
-Tampoco se publican datos sobre el entrenamiento: numero de tokens o de pares texto-video, composicion del dataset, uso de RLHF o DPO, ni el procedimiento concreto del ajuste fino que aplica Neurobrix. Los tags `triton` y `local-inference` indican que parte del valor anadido del repositorio esta en el runtime de inferencia (kernels Triton y empaquetado NBX) mas que en un cambio de arquitectura. Cualquier afirmacion sobre innovaciones tecnicas concretas del modelo base o del finetune seria especulativa y no se recoge aqui.
+No se dispone de información sobre la composición del dataset de entrenamiento, el número de tokens o frames procesados, ni sobre técnicas de alineación (RLHF, DPO) en la información proporcionada. La adaptación de Neurobrix es una conversión y reempaquetado, no un fine-tuning con datos nuevos, según las etiquetas de modelo base y "finetune" declaradas.
 
 ## Capacidades
 
-- Generacion de video a partir de prompts de texto (pipeline `text-to-video`), con backbone de 1,3B parametros.
-- Inferencia local mediante la pila Neurobrix/NBX con kernels Triton, segun los tags del repositorio.
-- Compatibilidad con el ecosistema Diffusers heredada del modelo base.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta modo thinking ni etiquetas think.
-- No se documenta soporte de vision, audio ni entrada multimodal distinta del texto.
-- Cobertura multilingue: no disponible.
+- Generación de vídeo a partir de prompts textuales (pipeline text-to-video).
+- Ejecución local mediante el runtime Neurobrix y kernels Triton, sin depender de la librería Diffusers estándar.
+- Modelo de 1,3B parámetros optimizado para hardware de consumo.
+- Se desconoce el soporte multilingüe del codificador de texto en esta ficha (idiomas no disponibles).
+- No hay evidencia en la información disponible de soporte de tool calling, capacidades de agente ni modos de razonamiento extendido, al tratarse de un modelo de generación de vídeo.
 
 ## Casos de uso
 
-- Prototipado de anuncios y piezas cortas de marketing: generar clips de pocos segundos a partir de descripciones textuales en una maquina local, sin coste por llamada de API, aprovechando el tamano de 1,3B para iterar rapido sobre variaciones de prompt.
-- Previsualizacion de storyboards en produccion audiovisual: convertir guiones o descripciones de escena en video de baja resolucion para validar encuadres y ritmo antes del rodaje, con el modelo ejecutandose en hardware propio.
-- Generacion de fondos y B-roll para edicion: producir material de relleno para videos corporativos o educativos sin depender de bancos de imagenes ni de licencias de terceros.
-- Investigacion en generacion de video: usar el checkpoint como linea base reproducible en experimentos de difusion text-to-video, con la ventaja de que el finetune y el runtime estan publicados y el acceso es controlado.
-- Evaluacion de inferencia local con Triton: medir el rendimiento de los kernels Triton de Neurobrix frente a implementaciones estandar de Diffusers sobre el mismo backbone de 1,3B.
-- Integracion en pipelines internos de contenido: automatizar la creacion de clips para redes sociales o intranets aceptando el termino de condiciones del modelo gated y la licencia Apache-2.0.
-- Experimentacion con destilacion o cuantizacion: al ser un modelo de 1,3B, sirve como punto de partida para probar tecnicas de reduccion de precision y medir el impacto en calidad de video.
+- Prototipado creativo local: generación de clips de vídeo cortos a partir de descripciones textuales en un equipo con GPU de consumo, gracias a los 1,3B parámetros del modelo.
+- Previsualización de storyboards: convertir descripciones de escenas en clips de referencia para equipos de animación o publicidad antes de producción completa.
+- Generación de assets para redes sociales: creación de vídeos breves en pipelines automatizados bajo licencia Apache 2.0 sin costes de API.
+- Investigación en difusión de vídeo: uso del modelo como baseline ligero para experimentar con prompts, seed y parámetros de muestreo en entornos sin clústeres grandes.
+- Integración en herramientas de diseño: el formato nbx y el runtime Triton permiten incrustar la inferencia dentro de aplicaciones locales de edición o creación de contenido.
+- Educación y demos: ejecución local para demostrar conceptos de modelos de difusión de vídeo en aulas o talleres con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la ficha. Como referencia de orden de magnitud para un modelo de difusion de 1,3B, la inferencia en precision completa ronda las decenas de GB, mientras que las variantes cuantizadas pueden reducirse a una fraccion; el repo de 115,8 GB no permite deducir un unico requisito de VRAM.
-- GPU recomendadas: no disponible. El tag `local-inference` sugiere que el paquete esta pensado para GPUs locales, pero no se enumeran modelos concretos.
-- Cabe en GPU de consumo: no disponible; no hay confirmacion en la ficha de que quepa en tarjetas como RTX 4090 o inferiores.
-- Opciones de despliegue: libreria `neurobrix` (runtime propio con Triton); compatibilidad con Diffusers por herencia del modelo base. No se confirma soporte de vLLM, llama.cpp, Ollama ni TGI, que ademas estan orientados a modelos de lenguaje y no a difusion de video.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explícita; el repo ocupa 28,9 GB en pesos, por lo que se recomienda una GPU con al menos 24 GB de VRAM para cargar el modelo completo en precisión original, o menos si se aplica cuantización (tipos no documentados).
+- GPU recomendadas por el fabricante del runtime: no disponible; por tamaño del modelo, una RTX 4090 (24 GB), RTX 3090 (24 GB) o A100/H100 son opciones plausibles para ejecución completa.
+- Cabe en GPU de consumo: probablemente en RTX 3090/4090 (24 GB) con el modelo completo; en tarjetas de 12-16 GB sería necesaria cuantización, no documentada.
+- Opciones de despliegue: runtime Neurobrix (librería "neurobrix") con kernels Triton; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI (son backends de LLM, no de difusión de vídeo).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Wan2.1-T2V-1.3B-Diffusers-nbx (Neurobrix) | 1,3B | no disponible | no disponible | Apache-2.0 | Hugging Face, acceso restringido (gated) |
-| Wan-AI/Wan2.1-T2V-1.3B-Diffusers (modelo base) | 1,3B | no disponible | no disponible | no disponible en la informacion proporcionada | Hugging Face |
-| Otros modelos text-to-video de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Wan2.1-T2V-1.3B-Diffusers-nbx (este) | 1,3B | No disponible | Apache 2.0 | Gated en Hugging Face, runtime nbx |
+| Wan-AI/Wan2.1-T2V-1.3B-Diffusers (base) | 1,3B | No disponible | Apache 2.0 | Público en Hugging Face, librería Diffusers |
+| Otros modelos T2V de ~1-2B | No disponible | No disponible | No disponible | No disponible |
 
-La unica comparacion directa que permite la informacion disponible es frente al modelo base de Wan-AI, del que este checkpoint es un finetune; no se dispone de datos de rendimiento de ninguno de los dos.
+La diferencia principal frente al modelo base es el runtime: Neurobrix ofrece un backend Triton propio, mientras que el original usa Diffusers. No se dispone de datos de rendimiento comparativo en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos, lo que anade un paso burocratico a cualquier pipeline automatizado.
-- Tamano del repositorio de 115,8 GB: el almacenamiento y el ancho de banda de descarga son un requisito relevante, muy superior al de un checkpoint unico de 1,3B.
-- Ausencia total de datos de evaluacion: sin benchmarks publicados ni documentacion de calidad de generacion, no es posible justificar el modelo frente a alternativas con numeros objetivos.
-- Documentacion tecnica incompleta: no se detallan arquitectura interna, cuantizaciones, idiomas ni requisitos de hardware.
-- Riesgo de alucinacion visual y de prompts: como todo modelo de difusion text-to-video, puede generar contenido incoherente o no fiel al prompt; no hay evaluaciones publicadas que cuantifiquen este riesgo.
-- Sesgos: no hay informacion sobre sesgos del modelo base ni del finetune.
-- Licencia Apache-2.0: permite uso comercial, pero conviene verificar las condiciones adicionales que impone el acceso gated y las del modelo base Wan2.1.
-- Dependencia de la libreria `neurobrix`: el valor del paquete esta ligado a un runtime especifico; la portabilidad a otras pilas de inferencia no esta documentada.
-- Idoneidad para produccion: sin latencias, throughput ni benchmarks publicados, no se recomienda su uso en produccion sin una evaluacion interna previa.
+- Repositorio con acceso restringido (gated): es necesario aceptar condiciones en Hugging Face para descargar los pesos, lo que puede bloquear pipelines automáticos.
+- Al ser una conversión propietaria del formato (nbx), la portabilidad a otras herramientas (Diffusers, ComfyUI, etc.) no está garantizada.
+- No hay datos sobre sesgos, calidad de generación ni evaluación objetiva del modelo en esta información.
+- Riesgo de alucinación visual y artefactos inherente a los modelos de difusión de vídeo, especialmente con prompts ambiguos.
+- Idiomas soportados no documentados; el comportamiento con prompts en castellano no está verificado.
+- Licencia Apache 2.0 permite uso comercial y modificación, pero conviene verificar las condiciones adicionales de acceso del repositorio gated.
+- Tamaño del repo (28,9 GB) implica requisitos de almacenamiento y descarga significativos para despliegues locales.
 
 ## Enlaces
 

@@ -2,105 +2,105 @@
 
 ## Resumen
 
-Paradee-zh 8M es un modelo de síntesis de voz (text-to-speech) bilingüe de tan solo 7,885 millones de parámetros, desarrollado por el usuario independiente greenerdalii. Resuelve un problema concreto: generar voz de calidad aceptable en mandarín, inglés y frases que mezclan ambos idiomas (code-switching) con un coste computacional mínimo, apto para CPU y dispositivos de borde. Es un destilado de Kokoro-82M-v1.1-zh sobre la arquitectura de dos mitades de Paradee, lo que reduce el tamaño en un orden de magnitud (de 82M a 8M de parámetros) manteniendo una inteligibilidad razonable.
+Paradee-zh 8M Bilingual es un modelo de texto a voz (TTS) compacto y bilingüe (chino mandarín e inglés) desarrollado por greenerdalii, orientado a despliegue en el borde (edge), CPU y entornos con recursos muy limitados. La arquitectura combina un front-end neuronal de G2P (conversión de grafemas a fonemas), un decoder basado en flow-matching DiT y el vocoder neuronal Vocos a 24 kHz, con pesos cuantizados en INT8 y empaquetados en formato ONNX (opset 17) y en un formato nativo P8M para Rust.
 
-Su relevancia actual radica en el despliegue: se distribuye en dos runtimes sobre los mismos pesos `v1.2`. Por un lado, un runtime nativo en Rust (v2.0.0) con pesos en formato `p8m` de 8,14 MB y un front-end G2P bilingüe de 7,83 MB, sin dependencias de Python, ONNX Runtime, spaCy ni espeak-ng, y sin componentes GPL. Por otro lado, un ONNX int8 de 8,46 MB (opset 17) que corre en navegador mediante ONNX Runtime Web (wasm) y en Python. Con 8M de parámetros y 8,46 MB de pesos cuantizados, el modelo cabe holgadamente en cualquier CPU moderna e incluso en entornos embebidos.
+El modelo tiene aproximadamente 8 millones de parámetros y deriva mediante destilación de profesores más grandes: Kokoro-82M-v1.1-zh (en las versiones legacy v1.2/v2.0) y Qwen3-TTS-12Hz-1.7B-Base (en la evolución ShuoTTS v3.0.0). Su rasgo diferencial es el tamaño mínimo del artefacto (8,46 MB en ONNX para v1.2.1; 29,94 MiB en un único fichero para v3.0.0) sin dependencias externas ni diccionarios adicionales, lo que permite síntesis de voz local en navegador, dispositivos móviles o sistemas embebidos.
 
-La licencia Apache-2.0 y la ausencia de dependencias GPL lo hacen atractivo para integración comercial en productos de borde, asistentes locales o aplicaciones web sin backend. La ventana de contexto no aplica en el sentido de un LLM: es un modelo acústico que procesa fonemas, no tokens de texto libre.
+Es relevante porque demuestra que un TTS bilingüe con soporte de code-switching (alternancia chino-inglés dentro de una misma frase), streaming e inferencia en CPU puede caber en menos de 30 MB y distribuirse bajo licencia Apache 2.0 sin componentes GPL. El repositorio actúa como archivo de las versiones legacy y remite a la evolución activa ShuoTTS v3.0.0. Tiene 144 descargas y 1 like en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TTS destilado sobre arquitectura de dos mitades de Paradee (basado en Kokoro); pesos en formato propietario `p8m` y ONNX |
-| Parametros totales | 7,885M (8M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo acústico por fonemas, no aplica ventana de tokens) |
-| Tipos de cuantizacion | int8 por fila (`p8m`, menor error de cuantización) e int8 ONNX (opset 17) |
-| Idiomas soportados | chino mandarín (zh), inglés (en), code-switching zh-en |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `paradee_v12.p8m` (8,14 MB, mmap 64B-aligned), `paradee_int8.onnx` (8,46 MB), `paradee_g2p.bin` (7,83 MB, front-end G2P) |
+| Arquitectura | Flow-matching DiT (decoder) + front-end neuronal G2P + vocoder Vocos-24kHz; versiones legacy basadas en destilado de Kokoro-82M |
+| Parametros totales | ~8 M (legacy 8M: 7,885 M; v3.0.0: 28,00 M en INT8, desglosados en g2pO 1,99 M + DiT 12,48 M + Vocos 13,53 M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo TTS; no gestiona contexto textual) |
+| Tipos de cuantizacion | INT8 (ONNX opset 17); formato nativo P8M |
+| Idiomas soportados | Chino mandarín (zh) e inglés (en), con code-switching intra-frase |
+| Licencia | Apache 2.0 (sin componentes GPL) |
+| Formato de pesos | ONNX (paradee_int8.onnx, 8,46 MB), P8M nativo Rust (paradee_v12.p8m + paradee_g2p.bin), fichero único shuotts_v3.0.bin (29,94 MiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un destilado de Kokoro-82M-v1.1-zh, que a su vez se apoya en la arquitectura de dos mitades de Paradee (proyecto de sahilmahendrakar). La destilación reduce los 82M de parámetros del profesor a 7,885M en el estudiante, manteniendo el pipeline de dos etapas: un front-end G2P bilingüe que convierte texto a fonemas (incluido el code-switching) y un modelo acústico que genera la波形 de audio a partir de esos fonemas. No se dispone de detalles sobre el número de tokens de entrenamiento ni la composición exacta del dataset en la información proporcionada.
+El modelo sigue una arquitectura de síntesis de voz en tres etapas: un front-end neuronal de G2P (en v3.0.0, g2pO con 1,99 M de parámetros para mandarín y un G2P embebido para inglés), un decoder basado en Flow-Matching DiT (S3-v2 Harmonic-Sharp, 12,48 M de parámetros, 4 pasos de muestreo en v3.0.0) y un vocoder neuronal Vocos a 24 kHz con licencia MIT (13,53 M de parámetros). En las versiones legacy (v1.2/v2.0) el decoder era un modelo destilado de 8 M derivado de Kokoro-82M-v1.1-zh, con un módulo G2P externo (paradee_g2p.bin de 7,5 MiB).
 
-La innovación técnica destacable es el empaquetado: los pesos se almacenan en `p8m` con cuantización int8 por fila (menor error que la cuantización por tensor), alineados a 64 bytes para mmap directo. El front-end G2P se distribuye como binario de 7,83 MB, eliminando dependencias de spaCy o espeak-ng. El runtime nativo en Rust (16,7 MiB de pila completa, CLI de 1,49 MB, C ABI de 1,41 MB) es zero-dependency y sin GPL. El modelo soporta streaming PCM (`--stream-pcm`) con un TTFA en frío de 37,7 ms. No se menciona RLHF ni DPO; es un modelo acústico supervisado por destilación, no un modelo de lenguaje.
+El entrenamiento se basa en destilación de conocimiento: las versiones legacy usan Kokoro-82M-v1.1-zh como profesor y la versión v3.0.0 usa Qwen3-TTS-12Hz-1.7B-Base (variante V7c). El modelo base declarado incluye también charactr/vocos-mel-24khz y sahilmahendrakar/Paradee-8M-v1.3. No se dispone de datos sobre número de tokens, composición exacta del dataset de entrenamiento ni uso de RLHF/DPO. Las innovaciones técnicas destacables son el empaquetado en un único fichero mmap-ready sin diccionarios externos, el soporte de streaming y la inferencia nativa en Rust sin dependencias.
 
 ## Capacidades
 
-- Síntesis de voz en mandarín, inglés y frases que mezclan ambos idiomas en una misma oración (code-switching), con front-end G2P bilingüe propio.
-- Generación de audio en streaming PCM con baja latencia de primer audio (TTFA en frío de 37,7 ms).
-- Ejecución en CPU sin GPU, con velocidades de 76,6× tiempo real en un solo hilo (Apple M1 Pro, Accelerate) y 50,4× RT en Rust puro portátil.
-- Inferencia en navegador mediante ONNX Runtime Web (wasm), sin backend ni clave de API, con el texto procesado localmente en la pestaña.
-- Runtime nativo en Rust con CLI y C ABI (`libparadee_ffi` + `include/paradee.h`), integrable en aplicaciones nativas y embebidas.
-- Compatibilidad con Python mediante script stdlib-only (`paradee_native.py`) y con el runtime ONNX legacy.
-- Modo tolerante (`--tolerant`) y modo `--b1` con coincidencia exacta 340/340 según la model card.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo TTS, no un LLM.
+- Generación de voz (texto a habla) en chino mandarín e inglés con calidad de 24 kHz.
+- Code-switching intra-frase: manejo de mezclas chino-inglés dentro de la misma oración (por ejemplo, términos técnicos en inglés en frases en mandarín).
+- Front-end neuronal de G2P integrado (sin diccionarios externos en v3.0.0), lo que simplifica el despliegue.
+- Inferencia en CPU y en el borde (edge), con streaming de audio.
+- Empaquetado en fichero único y ejecución nativa en Rust sin dependencias, así como ONNX para ejecución en navegador (WebAssembly).
+- Cuantización INT8 para reducir el tamaño del artefacto.
+- No se dispone de información sobre tool calling, capacidades de agente, razonamiento multimodal, visión ni audio de entrada.
 
 ## Casos de uso
 
-- Lectura por voz en aplicaciones de borde: el modelo se integra mediante la C ABI de Rust en dispositivos con CPU modesta (RSS de 55,6 MB en una utterance larga) para convertir texto en audio sin conexión ni GPU.
-- Asistentes de voz locales bilingües: al soportar code-switching zh-en, puede leer respuestas que mezclan terminología técnica en inglés dentro de frases en mandarín, habitual en contextos profesionales.
-- Demos web sin backend: el ONNX int8 de 8,46 MB corre en el navegador con ONNX Runtime Web (wasm), de modo que el texto del usuario nunca sale de la pestaña; adecuado para herramientas de accesibilidad o lectura de artículos.
-- Generación de audio para audiolibros y podcasts en lote: con 50,4× RT en un hilo de CPU y 98 MB de RSS en un lote de 400 utterances bilingües, es viable procesar grandes volúmenes en servidores sin GPU.
-- Integración en pipelines de CI/CD para pruebas de audio: el arranque en frío de 15,4 ms y la naturaleza determinista permiten generar fixtures de audio reproducibles en tests automatizados sin dependencias pesadas.
-- Sistemas embebidos y IoT con restricciones de almacenamiento: la pila completa de 16,7 MiB (pesos + G2P + CLI) cabe en dispositivos con poca flash y sin sistema operativo completo, gracias al binario Rust zero-dependency.
-- Lectura de notificaciones y accesibilidad en aplicaciones de escritorio: el CLI de 1,49 MB y el modo streaming PCM permiten reproducir avisos cortos con latencia baja en máquinas sin acelerador.
+- Asistentes de voz locales en dispositivos móviles o embebidos: el modelo cabe en menos de 30 MB y se ejecuta en CPU, por lo que puede integrarse en apps sin conexión para leer notificaciones o respuestas en mandarín e inglés.
+- Lectura de contenido técnico bilingüe: el soporte de code-switching permite pronunciar correctamente términos en inglés dentro de textos en chino (documentación, tutoriales, nombres de APIs).
+- Accesibilidad y lectores de pantalla en aplicaciones web: la versión ONNX ejecuta en WebAssembly en el navegador del cliente sin backend ni clave de API, lo que reduce costes y latencia.
+- Sistemas de navegación y avisos en vehículo o IoT: el bajo consumo y la ausencia de dependencias permiten generar avisos hablados en tiempo real en hardware con recursos limitados.
+- Generación de audio para contenidos educativos o e-learning: síntesis de guiones bilingües con streaming para reproducir mientras se genera, útil en plataformas con presupuesto de cómputo reducido.
+- Integración en pipelines Rust de servidores edge: el formato nativo P8M y la ausencia de GPL permiten embeber el modelo en productos comerciales con licencia Apache 2.0.
+- Pruebas A/B de calidad de voz: la demo pública incluye comparación de audio de ShuoTTS v3.0.0 para evaluar la calidad antes de integrar.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (no verificados de forma independiente):
+Datos declarados por el autor del modelo (no verificados):
 
-| Metrica | Held-out 600 (zh/en/cs) | Public-400 (v2.0.0 Rust) |
-|---|---|---|
-| CER mandarín (Paraformer-zh) ↓ | 8,49 % | 1,64 % |
-| WER inglés (Whisper large-v3) ↓ | 3,31 % | 0,16 % |
-| CER code-switch (Whisper large-v3) ↓ | 3,79 % | 3,36 % |
-| Similitud de hablante vs profesor (CAM++) ↑ | 0,9445 | no disponible |
-| UTMOS22 zh ↑ (solo relativo) | 3,57 | no disponible |
+| Modelo / version | Dataset | Metrica | Valor |
+|---|---|---|---|
+| ShuoTTS v3.0.0 | ShuoTTS Public-400 (200 mandarín / 100 inglés / 100 code-switch) | CER mandarín (Paraformer-zh) ↓ | 0,99 |
+| ShuoTTS v3.0.0 | ShuoTTS Public-400 | WER inglés (Whisper large-v3) ↓ | 0,78 |
+| ShuoTTS v3.0.0 | ShuoTTS Public-400 | CER code-switch (Whisper large-v3) ↓ | 2,71 |
+| Legacy 8M | Held-out v1.2/v2.0 (200 mandarín / 200 inglés / 200 code-switch) | CER mandarín (Paraformer-zh) ↓ | 8,49 |
+| Legacy 8M | Held-out v1.2/v2.0 | WER inglés (Whisper large-v3) ↓ | 3,31 |
+| Legacy 8M | Held-out v1.2/v2.0 | CER code-switch (Whisper large-v3) ↓ | 3,79 |
+| Legacy 8M | Held-out v1.2/v2.0 | Similitud de hablante vs profesor Kokoro (CAM++) ↑ | 0,9445 |
+| Legacy 8M | Held-out v1.2/v2.0 | UTMOS22 zh ↑ (solo relativo) | 3,57 |
 
-Rendimiento de sistema declarado: 76,6× RT en 1 hilo (Apple M1 Pro, Accelerate), 50,4× RT en 1 hilo Rust puro portátil; carga en frío de 15,4 ms (5,8 ms en caliente); TTFA en frío de 37,7 ms con `--stream-pcm`; RSS pico de 55,6 MB en la utterance más larga y 98 MB en lote bilingüe de 400 utterances. En ONNX: 35–37× RT (1 hilo) y 47–55× RT (2 hilos), con carga ORT de 260 ms y primera llamada de ~2,4 s.
+Además, la model card declara para ShuoTTS v3.0.0 un rendimiento de 39,5× en tiempo real (1T) y un tamaño de 29,94 MiB.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo está diseñado para CPU. El ONNX int8 de 8,46 MB puede ejecutarse en GPU si el runtime lo permite, pero no se documentan requisitos de VRAM.
-- RAM: RSS pico de 55,6 MB en una utterance larga y 98 MB en lote bilingüe de 400 utterances (runtime Rust nativo). El runtime ONNX consume 567 MB en mandarín y 1.570 MB en lote bilingüe.
-- GPU recomendadas: no disponibles; el modelo no requiere GPU. Cualquier CPU moderna es suficiente.
-- Cabe en GPU de consumo: sí, pero es irrelevante; el objetivo es CPU y borde. Cabe en Raspberry Pi y similares por tamaño de almacenamiento (16,7 MiB de pila completa).
-- Opciones de despliegue: runtime nativo Rust (CLI, C ABI `libparadee_ffi`), Python stdlib-only (`paradee_native.py`), ONNX Runtime (Python y Web/wasm). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo TTS.
-- Latencia y throughput: 76,6× RT en 1 hilo (M1 Pro), 50,4× RT en Rust puro; TTFA de 37,7 ms en frío con streaming PCM; carga en caliente de 5,8 ms.
+- VRAM estimada: no aplica en sentido estricto porque el modelo está diseñado para CPU; en GPU el consumo de memoria es mínimo (menos de 100 MB para los pesos INT8 de 8,46 MB en v1.2.1 y 29,94 MiB en v3.0.0, más buffers de inferencia).
+- GPU recomendadas: no se requieren; cualquier GPU con soporte ONNX Runtime puede ejecutarlo, pero el diseño apunta a CPU y edge.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer (incluso integradas) y en CPU.
+- Opciones de despliegue: ONNX Runtime (incluido WebAssembly en navegador), binario nativo Rust (formato P8M), demo en Hugging Face Spaces (cliente-side WebAssembly, sin backend).
+- Latencia y throughput: el autor declara 39,5× tiempo real (1T) para ShuoTTS v3.0.0; no se dispone de datos de latencia para las versiones legacy.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento TTS | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Paradee-zh 8M (este) | 7,885M | zh, en, code-switching | Apache-2.0 | `p8m`, ONNX int8 | Destilado de Kokoro-82M, runtime Rust zero-dependency |
-| Kokoro-82M-v1.1-zh (profesor) | 82M | zh, en | Apache-2.0 (según model card del profesor) | safetensors/ONNX | Mayor tamaño y presumiblemente mayor calidad; requiere más recursos |
-| Paradee-8M-v1.3 (base) | 8M | no disponible | no disponible | no disponible | Arquitectura de dos mitades original de Paradee |
+| Paradee-zh 8M Bilingual (este) | ~8 M (legacy) / 28 M INT8 (v3.0.0) | No aplica | CER mandarín 8,49 (legacy) / 0,99 (v3.0.0); WER inglés 3,31 / 0,78 | Apache 2.0 | Hugging Face (onnx) |
+| Kokoro-82M-v1.1-zh | 82 M | No aplica | Profesor del legacy; no se dispone de métricas comparables en la información | Apache 2.0 (según repositorio de origen) | Hugging Face |
+| Qwen3-TTS-12Hz-1.7B-Base | 1,7 B | No aplica | Profesor de v3.0.0; no se dispone de métricas comparables en la información | No disponible en la información | Hugging Face |
+| Vocos-mel-24khz | No disponible | No aplica | Vocoder; no es un modelo TTS completo | MIT (según model card) | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos directos entre estos modelos en la información proporcionada; los valores de Paradee-zh son los únicos disponibles y no verificados.
+No se dispone de datos suficientes para comparar con otros modelos TTS de tamaño similar (por ejemplo, Piper o VITS) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks son declarados por el autor y no están verificados de forma independiente (`verified: false` en todos los resultados).
-- El CER en mandarín del conjunto held-out es alto (8,49 %), lo que sugiere degradación en voces o dominios no vistos; el rendimiento en Public-400 (1,64 %) puede no ser representativo de condiciones reales.
-- El UTMOS22 de 3,57 es una métrica relativa; no se ofrece comparación absoluta con otros sistemas.
-- Modelo acústico, no un LLM: no soporta razonamiento, tool calling ni agentes; no debe evaluarse como modelo de lenguaje.
-- Idiomas limitados a zh y en; no hay soporte de otros idiomas ni de variantes dialectales más allá del mandarín.
-- Licencia Apache-2.0 permite uso comercial, pero el modelo base Kokoro-82M-v1.1-zh tiene su propia licencia que debe verificarse; la model card no detalla obligaciones de atribución adicionales.
-- El runtime nativo en Rust es específico del autor y no está estandarizado; la integración requiere usar su CLI o C ABI, lo que limita la portabilidad frente a ONNX.
-- No se documentan sesgos de voz, cobertura de hablantes ni comportamiento en texto con ruido o errores ortográficos.
-- El repositorio tiene 76 descargas y 1 like, lo que indica adopción muy baja y escasa validación por la comunidad.
+- Sesgos conocidos: no se dispone de información sobre sesgos de género, acento o dialecto; el modelo solo cubre mandarín estándar e inglés.
+- Riesgo de alucinación: en TTS se manifiesta como pronunciación incorrecta o artefactos; el CER mandarín de 8,49 en la versión legacy indica una tasa de error notable en esa versión.
+- Limitaciones de contexto o idioma: solo zh y en; no soporta otros idiomas ni variantes dialectales del chino.
+- Restricciones de licencia: Apache 2.0 sin componentes GPL, lo que permite uso comercial; no obstante, el modelo deriva de profesores con sus propias licencias que deben respetarse.
+- Caveats para producción: el repositorio está archivado y la evolución activa es ShuoTTS v3.0.0 (greenerdalii/shuo-tts); los benchmarks son declarados por el autor y no están verificados; la métrica UTMOS22 es solo relativa; no se dispone de datos de latencia para las versiones legacy.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/greenerdalii/paradee-zh-8m-bilingual
-- Demo en vivo (Hugging Face Space): https://huggingface.co/spaces/greenerdalii/paradee-zh-demo
-- Repositorio GitHub: https://github.com/green-dalii/paradee-zh
-- README completo en chino: https://github.com/green-dalii/paradee-zh/blob/main/README.zh-CN.md
-- Licencia: https://github.com/green-dalii/paradee-zh/blob/main/LICENSE
-- CI: https://github.com/green-dalii/paradee-zh/actions/workflows/ci.yml
-- Modelo base Kokoro-82M-v1.1-zh: https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh
-- Arquitectura Paradee: https://github.com/sahilmahendrakar/paradee
-- Paper referenciado (arXiv:2610.06817): https://arxiv.org/abs/2610.06817
+- Repositorio activo ShuoTTS v3.0.0: https://huggingface.co/greenerdalii/shuo-tts
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/greenerdalii/shuo-tts-demo
+- GitHub: https://github.com/green-dalii/shuo-tts
+- README en chino: https://github.com/green-dalii/shuo-tts/blob/main/README.zh-CN.md
+- Licencia: https://github.com/green-dalii/shuo-tts/blob/main/LICENSE
+- CI: https://github.com/green-dalii/shuo-tts/actions/workflows/ci.yml
+- Modelo base Qwen3-TTS: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base
+- Vocoder Vocos: https://huggingface.co/charactr/vocos-mel-24khz
+- Kokoro-82M-v1.1-zh: https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh
+- Paradee-8M-v1.3: https://huggingface.co/sahilmahendrakar/Paradee-8M-v1.3

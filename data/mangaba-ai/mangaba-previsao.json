@@ -5,7 +5,7 @@
   "author": "mangaba-ai",
   "url": "https://huggingface.co/mangaba-ai/Mangaba-Previsao",
   "created_at": "2026-11-28T19:38:51.000Z",
-  "updated_at": "2026-12-19T10:51:55.000Z",
+  "updated_at": "2026-12-26T22:54:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "time-series-forecasting",

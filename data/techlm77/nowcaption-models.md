@@ -1,95 +1,87 @@
 # Techlm77/nowcaption-models
 
 ## Resumen
+NowCaption models es una coleccion de modelos de reconocimiento automatico del habla (ASR) en streaming, distribuidos como ONNX int8 para la libreria sherpa-onnx. La desarrolla el autor Techlm77 como motor de NowCaption, una aplicacion de subtitulado en vivo que se ejecuta localmente (escritorio en Linux y version web en navegador), sin enviar audio a ningun servidor. El repositorio agrupa un modelo base en ingles derivado de NVIDIA FastConformer streaming y un conjunto de variantes por idioma (checo, danes, aleman, griego, espanol, persa, finlandes, frances, hebreo, hindi, croata, hungaro, italiano, japones, neerlandes, polaco, portugues, rumano, ruso, eslovaco, sueco, turco, ucraniano y chino mandarin).
 
-NowCaption models es una coleccion de modelos de reconocimiento automatico del habla (ASR) en streaming publicada por Techlm77, disenada para generar subtitulos en directo ejecutandose integramente en el dispositivo del usuario. Los modelos se distribuyen como ficheros ONNX cuantizados a int8 para la libreria sherpa-onnx y estan pensados para correr sobre CPU, incluso con un solo hilo, sin enviar audio a ningun servidor.
+Tecnicamente son modelos transducer (RNN-T) con arquitectura FastConformer, cuantizados a int8 y pensados para ejecutarse en CPU con un solo hilo, lo que permite subtitulado en tiempo real en equipos sin GPU. El repositorio ocupa 3,6 GB en total, aunque cada paquete de idioma es mucho menor (por ejemplo, el chino mandarin ocupa 181 MB y consume unos 410 MB de RAM). La relevancia actual reside en que ofrece ASR en streaming multilingue, con puntuacion y mayusculas propias, bajo licencia CC-BY-4.0 y sin dependencia de la nube, lo que facilita el despliegue en entornos con privacidad estricta.
 
-La coleccion cubre 24 idiomas, entre ellos el castellano, con carpetas independientes por idioma (por ejemplo `english-v4/`, `german-v4/`, `french-v4/`, `portuguese-v8/` y versiones para chino mandarin, japones, persa, hebreo, croata, checo, danes, neerlandes, finlandes, griego, hungaro, italiano, polaco, rumano, ruso, eslovaco, sueco, turco y ucraniano). El modelo ingles v4 es un ajuste fino del FastConformer streaming de NVIDIA con 80 ms de look-ahead; el modelo chino v3 declara 24 capas de encoder y 181 MB en disco con unos 410 MB de RAM.
-
-Su relevancia practica radica en la combinacion de baja latencia, ejecucion local y licencia permisiva CC-BY-4.0: permite integrar subtitulado en vivo en navegador, aplicaciones de escritorio o pipelines propios sin dependencia de APIs de terceros. El repositorio ocupa 3,4 GB y tiene 281 descargas en el momento de redactar esta ficha.
+Las variantes usan versionado independiente por idioma (v4 en ingles, frances, aleman, neerlandes e italiano; v8 en portugues; v5 en polaco; v3 en ruso y danes, etc.), y el modelo ingles permite 80 ms de look-ahead. El pipeline declarado es automatic-speech-recognition y los tags incluyen streaming, onnx, int8, fastconformer, transducer y live-captions.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FastConformer + transducer (streaming); paquetes ONNX para sherpa-onnx |
+| Arquitectura | FastConformer transducer (RNN-T) en streaming; modelo ingles: fine-tune de NVIDIA stt_en_fastconformer_hybrid_large_streaming_multi |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo streaming por ventanas; look-ahead de 80 ms en english-v4) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (ventana de streaming; 80 ms de look-ahead en la variante inglesa) |
 | Tipos de cuantizacion | int8 (ONNX) |
-| Idiomas soportados | 24: en, cs, da, de, el, es, fa, fi, fr, he, hr, hu, it, ja, nl, pl, pt, ro, ru, sk, sv, tr, uk, zh |
-| Licencia | CC-BY-4.0 (modelos principales); Apache-2.0 para el paquete de puntuacion ingles `english-punctuation/` |
-| Formato de pesos | ONNX (int8) para sherpa-onnx |
+| Idiomas soportados | 26 idiomas: en, cs, da, de, el, es, fa, fi, fr, he, hi, hr, hu, it, ja, nl, pl, pt, ro, ru, sk, sv, tr, uk, zh (tags de modelos por idioma; la lista de idiomas indexados incluye 20) |
+| Licencia | CC-BY-4.0 (la variante de puntuacion inglesa, Edge-Punct-Casing, es Apache-2.0) |
+| Formato de pesos | ONNX int8 |
 
 ## Arquitectura y entrenamiento
+La arquitectura declarada es FastConformer transducer, el esquema de NVIDIA NeMo para reconocimiento en streaming, con una ventana de look-ahead de 80 ms en la variante inglesa. Los modelos originales de NVIDIA se han reentrenado (fine-tune) y empaquetado por idioma para ejecutarse con sherpa-onnx; el autor describe el modelo ingles como un fine-tune directo de NVIDIA stt_en_fastconformer_hybrid_large_streaming_multi. No se publican en la informacion disponible datos sobre volumen de tokens, composicion del dataset de entrenamiento ni uso de RLHF o DPO.
 
-Los modelos siguen una arquitectura transducer sobre un encoder FastConformer orientado a streaming. En el caso de `english-v4/`, la model card indica que se trata de un ajuste fino del modelo `nvidia/stt_en_fastconformer_hybrid_large_streaming_multi` del equipo NeMo, con un look-ahead de 80 ms, lo que equilibra latencia y calidad en transcripcion en tiempo real. Para el chino mandarin v3 se detalla que el encoder tiene 24 capas, pesa 181 MB y consume unos 410 MB de RAM, con soporte de hotwords (`hotwords.txt` con 50 000 palabras y busqueda por haz con 2 caminos, esquema `cjkchar`, score 0,5).
-
-Los modelos generan ellos mismos mayusculas, puntuacion y digitos en la mayoria de los idiomas; el paquete `english-punctuation/` (Edge-Punct-Casing, Apache-2.0) se puede usar como postprocesador complementario. No se dispone en la informacion proporcionada de detalles sobre volumen de datos de entrenamiento, composicion del dataset ni uso de RLHF/DPO.
+La innovacion practica es el empaquetado int8 para ONNX y la optimizacion para inferencia en CPU con un solo hilo, lo que hace viable el subtitulado en tiempo real en navegador y escritorio. La variante de puntuacion inglesa (Edge-Punct-Casing, de frankyoujian, empaquetada por k2-fsa como sherpa-onnx-online-punct-en-2024-08-06) se usa para restaurar mayusculas y signos. El modelo chino mandarin v3 usa 24 capas de encoder y una lista de 50.000 palabras comunes (hotwords.txt) para beam search con 2 caminos (esquema cjkchar, score 0,5) tal como NowCaption lo configura.
 
 ## Capacidades
-
-- Reconocimiento de voz en streaming con baja latencia (look-ahead de 80 ms en ingles v4).
-- Transcripcion en 24 idiomas, incluido castellano, con carpetas y versiones independientes por idioma.
-- Puntuacion, mayusculas y digitos generados por el propio modelo en la mayoria de los idiomas.
-- Escritura en scripts no latinos: chino simplificado con puntuacion de ancho completo, japones con kanji y kana, persa y hebreo de derecha a izquierda (hebreo sin puntos de vocalizacion).
-- Soporte de hotwords y busqueda por haz en el modelo chino mandarin v3 (50 000 palabras, `cjkchar`, score 0,5).
-- Ejecucion en CPU, incluso con un solo hilo, mediante sherpa-onnx (int8 ONNX).
-- Uso desde Python, JavaScript, Rust y otros lenguajes a traves de sherpa-onnx.
-- Capacidades de subtitulado en directo sobre video, llamadas o pestanas de navegador (segun la model card).
-- No se declaran capacidades de vision, audio generativo, tool calling ni agentes; es un modelo exclusivamente ASR.
+- Reconocimiento automatico del habla en streaming, con subtitulos en vivo y baja latencia (80 ms de look-ahead en ingles).
+- Ejecucion local en CPU con un solo hilo; sin envio de audio a servidores.
+- Soporte multilingue amplio (26 idiomas declarados) con modelos especificos por idioma.
+- Generacion de puntuacion y mayusculas propias en la mayoria de variantes, y de digitos.
+- El modelo chino mandarin v3 escribe caracteres chinos simplificados con puntuacion de ancho completo y numeros como numerales chinos.
+- El modelo hindi genera Devanagari con la danda (।) como punto final; el hebreo y el persa escriben de derecha a izquierda sin puntos vocales (en hebreo).
+- El japones escribe kanji y kana sin espacios, con puntuacion japonesa.
+- Uso embebible desde Python, JavaScript, Rust y otros lenguajes mediante sherpa-onnx.
+- No incluye tool calling, agentes, vision, audio generativo ni modo de razonamiento.
 
 ## Casos de uso
-
-- Subtitulado en directo en navegador: los modelos corren en Chrome, Edge o Firefox con sherpa-onnx y sin envio de audio a servidores, lo que permite ofrecer transcripcion en tiempo real de videos o pestanas con privacidad por diseno.
-- Aplicacion de escritorio con captions locales: el proyecto NowCaption en Linux usa estos mismos modelos en formato paquete (`nowcaption-<idioma>-v<N>`), util para usuarios que quieren transcripcion sin cuenta ni conexion permanente.
-- Transcripcion de reuniones y llamadas en castellano: el paquete espanol puede integrarse en pipelines de captura de audio para generar actas o subtitulos, ejecutandose en CPU sin GPU dedicada.
-- Busqueda de palabras clave en audio grabado: el uso de hotwords en el modelo chino y el streaming por ventanas permiten detectar terminos especificos en emisiones o podcasts con un coste de computo muy bajo.
-- Integracion en aplicaciones propias en Rust, Python o JavaScript: la API de sherpa-onnx permite embarcar ASR local en herramientas de linea de comandos o extensiones, evitando costes de API y latencia de red.
-- Accesibilidad y apoyo a personas con discapacidad auditiva: los modelos pueden generar subtitulos sobre contenido en directo en el dispositivo, con licencia CC-BY-4.0 que permite redistribucion en productos derivados con atribucion.
-- Sistemas embebidos o de bajo consumo: el requisito de ejecucion en un unico hilo de CPU y el formato int8 lo hacen viable en dispositivos sin GPU.
+- Subtitulado en vivo en escritorio Linux: la aplicacion NowCaption usa estos modelos para generar subtitulos sobre el audio del sistema con inferencia en CPU, sin conexion a Internet.
+- Subtitulado en navegador: la version web carga un modelo una sola vez y subtitula videos, llamadas o pestanas en Chrome, Edge o Firefox (no probado en dispositivos Apple), manteniendo el audio en el dispositivo.
+- Transcripcion de reuniones y llamadas privadas: al ejecutarse localmente con un solo hilo de CPU, es adecuado para entornos donde el audio no puede salir de la organizacion.
+- Accesibilidad en tiempo real: generacion de subtitulos para personas con discapacidad auditiva en eventos o clases, usando uno de los modelos de idioma correspondiente.
+- Integracion en aplicaciones propias: uso via sherpa-onnx desde Python, JavaScript o Rust para anadir ASR de baja latencia sin dependencias de la nube.
+- Procesado de audio en dispositivos con recursos limitados: los modelos int8 corren en CPU sin GPU, y la variante china mandarin v3 (181 MB, 410 MB de RAM) es representativa del consumo de un paquete.
+- Normalizacion de texto transcrito en ingles: la variante Edge-Punct-Casing restaura mayusculas y puntuacion en salidas de ASR en ingles.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- Inferencia estimada: los modelos estan cuantizados a int8 y pensados para ejecutarse en CPU con un solo hilo. Para el modelo chino mandarin v3 la model card indica 181 MB en disco y aproximadamente 410 MB de RAM.
-- GPU recomendadas: no se requieren; la model card enfatiza ejecucion en CPU. No se especifican GPUs recomendadas.
-- Ejecucion en GPU de consumo: no aplica ni se documenta; los modelos estan disenados para CPU.
-- Opciones de despliegue: sherpa-onnx (libreria oficial de k2-fsa), con integraciones en Python, JavaScript y Rust; el proyecto NowCaption lo usa como paquete de escritorio y el servicio web como descarga para navegador.
-- Latencia y throughput estimados: no disponibles; la model card solo indica streaming con look-ahead de 80 ms en el modelo ingles v4 y ejecucion en un hilo de CPU.
-- Tamano del repositorio completo: 3,4 GB (todos los idiomas y versiones).
+- Inferencia en CPU con un solo hilo; no requiere GPU.
+- Memoria: la variante china mandarin v3 consume aproximadamente 410 MB de RAM y ocupa 181 MB en disco; el resto de modelos por idioma no declara cifras concretas.
+- GPU recomendadas: no aplica, el diseno objetivo es CPU.
+- Cabe en equipos consumer de cualquier gama, incluidos portatiles y, via WebAssembly/JavaScript en navegador, en el navegador del propio dispositivo (no probado en Apple).
+- Opciones de despliegue: sherpa-onnx (libreria principal), aplicacion NowCaption en Linux y web.nowcaption.co.uk en navegador.
+- Latencia y throughput estimados: no disponible, salvo el look-ahead de 80 ms del modelo ingles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idiomas | Cuantizacion | Licencia | Ejecucion local |
-|---|---|---|---|---|---|
-| Techlm77/nowcaption-models | FastConformer transducer streaming (sherpa-onnx) | 24 | int8 ONNX | CC-BY-4.0 | CPU, un hilo |
-| nvidia/stt_en_fastconformer_hybrid_large_streaming_multi | FastConformer hybrid (NeMo) | Ingles | no disponible | CC-BY-4.0 (segun referencia de la model card) | Requiere NeMo/PyTorch, GPU recomendada |
-| sherpa-onnx-online-punct-en-2024-08-06 (Edge-Punct-Casing) | Postprocesado de puntuacion | Ingles | no disponible | Apache-2.0 | CPU |
+| Modelo | Parametros | Contexto / streaming | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| NowCaption models | no disponible | streaming, 80 ms look-ahead (ingles) | CC-BY-4.0 | Hugging Face, sherpa-onnx |
+| NVIDIA stt_en_fastconformer_hybrid_large_streaming_multi | no disponible | hybrid streaming/multi-lookahead | no disponible en esta ficha | NVIDIA NeMo, Hugging Face |
+| Modelos de reconocimiento de idiomas de la coleccion (p. ej. chino mandarin v3) | no disponible | streaming | CC-BY-4.0 | Hugging Face |
+| Edge-Punct-Casing (AP) | no disponible | puntuacion en linea | Apache-2.0 | GitHub, sherpa-onnx |
 
-No se dispone de comparativas detalladas con otros motores ASR en streaming (por ejemplo, Whisper streaming o Vosk) en la informacion proporcionada.
+No se dispone de datos de rendimiento para comparar numericamente con alternativas como Whisper o Parakeet; la comparativa se limita a licencia, formato y disponibilidad.
 
 ## Limitaciones y advertencias
-
-- No se han publicado benchmarks de WER ni metricas objetivas en la informacion disponible, por lo que no se puede cuantificar la calidad frente a alternativas.
-- El soporte de Apple (Safari, macOS, iOS) no esta probado segun la model card del servicio web, aunque la libreria subyacente es ONNX/sherpa-onnx.
-- El modelo de hebreo v1 esta declarado como primera version y escribe sin puntos de vocalizacion, lo que puede afectar la legibilidad.
-- El modelo de chino mandarin v3 representa los numeros mayoritariamente como numerales chinos, no como digitos arabigos.
-- Al ser modelos cuantizados a int8, pueden producirse errores de transcripcion en audio con ruido o acentos no representados en el entrenamiento; la cuantizacion int8 puede degradar precision frente a los modelos originales en punto flotante.
-- La licencia CC-BY-4.0 exige atribucion al autor y permite uso comercial, pero el paquete de puntuacion ingles se distribuye bajo Apache-2.0, con condiciones distintas.
-- No se dispone de informacion sobre el dataset de entrenamiento ni sobre sesgos linguisticos o dialectales; los modelos parecen orientados a habla estandar en cada idioma.
-- La model card no documenta requisitos de memoria por idioma mas alla del modelo chino; habra que medir el consumo real antes de desplegar en produccion.
+- No se han publicado benchmarks ni datos de errores (WER) en la informacion disponible.
+- La licencia CC-BY-4.0 exige atribucion; el uso comercial esta permitido con esa condicion. La variante de puntuacion Edge-Punct-Casing es Apache-2.0.
+- El modelo base en ingles es un fine-tune de un modelo NVIDIA; conviene revisar los terminos de la licencia del modelo original antes de su uso comercial.
+- La version web no esta probada en dispositivos Apple; el autor pide abrir issues si algo falla.
+- Algunos modelos estan en versiones iniciales (v1), como hebreo, hindi o japones, lo que puede implicar menor calidad que las versiones v4/v8 de otros idiomas.
+- Riesgo de alucinacion y errores en nombres propios, terminos tecnicos y numeros, como en cualquier ASR; el chino mandarin v3 escribe numeros como numerales chinos, lo que puede requerir postprocesado.
+- El modelo chino depende de un archivo hotwords.txt de 50.000 palabras y una configuracion especifica de beam search para funcionar como en NowCaption; otros usos pueden requerir ajustar esa configuracion.
+- No hay datos sobre sesgos por idioma, variedad dialectal ni acento.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/Techlm77/nowcaption-models
-- Demo web: https://web.nowcaption.co.uk/
 - Repositorio NowCaption: https://github.com/Techlm77/NowCaption
-- Repositorio sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx
-- Repositorio Edge-Punct-Casing: https://github.com/frankyoujian/Edge-Punct-Casing
-- Modelo base NVIDIA FastConformer: https://huggingface.co/nvidia/stt_en_fastconformer_hybrid_large_streaming_multi
-- Carpeta english-v4: https://huggingface.co/Techlm77/nowcaption-models/tree/main/english-v4
-- Carpeta chinese-mandarin-v3: https://huggingface.co/Techlm77/nowcaption-models/tree/main/chinese-mandarin-v3
+- Aplicacion web: https://web.nowcaption.co.uk/
+- Issues: https://github.com/Techlm77/NowCaption/issues
+- Modelo base NVIDIA: https://huggingface.co/nvidia/stt_en_fastconformer_hybrid_large_streaming_multi
+- Edge-Punct-Casing: https://github.com/frankyoujian/Edge-Punct-Casing
+- sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx

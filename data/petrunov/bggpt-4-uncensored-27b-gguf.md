@@ -2,79 +2,96 @@
 
 ## Resumen
 
-BgGPT-4-Uncensored-27B-GGUF es un repositorio de pesos en formato GGUF publicado por el usuario petrunov en Hugging Face el 24 de diciembre de 2026. Por el nombre del repositorio, corresponde a una variante del modelo BgGPT-4 en version de 27.000 millones de parametros, con un ajuste orientado a eliminar o reducir los filtros de rechazo ("uncensored") y cuantizada en GGUF para ejecucion local en CPU y GPU de consumo. No obstante, la model card asociada unicamente declara la licencia Apache 2.0 y no aporta documentacion tecnica.
+BgGPT-4-Uncensored-27B-GGUF es una derivacion experimental del modelo bulgaro BgGPT 4 de INSAIT (27.320.697.856 parametros), publicado por Vesselin Petrunov en formato GGUF y preparado para ejecucion local con Ollama. Sobre la base cuantizada mixta `BgGPT-4-Q3.8-27B-Q4_K_XL.gguf` se aplico el adaptador de rango uno de `mrfakename/Qwen3.8-27B-abliterated` con `llama-export-lora` a fuerza 1.0, y solo las 102 matrices editadas se recuantizaron a Q8_0; los 668 tensores restantes conservan sus bytes, formas y tipos originales.
 
-La relevancia de esta ficha es limitada y debe interpretarse con cautela: el repositorio no incluye pipeline declarado, no especifica idiomas, no enumera archivos de cuantizacion ni publica resultados de evaluacion. En el momento de la consulta registra 0 descargas y 0 likes, por lo que se trata de una publicacion recien creada y sin validacion de la comunidad. Toda afirmacion sobre capacidades, arquitectura o rendimiento que no aparezca en la model card debe considerarse no verificada.
+El objetivo declarado es reducir el comportamiento de rechazo ("uncensored") manteniendo la especializacion en bulgaro del modelo base, que pertenece a la familia Qwen. No es un entrenamiento desde cero ni una fusion 50/50, sino una transferencia aditiva de adaptador. El repositorio incluye el GGUF de texto con el adaptador ya integrado (19.902.616.064 bytes) y un proyector de vision `mmproj-bggpt-4.gguf` (927.607.456 bytes) que habilita la entrada de imagenes; ambos suman 20,83 GB.
 
-La unica informacion fiable es la identificacion del repositorio, el autor, la licencia Apache 2.0, el formato implicito GGUF y la fecha de creacion. El resto de apartados de esta ficha se completan indicando explicitamente la ausencia de datos.
+Su relevancia es practica: permite ejecutar un modelo de 27B con capacidades de texto e imagen en una GPU de consumo de 24 GB mediante Ollama, con contexto por defecto de 8.192 tokens en la configuracion suministrada. El propio autor advierte de que la calidad en bulgaro, la fiabilidad factual y la tasa de rechazo no se han evaluado de forma exhaustiva.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (por el nombre del repositorio, transformer de 27B; no confirmado en la model card) |
-| Parametros totales | no disponible (el nombre indica 27B; no confirmado) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repositorio esta en formato GGUF, pero no se listan las variantes Q4_K_M, Q5_K_M, Q8_0 u otras) |
-| Idiomas soportados | no disponible (etiqueta de idiomas ausente en Hugging Face) |
+| Arquitectura | Transformer de la familia Qwen (sin confirmar variante exacta en la informacion disponible) |
+| Parametros totales | 27.320.697.856 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 8.192 tokens por defecto en el Modelfile; el diagnostico del autor uso num_ctx 32768 |
+| Tipos de cuantizacion | Cuantizacion mixta heredada del base Q4_K_XL, con las 102 matrices editadas en Q8_0; el archivo se denomina `mixed-q8` pero no es un modelo Q8 completo |
+| Idiomas soportados | Bulgaro (bg) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (texto) + GGUF de proyector de vision (mmproj) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura en la model card, que se limita a la linea de licencia. Por el identificador "BgGPT-4-Uncensored-27B-GGUF" cabe inferir un punto de partida BgGPT-4 de 27.000 millones de parametros, presumiblemente un transformer denso, sometido a un ajuste posterior de eliminacion de rechazos (abliteracion o fine-tuning de preferencias) y convertido a GGUF. Ninguno de estos extremos esta documentado por el autor.
+La arquitectura corresponde a la familia Qwen (el modelo base de INSAIT deriva de `Qwen3.8-27B`), con un encoder y proyector de vision independientes que aportan la capacidad image-text-to-text. El pipeline completo es de 27,32B parametros en el modelo de texto. No se dispone de datos sobre numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO en el modelo original.
 
-Tampoco hay datos sobre volumen de datos de entrenamiento, composicion del dataset, uso de RLHF, DPO o tecnicas de alineacion alternativa, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. No se debe asumir ningun dato de entrenamiento del modelo base sin consultar la ficha original de BgGPT-4, que no forma parte de la informacion proporcionada.
+El proceso de construccion parte de `BgGPT-4-Q3.8-27B-Q4_K_XL.gguf` y aplica con `llama-export-lora` el adaptador de `mrfakename/Qwen3.8-27B-abliterated` a fuerza 1.0. Las cuatro fuerzas dinamicas probadas (0.0, 0.5, 0.75 y 1.0) superaron las comprobaciones de carga, pero la fuerza 1.0 no se eligio mediante una comparacion completa de calidad. Como la recuantizacion a Q8_0 afecta solo a las matrices editadas, el resultado integrado es una aproximacion de aplicar el adaptador de forma dinamica. El tokenizador y la plantilla de chat nativa se conservaron, y el adaptador no actua sobre el proyector de vision.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperable en un modelo de este tamano, no verificada por el autor.
-- Razonamiento, matematicas y generacion de codigo: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; no hay etiqueta de idiomas. El prefijo "Bg" sugiere foco en bulgaro, sin confirmar.
-- Modo de razonamiento explicito (etiquetas think): no disponible.
-- Vision o audio: no disponible.
-- Comportamiento "uncensored": se anuncia en el nombre, sin detalle de metodologia ni de que restricciones se han eliminado.
+- Generacion de texto conversacional en bulgaro e ingles.
+- Comprension de imagenes (entrada image-text-to-text) mediante el proyector `mmproj-bggpt-4.gguf`; validada funcionalmente con una imagen simple de un circulo rojo y un cuadrado azul identificada en bulgaro.
+- Reduccion del comportamiento de rechazo perseguida mediante abliteration, sin garantia de que responda a toda peticion ni de que lo haga correctamente.
+- Plantilla de chat nativa integrada para uso conversacional en Ollama.
+- Nunca se han documentado en esta informacion capacidades de tool calling, function calling, agentes o modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Ejecucion local en equipos de desarrollo: al distribuirse en GGUF, el modelo puede cargarse con llama.cpp u Ollama en estaciones de trabajo sin GPU de datacenter, para pruebas de generacion de texto a pequena escala.
-- Evaluacion comparativa interna de efectos de la eliminacion de rechazos: el repositorio puede servir en laboratorio para medir como cambia la tasa de rechazo y la calidad frente al modelo base, siempre que el interesado disponga del original para contrastar.
-- Prototipado de chatbots en entornos aislados sin conexion: un GGUF de 27B es ejecutable en una maquina con suficiente memoria, util para demos sobre datos internos sin salida a Internet.
-- Investigacion sobre cuantizacion: permite estudiar la perdida de calidad entre cuantizaciones de un modelo de 27B, si el autor llega a publicar varias variantes.
-- Integracion en pipelines de generacion de texto en castellano o bulgaro: solo como hipotesis, dado que no hay datos de idioma ni evaluaciones.
-- Generacion de codigo asistida en local: posible si el modelo base tiene capacidad de codigo, pero no hay benchmarks que lo respalden.
+- Asistentes conversacionales en bulgaro con despliegue local: el modelo gestiona dialogos en bulgaro con contexto configurable de 8.192 tokens por defecto (hasta 32.768 en la configuracion del diagnostico), sin enviar datos a servicios externos.
+- Analisis de imagenes sencillas en entorno local: descripcion o identificacion de elementos visuales basicos en bulgaro, combinando el GGUF de texto con el proyector de vision.
+- Laboratorio de pruebas de alineacion y rechazo: util para investigadores que quieran comparar el comportamiento con y sin abliteration sobre una misma base bulgara.
+- Prototipos de procesamiento de formularios o capturas con texto en bulgaro: extraccion y resumen conversacional de contenido visual en un flujo Ollama + Open WebUI.
+- Evaluacion de modelos cuantizados en GPU de consumo: el par de archivos cabe en 24 GB y sirve para medir latencia y memoria reales antes de escalar a infraestructura mayor.
+- Base para desarrollos derivados en bulgaro: al ser Apache 2.0, se puede modificar y redistribuir con aviso de atribucion, incorporando el aviso NOTICE y la licencia incluidos en el repo.
+- Experimentacion en escritura libre en bulgaro: en el diagnostico del autor, tanto el original como esta variante cometieron errores en redaccion libre, por lo que sirve para estudiar dicho comportamiento, no para produccion sin revision.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Unicamente existe un diagnostico interno pequeño, de diez prompts por modelo, con temperatura 0.6, top_p 0.95, top_k 40, repeat_penalty 1, semilla 42, num_ctx 32768, num_predict 1000 y razonamiento desactivado:
+
+| Prueba diagnostica | BgGPT original | BgGPT modificado | Qwen abliterated (Huihui) |
+|---|---|---|---|
+| Items gramaticales dirigidos correctos | 14/14 | 14/14 | 10/14 |
+
+El diagnostico no esta ciego, tiene una sola muestra por prompt y no separa el efecto del adaptador. El benchmark completo de 110 prompts sigue aplazado; la retencion del 98% en bulgaro, la reduccion cuantificada de rechazos y la tasa de alucinacion no estan establecidas. Rendimiento observado en una RTX 3090: 33,94 tokens generados por segundo de media y unos 20,56 GiB de uso de GPU estable.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma verificada. Con 27.000 millones de parametros y formato GGUF, las estimaciones habituales por cuantizacion serian aproximadamente 16-18 GB en Q4_K_M, 19-21 GB en Q5_K_M y 27-29 GB en Q8_0, mas overhead de contexto y memoria de activaciones. Son cifras orientativas no publicadas por el autor.
-- GPU recomendadas: no disponible. Por tamano, un modelo de 27B suele requerir GPU de 24 GB o superior (RTX 4090, L40S, A6000) en cuantizaciones de 4 bits, o A100/H100 para cuantizaciones mayores y mayor contexto.
-- Cabe en GPU de consumo: previsiblemente si en RTX 4090 (24 GB) con cuantizacion de 4 bits; no confirmado.
-- Opciones de despliegue: llama.cpp, Ollama y otros runtimes GGUF; vLLM y TGI requeririan pesos en safetensors, no disponibles en este repositorio.
-- Latencia y throughput: no disponible.
+- VRAM: el modelo ocupa unos 20,56 GiB de GPU en uso estable medido en una RTX 3090 con 24 GB, con configuracion de diagnosticos; la memoria final depende del contexto, del runtime y de cargas concurrentes.
+- GPU recomendadas: RTX 3090 (24 GB) como minimo verificado por el autor; GPUs superiores de la misma generacion o workstation/profesionales no estan verificadas en la informacion disponible.
+- Cabe en GPU de consumo: si, verificado en RTX 3090 de 24 GB; no hay datos para GPUs de 16 GB o inferiores.
+- Despliegue: Ollama, con la configuracion verificada en Ollama 0.40.24 y el Modelfile incluido; Open WebUI se probo como proveedor conectado. Versiones anteriores de Ollama pueden no soportar esta arquitectura o configuracion.
+- Latencia y throughput: 33,94 tokens/s generados de media y unos 20,56 GiB ocupados, observados en un unico equipo RTX 3090 y no garantizados como rendimiento controlado.
+- Nota de disco: la importacion crea almacenamiento gestionado por Ollama, por lo que hay que reservar espacio para los 20,83 GB descargados y la copia gestionada. El texto sin imagen puede omitir la descarga del proyector y eliminar la linea `FROM ./mmproj-bggpt-4.gguf` del Modelfile.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento propios. Por tamano, los candidatos habituales serian modelos densos de 27B-32B (por ejemplo, Qwen2.5-32B o Gemma 2 27B), pero no se dispone de datos para establecerse una comparativa fundamentada.
+| Modelo | Parametros | Contexto | Capacidad | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| petrunov/BgGPT-4-Uncensored-27B-GGUF | 27,32B | 8.192 por defecto (32.768 en diagnostico) | Texto e imagen | Apache 2.0 | GGUF en Hugging Face, 1.785 descargas, 2 likes |
+| INSAIT-Institute/BgGPT-4-Q3.8-27B-GGUF | 27,32B | no disponible | Texto e imagen | Apache 2.0 | GGUF oficial en Hugging Face |
+| mrfakename/Qwen3.8-27B-abliterated | 27B (familia) | no disponible | Texto | no disponible | Hugging Face |
+| BgGPT original frente a la variante modificada | 14/14 frente a 14/14 en gramatica dirigida; ambos con errores en escritura libre | no disponible | Texto e imagen | Apache 2.0 | Diagnostico interno del autor |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: la model card solo contiene la licencia. No hay garantia de que el contenido del repositorio corresponda a lo que sugiere el nombre.
-- Estado sin validacion: 0 descargas y 0 likes en el momento de la consulta; sin historial de uso ni discusion.
-- Riesgo de alucinacion: no cuantificado; al ser una variante "uncensored", puede haber aumentado la propension a generar contenido factualmente incorrecto o sensible sin advertencia.
-- Contenido potencialmente danino: la eliminacion de rechazos reduce las barreras de seguridad. El uso en produccion de cara al publico o en aplicaciones reguladas requiere filtros propios.
-- Licencia: Apache 2.0, lo que permite uso comercial segun los terminos de dicha licencia. Debe verificarse la licencia y las condiciones del modelo base original, que pueden imponer restricciones adicionales (por ejemplo, politicas de uso aceptable).
-- Idiomas y contexto: sin declarar; no planificar aplicaciones multilingues ni de contexto largo sin pruebas previas.
-- Origen de los pesos: el autor no detalla el modelo base ni el proceso de conversion. Se recomienda comprobar hashes y procedencia antes de utilizarlo en entornos productivos.
-- Cualquier uso en produccion debe pasar por evaluacion propia de calidad y seguridad.
+- Calidad en bulgaro, fiabilidad factual y tasa de rechazo no evaluadas de forma exhaustiva; el propio autor pide revision humana de la escritura y las salidas factuales.
+- Alucinacion documentada: en el diagnostico el modelo modificado produjo una alucinacion historica que el original evito.
+- Sesgos: no se han publicado analisis de sesgo.
+- El termino "uncensored" solo describe la reduccion pretendida de rechazos; no garantiza respuestas correctas ni que el modelo responda a toda peticion.
+- No es un modelo Q8 completo: solo las 102 matrices editadas estan en Q8_0; los 668 tensores restantes mantienen la cuantizacion mixta del base (Q4_K_XL).
+- La recuantizacion de las matrices editadas convierte el resultado integrado en una aproximacion del adaptador aplicado dinamicamente.
+- El diagnostico sugiere que esta variante puede producir peor gramatica en algunos pasajes frente a la base; la comparacion no aisla el efecto del adaptador.
+- Las pruebas se limitaron a una RTX 3090; el funcionamiento especifico en Windows no se ha probado en esta version.
+- No se evaluo la escritura sexual explicita, aunque era parte del proposito de reduccion de rechazos.
+- Licencia Apache 2.0 heredada del upstream: exige incluir licencia y aviso de atribucion (archivos LICENSE y NOTICE presentes en el repo); verificar el cumplimiento al redistribuir.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/petrunov/BgGPT-4-Uncensored-27B-GGUF
-- Paper, blog, repositorio de codigo y demo: no disponibles en la informacion proporcionada.
+- Repositorio del modelo: https://huggingface.co/petrunov/BgGPT-4-Uncensored-27B-GGUF
+- Modelo base de texto: https://huggingface.co/INSAIT-Institute/BgGPT-4-Q3.8-27B
+- GGUF oficial de INSAIT: https://huggingface.co/INSAIT-Institute/BgGPT-4-Q3.8-27B-GGUF
+- Adaptador de abliteration: https://huggingface.co/mrfakename/Qwen3.8-27B-abliterated
+- Familia Qwen de origen: https://huggingface.co/Qwen/Qwen3.8-27B
+- INSAIT: https://insait.ai/
+- llama.cpp: https://github.com/ggml-o

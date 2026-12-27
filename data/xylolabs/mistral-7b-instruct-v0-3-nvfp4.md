@@ -2,105 +2,104 @@
 
 ## Resumen
 
-Mistral-7B-Instruct-v0.3-NVFP4 es una version cuantizada en NVFP4 del modelo Mistral-7B-Instruct-v0.3 de Mistral AI, publicada por Xylolabs. Emplea el formato NVFP4 (punto flotante de 4 bits con escalas por bloque) generado con ModelOpt en configuracion W4A16: los pesos de las capas lineales se almacenan en 4 bits y la activacion se mantiene en 16 bits, mientras que `embed_tokens`, `lm_head` y las normalizaciones de capa se conservan en BF16.
+Xylolabs/Mistral-7B-Instruct-v0.3-NVFP4 es una version cuantizada en formato NVFP4 (W4A16) del modelo instruct mistralai/Mistral-7B-Instruct-v0.3, publicada por Xylolabs. Se trata de un transformer decoder-only de 7.000 millones de parametros (segun el modelo base) destinado a generacion de texto conversacional, donde solo los pesos lineales se cuantizan a 4 bits en formato FP4 de NVIDIA mientras las normas de capa, `embed_tokens` y `lm_head` se mantienen en BF16, dando un fichero unico de 4,463 GB. La cuantizacion se ha generado con ModelOpt (`W4A16_NVFP4`) y esta disenada para ejecutarse en vLLM con la opcion `--quantization modelopt_fp4`.
 
-El repositorio ocupa 4,5 GB en un unico shard, frente a los aproximadamente 14,5 GB de los pesos BF16 originales, lo que facilita el despliegue en GPU con poca memoria o en varias instancias por dispositivo. El modelo mantiene la arquitectura y las capacidades del Mistral-7B-Instruct-v0.3 original: transformer decoder con ventana de contexto de 32.768 tokens y soporte de function calling.
+El modelo resuelve el problema del coste de memoria y del ancho de banda para servir un LLM de 7B en produccion, manteniendo una divergencia KL media de 0,02513 frente a la version BF16 y un 93,04% de agreement top-1 sobre 159 ventanas de 512 tokens. Es relevante ahora porque las GPU Blackwell y sus equivalentes (H200, DGX Spark) soportan aritmetica FP4 nativa, y esta ficha proporciona numeros reproducibles de perplejidad y KL junto con un comando de arranque de vLLM, lo que facilita evaluar el impacto real de la cuantizacion antes de desplegar.
 
-Su relevancia actual radica en que permite servir un modelo instructivo de 7B con perdida de precision muy baja medida frente a BF16 (KL media de 0,02513 y acuerdo top-1 del 93,04% sobre ventanas de 512 tokens) usando vLLM 0.35.0 con el backend `modelopt_fp4`. No obstante, el uso de NVFP4 exige hardware NVIDIA compatible con FP4 (por ejemplo, H200 o DGX Spark segun la informacion del autor), lo que restringe su despliegue a infraestructura concreta.
+La licencia es Apache 2.0, heredada del modelo original de Mistral AI, y el repositorio tiene 551 descargas y 0 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (Mistral-7B-Instruct-v0.3 cuantizado, W4A16 NVFP4) |
-| Parametros totales | No disponible (recuento sin verificar en la ficha de Hugging Face) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 32.768 tokens (heredada de Mistral-7B-Instruct-v0.3) |
-| Tipos de cuantizacion | NVFP4 W4A16 (pesos 4 bits, activaciones 16 bits); `embed_tokens`, `lm_head` y layer norms en BF16 |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer decoder-only (Mistral-7B-Instruct-v0.3) con cuantizacion NVFP4 W4A16 |
+| Parametros totales | ~7.000 millones (segun modelo base); el recuento de parametros del repo no esta verificado |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 32.000 tokens (segun modelo base; no confirmado en la ficha del repo) |
+| Tipos de cuantizacion | NVFP4 W4A16 (pesos en FP4, activaciones en BF16); normas, `embed_tokens` y `lm_head` en BF16 |
+| Idiomas soportados | No disponible en la informacion proporcionada |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (1 shard, 4,5 GB en el repositorio) |
+| Formato de pesos | safetensors (1 shard, 4,463 GB), compatible con transformers y vLLM |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente corresponde a Mistral-7B-Instruct-v0.3: un transformer decoder denso con atencion por ventana deslizante y atencion completa, entrenado originalmente por Mistral AI. Esta version no modifica la topologia, solo cuantiza los pesos lineales a NVFP4 mediante ModelOpt (perfil `W4A16_NVFP4`). Las capas mas sensibles a la cuantizacion (`embed_tokens`, `lm_head` y las normalizaciones de capa) se mantienen en BF16 para preservar la calidad.
+La arquitectura subyacente es la de Mistral-7B-Instruct-v0.3: un transformer decoder-only con atencion full (no sliding window), GQA y tokenizer v3 de Mistral, ajustado para instrucciones. Sobre ese modelo, Xylolabs aplica una cuantizacion post-entrenamiento con ModelOpt en el esquema `W4A16_NVFP4`: los pesos de las proyecciones lineales se almacenan en FP4 con escalas de bloque, mientras que las activaciones se computan en BF16 y las capas sensibles (`embed_tokens`, `lm_head` y layer norms) permanecen en precision completa para contener la perdida de calidad. La revision fuente de los pesos originales es `c170c708c41dac9275d15a8fff4eca08d52bab71`.
 
-No se dispone de informacion sobre el proceso de cuantizacion (calibracion, dataset utilizado o numero de muestras) ni sobre el entrenamiento original del modelo base en la informacion proporcionada. El autor indica que la revision de origen es `c170c708c41dac9275d15a8fff4eca08d52bab71` y que el 22 de diciembre de 2026 se reemplazaron los pesos para que las capas que vLLM fusiona compartan una misma escala.
+No se proporcionan datos de entrenamiento propios de esta version: la cuantizacion es post-entrenamiento y no se indica el numero de tokens, composicion del dataset ni si hubo RLHF o DPO en el modelo original. Como innovacion tecnica destacable, la ficha reporta que las capas que vLLM fusiona comparten una misma escala (`model.safetensors` se reemplazo el 2026-12-22 para aplicar este ajuste), lo que evita divergencias numericas al servir con kernels fusionados. Tambien se documentan mediciones de KL y agreement top-1 usando exactamente las escalas que aplica vLLM, lo que hace las cifras directamente verificables.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y otros idiomas del modelo base (los idiomas concretos no estan listados en la ficha).
-- Razonamiento y respuesta a instrucciones, heredados de Mistral-7B-Instruct-v0.3.
-- Soporte de function calling y tool calling, incluido en la version v0.3 del modelo base.
-- Capacidad de mantener conversaciones multi-turno gracias a la ventana de 32.768 tokens.
-- Generacion de codigo y tareas de escritura tecnica, propias de un modelo instructivo de 7B.
-- No dispone de vision, audio ni modo de razonamiento extendido (etiquetas think) en la informacion disponible.
+- Generacion de texto conversacional multi-turno en formato instruct.
+- Razonamiento general, redaccion y respuesta a preguntas de conocimiento.
+- Generacion de codigo, aunque es un modelo de 7B y no un modelo especializado en codigo.
+- Capacidad de math basica e intermedia sin herramientas externas (limitada por tamano).
+- Soporte de tool calling y function calling heredado de Mistral-7B-Instruct-v0.3 (tokenizer v3 incluye tokens de llamada a herramientas).
+- Uso en pipelines de agentes y razonamiento multi-paso, aunque sin modo "thinking" explicito.
+- Multilingue de facto por el modelo base, pero sin lista de idiomas confirmada en esta ficha.
+- Sin capacidades de vision, audio ni modalidades adicionales.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con hasta 32.768 tokens de contexto, suficiente para mantener historiales largos de soporte. La cuantizacion NVFP4 reduce el consumo de memoria, permitiendo servir varias instancias en una misma GPU.
-- Asistentes de codigo integrados en IDE o pipelines de CI/CD: el soporte de function calling permite invocar herramientas y ejecutar tareas de generacion de codigo en produccion con una huella de memoria de unos 4,5 GB de pesos.
-- Despliegue en GPU de gama profesional con memoria limitada: al ocupar 4,5 GB en disco, puede cargarse en GPUs con 16-24 GB de VRAM junto con el KV cache, siempre que el hardware soporte NVFP4 via vLLM.
-- Prototipado rapido de aplicaciones conversacionales: el modelo se sirve con un solo comando de vLLM (`vllm serve ... --quantization modelopt_fp4`), lo que simplifica la puesta en marcha en entornos de desarrollo.
-- Sistemas de resumen y extraccion de informacion sobre documentos extensos: la ventana de 32.768 tokens permite procesar contratos, informes o articulos largos en una sola pasada.
-- Evaluacion comparativa de tecnicas de cuantizacion: el repositorio incluye metricas de KL y perplejidad frente a BF16, lo que lo convierte en un punto de referencia para estudiar el impacto de NVFP4 en modelos instructivos de 7B.
-- Backend de agentes con multiples pasos: combinando function calling y contexto largo, puede encadenar llamadas a herramientas en flujos de automatizacion de tareas.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con hasta 32.000 tokens de contexto sobre GPU de NVIDIA con soporte FP4, ofreciendo respuestas coherentes con coste de memoria reducido (4,46 GB de pesos).
+- Generacion de codigo en pipelines de CI/CD: soporta tool calling y puede invocarse como servicio vLLM detras de un CLI o bot de revision, con perplejidad equiparable a BF16 (9,81 frente a 9,87 en WikiText-2).
+- Extraccion estructurada de informacion sobre documentos largos: con contexto de 32k y cuantizacion W4A16, es viable procesar informes largos en un unico prompt sin segmentar.
+- Asistente interno self-hosted: para equipos con una sola GPU de datacenter o un DGX Spark, el modelo cabe comodamente y ofrece licencia Apache 2.0 sin restricciones de uso comercial.
+- Prototipado rapido de agentes con function calling: gracias al comando `vllm serve ... --quantization modelopt_fp4` se puede levantar en minutos y sustituir por BF16 si hace falta mas precision.
+- Clasificacion y enrutado de tickets: se pueden usar prompts cortos con etiquetas predefinidas y comparar el KL medio (0,02513) frente a BF16 para validar que no degrada la decision.
+- Chat embebido en aplicaciones con presupuesto de VRAM ajustado: los 4,46 GB de pesos permiten compartir GPU con otras cargas pequenas.
 
 ## Benchmarks y rendimiento
 
-El autor publica metricas de fidelidad frente a BF16 sobre 80 ventanas de WikiText-2, 39 ventanas de chat y 40 ventanas held-out de 512 tokens:
+| Modelo / configuracion | Tamano | WikiText-2 KL | Chat KL | Held-out KL | Mean KL | Top-1 | Respuestas |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Xylolabs NVFP4 (W4A16) frente a BF16 | 4,46 GB | 0,02199 | 0,02519 | 0,02820 | 0,02513 | 93,04% | 6/7 |
 
-| Metrica | Valor NVFP4 | Valor BF16 |
-|---|---:|---:|
-| Tamano | 4,46 GB | No disponible |
-| KL WikiText-2 | 0,02199 | No disponible |
-| KL Chat | 0,02519 | No disponible |
-| KL Held-out | 0,02820 | No disponible |
-| KL media | 0,02513 | No disponible |
-| Acuerdo top-1 | 93,04% | No disponible |
-| Respuestas correctas | 6/7 | No disponible |
-| Perplejidad WikiText-2 (H200) | 9,8 | 9,9 |
-| Perplejidad Held-out (H200) | 5,5 | 5,5 |
-| Perplejidad WikiText-2 (DGX Spark) | 9,8 | 9,9 |
-| Perplejidad Held-out (DGX Spark) | 5,6 | 5,5 |
+| Servido en vLLM | Redondeo | WikiText-2 perplejidad | Held-out perplejidad |
+|---|---|---:|---:|
+| Xylolabs NVFP4, NVIDIA H200 | solo pesos | 9,81 | 5,55 |
+| BF16, NVIDIA H200 | - | 9,87 | 5,52 |
+| Xylolabs NVFP4, NVIDIA DGX Spark | solo pesos | 9,81 | 5,55 |
+| BF16, NVIDIA DGX Spark | - | 9,87 | 5,52 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Las mediciones se realizaron sobre 80 ventanas de WikiText-2, 39 ventanas de chat y 40 ventanas held-out de 512 tokens. No se han publicado resultados de benchmarks clasicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al menos 4,5 GB para los pesos mas el KV cache. Con contexto de 32.768 tokens, el KV cache anade varios GB adicionales, por lo que se recomienda un minimo de 16 GB de VRAM para uso practico y 24 GB o mas para contextos largos.
-- GPU recomendadas: NVIDIA H200 (configuracion validada por el autor con vLLM 0.35.0) y NVIDIA DGX Spark (tambien medida en las tablas). Se requiere hardware con soporte nativo de NVFP4 (arquitectura Blackwell o superior).
-- GPU de consumo: no se confirma compatibilidad con RTX 4090 u otras GPU Ampere/Ada, ya que el formato NVFP4 depende de instrucciones especificas de hardware.
-- Despliegue: vLLM 0.35.0 con el flag `--quantization modelopt_fp4`. No se menciona soporte para llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada. Unicamente se confirma que el modelo arranca en vLLM 0.35.0 sobre una NVIDIA H200.
+- VRAM estimada: el fichero de pesos ocupa 4,463 GB; en vLLM hay que anadir cache KV (dependiente del contexto) y overhead de runtime, por lo que 8.000 MB son un minimo practico para contextos cortos.
+- GPU recomendadas: NVIDIA H200 (el autor confirma arranque en vLLM 0.35.0 sobre una H200) y NVIDIA DGX Spark; en general, GPU con soporte FP4 nativo.
+- Consumidor: la cuantizacion W4A16 depende del backend `modelopt_fp4` de vLLM, por lo que las RTX de consumo no estan confirmadas como soportadas; no se dispone de datos de ejecucion en RTX 4090 en la informacion proporcionada.
+- Opciones de despliegue: vLLM (`vllm serve Xylolabs/Mistral-7B-Instruct-v0.3-NVFP4 --quantization modelopt_fp4`), transformers y endpoints compatibles con text-generation-inference. llama.cpp, Ollama y TGI nativo no estan documentados para NVFP4 en esta ficha.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Perplejidad WikiText-2 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Mistral-7B-Instruct-v0.3-NVFP4 (este) | No verificado (base de 7B) | 32.768 | NVFP4 W4A16 | 9,8 | Apache 2.0 | Hugging Face, requiere hardware NVFP4 |
-| Mistral-7B-Instruct-v0.3 (BF16) | 7.241 millones | 32.768 | BF16 | 9,9 | Apache 2.0 | Hugging Face, universal |
-| Mistral-7B-Instruct-v0.3-GGUF (Q4_K_M) | 7.241 millones | 32.768 | Q4_K_M (4 bits) | No disponible | Apache 2.0 | Hugging Face, llama.cpp/Ollama |
-| Mistral-7B-Instruct-v0.3-AWQ | 7.241 millones | 32.768 | AWQ 4 bits | No disponible | Apache 2.0 | Hugging Face, vLLM |
+| Modelo | Parametros | Contexto | Cuantizacion indicada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Xylolabs/Mistral-7B-Instruct-v0.3-NVFP4 | ~7B | 32k (heredado) | NVFP4 W4A16 (4,46 GB) | Apache 2.0 | Hugging Face + vLLM |
+| mistralai/Mistral-7B-Instruct-v0.3 | ~7B | 32k | BF16 | Apache 2.0 | Hugging Face |
+| Otras cuantizaciones del mismo base (GPTQ/AWQ/GGUF) | ~7B | 32k | 4-8 bits | Apache 2.0 | Hugging Face; no detalladas en esta ficha |
 
-El valor principal de la version NVFP4 frente a otras cuantizaciones es la fidelidad medida (perplejidad casi identica a BF16 y KL media de 0,02513), a cambio de una dependencia estricta de hardware NVIDIA con soporte FP4.
+La ventaja principal de NVFP4 es el ahorro de peso (4,46 GB frente a ~14,5 GB en BF16) con Mean KL de 0,02513 y 93,04% de top-1 frente a BF16. No se han publicado comparativas frente a otros esquemas de cuantizacion en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Hardware restringido: NVFP4 solo funciona en GPUs NVIDIA compatibles (H200, DGX Spark u otras con soporte FP4). En hardware anterior puede no cargarse o degradar el rendimiento.
-- Idioma: la ficha de Hugging Face no declara los idiomas soportados, por lo que no se puede garantizar el rendimiento fuera del ingles sin evaluacion previa.
-- Sesgos y alucinaciones: heredados del modelo base. La cuantizacion introduce una ligera degradacion (KL media de 0,02513 y acuerdo top-1 del 93,04%), lo que puede incrementar errores en tareas sensibles.
-- Sin benchmarks estandar: no hay resultados publicados de MMLU, HumanEval o GSM8K para esta cuantizacion concreta; las metricas disponibles son de fidelidad frente a BF16.
-- Licencia Apache 2.0: permite uso comercial y modificaciones, pero conviene revisar los archivos LICENSE y NOTICE del repositorio, asi como los terminos del modelo base.
-- El recuento de parametros en la ficha de Hugging Face no esta verificado y no debe usarse para estimar VRAM.
-- Actualizacion reciente de pesos (22 de diciembre de 2026): los resultados publicados corresponden a esa revision; conviene fijar la revision del repositorio en produccion.
+- Sesgos conocidos: heredados del modelo base Mistral-7B-Instruct-v0.3; la ficha no documenta analisis adicionales.
+- Riesgo de alucinacion: tipico de un modelo instruct de 7B; conviene anadir verificacion y footers en produccion.
+- Idiomas: no se ha publicado la lista de idiomas soportados en esta ficha.
+- Contexto: los 32k de mistral v0.3 son un limite tecnico, pero la calidad efectiva mas alla de 8-16k no esta verificada en la ficha.
+- Licencia: Apache 2.0 permite uso comercial sin restricciones derivadas del modelo base; no obstante, el uso de kernels NVFP4 y ModelOpt puede tener condiciones adicionales propias de NVIDIA que no cubre la licencia del modelo.
+- Caveat de produccion: la ficha indica que la cuantizacion se ha validado con las escalas que aplica vLLM; servirla con otros motores o versiones de vLLM distintas de la probada puede alterar las cifras de KL y perplejidad.
+- Caveat de compatibilidad: es necesario `--quantization modelopt_fp4` en vLLM; sin esa opcion el modelo no se carga correctamente.
+- Advertencia de revision: `model.safetensors` se reemplazo el 2026-12-22; si tienes copias antiguas, hay que volver a descargar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/Mistral-7B-Instruct-v0.3-NVFP4
 - Modelo base: https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.3
-- Guia de ejecucion en Model Zoo: https://modelzoo.xylolabs.com/m/mistral-7b-instruct-v0.3-nvfp4/
+- Guia de ejecucion en Model Zoo de Xylolabs: https://modelzoo.xylolabs.com/m/mistral-7b-instruct-v0.3-nvfp4/
 - Repositorio vLLM: https://github.com/vllm-project/vllm
-- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio tensix-bfp-gptq (asset citado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq
 - BENCHMARKS.md: https://huggingface.co/Xylolabs/Mistral-7B-Instruct-v0.3-NVFP4/blob/main/BENCHMARKS.md
 - accuracy-by-size.csv: https://huggingface.co/Xylolabs/Mistral-7B-Instruct-v0.3-NVFP4/blob/main/accuracy-by-size.csv
+- Imagen Mean KL: https://huggingface.co/Xylolabs/Mistral-7B-Instruct-v0.3-NVFP4/resolve/main/accuracy-mean-kl-dark.png
+- Imagen Top-1: https://huggingface.co/Xylolabs/Mistral-7B-Instruct-v0.3-NVFP4/resolve/main/accuracy-top1-dark.png

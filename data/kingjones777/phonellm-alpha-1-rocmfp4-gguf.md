@@ -1,101 +1,87 @@
 # kingjones777/PhoneLLM-Alpha-1-ROCmFP4-GGUF
 
 ## Resumen
+PhoneLLM-Alpha-1-ROCmFP4-GGUF es un repositorio de cuantizaciones en formato GGUF del modelo PhoneLLM Alpha 1, un fine-tune de parametros completos de NVIDIA Nemotron 3 Nano 30B-A3B-BF16 desarrollado por el equipo de Pipecat/Daily y distribuido originalmente por pipecat-ai en Hugging Face. El publicador de este repositorio, kingjones777, aporta unicamente la escalera de cuantizacion ROCmFP4/ROCmFPX orientada a las APU AMD Strix Halo (gfx1151) junto con mediciones de rendimiento; el trabajo del modelo base corresponde a sus autores originales.
 
-PhoneLLM Alpha 1 es un modelo de lenguaje especializado en agentes de voz y tool calling, desarrollado por el equipo de Daily/Pipecat como un fine-tune de parámetros completos sobre NVIDIA Nemotron 3 Nano 30B-A3B. Este repositorio concreto, publicado por kingjones777 (Myron Jones), no contiene el modelo original sino una escalera de cuantización ROCmFP4/ROCmFPX en formato GGUF, diseñada específicamente para ejecutarse en hardware AMD Strix Halo (APU Ryzen AI Max+ 395, GPU Radeon 8060S, gfx1151). El modelo resultante es un MoE híbrido Mamba-Transformer con 30B parámetros totales y 3.5B activos, optimizado para llamar a herramientas con latencia de llamada telefónica y con el modo de pensamiento desactivado.
+El modelo esta disenado para un proposito concreto: agentes de voz que llaman a la herramienta correcta en el momento adecuado, con el modo de razonamiento (thinking) desactivado y baja latencia propia de una llamada telefonica. Es un modelo hibrido Mamba-Transformer con arquitectura Mixture of Experts de 30.000 millones de parametros totales y aproximadamente 3.500 millones activos. Su relevancia actual reside en que demuestra que un modelo de estas caracteristicas puede ejecutarse con cuantizacion de 4 bits en un Ryzen AI Max+ 395 con GPU Radeon 8060S integrada, co-hostando ademas los modelos de ASR y TTS del pipeline de voz en el mismo equipo.
 
-La relevancia de esta versión cuantizada radica en que permite ejecutar un modelo de 30B en una APU integrada con 128 GB de memoria unificada, dejando espacio para co-alojar modelos de ASR y TTS en el mismo equipo. El autor ha verificado que las cuantizaciones de 4 bits (alrededor de 16 GiB) mantienen el mismo rendimiento en tool calling que las versiones de 8 bits (30 GiB), lo que la convierte en una opción práctica para pipelines de voz en producción. El modelo es texto-entrada/texto-salida, por lo que requiere componentes de voz separados.
+Este repositorio requiere un fork especifico de llama.cpp con soporte para los tipos de tensor ROCmFP4 y ROCmFPX (tipos 100-119), ya que la version upstream solo reconoce hasta el tipo 43. El repositorio ocupa 147,2 GB e incluye seis variantes de cuantizacion, desde 15,83 GiB hasta 33,1 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida Mamba-Transformer, Mixture of Experts (MoE) |
-| Parametros totales | 31.577.940.288 (30B nominales) |
-| Parametros activos | 3.5B (según model card) |
-| Longitud de contexto | 32.768 tokens (configuración recomendada en la documentación) |
-| Tipos de cuantizacion | ROCmFP4 (Q4_0) y ROCmFPX (Q6_0, Q8_0), con cabeza q8_0 en todos los niveles |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Hibrida Mamba-Transformer Mixture of Experts |
+| Parametros totales | 31.577.940.288 (aproximadamente 30B, segun el nombre del modelo base) |
+| Parametros activos | Aproximadamente 3,5B (indicado como "30B total, 3.5B active") |
+| Longitud de contexto | 32.768 tokens (configuracion de ejemplo en la documentacion del autor) |
+| Tipos de cuantizacion | ROCmFP4 (4,25 y 4,5 bits por peso) combinado con Q8_0; ROCmFPX de 6 y 8 bits; Q8_0 |
+| Idiomas soportados | Ingles (en) |
 | Licencia | BSD-2-Clause |
-| Formato de pesos | GGUF (tensores ggml tipo 100-119, requiere build ROCmFPX) |
+| Formato de pesos | GGUF (con tipos de tensor ROCmFP4/ROCmFPX, IDs 100-119) |
 
 ## Arquitectura y entrenamiento
+La arquitectura del modelo base NVIDIA Nemotron 3 Nano 30B-A3B es hibrida Mamba-Transformer con capas de mezcla de expertos (MoE), con un total de aproximadamente 30.000 millones de parametros de los cuales unos 3.500 millones estan activos por token. El tamano oculto es de 2688, dato que condiciona la eleccion de esquemas de cuantizacion: los cuantizadores K-quants usan superbloques de 256 elementos, y 2688 no es divisible por 256, por lo que no pueden aplicarse al tensor de salida (output.weight). Esta es la razon tecnica por la que todas las variantes de este repositorio protegen la cabeza de salida con Q8_0, que usa bloques de 32 elementos (2688 es divisible entre 32).
 
-El modelo base, PhoneLLM Alpha 1, es un fine-tune de parámetros completos de NVIDIA Nemotron 3 Nano 30B-A3B, que a su vez emplea una arquitectura híbrida Mamba-Transformer con mezcla de expertos. La capa de atención se combina con bloques Mamba para reducir el coste computacional manteniendo capacidad de razonamiento. El fine-tune se realizó con el objetivo específico de mejorar la fiabilidad en tool calling y la adherencia a instrucciones en escenarios de agente de voz, con el modo de pensamiento desactivado por diseño. No se han publicado detalles sobre el dataset de entrenamiento ni sobre el uso de RLHF o DPO.
-
-La cuantización ROCmFP4/ROCmFPX es una extensión experimental de GGUF que define nuevos tipos de tensor (100-119) para aprovechar las instrucciones FP4 de las GPUs AMD RDNA 4 (gfx1151). El autor aplica una cabeza (output.weight) en q8_0 en todos los niveles porque la dimensión oculta de 2688 no es divisible por el tamaño de superbloque de los K-quants (256), lo que impide usar q6_K. Esta decisión incrementa ligeramente el tamaño del tensor de salida pero mantiene la precisión en la capa final.
+PhoneLLM Alpha 1 es un fine-tune de parametros completos de Nemotron 3 Nano 30B-A3B realizado por el equipo de Pipecat/Daily, especializado en el rol de LLM dentro de un pipeline de agente de voz con llamada a herramientas. No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni la existencia de fases de RLHF o DPO. El repositorio de cuantizacion no introduce cambios en la arquitectura ni en el entrenamiento: solo añade el esquema de cuantizacion ROCmFP4/ROCmFPX y las mediciones asociadas.
 
 ## Capacidades
-
-- Generación de texto y razonamiento conversacional, con soporte de chat multi-turno.
-- Tool calling y function calling nativo, devolviendo `tool_calls` en el endpoint `/v1/chat/completions` con el formato de chat `peg-native`.
-- Diseñado para agentes de voz: latencia baja y comportamiento determinista con `temperature=0` y `enable_thinking=false`.
-- Capacidad de no llamar a herramientas cuando no es necesario (caso adversarial incluido en la verificación).
-- Soporte multi-turno en tool calling, probado en la verificación del autor.
-- Multilingüe limitado al inglés (según la model card).
-- No incluye capacidades de visión, audio ni entrada multimodal; es texto-in/texto-out.
+- Generacion de texto en ingles, orientada a conversacion y contexto de llamada telefonica.
+- Llamada a herramientas y function calling: el modelo devuelve llamadas estructuradas en `tool_calls` sobre el endpoint `/v1/chat/completions` cuando llama.cpp usa `--jinja`.
+- Integracion con Pipecat para pipelines de agentes de voz; el modelo es la etapa de texto a texto, no un modelo de voz.
+- Modo de razonamiento configurable: la documentacion recomienda desactivarlo con `temperature=0` y `{"chat_template_kwargs": {"enable_thinking": false}}` para llamadas de voz.
+- Razonamiento multi-paso propio de un agente, limitado por la ventana de contexto de 32K tokens.
+- Soporte de plantilla de chat resuelta por llama.cpp como `peg-native`.
+- Operacion en dos backends de inferencia (HIP/ROCm y Vulkan) mediante el selector `-dev` en tiempo de ejecucion.
 
 ## Casos de uso
-
-- Atención al cliente automatizada por voz: el modelo gestiona conversaciones multi-turno con contexto de 32k tokens, integrado en un pipeline Pipecat con STT y TTS, llamando a APIs de CRM o reservas cuando el usuario lo solicita.
-- Agente de reservas telefónico: con tool calling fiable, puede confirmar citas, consultar disponibilidad y emitir llamadas a sistemas externos sin alucinar confirmaciones.
-- Asistente de soporte técnico en vivo: al ejecutarse en una APU Strix Halo, puede co-alojar modelos de transcripción y síntesis de voz en el mismo hardware, reduciendo costes de infraestructura.
-- Automatización de back-office con llamadas salientes: el modelo puede iniciar llamadas, verificar identidad y actualizar registros en sistemas CRM mediante function calling.
-- Pruebas de estrés de agentes conversacionales: su comportamiento determinista con `temperature=0` permite reproducir escenarios de tool calling de forma consistente en entornos de test.
-- Despliegue en edge computing con GPUs AMD integradas: la cuantización de 4 bits (15.91 GiB) cabe en sistemas con 32 GB de memoria unificada, habilitando agentes de voz en dispositivos locales sin conexión a la nube.
+- Agente de voz para atencion telefonica: el modelo ocupa la etapa LLM de un pipeline Pipecat, gestiona turnos de conversacion y decide que herramienta invocar en cada llamada; su baja latencia y la desactivacion del modo thinking son adecuadas para conversacion en tiempo real.
+- Centralita automatizada con integracion de CRM: mediante function calling puede consultar o actualizar registros del cliente, abrir incidencias o escalar a un operador humano, devolviendo llamadas estructuradas que el orquestador ejecuta.
+- Asistente de cocina o hogar en dispositivo local: el usuario final puede ejecutar la cuantizacion STARX LEAN de 15,91 GiB en un Strix Halo de 128 GB, co-hostando modelos de ASR y TTS en el mismo equipo y evitando envio de audio a la nube.
+- Verificacion de herramientas en CI antes de despliegue: los seis niveles de cuantizacion permiten al equipo comparar que variantes mantienen el comportamiento de llamada a herramientas en los tests de integracion.
+- Evaluacion de cuantizaciones en hardware AMD: investigadores o desarrolladores pueden medir la perdida de calidad entre tiers de 4, 6 y 8 bits con el mismo conjunto de pruebas de function calling, tal como describe el autor del repositorio.
+- Agente de soporte en aplicacion de mensajeria: con 32K tokens de contexto, el modelo puede mantener historiales largos de conversacion y llamar a funciones que recuperan estado de pedidos o cuentas.
+- Chat de consulta sobre documentacion tecnica en ingles: aunque no es su proposito principal, un modelo de 30B con fine-tune conversacional puede responder preguntas sobre rendering documental propio de un asistente.
 
 ## Benchmarks y rendimiento
-
-El autor no publica benchmarks estándar (MMLU, HumanEval, GSM8K), pero incluye una verificación propia de tool calling con un probe adversarial (5 casos, incluyendo un caso donde no debe llamar a ninguna herramienta y un caso multi-turno). Los resultados, con `temperature=0` y `enable_thinking=false`, son:
-
-| Nivel de cuantización | Tamaño | Carga | Coherencia | Tool probe (sobre 5) |
-|---|---|---|---|---|
-| Q4_0_ROCMFP4_STRIX_LEAN | 15.91 GiB | ~10 s | Sí | 3/5 |
-| Q4_0_ROCMFP4_FAST | 15.83 GiB | ~10 s | Sí | 3/5 |
-| Q4_0_ROCMFP4_COHERENT | 16.91 GiB | ~10 s | Sí | 2/5 |
-| Q6_0_ROCMFPX_AGENT | 27.26 GiB | ~20 s | Sí | 3/5 |
-| Q8_0_ROCMFPX_AGENT | 30.84 GiB | ~25 s | Sí | 2/5 |
-| Q8_0_ROCMFPX | 30.37 GiB | ~20 s | Sí | 3/5 |
-| BF16 fuente (control) | 58.8 GiB | Sí | Sí | 1/5 |
-
-El autor concluye que no hay degradación dependiente de la precisión: los niveles de 4 bits igualan o superan a los de 8 bits y al control BF16 en el probe de herramientas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que el autor del repositorio realizo mediciones privadas ("our probe") que indican que los tiers Q8 de 30 GiB no puntuan mejor que los de 4 bits de 16 GiB en la tarea de llamada a herramientas, pero no se incluyen los numeros, el conjunto de pruebas ni los resultados detallados. Tampoco se proporcionan resultados de MMLU, HumanEval, GSM8K u otros benchmarks estandar.
 
 ## Requisitos de hardware
-
-- GPU objetivo: AMD Strix Halo (gfx1151), específicamente Ryzen AI Max+ 395 con Radeon 8060S.
-- VRAM estimada: el nivel flagship ocupa 15.91 GiB; los niveles de 8 bits requieren hasta 30.84 GiB. En un sistema con 128 GB de memoria unificada, queda espacio para co-alojar modelos ASR/TTS.
-- No cabe en GPUs de consumo convencionales (RTX 4090, etc.) porque los tensores ROCmFP4 requieren instrucciones FP4 de RDNA 4; no es compatible con hardware NVIDIA.
-- Backends: HIP (ROCm) y Vulkan, seleccionables en tiempo de ejecución con el flag `-dev`; no requiere recompilación.
-- Despliegue: llama.cpp con build ROCmFPX (no stock), usando `llama-server` con `--jinja` y formato `peg-native`.
-- Latencia: carga del modelo entre 10 y 25 segundos según el nivel; no se proporcionan mediciones de tokens por segundo.
+- Tamano de los ficheros: de 15,83 GiB (Q4_0_ROCMFP4_FAST) a 33,1 GB (Q8_0_ROCMFPX_AGENT); la variante recomendada, Q4_0_ROCMFP4_STRIX_LEAN, ocupa 15,91 GiB / 17,07 GB.
+- VRAM necesaria para inferencia: no especificada; las variantes de 4 bits caben en una APU Strix Halo de 128 GB de memoria unificada con margen amplio para co-hostear ASR y TTS, segun la documentacion del autor.
+- GPU objetivo: AMD Ryzen AI Max+ 395 con GPU Radeon 8060S (gfx1151). El autor no proporciona requisitos para otras GPU.
+- Las cuantizaciones ROCmFP4/ROCmFPX no son cargables por llama.cpp upstream; se necesita una compilacion con soporte para los tipos de tensor 100-119 y con los backends HIP y Vulkan activados.
+- Despliegues compatibles: llama.cpp con el fork mencionado (llama-server). No se menciona compatibilidad con vLLM, Ollama, TGI ni otros motores.
+- La invocacion de ejemplo usa `-ngl 999`, `-fa on`, `-np 1`, `-c 32768`, `-b 4096`, `-t 8`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros totales / activos | Contexto | Licencia | Disponibilidad | Formato |
 |---|---|---|---|---|---|
-| PhoneLLM Alpha 1 (BF16) | 30B total, 3.5B activo | 32k (recomendado) | BSD-2-Clause | Safetensors | Modelo original de Pipecat, requiere 58.8 GiB |
-| PhoneLLM Alpha 1 NVFP4 | 30B total, 3.5B activo | 32k (recomendado) | BSD-2-Clause | GGUF (NVFP4) | Versión oficial para NVIDIA Blackwell |
-| PhoneLLM Alpha 1 ROCmFP4 (este repo) | 30B total, 3.5B activo | 32k (recomendado) | BSD-2-Clause | GGUF (ROCmFP4) | Cuantización para AMD Strix Halo, 15.91 GiB en 4 bits |
+| PhoneLLM-Alpha-1-ROCmFP4-GGUF (este repositorio) | 31,58B / ~3,5B | 32K (config. de ejemplo) | BSD-2-Clause | Hugging Face, requiere fork con ROCmFP4/ROCmFPX | GGUF cuantizado |
+| pipecat-ai/phonellm-alpha-1 | No disponible en la informacion | No disponible | No disponible en la informacion | Hugging Face | No especificado en la informacion |
+| pipecat-ai/phonellm-alpha-1-nvfp4 | No disponible en la informacion | No disponible | No disponible en la informacion | Hugging Face | NVFP4 (NVIDIA Blackwell) |
+| nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16 | ~30B / ~3,5B | No disponible | No disponible en la informacion | Hugging Face | BF16 |
 
-No se dispone de datos de rendimiento comparativo entre estas versiones más allá de la verificación del autor.
+El modelo base Nemotron 3 Nano 30B-A3B y la version NVFP4 de Pipecat son los terminos directos de comparacion. No se dispone en esta informacion de otros modelos de voz con arquitectura MoE hibrida comparables de forma cuantitativa.
 
 ## Limitaciones y advertencias
-
-- Requiere un build específico de llama.cpp con soporte ROCmFPX; los binarios estándar no cargan estos archivos (tipos de tensor 100-119 no reconocidos).
-- Solo compatible con hardware AMD RDNA 4 (gfx1151); no funciona en GPUs NVIDIA ni en AMD más antiguas.
-- El modelo es texto-in/texto-out; no incluye capacidades de voz, por lo que necesita STT y TTS externos.
-- Idioma limitado al inglés; no se ha verificado rendimiento en otros idiomas.
-- El probe de tool calling muestra puntuaciones de 2/5 o 3/5 en todos los niveles, lo que indica que el modelo falla en algunos casos adversariales; no es fiable al 100% para llamadas críticas sin supervisión.
-- La licencia BSD-2-Clause permite uso comercial, pero el modelo base (Nemotron 3 Nano) puede tener restricciones adicionales; se recomienda revisar la licencia de NVIDIA.
-- No se han publicado benchmarks estándar (MMLU, HumanEval, etc.) para esta cuantización; la verificación se limita a coherencia y tool calling.
-- El autor advierte que `llama-quantize --dry-run` no detecta el fallo de alineación de la cabeza q6_K; cualquier modificación de la cuantización debe probarse con datos reales.
+- El modelo solo soporta ingles segun el metadato de idiomas; no se garantiza comportamiento adecuado en castellano u otros idiomas.
+- Es un modelo texto-a-texto: no realiza sintesis ni reconocimiento de voz, por lo que en un agente de voz exige modelos ASR y TTS adicionales en el pipeline.
+- Riesgo de alucinacion no cuantificado en la informacion; no hay datos publicados de evaluations de seguridad o de tasas de error.
+- Sesgos conocidos: no se documentan en la informacion disponible. Al ser un fine-tune de un modelo generalista, hereda los sesgos del modelo base.
+- Requiere una compilacion especifica de llama.cpp; la version upstream no carga los ficheros (los tipos de tensor ROCmFP4/ROCmFPX no estan registrados). Esto complica el despliegue en pipelines estandar.
+- La cuantizacion a 4 bits puede degradar el comportamiento en tareas distintas de function calling; el autor advierte que el probe se centra en llamada a herramientas.
+- El uso de `temperature=0` y thinking desactivado es la configuracion recomendada por los autores del modelo base para llamadas de voz; usarlo fuera de ese modo puede dar resultados diferentes a los esperados.
+- El repositorio tiene 726 descargas y 0 likes en la fecha de consulta, lo que indica adopcion muy limitada y poca validacion externa.
+- La licencia BSD-2-Clause es permisiva con el uso comercial, pero no se proporciona informacion adicional sobre terminos de atribucion o garantias en la documentacion del modelo base.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/kingjones777/PhoneLLM-Alpha-1-ROCmFP4-GGUF
+- Repositorio de cuantizaciones: https://huggingface.co/kingjones777/PhoneLLM-Alpha-1-ROCmFP4-GGUF
+- Version LEAN publicada por separado: https://huggingface.co/kingjones777/PhoneLLM-Alpha-1-ROCmFP4-STRIX-LEAN-GGUF
 - Modelo base original: https://huggingface.co/pipecat-ai/phonellm-alpha-1
-- Modelo base NVIDIA: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16
-- Versión NVFP4 oficial: https://huggingface.co/pipecat-ai/phonellm-alpha-1-nvfp4
-- Repositorio del nivel flagship independiente: https://huggingface.co/kingjones777/PhoneLLM-Alpha-1-ROCmFP4-STRIX-LEAN-GGUF
-- Integración ROCmFP4 (GitHub): https://github.com/charlie12345/rocmfp4
-- Perfil del autor: https://huggingface.co/kingjones777
+- Version NVFP4 de Pipecat: https://huggingface.co/pipecat-ai/phonellm-alpha-1-nvfp4
+- Modelo Nemotron 3 Nano 30B-A3B BF16: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16
+- Pipecat: https://www.pipecat.ai/
+- Daily: https://www.daily.co/

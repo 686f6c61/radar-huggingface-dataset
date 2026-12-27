@@ -5,7 +5,7 @@
   "author": "Timu-code",
   "url": "https://huggingface.co/Timu-code/hahoe-ko-pii-ner",
   "created_at": "2026-12-10T12:59:43.000Z",
-  "updated_at": "2026-12-15T10:49:58.000Z",
+  "updated_at": "2026-12-26T19:01:10.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "token-classification",

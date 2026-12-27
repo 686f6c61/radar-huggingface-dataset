@@ -2,95 +2,84 @@
 
 ## Resumen
 
-MegaDetector V6 en su variante YOLOv10-C exportada a ONNX y cuantizada a INT8 es un detector de objetos especializado en vida silvestre, desarrollado originalmente por Microsoft (repositorio `microsoft/megadetector`) y redistribuido por el usuario `lansing` en Hugging Face. El modelo detecta tres clases: animal, persona y vehículo, una taxonomía pensada para el filtrado automático de imagenes de camaras de trampa (camera traps) en proyectos de ecologia y conservacion.
+MegaDetector V6 (YOLOv10-C) en formato ONNX INT8 es una version cuantizada del detector de objetos de fauna salvaje MegaDetector, desarrollado originalmente por Microsoft. Este repositorio, publicado por el usuario lansing, exporta el modelo a ONNX con cuantizacion INT8 (perfil QDQ blanket sobre Conv, Add y MaxPool, pesos simetricos por canal, con exclusiones en las capas model.0, model.10 y model.23) calibrado sobre una muestra del dataset original de camaras trampa.
 
-La ficha corresponde a una cuantizacion INT8 QDQ con perfil blanket sobre las operaciones Conv, Add y MaxPool, con pesos simetricos por canal y exclusiones en las capas `model.0`, `model.10` y `model.23`. Se ofrecen 12 variantes ONNX que cubren tres resoluciones de entrada (320, 448 y 640 pixeles), dos formatos de tensor (uint8 NHWC y float32 NCHW) y dos layouts de salida (formato `det` de 6 columnas y formato `v9` con eje de 7 canales).
+El modelo resuelve la deteccion de tres clases sobre imagenes de camaras trampa: `animal`, `person` y `vehicle`. Su relevancia practica radica en que la cuantizacion INT8 reduce el tamano y acelera la inferencia en CPU y dispositivos de borde, algo clave para procesar grandes volumenes de imagenes de camaras trampa en campo o en servidores sin GPU. La arquitectura subyacente es YOLOv10-C, una red convolucional de deteccion en una sola etapa orientada a objetos pequenos y medianos en escenas naturales.
 
-Es relevante ahora porque permite ejecutar un detector de fauna de ultima generacion en CPU, dispositivos de borde o GPUs modestas sin sacrificar el formato de integracion esperado por los pipelines de MegaDetector, con un tamano total de repositorio de 0,1 GB.
+El repositorio ocupa aproximadamente 0,1 GB e incluye doce variantes ONNX que cubren dos formatos de entrada (uint8 NHWC y float32 NCHW), tres resoluciones (320, 448 y 640) y dos formatos de salida (`det` y `v9`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLOv10-C (detector de objetos de una etapa, familia YOLO) exportado a ONNX |
+| Arquitectura | YOLOv10-C (red convolucional de deteccion en una etapa) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision; resolucion de entrada 320, 448 o 640 pixeles) |
-| Tipos de cuantizacion | INT8 QDQ (perfil blanket: Conv + Add + MaxPool; pesos simetricos por canal; exclusiones `model.0`, `model.10`, `model.23`) |
-| Idiomas soportados | no disponible (modelo de vision sin componente linguistico) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no aplica (modelo de vision) |
+| Tipos de cuantizacion | INT8 QDQ (per-channel symmetric weights) |
+| Idiomas soportados | no aplica |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | ONNX (12 ficheros: `uint8` NHWC y `float32` NCHW; salidas `det` y `v9`) |
-
-Detalle de entradas y salidas por fichero:
-
-| Variante de fichero | Entrada | Salida |
-|---|---|---|
-| `_det_320` / `_det_448` / `_det_640` (uint8 NHWC) | `uint8 [1, N, N, 3]` | `float32 [1, 300, 6]` |
-| `_v9_320` / `_v9_448` / `_v9_640` (uint8 NHWC) | `uint8 [1, N, N, 3]` | `float32 [1, 7, 300]` |
-| `_det_*` (float32 NCHW) | `float32 [1, 3, N, N]` | `float32 [1, 300, 6]` |
-| `_v9_*` (float32 NCHW) | `float32 [1, 3, N, N]` | `float32 [1, 7, 300]` |
+| Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es YOLOv10-C, un detector de una etapa de la familia YOLOv10 que, en su version original, emplea entrenamiento sin NMS (non-maximum suppression) mediante asignacion dual consistente. La exportacion a ONNX conserva la cabeza de deteccion en dos layouts: `det`, con coordenadas en pixeles de entrada y 6 columnas por deteccion, y `v9`, con el layout estilo YOLOv9 de 7 canales y 300 candidatos por imagen en el eje correspondiente.
+El modelo deriva de MegaDetector V6 con backbone YOLOv10-C, una arquitectura convolucional de deteccion en una sola etapa disenada para equilibrar precision y coste computacional. La salida se ofrece en dos layouts: `det` (formato compacto de 6 columnas por deteccion) y `v9` (layout estilo YOLOv9 con tensor de forma [1, 7, 300]). El numero maximo de detecciones por imagen es 300. Las tres clases son `0=animal`, `1=person` y `2=vehicle`.
 
-La cuantizacion es INT8 QDQ (Quantize-Dequantize) con un perfil blanket aplicado a las operaciones Conv, Add y MaxPool, pesos simetricos por canal y exclusiones explicitas en las capas `model.0`, `model.10` y `model.23`. El proceso de calibracion se realizo sobre el conjunto comprometido en el repositorio (`committed set`). El exportador utilizado es `megadetector-v6-engine` en la revision `2e1b79a`. No se disponen de datos sobre el numero de tokens, la composicion del dataset de entrenamiento original ni sobre el uso de RLHF/DPO en la informacion proporcionada.
+La cuantizacion aplicada es INT8 QDQ con un perfil blanket sobre las operaciones Conv, Add y MaxPool, con pesos simetricos por canal y exclusiones explicitas en las capas model.0, model.10 y model.23. La calibracion se realizo sobre una muestra del dataset original de camaras trampa. No se dispone de informacion sobre el numero de tokens de entrenamiento (no aplica), la composicion exacta del dataset ni si el modelo base empleo tecnicas de RLHF o DPO. El modelo fue exportado con la herramienta megadetector-v6-engine (revision f81148f).
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes para tres clases: `0=animal`, `1=person`, `2=vehicle`.
-- Salida con hasta 300 detecciones por imagen, con coordenadas en pixeles de entrada en la variante `det`.
-- Compatible con dos formatos de tensor de entrada: `uint8` NHWC (tipico de pipelines con TensorFlow Lite o carga directa de imagenes) y `float32` NCHW (tipico de PyTorch/ONNX Runtime con normalizacion previa).
-- Tres resoluciones de entrada seleccionables (320, 448 y 640 pixeles) para intercambiar precision por velocidad.
-- Inferencia cuantizada a INT8, pensada para despliegue en CPU y dispositivos de borde.
-- No dispone de capacidades de generacion de texto, razonamiento, codigo, tool calling, agentes ni multilingues por su naturaleza de modelo de vision.
+- Deteccion de objetos en imagenes mediante YOLOv10-C en una sola etapa.
+- Tres clases: animal, persona y vehiculo.
+- Hasta 300 detecciones por imagen.
+- Salida en dos formatos: `det` (formato compacto [1, 300, 6]) y `v9` (layout YOLOv9).
+- Doce variantes que cubren dos tipos de entrada (uint8 NHWC y float32 NCHW) y tres resoluciones (320, 448 y 640).
+- No soporta texto, tool calling, agentes ni capacidades multilingues: es un modelo puramente de vision.
 
 ## Casos de uso
 
-- Filtrado de imagenes de camaras de trampa en proyectos de conservacion: el modelo clasifica cada captura en animal, persona o vehiculo, lo que permite descartar imagenes vacias o con presencia humana antes de un analisis biologico mas profundo. La salida de hasta 300 detecciones con coordenadas en pixeles encaja directamente con los pipelines de MegaDetector existentes.
-- Monitorizacion remota de fauna con hardware de bajo consumo: al estar cuantizado a INT8 y disponible en formato ONNX, se puede ejecutar en Raspberry Pi, mini-PCs o SoCs con acelerador NPU, procesando lotes de imagenes durante la noche en campo.
-- Analisis de trafico en reservas naturales y parques: la clase `vehicle` permite contabilizar vehiculos en carreteras y accesos, mientras que la clase `person` permite detectar intrusiones o actividades de cazadores furtivos.
-- Procesamiento por lotes en entornos sin GPU: las variantes `float32` NCHW funcionan con ONNX Runtime en CPU; la variante INT8 reduce el coste computacional para volcados de decenas de miles de imagenes.
-- Integracion en pipelines de vision con OpenCV o NumPy: las variantes `uint8` NHWC aceptan tensores listos para alimentar sin conversion de tipo ni normalizacion intermedia, simplificando el preprocesado en aplicaciones de escritorio o servidor.
-- Seleccion adaptativa de resolucion en produccion: para imagenes de baja calidad o campos de vision amplios se puede usar la entrada 640, mientras que para deteccion rapida a gran escala se puede emplear la entrada 320, manteniendo el mismo contrato de salida.
-- Validacion y auditoria de detecciones: el layout `v9` con 300 candidatos y 7 canales permite aplicar umbrales propios de confianza o hacer NMS manual si el pipeline del usuario lo requiere.
+- Monitorizacion de fauna con camaras trampa: procesar lotes de imagenes para contar y localizar animales, personas y vehiculos, con las variantes de 640 para maximizar la precision en objetos pequenos.
+- Triage automatico de grandes volumenes de imagenes en campo: usar la variante uint8 NHWC de 320 para filtrar imagenes con detecciones antes de pasar las candidatas a resolucion mayor.
+- Deteccion de intrusiones humanas en areas protegidas: la clase `person` permite alertar de presencia humana en zonas de conservacion.
+- Seguimiento de vehiculos en pistas y accesos rurales: la clase `vehicle` sirve para inventariar trafico no autorizado en zonas de camaras trampa.
+- Despliegue en dispositivos de borde sin GPU: la cuantizacion INT8 y el formato ONNX permiten inferencia en CPU o aceleradores ligeros (NCS, Jetson, CPU ARM) en estaciones remotas.
+- Integracion en pipelines de investigacion ecologica: usar el formato `v9` o `det` para alimentar bases de datos de biodiversidad y analisis estadisticos.
+- Aplicaciones en tiempo real en camaras conectadas: la variante de 320 reduce latencia para clasificar flujos de video o imagenes periodicas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que `manifest.json` incluye resultados de validacion por fichero (tamano, SHA-256 y validacion), pero los valores concretos no aparecen en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio menciona que `manifest.json` contiene tamano por archivo, SHA-256 y resultados de validacion, pero no se incluyen cifras concretas de precision ni latencia en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio completo ocupa 0,1 GB y cada variante ONNX es un subconjunto de ese total, por lo que la huella de memoria es muy reducida y compatible con CPU.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por la naturaleza del modelo (detector YOLO-C pequeno cuantizado a INT8), cualquier GPU consumer o de datacenter moderna (RTX 3060, RTX 4090, A100, H100) puede ejecutarlo con holgura.
-- Compatibilidad con GPU consumer: si, el modelo cabe en cualquier GPU consumer actual y tambien en CPU; las variantes INT8 estan pensadas para entornos sin GPU.
-- Opciones de despliegue: ONNX Runtime (CPU/GPU), TensorRT (a traves de la conversion desde ONNX), OpenCV DNN, y frameworks de servido que acepten formato ONNX.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma exacta; el repositorio completo ocupa 0,1 GB y cada variante ONNX individual es significativamente menor.
+- GPU recomendadas: no especificadas por el autor; el modelo es sensiblemente mas ligero que modelos de lenguaje de gran tamano, por lo que cualquier GPU consumer de gama media o superior (por ejemplo RTX 3060 o RTX 4090) es mas que suficiente, y tambien funciona en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquiera; el cuello de botella principal es la resolucion de entrada (320/448/640), no la VRAM.
+- Opciones de despliegue: ONNX Runtime, TensorRT (conversion desde ONNX), OpenVINO, YOLOv10 utilities basadas en ONNX, y en general cualquier runtime compatible con ONNX.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Licencia | Disponibilidad |
+| Modelo | Formato | Clases | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| MegaDetector V6 YOLOv10-C ONNX INT8 (este) | no disponible | 320 / 448 / 640 pixeles | AGPL-3.0 | Hugging Face (`lansing/MegaDetector-V6-yolov10-c-ONNX-int8`) |
-| MegaDetector V6 YOLOv10-C ONNX (base, sin cuantizar) | no disponible | 320 / 448 / 640 pixeles | AGPL-3.0 | Hugging Face (`lansing/MegaDetector-V6-yolov10-c-ONNX`) |
-| MegaDetector upstream (`microsoft/megadetector`) | no disponible | segun version | AGPL-3.0 | GitHub (`microsoft/megadetector`) |
+| MegaDetector V6 YOLOv10-C ONNX INT8 (este) | ONNX INT8 | animal, person, vehicle | AGPL-3.0 | Hugging Face (lansing) |
+| MegaDetector V6 YOLOv10-C ONNX (base) | ONNX | animal, person, vehicle | no disponible en la informacion | Hugging Face (lansing) |
+| MegaDetector original (microsoft/megadetector) | varios (PyTorch/TF) | animal, person, vehicle | no disponible en la informacion | GitHub de Microsoft |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+No se dispone de datos de rendimiento de ninguna de las alternativas en la informacion proporcionada, por lo que no se ofrece comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- La licencia AGPL-3.0 es copyleft fuerte: el uso del modelo en servicios en red puede obligar a liberar el codigo fuente del servicio. Revisar implicaciones antes de uso comercial.
-- El modelo esta especializado en tres clases (`animal`, `person`, `vehicle`); no detecta especies concretas ni otras categorias.
-- Al tratarse de una cuantizacion INT8 con perfil blanket y exclusiones en tres capas, puede haber una perdida de precision respecto al modelo en punto flotante; no se han publicado metricas de esa perdida en la informacion disponible.
-- Riesgo de falsos positivos y falsos negativos en condiciones de baja iluminacion, oclusion o imagenes nocturnas, habitual en camaras de trampa; no se documentan evaluaciones especificas al respecto.
-- La salida `det` con coordenadas en pixeles de entrada exige reescalar si el pipeline espera coordenadas normalizadas.
-- La model card no detalla el conjunto de calibracion (`committed set`) ni si cubre condiciones de campo diversas; la reproducibilidad de la cuantizacion depende de ese conjunto.
-- No se dispone de informacion sobre sesgos del modelo ni sobre evaluaciones por subpoblacion (por ejemplo, diferentes especies o vehiculos).
-- La variante `v9` devuelve 7 canales por candidato; si el consumidor espera el layout `det` debe seleccionar el fichero correspondiente o transformar la salida.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; el modelo se entrena sobre un dataset de camaras trampa del que no se detallan caracteristicas.
+- Riesgo de alucinacion: como detector de objetos, puede producir falsos positivos y falsos negativos, especialmente en objetos pequenos o parcialmente ocultos.
+- Limitaciones de idioma: no aplica (modelo de vision).
+- Restricciones de licencia: la licencia AGPL-3.0 impone obligaciones de copyleft para uso en red; para uso comercial cerrado puede requerirse revisar compatibilidad o negociar licencia con el autor del modelo base.
+- Las salidas deben interpretarse segun el formato elegido (`det` o `v9`); las coordenadas las `det` estan en pixeles de la imagen de entrada.
+- No se ofrecen cifras de precision ni validacion en la model card fuera de la referencia a `manifest.json`.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/lansing/MegaDetector-V6-yolov10-c-ONNX-int8
-- Modelo base en Hugging Face: https://huggingface.co/lansing/MegaDetector-V6-yolov10-c-ONNX
-- Repositorio upstream de MegaDetector: https://github.com/microsoft/megadetector
-- Exportador `megadetector-v6-engine` (revision `2e1b79a`): https://github.com/lansing/megadetector-v6-engine
+- Modelo base: https://huggingface.co/lansing/MegaDetector-V6-yolov10-c-ONNX
+- Upstream MegaDetector: https://github.com/microsoft/megadetector
+- Exportador megadetector-v6-engine: https://github.com/lansing/megadetector-v6-engine

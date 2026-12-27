@@ -1,116 +1,103 @@
 # TensorForger/Steppe-KVAE3.0-to-AyVAE-2D
 
 ## Resumen
+Steppe-KVAE3.0-to-AyVAE-2D es un traductor de espacios latentes desarrollado por TensorForger que convierte las medias posteriores del codificador 2D de KVAE-2D-3.0 (Kandinsky Lab) a codigos del espacio latente de AyVAE-2D. El problema que resuelve es de interoperabilidad entre dos codecs de imagen: aunque AyVAE se inicializo a partir de KVAE, sus codificadores y convenciones latentes no coinciden, por lo que un latente de KVAE no se puede decodificar directamente con AyVAE. El modelo aprende una proyeccion y genera el residuo en el espacio AyVAE, manteniendo fijas las dimensiones originales de la imagen.
 
-Steppe KVAE-2D-3.0 → AyVAE-2D es un traductor de latentes publicado por TensorForger que convierte las medias posteriores del codificador KVAE-2D-3.0 (Kandinsky Lab) en códigos compatibles con el decodificador AyVAE-2D. Aunque AyVAE se inicializó a partir de KVAE, ambos codificadores y sus convenciones de latentes difieren, de modo que este modelo resuelve el problema de puentear dos espacios latentes distintos sin necesidad de recodificar la imagen original en RGB.
+Es relevante para pipelines de difusion e image-to-image donde se quiere migrar de KVAE a AyVAE sin recodificar desde RGB (con la perdida y el coste computacional que ello implica) y para flujos de ampliacion (upscaling) con Steppe-AyVAE-2D y AyVAE-2D. Se distribuye en dos variantes (1 paso y 4 pasos) en formato safetensors, con licencia MIT, e incluye soporte para ComfyUI mediante un paquete standalone. El repositorio ocupa aproximadamente 0,5 GB y el modelo trabaja sobre mapas latentes de forma [B, 32, H/8, W/8] a [B, 48, H/8, W/8].
 
-El modelo es un pequeño traductor (aproximadamente 100 M de parámetros según el nombre de los ficheros) que opera sobre tensores de forma `[B, 32, H/8, W/8]` y produce códigos `[B, 48, H/8, W/8]`, manteniendo fija la resolución espacial. Se distribuye en dos variantes: una destilada de un paso y una base de cuatro pasos corregidos de Euler con shift 1.25. Su relevancia práctica radica en que permite reutilizar latentes ya generados por KVAE-2D-3.0 en el ecosistema AyVAE/Steppe, incluido el upscaler Steppe-AyVAE-2D, sin pasar por una recodificación completa.
+## Especificaciones tecnicas
 
-El repositorio ocupa 0,5 GB y se publica bajo licencia MIT, con integración mediante un paquete Python independiente y un nodo de ComfyUI.
-
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Traductor de latentes (proyección aprendida de la fuente + generación del residuo en espacio AyVAE); arquitectura interna no detallada |
-| Parámetros totales | ~100 M (según el nombre de los ficheros `100M`) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de imagen) |
-| Tipos de cuantización | No disponible; los pesos se distribuyen en safetensors y se ejecutan en BF16 |
-| Idiomas soportados | No disponible (modelo de imagen, sin capacidades lingüísticas) |
+| Arquitectura | No disponible (traductor de latentes con proyeccion aprendida y generacion de residuo en espacio AyVAE) |
+| Parametros totales | No disponible (los nombres de fichero indican la variante de 100M; no se detalla el conteo oficial) |
+| Parametros activos | No disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | No aplica (modelo de imagen sobre tensiones latentes; no dispone de contexto de texto) |
+| Tipos de cuantizacion | BF16 (eager BF16 en las mediciones); no se documentan otras cuantizaciones |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
-| Entrada | `[B, 32, H/8, W/8]` (media posterior cruda de KVAE-2D-3.0) |
-| Salida | `[B, 48, H/8, W/8]` (códigos AyVAE; los últimos 16 canales son cero, imagen opaca) |
-| Pasos de inferencia | 1 (variante destilada) o 4 (variante base, Euler corregido, shift 1.25) |
-| Tamaño del repositorio | 0,5 GB |
+
+Adicionalmente, el mapeo de tensores es: entrada `[B, 32, H/8, W/8]` (media posterior cruda del codificador 2D de KVAE-2D-3.0, antes de normalizacion del dataset) y salida AyVAE `[B, 48, H/8, W/8]`. Los ultimos 16 canales de la salida son ceros, lo que representa una imagen opaca.
 
 ## Arquitectura y entrenamiento
+La informacion disponible no detalla la arquitectura interna (numero de capas, atencion o bloques), pero si el mecanismo funcional: ambos traductores usan una proyeccion aprendida de la fuente y generan el residuo en el espacio AyVAE. La variante base aplica cuatro pasos Euler corregidos con shift 1.25; la variante de un paso se destilo a partir de la de cuatro pasos. El modelo se evalua en inferencia BF16 en modo eager sobre CUDA.
 
-El traductor no es un modelo generativo de imagen en sentido estricto, sino un módulo de traducción entre espacios latentes. Toma la media posterior cruda del codificador 2D de KVAE-2D-3.0 (antes de la normalización del dataset) y aprende una proyección de esa fuente sobre la que genera un residuo en el espacio de AyVAE. El resultado conserva la rejilla espacial original: una imagen de 1024 × 1024 produce una rejilla latente de 128 × 128 tanto en la entrada como en la salida.
-
-La variante base ejecuta cuatro pasos corregidos de Euler con shift 1.25, y la variante de un paso fue destilada a partir de la de cuatro pasos. No se detalla en la información disponible el número de tokens, la composición del dataset de entrenamiento ni si se emplearon técnicas de ajuste por preferencias; el autor indica que el codificador de referencia de KVAE-2D-3.0 se usó para preparar los latentes fuente a partir de imágenes RGB generadas con FLUX.2 Klein 4B y Z-Image Turbo, y que el benchmark se realizó sobre 1.000 fotografías de Axis-V1.
+No se publican datos sobre la composicion del dataset de entrenamiento, el numero de tokens o imagenes vistas, ni sobre el uso de tecnicas de alineacion. Si se documenta el protocolo de evaluacion: el codificador fuente del VAE codifico 1.000 fotografias de Axis-V1 a 1024 x 1024; las rutas nativa y traducida decodifican al mismo tamano sin upscaling, y el Patch FID se calcula sobre recortes nativos de 256 x 256. Los latentes fuente de la galeria se obtuvieron codificando imagenes RGB generadas con FLUX.2 Klein 4B y Z-Image Turbo.
 
 ## Capacidades
-
-- Traducción de latentes de KVAE-2D-3.0 a códigos AyVAE-2D a resolución original (sin reescalado).
-- Funciona como etapa intermedia antes de decodificar con AyVAE-2D en modo Medium o High.
-- Compatible con el upscaler Steppe-AyVAE-2D para duplicar ambos lados de la imagen antes de la decodificación.
-- Dos modos de inferencia: un paso (destilado, menor latencia) y cuatro pasos (mayor fidelidad).
-- Integración con ComfyUI mediante el nodo ComfyUI-Steppe y con Python mediante el paquete `steppe`.
-- No dispone de capacidades de generación de texto, razonamiento, código, tool calling, agentes ni multilingüismo.
+- Traduccion de latentes KVAE-2D-3.0 (32 canales) a latentes AyVAE-2D (48 canales) preservando anchura y altura originales con stride 1/8.
+- Generacion del residuo en el espacio AyVAE sobre la proyeccion de la fuente, en 1 paso o 4 pasos.
+- Compatibilidad con flujos de ampliacion encadenados a Steppe-AyVAE-2D (escala 2x y 4x) y decodificacion posterior con AyVAE-2D en esfuerzo High y Medium.
+- Integracion con ComfyUI mediante el paquete ComfyUI-Steppe y uso en Python con los modulos `load_translator`, `load_ayvae` y `TranslateSettings`.
+- Salida opaca garantizada: los 16 canales extra se dejan a cero.
+- No dispone de capacidades de texto, razonamiento, codigo, tool calling, agentes ni multimodalidad de lenguaje; su dominio es exclusivamente el procesado de latentes de imagen.
 
 ## Casos de uso
-
-- Reutilización de latentes existentes: si un pipeline ya ha generado latentes con KVAE-2D-3.0, este traductor permite pasarlos a AyVAE sin volver a codificar la imagen en RGB, ahorrando una pasada completa del codificador.
-- Integración en flujos de ComfyUI: el nodo ComfyUI-Steppe permite insertar la traducción entre un nodo que produce latentes KVAE y un decodificador AyVAE, manteniendo el grafo de trabajo existente.
-- Tuberías de upscaling 2× y 4×: encadenando el traductor con Steppe-AyVAE-2D se obtienen ampliaciones de mayor calidad que un reescalado bicúbico, como muestran los ejemplos de la abeja y la ballena del repositorio.
-- Evaluación comparativa de codecs: investigadores que comparan KVAE-2D-3.0 y AyVAE-2D pueden decodificar los mismos latentes por ambas rutas y medir diferencias de FID, Patch FID y PSNR.
-- Procesado por lotes de imágenes generadas: al ser un modelo de ~100 M de parámetros con 32,7 ms por traducción a 1024² en una RTX 5090, es viable traducir lotes grandes en pipelines de producción.
-- Restauración de detalle en imágenes impresas o grabados: el ejemplo de la estampa marina a tamaño original muestra que la traducción a AyVAE High preserva el grano del papel y las líneas finas del grabado.
-- Prototipado rápido en Python: el paquete `steppe` expone `load_translator`, `translate` y `load_ayvae`, lo que facilita scripts de experimentación sin depender de la interfaz de ComfyUI.
+- Migracion de pipelines difusion de KVAE a AyVAE: si un proyecto genera imagenes con modelos que producen latentes KVAE-2D-3.0, el traductor permite decodificar con AyVAE-2D sin volver a codificar desde RGB, evitando la perdida de reconstruccion del paso de recodificacion.
+- Ampliacion (upscaling) encadenada: para obtener 2x o 4x, se traduce el latente KVAE a AyVAE en una o cuatro pasos y se pasa el resultado por Steppe-AyVAE-2D antes de decodificar con AyVAE-2D High; el pipeline completo mantiene la resolucion base y escala en el espacio latente.
+- Restauracion o retoque image-to-image en ComfyUI: mediante el nodo del paquete ComfyUI-Steppe, se introducen latentes KVAE en un flujo de edicion basado en AyVAE para aplicar modificaciones y decodificar con el codec objetivo.
+- Generacion de comparativas de calidad entre codecs: el protocolo de evaluacion (1.000 imagenes Axis-V1 a 1024 x 1024, Patch FID en recortes 256 x 256, FID y PSNR) permite reproducir mediciones para decidir que codec usar en produccion.
+- Prototipado rapido con la variante de 1 paso: 32,7 ms por traduccion a 1024 x 1024 en una RTX 5090 (mediana de 60 ejecuciones en caliente, batch 1, BF16 eager) la hacen adecuada para iteracion interactiva en entornos de diseno.
+- Investigacion sobre espacios latentes: el modelo sirve como sonda para estudiar la relacion geometrica entre dos codecs emparentados (AyVAE inicializado desde KVAE), comparando medias posteriores crudas y convenciones de normalizacion.
+- Evaluacion de galerias y demos interactivas: los Spaces de galeria y de upscale del autor ilustran el flujo completo y sirven de referencia para integraciones propias.
 
 ## Benchmarks y rendimiento
 
-El autor evaluó 1.000 fotografías de Axis-V1 codificadas a 1024 × 1024 con el VAE fuente, decodificando a la misma resolución sin upscaling. Patch FID se calcula con recortes nativos de 256 × 256.
+Los datos publicados comparan rutas de decodificacion sobre 1.000 fotografias Axis-V1 codificadas a 1024 x 1024, sin upscaling:
 
-| Ruta de decodificación | Patch FID ↓ | FID ↓ | PSNR (dB) ↑ |
+| Ruta de decodificacion | Patch FID (menor es mejor) | FID (menor es mejor) | PSNR en dB (mayor es mejor) |
 |---|---:|---:|---:|
-| Nativa | 1,698 | **0,929** | **37,33** |
-| 1 paso → High | 0,524 | 1,229 | 36,41 |
-| 4 pasos → High | **0,517** | 1,196 | 36,43 |
-| 1 paso → Medium | 0,727 | 1,451 | 35,57 |
-| 4 pasos (resto de filas) | No disponible en la información proporcionada | | |
+| Nativa | 1.698 | 0.929 | 37.33 |
+| 1 paso -> High | 0.524 | 1.229 | 36.41 |
+| 4 pasos -> High | 0.517 | 1.196 | 36.43 |
+| 1 paso -> Medium | 0.727 | No disponible | No disponible |
 
-Tiempos de inferencia medidos por el autor (mediana de 60 traducciones en caliente, RTX 5090, batch 1, BF16 eager, incluyendo transferencias CPU-GPU de un latente sintético con semilla para 1024 × 1024):
+Rendimiento temporal (mediana de 60 traducciones en caliente, RTX 5090, batch 1, BF16 eager, incluyendo transferencias CPU-GPU y de vuelta para un latente sintetico con semilla de 1024 x 1024):
 
-| Fichero | Pasos | Tiempo a 1024² |
+| Fichero del traductor | Pasos | Tiempo a 1024² |
 |---|---:|---:|
-| `steppe_kvae_3_0_to_ayvae_2d_100M_1step.safetensors` | 1 | 32,7 ms |
-| `steppe_kvae_3_0_to_ayvae_2d_100M_base.safetensors` | 4 | 125,4 ms |
+| `steppe_kvae_3_0_to_ayvae_2d_100M_1step.safetensors` | 1 | 32.7 ms |
+| `steppe_kvae_3_0_to_ayvae_2d_100M_base.safetensors` | 4 | 125.4 ms |
+
+No se han publicado resultados de benchmarks de otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible de forma explícita; con ~100 M de parámetros en BF16 el peso ocupa del orden de 200 MB, más el estado de activaciones de los latentes de 128 × 128 × 32/48 canales, por lo que cabe holgadamente en cualquier GPU consumer moderna.
-- GPU recomendadas: el autor reporta mediciones en una RTX 5090; por tamaño del modelo, tarjetas como RTX 3060, RTX 4070, RTX 4090 o superiores son suficientes. GPU de datacenter (A100, H100) no son necesarias.
-- Cabe en GPU consumer: sí, con amplio margen; el cuello de botella será el decodificador AyVAE-2D y el upscaler Steppe-AyVAE-2D, no el traductor.
-- Opciones de despliegue: paquete Python `steppe` (con `load_translator`, `TranslateSettings` y `load_ayvae`), nodo de ComfyUI (ComfyUI-Steppe), y carga directa de los safetensors. No se mencionan soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: 32,7 ms por traducción de un paso y 125,4 ms de cuatro pasos a 1024² en RTX 5090, batch 1. La generación, el upscaling y la decodificación del VAE se miden por separado.
+- VRAM estimada: no se publica una cifra explicita; el repositorio ocupa 0,5 GB e incluye dos ficheros de traductor con un codigo de variante "100M", por lo que la huella de pesos es pequena y cabe con holgura en tarjetas consumer. Las mediciones se realizaron con BF16 y batch 1.
+- GPU recomendadas: el autor reporta mediciones en RTX 5090; por tamano, el modelo puede ejecutarse en cualquier GPU CUDA moderna, incluidas RTX 4090 y tarjetas de gama media, aunque no se documentan tiempos para estas.
+- Cabe en GPU consumer: si, segun el tamano del repositorio y las cifras de 100M en los nombres de fichero, aunque no se detalla la VRAM minima de la decodificacion AyVAE asociada.
+- Opciones de despliegue: paquete standalone de Python (`steppe`, con `TranslateSettings`, `load_translator`, `load_ayvae`) y nodos ComfyUI del repositorio ComfyUI-Steppe. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: 32,7 ms (1 paso) y 125,4 ms (4 pasos) por latente de 1024 x 1024 en RTX 5090, batch 1, BF16 eager, incluyendo transferencias. La generacion, el upscaling y la decodificacion del VAE son etapas separadas y no estan incluidas en esas cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Resolución latente | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Steppe KVAE-2D-3.0 → AyVAE-2D | Traductor de latentes | ~100 M | `[B, 32, H/8, W/8]` → `[B, 48, H/8, W/8]` | MIT | Hugging Face, ComfyUI-Steppe |
-| Steppe-AyVAE-2D | Upscaler de latentes AyVAE | 500 M (variante one-step citada) | Duplica ambos lados | No disponible | Hugging Face |
-| AyVAE-2D | Decodificador VAE | No disponible | `[B, 48, H/8, W/8]` | No disponible | Hugging Face |
-| KVAE-2D-3.0 | Codificador/decodificador VAE | No disponible | `[B, 32, H/8, W/8]` | No disponible | Hugging Face (Kandinsky Lab) |
+| Aspecto | Steppe-KVAE3.0-to-AyVAE-2D | Steppe-AyVAE-2D | AyVAE-2D |
+|---|---|---|---|
+| Funcion | Traduccion de latentes KVAE a AyVAE | Ampliacion de latentes AyVAE | Decodificacion de latentes AyVAE a RGB |
+| Tamano | Variantes con etiqueta 100M | Variante Recursive 500M | No disponible |
+| Entrada/salida | [B, 32, H/8, W/8] -> [B, 48, H/8, W/8] | Latentes AyVAE ampliados | Latentes -> RGB |
+| Licencia | MIT | No disponible en la informacion | No disponible en la informacion |
+| Disponibilidad | Hugging Face y ComfyUI-Steppe | Hugging Face | Hugging Face |
 
-No se dispone de otros traductores de latentes comparables en la información proporcionada. La comparativa se limita a los componentes del mismo ecosistema Steppe/AyVAE con los que este modelo se encadena.
+El codec fuente, Kandinsky Lab KVAE-2D-3.0, es el modelo con el que se define la compatibilidad de entrada; no se dispone de sus especificaciones detalladas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Solo acepta entradas de KVAE-2D-3.0: la media posterior cruda del codificador 2D antes de la normalización del dataset. Un fichero que se cargue como un VAE no relacionado puede producir un stride distinto y resultados incorrectos.
-- Verificación obligatoria de forma: una imagen de 1024 × 1024 debe dar una rejilla latente de 128 × 128; si no es así, la entrada no es compatible.
-- El cargador de VAE estándar de ComfyUI no tiene codificador nativo para este formato, por lo que es necesario usar el paquete independiente o el nodo ComfyUI-Steppe.
-- La decodificación nativa de KVAE obtiene mejor FID (0,929 frente a 1,196-1,229) y mejor PSNR (37,33 dB frente a 36,41-36,43 dB) que la ruta traducida; la ventaja de la traducción aparece en Patch FID, donde baja de 1,698 a 0,517-0,524.
-- El modo Medium degrada la calidad respecto a High (Patch FID 0,727 frente a 0,524 en un paso).
-- En ampliaciones, las venas más finas pueden reconectarse de forma distinta tras el reescalado, según advierte el propio autor en el ejemplo de la hoja a contraluz.
-- Los últimos 16 canales de la salida se fijan a cero, lo que representa una imagen opaca; no hay soporte para canal alfa.
-- No hay información sobre sesgos, alucinación ni comportamiento multilingüe porque el modelo no procesa texto.
-- La licencia MIT permite uso comercial, pero las licencias de los modelos y datasets del ecosistema (KVAE-2D-3.0, AyVAE-2D, Axis-V1) deben verificarse por separado; el ejemplo de la hoja cita Axis-V1 bajo CC BY 4.0.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el mismo día, por lo que no existe validación comunitaria independiente.
+- Requiere la media posterior cruda del codificador 2D de KVAE-2D-3.0, antes de normalizacion del dataset; un fichero que cargue como un VAE no relacionado puede producir un stride distinto y resultados invalidos. Se debe verificar que una imagen de 1024 x 1024 da una rejilla latente de 128 x 128.
+- El cargador VAE estandar de ComfyUI no dispone de codificador nativo para el formato KVAE; los ejemplos de la model card son comparativas de imagen y requieren el codificador de referencia o el paquete standalone.
+- La salida es siempre opaca (ultimos 16 canales a cero), por lo que no admite imagenes con canal alfa.
+- Riesgo de alucinacion en la reconstruccion de detalle fino: en el ejemplo documentado de una hoja a contraluz, las nerviaciones mayores mantienen su forma, pero las mas pequenas pueden reconectarse de forma distinta tras la ampliacion.
+- La traduccion degrada ligeramente la fidelidad respecto a la decodificacion nativa: PSNR baja de 37,33 dB a 36,41-36,43 dB y FID sube de 0,929 a 1,196-1,229, si bien el Patch FID mejora de 1,698 a 0,517-0,524.
+- No se documentan sesgos, idiomas, ni comportamiento fuera del dominio de fotografias naturales e ilustraciones evaluadas.
+- No se especifican restricciones de uso comercial; la licencia MIT las permite de forma general, pero el encadenamiento con AyVAE-2D y KVAE-2D-3.0 puede estar sujeto a las condiciones de esos modelos, no detalladas aqui.
+- No se documenta soporte de cuantizacion a 8 o 4 bits ni de aceleradores no CUDA (CPU, ROCm); el pie de ejemplo asume CUDA.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/TensorForger/Steppe-KVAE3.0-to-AyVAE-2D
-- Galería interactiva: https://huggingface.co/spaces/TensorForger/Steppe-2-Gallery
-- Demo de upscaling: https://huggingface.co/spaces/TensorForger/Steppe
-- Colección Steppe 2: https://huggingface.co/collections/TensorForger/steppe-2-6b28d25d42795f912a66bdd2
-- Repositorio ComfyUI-Steppe: https://github.com/TensorForger/ComfyUI-Steppe
-- KVAE-2D-3.0 (Kandinsky Lab): https://huggingface.co/kandinskylab/KVAE-2D-3.0
-- AyVAE-2D: https://huggingface.co/TensorForger/AyVAE-2D
-- Pesos de AyVAE-2D: https://huggingface.co/TensorForger/AyVAE-2D/blob/main/ayvae_2d.safetensors
-- Upscaler Steppe-AyVAE-2D: https://huggingface.co/TensorForger/Steppe-AyVAE-2D
-- Dataset Axis-V1: https://huggingface.co/datasets/refine-axis/axis-v1_1k
-- Imagen de ejemplo (hoja a contraluz): https://huggingface.co/datasets/refine-axis/axis-v1_1k/blob/main/Nature_%26_Macro%20Texture/nature%26macro_121.jpg
+- [TensorForger/Steppe-KVAE3.0-to-AyVAE-2D](https://huggingface.co/TensorForger/Steppe-KVAE3.0-to-AyVAE-2D)
+- [Kandinsky Lab KVAE-2D-3.0](https://huggingface.co/kandinskylab/KVAE-2D-3.0)
+- [TensorForger/AyVAE-2D](https://huggingface.co/TensorForger/AyVAE-2D)
+- [TensorForger/Steppe-AyVAE-2D](https://huggingface.co/TensorForger/Steppe-AyVAE-2D)
+- [Steppe 2 collection](https://huggingface.co/collections/TensorForger/steppe-2-6b28d25d42795f912a66bdd2)
+- [Steppe-2-Gallery](https://huggingface.co/spaces/TensorForger/Steppe-2-Gallery)
+- [Steppe (Space de upscale)](https://huggingface.co/spaces/TensorForger/Steppe)
+- [ComfyUI-Steppe (repositorio)](https://github.com/TensorForger/ComfyUI-Steppe)
+- [Dataset Axis-V1](https://huggingface.co/datasets/refine-axis/axis-v1_1k)

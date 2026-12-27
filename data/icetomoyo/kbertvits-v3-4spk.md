@@ -2,107 +2,117 @@
 
 ## Resumen
 
-KBertViTs v3 (identificador `icetomoyo/kbertvits-v3-4spk`) es un modelo de síntesis de voz (text-to-speech) no autorregresivo, bilingüe mandarín-inglés con soporte de code-switching, desarrollado por el usuario icetomoyo. Empaquetado en ONNX con cuantización híbrida int8 en un único bundle de 133,81 MiB, está diseñado para ejecutarse sin Python ni PyTorch, directamente embebido en procesos Node.js y Electron.
+`kbertvits-v3-4spk` es un modelo de texto a voz (TTS) no autorregresivo, bilingue chino-ingles, desarrollado por el usuario icetomoyo y publicado en Hugging Face el 21 de diciembre de 2026. Su propuesta principal es ofrecer sintesis de voz de 24 kHz con calidad util para produccion en un paquete de solo 110,85 millones de parametros y 144,77 MiB en formato ONNX, pensado para ejecutarse con un runtime de Node.js sin dependencias de Python.
 
-El modelo combina un encoder de texto basado en ModernBERT-CJE-tiny con un generador de flujo continuo OT-CFM (flow matching) de 10 pasos y un vocoder HiFTNet derivado de Fun-CosyVoice3. Con 109,9 millones de parámetros, genera audio a 24 kHz y ofrece cuatro voces integradas con licencia comercial limpia (`kbot_lin`, `kbot_mio`, `kbot_chen`, `kbot_su`).
+El modelo resuelve el problema del despliegue de TTS neural en entornos de escritorio y aplicaciones Electron, donde la ausencia de Python y la necesidad de baja latencia suponen restricciones fuertes. La version v3.1 incorpora un predictor de duraciones a nivel de frase completa que gestiona de forma nativa las pausas entre oraciones, la respiracion y los saltos de linea o parrafo, algo que la version v3.0 resolvia con un predictor Conv1d mas limitado.
 
-Su relevancia radica en el rendimiento en tiempo real sobre hardware modesto: 2,1×–2,8× en CPU pura, 4,0× en iGPU Intel y hasta 35× en GPU con DirectML, con una latencia estable de unos 170 ms por cláusula en RTX 5080. Está orientado a aplicaciones de escritorio offline donde no se quiere arrastrar una cadena de dependencias Python/FFmpeg.
+La relevancia actual del modelo reside en su combinacion de tamano reducido, licencia MPL-2.0, soporte de code-switching zh-en y cifras de rendimiento declaradas en CPU (2,2x tiempo real), iGPU Intel (4,0x) y GPU NVIDIA RTX 5080 con DirectML (hasta 35x). Incluye cuatro voces integradas (`kbot_lin`, `kbot_mio`, `kbot_chen` y `kbot_su`) y requiere `@kbertvits/runtime >= 0.1.3`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No autorregresiva: ModernBERT-CJE-tiny (encoder de texto) + OT-CFM de 10 pasos (flow matching) + HiFTNet (vocoder, de Fun-CosyVoice3) |
-| Parametros totales | 109,9 M |
+| Arquitectura | No autorregresiva: ModernBERT-CJE-tiny + transformer RoPE de 2 capas para prediccion de prosodia y duraciones + OT-CFM (flow matching) en 10 pasos + vocoder HiFTNet (Fun-CosyVoice3, Apache-2.0) |
+| Parametros totales | 110,85 M |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo TTS por cláusula, no de contexto textual) |
-| Tipos de cuantizacion | ONNX int8 híbrido (bundle de 133,81 MiB) |
-| Idiomas soportados | Chino mandarín (zh), inglés (en), code-switching zh-en |
+| Longitud de contexto | No disponible (la ventana se define en frames de audio; el runtime usa buckets de 320 frames en DirectML) |
+| Tipos de cuantizacion | ONNX (INE / cuantizacion discreta); no se detallan variantes int8 o fp16 en la informacion disponible |
+| Idiomas soportados | Chino mandarin (`zh`), ingles (`en`) y mezcla zh-en (code-switching) |
 | Licencia | MPL-2.0 |
-| Formato de pesos | ONNX (runtime Node.js / Electron, sin Python) |
+| Formato de pesos | ONNX (bundle offline de 144,77 MiB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una cadena TTS no autorregresiva en tres etapas: un encoder de texto ModernBERT-CJE-tiny que procesa la entrada bilingüe, un generador acústico OT-CFM (Optimal Transport Conditional Flow Matching) de 10 pasos que produce las características acústicas, y un vocoder HiFTNet (procedente de Fun-CosyVoice3, con licencia Apache-2.0) que convierte las características en audio a 24 kHz. No hay decodificación autoregresiva ni caché KV, lo que elimina la latencia acumulada típica de los TTS AR y permite un procesamiento por lotes de cláusulas.
+El pipeline es completamente no autorregresivo. El texto se procesa con un codificador ModernBERT-CJE-tiny que genera representaciones contextuales sensibles a la puntuacion. Sobre ellas actua un transformer RoPE de dos capas que predice la prosodia y las duraciones de la frase completa, lo que permite modelar pausas jerarquicas (niveles `SP` y `;`), respiracion entre oraciones y cortes por salto de linea o parrafo. A continuacion, un modulo OT-CFM de flow matching genera el espectrograma en 10 pasos, que se decodifica a audio de 24 kHz mediante el vocoder HiFTNet derivado de Fun-CosyVoice3 (licenciado Apache-2.0).
 
-El modelo viene con cuatro voces preentrenadas comercialmente limpias: `kbot_lin` (femenina, natural, zh/en/zh-en), `kbot_mio` (femenina conversacional, zh/zh-en), `kbot_chen` (masculina de locución, zh/en) y `kbot_su` (femenina expresiva, zh/zh-en). El repositorio incluye una CLI de ajuste fino de voces descrita como "AI-native" y un Skill en el proyecto GitHub asociado. No se detallan en la información proporcionada el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO.
+El model card indica entrenamiento con multiples oraciones por muestra y features de puntuacion contextuales de ModernBERT, pero no detalla el numero de horas de audio, la composicion del dataset, el proceso de anotacion ni si se empleo algun ajuste por preferencia o recompensa. Tampoco se especifica el hardware de entrenamiento ni el numero de tokens de texto procesados. La innovacion tecnica destacable es el predictor de duraciones Transformer por frase completa, que sustituyo al predictor Conv1d de la version v3.0 y permite detectar silencios naturales de forma implicita (en la comparativa del propio card, la misma frase de tres oraciones pasa de 5,36 s en v3.0 a 6,04 s en v3.1, con 0,68 s adicionales de respiracion).
 
 ## Capacidades
 
-- Síntesis de voz bilingüe chino mandarín e inglés con soporte de code-switching (frases mixtas zh-en).
-- Generación de audio a 24 kHz en tiempo real sobre CPU pura, iGPU y GPU.
-- Cuatro voces integradas con perfiles distintos (femenino natural, femenino conversacional, masculino de locución, femenino expresivo).
-- Ejecución sin Python, PyTorch ni FFmpeg: embebido directo en Node.js y Electron.
-- Inferencia en procesos Node ESM con RSS de 757–760 MiB en CPU 6T/4T.
-- Ajuste fino de voces mediante CLI incluida en el repositorio GitHub del proyecto.
-- No dispone de tool calling, capacidades de agente, visión, audio de entrada ni modo de razonamiento: es exclusivamente un modelo TTS.
+- Sintesis de voz de 24 kHz con cuatro voces comerciales integradas: `kbot_lin` (Lin), `kbot_mio` (Mio), `kbot_chen` (Chen) y `kbot_su` (Su).
+- Generacion bilingue chino-ingles con soporte nativo de code-switching en una misma oracion.
+- Control de prosodia multi-oracion: pausas tras puntuacion tipo `SP` y `;`, respiracion natural y pausas distintas para salto de linea simple y doble.
+- Inferencia no autorregresiva que reduce la latencia y eliminaba la deriva acumulativa tipica de los modelos AR.
+- Ejecucion en runtime de Node.js sin Python (`@kbertvits/runtime >= 0.1.3`) y CLI incluida (`node runtime/cli.mjs`).
+- Aceleracion por proveedor con DirectML en Windows (GPU NVIDIA e iGPU Intel) y ejecucion en CPU en Windows, Linux aarch64 y macOS Apple Silicon.
+- Inferencia determinista con control de semilla, lo que permite reproducir muestras identicas.
+- No se declaran capacidades de clonacion de voz a partir de audio de referencia, vision, audio de entrada ni tool calling.
 
 ## Casos de uso
 
-- Asistente de voz local en aplicaciones Electron: el modelo se embebe en el proceso principal de Node sin dependencias externas, permitiendo respuestas habladas offline en escritorio con latencia de ~170 ms por cláusula en GPU DirectML.
-- Lectura de notificaciones y alertas en sistemas de escritorio: con 2,1×–2,8× de tiempo real en CPU pura, puede sintetizar mensajes cortos en segundo plano sin bloquear la interfaz ni requerir GPU.
-- Atención al cliente en kiosco o terminal: las cuatro voces comercialmente limpias permiten ofrecer varios perfiles de locutor (femenino natural, masculino de locución) en un mismo producto sin licencias adicionales.
-- Narración de contenido técnico mixto zh-en: el soporte de code-switching permite leer documentación o tutoriales que mezclan términos ingleses (API, PR review, versiones) en frases en chino sin cambiar de modelo.
-- Accesibilidad y lectura de pantalla en aplicaciones de escritorio: el bundle de 133,81 MiB y la ausencia de Python facilitan distribuir un lector de voz integrado en instaladores ligeros.
-- Generación de audio para prototipos y demos en Node.js: la CLI `runtime/cli.mjs` permite sintetizar WAV directamente desde línea de comandos sin postprocesado, útil para pruebas A/B y validación de voces.
-- Integración en pipelines de CI para pruebas de regresión de audio: la naturaleza no autorregresiva y determinista por lotes de cláusulas facilita comparar salidas entre versiones del modelo.
+- Aplicaciones de escritorio Electron: el modelo se distribuye como bundle ONNX de 144,77 MiB y se ejecuta en un proceso Node.js, por lo que un cliente Electron puede incorporar TTS offline sin empaquetar Python ni requerir red.
+- Asistentes locales con contenido sensible: al no enviarse texto a servicios en la nube, encaja en asistentes para entornos con requisitos de confidencialidad, con latencia de 169-176 ms por oracion en RTX 5080 con DirectML.
+- Lectura de notificaciones y avisos en tiempo real: un RTF de 0,029 en GPU y de 0,25 en iGPU Intel permite hablar avisos breves dentro de un bucle de interfaz sin bloquear el hilo de render.
+- Narracion de contenido en chino e ingles en un mismo texto: el soporte de code-switching evita concatenar dos motores TTS y mantiene una prosodia coherente en documentos tecnologicos o articulos con terminos en ingles.
+- Lectura de documentos con jerarquia: el modelo interpreta saltos de linea (listas) y lineas vacias (parrafos), lo que resulta util para leer correos, changelogs o informes estructurados.
+- Servidores Linux aarch64 o Raspberry Pi: con 2,8x tiempo real en un contenedor de 6 vCPU sobre aarch64, es viable para agentes de voz en dispositivos de bajo consumo.
+- Scripts y automatizacion en Node.js: un script puede sintetizar varios clips en lote desde una CI de generacion de contenido sin instalar PyTorch ni descargar modelos de varios gigabytes.
+- Educacion de idiomas: la conmutacion zh-en permite generar ejercicios con frases mixtas y comparar prosodia entre dos voces distintas (dos hablantes) manteniendo el mismo contenido.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido por el autor en síntesis continua de 5 frases (1,50 s – 6,14 s), con `provider: "auto"` y `warmup()`:
+El model card publica metricas de rendimiento y de calidad objetiva, pero no resultados de benchmarks de calidad subjetiva de voz (MOS) ni de evaluacion linguistica. Las cifras disponibles son:
 
-| Plataforma y hardware | Carga | Warmup | Latencia estable por frase | Mejor RTF (6,14 s) |
-|---|---:|---:|---|---|
-| Windows · NVIDIA RTX 5080 (DirectML dev 0) | 1,81 s | 1,42 s | 169–176 ms (bucket 320f, 0 jitter) | 0,029 (35× RT) |
-| Windows · Intel iGPU (DirectML dev 1) | 2,50 s | 7,60 s | 1.477–1.535 ms (bucket 320f, 0 jitter) | 0,250 (4,0× RT) |
-| Linux aarch64 (Colima Docker 6 vCPU, CPU 6T) | 721 ms | ~110 ms | 2.227 ms (cláusula de 6,14 s) | 0,363 (2,8× RT) |
-| macOS · Apple M2 Max (CPU 6T) | 662 ms | 114 ms | 636–2.431 ms (1,50–6,14 s) | 0,386 (2,6× RT) |
-| Windows · Core Ultra 7 270K (CPU 6T) | 1,38 s | 109 ms | 2.881 ms (cláusula de 6,14 s) | 0,469 (2,1× RT) |
+| Metrica | Valor |
+|---|---|
+| Parametros | 110,85 M |
+| Tamano del bundle | 144,77 MiB (ONNX offline) |
+| RTF en RTX 5080 (DirectML) | 0,029 (35x tiempo real) |
+| RTF en iGPU Intel (DirectML) | 0,250 (4,0x tiempo real) |
+| RTF en Linux aarch64 (CPU 6T, Colima Docker) | 0,363 (2,8x tiempo real) |
+| RTF en macOS Apple M2 Max (CPU 6T) | 0,386 (2,6x tiempo real) |
+| RTF en Core Ultra 7 270K (CPU 6T) | 0,469 (2,1x tiempo real) |
+| Latencia por oracion en RTX 5080 | 169-176 ms (bucket de 320 frames) |
+| Calidad objective (Mel-L1 delta frente a v3.0) | 0,0155 |
+| Diferencia de duracion (frames) | 0,0 |
 
-Comparativa A/B en la misma máquina y proceso Node (CPU 4T) frente a MOSS-TTS-Nano-INT8:
+Comparativa declarada en el propio card frente a MOSS-TTS-Nano-INT8 (375,93 MiB, autorregresivo), misma maquina y 4 hilos de CPU:
 
-| Caso | KBertViTs v3 (133,81 MiB, no AR) | MOSS-TTS-Nano-INT8 (375,93 MiB, AR) |
+| Prompt | KBertViTs v3 (no AR) | MOSS-TTS-Nano-INT8 (AR) |
 |---|---|---|
-| Caso 1 · Asistente ZH | 3,27 s CPU 4T / 204 ms RTX 5080 DML · 5,74 s de audio | 5,59 s CPU 4T · 9,04 s de audio (+57 % de arrastre) |
-| Caso 2 · Mezcla técnica ZH-EN | 4,35 s CPU 4T / 759 ms RTX 5080 DML (512f) · 7,26 s de audio | 5,82 s CPU 4T · 8,96 s de audio |
+| Caso 1: asistente zh | 204 ms en RTX 5080 DML · 3,27 s en CPU 4 hilos · 5,74 s de audio | 5,59 s en CPU · 9,04 s de audio (57% mas lento) |
+| Caso 2: tech mix zh-en | 759 ms en RTX 5080 DML (512 frames) · 4,35 s en CPU 4 hilos | 5,82 s en CPU · 8,96 s de audio |
 
-No se han publicado resultados de benchmarks estandarizados (MOS, WER, MMLU u otros) en la información disponible.
+Nota: las cifras son las publicadas por el autor; no se han localizado evaluaciones independientes ni MOS. El esquema de buckets de 320 frames en DirectML implica que el RTF mejora a medida que la frase se acerca a los 6,40 s, por lo que las frases muy cortas presentan un rendimiento relativo peor.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la información proporcionada; el bundle ONNX ocupa 133,81 MiB en disco y el proceso Node ronda 757–760 MiB de RSS en CPU.
-- GPU recomendadas: NVIDIA RTX 5080 con DirectML (hasta 35× tiempo real), iGPU Intel con DirectML (4,0×). Compatible con cualquier GPU que soporte DirectML u otro backend ONNX Runtime.
-- Cabe en GPU de consumo: sí, el modelo es de 109,9 M de parámetros y el bundle es de 133,81 MiB; funciona en iGPU Intel y en GPUs de consumo con DirectML.
-- CPU: funciona en CPU pura con 2,1×–2,8× tiempo real en Core Ultra 7 270K, Apple M2 Max y Linux aarch64 de 6 vCPU.
-- Opciones de despliegue: ONNX Runtime embebido en Node.js ESM (sin Python), CLI `runtime/cli.mjs`, integración en Electron. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo TTS ONNX).
-- Latencia y throughput: ~170 ms por cláusula en RTX 5080 DirectML; RTF 0,029 en el mejor caso; 2,1×–2,8× en CPU pura.
+- VRAM estimada: el bundle es de 144,77 MiB; con overhead de runtime se espera un consumo bajo, pero no se publica cifra exacta de VRAM. Consultar la documentacion del runtime para el pico en GPU.
+- GPU compatibles segun resultados publicados: NVIDIA RTX 5080 via DirectML (35x tiempo real) e iGPU Intel (4,0x). Otros modelos NVIDIA no se han probado en el card.
+- GPU de consumo: el modelo cabe en cualquier GPU consumer moderna gracias a su tamano; no se indica soporte de CUDA nativo, de modo que la ruta soportada es DirectML (Windows) o CPU.
+- CPU: funciona en Core Ultra 7 270K (2,1x), Apple M2 Max (2,6x) y aarch64 con 6 vCPU (2,8x). Con 4 hilos en CPU se obtienen 3,27 s para el Caso 1.
+- Despliegue: `@kbertvits/runtime >= 0.1.3` sobre Node.js; CLI `node runtime/cli.mjs`. No se declaran integraciones con vLLM, llama.cpp, Ollama ni TGI, que no son relevantes para un TTS ONNX.
+- Latencia y throughput: 169-176 ms por oracion en RTX 5080 y 636-2.431 ms por oracion en Apple M2 Max; el tiempo de carga varia de 662 ms (M2 Max) a 2,50 s (iGPU Intel) y el warmup de 109 ms a 7,60 s segun plataforma.
+- Hardware minimo razonable: cualquier maquina con CPU de 4 o mas hilos, dado que incluso en CPU se mantiene por encima del tiempo real, aunque con menos margen que en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Huella offline | Latencia / RTF | Stack de ejecución |
-|---|---:|---:|---|---|
-| KBertViTs v3 — DirectML GPU | 109,9 M | 133,81 MiB (1×) | RTX 5080 ~170 ms (hasta 35×) · iGPU Intel ~1,5 s (4,0×) | Sin Python (Node ESM en proceso) |
-| KBertViTs v3 — CPU pura 6T/4T | 109,9 M | 133,81 MiB (1×) | Win 2,1× · M2 Max 2,6× · Linux 2,8× / 3,49 s 4T de media (1,55× vs MOSS) | Sin Python (757–760 MiB RSS) |
-| MOSS-TTS-Nano-INT8 — CPU 4T (AR) | ~100 M+ | 375,93 MiB (2,8×) | 5,42 s de media en 4 casos (0,624 RTF, +45 % de arrastre AR) | Node ONNX (CPU-only, caché KV AR) |
-| Qwen3-TTS-0.6B-CustomVoice (Q8_0) | ~0,9 B | 1,59 GiB + 56 MiB (12,6×) | GPU Vulkan / CPU multinúcleo pesada | Sidecar C++ HTTP externo `audio.cpp` |
-| Fun-CosyVoice3-0.5B-2512 | ~1,0 B+ | ~3,4+ GB (~26×) | Servidor / escritorio | No disponible |
+| Modelo | Tipo | Parametros / tamano | Idiomas | Licencia | Rendimiento declarado |
+|---|---|---|---|---|---|
+| KBertViTs v3.1 (`icetomoyo/kbertvits-v3-4spk`) | TTS no AR (ModernBERT + OT-CFM + HiFTNet) | 110,85 M / 144,77 MiB ONNX | zh, en, zh-en | MPL-2.0 | 2,2x CPU · 4x iGPU · hasta 35x RTX 5080 |
+| MOSS-TTS-Nano-INT8 | TTS autorregresivo | 375,93 MiB | No disponible en la informacion | No disponible en la informacion | 5,59-5,82 s en CPU 4 hilos (mas lento que KBertViTs) |
+| KBertViTs v3.0 | TTS no AR con predictor Conv1d | Mismo marco metrico que v3.1 (no se detalla) | zh, en | MPL-2.0 | Mejor en CPU no declarado; genera 5,36 s donde v3.1 genera 6,04 s |
+| Fun-CosyVoice3 (vocoder HiFTNet) | Vocoder de referencia | No disponible | No disponible | Apache-2.0 | Usado como componente de este modelo |
 
-Frente a MOSS-TTS-Nano-INT8, KBertViTs v3 es aproximadamente 2,8× más compacto y evita el arrastre de la decodificación autorregresiva (+45–57 % de latencia). Frente a Qwen3-TTS-0.6B y Fun-CosyVoice3-0.5B, reduce la huella en un orden de magnitud y elimina la necesidad de un sidecar Python o C++.
+No se dispone de benchmarks frente a otros sistemas TTS open source como Kokoro, Piper o XTTS en la informacion proporcionada, por lo que no se puede valorar comparativamente.
 
 ## Limitaciones y advertencias
 
-- Modelo exclusivamente TTS: no realiza generación de texto, razonamiento, código ni tool calling.
-- Idiomas limitados a chino mandarín e inglés; no hay soporte declarado para castellano ni otras lenguas.
-- No se han publicado métricas de calidad subjetiva (MOS) ni de inteligibilidad (WER/CER) en la información disponible, por lo que la calidad percibida no está cuantificada.
-- El rendimiento en DirectML depende de un bucket fijo de 320 frames para cláusulas ≤ 6,40 s; fuera de ese rango el RTF escala de forma distinta (~8,9× a 1,5 s hasta 35× a 6,14 s en RTX 5080).
-- La licencia MPL-2.0 es copyleft débil por archivo: las modificaciones a los archivos cubiertos deben publicarse bajo la misma licencia, lo que conviene revisar antes de integrarlo en productos propietarios.
-- El vocoder HiFTNet procede de Fun-CosyVoice3 (Apache-2.0); conviene verificar la compatibilidad de licencias en despliegues comerciales.
-- El modelo tiene 33 descargas y 0 likes en el momento de la ficha: es un proyecto reciente y de baja adopción, con riesgo de mantenimiento limitado.
-- No se detallan sesgos de género, acento o prosodia en las voces integradas; las cuatro voces son perfiles preentrenados sin evaluación publicada de sesgo.
-- Riesgo de alucinación acústica o artefactos en entradas fuera de dominio (textos muy largos, caracteres no soportados, números o símbolos especiales) no cuantificado en la documentación.
+- No se han publicado evaluaciones subjetivas de calidad (MOS) ni pruebas independientes; las cifras de calidad del card (Mel-L1 y diferencia de frames) son internas y comparan solo contra versiones previas del propio modelo.
+- Solo soporta chino e ingles; no hay cobertura de castellano ni de otras lenguas.
+- Las cuatro voces integradas son fijas; no se anuncia clonacion zero-shot ni ajuste de timbre por referencia de audio.
+- Riesgo de alucinacion acustica y de prosodia incorrecta en textos con puntuacion atipica, abreviaturas, cifras o nombres propios; no se documenta manejo de normalizacion de texto.
+- El uso de DirectML implica que el rendimiento en GPU solo esta validado en Windows; en Linux no hay ruta GPU publicada.
+- La licencia MPL-2.0 permite uso comercial, pero obliga a distribuir las modificaciones de los archivos cubiertos bajo la misma licencia y a conservar los avisos de copyright; el vocoder HiFTNet es Apache-2.0 y el resto de componentes tiene su propia licencia.
+- El runtime mayor que hay que instalar (`@kbertvits/runtime >= 0.1.3`) es una dependencia externa en Node.js; la version del runtime debe coincidir con la del modelo o puede fallar la carga.
+- No hay informacion sobre sesgos linguisticos, sesgo de genero en las voces ni el origen etico de los datos de entrenamiento de las voces.
+- El numero de descargas (47) y likes (0) indica una adopcion muy temprana; no se ha contrastado la robustez del modelo en produccion.
+- El modelo no cubre tareas de razonamiento, codigo ni vision, por lo que no debe emplearse fuera de la sintesis de voz.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/icetomoyo/kbertvits-v3-4spk
 - GitHub: https://github.com/icetomoyo/KBertViTs
-- ModelScope (espejo): https://modelscope.cn/models/icetomoyo/kbertvits-v3-4spk
+- ModelScope: https://modelscope.cn/models/icetomoyo/kbertvits-v3-4spk
+- Muestras de audio del card: `samples/kbot_lin_mix_pr.wav`, `samples/kbot_mio_warm.wav`, `samples/kbot_chen_en.wav`, `samples/kbot_su_lively.wav`, `samples/kbot_lin_multiline.wav`, `samples/prosody_v3_1_lin.wav`, `samples/prosody_v3_0_lin.wav`, `samples/ab_01_zh_kbertvits.wav`, `samples/ab_01_zh_moss_nano.wav`, `samples/ab_02_mix_kbertvits.wav`, `samples/ab_02_mix_moss_nano.wav`
+- Paper o publicacion tecnica: no disponible

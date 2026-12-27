@@ -1,64 +1,54 @@
 # kingjones777/Agnes-3.0-Flash-Preview-MTP-ROCmFP4-imatrix-GGUF
 
 ## Resumen
+Agnes-3.0-Flash-Preview-MTP-ROCmFP4-imatrix-GGUF es una cuantizacion de 4 bits del modelo multimodal Agnes-3.0-Flash (Agnes-AI), publicada por el usuario kingjones777. Se trata de archivos GGUF calibrados con matriz de importancia (imatrix) y codificados en ROCmFP4, un formato de 4 bits disenado especificamente para GPUs AMD, orientado al chip Strix Halo (gfx1151, Ryzen AI Max+ 395 con GPU Radeon 8060S). El modelo base es un transformador denso de 33B parametros con ventana de contexto de 262.144 tokens y capacidad texto + imagen.
 
-Agnes-3.0-Flash-Preview-MTP-ROCmFP4-imatrix-GGUF es una cuantización de 4 bits del modelo Agnes-3.0-Flash de Agnes-AI, publicada por el usuario kingjones777. El modelo original es un transformer denso de 33.000 millones de parámetros con una ventana de contexto de 262.144 tokens y capacidad multimodal de texto e imagen. Esta versión está empaquetada en formato GGUF y optimizada específicamente para el motor Super Roc sobre GPUs AMD Strix Halo (gfx1151), en particular el Ryzen AI Max+ 395 con 128 GB de memoria unificada.
+La publicacion resulta relevante porque permite ejecutar un modelo de 33B con contexto largo en un SoC AMD con memoria unificada, combinando cuantizacion de 4 bits nativa para ROCm, decodificacion especulativa mediante una cabeza MTP integrada y un proyector de vision BF16. El repositorio incluye dos niveles de cuantizacion (STRIX_LEAN de 18,05 GB y COHERENT de 19,06 GB) y el archivo mmproj para la torre de vision.
 
-La aportación principal de esta variante frente a su build hermano estándar es el calibrado con matriz de importancia (imatrix) en el cuantizador ROCmFP4: en lugar de aplicar escalas por bloque sin ponderación, se seleccionan mediante una búsqueda exhaustiva que minimiza el error ponderado por la activación de calibración. Según las mediciones del autor, esto reduce la divergencia KL respecto al modelo BF16 entre un 11,6 % y un 16,4 % sin cambiar el tamaño del archivo ni el coste por token.
-
-El modelo está pensado para inferencia local en hardware AMD con memoria unificada, con decodificación especulativa mediante un cabezal MTP integrado, soporte de visión y un modo de razonamiento configurable por petición.
+El autor reporta, sobre Ryzen AI Max+ 395 con 128 GB, 446,3 tok/s de procesamiento de prompt (p1k), 25,5 tok/s de generacion (p1k) y 32,6 tok/s en generacion de codigo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso con capas delta-rule y capas globales (54 delta-rule × 8 + 18 globales × 7 = 72 capas de tronco) |
-| Parametros totales | 33B (dato de la model card del autor) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 262.144 tokens (modelo base); 131.072 tokens cargados en la medición publicada |
-| Tipos de cuantizacion | ROCmFP4 de 4 bits en dos niveles: Q4_0_ROCMFP4_STRIX_LEAN (16,82 GiB) y Q4_0_ROCMFP4_COHERENT (17,77 GiB) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); proyector multimodal en BF16 (mmproj) |
+| Arquitectura | Transformer denso con capas de delta-rule y capas globales (72 capas de tronco) y cabeza MTP para decodificacion especulativa; proyector de vision multimodal |
+| Parametros totales | 33B (dato declarado en la model card del modelo base; recuento de parametros del repo GGUF sin verificar) |
+| Parametros activos | no disponible (modelo denso) |
+| Longitud de contexto | 262.144 tokens en el modelo base; 131.072 tokens cargados en la medicion reportada |
+| Tipos de cuantizacion | ROCmFP4 (4,25 a 4,5 bits por peso), Q6_K (6,56 bits), Q5_K (5,5 bits); normas y escalas en FP32 |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp / ggml); mmproj BF16 de 0,93 GB |
 
 ## Arquitectura y entrenamiento
+El modelo base Agnes-3.0-Flash emplea un transformador denso de 33B parametros con 72 capas de tronco: 54 capas de delta-rule (8 matrices por capa) y 18 capas globales (7 matrices por capa), según la cobertura del imatrix descrito. Incluye una cabeza MTP (multi-token prediction) integrada que actua como drafter para decodificacion especulativa, y una torre de vision separada (mmproj en BF16) que habilita la entrada image-text-to-text.
 
-El modelo base Agnes-3.0-Flash emplea una arquitectura transformer densa con 72 capas de tronco, combinando 54 capas con regla delta (delta-rule) y 18 capas globales. El modelo incluye un cabezal MTP (multi-token prediction) integrado que se usa como drafter para decodificación especulativa, y un proyector de visión separado en formato BF16 para el procesamiento de imágenes. El contexto máximo del modelo base es de 262.144 tokens.
-
-Esta cuantización concreta no ha sido reentrenada: es un proceso de cuantización post-entrenamiento sobre el modelo BF16 de Agnes-AI. La matriz de importancia se calculó sobre el GGUF BF16 con 129 fragmentos de 512 tokens usando el conjunto de calibración bartowski calibration_datav3.txt, y cubre 558 entradas correspondientes a todos los pesos de matmul de las 72 capas del tronco (la proyección de salida y el bloque MTP no tienen entradas). El cuantizador ROCmFP4 con `--imatrix` elige la escala de cada bloque mediante búsqueda exhaustiva minimizando el error ponderado por la activación de calibración. No se dispone de datos sobre el número de tokens de entrenamiento del modelo base, la composición del dataset ni si se aplicó RLHF o DPO.
+La cuantizacion ROCmFP4 usa 4,25 bits/peso con una escala por cada 32 pesos (variante LEAN) o 4,5 bits/peso con dos escalas por cada 32 pesos (variante COHERENT). Con `--imatrix`, la escala de cada bloque se elige mediante busqueda exhaustiva minimizando el error ponderado por la importancia de las activaciones de calibracion; se calibro sobre BF16 GGUF con 129 fragmentos de 512 tokens usando el conjunto `bartowski calibration_datav3.txt`, cubriendo 558 entradas (todas las matrices de los 72 layers, salvo proyeccion de salida y bloque MTP). No se dispone de informacion sobre datos de preentrenamiento, numero de tokens, composicion del dataset ni uso de RLHF o DPO del modelo base.
 
 ## Capacidades
-
-- Generación de texto y razonamiento, con modo de razonamiento activable por petición mediante `chat_template_kwargs.enable_thinking` (etiquetas think).
-- Comprensión de imágenes (pipeline image-text-to-text) mediante el proyector de visión BF16.
-- Generación de código: el autor reporta 32,6 tok/s de media en dos prompts de código.
-- Tool calling / function calling: medido en 7/8 aciertos en modo required y 7/8 en modo auto.
-- Decodificación especulativa con drafter MTP integrado (`--speculative mtp -d 3`).
-- Caché de prompt: en la medición publicada, 6.961 de 6.986 tokens del segundo turno se sirvieron desde caché.
-- Capacidades multilingües: no disponibles (los idiomas no están declarados en la ficha).
+- Generacion de texto conversacional con soporte de razonamiento activable por peticion mediante `chat_template_kwargs.enable_thinking` (etiquetas think).
+- Procesamiento multimodal de imagen y texto (`image-text-to-text`) mediante el proyector `mmproj-Agnes-3.0-Flash-Preview-BF16.gguf`.
+- Generacion de codigo (el autor reporta 32,6 tok/s en dos prompts de codigo).
+- Soporte de tool calling / function calling: el autor reporta 7/8 llamadas correctas en los modos required y auto.
+- Decodificacion especulativa integrada con cabeza MTP (`--speculative mtp -d 3`).
+- Cache de prompt: se reporta 6961 tokens cacheados de 6986 en el segundo turno.
+- Ventana de contexto larga (131.072 tokens cargados en la medicion; 262.144 en el modelo base).
+- Capacidades multilingues: no disponible (no se declaran idiomas).
 
 ## Casos de uso
-
-- Asistente de código local en un Ryzen AI Max+ 395: el modelo genera código a 32,6 tok/s con 131.072 tokens de contexto cargados, suficiente para mantener un repositorio mediano en ventana y evitar enviar código a la nube.
-- Automatización de agentes con tool calling: los 7/8 aciertos medidos en modo required y auto permiten construir pipelines de agentes multi-paso en local, con la caché de prompt reduciendo el coste de los turnos sucesivos.
-- Análisis de documentos e imágenes: el proyector de visión BF16 permite pasar capturas, diagramas o páginas escaneadas junto con texto en la misma conversación, con un contexto de hasta 262.144 tokens en el modelo base.
-- Razonamiento con modo think bajo demanda: al activar `enable_thinking` por petición, se puede usar el modelo para tareas de razonamiento matemático o planificación sin pagar el coste de razonamiento en consultas triviales.
-- Servidor de inferencia local compatible con OpenAI: el tag `endpoints_compatible` y el servidor `superroc serve` permiten exponer el modelo en `127.0.0.1:8080` y conectarlo a clientes existentes.
-- Integración con Lemonade: el flujo `lemonade pull` / `lemonade chat` permite desplegar el modelo en escritorios con GPU AMD sin configurar llama.cpp a mano.
-- Evaluación de cuantizaciones: la tabla de KLD frente a BF16 publicada por el autor sirve como referencia para decidir entre el tier STRIX_LEAN (16,82 GiB) y el COHERENT (17,77 GiB) según la memoria disponible.
+- Asistente local de vision en un portatil o mini-PC con Ryzen AI Max+ 395: el modelo puede describir imagenes, extraer texto de capturas y responder preguntas sobre documentos escaneados usando el mmproj BF16 y hasta 131.072 tokens de contexto.
+- Generacion de codigo asistida sin conexion externa: con 32,6 tok/s en prompts de codigo y soporte de tool calling, se puede integrar en editores o scripts de refactorizacion local en una maquina con memoria unificada de 128 GB.
+- Analisis de repositorios o documentos extensos: la ventana de 131.072 tokens cargados y la cache de prompt (6961 de 6986 tokens reutilizados en el segundo turno) permiten iterar sobre el mismo documento sin reprocesar el prefijo.
+- Agentes multi-paso con herramientas: el soporte de function calling (7/8 correctas en la medicion del autor) permite construir flujos de razonamiento con llamadas a APIs locales o herramientas del sistema.
+- Chat multimodal interactivo en local: conversaciones multi-turno con imagenes y texto, util en entornos con requisitos de privacidad en los que no se quiere enviar datos a la nube.
+- Prototipos de razonamiento con modo thinking: activando `enable_thinking` por peticion, el modelo puede generar trazos de razonamiento antes de responder, util para tareas de matematicas o analisis de codigo.
+- Despliegue de servidor compatible estilo OpenAI local: `superroc serve` expone el modelo en `127.0.0.1:8080` y el repo esta marcado como `endpoints_compatible`, por lo que puede conectarse a clientes con cliente OpenAI.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor publica métricas de calidad de cuantización frente al GGUF BF16 sobre wikitext-2 test (40 fragmentos × 1.023 tokens puntuados = 40.920 tokens) y métricas de velocidad en Ryzen AI Max+ 395 con 128 GB y Super Roc 0.20.0:
+El autor publica mediciones de inferencia (no de benchmarks academicos) sobre Ryzen AI Max+ 395, 128 GB, Super Roc 0.20.0, una peticion a la vez, 2026-11-23:
 
-| Tier | Build | Tamano | KLD vs BF16 | Same top-1 | PPL (x BF16) | KLD p99 |
-|---|---|---:|---:|---:|---:|---:|
-| Q4_0_ROCMFP4_STRIX_LEAN | standard | 16,82 GiB | 0,0438 ± 0,0010 | 91,29 % | 6,4877 ± 0,0792 (x1,0250) | 0,4262 |
-| Q4_0_ROCMFP4_STRIX_LEAN | imatrix | 16,82 GiB | 0,0387 ± 0,0010 | 91,52 % | 6,4269 ± 0,0777 (x1,0154) | 0,3863 |
-| Q4_0_ROCMFP4_COHERENT | standard | 17,77 GiB | 0,0385 ± 0,0009 | 91,39 % | 6,4290 ± 0,0780 (x1,0157) | 0,3765 |
-| Q4_0_ROCMFP4_COHERENT | imatrix | 17,77 GiB | 0,0322 ± 0,0008 | 92,11 % | 6,4004 ± 0,0772 (x1,0112) | 0,3131 |
-
-| Metrica de inferencia | Valor |
+| Metrica | Valor |
 |---|---|
 | Tiempo de carga | 4 s |
 | Prompt tok/s (p1k) | 446,3 |
@@ -67,50 +57,49 @@ No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) 
 | Generacion tok/s (p8k) | 34,86 |
 | Generacion de codigo tok/s | 32,6 (media de 2 prompts) |
 | Tool calls (required / auto) | 7/8 / 7/8 |
-| Cache de prompt turno 2 | 6.961 / 6.986 tokens |
+| Cache de prompt, turno 2 (cacheado / prompt) | 6961 / 6986 |
 | Contexto cargado | 131.072 tokens |
 | Vision | pass |
 | Drafter | mtp |
 
-## Requisitos de hardware
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
-- VRAM/memoria estimada: 16,82 GiB para el tier STRIX_LEAN y 17,77 GiB para COHERENT, más el proyector de visión BF16 y la caché KV para el contexto cargado. El repositorio completo ocupa 38,1 GB.
-- GPU objetivo: AMD Strix Halo (gfx1151), en concreto Ryzen AI Max+ 395 con 128 GB de memoria unificada y Radeon 8060s.
-- Otras GPU AMD: build de vista previa para RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), otras RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201). El autor no publica velocidades para estos chips.
-- Si la GPU tiene menos memoria que el modelo, algunas capas pueden mantenerse en memoria del sistema a menor velocidad.
-- Despliegue: Super Roc (`superroc serve`), Lemonade (`lemonade pull` / `lemonade chat`), y llama.cpp como base subyacente.
-- No hay datos publicados de compatibilidad con CUDA, vLLM u Ollama para esta cuantización ROCmFP4 concreta.
-- Throughput medido: 446,3 tok/s de prompt processing y 25,5-34,86 tok/s de generación, una petición a la vez.
+## Requisitos de hardware
+- VRAM/memoria unificada estimada: 18,05 GB (STRIX_LEAN) o 19,06 GB (COHERENT) para los pesos del LLM, mas 0,93 GB para el mmproj BF16.
+- Hardware de referencia del autor: Ryzen AI Max+ 395 (gfx1151, GPU Radeon 8060S) con 128 GB de memoria unificada.
+- GPUs AMD soportadas en preview: RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201); sin velocidades publicadas para estos chips.
+- Si la GPU tiene menos memoria que el modelo, es posible descargar capas a memoria del sistema a costa de menor velocidad.
+- No cabe en GPUs consumer con menos de ~19 GB de VRAM; encaja en GPUs con 24 GB o mas, si bien ROCmFP4 esta orientado a AMD.
+- Opciones de despliegue: Super Roc (motor local del autor), integracion con Lemonade (`lemonade pull Agnes-3.0-Flash-Preview-MTP-ROCmFP4-imatrix`). No hay soporte documentado para vLLM, TGI u Ollama en la informacion disponible.
+- Latencia y throughput reportados: 446,3 tok/s de prompt (p1k) y 25,5-34,86 tok/s de generacion segun contexto, en Strix Halo con una peticion simultanea.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Agnes-3.0-Flash-Preview-MTP-ROCmFP4-imatrix (esta ficha) | 33B denso | 262.144 | Apache-2.0 | GGUF para Super Roc / ROCmFP4 |
-| kingjones777/Agnes-3.0-Flash-Preview-MTP-ROCmFP4-GGUF | 33B denso | 262.144 | Apache-2.0 | GGUF para Super Roc / ROCmFP4, sin imatrix |
-| Agnes-AI/Agnes-3.0-Flash (modelo base) | 33B denso | 262.144 | Apache-2.0 | Pesos originales BF16 |
-
-No se dispone de datos sobre modelos comparables de otros proveedores en la información proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Formato / plataforma | Discrepancia |
+|---|---|---|---|---|---|
+| Agnes-3.0-Flash-Preview-MTP-ROCmFP4-imatrix-GGUF (este repo) | 33B denso | 262.144 (131.072 cargados) | apache-2.0 | GGUF, ROCmFP4 para AMD | Cuantizacion imatrix del base |
+| Agnes-3.0-Flash-Preview-MTP-ROCmFP4-GGUF | 33B denso | 262.144 | apache-2.0 | GGUF, ROCmFP4 para AMD | Variante no imatrix, mismo autor |
+| Agnes-AI/Agnes-3.0-Flash (base) | 33B denso | 262.144 | apache-2.0 | pesos originales | Referencia BF16 |
+| Otros modelos de ~30B para consumidor (p. ej. series Qwen 30B) | no disponible | no disponible | no disponible | no disponible | No hay datos comparativos en la informacion disponible |
 
 ## Limitaciones y advertencias
-
-- La cuantización a 4 bits introduce pérdida de calidad medible: KLD de 0,0322-0,0387 frente a BF16 y coincidencia top-1 del 91,52-92,11 %. Para tareas sensibles a la precisión numérica conviene usar el modelo BF16.
-- El autor no ha publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K), por lo que el rendimiento en tareas concretas no está verificado de forma independiente.
-- Las velocidades publicadas corresponden exclusivamente a un Ryzen AI Max+ 395 con 128 GB y Super Roc 0.20.0; no hay datos para otras GPU AMD ni para CUDA.
-- Las builds para RDNA 3, RDNA 3.5 y RDNA 4 son de vista previa y sin velocidades publicadas; el propio autor pide reportes de fallos en el issue #4 del repositorio.
-- El contexto cargado en la medición es de 131.072 tokens, la mitad del máximo del modelo base (262.144); no se ha verificado el comportamiento a contexto completo.
-- Los idiomas soportados no están declarados en la ficha, por lo que no se puede garantizar cobertura multilingüe.
-- La licencia Apache-2.0 del modelo base permite uso comercial, pero conviene revisar las condiciones de las herramientas de cuantización (ROCmFPX, llama.cpp) y del motor Super Roc antes de desplegar en producción.
-- El repositorio tiene 672 descargas y 0 likes en el momento de la consulta, lo que indica una adopción comunitaria muy limitada y poca validación externa.
-- El conteo de parámetros del repositorio no está verificado por la plataforma; el dato de 33B procede de la model card del autor.
+- Cuantizacion de 4 bits: introduce perdidas de calidad frente al modelo base BF16; el autor recomienda la variante COHERENT (19,06 GB) para mayor fidelidad.
+- El tamano de repositorio (38,1 GB) incluye varias variantes y archivos auxiliares; no indica el tamano de los pesos individuales.
+- Compatibilidad limitada: ROCmFP4 es un formato propietario para AMD y requiere Super Roc (o builds compatibles de llama.cpp / ROCmFPX); Hugging Face no reconoce los tipos de tensor y puede mostrar etiquetas incorrectas.
+- El soporte para GPUs AMD distintas de Strix Halo es experimental (preview) y sin velocidades publicadas.
+- No se declaran idiomas soportados, por lo que el rendimiento multilingue es desconocido.
+- No hay datos de sesgos, alucinacion ni evaluacion de seguridad en la informacion disponible.
+- El modelo base es "Preview": puede cambiar y no hay compromiso de estabilidad de la version.
+- Aunque la licencia es Apache 2.0, conviene revisar los terminos del modelo base Agnes-AI/Agnes-3.0-Flash antes de uso comercial.
+- Las etiquetas del repositorio declaradas por el autor incluyen "qwen3.5"; se trata de una etiqueta de referencia y no de una garantia de compatibilidad con motores Qwen.
+- Las mediciones de rendimiento son de una sola maquina y una peticion concurrente; no hay datos de throughput multi-peticion ni de latencia bajo carga.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/kingjones777/Agnes-3.0-Flash-Preview-MTP-ROCmFP4-imatrix-GGUF
+- Repositorio Hugging Face: https://huggingface.co/kingjones777/Agnes-3.0-Flash-Preview-MTP-ROCmFP4-imatrix-GGUF
 - Modelo base: https://huggingface.co/Agnes-AI/Agnes-3.0-Flash
-- Build hermano estándar: https://huggingface.co/kingjones777/Agnes-3.0-Flash-Preview-MTP-ROCmFP4-GGUF
+- Variante estandar (no imatrix): https://huggingface.co/kingjones777/Agnes-3.0-Flash-Preview-MTP-ROCmFP4-GGUF
 - Motor Super Roc: https://github.com/kingjones30/superroc
-- Build de vista previa para otras GPU AMD: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
-- Issue de reportes para otras GPU AMD: https://github.com/kingjones30/superroc/issues/4
-- Documentación de Lemonade: https://github.com/kingjones30/superroc/blob/main/docs/LEMONADE.md
+- Builds AMD preview: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
+- Issues de Super Roc (reportes de GPUs AMD): https://github.com/kingjones30/superroc/issues/4
+- Documentacion de Lemonade para Super Roc: https://github.com/kingjones30/superroc/blob/main/docs/LEMONADE.md
 - ROCmFPX: https://github.com/charlie12345/ROCmFPX

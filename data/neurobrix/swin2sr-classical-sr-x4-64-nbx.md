@@ -1,91 +1,80 @@
 # Neurobrix/swin2SR-classical-sr-x4-64-nbx
 
 ## Resumen
+Swin2SR-classical-sr-x4-64-nbx es una reproducción optimizada en la librería Neurobrix del modelo Swin2SR (`caidas/swin2SR-classical-sr-x4-64`), una red transformer de tipo Swin v2 para superresolución de imagen clásica con factor de escala x4 y ventana de atención de 64. El modelo toma una imagen de baja resolución y devuelve una versión ampliada 4 veces con reconstrucción de detalle aprendida, dentro del pipeline `image-to-image` de Hugging Face.
 
-Swin2SR classical-sr-x4-64-nbx es una adaptacion del modelo Swin2SR classical-sr-x4-64 de CAIDAS, publicada por Neurobrix en formato NBX con kernels Triton para inferencia local. El modelo resuelve el problema de superresolucion de imagenes: recibe una imagen de baja resolucion y devuelve una version ampliada por un factor x4, con 64 canales de embedding internos. La variante "classical" esta orientada a tareas de restauracion clasica (superresolucion bicubica y compresion JPEG), no a la eliminacion de artefactos especificos de captura como el ruido o el desenfoque.
+El autor, Neurobrix, publica el artefacto en formato propio (`nbx`) con kernels Triton orientados a inferencia local, lo que lo hace relevante para desarrolladores que quieren ejecutar superresolución offline sin depender de PyTorch estándar ni de servicios cloud. El repositorio ocupa aproximadamente 0,1 GB y el acceso está restringido (gated), requiriendo aceptar condiciones en Hugging Face antes de la descarga.
 
-Su relevancia actual radica en que empaqueta un transformer de vision basado en Swin Transformer V2 en un runtime optimizado (NBX con kernels Triton) que permite ejecutar la inferencia en local sin depender de un framework de entrenamiento completo. El repositorio ocupa 0,3 GB y acumula 704 descargas. La publicacion no documenta idiomas ni capacidades de texto, ya que se trata exclusivamente de un modelo de imagen a imagen.
-
-El acceso es restringido (gated): requiere aceptar las condiciones en Hugging Face antes de descargar los pesos. La licencia declarada es Apache 2.0, heredada del modelo base de CAIDAS.
+No se proporcionan datos sobre licencia de los pesos originales distintos de `apache-2.0`, ni idiomas aplicables (es un modelo de visión, no de texto), ni benchmarks en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Swin Transformer V2 (vision transformer jerarquico) para superresolucion de imagen |
+| Arquitectura | Swin2SR (Swin Transformer v2 para superresolucion) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen a imagen) |
-| Tipos de cuantizacion | no disponible (formato NBX con kernels Triton) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | NBX (libreria neurobrix, backend Triton) |
-| Factor de escala | x4 |
-| Canales internos | 64 |
-| Modelo base | caidas/swin2SR-classical-sr-x4-64 |
-| Tamano del repositorio | 0,3 GB |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision; ventana de atencion 64 en el nombre) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de imagen) |
+| Licencia | apache-2.0 |
+| Formato de pesos | nbx (formato Neurobrix); modelo base en caidas/swin2SR-classical-sr-x4-64 |
 
 ## Arquitectura y entrenamiento
+El modelo se basa en Swin2SR, la variante de Swin Transformer v2 aplicada a tareas de restauración de imagen. A diferencia de SwinIR original (basado en Swin v1), Swin2SR incorpora mejoras de entrenamiento del segundo Swin (preentrenamiento con auto-supervisión, recurso a ventanas desplazadas y residuals), lo que permite manejar ventanas de atención más grandes (en este caso 64) y capturar dependencias de mayor alcance sin un coste cuadrático.
 
-El modelo hereda la arquitectura Swin2SR de CAIDAS, un transformer de vision con atencion por ventanas desplazadas (shifted-window self-attention) organizado en etapas jerarquicas. Swin2SR introduce mejoras sobre SwinIR como la normalizacion de capas residual (residual layer normalisation) y mecanismos de atencion mejorados para tareas de restauracion de imagen. En esta variante classical-sr-x4-64, la red toma una imagen de entrada y produce una salida ampliada cuatro veces, con 64 canales de embedding en las capas convolucionales/transformer de la red.
-
-No se dispone en la informacion proporcionada de detalles sobre el numero exacto de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO (ninguna de estas es habitual en modelos de restauracion de imagen). La innovacion practica de esta publicacion de Neurobrix es el empaquetado en formato NBX con kernels Triton orientados a inferencia local, que reemplaza el runtime estandar de PyTorch por un backend especifico de bajo nivel.
+La nomenclatura `classical-sr-x4-64` indica que se trata de la variante entrenada sobre degradaciones clásicas (bicúbico / scaling) con factor 4 y ventana 64. No se dispone de información específica sobre el número de tokens/imágenes, composición del dataset ni etapas de RLHF/DPO (no aplicables a un modelo de superresolución). La versión `-nbx` es una conversión/optimización del autor Neurobrix para su ecosistema de inferencia local con Triton.
 
 ## Capacidades
-
-- Superresolucion de imagen x4: ampliacion de imagenes de baja resolucion a cuatro veces su tamano.
-- Restauracion clasica: orientado a superresolucion bicubica y compresion JPEG (segun la variante classical del modelo base).
-- Procesamiento imagen a imagen: pipeline declarado como image-to-image.
-- Inferencia local: los kernels Triton permiten ejecutar el modelo sin depender de servicios en la nube.
-- No soporta generacion de texto, razonamiento, codigo, matematicas, tool calling, agentes ni capacidades multilingues (no aplica al tipo de modelo).
-- No dispone de modo de vision, audio ni thinking mode: la propia tarea es de vision de bajo nivel.
+- Superresolución de imagen con factor de escala x4.
+- Reconstrucción de detalle para degradaciones clásicas (downscaling bicúbico).
+- Entrada y salida de imágenes RGB; pipeline `image-to-image` en Hugging Face.
+- Pensado para inferencia local mediante la librería Neurobrix y kernels Triton.
+- No dispone de soporte de texto, tool calling, agentes, razonamiento multi-turno ni capacidades multilingües (no es un LLM).
+- No se ha documentado soporte de visión sobre streaming o vídeo en la información disponible.
 
 ## Casos de uso
-
-- Reescalado de imagenes de baja resolucion en aplicaciones web: servir miniaturas ampliadas con calidad mejor que la interpolacion bicubica clasica, usando el factor x4 con 64 canales para mayor fidelidad de detalle.
-- Restauracion de imagenes comprimidas con JPEG: la variante classical esta pensada para tareas de compresion JPEG, por lo que encaja en pipelines de limpieza de fotos de archivo o capturas antiguas.
-- Mejora de miniaturas y productos en comercio electronico: ampliar imagenes de catalogo de baja resolucion a resolucion de producto sin re-captura.
-- Procesamiento de imagenes medicas o cientificas de bajo nivel: ampliacion de capturas para inspeccion visual preliminar (con las advertencias clinicas correspondientes).
-- Upescalado previo a pipelines de vision por computador: como paso de preprocesado antes de un detector o clasificador que necesita resolucion minima.
-- Restauracion de imagenes para archivo o digitalizacion: ampliacion de material escaneado o fotografiado con baja resolucion.
-- Ejecucion offline o en borde: el formato NBX con Triton permite desplegar la superresolucion en entornos sin conectividad o con requisitos de privacidad, gracias a la inferencia local.
+- Restauración de fotografías antiguas o de baja resolución: aplicar el modelo a archivos escaneados para obtener una versión x4 antes de imprimir o archivar, aprovechando la ventana de atención 64 para mantener coherencia estructural.
+- Ampliación de miniaturas para catálogos de e-commerce: generar versiones 4x de imágenes de producto en un pipeline batch local, con inferencia offline mediante la librería Neurobrix.
+- Mejora de capturas en aplicaciones de escritorio: integrar el modelo en un editor local que amplía recortes o capturas de pantalla sin enviar datos a la nube.
+- Preparación de datasets de entrenamiento: aumentar imágenes de baja resolución en pipelines de visión por computador cuando no se dispone de originales en alta calidad.
+- Postprocesado de imágenes generadas por modelos generativos: aplicar x4 a salidas de difusión de baja resolución (por ejemplo, 256x256 → 1024x1024) para ahorrar cómputo en la generación.
+- Aplicaciones forenses o de archivo documental: ampliación de detalles en documentos con degradación uniforme, siempre que no se requiera fidelidad forense estricta.
+- Mejora de texturas en visores 3D o videojuegos offline: ampliación de tiles de textura en herramientas de autoría que no dependan de servicios externos.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible en la informacion proporcionada; el repositorio ocupa 0,3 GB en disco, lo que sugiere un modelo pequeno que probablemente cabe en GPU consumer, pero no hay dato confirmado de VRAM de inferencia.
-- GPU recomendadas: no disponible. El uso de kernels Triton sugiere compatibilidad con GPU NVIDIA modernas; no se especifican modelos concretos.
-- Cabe en GPU consumer: probable por el tamano del repositorio (0,3 GB) y el factor x4 de 64 canales, pero no hay confirmacion explicita en la informacion disponible.
-- Opciones de despliegue: libreria neurobrix (formato NBX con backend Triton). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI (no aplica a modelos de imagen).
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El repositorio ocupa 0,1 GB, pero no se detalla el tamaño de los pesos en memoria ni los activaciones por imagen.
+- GPU recomendadas: no disponibles explícitamente; el uso de kernels Triton sugiere compatibilidad con GPU NVIDIA (y potencialmente AMD vía ROCm, no confirmado).
+- Cabe en GPU consumer: previsiblemente sí para una imagen a la vez (el artefacto pesa 0,1 GB y la tarea es de imagen), pero no se han publicado requisitos oficiales.
+- Opciones de despliegue: librería Neurobrix con kernels Triton (soporte de vLLM, llama.cpp, Ollama, TGI no disponible; son frameworks de LLM, no aplicables directamente a este tipo de modelo).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Escala | Ventana | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Swin2SR classical-sr-x4-64-nbx (este) | no disponible (repo 0,3 GB) | no aplica | sin benchmarks publicados | Apache 2.0 | Hugging Face, acceso restringido (gated) |
-| caidas/swin2SR-classical-sr-x4-64 (modelo base) | no disponible | no aplica | sin datos en la informacion | Apache 2.0 | Hugging Face |
-| Otras alternativas de superresolucion (p. ej. Real-ESRGAN, SwinIR) | no disponible en la informacion | no aplica | no disponible en la informacion | no disponible | no disponible |
+| Neurobrix/swin2SR-classical-sr-x4-64-nbx | Swin2SR | x4 | 64 | apache-2.0 | Gated en HF |
+| caidas/swin2SR-classical-sr-x4-64 (base) | Swin2SR | x4 | 64 | apache-2.0 | Público en HF |
+| caidas/swin2SR-* (otras variantes real-world) | Swin2SR | x2/x4 | varias | apache-2.0 | Público en HF (no confirmado en la información) |
+| Otros upscalers clásicos (Real-ESRGAN, BSRGAN) | GAN / CNN | x4 | no aplica | licencias variables | no disponible en esta ficha |
 
-La unica comparativa con datos confirmados es frente al propio modelo base de CAIDAS (caidas/swin2SR-classical-sr-x4-64), del que esta version es un finetune/adaptacion empaquetada por Neurobrix con kernels Triton.
+La ventaja diferencial del `-nbx` es su integración con Triton/Neurobrix y el tamaño reducido del artefacto; la contrapartida es el acceso gated y la falta de benchmarks propios.
 
 ## Limitaciones y advertencias
-
-- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos, lo que puede impedir el uso automatizado en CI/CD.
-- Dependencia de la libreria neurobrix: el formato NBX no es un formato estandar como safetensors o GGUF, por lo que el despliegue requiere ese runtime especifico y no funciona directamente con vLLM, llama.cpp u otros servidores habituales.
-- Riesgo de artefactos de superresolucion: como todo modelo de upscaling, puede generar alucinaciones de detalle (texturas inventadas) en zonas de baja informacion; no es adecuado para reconstruccion fiel de contenido forense o medico sin revision.
-- Orientado a tareas clasicas: la variante classical esta enfocada a bicubico y compresion JPEG; no cubre ruido, desenfoque u otros artefactos de captura.
-- Sin benchmarks publicados: no hay metricas (PSNR, SSIM, LPIPS) en la informacion disponible para validar la calidad frente al modelo base ni frente a alternativas.
-- Idioma y texto: no aplica; no debe utilizarse para tareas de lenguaje.
-- Licencia Apache 2.0: permite uso comercial con obligaciones de atribucion y aviso de licencia; conviene verificar que las condiciones gated de Neurobrix no anadan restricciones adicionales.
+- Acceso restringido: requiere aceptar condiciones en Hugging Face; no es un enlace directo sin login.
+- Formato propietario: los pesos no están en safetensors/GGUF; la carga depende de la librería `neurobrix`.
+- Sin benchmarks publicados para esta versión `-nbx`: no se ha verificado que el rendimiento iguale al modelo base.
+- El modelo está entrenado para degradaciones clásicas, no para superresolución real-world (ruido, compresión JPEG severa); el resultado puede ser subóptimo en escenarios reales.
+- Riesgo de alucinación visual: al igual que otros modelos de superresolución, puede inventar texturas y texto no presentes en la imagen original; no es apto para docuumentación forense.
+- No hay garantía de soporte comercial específico ni de mantenimiento del formato `nbx`; verificar la compatibilidad de la librería Neurobrix antes de integrarlo en producción.
+- Los idiomas de entrada y salida no son relevantes (imagen), pero el modelo no reconoce texto ni realiza OCR.
+- El pipeline `image-to-image` asume entrada RGB; no se documenta manejo de alpha, imágenes 16/32 bits ni otros espacios de color.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/Neurobrix/swin2SR-classical-sr-x4-64-nbx
-- Modelo base en Hugging Face: https://huggingface.co/caidas/swin2SR-classical-sr-x4-64
-- Paper de Swin2SR (referencia del modelo base): no disponible en la informacion proporcionada
-- Repositorio de la libreria neurobrix: no disponible en la informacion proporcionada
-- Demos: no disponibles en la informacion proporcionada
+- Hugging Face (repositorio del modelo): https://huggingface.co/Neurobrix/swin2SR-classical-sr-x4-64-nbx
+- Modelo base en Hugging Face: https://huggingface.co/caidas/swin2SR-classical-sr-x4-64 (deducido del campo `base_model`)
+- Perfil del autor: https://huggingface.co/Neurobrix
+- No se han encontrado papers, blogs, repos de GitHub ni demos adicionales en la información proporcionada.

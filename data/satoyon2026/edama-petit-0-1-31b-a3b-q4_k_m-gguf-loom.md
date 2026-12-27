@@ -2,121 +2,104 @@
 
 ## Resumen
 
-Edama Petit 0.1 31B-A3B es un modelo de lenguaje de tipo Mixture of Experts (MoE) con arquitectura híbrida `nemotron_h_moe`, que combina capas Mamba2 SSM, capas de atención sin RoPE y capas MoE-FFN. El modelo original procede de third-intelligence (`third-intelligence/edama-petit-0.1-31b-a3b-gguf`), y esta ficha corresponde al paquete de portabilidad para AMD Loom (`hrx-loom` 0.3.0), publicado por el usuario satoyon2026 el 24 de diciembre de 2026.
+Edama Petit 0.1 31B-A3B es un modelo de generacion de texto de tipo mezcla de expertos (MoE) desarrollado por third-intelligence, empaquetado para el runtime AMD Loom por el usuario satoyon2026. El modelo emplea la arquitectura `nemotron_h_moe`, un hibrido de un solo mixer que combina 23 capas de espacio de estados Mamba2, 6 capas de atencion sin RoPE y 23 capas MoE-FFN, con un total de 52 capas, tamano oculto de 2688 y una ventana de contexto nativa de 262.144 tokens.
 
-El repositorio no contiene los pesos del modelo, sino el paquete IR de Loom, el tokenizador y los metadatos; los pesos GGUF en cuantización Q4_K_M (22,5 GiB) se descargan desde el repositorio base mediante `model.json`. El objetivo del paquete es ejecutar el modelo en hardware AMD Strix Halo (gfx1151) mediante la librería `hrx-loom`.
+La cifra "31B-A3B" indica aproximadamente 31.000 millones de parametros totales con unos 3.000 millones activos por token, gracias a una configuracion de 128 expertos con 6 activos. El paquete publicado no incluye pesos: contiene unicamente el paquete Loom IR, el tokenizer y los metadatos, y descarga los pesos cuantizados en Q4_K_M (22,5 GiB) desde el repositorio base `third-intelligence/edama-petit-0.1-31b-a3b-gguf` mediante `model.json`.
 
-Es relevante porque demuestra la viabilidad de ejecutar un MoE híbrido de 31B parámetros totales y unos 3B parámetros activos con contexto nativo de 262.144 tokens en una APU AMD de consumo, con una velocidad de decodificación de 70,37 tok/s, un 14% superior a llama.cpp ROCm en el mismo hardware, aunque con una velocidad de prefill inferior (0,62–0,69x).
+Su relevancia actual es doble: por un lado, ofrece una ventana de contexto muy grande con un coste de memoria de estado recurrente contenido (47,6 MiB por fila) gracias a la mezcla de SSM y atencion; por otro, el empaquetado para AMD Loom sobre hardware Strix Halo (gfx1151) publica mediciones que superan a llama.cpp ROCm en decodificacion (1,20x) y prefill (1,71-1,72x) sobre el mismo cuantizado. El autor advierte que no hay resultados de benchmarks academicos publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `nemotron_h_moe` (híbrido single-mixer: Mamba2 SSM + atención sin RoPE + MoE-FFN) |
-| Parametros totales | 31B (según el nombre del modelo; no se detalla el desglose exacto) |
-| Parametros activos | ~3B (A3B; 6 de 128 expertos activos por token) |
-| Longitud de contexto | 262.144 tokens nativos; pool KV por defecto de 327.680 posiciones (1,9 GiB) |
-| Tipos de cuantizacion | Q4_K_M (GGUF); este paquete solo cubre Q4_K_M |
+| Arquitectura | `nemotron_h_moe` (hibrido single-mixer: Mamba2 SSM + atencion + MoE-FFN) |
+| Parametros totales | 31B (segun la denominacion del modelo; desglose exacto no disponible) |
+| Parametros activos | 3B (segun la denominacion del modelo; desglose exacto no disponible) |
+| Capas | 52 totales: 23 Mamba2 SSM, 6 atencion sin RoPE, 23 MoE-FFN |
+| Tamano oculto | 2688 |
+| Atencion | 32 cabezas Q / 2 cabezas KV, head_dim 128, sin RoPE (`kv_layers = 6`) |
+| Mamba2 SSM | 64 cabezas, head_dim 64, state_size 128, 8 grupos, conv_kernel 4, inner_size 4096 |
+| MoE | 128 expertos, 6 activos, up-only ReLU², FFN compartido 3712, sigmoid + `exp_probs_b`, escala 2,5 |
+| Longitud de contexto | 262.144 tokens nativos (pool KV por defecto de 327.680 posiciones, 1,9 GiB) |
+| Tipos de cuantizacion | Q4_K_M (formato GGUF); no se documentan otros cuantizados en esta ficha |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (Q4_K_M, 22,5 GiB), descargados del repositorio base; el paquete contiene IR de Loom, tokenizador y metadatos |
-
-Detalles adicionales de arquitectura: 52 capas totales (23 Mamba2 SSM, 6 de atención sin RoPE y 23 MoE-FFN), tamaño oculto de 2688, atención con 32 cabezas Q y 2 cabezas KV, `head_dim` 128, `kv_layers = 6`. En Mamba2: 64 cabezas, `head_dim` 64, `state_size` 128, 8 grupos, `conv_kernel` 4, `inner_size` 4096. En MoE: 128 expertos, 6 activos, ReLU² up-only, FFN compartido de 3712, sigmoid con `exp_probs_b` y escala 2,5. Estado recurrente: 47,6 MiB por fila. Memoria recomendada (`--memory_bytes`): 34 GB. Decodificación especulativa: desactivada. SDK: `hrx-loom` 0.3.0.
+| Formato de pesos | GGUF (`edama-petit-0.1-31b-a3b-Q4_K_M.gguf`, 22,5 GiB) descargado del repo base; el paquete de este repo contiene Loom IR, tokenizer y metadatos |
+| SDK / runtime | `hrx-loom` 0.3.0 |
+| Memoria recomendada | `--memory_bytes=34000000000` (34 GB) |
+| Workspace | 6,2 GiB |
+| Estado recurrente | 47,6 MiB por fila |
+| Decodificacion especulativa | Desactivada |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura híbrida `nemotron_h_moe` denominada «single-mixer», que alterna capas Mamba2 SSM y capas de atención sin RoPE junto con capas MoE-FFN. En concreto, de las 52 capas totales, 23 son Mamba2 SSM, 6 son de atención y 23 son MoE-FFN. La atención utiliza 32 cabezas Q y 2 cabezas KV con `head_dim` 128 y sin RoPE, lo que la hace adecuada para ventanas de contexto largas como los 262.144 tokens nativos. El bloque MoE cuenta con 128 expertos de los que se activan 6 por token (aproximadamente 3B parámetros activos de 31B totales), con activación ReLU² up-only, un FFN compartido de 3712 y combinación mediante sigmoid con el parámetro `exp_probs_b` y escala 2,5. La combinación de SSM y atención reduce el coste de memoria y cómputo del contexto largo respecto a un transformer denso equivalente.
+El modelo es un hibrido de un solo mixer con 52 capas: 23 capas de espacio de estados Mamba2, 6 capas de atencion sin RoPE (con 32 cabezas de consulta y 2 de clave/valor, head_dim 128) y 23 capas MoE-FFN intercaladas. La mezcla de expertos tiene 128 expertos con 6 activos por token, activacion up-only ReLU al cuadrado, un FFN compartido de dimension 3712 y una compuerta sigmoid con parametro `exp_probs_b` y escala 2,5. Las capas Mamba2 usan 64 cabezas, head_dim 64, tamano de estado 128, 8 grupos, kernel de convolucion 4 y `inner_size` 4096. Este diseno reduce el coste de memoria del estado recurrente a 47,6 MiB por fila y permite una ventana nativa de 262.144 tokens.
 
-No se dispone de información sobre los datos de entrenamiento (número de tokens, composición del dataset ni si hubo RLHF, DPO u otras técnicas de alineación) en la información proporcionada. El paquete de Loom documenta varios arreglos de portabilidad aplicados sobre la implementación del modelo, entre ellos la corrección del índice de ordinales KV para capas `single_mixer`, la guarda `live` en `g_ssm_conv` para evitar lecturas fuera de rango en tokens de padding, el ajuste del layout de pesos de `ssm_conv1d` al formato contiguo `[K, xbc]` de GGML, correcciones en las matemáticas de Mamba2 (actualización del estado antes de calcular `y`, aplicación de `silu(z)` antes del RMSNorm por grupos, desplazamiento a la izquierda en `g_ssm_hist_commit` y zero-init de historial y estado de escaneo) y correcciones en el MoE ReLU² (stride de `g_relu_sq`, escalado `g_row_scale_f16` faltante en prefill y eliminación de una activación ReLU² duplicada que producía ReLU⁴).
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, la aplicacion de RLHF o DPO ni sobre tecnicas de alineacion. Tampoco se documenta en esta ficha si hubo fases de ajuste fino. La innovacion destacada en el empaquetado Loom corresponde al plano de inferencia, no al entrenamiento: el autor sustituyo el escaneo secuencial `g_ssm_scan` por un escaneo de una pasada residente en registros, lo que mejoro el prefill a 2,5k tokens en un 105% en su script de perfilado (de 926,73 a 1900,61 tok/s) y hasta 1924,5 tok/s en `perf.py`. El autor documenta que mantener el orden secuencial exacto de operaciones en la actualizacion de estado (sin FMA) es necesario para evitar deriva por redondeo en spans largos, con un coste de aproximadamente el 2% en prefill. Un escaneo chunkwise de dos pasadas fue prototipado y superado en pruebas unitarias, pero midio 746 tok/s frente a 924 tok/s (-19%) al integrarlo en el servidor, por lo que se descarto.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de modo explícito: la model card del paquete menciona coherencia con etiquetas think en tareas de QA y resumen de documentos largos.
-- Archivado (modelo base) en pipeline `text-generation`.
-- Capacidad de respuesta a preguntas (QA), según las verificaciones golden documentadas.
-- Resumen de documentos largos gracias al contexto nativo de 262.144 tokens.
-- Aritmética básica y tareas de respuesta directa (por ejemplo, multiplicaciones simples), según las verificaciones del paquete.
-- Capacidades multilingües: no disponibles (no se indican idiomas soportados).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no verificado; la prueba `agent`/`agent_think_off` no se superó por un error `UnicodeEncodeError` de `cp932` en Windows en `agent_golden.py` (problema de registro, no del modelo).
-- Modo thinking: sí, evidenciado por salidas con etiquetas think en las pruebas golden.
-- Visión, audio ni otras modalidades: no disponibles.
+- Generacion de texto autoregresiva en modo conversacional, exponiendo un endpoint compatible con la API `/v1/chat/completions`.
+- Razonamiento con etiquetas think: el autor verifica coherencia en cadenas de razonamiento internas en las pruebas `golden` (prompts de 21, 1259 y 2459 tokens) y en el modo de agente con pensamiento activado.
+- Resolucion de problemas aritmeticos simples y multi-turno: las pruebas `agent` finalizan con la respuesta correcta en 6/6 turnos (pensamiento activado) y 10/10 turnos (pensamiento desactivado), con resultados como `42.0`.
+- Llamadas a herramientas (tool calling): la prueba `agent_think_off` incluye llamadas paralelas a herramientas y reutilizacion de cache de prefijo de hasta 961 tokens.
+- Resumen y procesamiento de documentos largos: el autor menciona summarizacion de documentos largos en las pruebas `golden`, coherente con la ventana de 262.144 tokens.
+- Reutilizacion de cache de prefijo (prefix cache) y servidor HTTP local.
+- Capacidades multilingues: no disponible (no se documentan idiomas soportados).
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto muy largo gracias a sus 262.144 tokens de ventana nativa, lo que permite mantener el historial completo de una sesión sin truncar. Sin embargo, el paquete Loom advierte de que la concurrencia multi-fila no está resuelta, por lo que se requiere un proceso por secuencia o un enrutado estricto de un solo flujo por instancia.
-- Resumen de documentos extensos: con 262.144 tokens de contexto, puede procesar informes completos, expedientes o libros técnicos en una sola pasada. Adecuado para flujos internos donde la latencia de prefill no es crítica (0,62–0,69x frente a llama.cpp ROCm).
-- Asistente de código local en equipos con APU AMD Strix Halo: la combinación de 3B parámetros activos y cuantización Q4_K_M (22,5 GiB) permite ejecutarlo en una APU de consumo con 34 GB de memoria asignada, sin depender de GPU dedicada. Útil para autocompletado y consultas puntuales; la divergencia con llama.cpp en el corto plazo no invalida la corrección de las respuestas, pero conviene fijar el backend del proyecto.
-- Evaluación y benchmarking de runtimes AMD: el paquete Loom incluye un triple `loom-fetch`/`loom-serve`/`curl` y métricas contra llama.cpp ROCm, lo que lo convierte en un banco de pruebas reproducible para medir decodificación y prefill en gfx1151. Específicamente útil para equipos que están integrando o evaluando `hrx-loom`.
-- Investigación sobre arquitecturas híbridas SSM+MoE: el modelo es un caso real de `nemotron_h_moe` con 52 capas, 23 Mamba2 y 128 expertos, lo que permite estudiar el comportamiento de capas SSM en contextos largos, el efecto de la atención sin RoPE y la dinámica de enrutamiento MoE en inferencia local.
-- Procesamiento batch offline de un solo flujo: para generación de contenidos o clasificación de textos donde se puede procesar secuencialmente sin paralelismo multi-fila, la velocidad de decodificación de 70,37 tok/s en Strix Halo es suficiente para lotes moderados.
+- Atencion al cliente automatizada con historial largo: el modelo puede gestionar conversaciones multi-turno extensas aprovechando su ventana nativa de 262.144 tokens y la reutilizacion de cache de prefijo, lo que reduce el coste de prefill en dialogos donde los turnos previos se repiten.
+- Procesamiento y resumen de documentos largos en local: con 262k tokens de contexto y un estado recurrente de 47,6 MiB por fila, es adecuado para resumir informes o transcripciones extensas en hardware AMD Strix Halo sin depender de la nube.
+- Agentes con llamadas a herramientas en entornos autoalojados: las pruebas `agent` y `agent_think_off` demuestran soporte de llamadas paralelas a herramientas y cadenas de varios pasos, util para asistentes internos que consultan APIs del propio entorno.
+- Inferencia en hardware AMD gfx1151 con Loom: el repositorio esta pensado explicitamente para Strix Halo, con un comando `loom-serve` y una asignacion de memoria recomendada de 34 GB; es el caso de uso primordial del paquete.
+- Servidor local compatible con la API OpenAI: el endpoint `/v1/chat/completions` permite integrar el modelo en cualquier cliente que hable ese protocolo sin adaptadores adicionales.
+- Experimentacion con arquitecturas hibridas SSM+MoE: 23 capas Mamba2, 6 de atencion y 23 MoE-FFN ofrecen un banco de pruebas para investigar la convivencia de atencion sin RoPE y espacio de estados en una ventana de 262k tokens, con pruebas unitarias de SSM incluidas (16/16 PASS).
+- Comparacion de backends de cuantizacion y runtime: el mismo GGUF Q4_K_M sirve para contrastar Loom frente a llama.cpp ROCm sobre el mismo hardware; los datos publicados muestran 73,79 frente a 61,68 tok/s en decodificacion corta.
 
 ## Benchmarks y rendimiento
 
-Los benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) no se han publicado en la información disponible. Sí se han publicado mediciones de rendimiento de inferencia en AMD Strix Halo (gfx1151) comparando Loom con llama.cpp ROCm (build 1414, commit 7eac9b583, 1 slot, 8192 de contexto, mismo GGUF Q4_K_M, `--no-campaign`, thinking desactivado):
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K y similares) en la informacion disponible. La unica tabla de rendimiento corresponde a mediciones de velocidad en Strix Halo (gfx1151), comparando Loom frente a llama.cpp ROCm (`b1414`, 1 slot, 8192 de contexto) sobre el mismo GGUF Q4_K_M:
 
-| Métrica | Loom (`pkg/model.json`) | llama.cpp ROCm (`b1414`) | Ratio Loom / llama.cpp |
+| Metrica | Loom (`pkg/model.json`, Session 9) | llama.cpp ROCm (`b1414`) | Ratio (Loom / llama.cpp) |
 |---|---:|---:|---:|
-| Decode corto (300 tok) | 70,37 tok/s (warmup 72,13) | 61,68 tok/s (warmup 63,03) | 1,14x |
-| Decode a contexto 2k | 68,42 tok/s (68,33 ± 0,16) | 60,66 tok/s (60,66 ± 0,03) | 1,13x |
-| Prefill ~1,3k tokens | 693,9 tok/s (674,3–698,9) | 1001,0 tok/s (976,0–1014,0) | 0,69x |
-| Prefill ~2,5k tokens | 693,6 tok/s (673,9–695,8) | 1118,4 tok/s (1076,0–1131,5) | 0,62x |
+| Decodificacion (corto, 300 tok) | 73,79 tok/s | 61,68 tok/s | 1,20x |
+| Decodificacion a 2k de contexto | 73,04 tok/s (72,92-73,15, SE 0,05) | 60,66 tok/s (60,66 ± 0,03) | 1,20x |
+| Prefill a ~1,3k tokens | 1716,2 tok/s (1504,4-1731,5) | 1001,0 tok/s (976,0-1014,0) | 1,71x |
+| Prefill a ~2,5k tokens | 1924,5 tok/s (1662,3-1929,0) | 1118,4 tok/s (1076,0-1131,5) | 1,72x |
 | Fallos `DATA_LOSS` | 0 | — | — |
 
-Estado de verificación documentado por el autor del paquete:
-
-| Comprobación | Estado | Notas |
-|---|---|---|
-| Serving extremo a extremo y estabilidad | PASS | 52 capas sirven correctamente con contexto nativo 262k y 0 fallos `DATA_LOSS` |
-| `golden` (21 / 1259 / 2459 tok) | PASS | Razonamiento con etiquetas think coherente, QA y resumen de documentos largos |
-| Penalizaciones de muestreo | PASS | Coinciden con llama.cpp en 3/3 ajustes; greedy penalizado reproducido |
-| `compare` frente a llama.cpp | FAIL | 14 prompts: 0 coincidencias completas, mediana de 1 token coincidente, `max_gap` 15,083; respuestas correctas y coherentes que divergen tras 1–3 tokens dentro de las etiquetas think |
-| `consistency` | FAIL | Registrado antes del arreglo de zero-init en estado fresco; la concurrencia multi-fila aún requiere manejo por fila/span en `g_ssm_scan` y `g_ssm_hist_commit` |
-| `agent` / `agent_think_off` | No superado | Error `UnicodeEncodeError` de `cp932` en Windows en el registro de `agent_golden.py` |
+Estado de verificacion publicado por el autor contra llama.cpp ROCm `b1414` (commit `7eac9b583`, build 13570): servido extremo a extremo con PASS y 0 fallos `DATA_LOSS`; consistencia concurrente PARALELO igual a secuencial pasa en longitudes [193, 227, 333, 387]; comparacion frente a llama.cpp en 14 prompts (12 cortos y documentos de 1k/2k) con `full_match` 9/14, `median_matched` 36 y `max_gap` 0,405; penalizaciones de muestreo coincidentes con `b1414`; agentes 6/6 y 10/10 correctas; pruebas unitarias de SSM 16/16.
 
 ## Requisitos de hardware
 
-- Memoria: pesos Q4_K_M de 22,5 GiB; workspace de 6,2 GiB; estado recurrente de 47,6 MiB por fila; pool KV por defecto de 327.680 posiciones que ocupa 1,9 GiB. El valor recomendado de `--memory_bytes` es 34.000.000.000 (34 GB).
-- GPU recomendadas: la única plataforma de la que hay datos reales es AMD Strix Halo (gfx1151). No hay datos publicados para A100, H100 ni RTX 4090.
-- GPU de consumo: encaja en una APU AMD Strix Halo con 34 GB asignables. No hay información de ejecución en GPUs de consumo NVIDIA.
-- Opciones de despliegue: el paquete está orientado a `hrx-loom` 0.3.0 (`loom-fetch` y `loom-serve` en `127.0.0.1:8160`, API compatible con `/v1/chat/completions`). El modelo base dispone de GGUF Q4_K_M, por lo que llama.cpp u otras herramientas compatibles con GGUF son una vía alternativa, aunque no se documentan instrucciones para ellas en esta ficha.
-- Latencia y throughput estimados: decodificación de 70,37 tok/s en contexto corto y 68,42 tok/s a 2k en Strix Halo; prefill de 693,9 tok/s a ~1,3k tokens y 693,6 tok/s a ~2,5k tokens. Decodificación especulativa desactivada.
-- Concurrencia: actualmente `g_ssm_scan` y `g_ssm_hist_commit` asumen una sola secuencia por epoch; las peticiones concurrentes multi-fila pueden mezclar estado SSM entre filas, por lo que el despliegue debe forzar un único stream por instancia o aplicar manejo por fila.
+- VRAM o memoria unificada estimada: los pesos Q4_K_M ocupan 22,5 GiB, el workspace 6,2 GiB y el pool KV por defecto 1,9 GiB; el autor recomienda reservar 34 GB con `--memory_bytes=34000000000`.
+- Hardware objetivo: AMD Strix Halo (gfx1151). Todo el paquete y las mediciones giran en torno a esta plataforma.
+- Cabe en GPU de consumo: no hay confirmacion para tarjetas NVIDIA o AMD de consumo; con 22,5 GiB de pesos cuantizados, solo cabria en tarjetas con 24 GB o mas si el runtime lo soportase, y ese soporte no se documenta.
+- Opciones de despliegue: `loom-fetch` para descargar el paquete y `loom-serve` para servir con `hrx-loom` 0.3.0. El mismo GGUF Q4_K_M puede ejecutarse en llama.cpp ROCm segun las mediciones de referencia del autor; no se documentan vLLM, Ollama ni TGI para este paquete.
+- Latencia y throughput medidos: 73,79 tok/s en decodificacion corta, 73,04 tok/s a 2k de contexto, 1716,2 tok/s de prefill a ~1,3k tokens y 1924,5 tok/s de prefill a ~2,5k tokens en Strix Halo con Loom.
+- Decodificacion especulativa: desactivada.
+- Estado por fila: 47,6 MiB de estado recurrente; la with-parallelidad concurrente se verifico consistente en el rango de 193 a 387 tokens de prompt.
 
 ## Comparativa con modelos similares
 
-No hay datos de benchmarks de calidad del modelo base en la información proporcionada, por lo que la comparación se limita a la pila de ejecución en el mismo hardware y modelo:
-
-| Criterio | Loom 0.3.0 (este paquete) | llama.cpp ROCm b1414 |
-|---|---|---|
-| Decode (corto) | 70,37 tok/s | 61,68 tok/s |
-| Decode @ 2k | 68,42 tok/s | 60,66 tok/s |
-| Prefill ~1,3k | 693,9 tok/s | 1001,0 tok/s |
-| Prefill ~2,5k | 693,6 tok/s | 1118,4 tok/s |
-| Fallos `DATA_LOSS` | 0 | — |
-| Paridad token a token | Divergencia tras 1–3 tokens dentro de las etiquetas think | Referencia |
-| Estado de agente | No superado (error de registro `cp932` en Windows) | — |
-| Concurrencia multi-fila | No resuelta en el paquete | No documentado |
-
-Alternativas de modelos de tamaño comparable: no disponibles en la información proporcionada (no se indican modelos de 31B-A3B ni híbridos SSM+MoE comparables).
+No hay modelos directamente comparables documentados en la informacion disponible. El unico punto de comparacion con datos medidos es el mismo modelo y cuantizado ejecutado en llama.cpp ROCm `b1414` sobre Strix Halo, con las cifras de la tabla de rendimiento anterior (1,20x en decodificacion y 1,71-1,72x en prefill a favor de Loom). El modelo base del que se derivan los pesos es `third-intelligence/edama-petit-0.1-31b-a3b-gguf`. No se conocen alternativas de la misma categoria con specs publicadas en esta informacion.
 
 ## Limitaciones y advertencias
 
-- Concurrencia multi-fila: `g_ssm_scan` y `g_ssm_hist_commit` asumen una sola secuencia por epoch (usan la fila de `info[0]`). Las peticiones concurrentes multi-fila pueden mezclar estado SSM entre filas; solo las peticiones de un único flujo funcionan de forma limpia.
-- Velocidad de prefill: el prefill es solo 0,62–0,69x el de llama.cpp ROCm, por lo que las tareas con prompts largos (RAG, documentos extensos) son más lentas en Loom que en llama.cpp, aunque la decodificación sea 1,13–1,14x más rápida.
-- Paridad exacta: los prompts cortos producen respuestas correctas y coherentes («Paris», «391», planetas ordenados), pero divergen de llama.cpp tras 1–3 tokens dentro de las etiquetas think. La comprobación `compare` falla (0/14 coincidencias completas, `max_gap` 15,083).
-- Coherencia (`consistency`): la comprobación falló antes del arreglo de zero-init en estado fresco; además, la concurrencia multi-fila requiere aún manejo por fila/span en `g_ssm_scan` y `g_ssm_hist_commit`.
-- Agentes: la comprobación `agent`/`agent_think_off` no se superó por un error `UnicodeEncodeError` de `cp932` en el registro de `agent_golden.py` en Windows, no por un fallo del modelo; aun así, el soporte de agentes no está verificado.
-- Licencia no disponible: no se puede confirmar el uso comercial sin consultar el repositorio base `third-intelligence/edama-petit-0.1-31b-a3b-gguf`.
-- Idiomas no disponibles: no se documentan idiomas soportados ni calidad multilingüe.
-- Sesgos y riesgo de alucinación: no se documentan sesgos conocidos ni evaluaciones de alucinación; como cualquier modelo de lenguaje, existe riesgo de alucinación en preguntas factuales, y el modo thinking con etiquetas think no está verificado como mecanismo de reducción de errores en este paquete.
-- Pesos remotos: este repositorio no incluye los pesos; se descargan de una revisión concreta (`94af62071b3388c436c80df9ebef0b1c6d6541c2`) del repositorio base. Si esa revisión se elimina o cambia, el paquete deja de ser reproducible.
-- Dependencia de hardware: las métricas y el soporte se centran en AMD Strix Halo (gfx1151); el rendimiento en otras GPU no está documentado.
+- El repositorio no contiene los pesos: solo se distribuyen Loom IR, tokenizer y metadatos; la descarga real se realiza desde el repositorio base fijando la revision `94af62071b3388c436c80df9ebef0b1c6d6541c2`. Si ese repositorio cambia o desaparece, el paquete queda inutilizable.
+- Licencia: no disponible en la ficha, lo que impide garantizar el uso comercial; es necesario consultarla en el repositorio base antes de desplegar.
+- Idiomas soportados: no disponibles; las pruebas publicadas son en ingles.
+- Riesgo de alucinacion: no cuantificado en la informacion proporcionada.
+- Sesgos conocidos: no informados.
+- La actualizacion de estado de `g_ssm_scan` no utiliza FMA de forma deliberada; sustituirla por la variante con FMA provoco el fallo de un turno de la prueba de agente por deriva de redondeo en spans largos, segun el autor.
+- El escaneo chunkwise de dos pasadas queda descartado por rendimiento (-19% en la integracion en servidor).
+- En el modo agente con pensamiento activado, la plantilla reescribe el historial en el turno 5 (token 695/736), por lo que la cache de prefijo no se reutiliza en ese turno; es un comportamiento esperado del template, no un fallo.
+- El paquete esta orientado a AMD gfx1151; fuera de ese hardware el soporte del runtime Loom no esta acreditado.
+- El modelo tiene 43 descargas y 0 likes en el momento de redactar la ficha: la validacion externa es practicamente inexistente y toda la evidencia de calidad procede del propio autor.
 
 ## Enlaces
 
-- Paquete Loom: https://huggingface.co/satoyon2026/edama-petit-0.1-31b-a3b-Q4_K_M.gguf-loom
-- Repositorio base (GGUF): https://huggingface.co/third-intelligence/edama-petit-0.1-31b-a3b-gguf
-- Repositorio base (finetune): https://huggingface.co/third-intelligence/edama-petit-0.1-31b-a3b-gguf
-- Librería SDK: `hrx-loom` 0.3.0 (sin URL documentada)
-- Paper, blog o demo adicionales: no disponibles
+- Paquete Loom en Hugging Face: https://huggingface.co/satoyon2026/edama-petit-0.1-31b-a3b-Q4_K_M.gguf-loom
+- Repositorio base con los pesos: https://huggingface.co/third-intelligence/edama-petit-0.1-31b-a3b-gguf
+- Otros enlaces (papers, blogs, repos, demos): no disponible en la informacion proporcionada.

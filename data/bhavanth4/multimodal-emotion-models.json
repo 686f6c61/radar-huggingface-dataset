@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "bhavanth4/multimodal-emotion-models",
+  "slug": "bhavanth4-multimodal-emotion-models",
+  "author": "bhavanth4",
+  "url": "https://huggingface.co/bhavanth4/multimodal-emotion-models",
+  "created_at": "2026-12-27T07:06:07.000Z",
+  "updated_at": "2026-12-27T07:31:56.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 690952436,
+  "storage_human": "691 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

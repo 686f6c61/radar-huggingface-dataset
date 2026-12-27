@@ -2,102 +2,84 @@
 
 ## Resumen
 
-NemoChonk-Flash-422B-A24B-Preview-DUBU es una cuantizacion nativa en formato `.dubu` del modelo mistralai/NemoChonk-Flash-422B-A24B-Preview, publicada por el usuario dubu-stack. Se trata de un modelo de arquitectura Mixture-of-Experts (MoE) con 422.000 millones de parametros totales y 24.000 millones activos por token, segun se deduce de la nomenclatura del identificador. La cuantizacion parte de los pesos GGUF `MXFP4` del repositorio ggml-org (217,32 GiB) y los reempaqueta en dos perfiles: uno de 180 GB para un solo nodo y otro de 200 GB con tensor parallelism de 2 nodos.
+NemoChonk-Flash-422B-A24B-Preview-DUBU es una version cuantizada de forma nativa en el formato propietario `.dubu` del modelo `mistralai/NemoChonk-Flash-422B-A24B-Preview`, publicada por el perfil `dubu-stack` el 23 de diciembre de 2026. El modelo base es un modelo de lenguaje de gran escala de tipo mixto (MoE, por la nomenclatura A24B: 422B parametros totales y 24B activos) desarrollado por Mistral AI bajo su licencia Mistral 5 Ecosystem Open-Weight License.
 
-El modelo resuelve el problema de servir un MoE de gran tamano con requisitos de memoria reducidos y verificacion de integridad de los tensores. El perfil `200gb-2node` ha superado una auditoria en vivo (6/6 PASS) y ha sido evaluado con `lm-eval` en seis tareas (MMLU-Pro, IFEval, MATH-500, GSM8K, HumanEval+ y BBH CoT) con muestras pequenas (n entre 25 y 28). Es relevante para quienes necesitan desplegar modelos MoE de escala frontier en infraestructura multi-nodo con formatos propietarios optimizados para memoria.
+El paquete esta pensado exclusivamente para servir en el runtime Dubu, tanto en un unico nodo con una cuantizacion de 180 GB como en dos nodos con tensor parallelism y cuantizacion de 200 GB. El repositorio ocupa 400,5 GB porque contiene ambos perfiles de pesos, con ficheros `rank0-of-2.dubu` y `rank1-of-2.dubu` para el despliegue distribuido.
+
+Es relevante ahora porque permite ejecutar un modelo de 422B parametros en infraestructura relativamente modesta (un nodo de 180 GB o dos nodos agregando 200 GB) con contexto de 32K tokens y modo razonamiento, algo inviable con los pesos originales en precision bf16. La model card advierte que la evaluacion en runtime esta pendiente (`pending live runtime evaluation`) y que los benchmarks de `lm-eval` siguen en curso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE), transformer (inferida de la nomenclatura; no detallada en la model card) |
-| Parametros totales | 422B |
-| Parametros activos | 24B |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | `.dubu` nativo con mezcla de `DQ3`, `DQ4`, `DQ5`, `DQ3X`, `Q8_0` y `F32` segun perfil; origen `MXFP4` |
+| Arquitectura | no disponible en la model card (nomenclatura A24B sugiere MoE con 24B activos) |
+| Parametros totales | 422B (segun el identificador del modelo) |
+| Parametros activos | 24B (segun la nomenclatura A24B del identificador) |
+| Longitud de contexto | 32.768 tokens en los comandos de ejemplo (`--ctx 32768`) |
+| Tipos de cuantizacion | Formatos nativos `.dubu`: perfiles `180gb` y `200gb-2node`; KV cache soporta `q8` |
 | Idiomas soportados | no disponible |
-| Licencia | other (ver LICENSE.md del repo; terminos upstream no detallados) |
-| Formato de pesos | `.dubu` (formato propietario); origen GGUF `MXFP4` |
+| Licencia | mistral-5-ecosystem-open-weight-license (licencia `other`, con link al LICENSE upstream en el commit pinneado) |
+| Formato de pesos | `.dubu` (formato propietario nativo de Dubu); no se publican GGUF ni safetensors en este repo |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna, los datos de entrenamiento ni si hubo fases de RLHF o DPO. Por la nomenclatura del identificador (422B-A24B) se trata de un modelo Mixture-of-Experts con 422.000 millones de parametros totales y 24.000 millones activos por token, lo que implica enrutamiento disperso por token. La cuantizacion se realizo a partir de los pesos GGUF `MXFP4` publicados por ggml-org (217,32 GiB, 3 shards), reempaquetados en formato `.dubu` con verificacion de limites de plano de tensores (1.348 tensores, sin huecos en el perfil de 180 GB).
+La model card no documenta la arquitectura interna, los datos de entrenamiento, el proceso de alineacion (RLHF/DPO) ni innovaciones tecnicas del modelo base. Solo se indica que estos pesos derivan del modelo `mistralai/NemoChonk-Flash-422B-A24B-Preview` en el commit `5941d164b2d55751022d52304750b9878eafac29` y que se cuantizaron de forma nativa para Dubu. Como referencia, la nomenclatura A24B indica un modelo MoE con 422B parametros totales y 24B parametros activos por token, lo cual es consistente con la reduccion de huella de memoria observada en los perfiles de peso (180 GB y 200 GB).
 
-Los perfiles de cuantizacion presentan una mezcla de precisiones por bytes almacenados: el perfil `180gb` usa `DQ3` (58,81%), `DQ4` (39,58%), `Q8_0` (0,82%), `DQ3X` (0,48%) y `F32` (0,30%), con una media de 3,615 bits por elemento; el perfil `200gb-2node` usa `DQ4` (66,39%), `DQ3` (28,40%), `DQ5` (3,99%), `Q8_0` (0,75%) y `F32` (0,48%), con 3,965 bits por elemento. El perfil `200gb-2node` se reparte en dos shards de 97,66 GiB cada uno (TP2) y requiere ambos para servir.
+La caracteristica tecnica diferencial de este repositorio es la cuantizacion orientada al runtime Dubu: pesos nativos optimizados para vectorizacion y para tensor parallelism en dos nodos con transporte `usb4-rdma`, con KV cache en q8 (`--kv-dtype q8`) y soporte de modo razonamiento (`--reasoning`, descrito como "etiquetas think" en la documentacion del runtime, segun indicaciones habituales del ecosistema). El archivo `benchmarks.json` del repo esta incluido, pero la model card no detalla los resultados.
 
 ## Capacidades
 
-- Generacion de texto en tareas de razonamiento, matematicas y codigo, segun las evaluaciones declaradas (MMLU-Pro, MATH-500, GSM8K, HumanEval+).
-- Seguimiento de instrucciones evaluado con IFEval (76,0% de precision estricta a nivel de prompt).
-- Razonamiento de cadena de pensamiento evaluado con BBH CoT zero-shot (81,5% exact match).
-- Capacidad matematica avanzada: 100,0% en MATH-500 con `math_verify` (72,0% exact match).
-- Generacion de codigo funcional: 84,0% pass@1 en HumanEval+.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, modo thinking): no disponible.
+- Generacion de texto en modo estandar y modo razonamiento (`--reasoning`).
+- Ventana de contexto configurable de hasta 32.768 tokens en los ejemplos de servicio.
+- Ejecucion de un solo nodo en perfil `180gb`.
+- Servicio con tensor parallelism en dos nodos (`200gb-2node`), usando `cluster.mode=tp`, `cluster.transport=usb4-rdma` y `cluster.world_size=2`.
+- KV cache cuantizada en q8, reduciendo el coste de memoria del contexto activo.
+- Capacidades de tool calling, agentes, vision, audio o multilingues: no disponibles en la informacion.
 
 ## Casos de uso
 
-- Razonamiento matematico asistido: el modelo obtiene 100,0% en MATH-500 con `math_verify` y 80,0% en GSM8K flex, por lo que es adecuado para resolver problemas de matematicas competitivas y aritmetica multi-paso en pipelines de evaluacion o tutoria automatica.
-- Generacion de codigo en produccion: con 84,0% pass@1 en HumanEval+, puede integrarse en asistentes de programacion y revision de codigo, siempre que se valide en un entorno con los dos shards TP2 cargados.
-- Seguimiento estricto de instrucciones: el 76,0% en IFEval strict lo hace util para tareas donde el formato de salida y las restricciones del prompt deben respetarse (generacion de informes estructurados, extraccion con formato fijo).
-- Evaluacion comparativa de cuantizaciones: al existir un perfil `180gb` y otro `200gb-2node`, el modelo sirve como caso de estudio para medir la perdida de calidad entre mezclas de precision (3,615 vs 3,965 bits por elemento).
-- Despliegue MoE de escala frontier en cluster multi-nodo: el perfil `200gb-2node` con TP2 permite servir 422B parametros repartidos en dos nodos de ~98 GiB por rank, util en entornos con GPUs de gran memoria.
-- Razonamiento multi-paso con cadena de pensamiento: el 81,5% en BBH CoT zero-shot lo hace apropiado para tareas de logica y descomposicion de problemas en modo zero-shot.
-- Investigacion sobre formatos de cuantizacion propietarios: el formato `.dubu` con verificacion de limites de plano de tensores y auditoria en vivo (6/6 PASS) es relevante para estudiar integridad de pesos cuantizados.
+- Servicio de inferencia de un modelo de 422B en un unico nodo: el perfil `180gb` permite levantar el modelo con `dubu serve` en una maquina con ~180 GB de memoria, adecuado para equipos que no tienen cluster multi-nodo pero si un servidor de gran memoria o una GPU de gran capacidad.
+- Despliegue en cluster de dos nodos: el perfil `200gb-2node` con tensor parallelism por `usb4-rdma` permite repartir el modelo entre dos maquinas conectadas por USB4, util en laboratorios con estaciones de trabajo de gama alta interconectadas.
+- Procesamiento de documentos largos: con 32.768 tokens de contexto y KV cache q8, se pueden servir tareas de resumen y analisis sobre informes tecnicos o juridicos extensos sin truncar el texto.
+- Razonamiento en modo extendido: el flag `--reasoning` activa la generacion con trazas de razonamiento, util para transcribir analisis de problemas matematicos o logicos en un pipeline interno.
+- Integracion en pipelines de evaluacion comparativa: al derivar del release upstream pinneado, el set de checksums SHA-256 permite verificar reproducibilidad en pruebas A/B contra el modelo base sin cuantizar.
+- Anonimizacion y revision de contenido privado en on-premise: al ser un paquete local sin dependencia de API externa y con pesos verificables por SHA-256, encaja en entornos que no pueden enviar datos a servicios en la nube.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (no verificados, `verified: false`), perfil `200gb-2node` (TP2), `seed=42`, `temperature=0.0`, KV cache `q8`, `max_gen_toks=768` chat / `512` HumanEval+:
-
-| Tarea | Metrica | Valor | n |
-|---|---|---:|---:|
-| MMLU-Pro | exact_match | 82,1% | 28 |
-| IFEval | prompt_level_strict_acc | 76,0% | 25 |
-| Minerva MATH-500 | math_verify | 100,0% (72,0% EM) | 25 |
-| GSM8K flex | exact_match_flexible | 80,0% | 25 |
-| HumanEval+ | pass@1 | 84,0% | 25 |
-| BBH CoT zero-shot | exact_match | 81,5% | 27 |
-
-El perfil `180gb` (single-node) no tiene resultados de benchmarks: la model card indica "Pending 180+ GiB host". No existe repositorio GGUF de `unsloth` para este modelo base; la comparacion con el GGUF upstream `MXFP4` de ggml-org en `llama.cpp` esta pendiente de validacion RPC multi-nodo.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente: "Unified 6-task `lm-eval` benchmarks (`dubu` commit `c47a49e`, reasoning enabled) are in progress and will be published here once complete" y que el perfil 180gb esta en estado "pending live runtime evaluation". Ademas, se señala que no existe un release Unsloth GGUF comparable en tamaño.
 
 ## Requisitos de hardware
 
-- VRAM estimada: perfil `180gb` requiere 177,73 GiB en un solo nodo; perfil `200gb-2node` requiere 195,31 GiB repartidos en dos ranks de 97,66 GiB cada uno.
-- GPU recomendadas: no especificadas en la model card; por tamano, el perfil single-node exige un host con mas de 180 GiB de memoria (por ejemplo, nodos con multiples A100/H100 de 80 GB). El perfil TP2 requiere dos nodos con al menos ~98 GiB cada uno.
-- Cabe en consumer GPU: no; 177,73 GiB minimo excede cualquier GPU de consumo individual.
-- Opciones de despliegue: el formato `.dubu` es propietario; la model card menciona un motor "Dubu" y comparacion pendiente con `llama.cpp`. No se indican soportes de vLLM, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria estimada: ~180 GB para el perfil `180gb` en un nodo; ~200 GB agregados para el perfil `200gb-2node` repartidos entre dos nodos.
+- GPU recomendadas: no especificadas en la model card; un unico nodo con ~180 GB de memoria es compatible con equipos tipo H200 (141 GB) solo si se combina con memoria del sistema o con GPU multiples; no cabe en RTX 4090 (24 GB) ni en A100 de 80 GB individuales.
+- Consumer GPU: no. Los perfiles de 180 y 200 GB exceden ampliamente la memoria de cualquier GPU de consumo.
+- Opciones de despliegue: exclusivamente el runtime Dubu (`dubu pull`, `dubu serve`, `dubu cluster worker`); no hay pesos GGUF, safetensors ni llama.cpp en este repositorio.
+- Latencia y throughput: no disponibles (no publicados aun en la model card; se referencian en `benchmarks.json` del repo, pero los datos no se recogen en la informacion).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Estado |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NemoChonk-Flash-422B-A24B-Preview-DUBU (200gb-2node) | 422B totales / 24B activos | no disponible | other | `.dubu` | 6/6 auditoria PASS, benchmarks declarados |
-| NemoChonk-Flash-422B-A24B-Preview (base, mistralai) | 422B / 24B activos | no disponible | no disponible | safetensors (presumible) | modelo base |
-| ggml-org/NemoChonk-Flash-422B-A24B-Preview-GGUF | 422B / 24B activos | no disponible | no disponible | GGUF `MXFP4`, 217,32 GiB, 3 shards | comparacion pendiente en llama.cpp |
-
-No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada, por lo que no se puede establecer una comparativa de rendimiento cuantitativa.
+| NemoChonk-Flash-422B-A24B-Preview-DUBU | 422B totales / 24B activos | 32K en los ejemplos | `.dubu` cuantizado | mistral-5-ecosystem-open-weight-license | Hugging Face, solo runtime Dubu |
+| mistralai/NemoChonk-Flash-422B-A24B-Preview | 422B totales / 24B activos | no disponible en la informacion | pesos originales de Mistral | mistral-5-ecosystem-open-weight-license | Hugging Face, upstream pinneado |
+| GGUFs comparables de terceros (por ejemplo, Unsloth) | no disponibles | no disponibles | GGUF | no disponible | La model card indica que no existe un release Unsloth GGUF de tamano comparable |
 
 ## Limitaciones y advertencias
 
-- Los benchmarks declarados usan muestras muy pequenas (n entre 25 y 28) y no estan verificados (`verified: false`), por lo que su valor estadistico es limitado y no deben extrapolarse a rendimiento en produccion.
-- El perfil `180gb` no ha sido validado en ejecucion en vivo ("Pending 180+ GiB host"); solo se verifico la integridad de cabecera/pie y limites de plano de tensores.
-- El formato `.dubu` es propietario y no hay soporte confirmado en motores estandar (vLLM, llama.cpp, Ollama, TGI); la comparacion con `llama.cpp` esta pendiente.
-- La licencia es "other" y los terminos upstream no se detallan en la model card; es necesario revisar `LICENSE.md` antes de cualquier uso comercial.
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni longitud de contexto.
-- El modelo base es una "Preview", lo que sugiere que puede cambiar o retirarse.
-- La cuantizacion mezcla precisiones (`DQ3`, `DQ4`, `DQ5`, `Q8_0`, `F32`) con medias de 3,615 y 3,965 bits por elemento, lo que implica perdida de precision respecto al modelo original; no se han publicado mediciones de esa perdida.
-- No se han publicado datos de tool calling, agentes ni capacidades multimodales, por lo que no deben asumirse.
+- Licencia restrictiva: la Mistral 5 Ecosystem Open-Weight License exige revisar las secciones 2 y 3 sobre licenciamiento comercial y evaluacion antes de usar o redistribuir.
+- Evaluacion incompleta: el autor marca el perfil `180gb` como pendiente de evaluacion en runtime y los benchmarks `lm-eval` estan en curso; no hay datos de calidad ni de throughput publicados.
+- Dependencia de un runtime propietario: los pesos `.dubu` solo se cargan con Dubu; no hay exportacion a GGUF, safetensors ni soporte en vLLM, TGI, llama.cpp o Ollama documentado.
+- Contexto efectivo limitado a 32.768 tokens en los comandos de ejemplo; no se indica si el modelo base soporta contextos mayores.
+- Riesgo de alucinacion, sesgos y comportamiento multilingue: no documentados en la model card; hay que asumir los del modelo base Mistral.
+- Soporte de tool calling, agentes y vision: no documentado; no debe asumirse sin pruebas.
+- Repositorio sin descargas ni likes en el momento de la ficha (0 descargas, 0 likes); el mantenimiento y la continuidad del proyecto no estan garantizados.
+- El modelo base esta pinneado a un commit concreto; si Mistral actualiza upstream, este paquete no incorpora automaticamente esas mejoras.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/dubu-stack/NemoChonk-Flash-422B-A24B-Preview-DUBU
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview
-- GGUF upstream (ggml-org): https://huggingface.co/ggml-org/NemoChonk-Flash-422B-A24B-Preview-GGUF
-- Manifest del repo: `manifest.json` (referenciado en la model card)
-- Benchmarks del repo: `benchmarks.json` (referenciado en la model card)
-- Checksums: `SHA256SUMS` (referenciado en la model card)
-- Licencia: `LICENSE.md` (referenciado en la model card)
-- Nota: los resultados de busqueda web devueltos (Liquipedia, YouTube, dubu.co, dubuphoto.fr, duburestaurant.com) no guardan relacion con este modelo y se descartan.
+- Commit pinneado del modelo base: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview/tree/5941d164b2d55751022d52304750b9878eafac29
+- Licencia: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview/blob/5941d164b2d55751022d52304750b9878eafac29/LICENSE.md
+- Ficheros del repo: `SHA256SUMS`, `manifest.json`, `benchmarks.json` en el propio repositorio de Hugging Face.

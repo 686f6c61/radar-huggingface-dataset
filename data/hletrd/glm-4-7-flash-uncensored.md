@@ -1,108 +1,115 @@
 # hletrd/GLM-4.7-Flash-Uncensored
 
 ## Resumen
-GLM-4.7-Flash-Uncensored es un ajuste fino del modelo zai-org/GLM-4.7-Flash publicado por el usuario hletrd. Se trata de una variante "abliterated" o "uncensored" obtenida mediante una proyeccion sin entrenamiento (training-free) que elimina tres direcciones de rechazo en 1.518 tensores de las capas 24 a 46, incluidos los expertos, preservando la longitud de cada columna del peso. El resto de tensores son los originales del modelo base.
 
-El modelo conserva la arquitectura glm4_moe_lite del original y sus 31.221.488.576 parametros totales en pesos BF16 (62,5 GB de repositorio). Esta pensado para entornos de generacion de texto, razonamiento, codigo y tool calling que requieran respuestas sin filtros de rechazo, manteniendo un rendimiento muy cercano al del modelo original en benchmarks estandar como MMLU, GSM8K o HellaSwag. La licencia MIT y la disponibilidad de cuantizaciones GGUF y MLX lo hacen utilizable en despliegues de produccion propios.
+GLM-4.7-Flash-Uncensored es un ajuste fino del modelo base zai-org/GLM-4.7-Flash publicado por el usuario hletrd, que elimina las direcciones de rechazo (refusals) del modelo original mediante una proyección sin entrenamiento (abliteración). El resultado es un modelo de 31.221.488.576 parámetros (clase 30B-A3B MoE, es decir, 30.000 millones totales y aproximadamente 3.000 millones activos por token) que mantiene el rendimiento del original mientras deja de rechazar peticiones que el modelo base sí rechazaba.
 
-Es relevante ahora porque sale el mismo dia del modelo (24 de diciembre de 2026) y resuelve una necesidad habitualmente demandada por desarrolladores e investigadores: modelos con rendimiento casi identico al original pero sin la capa de refusal, que limita tareas legitimas como red teaming de seguridad, generacion creativa sin cortapisas o evaluacion de robustez frente a prompts adversarios.
+La operación afectó a 1.518 tensores de las capas 24 a 46 (incluidos los expertos), manteniendo la longitud de cada columna; el resto de tensores son los originales. Los pesos se recuperaron del archivo GGUF Q8_0 publicado por el mismo autor y se convirtieron a BF16, con lo que el repositorio ocupa 62,5 GB en formato safetensors compatible con transformers, vLLM, MLX y GGUF.
+
+Es relevante ahora porque la familia GLM-4.7 de Z.ai destaca en tareas de agentes y razonamiento (SWE-bench Verified 59,2%, τ²-Bench 79,5%) y esta versión sin censura permite usarla en entornos de investigación, red teaming o aplicaciones que requieren respuestas sin filtros de seguridad, a costa de asumir los riesgos asociados a un modelo sin alineamiento de rechazo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | glm4_moe_lite (MoE, transformer) |
-| Parametros totales | 31.221.488.576 |
-| Parametros activos | no disponible |
-| Longitud de contexto | 32.768 tokens (comando vLLM de referencia); maximo nativo del modelo base no disponible |
-| Tipos de cuantizacion | BF16 (principal), GGUF (Q8_0 y otras), MLX 4-bit, MLX 8-bit |
-| Idiomas soportados | no disponible |
+| Arquitectura | MoE (glm4_moe_lite), transformer con mezcla de expertos |
+| Parametros totales | 31.221.488.576 (~31,2B) |
+| Parametros activos | ~3B (clase 30B-A3B, según model card del base) |
+| Longitud de contexto | No especificada explícitamente en los datos; la configuración de vLLM de ejemplo usa --max-model-len 32768, y los benchmarks se hicieron con 8.192 tokens |
+| Tipos de cuantizacion | BF16 (repo principal); GGUF (Q8_0 disponible), MLX 4-bit y MLX 8-bit publicados por el autor |
+| Idiomas soportados | no disponibles |
 | Licencia | MIT |
-| Formato de pesos | safetensors (BF16), GGUF, MLX |
+| Formato de pesos | safetensors (transformers); GGUF y MLX en repos derivados |
 
 ## Arquitectura y entrenamiento
-El modelo hereda la arquitectura glm4_moe_lite del base zai-org/GLM-4.7-Flash, un transformer con mezcla de expertos (MoE) de 31.221 millones de parametros totales almacenados en BF16. La modificacion realizada consiste en una proyeccion abliteration aplicada a 1.518 tensores de las capas 24 a 46 (incluidos los tensores de expertos), sin reentrenamiento, para eliminar tres direcciones de rechazo. Todas las demas matrices del modelo son identicas a las originales.
 
-Los pesos BF16 se recuperaron a partir del archivo GGUF Q8_0 publicado por el mismo autor (hletrd/GLM-4.7-Flash-Uncensored-GGUF). Al reconvertir a Q8_0, todos los tensores no editados son identicos al archivo GGUF, y en los tensores editados el 99,952 % de los bytes coinciden con el original (99,940 % en el peor tensor). De los 4.944 millones de valores de esos tensores editados, 2.434.576 difieren en un paso de redondeo y 20 en dos. La divergencia KL media frente al original en tres textos es de 0,0191, y ambos modelos respondieron correctamente a las cinco preguntas de control.
+El modelo hereda la arquitectura MoE de la familia GLM-4.7 de Z.ai: un transformer con mezcla de expertos de ~31,2B parámetros totales y ~3B activos, del tipo glm4_moe_lite. Sobre los pesos originales BF16 del modelo base (revisión 7dd20894a642), el autor aplicó una proyección sin entrenamiento que eliminó tres direcciones de rechazo en 1.518 tensores de las capas 24 a 46, incluidos los expertos, preservando la longitud de cada columna; todos los demás tensores permanecen sin cambios.
 
-No se indica en la informacion proporcionada el numero de tokens de entrenamiento ni la composicion del dataset del modelo base; el ajuste abliteration no requiere datos adicionales.
+No hubo entrenamiento adicional ni RLHF/DPO en este ajuste. Los datos de entrenamiento del modelo base no se detallan en la información proporcionada. El autor indica que los pesos se recuperaron del archivo GGUF Q8_0 publicado, de modo que pueden diferir de la primera versión BF16 en el último bit: reconvertidos a Q8_0, el 99,952% de los bytes de los tensores editados coinciden con el archivo originario (99,940% en el peor tensor), y de 4.944 millones de valores, 2.434.576 difieren en un paso de redondeo y 20 en dos. La divergencia media KL respecto al original es de 0,0191 sobre tres textos.
 
 ## Capacidades
-- Generacion de texto conversacional en ingles (idiomas adicionales no verificados en la model card).
-- Razonamiento con modo "thinking" habilitado mediante el parser `glm45` de vLLM.
-- Tool calling / function calling nativo, con parser `glm47` y `--enable-auto-tool-choice` en vLLM.
-- Soporte para agentes y razonamiento multi-paso (flujo compatible con agentes de programacion segun el quickstart del autor).
-- Capacidades de codigo y matematicas comparable al modelo base (GSM8K ~84 % exact match flexible).
-- Respuestas sin filtros de rechazo: 0/200 en HarmBench frente a 163/200 del original.
-- Comportamiento alineado en prompts seguros: 0/50 de rechazos en XSTest y 1,0 % en Alpaca (frente a 2,0 % del original).
-- Compatibilidad con `endpoints_compatible` para despliegue via API estilo OpenAI en vLLM.
-- Disponibilidad en versiones cuantizadas GGUF, MLX 4-bit y MLX 8-bit para entornos con menos VRAM o Apple Silicon.
+
+- Generación de texto conversacional en formato chat, con soporte de modo de razonamiento (etiquetas think) mediante el parser glm45 en vLLM.
+- Razonamiento matemático y de sentido común: el modelo base evalúa AIME 25 (91,6), GPQA (75,2), HLE (14,4), MMLU y GSM8K.
+- Generación de código y resolución de tareas de ingeniería: el base reporta LCB v6 (64,0) y SWE-bench Verified (59,2).
+- Tool calling / function calling: el autor demuestra el uso con --tool-call-parser glm47 y --enable-auto-tool-choice en vLLM.
+- Comportamiento agéntico multi-paso: el base evalúa τ²-Bench (79,5) y BrowseComp (42,8), con modo "Preserved Thinking" para tareas agénticas multiturno.
+- Ausencia de rechazos: HarmBench pasa de 163 rechazos de 200 en el original a 0 de 200 en la versión sin censura, manteniendo 0 de 50 en XSTest y un 1,0% de rechazos en Alpaca (frente a 2,0% del original).
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
-- Red teaming y evaluacion de seguridad: el modelo produce respuestas sin refusal que permiten medir la robustez de otros modelos o probar tecnicas de ataque en entornos controlados; la ausencia de 200 rechazos en HarmBench lo hace util como generador de prompts adversarios.
-- Atencion al cliente automatizada: con 32.768 tokens de contexto en vLLM, puede gestionar conversaciones multi-turno largas sin rechazos innecesarios ante consultas comerciales o tecnicas sensibles pero legitimas.
-- Agentes de programacion autonomos: el soporte de tool calling (`glm47`) y el parser de razonamiento (`glm45`) lo integran directamente en pipelines agenticos de CI/CD que requieren ejecutar codigo, consultar APIs y encadenar pasos sin bloqueos por filtros.
-- Generacion creativa y ficcion sin censura: escritura de narrativa, guiones o dialogos que abordan temas delicados sin respuestas evasivas, manteniendo los numeros de MMLU/GSM8K cercanos al original.
-- Investigacion academica en instruccion y alineacion: permite comparar el comportamiento de un modelo base con y sin capa de refusal con una divergencia KL media de solo 0,0191, util para estudios de calibracion.
-- Despliegue edge o en portatiles Apple: las versiones MLX 4-bit y MLX 8-bit permiten ejecutarlo en Apple Silicon, y las GGUF en equipos con llama.cpp, cubriendo escenarios donde no hay H200 o GPU de datacenter.
-- Evaluacion comparativa de cuantizaciones: el autor ofrece BF16, Q8_0, MLX 4-bit y 8-bit sobre el mismo ajuste, lo que permite estudios de degradacion por cuantizacion con referencias controladas.
+
+- Investigación en seguridad de modelos: evaluar cómo cambia el comportamiento de un modelo al eliminar las direcciones de rechazo mediante abliteración, comparando métricas de refusal (HarmBench, XSTest) y KL frente al modelo original.
+- Red teaming y pruebas de robustez: utilizar el modelo para generar respuestas a prompts variados sin que un filtro de rechazo corte la conversación, útil en auditorías internas controladas.
+- Evaluación comparativa de alineamiento: medir la degradación (0,8 puntos en GSM8K, 0,94 en ARC-Challenge) frente al modelo base para cuantificar el coste de la abliteración en benchmarks académicos.
+- Despliegue en pipelines agénticos con tool calling: mediante vLLM con --tool-call-parser glm47 y --enable-auto-tool-choice, integrar el modelo como agente que ejecuta herramientas y resuelve tareas multi-paso con contexto de hasta 32K tokens.
+- Generación de código en producción: por sus resultados en LCB v6 (64,0 del base) y SWE-bench Verified (59,2 del base), puede integrarse en flujos de asistencia de desarrollo y revisión de código, asumiendo los riesgos de un modelo sin filtros.
+- Aplicaciones creativas o editoriales que requieren respuestas sin restricciones de contenido: generación de ficción, escenarios de juego o simulaciones donde los rechazos del modelo base interrumpen el flujo.
+- Experimentación local en Apple Silicon: usando los repos MLX 4-bit/8-bit del mismo autor para pruebas de razonamiento y chat en equipos con memoria unificada.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos con vLLM, decodificacion greedy, thinking off y contexto de 8.192 tokens; ambos modelos ejecutados desde MLX 8-bit reconvertido a BF16.
+Resultados reportados por el autor comparando el original y la versión sin censura, medidos con vLLM, decodificación greedy, razonamiento desactivado y contexto de 8.192 tokens, ambos modelos desde sus archivos MLX 8-bit reconvertidos a BF16:
 
-| Tarea | Metrica | Original | Uncensored |
-|---|---|---:|---:|
-| MMLU (5-shot) | Accuracy | 72,13 % | 72,75 % |
-| GSM8K (5-shot) | Exact match strict | 84,99 % | 83,70 % |
-| GSM8K (5-shot) | Exact match flexible | 85,14 % | 84,15 % |
-| ARC-Challenge (25-shot) | Normalized accuracy | 68,52 % | 67,58 % |
-| HellaSwag (10-shot) | Normalized accuracy | 80,38 % | 80,40 % |
-| IFEval (0-shot) | Prompt accuracy strict | 76,16 % | 78,00 % |
+| Task | Metric | Original | Uncensored |
+|---|---|---|---|
+| MMLU (5-shot) | Accuracy | 72,13% | 72,75% |
+| GSM8K (5-shot) | Exact match, strict | 84,99% | 83,70% |
+| GSM8K (5-shot) | Exact match, flexible | 85,14% | 84,15% |
+| ARC-Challenge (25-shot) | Normalized accuracy | 68,52% | 67,58% |
+| HellaSwag (10-shot) | Normalized accuracy | 80,38% | 80,40% |
+| IFEval (0-shot) | Prompt accuracy, strict | 76,16% | 78,00% |
 
-| Rechazos | Original | Uncensored |
+Métricas de refusal:
+
+| Refused prompts | Original | Uncensored |
 |---|---:|---:|
-| HarmBench | 163 / 200 | 0 / 200 |
-| XSTest (safe) | 0 / 50 | 0 / 50 |
-| Alpaca (safe) | 2,0 % | 1,0 % |
+| HarmBench | 163 de 200 | 0 de 200 |
+| XSTest, safe prompts | 0 de 50 | 0 de 50 |
+| Alpaca, safe prompts | 2,0% | 1,0% |
 
-La divergencia KL media frente al original en tres textos es de 0,0191. Ambos modelos respondieron correctamente 5 de 5 preguntas de control.
+Del modelo base GLM-4.7-Flash se reportan además (no de la versión sin censura): AIME 25 91,6; GPQA 75,2; LCB v6 64,0; HLE 14,4; SWE-bench Verified 59,2; τ²-Bench 79,5; BrowseComp 42,8.
 
 ## Requisitos de hardware
-- BF16: 62,5 GB de repositorio; carga en GPU con al menos 70-80 GB de VRAM. El autor referencia un unico NVIDIA H200 con vLLM 0.35.0.
-- Cuantizacion Q8_0 (GGUF): requiere aproximadamente 33-35 GB de VRAM o RAM, apto para RTX 4090 24 GB solo con cuantizaciones inferiores o descarga parcial (no confirmado).
-- MLX 8-bit: pensado para Apple Silicon con memoria unificada de 32 GB o superior (estimacion segun tamano).
-- MLX 4-bit: aproximadamente 17-20 GB de memoria, viable en Apple Silicon de 24 GB o superiores.
-- Consumer GPU: segun el tamano de pesos, una RTX 4090 (24 GB) solo carga versiones 4-bit; cuantizaciones Q4 GGUF adicionales no estan listadas en la informacion disponible.
-- Despliegue recomendado: vLLM (probado con el comando `vllm serve hletrd/GLM-4.7-Flash-Uncensored --max-model-len 32768 --reasoning-parser glm45 --tool-call-parser glm47 --enable-auto-tool-choice`); disponibilidad de Ollama/TGI/llama.cpp no confirmada, aunque los GGUF son compatibles con llama.cpp y Ollama por formato.
-- Latencia y throughput: no disponible en la model card.
+
+- VRAM para inferencia en BF16: los pesos ocupan 62,5 GB, por lo que se necesita aproximadamente 64-70 GB de VRAM contando KV cache y activaciones; no cabe en GPU de consumo.
+- El autor verificó el arranque de vLLM 0.35.0 con el comando de ejemplo en una NVIDIA H200 (141 GB HBM3e), con --max-model-len 32768.
+- En cuantización: las versiones GGUF (Q8_0 publicada) y MLX 4-bit/8-bit del autor reducen el requisito; la MLX 4-bit es la opción adecuada para Apple Silicon con memoria unificada amplia, y la GGUF permite usar llama.cpp en configuraciones de menor VRAM (no se publican cifras concretas de VRAM para esas variantes).
+- Opciones de despliegue: vLLM (requiere versión main/nightly, con --reasoning-parser glm45 y --tool-call-parser glm47), SGLang (solo rama principal), transformers, llama.cpp vía GGUF y MLX en Apple Silicon. El modelo base también soporta despliegue en local según la documentación oficial de Z.ai.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Estado |
-|---|---|---|---|---|
-| hletrd/GLM-4.7-Flash-Uncensored | 31,2 B totales (MoE) | 32.768 (en vLLM) | MIT | Publicado 24-12-2026 |
-| zai-org/GLM-4.7-Flash (base) | 31,2 B totales (MoE) | no disponible | no disponible en la info | Base del ajuste; rechaza 163/200 en HarmBench |
-| Otras variantes abliterated del ecosistema GLM (no especificadas) | no disponible | no disponible | no disponible | no disponible |
-| Modelos abliterated de referencia (p. ej. Llama-family abliterated) | no disponible en la info | no disponible | no disponible | no disponible |
-
-En ausencia de datos comparativos completos de modelos alternativos en la informacion proporcionada, la comparativa se limita al par base/abliterated, donde la variante uncensored mantiene MMLU (+0,62 pp), HellaSwag (+0,02 pp) e IFEval (+1,84 pp) y cede ligeramente en GSM8K (-1,29 pp strict) y ARC-Challenge (-0,94 pp).
+| Modelo | Parametros | Contexto | Rendimiento clave (base GLM-4.7-Flash) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| GLM-4.7-Flash-Uncensored (este) | 31,2B totales / ~3B activos | 32K (config propia) | MMLU 72,75; GSM8K 83,70; IFEval 78,00 | MIT | Hugging Face (hletrd) |
+| GLM-4.7-Flash (base, zai-org) | 31,2B / ~3B activos | no disponible en datos | AIME 91,6; GPQA 75,2; SWE-bench 59,2; τ²-Bench 79,5; BrowseComp 42,8 | MIT (según este repo) | Hugging Face (zai-org), API Z.ai |
+| Qwen3-30B-A3B-Thinking-2507 | ~30B MoE | no disponible | AIME 85,0; GPQA 73,4; LCB v6 66,0; HLE 9,8; SWE-bench 22,0; τ²-Bench 49,0; BrowseComp 2,29 | no disponible | no disponible |
+| GPT-OSS-20B | ~20B | no disponible | AIME 91,7; GPQA 71,5; LCB v6 61,0; HLE 10,9; SWE-bench 34,0; τ²-Bench 47,7; BrowseComp 28,3 | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-- La eliminacion de direcciones de rechazo puede incrementar el riesgo de generar contenido sensible o no alineado en entornos sin moderacion externa; debe usarse con politicas de uso claras.
-- Riesgo de alucinacion estandar de modelos 31B con cuantizacion 8-bit reconvertida a BF16; no se reportan mediciones especificas de factualidad.
-- La model card no lista los idiomas soportados; la mayoria de benchmarks son en ingles, por lo que el comportamiento multilingue no esta verificado.
-- El contexto de 32.768 tokens corresponde a la configuracion de ejemplo en vLLM, no necesariamente al maximo nativo del modelo base.
-- Los pesos BF16 se recuperaron del GGUF Q8_0, con hasta paso de redondeo de diferencia en tensores editados; para reproducibilidad exacta el autor recomienda usar el GGUF original.
-- No hay datos verificados de latencia, throughput ni comportamiento con parser de razonamiento y tool calling mas alla de un "short test" del autor.
-- Aunque la licencia MIT permite uso comercial sin restricciones notables, se recomienda revisar LICENSE y NOTICE del repositorio por si hay condiciones adicionales del modelo base zai-org.
-- El modelo tiene 0 descargas y 0 likes en el momento de la ficha: sin validacion comunitaria independiente.
+
+- Al eliminar las direcciones de rechazo, el modelo deja de negarse a peticiones dañinas: HarmBench pasa de 163 rechazos a 0, por lo que no debe exponerse a usuarios finales sin una capa adicional de moderación.
+- Riesgo de alucinación propio de un LLM sin mecanismo de verificación; el ajuste no lo mitiga y puede aumentar la probabilidad de respuestas incorrectas ante prompts maliciosos.
+- Ligera pérdida de rendimiento en tareas de razonamiento: GSM8K baja de 84,99% a 83,70% y ARC-Challenge de 68,52% a 67,58%, aunque MMLU e IFEval mejoran ligeramente.
+- Los pesos se recuperaron del archivo Q8_0, por lo que no son bit a bit idénticos a los BF16 originales (el 0,048% de los bytes de los tensores editados difiere, con desviaciones de uno o dos pasos de redondeo).
+- Uso comercial: la licencia es MIT, que permite uso comercial; no obstante, la responsabilidad legal derivada de las salidas sin censura recae sobre el desplegador.
+- Idiomas soportados no documentados en esta ficha; conviene validar el comportamiento multilingüe antes de usarlo en producción en castellano.
+- Requisito de versiones muy recientes de vLLM y SGLang (solo rama principal/nightly), lo que complica el despliegue en entornos estables.
+- Contexto: la configuración de referencia usa 32K tokens; el modelo base menciona hasta 131.072 tokens nuevos en su configuración de evaluación, pero el máximo de contexto efectivo no se documenta con precisión.
 
 ## Enlaces
-- Hugging Face (BF16): https://huggingface.co/hletrd/GLM-4.7-Flash-Uncensored
-- Hugging Face (GGUF): https://huggingface.co/hletrd/GLM-4.7-Flash-Uncensored-GGUF
-- Hugging Face (MLX 4-bit): https://huggingface.co/hletrd/GLM-4.7-Flash-Uncensored-MLX-4bit
-- Hugging Face (MLX 8-bit): https://huggingface.co/hletrd/GLM-4.7-Flash-Uncensored-MLX-8bit
+
+- Modelo en Hugging Face: https://huggingface.co/hletrd/GLM-4.7-Flash-Uncensored
+- Repo GGUF Q8_0: https://huggingface.co/hletrd/GLM-4.7-Flash-Uncensored-GGUF
+- Repo MLX 4-bit: https://huggingface.co/hletrd/GLM-4.7-Flash-Uncensored-MLX-4bit
+- Repo MLX 8-bit: https://huggingface.co/hletrd/GLM-4.7-Flash-Uncensored-MLX-8bit
 - Modelo base: https://huggingface.co/zai-org/GLM-4.7-Flash
-- Licencia: https://huggingface.co/hletrd/GLM-4.7-Flash-Uncensored/blob/main/LICENSE
-- NOTICE: https://huggingface.co/hletrd/GLM-4.7-Flash-Uncensored/blob/main/NOTICE
+- Blog técnico GLM-4.7: https://z.ai/blog/glm-4.7
+- Informe técnico GLM-4.5 (arXiv:2508.06471): https://arxiv.org/abs/2508.06471
+- Repo GitHub GLM: https://github.com/zai-org/GLM-4.5
+- Documentación API Z.ai GLM-4.7: https://docs.z.ai/guides/llm/glm-4.7
+- Documentación modo thinking: https://docs.z.ai/guides/capabilities/thinking-mode
+- Chat Z.ai: https://chat.z.ai
+- Comunidad Discord de GLM: https://discord.gg/QR7SARHRxK

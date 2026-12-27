@@ -2,109 +2,111 @@
 
 ## Resumen
 
-`TrevSpacer/flux-3-image-klein_p150x1` es un paquete de ejecución (runtime bundle) para una única tarjeta Tenstorrent Blackhole P150 (`MeshShape(1, 1)`) que permite ejecutar FLUX 3 Image Klein de Black Forest Labs, junto con el upsampler de prompts Qwen3.5 9B PUP y un ViT de 27 capas, todo residente en la misma tarjeta. Lo publica el desarrollador independiente TrevSpacer y no redistribuye pesos: referencia el modelo base de Hugging Face mediante `WeightsRef`.
+TrevSpacer/flux-3-image-klein_p150x1 es un bundle de runtime para Tenstorrent Blackhole P150, una tarjeta aceleradora RISC-V de la empresa Tenstorrent, que ejecuta el modelo generativo Black Forest Labs FLUX 3 Image Klein junto con su ampliador de prompts Qwen3.5 9B PUP y un codificador ViT de 27 capas. No es un modelo de pesos original: es un empaquetado de despliegue que no redistribuye pesos (utiliza referencias externas a los repositorios de Black Forest Labs), con kernels de dispositivo propios escritos en RISC-V y un runtime C++20 denominado flux3d que elimina la dependencia de Python.
 
-El proyecto resuelve la inferencia local de texto-a-imagen e imagen-a-imagen sobre hardware Tenstorrent (RISC-V, `ttnn`) sin depender de GPU NVIDIA. Incluye un runtime en C++20 (`flux3d`) sin enlace con `libpython` y un servidor Python Ultra-v2. Con los 6 modelos cargados simultáneamente, ocupa 18,3 GiB y deja 14,1 GiB de DRAM libres, con carga en frío de 5,94 s.
+El paquete es relevante porque demuestra por primera vez en un único acelerador P150 la convivencia simultánea de los seis modelos del flujo (FLUX 3, PUP, ViT y decodificadores VAE), con 18,3 GiB asignados y 14,1 GiB de DRAM libres, y reduce la generación 2K a 9,16 segundos frente a los habituales esquemas de inferencia sobre GPU. La combinación de text-to-image, image-to-image y ampliación de prompts en el propio dispositivo (38,0 tok/s en el PUP) permite pipelines de generación de imágenes de alta resolución autonomos, sin servidor GPU externo.
 
-Es relevante porque muestra generación de imagen en 2K en 9,16 s con `ultra` y 1K en 3,92 s sobre una sola P150, además de un upsampler de prompts de 9B a 38,0 tok/s en la propia tarjeta. La licencia es propia (`trevspacer-no-anthropic-1.0`) y el acceso a los pesos depende de aceptar la licencia de Black Forest Labs.
+La licencia declarada en el repositorio es Apache-2.0, aunque el uso de los pesos base de FLUX 3 exige aceptar la licencia de Black Forest Labs en Hugging Face.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Difusión de imagen FLUX 3 Image Klein (transformer de difusión) + upsampler de prompts Qwen3.5 9B PUP + ViT de 27 capas; ejecución sobre Tenstorrent Blackhole P150 con kernels RISC-V y `ttnn` |
-| Parametros totales | No disponible para el modelo de difusión; el upsampler PUP tiene 9B |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible (aplica a texto/prompt; no es un modelo de lenguaje de chat) |
-| Tipos de cuantizacion | BFP4 en MLPs centrales (capas 4 a 27) del PUP; GDN/KV en FP32; FP32 en kernel `bh_pup_gdn` de 32 núcleos; cuantizaciones del transformer de difusión no disponibles |
+| Arquitectura | No disponible (modelo base de difusión generativa; el runtime incluye ViT de 27 capas y PUP Qwen3.5 9B como ampliador de prompts) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (PUP genera a 38 tok/s; tamaño de ventana no especificado) |
+| Tipos de cuantizacion | BFP4 en capas MLP intermedias (L4..27) del PUP; FP32 en GDN/KV; no se detallan cuantizaciones del modelo principal |
 | Idiomas soportados | No disponible |
-| Licencia | `trevspacer-no-anthropic-1.0` (licencia propia del autor; los pesos base están sujetos a la licencia de Black Forest Labs) |
-| Formato de pesos | Paquetes propios `.ttflux3` con carga `mmap` sin copia; referencias `WeightsRef` a los pesos de Hugging Face (no se redistribuyen) |
+| Licencia | Apache-2.0 (bundle); los pesos base dependen de la licencia de Black Forest Labs |
+| Formato de pesos | .ttflux3 (empaquetado propio); referencia a pesos safetensors de Hugging Face |
 
 ## Arquitectura y entrenamiento
 
-El paquete orquesta tres componentes: el modelo de difusión FLUX 3 Image Klein (texto-a-imagen e imagen-a-imagen), un upsampler de prompts Qwen3.5 9B PUP y un ViT de 27 capas para referencia de imagen. Sobre el silicio Blackhole P150 se despliegan 6 kernels de dispositivo RISC-V personalizados (`bh_v`, `bh_ln`, `bh_acm`, `bh_acmln_v2`, `bh_qkv_nrs_v2` y `bh_pup_gdn` de 32 núcleos en FP32), además de un decodificador VAE sin `L1_SMALL` basado al 100 % en `Conv3d` (546 ms en frío / 657 ms en caliente, 7,0 ms de D2H coalescido) y un codificador VAE de referencia con PCC de 0,999936.
+El bundle está diseñado para el acelerador Tenstorrent Blackhole P150 con topología MeshShape(1, 1). La arquitectura del runtime flux3d es C++20 y se apoya en tt-metal (versión declarada v0.81.1 en el flujo Python), ttmetal_runtime y cero enlazado con libpython. Incluye seis kernels de dispositivo propios en RISC-V para el die: bh_v, bh_ln, bh_acm, bh_acmln_v2, bh_qkv_nrs_v2, además de un kernel FP32 bh_pup_gdn de 32 núcleos para el ampliador. El flujo cuenta con un decodificador VAE sin L1_SMALL y completamente Conv3d (546 ms en frío, 657 ms en caliente, 7,0 ms en consolidación D2H) y un codificador VAE de referencia con 0,999936 de PCC.
 
-El PUP usa BFP4 en los MLPs centrales (capas 4 a 27) con GDN/KV en FP32, alcanzando 38,0 tok/s (26,3 ms/tok) en la tarjeta, lo que supone entre 2 y 4 veces más rápido que la implementación en Python. La configuración de trazas persistentes permite un coste de setup de 0,001 s en aciertos. No hay información sobre datos de entrenamiento, número de tokens, composición del dataset ni etapas de RLHF/DPO; el autor no entrena el modelo base, sino que lo empaqueta y optimiza para este hardware.
+El entrenamiento no es propio: los pesos proceden de black-forest-labs/flux-3-image-klein y, opcionalmente, de flux-3-image-klein-pup. No se dispone de datos sobre el número de tokens, la composición del dataset ni si hubo fases de RLHF o DPO en las etapas formativas de los modelos base. La innovación técnica del paquete reside en la explotación de la tarjeta: carga en frío de 5,94 s mediante mmap de cero-copia sobre .ttflux3, configuración de trazas persistentes de 0,001 s y un esquema de variantes de generación configurables (ultra, ultra_exact, fast16, quality, direct10).
 
 ## Capacidades
 
-- Generación de texto-a-imagen en resoluciones de 1K (`1024×1024`) y 2K (`2048×1120`), verificada hasta `3072×2048`.
-- Generación imagen-a-imagen con referencia de una imagen mediante el ViT de 27 capas.
-- Upsampling automático de prompts con el modelo PUP de 9B en la propia tarjeta (`auto_upsample`).
-- Varios modos de calidad/velocidad: `ultra`, `ultra_exact`, `fast16`, `quality`, `direct10`.
-- Servidor local con API HTTP en `127.0.0.1:8199` mediante el daemon C++20 `flux3d` o el servidor Python Ultra-v2.
-- Integración con ComfyUI mediante nodos personalizados incluidos en el repositorio fuente.
-- Ejecución completamente local en un único acelerador Tenstorrent Blackhole P150, sin GPU NVIDIA ni enlace con Python en el camino C++.
+- Generación de imágenes texto-a-imagen (text-to-image) en resoluciones 1K (1024×1024) y 2K (2048×1120), con verificación limpia hasta 3072×2048.
+- Generación de imágenes imagen-a-imagen (image-to-image) con 1 referencia, usando el ViT de 27 capas en el propio dispositivo.
+- Ampliación de prompts (prompt upsampling) mediante el modelo PUP Qwen3.5 9B ejecutado también en la tarjeta, con tasa de 38,0 tok/s (26,3 ms por token).
+- Perfiles de generación seleccionables en tiempo de ejecución: ultra, ultra_exact, fast16, quality y direct10, con distintos compromisos entre fidelidad y latencia.
+- Decodificación VAE de alta eficiencia y codificación VAE de referencia para image-to-image.
+- Interfaz de servicio HTTP local en el puerto configurable (ejemplo 127.0.0.1:8199).
+- Integración con ComfyUI mediante nodos personalizados del repositorio fuente.
+- Ejecución autocontenida en hardware Tenstorrent sin GPU.
 
 ## Casos de uso
 
-- Generación de ilustraciones y material gráfico a 2K: con 9,16 s por imagen en modo `ultra` y 39,04 dB de PSNR / 0,9903 SSIM8 en la escena Deep Stars, es adecuado para producción de contenido visual en lotes pequeños sin depender de servicios en la nube.
-- Prototipado de pipelines de imagen en ComfyUI: los nodos personalizados permiten integrar el paquete en flujos existentes de texto-a-imagen e imagen-a-imagen con latencias de 1K en 3,92 s.
-- Edición de imágenes a partir de referencia: el ViT de referencia y el codificador VAE con PCC de 0,999936 permiten tareas de I2I (variación, restilización) manteniendo fidelidad de contenido.
-- Automatización de prompts complejos: el upsampler PUP de 9B en tarjeta convierte prompts breves en descripciones ricas en 6,54 s para T2I, mejorando la calidad final sin llamar a un LLM externo.
-- Servicio interno de generación de imágenes: el daemon `flux3d` expone una API HTTP local (puerto 8199) con arranque en frío de 5,94 s y 14,1 GiB de DRAM libres, útil para microservicios en un entorno aislado.
-- Investigación en inferencia sobre Tenstorrent: el código de kernels RISC-V y los modos de cuantización BFP4/FP32 sirven como base para estudiar rendimiento de difusión en Blackhole o portar otros modelos FLUX.
-- Evaluación de calidad frente a velocidad: los cinco perfiles (`direct10` a 5,51 s y `ultra_exact` a 9,995 s en 2K) permiten ajustar el compromiso latencia/calidad según el caso de uso.
+- Generación de imágenes de alta resolución en entornos de borde: el modelo puede operar en una única tarjeta Blackhole P150 generando 2048×1120 en 9,16 s con el perfil ultra, lo que resulta adecuado para instalaciones sin GPU dedicada.
+- Pipelines de creación de contenido editorial: con 3,92 s para 1024×1024 y un ampliador de prompts integrado (38,0 tok/s), el flujo puede convertir descripciones breves en composiciones de alta fidelidad sin un servicio de reescritura externo.
+- Prototipado de imagen-a-imagen con referencia: el ViT de 27 capas y el codificador VAE (0,999936 de PCC) permiten transformar imágenes de referencia con control estructural en 6,24 s end-to-end.
+- Servicio local de generación para equipos de investigación: el runtime C++20 evita Python y reduce la carga a 5,94 s, lo que facilita despliegues reproducibles con las mismas versiones de tt-metal declaradas.
+- Integración en ComfyUI para artistas y diseñadores: los nodos personalizados permiten encadenar FLUX 3 con el ampliador PUP dentro de flujos gráficos estándar.
+- Evaluación comparativa de pilas Tenstorrent: los perfiles ultra, fast16 y direct10 ofrecen distintos niveles de fidelidad y latencia para medir el impacto de la cuantización BFP4 de las capas MLP del PUP en la calidad final.
+- Pruebas de carga y latencia en producción con GPU offload nulo: el bundle mide el rendimiento real de memoria y cómputo del P150 útil para dimensionar nodos de inferencia en centros de datos.
 
 ## Benchmarks y rendimiento
 
+Los datos de rendimiento publicados por el autor se resumen en la siguiente tabla. No se han publicado resultados de benchmarks sobre conjuntos estándar como MMLU, HumanEval o GSM8K, al no tratarse de un modelo de lenguaje.
+
 | Metrica | Valor |
 |---|---|
-| Carga en frío (C++20 `flux3d`) | 5,94 s |
-| Memoria asignada / DRAM libre | 18,3 GiB / 14,1 GiB |
-| Generación 2K (`2048×1120`) `ultra` | 9,16 s (39,04 dB / 0,9903 SSIM8) |
-| Generación 2K `ultra_exact` | 9,995 s |
-| Generación 2K `fast16` | 8,49 s |
-| Generación 2K `quality` | 7,82 s |
-| Generación 2K `direct10` | 5,51 s |
-| Generación 1K (`1024×1024`) `ultra` | 3,92 s |
-| Generación 1K `direct10` | 2,46 s |
-| Upsampler PUP 9B | 38,0 tok/s (26,3 ms/tok); 6,54 s T2I, 6,24 s I2I con 1 referencia |
-| Fin a fin `auto_upsample` + 2K `ultra` | 15,36 s |
-| VAE Decoder | 546 ms en frío / 657 ms en caliente; D2H 7,0 ms |
-| Codificador VAE de referencia | PCC 0,999936 |
-| Setup de traza persistente | 0,001 s |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, FID, CLIP score, etc.) en la información disponible.
+| Carga en frío (flux3d C++20) | 5,94 s |
+| DRAM asignada / libre | 18,3 GiB / 14,1 GiB |
+| Generación 2K ultra (39,04 dB / 0,9903 SSIM8) | 9,16 s |
+| Generación 2K ultra_exact | 9,995 s |
+| Generación 2K fast16 | 8,49 s |
+| Generación 2K quality | 7,82 s |
+| Generación 2K direct10 | 5,51 s |
+| Generación 1K ultra | 3,92 s |
+| Generación 1K direct10 | 2,46 s |
+| PUP Qwen3.5 9B (tokens/segundo) | 38,0 tok/s (26,3 ms/token) |
+| PUP en t2i / 1-Ref ViT i2i | 6,54 s / 6,24 s |
+| End-to-end auto_upsample + 2K ultra | 15,36 s |
+| Decodificador VAE (frío / caliente) | 546 ms / 657 ms |
+| Codificador VAE de referencia | 0,999936 PCC |
+| Configuración de traza persistente | 0,001 s |
 
 ## Requisitos de hardware
 
-- Hardware objetivo: una única Tenstorrent Blackhole P150 (`MeshShape(1, 1)`). No hay soporte indicado para otras GPU o aceleradores.
-- Memoria: 18,3 GiB asignados con los 6 modelos cargados, con 14,1 GiB de DRAM libres.
-- No es compatible con GPU de consumo (RTX 4090, etc.) según la información disponible.
-- Despliegue: daemon C++20 `flux3d` (recomendado, sin `libpython`) o servidor Python Ultra-v2 (`tt-flux3-server`). Requiere `tt-metal` v0.81.1 para la opción Python.
-- Empaquetado previo de pesos: scripts `pack_pup` y `pack_flux3_all` generan archivos `.ttflux3` con carga `mmap` sin copia.
-- Latencia: entre 2,46 s (1K `direct10`) y 9,99 s (2K `ultra_exact`) por imagen; 15,36 s fin a fin con upsampling automático.
+- Tipo de dispositivo: 1 tarjeta Tenstorrent Blackhole P150 con topología MeshShape(1, 1); no requiere GPU x86 ni CUDA.
+- Memoria: el bundle ocupa 18,3 GiB de DRAM y deja 14,1 GiB libres en el caso C++20, con 1,5 GiB más de margen que la versión Python.
+- GPU recomendadas: no aplica; una P150 es suficiente y obligatoria para esta ejecución; soporte en otras tarjetas Tenstorrent no está declarado.
+- Opciones de despliegue: demonio C++20 flux3d como ruta recomendada; servidor Python Ultra-v2 (tt-flux3-server) como alternativa; nodos ComfyUI; no se mencionan vLLM, llama.cpp, Ollama ni TGI al no ser arquitecturas de lenguaje estándar.
+- Latencia y throughput: ver tabla de benchmarks; el flujo completo auto_upsample más 2K ultra se sitúa en 15,36 s.
+- Entorno de software: tt-metal v0.81.1 para la ruta Python; variables TT_VISIBLE_DEVICES=0 y TT_METAL_INSPECTOR=0 como ejemplo de configuración.
 
 ## Comparativa con modelos similares
 
-| Modelo | Naturaleza | Hardware objetivo | Contexto / resolución | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `TrevSpacer/flux-3-image-klein_p150x1` | Runtime empaquetado de FLUX 3 Image Klein para Tenstorrent | Blackhole P150 único | 1K a 2K (verificado hasta 3072×2048) | `trevspacer-no-anthropic-1.0` + licencia BFL para los pesos | Hugging Face (0 descargas) |
-| `black-forest-labs/flux-3-image-klein` | Modelo base de difusión de Black Forest Labs | GPU convencional (no especificado) | No disponible en esta ficha | Licencia de Black Forest Labs | Hugging Face |
-| `black-forest-labs/flux-3-image-klein-pup` | Upsampler de prompts (Qwen3.5 9B PUP) | Depende del entorno | No disponible | Licencia de Black Forest Labs | Hugging Face |
+No hay alternativas equivalentes en Tenstorrent documentadas en la información disponible. Como referencia del modelo base se puede comparar con las versiones oficiales de FLUX 3 Image Klein y su variante PUP publicadas por Black Forest Labs en Hugging Face, pero no se dispone de datos de rendimiento de esas variantes en esta ficha.
 
-No se dispone de comparativas cuantitativas publicadas frente a otros runtimes de FLUX sobre hardware Alternativo (GPU NVIDIA, etc.) en la información proporcionada.
+| Modelo | Tipo | Plataforma | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| TrevSpacer/flux-3-image-klein_p150x1 | Bundle de runtime Text-to-Image | Tenstorrent Blackhole P150 | Apache-2.0 (bundle); pesos dependientes de BFL | Hugging Face y GitHub TrevSpacer/tt-flux3-1p150 |
+| black-forest-labs/flux-3-image-klein | Modelo base | GPU estándar | Licencia de Black Forest Labs | Hugging Face |
+| black-forest-labs/flux-3-image-klein-pup | Modelo base (ampliador de prompts) | GPU estándar | Licencia de Black Forest Labs | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- No se redistribuyen pesos: el usuario debe aceptar la licencia de Black Forest Labs en Hugging Face antes de descargar el modelo base y el PUP.
-- La licencia `trevspacer-no-anthropic-1.0` es propia del autor; las condiciones exactas (incluida la prohibición sugerida por el nombre) deben revisarse en el `LICENSE` del repositorio antes de cualquier uso comercial.
-- El paquete está atado a una única tarjeta Blackhole P150 (`MeshShape(1, 1)`); no se documenta escalado a otras configuraciones ni multi-tarjeta.
-- No hay información sobre idiomas soportados, sesgos conocidos ni tasa de alucinación, aunque en modelos de difusión el riesgo relevante es la generación de contenido no fiel al prompt o estereotipado.
-- El modelo PUP usa cuantización BFP4 en MLPs centrales; el impacto en calidad del upsampling no está cuantificado en la información disponible.
-- No se publican benchmarks estándar (FID, CLIP, etc.), por lo que comparar calidad con alternativas requiere ejecución propia.
-- El autor declara 0 descargas y 0 likes en el momento de la consulta, lo que reduce la validación comunitaria disponible.
-- Requiere compilación de C++20 y empaquetado previo de pesos `.ttflux3`; la opción Python depende de `tt-metal` v0.81.1, lo que fija la versión del stack.
+- No redistribuye pesos: es obligatorio aceptar previamente la licencia de Black Forest Labs en Hugging Face para poder descargar los modelos base.
+- La licencia Apache-2.0 se aplica al bundle de código y binarios; el uso comercial de las imágenes generadas queda condicionado por los términos de la licencia de FLUX 3 Image Klein, que pueden ser más restrictivos.
+- Dependencia total de hardware Tenstorrent Blackhole P150: no hay soporte CUDA documentado en la información disponible; la portabilidad a otros aceleradores es nula por diseño.
+- Versión de tt-metal sujeta a cambios: el ejemplo Python declara v0.81.1, por lo que versiones dispares pueden romper la compatibilidad de kernels.
+- Las métricas de calidad (39,04 dB, 0,9903 SSIM8) provienen de una prueba concreta ("Deep Stars") y no garantizan un comportamiento uniforme en otros dominios.
+- No se especifican idiomas ni se documentan sesgos conocidos del flujo generativo; el ampliador de prompts puede introducir sesgos propios de Qwen3.5.
+- El proyecto no declara haberse entrenado o ajustado: las limitaciones conocidas de FLUX 3 Image Klein en cuanto a alucinación visual y adherencia a prompts muy específicos siguen aplicando.
+- Repositorio de nueva creación (20 de diciembre de 2026) con cero descargas y cero likes en el momento de redacción; ausencia de auditoría externa y de reportes de la comunidad.
+- Uso en producción exige asumir latencias medidas en la configuración del autor; no hay degradación publicada bajo carga concurrente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/TrevSpacer/flux-3-image-klein_p150x1
 - Repositorio fuente: https://github.com/TrevSpacer/tt-flux3-1p150
 - Release v2.0.0: https://github.com/TrevSpacer/tt-flux3-1p150/releases/tag/v2.0.0
-- Instrucciones C++ y empaquetado `.ttflux3`: https://github.com/TrevSpacer/tt-flux3-1p150/blob/main/cpp/README.md
-- Licencia: https://github.com/TrevSpacer/tt-flux3-1p150/blob/main/LICENSE
-- Discusión en `tt-metal`: https://github.com/tenstorrent/tt-metal/discussions/70654
-- Modelo base en Hugging Face: https://huggingface.co/black-forest-labs/flux-3-image-klein
-- Modelo base PUP en Hugging Face: https://huggingface.co/black-forest-labs/flux-3-image-klein-pup
+- Instrucciones del runtime C++20: https://github.com/TrevSpacer/tt-flux3-1p150/blob/main/cpp/README.md
+- Hilo de discusión en tt-metal: https://github.com/tenstorrent/tt-metal/discussions/70654
+- Modelo base: https://huggingface.co/black-forest-labs/flux-3-image-klein
+- Modelo base PUP: https://huggingface.co/black-forest-labs/flux-3-image-klein-pup

@@ -2,90 +2,94 @@
 
 ## Resumen
 
-Thaleia-13.3B-G1m-20261206-initial-GGUF es la version cuantizada en formato GGUF del modelo Lambent/Thaleia-13.3B-G1m-20261206-initial, publicada por el usuario mradermacher el 24 de diciembre de 2026. Se trata de un modelo de lenguaje conversacional de aproximadamente 13.270 millones de parametros (segun los metadatos del Hub), pensado para inferencia local y compatible con el ecosistema GGUF/llama.cpp.
+Thaleia-13.3B-G1m-20261206-initial-GGUF es un repositorio de cuantizaciones GGUF estáticas generadas por mradermacher a partir del modelo base Lambent/Thaleia-13.3B-G1m-20261206-initial, un modelo conversacional de 13.270.822.912 parámetros (aproximadamente 13,3 mil millones) orientado al inglés. El repositorio no contiene pesos originales en safetensors, sino versiones cuantizadas en formato GGUF listas para su uso con llama.cpp, Ollama y otros motores compatibles con este formato.
 
-El modelo base pertenece al proyecto Lambent y su nombre sugiere una variante de 13.3B con contexto largo (el sufijo "G1m" apunta a una ventana de 1 millon de tokens, aunque el dato no esta confirmado en la informacion disponible). La cuantizacion la firma mradermacher, conocido por producir y mantener cientos de versiones GGUF de modelos open source para la comunidad.
+La relevancia de esta publicación radica en que permite ejecutar un modelo de 13,3B en hardware de consumo mediante cuantizaciones que van desde 5,5 GB (Q2_K) hasta 14,8 GB (Q8_0). El modelo está publicado bajo licencia Apache 2.0, lo que facilita su uso comercial y su integración en pipelines propios. La información disponible sobre el entrenamiento, la arquitectura interna, la longitud de contexto o los datos de benchmarks es muy limitada: la model card del cuantizador es una plantilla estándar de mradermacher y no detalla las características técnicas del modelo base.
 
-Es relevante porque pone a disposicion en un formato ligero y portable un modelo de 13.3B bajo licencia Apache 2.0, lo que facilita su despliegue en GPU de consumo y su integracion en herramientas como llama.cpp, Ollama o LM Studio sin depender de infraestructura cloud.
+El repositorio tiene un tamaño total de 96,6 GB y registra 1.255 descargas y 2 likes en el momento de la consulta, con fecha de creación el 24 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (no se detalla en la informacion disponible) |
-| Parametros totales | 13.270.822.912 |
-| Parametros activos | no aplica (se desconoce si es MoE; no disponible) |
-| Longitud de contexto | no disponible (el sufijo "G1m" podria indicar 1M, no confirmado) |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS (listado en metadatos) |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | no disponible |
+| Parametros totales | 13.270.822.912 (aproximadamente 13,3B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 |
+| Idiomas soportados | en (inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de 96.6 GB con todos los cuantos) |
+| Formato de pesos | GGUF (cuantizaciones estáticas; el modelo base original no se incluye en este repo) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna ni sobre el proceso de entrenamiento del modelo base Thaleia-13.3B-G1m-20261206-initial en la documentacion proporcionada. Los metadatos indican que es un modelo compatible con `transformers` y que el autor original es Lambent, pero no se especifican tipo de atencion, numero de capas, datos de entrenamiento (tokens, composicion del dataset) ni tecnicas de alineamiento como RLHF o DPO.
+No se ha publicado información sobre la arquitectura interna del modelo en la documentación disponible. Los metadatos del Hub indican una librería de transformers, una etiqueta de pipeline conversacional, un tamaño de parámetros de 13,27 mil millones y una licencia Apache 2.0, pero no detallan si se trata de un transformer denso, un MoE o una arquitectura híbrida. Tampoco se especifica la longitud de contexto, la composición del dataset de entrenamiento, el número de tokens utilizados ni si se aplicaron técnicas de alineación como RLHF, DPO o SFT.
 
-Por el nombre del checkpoint ("G1m") y la cifra de 13.3B de parametros se puede inferir que se trata de un modelo denso de la familia de los 13B con posible extension de contexto, pero esta afirmacion no puede confirmarse con la informacion disponible. La version aqui descrita es unicamente el proceso de cuantizacion estatica realizada por mradermacher sobre el modelo base, sin reentrenamiento ni ajuste posterior.
+Lo único verificable sobre el proceso de generación de este repositorio es que mradermacher aplicó cuantización estática con la versión 2 del procedimiento de cuantización, con salida en formato HF convertida a GGUF y sin cuantización de tipo imatrix. La model card del cuantizador indica que las cuantizaciones ponderadas o con imatrix no estaban disponibles en el momento de la publicación y que el autor no tiene planes confirmados de generarlas.
 
 ## Capacidades
 
-- Generacion de texto en ingles.
-- Uso conversacional multi-turno (etiqueta `conversational` en el Hub).
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`), lo que sugiere soporte para APIs al estilo OpenAI/TGI.
-- No se documentan capacidades de vision, audio, tool calling ni modo razonamiento en la informacion disponible.
-- No se documenta soporte multilingue mas alla del ingles.
+- Generación de texto y conversación: el modelo está etiquetado como conversacional y orientado al inglés.
+- Razonamiento y matemáticas: no hay información específica disponible sobre capacidades de razonamiento o cálculo.
+- Generación de código: no se detalla en la documentación disponible.
+- Tool calling / function calling: no se indica soporte en los metadatos.
+- Agentes y razonamiento multi-paso: no se indica soporte.
+- Capacidades multilingües: no; la model card y los tags indican únicamente inglés.
+- Capacidades especiales (modo pensamiento, visión, audio): no disponibles.
+- Cuantización: disponible en el rango estándar de cuantizaciones GGUF (de Q2_K a Q8_0) con tamaño reducido para despliegue local.
 
 ## Casos de uso
 
-- Chat local en estaciones de trabajo: cargar el GGUF Q4_K_M (8.5 GB) en llama.cpp u Ollama para tener un asistente conversacional en ingles sin enviar datos a la nube.
-- Prototipado de aplicaciones conversacionales: usar el modelo con la libreria `transformers` o servidores compatibles con endpoints para validar prompts e interfaces antes de pasar a modelos mayores.
-- Investigacion academica sobre cuantizacion: comparar la calidad de las distintas variantes Q2_K, Q4_K_M, Q6_K y Q8_0 con el mismo prompt para estudiar la degradacion por cuantizacion.
-- Despliegue edge o entornos con GPU limitada: el Q2_K de 5.5 GB cabe en una GPU de 8 GB, permitiendo inferencia en tarjetas de consumo.
-- Privacidad de datos: al ejecutarse integramente en local, es adecuado para procesar texto interno de una organizacion que no puede salir a servicios externos.
-- Generacion de borradores y tareas auxiliares de redaccion: por su tamano y velocidad en cuantos bajos (Q4/Q5), es util como modelo de segunda linea para completar tareas cortas mientras un modelo mayor atiende las criticas.
+- Despliegue local de un chat en inglés en una estación de trabajo con GPU de consumo: el modelo cuantizado en Q4_K_M (8,5 GB) cabe en GPU de 12-16 GB y proporciona conversación multi-turno sin depender de servicios en la nube.
+- Prototipado de aplicaciones conversacionales en una sola máquina: usando el formato GGUF con llama.cpp u Ollama, se puede integrar el modelo en un servidor local para pruebas de concepto y validación de prompts con rapidez.
+- Evaluación comparativa de modelos cuantizados: el repositorio ofrece once variantes de cuantización del mismo modelo, lo que permite medir la degradación de calidad respecto a Q8_0 en tareas concretas del propio pipeline.
+- Ejecución en entornos con requisitos de soberanía del dato: al no requerir servicios externos y tener licencia Apache 2.0, es apto para prototipos en organizaciones que necesitan mantener la inferencia en local.
+- Generación de texto en inglés sobre documentos internos: para tareas de resumen o redacción en inglés donde no se requiere contexto largo ni capacidades multilingües específicas.
+- Base para experimentos de ajuste fino: al ser un modelo con licencia Apache 2.0 y tamaño moderado, puede servir como punto de partida en investigaciones que necesiten adaptar el modelo (aunque el ajuste fino se haría mejor sobre los pesos originales que sobre GGUF).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia:
-  - Q2_K (5.5 GB): aproximadamente 6 a 8 GB de VRAM con contexto moderado.
-  - Q4_K_M / Q4_K_S (8.5 GB): aproximadamente 9 a 11 GB de VRAM.
-  - Q6_K (11.7 GB): aproximadamente 12 a 14 GB.
-  - Q8_0 (14.8 GB): aproximadamente 15 a 17 GB.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4070, RTX 4090, A10, L4, A100 o H100 (estas ultimas para mayor throughput).
-- Cabe en GPU de consumo: si, desde el Q2_K en Adelante en tarjetas de 8 GB; Q4_K_M en tarjetas de 12 GB o superiores.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, servidores compatibles con endpoints (TGI/vLLM requieren cargar el modelo base en safetensors, no el GGUF).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia, según la cuantización indicada por el autor:
+  - Q2_K: 5,5 GB de pesos.
+  - Q3_K_S, Q3_K_M, Q3_K_L: 6,8 GB (Q3_K_M está marcado como calidad inferior).
+  - IQ4_XS: 8,1 GB.
+  - Q4_K_S y Q4_K_M: 8,5 GB (recomendados por el autor).
+  - Q5_K_S y Q5_K_M: 10,1 GB.
+  - Q6_K: 11,7 GB (calidad "muy buena" según el autor).
+  - Q8_0: 14,8 GB (mejor calidad según el autor).
+- GPU recomendadas: no se ha publicado una recomendación oficial. Por tamaño de pesos, las cuantizaciones de 5,5-8,5 GB encajan en GPU de consumo de 8-12 GB; las de 10-12 GB requieren 12-16 GB de VRAM; Q8_0 (14,8 GB) necesita al menos 16 GB de VRAM.
+- Cabe en GPU de consumo: sí, con las cuantizaciones hasta Q5_K (10,1 GB) en GPUs de 12 GB o superiores; Q6_K y Q8_0 exigen GPUs de 16 GB o más.
+- Opciones de despliegue compatibles con GGUF: llama.cpp, Ollama, y los motores compatibles con el formato GGUF. Los benchmarks publicados por el autor usan la referencia de TheBloke para el uso de GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| Thaleia-13.3B-G1m-20261206-initial-GGUF | 13.27B | no disponible | Apache 2.0 | GGUF | Hugging Face (mradermacher) |
-| Modelo base Lambent/Thaleia-13.3B-G1m-20261206-initial | 13.27B | no disponible | Apache 2.0 | safetensors (presumible) | Hugging Face |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de información sobre modelos comparables en la documentación proporcionada, ni de datos de benchmarks que permitan una comparación objetiva.
 
-No se dispone de informacion suficiente sobre modelos comparables de 13B con contexto extendido bajo licencia Apache 2.0 publicados en la misma fecha; la comparativa se limita al propio modelo base y su version cuantizada.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Thaleia-13.3B (cuantizado GGUF) | 13,27B | no disponible | Apache 2.0 | GGUF en HF |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Solo se ha documentado el idioma ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
-- No se han publicado evaluaciones (benchmarks) del modelo, por lo que su calidad frente a otros modelos de 13B no puede verificarse con datos.
-- La cuantizacion degrada la calidad respecto al modelo base, especialmente en los cuantos Q2_K y Q3_K; para uso en produccion se recomienda Q4_K_M o superior.
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion ni filtros de seguridad del modelo base; debe evaluarse internamente antes de exponerlo a usuarios finales.
-- El renombre "G1m" no esta confirmado y podria no corresponder a 1 millon de tokens de contexto; hay que verificar la ficha del modelo base antes de asumir esa ventana.
-- Aunque la licencia es Apache 2.0, conviene revisar tambien la ficha original de Lambent por si incluye condiciones adicionales de uso o atribucion.
-- El modelo es una cuantizacion recien publicada (0 descargas, 0 likes en el momento de escribir); conviene tratar los ficheros como no contrastados por la comunidad.
+- El repositorio contiene únicamente cuantizaciones GGUF; no es posible obtener información sobre la arquitectura o el entrenamiento del modelo a partir de la model card de mradermacher.
+- Sesgos conocidos: no disponibles en la información proporcionada, aunque al ser un modelo entrenado exclusivamente en inglés es previsible que no se comporte de forma adecuada en otros idiomas.
+- Riesgo de alucinación: no cuantificado; no hay benchmarks publicados.
+- Limitaciones de contexto e idioma: solo inglés; longitud de contexto no disponible.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base original (Lambent/Thaleia-13.3B-G1m-20261206-initial) no ha sido evaluado en este documento.
+- En producción: el autor advierte que las cuantizaciones estáticas pueden ofrecer menos calidad que las ponderadas o con imatrix; el propio autor indica que puede solicitarse su generación a través de una discusión comunitaria.
+- El tamaño del repositorio (96,6 GB) puede resultar excesivo para descargas parciales; conviene descargar únicamente la cuantización deseada.
 
 ## Enlaces
 
-- Repositorio GGUF en Hugging Face: https://huggingface.co/mradermacher/Thaleia-13.3B-G1m-20261206-initial-GGUF
+- Hugging Face (este repositorio): https://huggingface.co/mradermacher/Thaleia-13.3B-G1m-20261206-initial-GGUF
 - Modelo base: https://huggingface.co/Lambent/Thaleia-13.3B-G1m-20261206-initial
-- Pagina de descargas de cuantos del autor: https://hf.tst.eu/model#Thaleia-13.3B-G1m-20261206-initial-GGUF
-- FAQ sobre peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Guia de TheBloke sobre uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafica comparativa de calidad por cuantizacion: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre cuantizacion: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Página del cuantizador para este modelo: https://hf.tst.eu/model#Thaleia-13.3B-G1m-20261206-initial-GGUF
+- README de referencia sobre uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Peticiones de cuantización de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Análisis de cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

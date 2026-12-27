@@ -31,8 +31,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "eredser/lm-optimization",
+  "renamed_at": "2026-12-27T10:15:37.178Z",
   "benchmarks": [],
   "sources": [
     {

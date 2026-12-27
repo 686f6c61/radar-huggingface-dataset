@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "dorti/LIFT-baselines",
+  "slug": "dorti-lift-baselines",
+  "author": "dorti",
+  "url": "https://huggingface.co/dorti/LIFT-baselines",
+  "created_at": "2026-12-26T23:03:31.000Z",
+  "updated_at": "2026-12-27T00:33:03.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "olmo2",
+    "lift",
+    "text-generation",
+    "en",
+    "dataset:allenai/olmo-mix-1124",
+    "arxiv:2609.38149",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 83605224736,
+  "storage_human": "83.6 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

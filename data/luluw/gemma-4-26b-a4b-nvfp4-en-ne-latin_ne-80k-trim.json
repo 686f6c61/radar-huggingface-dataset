@@ -5,7 +5,7 @@
   "author": "luluw",
   "url": "https://huggingface.co/luluw/Gemma-4-26B-A4B-NVFP4-en-ne-latin_ne-80k-trim",
   "created_at": "2026-12-24T05:33:23.000Z",
-  "updated_at": "2026-12-24T05:44:30.000Z",
+  "updated_at": "2026-12-26T12:03:22.000Z",
   "license": "apache-license-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

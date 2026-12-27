@@ -2,108 +2,104 @@
 
 ## Resumen
 
-MOSS-QuantFunc-4bit es una version cuantizada a 4 bits del modelo de difusion MOSS-Image, desarrollada por QuantFunc a partir de OpenMOSS-Team/MOSS-Image-SFT. Comprime el backbone DiT del modelo original de 16 bits hasta 2,83-3,10 GiB, lo que supone una reduccion de peso de aproximadamente 4x, con el objetivo de habilitar generacion de imagenes texto-a-imagen y edicion multi-referencia en GPU NVIDIA de consumo y de gama profesional sin necesidad de apilar LoRAs adicionales.
+Moss-Quantfunc-4bit es una cuantizacion de 4 bits del modelo de generacion y edicion de imagenes MOSS-Image, desarrollada por QuantFunc a partir del checkpoint OpenMOSS-Team/MOSS-Image-SFT. El paquete distribuye variantes en formato INT4 v3 para GPUs Turing, Ampere y Ada (SM75, SM86 y SM89) y NVFP4 para GPUs Blackwell (SM120), con el backbone DiT comprimido de 16 bits a entre 2,83 y 3,10 GiB. El modelo cubre tanto generacion texto-a-imagen como edicion con multiples referencias (de dos a cuatro imagenes).
 
-La relevancia del modelo reside en combinar dos optimizaciones en un unico checkpoint: la cuantizacion 4-bit (INT4 v3 para arquitecturas SM75/SM86/SM89 y NVFP4 nativo para Blackwell SM120) y una destilacion para generacion en 4 pasos con CFG 1.0. El autor reporta aceleraciones de 1,41x a 2,12x en bloques DiT frente a su propia cuantizacion INT8 ConvRot, con una fidelidad visual cercana a la perdida. El repositorio ocupa 12,7 GB e incluye cuatro variantes de pesos (T2I y Edit, en INT4 y NVFP4).
+La propuesta principal es reducir el peso del modelo aproximadamente 4x respecto a los pesos de 16 bits y casi 2x respecto a INT8 ConvRot, manteniendo la aceleracion destilada de 4 pasos (CFG = 1,0) integrada en los checkpoints de T2I y de edicion. Segun las mediciones del autor en silicio real (T4, A10G, L40S y RTX PRO 6000 Blackwell), el bloque DiT se ejecuta entre 1,41x y 2,12x mas rapido que la linea base INT8 ConvRot, segun la arquitectura.
+
+Es relevante porque permite ejecutar un DiT de generacion y edicion de imagenes en GPUs de consumo de generaciones anteriores (RTX 20/30/40) y en GPUs de centros de datos como T4, A10, L4 o L40S, con un footprint de pesos de apenas 2,83 GiB, y sin necesidad de apilar LoRAs adicionales de aceleracion. Para Blackwell ofrece kernels nativos NVFP4 sobre Tensor Cores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DiT (Diffusion Transformer) cuantizado a 4 bits |
+| Arquitectura | DiT (Diffusion Transformer), variante destilada de 4 pasos |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (modelo de difusion, no de texto) |
-| Tipos de cuantizacion | INT4 v3 (4-bit) y NVFP4 (4-bit nativo Blackwell) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (formato nativo QuantFunc) |
-
-Variantes de pesos incluidas en el repositorio:
-
-| Variante | Fichero | Tamano | GPU objetivo |
-|---|---|---:|---|
-| T2I 4-Step (INT4 v3) | `moss_t2i_4steps_quantfunc_int4.safetensors` | 2,83 GiB | RTX 20/30/40, T4, A10, L4, L40S (SM75/SM86/SM89) |
-| T2I 4-Step (NVFP4) | `moss_t2i_4steps_quantfunc_nvfp4.safetensors` | 3,10 GiB | RTX 50 / Blackwell (SM120) |
-| Edit 4-Step (INT4 v3) | `moss_edit_4steps_quantfunc_int4.safetensors` | 2,83 GiB | RTX 20/30/40, T4, A10, L4, L40S (SM75/SM86/SM89) |
-| Edit 4-Step (NVFP4) | `moss_edit_4steps_quantfunc_nvfp4.safetensors` | 3,10 GiB | RTX 50 / Blackwell (SM120) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo texto-a-imagen / edicion de imagen) |
+| Tipos de cuantizacion | INT4 v3 (SM75/SM86/SM89) y NVFP4 (SM120) |
+| Idiomas soportados | no disponibles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (4 archivos: T2I y Edit en variantes int4 y nvfp4) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion del backbone DiT de MOSS-Image-SFT (OpenMOSS-Team), reducido de 16 bits a 4 bits mediante dos esquemas propietarios de QuantFunc: INT4 v3 para GPU Turing, Ampere y Ada (SM75, SM86, SM89), y NVFP4 nativo con Tensor Cores para Blackwell (SM120). La cuantizacion se aplica solo a los pesos del DiT; los kernels de inferencia son propios y requieren el motor QuantFunc (PC Engine >= 0.0.28).
+El modelo base, MOSS-Image-SFT, es un Diffusion Transformer (DiT) para generacion y edicion de imagenes. QuantFunc lo cuantiza a 4 bits mediante dos esquemas propios: INT4 v3, con kernels dedicados para Turing, Ampere y Ada, y NVFP4, con kernels nativos de Tensor Cores para Blackwell. Los pesos del backbone DiT pasan de 16 bits a 2,83 GiB en INT4 v3 y 3,10 GiB en NVFP4. La aceleracion de 4 pasos esta fusionada directamente en los checkpoints (tanto T2I como Edit), por lo que no requiere LoRAs adicionales; el propio autor advierte de no apilar un LoRA de 4 pasos extra encima.
 
-No se detallan en la informacion disponible los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset ni uso de RLHF/DPO). La innovacion tecnica destacable es la integracion de una destilacion para 4 pasos directamente en los checkpoints T2I y Edit, con CFG 1.0, de modo que no hace falta cargar LoRAs de aceleracion adicionales. Segun el autor, tambien se elimina el overhead de ramas auxiliares presentes en otros esquemas de cuantizacion.
+La model card no detalla el numero de tokens de entrenamiento del modelo base, la composicion del dataset ni si hubo fases de alineacion (RLHF/DPO). El detalle tecnico disponible se centra en la cuantizacion y su rendimiento: los kernels INT4 v3 eliminan el coste de ramas auxiliares, y las mediciones comparativas se realizaron comparando bloques DiT completos frente a una linea base INT8 ConvRot, con la version QuantFunc PC Engine >= 0.0.28.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen (T2I) en 4 pasos con CFG 1.0.
-- Edicion de imagenes con multiples referencias (2 a 4 imagenes de entrada).
-- Edicion guiada por instrucciones textuales (image editing).
-- Imagen-a-imagen (image-to-image).
-- Aceleracion nativa de 4 pasos integrada en los checkpoints.
-- Compatibilidad con formatos de cuantizacion 4-bit especificos segun la arquitectura de GPU (INT4 o NVFP4).
-- Integracion en ComfyUI mediante el nodo loader de QuantFunc y en Python mediante Quantfunc-Python-SDK.
-- No se documentan capacidades de generacion de texto, vision por comprension, tool calling, agentes ni modo de razonamiento.
+- Generacion de imagenes a partir de texto (text-to-image) en 4 pasos con CFG = 1,0.
+- Edicion de imagenes con multiples referencias (2 a 4 imagenes de referencia).
+- Image-to-image.
+- Ejecucion local en GPUs NVIDIA de consumo (RTX 20/30/40/50) y de centro de datos (T4, A10, L4, L40S, RTX PRO 6000 Blackwell).
+- Integracion con ComfyUI mediante el plugin ComfyUI-QuantFunc (v0.0.22 o superior) y con la libreria diffusers mediante MossImagePipeline.
+- Soporte adicional via Python SDK de QuantFunc, segun los enlaces de la model card.
 
 ## Casos de uso
 
-- Generacion de imagenes en estaciones de trabajo con RTX 3060/4060: el checkpoint INT4 (2,83 GiB) mas el resto de la pipeline cabe en GPU de consumo, permitiendo T2I en 4 pasos con CFG 1.0 sin necesidad de servidores externos.
-- Edicion fotografica con multiples referencias: la variante Edit acepta 2-4 imagenes de referencia y genera una salida coherente, adecuada para composiciones, cambios de estilo o sustitucion de objetos.
-- Prototipado de flujos de generacion en ComfyUI: el modelo se carga con el loader de QuantFunc (v0.0.22+, Engine >= 0.0.28) intercambiando un unico nodo en lugar de rehacer el grafo.
-- Despliegue en servidores con T4 o L4: la variante INT4 v3 esta validada en SM75 y SM89, lo que permite servir T2I o Edit en infraestructura cloud de gama media sin GPU de ultima generacion.
-- Generacion de imagenes en local con Blackwell (RTX 50): la variante NVFP4 usa Tensor Cores nativos 4-bit en SM120 y reporta 1,49x-1,84x de aceleracion en bloques DiT frente a INT8 ConvRot.
-- Integracion en pipelines Python: el Quantfunc-Python-SDK (v0.1.9+, Engine >= 0.0.28) permite invocar el modelo desde codigo propio para generacion por lotes o automatizada.
-- Prototipos de diseno grafico y concept art: los ejemplos mostrados por el autor (pintura al oleo, fotografia macro, arquitectura minimalista) sirven para evaluar calidad visual antes de escalar a produccion.
+- Generacion de imagenes local en equipos con GPUs de consumo: con pesos de 2,83 GiB en INT4 v3, el modelo cabe en RTX 20/30/40 con margen para el resto del pipeline de difusion, y la destilacion a 4 pasos reduce mucho el coste por imagen respecto a un muestreo clasico de decenas de pasos.
+- Edicion fotografica con multiples referencias: la variante Edit 4-step acepta de 2 a 4 imagenes de referencia, lo que permite tareas como transferencia de estilo manteniendo sujeto, combinacion de elementos o edicion guiada por varias fuentes en un flujo de postproduccion.
+- Prototipado rapido de flujos en ComfyUI: gracias al plugin ComfyUI-QuantFunc y a la integracion en ComfyUI, se puede conectar el nodo cargador cuantizado y mantener el resto del workflow existente, sustituyendo solo el loader.
+- Despliegue en servidores con T4 o A10: al ser variantes INT4 v3 medidas en esas GPUs (1,53x-2,12x de speedup en Turing y 1,41x-1,93x en Ampere frente a INT8 ConvRot), resultan adecuadas para servicios de generacion de imagenes sobre infraestructura de inferencia económica con estas aceleradoras.
+- Generacion de contenido para marketing y redes sociales: imagenes verticales 1080p mostradas en la model card, generadas localmente con 4 pasos y CFG 1,0, ilustran un flujo viable para produccion de assets en lotes.
+- Investigacion sobre cuantizacion de difusion: el paquete sirve como referencia reproducible para estudiar el impacto de INT4 v3 y NVFP4 en calidad visual y latencia, con comparativas publicadas frente a INT8 ConvRot en cuatro generaciones de GPU NVIDIA.
+- Integracion en pipelines Python con diffusers: mediante MossImagePipeline se puede automatizar la generacion de imagenes dentro de aplicaciones o backends sin depender de la interfaz de ComfyUI.
 
 ## Benchmarks y rendimiento
 
-La model card publica mediciones de velocidad en silicio real (T4, A10G, L40S, RTX PRO 6000 Blackwell) comparando las variantes 4-bit con la cuantizacion INT8 ConvRot del mismo autor:
+No se han publicado resultados de benchmarks de calidad visual (FID, CLIP score, etc.) en la informacion disponible. La model card si publica mediciones de velocidad en silicio real:
 
-| Arquitectura GPU | Formato 4-bit | Aceleracion en bloques DiT vs INT8 ConvRot | Tamano de pesos DiT |
+| Arquitectura GPU (silicio de referencia) | Formato 4-bit | Speedup del bloque DiT vs INT8 ConvRot | Tamano de pesos del DiT MOSS |
 |---|---|---:|---:|
-| Turing (SM75, RTX 20 / T4) | INT4 v3 | 1,53x - 2,12x | 2,83 GiB |
-| Ampere (SM86, RTX 30 / A10) | INT4 v3 | 1,41x - 1,93x | 2,83 GiB |
-| Ada (SM89, RTX 40 / L4 / L40S) | INT4 v3 | 1,47x - 1,80x | 2,83 GiB |
-| Blackwell (SM120, RTX 50 / PRO 6000) | NVFP4 | 1,49x - 1,84x | 3,10 GiB |
+| Turing (SM75, RTX 20 / T4) | INT4 v3 (`_int4`) | 1,53x - 2,12x | 2,83 GiB |
+| Ampere (SM86, RTX 30 / A10) | INT4 v3 (`_int4`) | 1,41x - 1,93x | 2,83 GiB |
+| Ada (SM89, RTX 40 / L4 / L40S) | INT4 v3 (`_int4`) | 1,47x - 1,80x | 2,83 GiB |
+| Blackwell (SM120, RTX 50 / PRO 6000) | NVFP4 (`_nvfp4`) | 1,49x - 1,84x | 3,10 GiB |
 
-No se han publicado resultados de benchmarks de calidad de imagen (FID, CLIP score, human evaluation) en la informacion disponible. Las cifras anteriores miden solo velocidad de bloques DiT frente a una baseline INT8 del propio autor, no frente al modelo base sin cuantizar.
+Las mediciones se realizaron sobre bloques DiT completos en T4, A10G, L40S y RTX PRO 6000 Blackwell frente a la linea base INT8 ConvRot, con QuantFunc PC Engine >= 0.0.28.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos del DiT ocupados son 2,83 GiB (INT4) o 3,10 GiB (NVFP4); el total de la pipeline (VAE, encoders de texto si aplican) no esta desglosado en la informacion disponible.
-- GPU recomendadas: RTX 20/30/40 series, T4, A10, L4, L40S, RTX 6000 Ada con INT4 v3; RTX 50 series (5060 Ti a 5090) y RTX PRO 6000 Blackwell con NVFP4.
-- Cabe en GPU de consumo: si, en tarjetas Turing, Ampere, Ada y Blackwell compatibles con el formato correspondiente.
-- Opciones de despliegue: ComfyUI con el plugin ComfyUI-QuantFunc (v0.0.22+, Engine >= 0.0.28) o Python mediante Quantfunc-Python-SDK (v0.1.9+, Engine >= 0.0.28). El autor no menciona soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de difusion.
-- Latencia y throughput: no se publican tiempos absolutos de generacion; solo las aceleraciones relativas de bloques DiT frente a INT8 ConvRot.
+- VRAM estimada para los pesos del DiT: 2,83 GiB en INT4 v3 y 3,10 GiB en NVFP4; la VRAM total necesaria para inferencia incluye ademas activaciones y el resto del pipeline (no se especifica cifra total en la informacion disponible). El repositorio completo ocupa 12,7 GB, pero una ejecucion solo necesita la variante descargada.
+- GPUs recomendadas por variante:
+  - INT4 v3: RTX 20 (Turing, SM75), RTX 30 (Ampere, SM86), RTX 40 (Ada, SM89), T4, A10, L4, L40S y RTX 6000 Ada.
+  - NVFP4: RTX 50 (Blackwell, SM120), de RTX 5060 Ti a RTX 5090, y RTX PRO 6000 Blackwell.
+- Cabe en GPU de consumo: si, en toda la familia RTX 20/30/40 con INT4 v3 y en RTX 50 con NVFP4.
+- Opciones de despliegue: ComfyUI con el plugin ComfyUI-QuantFunc (v0.0.22+, Engine >= 0.0.28) y diffusers con MossImagePipeline; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
+- Latencia y throughput: no se publica latencia total por imagen ni throughput; solo los speedups del bloque DiT frente a INT8 ConvRot indicados en la tabla de benchmarks.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano de pesos DiT | Cuantizacion | Contexto | Licencia | Notas |
-|---|---:|---|---|---|---|
-| MOSS-QuantFunc-4bit | 2,83-3,10 GiB | INT4 v3 / NVFP4 | no disponible | apache-2.0 | 4 pasos, T2I y Edit integrados, requiere motor QuantFunc |
-| INT8 ConvRot (QuantFunc) | ~5,66 GiB (aprox., ~2x INT4) | INT8 | no disponible | no disponible | Baseline del autor; 1,41x-2,12x mas lento en bloques DiT |
-| OpenMOSS-Team/MOSS-Image-SFT | no disponible (16-bit) | 16-bit sin cuantizar | no disponible | no disponible | Modelo base sin cuantizar; ~4x mayor que la variante 4-bit |
-| Otros modelos 4-bit de difusion | no disponible | 4-bit generico | no disponible | no disponible | No se dispone de comparativas en la informacion proporcionada |
+| Modelo | Tipo | Tamano de pesos | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| Moss-Quantfunc-4bit (INT4 v3) | DiT cuantizado 4 bits, T2I + edicion | 2,83 GiB (DiT) | Apache 2.0 | safetensors | Hugging Face (QuantFunc) |
+| Moss-Quantfunc-4bit (NVFP4) | DiT cuantizado 4 bits, T2I + edicion | 3,10 GiB (DiT) | Apache 2.0 | safetensors | Hugging Face (QuantFunc) |
+| MOSS-Image-SFT (base) | DiT 16 bits, T2I + edicion | no disponible (16 bits, ~4x mayor que 4 bits) | no disponible en la informacion | safetensors | Hugging Face (OpenMOSS-Team) |
+| Version INT8 ConvRot (base de comparacion del autor) | DiT cuantizado 8 bits | ~2x mayor que INT4 (~5,7 GiB estimado; cifra exacta no disponible) | no disponible en la informacion | safetensors | no disponible |
+
+No se dispone en la informacion proporcionada de otros modelos comparables de terceros (por ejemplo, pipelines de difusion cuantizados alternativos) con datos verificables.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion 4-bit introduce una perdida de calidad frente al modelo base a 16 bits; el autor la califica de "cercana a INT8 ConvRot", pero no se publican metricas objetivas de calidad.
-- Los pesos requieren el motor propietario de QuantFunc (PC Engine >= 0.0.28) y el formato safetensors nativo de QuantFunc; no se pueden cargar en diffusers estandar a pesar de aparecer en los tags.
-- La variante NVFP4 solo funciona en GPU Blackwell (SM120); usar el fichero equivocado en una GPU distinta no es viable.
-- El selector de variante depende de la arquitectura exacta de la GPU, lo que incrementa el riesgo de error de despliegue.
-- Capacidades multilingues no documentadas.
-- No se documentan sesgos conocidos, riesgos de alucinacion ni consideraciones eticas en la model card.
-- Riesgo de deriva en los prompts: no se indica como se comporta el modelo con prompts fuera de distribucion.
-- La licencia apache-2.0 permite uso comercial, pero el modelo base MOSS-Image-SFT tiene una licencia no especificada en la informacion disponible, por lo que conviene verificarla antes de producir.
+- No hay benchmarks de calidad visual publicados en la informacion disponible; el autor afirma fidelidad "casi sin perdidas" respecto a INT8 ConvRot, pero no se aportan metricas objetivas.
+- La aceleracion de 4 pasos esta fusionada en los checkpoints: apilar un LoRA de 4 pasos adicional degradaria o interferiria con el resultado, segun advierte el propio autor.
+- La eleccion de variante depende de la GPU: usar NVFP4 en GPUs anteriores a Blackwell (SM75/SM86/SM89) o INT4 v3 en SM120 no es el camino soportado; hay que descargar el archivo correspondiente a la arquitectura.
+- Requiere ComfyUI-QuantFunc v0.0.22 o superior con Engine >= 0.0.28 para los flujos de ComfyUI; versiones anteriores no estan soportadas.
+- Idiomas soportados: no disponibles en la informacion, lo que afecta a la cobertura de prompts en distintos idiomas (no se puede confirmar el rendimiento con prompts en espanol).
+- No se detallan sesgos conocidos, riesgo de alucinacion visual ni limitaciones de resolucion maxima o de numero maximo de imagenes de referencia mas alla de las 2-4 mencionadas en edicion.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribucion y aviso de licencia; el modelo base es OpenMOSS-Team/MOSS-Image-SFT, de cuya licencia no se da detalle en la informacion proporcionada, por lo que conviene verificarla antes de un uso comercial.
+- Al ser una cuantizacion de terceros (QuantFunc) sobre un modelo de OpenMOSS-Team, la responsabilidad sobre el comportamiento del modelo base recae en el checkpoint original; no hay garantia de soporte del autor original para la version cuantizada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/QuantFunc/Moss-Quantfunc-4bit
-- Modelo base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT
-- Plugin ComfyUI: https://github.com/QuantFunc/ComfyUI-QuantFunc
-- Python SDK: https://github.com/QuantFunc/Quantfunc-Python-SDK
-- Sitio web: https://www.quantfunc.com/
-- Perfil de QuantFunc en Hugging Face: https://huggingface.co/QuantFunc
-- ModelScope: https://www.modelscope.cn/profile/QuantFunc
-- Civitai: https://civitai.com/user/quantfunc
-- Discord: https://discord.gg/jCp9TpFWcn
+- [Hugging Face: QuantFunc/Moss-Quantfunc-4bit](https://huggingface.co/QuantFunc/Moss-Quantfunc-4bit)
+- [Modelo base: OpenMOSS-Team/MOSS-Image-SFT](https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT)
+- [Web de QuantFunc](https://www.quantfunc.com/)
+- [ComfyUI-QuantFunc (GitHub)](https://github.com/QuantFunc/ComfyUI-QuantFunc)
+- [Python SDK de QuantFunc (GitHub)](https://github.com/QuantFunc/Quantfunc-Python-SDK)
+- [Perfil de QuantFunc en Hugging Face](https://huggingface.co/QuantFunc)
+- [Perfil de QuantFunc en ModelScope](https://www.modelscope.cn/profile/QuantFunc)
+- [Perfil de QuantFunc en Civitai](https://civitai.com/user/quantfunc)
+- [Discord de QuantFunc](https://discord.gg/jCp9TpFWcn)
+- [Ficha diffusers: MossImagePipeline](https://huggingface.co/docs/diffusers)

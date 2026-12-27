@@ -2,87 +2,94 @@
 
 ## Resumen
 
-`Younicorn/punctuation_fullstop_truecase_english-ONNX` es un repositorio de grafos ONNX derivados del modelo `1-800-BAD-CODE/punctuation_fullstop_truecase_english`, orientado a tareas de restauracion de puntuacion, capitalizacion (true-casing) y deteccion de limites de frase en texto en ingles. El autor original del modelo base es 1-800-BAD-CODE; Younicorn publica la conversion a ONNX con multiples precisiones (fp32, fp16, fp8, int16, q8 y mxfp4) en un unico repositorio.
+`punctuation_fullstop_truecase_english-ONNX` es una colección de grafos ONNX cuantizados del modelo `1-800-BAD-CODE/punctuation_fullstop_truecase_english`, una red de etiquetado de tokens (token classification) que resuelve tres tareas conjuntas sobre texto en inglés sin puntuación: restaurar signos de puntuación (incluido el punto final de frase), aplicar *true-casing* (recuperar mayúsculas y minúsculas reales) y detectar límites de frase. El modelo lo publica el usuario Younicorn y el modelo base pertenece a 1-800-BAD-CODE.
 
-El problema que resuelve es la normalizacion de transcripciones o texto sin puntuar (por ejemplo, salidas de ASR o texto plano) anadiendo puntos, comas, mayusculas y separadores de frase. Al estar exportado a ONNX Runtime, puede ejecutarse en Python, C++, C#, WebGPU y WASM, lo que lo hace util para despliegues en navegador y entornos sin PyTorch. El repositorio ocupa 0,9 GB e incluye pesos externos (`*.onnx_data`).
+El problema que aborda es habitual en pipelines de reconocimiento automático de voz (ASR) y en la normalización de transcripciones: los motores ASR suelen emitir texto en minúsculas y sin puntuación, lo que degrada la legibilidad y complica tareas posteriores como el troceado de frases o la extracción de entidades. Este repositorio empaqueta el modelo en siete precisiones distintas (fp32, fp16, `yd-q10f16`, fp8, int16, q8 y mxfp4) para ONNX Runtime, cubriendo desde GPU CUDA y TensorRT hasta CPU, NPU, WebNN, WebGPU y WASM en navegador.
+
+La relevancia actual reside en la unificación de todas las precisiones en un único repositorio (0,9 GB) con pesos externos (`*.onnx_data`) y métricas medidas de calidad, velocidad y memoria en un RTX 4070 Ti con i7-8700K, lo que permite elegir el compromiso tamaño/latencia sin reevaluar el modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de tipo text2text-generation; grafo ONNX) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | no disponible (modelo base de token-classification; arquitectura concreta no especificada en la información proporcionada) |
+| Parametros totales | no disponible (tamaño del grafo fp32: 210 MB) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp32, fp16, fp8 (E4M3, W8A8), int16 (A16W8), q8 (int8 dinamico), mxfp4 (4-bit floats, bloques de 32) |
-| Idiomas soportados | ingles (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (con pesos externos `*.onnx_data`) |
+| Tipos de cuantizacion | fp32, fp16, yd-q10f16 (10 bits medios, cómputo fp16), fp8 (E4M3, W8A8), int16 (A16W8), q8 (int8 dinámico), mxfp4 (4-bit float, bloques de 32) |
+| Idiomas soportados | inglés (`en`) |
+| Licencia | apache-2.0 |
+| Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base `1-800-BAD-CODE/punctuation_fullstop_truecase_english` en la documentacion proporcionada. La model card del repositorio ONNX indica que se trata de una conversion del modelo base a grafos ONNX, con variantes por componente y precision (`onnx/{component}_{precision}.onnx`), y que el grafo float32 se publica como referencia a partir del cual se construyen las demas precisiones.
+La información disponible no detalla la arquitectura interna ni el proceso de entrenamiento del modelo base `1-800-BAD-CODE/punctuation_fullstop_truecase_english`. Se trata de un modelo de etiquetado de tokens con tres capacidades declaradas en sus etiquetas: `punctuation`, `true-casing` y `sentence-boundary-detection`. No se indica el número de tokens de entrenamiento, la composición del corpus ni si se aplicó ajuste por refuerzo (RLHF/DPO).
 
-Las precisiones incluidas son: `fp32` (pesos y computo float32), `fp16` (float16), `fp8` (FP8 E4M3, W8A8), `int16` (activaciones int16, pesos int8), `q8` (int8 dinamico) y `mxfp4` (pesos MXFP4 en bloques de 32 con escala compartida, OCP Microscaling). Segun la model card, las variantes que perdian calidad o no aportaban ganancia fueron eliminadas. No se detallan datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo RLHF/DPO.
+La aportación técnica del repositorio es la conversión y cuantización del modelo base a ONNX en siete precisiones, con pesos externos separados, de modo que cualquier programa de ONNX Runtime (Python, C++, C#, transformers.js) puede cargar los grafos directamente. El grafo fp32 actúa como referencia y el resto se construyen a partir de él. Los autores indican que las variantes que perdían calidad o no aportaban ganancia se eliminaron en lugar de listarse.
 
 ## Capacidades
 
-- Restauracion de puntuacion en texto en ingles (puntos, comas y otros signos).
-- True-casing: conversion de texto en mayusculas o minusculas a capitalizacion correcta.
-- Deteccion de limites de frase (sentence-boundary-detection).
-- Generacion de texto text2text (pipeline declarado: `text-generation` en los metadatos del repo; `text2text-generation` en la model card).
-- Ejecucion en multiples entornos via ONNX Runtime: Python, C++, C#, WebGPU y WASM.
-- Soporte de cuantizacion en 4 y 8 bits, fp8, int16 y mxfp4 para distintos backends (TensorRT, CUDA, NPU, CPU, WebNN, WASM).
-- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento.
+- Restauración de puntuación en texto en inglés, incluido el punto final de frase.
+- *True-casing*: recuperación de mayúsculas y minúsculas reales del texto.
+- Detección de límites de frase.
+- Etiquetado de tokens (pipeline `token-classification`).
+- Ejecución multiplataforma vía ONNX Runtime: GPU (CUDA, TensorRT), CPU, NPU, WebNN, WebGPU y WASM.
+- Ejecución en navegador con `onnxruntime-web` 1.30 o posterior; para WebGPU es necesario importar `onnxruntime-web/webgpu`.
+- Soporte de lotes dinámicos (`dynamic`) en las variantes correspondientes.
+- No se declaran capacidades de *tool calling*, agentes, razonamiento multi-paso, visión, audio ni modo *thinking*.
 
 ## Casos de uso
 
-- Post-procesado de transcripciones ASR: el modelo anade puntuacion y mayusculas a salidas de reconocimiento de voz en ingles antes de mostrarlas o almacenarlas, mejorando la legibilidad del texto plano.
-- Normalizacion de texto para pipelines de NLP: insertar limites de frase y capitalizacion antes de tareas downstream como traduccion, resumen o analisis sintactico.
-- Despliegue en navegador: gracias a las variantes ONNX y al soporte de WebGPU/WASM con onnxruntime-web 1.30 o superior, puede ejecutarse en cliente sin backend Python, por ejemplo en editores web o herramientas de accesibilidad.
-- Procesado por lotes en CPU: la variante `q8` (53 MB, 218,2 textos/s en CPU segun la model card) permite puntuar grandes volumenes de texto en servidores sin GPU.
-- Integracion en aplicaciones C++/C#: al distribuirse como grafos ONNX con pesos externos, se integra en aplicaciones de escritorio o servicios nativos mediante ONNX Runtime.
-- Servicios de bajo consumo en NPU/WebNN: la variante `int16` esta orientada a NPU, CPU, WebNN y WASM, adecuada para entornos edge.
-- Limpieza de datos para entrenamiento: normalizar corpus en ingles sin puntuar antes de usarlos en entrenamiento o indexacion.
+- **Posprocesado de transcripciones ASR**: insertar puntuación y mayúsculas en la salida de un motor de reconocimiento de voz en minúsculas y sin signos. El modelo resuelve puntuación, capitalización y límites de frase en una sola pasada de etiquetado de tokens; con `fp32` se miden 2890,7 textos/s en GPU (RTX 4070 Ti), adecuado para procesar audio de forma casi en tiempo real.
+- **Segmentación de texto en frases para TTS**: detectar límites de frase para trocear texto largo antes de enviarlo a un sintetizador. La salida de `sentence-boundary-detection` permite dividir párrafos sin signos en unidades aptas para TTS.
+- **Normalización de subtítulos y transcripciones**: los archivos SRT/VTT generados por herramientas ASR suelen carecer de mayúsculas y puntuación; el modelo restaura ambos, mejorando la legibilidad de subtítulos antes de su publicación o archivado.
+- **Pipelines de extracción de información**: restaurar puntuación y capitalización antes de aplicar reconocimiento de entidades con nombre (NER) o resumen. Muchos modelos NER dependen de mayúsculas; el *true-casing* previo eleva la calidad de la extracción.
+- **Procesado en navegador sin servidor**: con la variante `q8` (53 MB, 218,2 textos/s en CPU) o `fp16` vía WebGPU, el modelo se integra en aplicaciones web que procesan texto de usuario localmente, sin enviar datos a un servidor, mediante `onnxruntime-web` 1.30 o posterior.
+- **Limpieza de corpus para entrenamiento**: aplicar puntuación y capitalización a grandes volúmenes de texto en minúsculas antes de usarlos en el preentrenamiento o el ajuste de modelos de lenguaje; la variante q8 ofrece 218,2 textos/s por núcleo de CPU con 106 MB de memoria.
+- **Despliegue en dispositivos con NPU**: la variante `int16` (A16W8) está pensada para NPU, CPU, WebNN y WASM, permitiendo integrar el modelo en dispositivos embebidos o móviles con aceleración de red neuronal.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona metricas de calidad (punct_f1 en fleurs-en, %) y de velocidad/memoria medidas en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29:
+Métricas publicadas por el autor en la model card; calidad medida como `punct_f1` (%) en `fleurs-en`, fidelidad como similitud coseno frente al grafo fp32. Equipo de medida: NVIDIA RTX 4070 Ti (12 GB) e Intel i7-8700K con ONNX Runtime 1.29 (GPU con CUDA, CPU para las precisiones pensadas para CPU).
 
-| Precision | Tamano | Calidad (punct_f1, %) | Velocidad | Memoria |
-|---|---|---|---|---|
-| fp32 | 210 MB | 80,34 | 2625,2 textos/s (GPU) | 433 MB |
-| fp16 | 105 MB | 80,16 | 3195,8 textos/s (GPU) | 323 MB |
-| fp8 | 53 MB | 80,53 | 3045,2 textos/s | 266 MB |
-| int16 | 152 MB | 80,43 | no disponible | no disponible |
-| q8 | 53 MB | 80,09 | 218,2 textos/s (CPU) | 106 MB |
-| mxfp4 | 77 MB | 81,41 | no disponible | no disponible |
+| Precision | Tamano | Plataformas | Calidad (punct_f1, %) | Velocidad | Memoria |
+|---|---|---|---|---|---|
+| fp32 | 210 MB | GPU, CPU, WebGPU, WASM | 80,34 | 2890,7 textos/s (GPU) | 457 MB |
+| fp16 | 105 MB | GPU, CPU, WebGPU, WASM | 80,16 | 3100,7 textos/s (GPU) | 365 MB |
+| yd-q10f16 | 68 MB | GPU, CPU, WASM | 80,29 | 3410,8 textos/s (GPU) | 329 MB |
+| fp8 | 53 MB | TensorRT, CUDA | 80,53 | 2954,6 textos/s | 300 MB |
+| int16 | 152 MB | NPU, CPU, WebNN, WASM | 80,43 | no medida | no medida |
+| q8 | 53 MB | CPU, WASM | 80,09 | 218,2 textos/s | 106 MB |
+| mxfp4 | 77 MB | TensorRT, CPU | 81,41 | no medida (sin kernel en el equipo de prueba) | no medida |
 
-Notas de la model card: la velocidad y memoria de `fp8` corresponden a su ganancia sobre `fp16` en TensorRT aplicada a la fila `fp16`; la calidad de `mxfp4` se midio decodificando los mismos pesos a float16 porque ONNX Runtime 1.29 no dispone de kernel para computar 4-bit floats en la maquina de prueba. No se publican benchmarks comparativos con otros modelos.
+Notas de los autores: la velocidad y la memoria de `fp8` son su ganancia sobre `fp16` en TensorRT aplicada a la fila de `fp16`. La calidad de `mxfp4` se midió decodificando los mismos pesos a float16, porque ONNX Runtime 1.29 no dispone de kernel de FP4 en el equipo de prueba.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no se indica VRAM; la model card reporta memoria de proceso en carga ligera: 433 MB (fp32), 323 MB (fp16), 266 MB (fp8), 106 MB (q8). Un lote mayor o el pool de memoria por defecto de ONNX Runtime incrementa el consumo.
-- GPU recomendadas: la medicion se realizo en una NVIDIA RTX 4070 Ti (12 GB); `fp8` requiere TensorRT o CUDA; `mxfp4` esta pensado para GPU que computen FP4.
-- Cabe en GPU de consumo: si, el modelo es pequeno (210 MB en fp32) y las variantes cuantizadas son aun menores.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#), onnxruntime-web con WebGPU o WASM (version 1.30 o superior para WebGPU), TensorRT, CUDA, NPU, WebNN.
-- Latencia y throughput: 2625,2 textos/s (fp32, GPU), 3195,8 textos/s (fp16, GPU), 3045,2 textos/s (fp8), 218,2 textos/s (q8, CPU). No se reportan latencias individuales.
+- **VRAM/memoria**: entre 53 MB y 210 MB de pesos según precisión; el proceso completo consume de 106 MB (q8 en CPU) a 457 MB (fp32), según las mediciones del autor.
+- **GPU recomendadas**: la medición se realizó en un RTX 4070 Ti (12 GB); las variantes fp32, fp16, yd-q10f16 y fp8 corren en GPU con CUDA, y fp8 y mxfp4 están pensadas para TensorRT.
+- **GPU de consumo**: sí, cualquier GPU con 1 GB de VRAM disponible es suficiente para cargar los grafos; la variante q8 funciona íntegramente en CPU.
+- **CPU/NPU**: q8, int16 y yd-q10f16 cubren CPU y WASM; int16 añade NPU y WebNN.
+- **Opciones de despliegue**: ONNX Runtime (Python, C++, C#), TensorRT, `onnxruntime-web` 1.30 o posterior (WebGPU y WASM). No se menciona vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- **Latencia y throughput**: 2890,7 a 3410,8 textos/s en GPU (RTX 4070 Ti) según la precisión; 218,2 textos/s en CPU con q8 (i7-8700K).
+- **Navegador**: WebGPU requiere `onnxruntime-web` 1.30 o posterior; con la importación `onnxruntime-web` simple, algunos grafos fp16 producen salidas incorrectas.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la informacion proporcionada. El modelo base `1-800-BAD-CODE/punctuation_fullstop_truecase_english` es la referencia directa, pero no se incluyen sus especificaciones ni metricas en la documentacion disponible.
+No se dispone de datos de modelos comparables en la información proporcionada. Como referencia interna del propio repositorio, la comparativa entre precisiones figura en la tabla de benchmarks; frente a otros modelos de puntuación y capitalización, no hay métricas ni especificaciones aportadas para establecer una comparación.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles (`en`); no se declaran otros idiomas.
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion ni comportamiento fuera de dominio.
-- La calidad se evalua con punct_f1 en fleurs-en; no hay metricas de otras tareas ni de robustez.
-- La variante `mxfp4` no tiene velocidad ni memoria medidas en las condiciones de prueba; su uso en produccion depende de disponer de kernels FP4.
-- Para WebGPU es necesario onnxruntime-web 1.30 o superior; la importacion `onnxruntime-web` estandar usa un proveedor WebGPU antiguo en el que algunos grafos `fp16` dan salidas incorrectas.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base.
-- La memoria reportada corresponde a carga ligera; lotes grandes o el pool por defecto de ONNX Runtime consumen mas.
+- Solo procesa inglés; no hay soporte multilingüe declarado.
+- El modelo base puede presentar sesgos del corpus con el que se entrenó; no se documentan sesgos concretos.
+- Riesgo de alucinación en el sentido de inserciones o sustituciones incorrectas de puntuación y mayúsculas en casos ambiguos; el `punct_f1` medido ronda el 80-81 %, lo que implica un margen de error apreciable.
+- La ejecución en WebGPU con `onnxruntime-web` sin importar la ruta `webgpu` puede dar salidas incorrectas en grafos fp16.
+- `mxfp4` no dispone de kernel de cómputo FP4 en ONNX Runtime 1.29; su velocidad y memoria no están medidas y requiere GPUs con soporte de cómputo FP4.
+- La VRAM/CPU de memoria es para carga ligera; lotes mayores o el pool de memoria por defecto de ONNX Runtime aumentan el consumo.
+- Licencia Apache 2.0: permite uso comercial, con las obligaciones habituales de atribución y aviso de cambios.
+- No debe asumirse que la salida de puntuación sea siempre correcta en texto técnico, código, abreviaturas o nombres propios, casos no cubiertos por los datos de evaluación proporcionados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Younicorn/punctuation_fullstop_truecase_english-ONNX
+- Hugging Face (este repositorio): https://huggingface.co/Younicorn/punctuation_fullstop_truecase_english-ONNX
 - Modelo base: https://huggingface.co/1-800-BAD-CODE/punctuation_fullstop_truecase_english

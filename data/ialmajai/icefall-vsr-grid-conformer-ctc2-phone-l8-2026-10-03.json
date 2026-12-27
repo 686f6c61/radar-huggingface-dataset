@@ -5,7 +5,7 @@
   "author": "ialmajai",
   "url": "https://huggingface.co/ialmajai/icefall-vsr-grid-conformer-ctc2-phone-l8-2026-10-03",
   "created_at": "2026-10-03T14:32:51.000Z",
-  "updated_at": "2026-10-28T02:18:04.000Z",
+  "updated_at": "2026-12-20T17:37:24.000Z",
   "license": "research-only",
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -61,5 +61,21 @@
       "value": 8.39
     }
   ],
-  "sources": []
+  "sources": [
+    {
+      "title": "Master Debugging and Performance Optimization in Visual Studio",
+      "url": "https://www.youtube.com/watch?v=iqCGwy4INDg",
+      "snippet": "Aug 17, 2026 · This session brings together AI-assisted debugging and performance tuning techniques, helping you move from …"
+    },
+    {
+      "title": "Tutorial: Debug Visual Basic code - Visual Studio (Windows)",
+      "url": "https://learn.microsoft.com/en-us/visualstudio/get-started/visual-basic/tutorial-debugger?view=visualstudio",
+      "snippet": "Feb 25, 2026 · Learn features of the Visual Studio debugger and how to start the debugger, step through code, and inspect data in a …"
+    },
+    {
+      "title": "Advanced Debugging Techniques for Microservices in Visual Studio ...",
+      "url": "https://blog.moldstud.com/articles/p-advanced-debugging-techniques-for-microservices-in-visual-studio-enhance-your-development-workflow",
+      "snippet": "Jun 27, 2026 · Advanced Debugging Techniques for Microservices in Visual Studio - Enhance Your Development Workflow Enhance …"
+    }
+  ]
 }

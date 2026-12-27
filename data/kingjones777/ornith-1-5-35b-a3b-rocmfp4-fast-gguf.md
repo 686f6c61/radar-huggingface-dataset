@@ -2,55 +2,64 @@
 
 ## Resumen
 
-Ornith-1.5-35B-A3B-ROCmFP4-FAST-GGUF es una cuantización en 4 bits (ftype 104, `Q4_0_ROCMFP4_FAST_COHERENT`) del modelo multimodal `ornith-ai/Ornith-1.5-35B-A3B`, publicada por el usuario kingjones777. Se trata de un MoE de 35.505.251.456 parámetros totales empaquetado en un único archivo GGUF de 17,93 GiB (4,34 BPW) que conserva los embeddings de tokens y la cabeza de salida en Q6_K, con un diseño de escala única.
+Ornith-1.5-35B-A3B-ROCmFP4-FAST-GGUF es una cuantizacion especializada en 4 bits del modelo multimodal Ornith-1.5-35B-A3B, publicada por el usuario kingjones777 en Hugging Face. El modelo base, desarrollado por ornith-ai, emplea una arquitectura MoE (mixture of experts) con 35.505.251.456 parametros totales en el checkpoint del Hub, de los cuales solo se activan 3B por token. La cuantizacion resultante ocupa aproximadamente 20,2 GB y esta disenada para ejecutarse en GPUs AMD, en particular en el chip Strix Halo (gfx1151) de Ryzen AI MAX+ 395 con 128 GB de memoria unificada.
 
-La ficha es relevante porque el artefacto está optimizado específicamente para AMD Strix Halo (gfx1151, Ryzen AI Max+ 395 con 128 GB de memoria unificada), usando tipos tensoriales FP4/FP8 nativos de AMD que no existen en llama.cpp mainline. Requiere el fork ROCmFPX de llama.cpp o el motor Super Roc; no carga en Ollama, LM Studio ni llama.cpp estándar.
+El problema que resuelve es el de ejecutar un modelo de 35B de parametros en un equipo local con memoria compartida en lugar de VRAM dedicada, algo comun en APUs de AMD. Para ello utiliza formatos de tensor nativos ROCmFP4 de 4,25 bits por peso, juntamente con embeddings de entrada y cabeza de salida en Q6_K, y soporta especulative decoding mediante un cabezal MTP (multi-token prediction) integrado. Es relevante ahora porque los repositorios de cuantizacion para GPUs AMD estan creciendo dentro del ecosistema open source y este tipo de checkpoint permite ejecutar inferencia multimodal con 131.072 tokens de contexto en hardware que no es NVIDIA.
 
-El modelo base soporta entrada de imagen y texto (`image-text-to-text`), ventana de contexto de 131.072 tokens y un modo de razonamiento con etiquetas think desactivable por petición. La licencia es Apache 2.0.
+Cabe senalar que este repositorio es un solo archivo GGUF (ftype 104, denominado Q4_0_ROCMFP4_FAST_COHERENT) y que requiere forks especificos de llama.cpp con soporte ROCmFPX, por lo que no es directamente compatible con llama.cpp estandar, Ollama ni LM Studio. La informacion disponible sobre benchmarks generales del modelo base es escasa; los datos publicados son principalmente mediciones de rendimiento de inferencia en el chip objetivo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer (familia Qwen3.5-MoE, segun el metadato `qwen35moe.nextn_predict_layers`); multimodal imagen-texto |
-| Parametros totales | 35.505.251.456 (35,5 B) |
-| Parametros activos | A3B (aproximadamente 3 B activos, segun la nomenclatura del modelo) |
-| Longitud de contexto | 131.072 tokens |
-| Tipos de cuantizacion | GGUF ftype 104 `Q4_0_ROCMFP4_FAST_COHERENT` (4,34 BPW); embeddings de tokens y `output.weight` en Q6_K |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (requiere build ROCmFPX-capable de llama.cpp) |
+| Arquitectura | MoE (mixture of experts), multimodal (image-text-to-text); incluye capas recurrentes y cabezal MTP de borrador integrado |
+| Parametros totales | 35.505.251.456 (segun metadatos del Hub) |
+| Parametros activos | No disponible (el modelo base se denomina 35B-A3B, indicando 3B activos, pero no se detalla en la informacion proporcionada) |
+| Longitud de contexto | 131.072 tokens (cargados en la medicion publicada) |
+| Tipos de cuantizacion | ROCmFP4 (4,25 bits por peso), Q6_K (embeddings de entrada y cabeza de salida), FP32 (routers y capas recurrentes), Q8_0 (cabezal borrador); media de 4,34 bits por peso (19,24 GB) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (ftype 104, Q4_0_ROCMFP4_FAST_COHERENT); proyecto multimodal mmproj en BF16 |
+
+Detalle adicional de precision segun la cabecera del archivo:
+
+| Parte del modelo | Tipo | Bits por peso | Tamano |
+|---|---|---|---|
+| Expertos, atencion, cabezal borrador, capas recurrentes, expertos compartidos | ROCmFP4 | 4,25 | 18,31 GB |
+| Cabeza de salida, embedding de entrada | Q6_K | 6,56 | 0,83 GB |
+| Routers, capas recurrentes, cabezal borrador | FP32 | 32 | 91 MB |
+| Cabezal borrador | Q8_0 | 8,5 | 9 MB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos (MoE) con aproximadamente 35,5 B de parámetros totales y unos 3 B activos por token, lo que explica el rendimiento de generación en hardware de memoria unificada. La cabecera GGUF expone `qwen35moe.nextn_predict_layers = 1` con tensores `blk.40.nextn.*`, es decir, incluye una cabeza de borrador (draft head) para decodificación especulativa MTP dentro de los propios pesos base, sin necesidad de un modelo borrador separado. `tie_word_embeddings` es `false`, por lo que `output.weight` es un tensor independiente y la protección de cabeza aplicada durante la cuantización es efectiva.
+El modelo base sigue una arquitectura MoE del tipo transformer con capas recurrentes adicionales, segun los datos de la model card. No se describen las dimensiones exactas de atencion, el numero de expertos ni el esquema de enrutamiento en la informacion proporcionada. El cabezal MTP integrado (multi-token prediction) permite decodificacion especulativa durante la generacion, aunque las mediciones publicadas indican que con decodificacion especulativa activada el rendimiento baja ligeramente a 55,59 t/s frente a 62,71 t/s sin ella.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO en el modelo base. La contribución técnica destacable de esta publicación es la cuantización: tipos tensoriales FP4/FP8 nativos de AMD (ROCmFP4/ROCmFPX) con layout de escala única, embeddings y cabeza en Q6_K, y verificación por lectura de cabecera tras la cuantización. También se documenta que la decodificación especulativa MTP resultó una pérdida neta en todas las configuraciones medidas (0,89-0,94x).
+La cuantizacion fue realizada por el autor del repositorio empleando los formatos ROCmFP4 y ROCmFPX introducidos por el proyecto ROCmFPX, que anaden tipos de tensor FP4/FP8 nativos para GPUs AMD no presentes en llama.cpp estandar. El archivo preserva la precision del embedding de entrada y de la cabeza de salida en Q6_K, dado que `tie_word_embeddings` es false y la cabeza de salida es un tensor independiente. No se detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF/DPO en la informacion disponible sobre el modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional multirrondo.
-- Comprensión de imágenes y texto combinados (`image-text-to-text`), con un proyector multimodal `mmproj-Ornith-1.5-35B-BF16.gguf`.
-- Razonamiento en modo thinking, activable o desactivable por petición mediante `chat_template_kwargs.enable_thinking`.
-- Tool calling / function calling: la model card reporta 7/8 en el modo required y 7/8 en el modo auto.
-- Generación de código, con 75,3 tok/s medidos en dos prompts de código.
-- Ventana de contexto larga (131.072 tokens) con caché de prompt: 6.962 de 6.986 tokens reutilizados en el segundo turno.
-- Decodificación especulativa MTP opcional mediante la cabeza de borrador integrada (`--spec-type draft-mtp --spec-draft-ngl 999`, sin `--model-draft`).
-- Idiomas: no disponible.
+- Generacion de texto conversacional (etiqueta `conversational`) con soporte de contexto largo hasta 131.072 tokens.
+- Capacidad multimodal image-text-to-text mediante el proyecto mmproj en BF16.
+- Generacion de codigo, con 75,3 t/s medidos en dos prompts de codigo en Strix Halo.
+- Tool calling / function calling: las mediciones reportan 7/8 en modo required y 7/8 en modo auto.
+- Razonamiento multi-turno con cache de prompt (6.962 de 6.986 tokens reutilizados en el segundo turno de la medicion).
+- Modo de pensamiento (thinking) desactivable por defecto y activable por peticion con `chat_template_kwargs.enable_thinking`; la model card menciona etiquetas think.
+- Decodificacion especulativa mediante cabezal MTP integrado.
+- Vision evaluada como "pass" en las pruebas del autor.
 
 ## Casos de uso
 
-- Asistente local multimodal en Strix Halo: el modelo procesa imágenes y texto en una máquina con 128 GB de memoria unificada, con 131.072 tokens de contexto y unos 75 tok/s de generación, suficiente para uso interactivo de un solo usuario.
-- Atención al cliente automatizada: conversaciones multirrondo con contexto largo, aprovechando la caché de prompt (6.962 de 6.986 tokens reutilizados en el turno 2) para reducir el coste de preprocesado en diálogos extensos.
-- Generación de código en producción: soporta tool calling (7/8 en los modos required y auto) y puede integrarse en pipelines que invoquen herramientas o funciones externas; el rendimiento de código medido es de 75,3 tok/s.
-- Análisis de documentos con imágenes: capturas, diagramas o páginas escaneadas combinadas con texto, gracias al pipeline `image-text-to-text` y al proyector mmproj en BF16.
-- Evaluación e investigación de cuantizaciones FP4 en AMD: el artefacto sirve como referencia reproducible para comparar ftypes ROCmFP4 (104 frente a 106) y verificar la protección de cabeza en los archivos.
-- Inferencia local sin GPU dedicada: al caber en memoria unificada de un Ryzen AI Max+ 395, permite desplegar un MoE de 35 B en un equipo de escritorio sin tarjeta gráfica independiente.
-- Servidor compatible con endpoints: la etiqueta `endpoints_compatible` y el servidor `superroc serve` permiten exponer el modelo en localhost en el puerto 8080 con nombre de modelo servido configurable.
+- Asistente local en equipos AMD con memoria unificada: un Ryzen AI MAX+ 395 con 128 GB puede servirse este GGUF de 17,93 GiB con 131.072 tokens de contexto, lo que permite asistentes conversacionales largos sin GPU dedicada.
+- Generacion de codigo asistida en local: los 75,3 t/s en prompts de codigo permiten integrar el modelo en editores y flujos de autocompletado con latencia aceptable en el chip objetivo.
+- Agentes con tool calling: la evaluacion de 7/8 en llamadas requeridas y automaticas indica que el modelo puede encadenar herramientas en pipelines de automatizacion multi-paso.
+- Analisis de imagenes y documents en combinacion con el proyecto mmproj BF16: el pipeline image-text-to-text permite evaluar capturas o diagramas junto con texto de contexto largo.
+- Atendia al cliente automatizada: la ventana de 131.072 tokens y la cache de prompt (6.962 tokens reutilizados en turno 2) reducen el coste de conversaciones multi-turno con historial largo.
+- Investigacion sobre cuantizacion de bajo bit para AMD: este repositorio sirve como referencia reproducible de ROCmFP4 con cabecera verificada (Q6_K en embeddings y cabeza de salida), util para ingenieros que estudian formatos FP4.
+- Servicio local via API compatible con endpoints (etiqueta `endpoints_compatible`): se puede exponer con `superroc serve --host 127.0.0.1 --port 8080` en la red local.
 
 ## Benchmarks y rendimiento
 
-Mediciones realizadas en AMD Ryzen AI Max+ 395 (Strix Halo, gfx1151), 128 GB de memoria unificada, ROCm 7.2.4, Super Roc 0.20.0, una petición a la vez, 2 calentamientos descartados, mediana de 5 ejecuciones, 300 tokens.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Si se publican mediciones de rendimiento de inferencia obtenidas por el autor en Ryzen AI MAX+ 395, 128 GB, Super Roc 0.20.0, 2026-11-23:
 
 | Metrica | Valor |
 |---|---|
@@ -62,58 +71,54 @@ Mediciones realizadas en AMD Ryzen AI Max+ 395 (Strix Halo, gfx1151), 128 GB de 
 | Generacion de codigo tok/s | 75,3 (media de 2 prompts) |
 | Tool calls (required / auto) | 7/8 / 7/8 |
 | Cache de prompt turno 2 | 6962 / 6986 tokens |
-| Contexto cargado | 131.072 tokens |
+| Contexto cargado | 131072 tokens |
 | Vision | pass |
 | Drafter | off |
+| Decode sin drafter (variante del repo) | 62,71 t/s |
+| Decode + MTP (n-max 5) | 55,59 t/s (0,89x) |
 
-Medición de decodificación sin drafter (mediana de 5, mismas condiciones):
-
-| Cuantizacion | run 1 | run 2 | run 3 | run 4 | run 5 | Mediana |
-|---|---|---|---|---|---|---|
-| 104 | 62,79 | 62,76 | 62,71 | 62,71 | 62,70 | 62,71 t/s |
-
-Con decodificación especulativa MTP activada, el rendimiento cae a 55,59 t/s (0,89x), por lo que MTP supone una pérdida neta en todas las configuraciones medidas (0,89-0,94x).
+Las mediciones se realizaron con una solicitud a la vez y el modelo FAST es el mas rapido de los tres variantes del autor bajo MTP a n-max 5. No hay datos de comparacion frente a modelos similares.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: el archivo GGUF ocupa 17,93 GiB (4,34 BPW); el repositorio completo suma 20,2 GB. Se necesita memoria unificada o VRAM suficiente para el archivo más el proyector mmproj BF16 y la caché de contexto.
-- GPU objetivo: AMD Ryzen AI Max+ 395 (Strix Halo, gfx1151) con 128 GB de memoria unificada y ROCm 7.2.4.
-- Otras GPU AMD en vista previa: RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), otras RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201) mediante el build AMD Preview 1. No hay velocidades publicadas para estos chips.
-- GPU con menos memoria que el modelo: puede mantener algunas capas en memoria del sistema, a menor velocidad.
-- GPU consumer: no hay datos de compatibilidad ni rendimiento en tarjetas NVIDIA consumer; el artefacto depende de tipos tensoriales ROCmFP4/ROCmFPX no presentes en llama.cpp mainline.
-- Despliegue: Super Roc (`superroc serve`), builds ROCmFPX de llama.cpp, Lemonade (`lemonade pull Ornith-1.5-35B-A3B-ROCmFP4-FAST`) y toolboxes de Strix Halo de kyuz0. No carga en llama.cpp estándar, Ollama ni LM Studio.
-- Latencia y throughput: 62,71 t/s de generación sin drafter y 75,46 t/s con el comando documentado; 1893,3-1899,5 tok/s de prompt processing.
+- VRAM/memoria estimada: aproximadamente 17,93 GiB para el GGUF principal, mas 0,9 GB del proyecto mmproj BF16; el repo completo ocupa 20,2 GB.
+- GPU objetivo: AMD Strix Halo, gfx1151, Ryzen AI MAX+ 395 con 128 GB de memoria unificada, ROCm 7.2.4.
+- Otras GPUs AMD: preview build para RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201); no hay velocidades publicadas para estos chips.
+- GPUs NVIDIA: no disponibles; el formato ROCmFP4 es especifico de AMD y no carga en llama.cpp estandar.
+- Opciones de despliegue: Super Roc (motor local para Strix Halo) y Lemonade configurado contra binaries ROCmFPX. No es compatible con Ollama, LM Studio ni llama.cpp mainline sin el fork ROCmFPX.
+- Latencia y throughput: 2 s de carga, 1.893,3 prompt tok/s (p1k), 75,46 tok/s de generacion (p1k) y 68,38 tok/s (p8k) en el hardware medido.
+- Si el modelo no cabe en memoria de la GPU, la model card indica que algunas capas pueden quedarse en memoria del sistema a menor velocidad.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ornith-1.5-35B-A3B-ROCmFP4-FAST-GGUF (esta ficha) | 35,5 B (A3B) | 131.072 | 62,71 t/s sin drafter; 75,46 t/s segun comando | Apache 2.0 | GGUF, requiere ROCmFPX/Super Roc |
-| julianmb/Ornith-1.5-35B-A3B-ROCmFP4-GGUF (ftype 106) | 35,5 B (A3B) | no disponible | no disponible | Apache 2.0 | GGUF ROCmFP4; embeddings Q5_K y `output.weight` en 4 bits |
-| ornith-ai/Ornith-1.5-35B-A3B (base) | 35,5 B (A3B) | no disponible | no disponible | Apache 2.0 | Pesos originales y GGUF del autor |
-| mudler/Ornith-1.5-35B-A3B-APEX-MTP-GGUF | 35,5 B (A3B) | no disponible | no disponible | no disponible | GGUF; mismos 753 tensores con 32 bytes extra de metadatos, no debe usarse como drafter |
+| Ornith-1.5-35B-A3B-ROCmFP4-FAST (este repo) | 35,5B totales / 3B activos (seg. nombre) | 131.072 tokens | 62,71 t/s decode; 55,59 t/s con MTP (Strix Halo) | Apache-2.0 | GGUF ftype 104 solo con ROCmFPX |
+| julianmb/Ornith-1.5-35B-A3B-ROCmFP4-GGUF | mismo base | no disponible | no disponible en la informacion | Apache-2.0 (heredada del base) | GGUF ftype 106; segun la model card de este repo, lleva Q5_K en embeddings y output 4-bit |
+| ornith-ai/Ornith-1.5-35B-A3B (base) | 35,5B totales | no disponible | no disponible | Apache-2.0 | pesos completos en el Hub |
+| ornith-ai/Ornith-1.5-35B-A3B-GGUF | 35,5B totales | no disponible | no disponible | Apache-2.0 | GGUF mainline probablemente |
+
+Las diferencias principales entre las cuantizaciones son el formato de tensor (ROCmFP4 frente a otras tecnicas) y el nivel de proteccion de la cabeza de salida y del embedding, que este repo declara haber verificado en cabecera. No hay datos de benchmarks que permitan comparar calidad entre variantes.
 
 ## Limitaciones y advertencias
 
-- Requiere un build de llama.cpp compatible con ROCmFPX o el motor Super Roc; los tipos `Q4_0_ROCMFP4_*` y `Q*_0_ROCMFPX*` no existen en mainline. No carga en llama.cpp estándar, Ollama ni LM Studio.
-- La decodificación especulativa MTP medida supone una pérdida neta (0,89-0,94x) en todas las configuraciones probadas.
-- No se debe pasar `mudler/Ornith-1.5-35B-A3B-APEX-MTP-GGUF` como modelo borrador: carga un segundo modelo completo de 35 B.
-- Solo hay velocidades medidas en Strix Halo (gfx1151); para el resto de GPU AMD en vista previa no hay datos publicados.
-- En GPU con menos memoria que el modelo, parte de las capas se queda en memoria del sistema y el rendimiento baja.
-- La protección de cabeza (Q6_K en `token_embd` y `output.weight`) debe solicitarse y verificarse en el archivo; no se deduce del nombre del ftype. Otro build público (ftype 106) usa embeddings Q5_K y `output.weight` en 4 bits pese a declarar preservación FP16.
-- Idiomas soportados: no disponible.
-- Sesgos conocidos y riesgo de alucinación: no disponible en la información proporcionada.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base y los componentes de terceros (llama.cpp/ggml, MIT; ROCmFPX) tienen sus propias condiciones que deben respetarse.
+- Compatibilidad: los archivos Q4_0_ROCMFP4_* y Q*_0_ROCMFPX* no cargan en llama.cpp estandar, Ollama ni LM Studio; requieren una build de llama.cpp o motor con soporte ROCmFPX (Super Roc, preview de ROCmFPX).
+- Hardware especifico: el rendimiento publicado solo aplica a Strix Halo (gfx1151); otras GPUs AMD estan en fase de preview sin velocidades verificadas, y GPUs NVIDIA no soportan el formato.
+- Riesgo de alucinacion: no se han publicado evaluaciones de calidad, sesgo ni tasas de alucinacion para el modelo base o esta cuantizacion; hay que tratarlo con las precauciones tipicas de un modelo de 4 bits.
+- Idiomas: la ficha del Hub indica "idiomas no disponibles"; no se puede confirmar cobertura multilingue ni calidad en castellano.
+- Licencia: Apache-2.0, permisiva para uso comercial, pero las dependencias del stack ROCmFPX/llama.cpp (MIT) deben revisarse para despliegues en produccion.
+- La decodificacion especulativa con MTP reduce el rendimiento a 0,89x en la medicion publicada; conviene desactivarla salvo que el escenario lo requiera.
+- La variante FAST prioriza precision de embedding (Q6_K) frente a LEAN (Q5_K); el tamano de archivo es mayor en FAST.
+- No hay datos sobre temperatura, cuantizacion de los routers en produccion ni estabilidad a contextos proximos a 131.072 tokens mas alla del prompt medido.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kingjones777/Ornith-1.5-35B-A3B-ROCmFP4-FAST-GGUF
-- Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B
-- Modelo base GGUF: https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF
+- Modelo base en HF: https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B
+- Base GGUF: https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF
+- Repo ROCmFPX: https://github.com/charlie12345/ROCmFPX
 - Super Roc (motor de inferencia): https://github.com/kingjones30/superroc
-- Build AMD Preview 1: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
-- Issues de compatibilidad AMD: https://github.com/kingjones30/superroc/issues/4
+- Release AMD Preview 1: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
+- Issue de feedback para GPUs AMD: https://github.com/kingjones30/superroc/issues/4
 - Documentacion de Lemonade: https://github.com/kingjones30/superroc/blob/main/docs/LEMONADE.md
-- ROCmFPX (fork de llama.cpp): https://github.com/charlie12345/ROCmFPX
-- Build ROCmFP4 alternativo (ftype 106): https://huggingface.co/julianmb/Ornith-1.5-35B-A3B-ROCmFP4-GGUF
-- Repo APEX-MTP-GGUF (no usar como drafter): https://huggingface.co/mudler/Ornith-1.5-35B-A3B-APEX-MTP-GGUF
+- Perfil del autor: https://huggingface.co/kingjones777

@@ -1,89 +1,86 @@
 # Renesas/Llama-3-8B-Instruct-GGUF
 
 ## Resumen
-Renesas/Llama-3-8B-Instruct-GGUF es un repositorio de referencia de Renesas Electronics que documenta la ejecucion de meta-llama/Meta-Llama-3-8B-Instruct en la NPU NPX6 del SoC Renesas R-Car X5H mediante NPX_Toolkit, un SDK basado en llama.cpp con backend de NPU. El repositorio no contiene pesos propios: enlaza un GGUF FP16 publicado por bartowski en una revision concreta y mide el rendimiento con ese mismo archivo.
 
-El interes practico reside en que ofrece cifras reales de inferencia en hardware automotriz/embebido (una instancia NPX6 de 12 nucleos a 1066 MHz, batch 1): 4,36 tok/s en decodificacion con FP16 y 6,42 tok/s con cuantizacion W8A8, con una divergencia KL frente a CPU F32 de 0,0005 y 0,011 respectivamente. Es, por tanto, una ficha de despliegue y evaluacion en NPU mas que un modelo nuevo.
+Renesas/Llama-3-8B-Instruct-GGUF es una version cuantizada en formato GGUF del modelo Meta-Llama-3-8B-Instruct de Meta, publicada por Renesas para su uso con llama.cpp y con el kit de herramientas NPX_Toolkit de la compania, orientado a sus plataformas de hardware x5h. El modelo conserva la arquitectura y los pesos del original (8.030.261.248 parametros) pero se distribuye en un formato optimizado para inferencia en CPU y en entornos con memoria limitada, lo que permite ejecutarlo en dispositivos edge y sistemas embebidos.
 
-El modelo subyacente es Llama 3 8B Instruct, un transformer denso de 8.000 millones de parametros con 8.192 tokens de contexto, orientado a generacion de texto e instrucciones en ingles. La licencia aplicable es la Meta Llama 3 Community License.
+La relevancia de esta publicacion radica en que Renesas, fabricante de semiconductores, ofrece un checkpoint listo para desplegar en su ecosistema de herramientas, facilitando la integracion de un LLM instructivo de 8B en flujos de inferencia local sin necesidad de GPU de gran capacidad. El repo ocupa 10,3 GB e incluye multiples ficheros GGUF con distintos niveles de cuantizacion. El acceso esta restringido (gated) y requiere aceptar las condiciones de la licencia llama3 en Hugging Face.
+
+Al tratarse de una cuantizacion del modelo base, las capacidades conversacionales, de razonamiento y de generacion de codigo son las del Llama-3-8B-Instruct original, con las perdidas de precision propias de la cuantizacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (hereda de Meta-Llama-3-8B-Instruct) |
-| Parametros totales | 8.000 millones (8B) |
+| Arquitectura | Transformer decoder-only (heredada de Meta-Llama-3-8B-Instruct) |
+| Parametros totales | 8.030.261.248 |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 8.192 tokens (configuracion usada en el SDK: -c 4096) |
-| Tipos de cuantizacion | GGUF FP16; W8A8 generada al cargar con NPX_W8A8=1 |
-| Idiomas soportados | No disponible en la informacion proporcionada |
-| Licencia | Llama 3 Community License (llama3) |
-| Formato de pesos | GGUF (FP16), enlazado desde bartowski/Meta-Llama-3-8B-Instruct-GGUF en el commit 4ebc4aa |
+| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base soporta 8.192 tokens) |
+| Tipos de cuantizacion | GGUF (multiples niveles; el repo ocupa 10,3 GB, lo que sugiere varios ficheros, pero no se detallan los niveles exactos) |
+| Idiomas soportados | No disponible |
+| Licencia | llama3 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
-El repositorio no entrena ni modifica el modelo: es un paquete de integracion y evidencias de rendimiento para ejecutar Llama 3 8B Instruct en la NPU NPX6 del R-Car X5H. La arquitectura corresponde exactamente a la del modelo base de Meta (transformer denso de 8B, contexto de 8.192 tokens), entrenado con los datos y el proceso de ajuste por instrucciones que publica Meta en la model card original; esta ficha no dispone de detalles adicionales sobre numero de tokens, composicion del dataset ni uso de RLHF/DPO.
 
-La innovacion destacable esta en el stack de ejecucion: NPX_Toolkit 1.0-rc5 es llama.cpp con un backend de NPU, y expone llama-cli, llama-server (API compatible con OpenAI) y llama-bench. Soporta pesos FP16 y una cuantizacion W8A8 aplicada en tiempo de carga, ademas de flash attention (-fa on) y control de memoria via NPX_MEMORY_MB=18432. Las mediciones se hicieron con llama-bench (pp512 y tg64) sobre una instancia NPX6 de 12 nucleos a 1066 MHz y batch 1.
+El modelo es una cuantizacion del checkpoint meta-llama/Meta-Llama-3-8B-Instruct, que emplea una arquitectura transformer decoder-only densa con 8.030.261.248 parametros. No se ha realizado un entrenamiento nuevo en esta publicacion: los pesos derivan directamente del modelo instructivo de Meta, ajustado con tecnicas de alineacion (SFT y RLHF/DPO) en el modelo original. La informacion proporcionada no detalla el numero de tokens de entrenamiento, la composicion del dataset ni innovaciones tecnicas adicionales introducidas por Renesas mas alla de la conversion a GGUF y su integracion con NPX_Toolkit.
+
+La cuantizacion a GGUF reduce el peso de los pesos (de ~16 GB en fp16 a un repo de 10,3 GB con varios ficheros) a costa de una pequena degradacion en la precision numerica, que se traduce en ligeras perdidas de calidad en tareas de razonamiento y generacion.
 
 ## Capacidades
-- Generacion de texto y seguimiento de instrucciones conversacionales, heredadas del modelo base Llama 3 8B Instruct.
-- Razonamiento de proposito general y respuesta a preguntas en formato chat.
-- Generacion de codigo y matematicas segun las capacidades del modelo base (no se documentan evaluaciones especificas en este repositorio).
-- Ejecucion en NPU embebida: inferencia local en el SoC R-Car X5H sin GPU discreta.
-- Servidor con API compatible con OpenAI mediante llama-server del SDK, util para integrar el modelo en aplicaciones existentes.
-- Ejecucion con cuantizacion W8A8 activable por variable de entorno, con perdida de precision medida y documentada.
-- Capacidades multilingues: no detalladas en la informacion proporcionada (el modelo base esta orientado principalmente a ingles).
+
+- Generacion de texto conversacional multi-turno, con formato instructivo heredado del modelo base.
+- Razonamiento y resolucion de problemas de complejidad media.
+- Generacion y explicacion de codigo en multiples lenguajes, segun las capacidades del Llama-3-8B-Instruct original.
+- Matematicas basicas y de nivel intermedio.
+- Soporte de tool calling / function calling segun las capacidades del modelo base (no verificado en la cuantizacion).
+- Capacidades multilingues limitadas a las del modelo base (no se especifican idiomas en la informacion disponible).
+- No dispone de vision, audio ni modo de razonamiento extendido (thinking mode).
 
 ## Casos de uso
-- Asistente de voz o chat a bordo en automocion: el modelo corre sobre la propia NPU del R-Car X5H, sin depender de conectividad a la nube, y con 4,36-6,42 tok/s en decodificacion resulta viable para respuestas cortas en un asistente de cabina.
-- Procesamiento de lenguaje natural en sistemas empotrados con requisitos de privacidad: al ejecutarse localmente en el SoC, los datos del usuario no salen del vehiculo o dispositivo.
-- Validacion de pipelines de IA en embebido: NPX_Toolkit permite usar llama-bench y llama-perplexity para medir velocidad, latencia de prefill y divergencia KL frente a CPU F32 antes de fijar una configuracion de produccion.
-- Servicio interno con API OpenAI-compatible: llama-server del SDK expone un endpoint estandar que permite sustituir un cliente de modelo remoto por inferencia local en el dispositivo.
-- Seleccion de precision en funcion de requisitos: con KPIs documentados (FP16: 4,36 tok/s y KL 0,0005; W8A8: 6,42 tok/s y KL 0,011), un equipo puede elegir el equilibrio entre fidelidad y velocidad mas adecuado a cada caso.
-- Investigacion y reproducibilidad en hardware Renesas: el repositorio fija la revision exacta del GGUF y su SHA-256, lo que permite reproducir las cifras publicadas en la planta de pruebas.
-- Evaluacion comparativa de modelos en el R-Car X5H: el Renesas AI Dashboard enlazado permite contrastar este modelo con otras opciones ejecutables en la misma NPU.
+
+- Inferencia local en dispositivos edge con hardware Renesas x5h: el modelo se puede cargar con llama.cpp o NPX_Toolkit en plataformas con memoria restringida gracias a la cuantizacion GGUF, permitiendo asistentes conversacionales sin conexion a la nube.
+- Asistente de desarrollo integrado en IDE o CLI: al ser un modelo instructivo de 8B, puede generar fragmentos de codigo, explicar funciones y sugerir correcciones en entornos de desarrollo locales con CPU.
+- Atencion al cliente automatizada en entornos on-premise: conversaciones multi-turno con el contexto del modelo base (8.192 tokens) sin enviar datos de usuario a servicios externos.
+- Procesamiento de documentacion tecnica: resumen y extraccion de informacion de manuales y fichas de producto en flujos internos de empresa.
+- Prototipado rapido de aplicaciones LLM: evaluacion de pipelines de generacion de texto y agentes sencillos antes de migrar a modelos mayores o a infraestructura GPU.
+- Educacion y formacion: despliegue en aulas o laboratorios con equipos sin GPU para practicar con un LLM instructivo real.
+- Automatizacion de tareas de oficina: redaccion de correos, resumenes y clasificacion de texto en entornos con requisitos de privacidad.
 
 ## Benchmarks y rendimiento
-Datos publicados en la model card, sobre una instancia NPX6 (12 nucleos, 1066 MHz), batch 1, mediante llama-bench (pp512 y tg64):
 
-| SDK | Precision | Decode (tok/s) | Prefill 512 tokens (tok/s) | KL vs CPU F32 | Mismo top token |
-|---|---|---:|---:|---:|---:|
-| NPX_Toolkit 1.0-rc5 | FP16 | 4,36 | 245 | 0,0005 | 99,5% |
-| NPX_Toolkit 1.0-rc5 | W8A8 | 6,42 | 265 | 0,011 | 95,8% |
-
-Con 2048 tokens ya en cache: FP16 prefill 191 tok/s y decode 3,39 tok/s; W8A8 prefill 213 tok/s y decode 4,49 tok/s. La metrica de precision es llama-perplexity --kl-divergence frente a CPU en F32 (6 x 256 tokens). No se han publicado resultados de benchmarks de calidad tipo MMLU, HumanEval o GSM8K en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- Hardware objetivo: NPU NPX6 del Renesas R-Car X5H, una instancia de 12 nucleos a 1066 MHz.
-- Memoria: la configuracion documentada reserva 18.432 MB para el modelo (NPX_MEMORY_MB=18432), suficiente para pesos FP16 de 8B y contexto de 4096 tokens.
-- La inferencia se ejecuta en NPU, no en GPU; no se documentan requisitos de VRAM para GPU en este repositorio.
-- Software: NPX_Toolkit 1.0-rc5 (npx-llm-b001-1.0-rc5.tgz, SHA-256 f098788c...), obtenido del portal seguro de Renesas (myRenesas), probado sobre xOS v4.32. Requiere cargar el driver de la NPU.
-- Opciones de despliegue: llama-cli (interactivo), llama-server (API compatible con OpenAI), llama-bench y llama-perplexity dentro del SDK.
-- Latencia y throughput: 4,36-6,42 tok/s en decodificacion y 245-265 tok/s en prefill de 512 tokens con cache vacia; con 2048 tokens en cache, 3,39-4,49 tok/s en decodificacion y 191-213 tok/s en prefill.
+
+- VRAM/RAM estimada para inferencia: aproximadamente 5-6 GB para cuantizaciones de 4 bits (Q4_K_M), 6-7 GB para 5 bits y 8-9 GB para 8 bits, segun el tamano tipico de Llama-3-8B en GGUF. El repo completo ocupa 10,3 GB en disco.
+- GPU recomendadas: no se especifican; por tamano, funciona en GPUs consumer como RTX 3060 12 GB, RTX 4070, RTX 4090, y en GPUs de datacenter como A100 o H100 si se requiere mayor throughput.
+- Cabe en GPU consumer: si, en tarjetas con 8 GB o mas de VRAM usando cuantizacion de 4 bits; en CPU con 8-16 GB de RAM.
+- Opciones de despliegue: llama.cpp, NPX_Toolkit (herramienta de Renesas), Ollama y servidores compatibles con GGUF. No se menciona soporte nativo en vLLM o TGI para este repositorio concreto.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
-No se dispone de datos comparativos publicados en la informacion proporcionada. La model card remite al Renesas AI Dashboard para comparar con otros modelos ejecutables en el mismo hardware.
 
-| Modelo | Parametros | Contexto | Ejecucion en NPU X5H | Licencia |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Llama-3-8B-Instruct (este despliegue) | 8B | 8.192 | Si (4,36-6,42 tok/s decode) | Llama 3 Community |
-| Meta-Llama-3-8B-Instruct (original) | 8B | 8.192 | No evaluado en esta ficha | Llama 3 Community |
-| Alternativas de 8B en NPX6 | No disponible | No disponible | No disponible | No disponible |
+| Renesas/Llama-3-8B-Instruct-GGUF | 8,03B | No disponible (base: 8.192) | llama3 | Gated en Hugging Face |
+| meta-llama/Meta-Llama-3-8B-Instruct | 8,03B | 8.192 | llama3 | Gated en Hugging Face |
+| Llama-3.1-8B-Instruct | 8,03B | 131.072 | llama3.1 | Gated en Hugging Face |
+| Mistral-7B-Instruct-v0.3 | 7,25B | 32.768 | Apache 2.0 | Abierto |
+
+La version de Renesas se diferencia del modelo base por el formato GGUF y la integracion con NPX_Toolkit; en capacidades y parametros es identica al original. Frente a Llama-3.1-8B-Instruct pierde la ventana de contexto ampliada, y frente a Mistral-7B-Instruct-v0.3 tiene una licencia mas restrictiva (llama3 frente a Apache 2.0).
 
 ## Limitaciones y advertencias
-- El repositorio no contiene pesos: el GGUF debe descargarse de bartowski/Meta-Llama-3-8B-Instruct-GGUF en la revision 4ebc4aa; otro archivo puede dar resultados distintos.
-- El modelo base esta restringido (gated): hay que aceptar los terminos de Meta en la pagina original antes de usarlo, y esos terminos se aplican tambien al archivo enlazado.
-- Licencia Llama 3 Community: existen condiciones de uso comercial (por ejemplo, requisitos de atribucion y umbrales de usuarios activos mensuales) que deben revisarse antes de llevar el modelo a produccion.
-- La cuantizacion W8A8 introduce perdida de precision medible (KL 0,011 frente a 0,0005 en FP16, y 95,8% frente a 99,5% de mismo top token); su uso debe validarse en cada aplicacion.
-- El rendimiento es bajo para aplicaciones interactivas de maybe larga duracion: entre 3,39 y 6,42 tok/s en decodificacion, y decae al aumentar el contexto en cache.
-- El modelo base es principalmente de ingles; no se especifican idiomas soportados en la informacion disponible.
-- Existe riesgo conocido de alucinacion propio de los modelos de lenguaje de 8B; no se publican evaluaciones de fidelidad en esta ficha.
-- El SDK se distribuye por portal seguro con login de myRenesas y esta probado sobre una version concreta de xOS (v4.32) y del driver de NPU; otras combinaciones no estan verificadas.
+
+- La cuantizacion introduce perdidas de precision que pueden degradar el rendimiento en tareas de razonamiento complejo y generacion de codigo respecto al modelo en fp16.
+- Riesgo de alucinacion inherente a los modelos de 8B, especialmente en preguntas factuales y contextos largos.
+- El acceso esta restringido (gated): es necesario aceptar la licencia llama3 en Hugging Face antes de descargar.
+- La licencia llama3 impone restricciones de uso comercial (politica de uso aceptable de Meta) que deben revisarse antes de desplegar en produccion.
+- La informacion proporcionada no detalla los idiomas soportados; el modelo base esta optimizado principalmente para ingles.
+- No se especifican los niveles exactos de cuantizacion incluidos en el repo ni el contexto efectivo tras la cuantizacion.
+- El modelo no dispone de vision, audio ni capacidades de agente avanzadas por si mismo.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/Renesas/Llama-3-8B-Instruct-GGUF
+
+- Hugging Face: https://huggingface.co/Renesas/Llama-3-8B-Instruct-GGUF
 - Modelo base: https://huggingface.co/meta-llama/Meta-Llama-3-8B-Instruct
-- GGUF FP16 usado en las mediciones: https://huggingface.co/bartowski/Meta-Llama-3-8B-Instruct-GGUF/blob/4ebc4aa83d60a5d6f9e1e1e9272a4d6306d770c1/Meta-Llama-3-8B-Instruct-fp16.gguf
-- Renesas AI Dashboard: https://huggingface.co/spaces/Renesas/AI-Dashboard
-- Portal seguro de Renesas (Gen5 R-Car X5x SW AI): https://www.renesas.com/en/myrenesas/secure-portals/gen5-r-car-x5x-sw-ai
-- Web de Renesas: https://www.renesas.com/en

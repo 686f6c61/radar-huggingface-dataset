@@ -2,93 +2,98 @@
 
 ## Resumen
 
-Femto-Mini-1.0-26B-Snapdragon-X2-GGUF es una variante experimental de cuantizacion del modelo Femto Mini 1.0 26B (publicado en GGUF por femtoAI), preparada por el usuario Jpluethe para ejecutarse en el Snapdragon X2 Elite Extreme de Qualcomm bajo Linux ARM64. No es un modelo entrenado desde cero, sino un repack derivado que re-codifica una unica matriz (la proyeccion de salida, de Q3_K a Q8_0) sobre el GGUF original de 6,19 GB, elevando el fichero resultante a 6.482.128.800 bytes.
+Femto-Mini-1.0-26B-Snapdragon-X2-GGUF es un repositorio de cuantizaciones GGUF del modelo Femto Mini 1.0 26B, publicado por el usuario Jpluethe con fecha 24 de diciembre de 2026. No se trata de un modelo entrenado desde cero, sino de un reempaquetado y cuantizacion especifica orientado a ejecutar el modelo base de femtoAI sobre hardware ARM64 con NPU Qualcomm Hexagon v81, concretamente en un ASUS Zenbook A16 con Snapdragon X2 Elite Extreme y 48 GB de memoria compartida.
 
-El interes de esta ficha radica en que documenta una ruta de inferencia local en un SoC ARM64 de portatil (ASUS Zenbook A16, 48 GB de memoria compartida) usando un fork especifico de llama.cpp de femtoAI que implementa expertos ternarios con cuantizacion PTQ1_0 y rotaciones de Hadamard. El resultado medido en CPU es de 21,91 tokens/s de decodificacion en mediana, frente a 22,32 tokens/s de la version upstream, es decir, un ligero empeoramiento de rendimiento a cambio de mayor precision en una unica capa.
+El repositorio incluye cuatro variantes GGUF (6,19 GB a 8,01 GB) que comparten los mismos 26.070.385.152 parametros del modelo base: un espejo fiel del GGUF original, una variante con proyeccion de salida en Q8_0, una variante con los 48 tensores expertos ternarios en Q2_0 y una variante completa para Hexagon. El interes practico radica en su especializacion: demuestra que un modelo de arquitectura MoE de 26B puede ejecutarse en un portatil Windows-on-ARM con Linux, alcanzando 32,09 tokens/s en CPU con la variante de expertos y 6,32 tokens/s mediante el grafo completo en la NPU.
 
-El modelo base pertenece a la familia Femto Mini 1.0, una arquitectura de mezcla de expertos (MoE) de 26.000 millones de parametros, distribuida bajo licencia Apache 2.0. Esta variante concreta no ha recibido descargas ni interacciones en el momento de redactar la ficha, y el autor la marca explicitamente como experimental.
+La relevancia ahora mismo es experimental: es una de las pocas publicaciones que documenta mediciones reales de inferencia de un LLM de 26B en Snapdragon X2 con cuantizacion ternaria, aunque el contexto probado se limita a 512 tokens y la calidad del modelo no ha sido validada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de mezcla de expertos (MoE), segun el modelo base Femto Mini 1.0 26B |
-| Parametros totales | 26B (segun el nombre del modelo base) |
+| Arquitectura | MoE (mixture of experts) con tensores expertos ternarios; inferida del repack de 48 tensores routed |
+| Parametros totales | 26.070.385.152 |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF; proyeccion de salida en Q8_0 en esta variante (Q3_K en el upstream); 48 tensores de expertos ternarios en PTQ1_0 |
+| Longitud de contexto | 512 tokens (contexto probado; capacidad nativa no disponible) |
+| Tipos de cuantizacion | Q3_K, Q8_0, Q2_0, PTQ1_0 (upstream), cuantizacion ternaria en expertos |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (6.482.128.800 bytes) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Femto Mini 1.0 26B es una arquitectura MoE de 26.000 millones de parametros. El fork de llama.cpp de femtoAI (github.com/femtosense/llama.cpp) anade soporte para expertos ternarios cuantizados con el esquema PTQ1_0 y para rotaciones de Hadamard aplicadas sobre los pesos, tecnicas orientadas a comprimir de forma agresiva los expertos manteniendo la fidelidad numerica. Los lectores GGUF estandar pueden no reconocer estos tensores, por lo que es necesario usar el fork o un build compatible.
+El modelo subyacente es Femto Mini 1.0 26B de femtoAI, con 26.070.385.152 parametros organizados en una arquitectura MoE que incluye 48 tensores de expertos enrutados (routed experts) codificados en formato ternario. El autor del repo no aporta detalles sobre capas, numero de expertos activos por token, cabezas de atencion ni configuracion del transformer; la informacion disponible unicamente confirma el uso de transformadas de Hadamard en el modelo, ya que el runtime estandar de llama.cpp no las soporta y requiere un fork personalizado de femtoAI.
 
-Esta variante concreta no implica entrenamiento adicional alguno. El proceso de repack parte del GGUF original de 6,19 GB (Q3_K en la proyeccion de salida) y re-codifica unicamente esa matriz a Q8_0, generando un fichero de 6,48 GB. Los otros 703 tensores, incluidos los 48 tensores de expertos ternarios, permanecen sin cambios. El autor advierte que el proceso aumenta el uso de memoria y no recupera la precision perdida previamente por la compresion Q3_K. No se dispone de datos sobre volumen de tokens de entrenamiento, composicion del dataset ni fases de RLHF o DPO.
+No se realizo entrenamiento adicional en este repositorio: todas las variantes derivan del GGUF upstream `femtoAI/femto-mini-1.0_26B_GGUF` mediante conversion de cuantizaciones. Los 48 tensores expertos ternarios se convirtieron de PTQ1_0 a Q2_0 con pesos decodificados exactos. En la variante `x2-full.gguf`, la tabla de embeddings se recuantizo de Q3_K a Q8_0 para habilitar la operacion GET_ROWS en Hexagon, introduciendo error de redondeo. Las proyecciones de atencion y de salida permanecen en Q3_K. En la variante `x2-head.gguf`, la proyeccion de salida se reencodea a Q8_0 y el resto de 703 tensores queda intacto. No hay informacion sobre dataset de entrenamiento, tokens vistos, RLHF ni DPO.
 
 ## Capacidades
 
-- Generacion de texto en local sobre CPU ARM64 (Oryon) bajo Linux.
-- Inferencia con llama.cpp mediante un fork especifico que soporta expertos ternarios PTQ1_0 y rotaciones de Hadamard.
-- Compatibilidad con ficheros GGUF en memoria compartida (48 GB en el Snapdragon X2 Elite Extreme).
-- Razonamiento y generacion de codigo o matematicas: no disponible (no se describe en la informacion proporcionada).
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales: no disponible.
+- Generacion de texto conversacional (el modelo esta etiquetado como `conversational` y expone API de chat en 127.0.0.1:8093).
+- Inferencia sobre ARM64 Linux con backend NPU Hexagon v81 y fallback en CPU.
+- Cuantizacion ternaria de expertos, que reduce la huella de memoria a 6,19-8,01 GB segun variante.
+- Ejecucion en modo servidor (`./run full --serve`) y en modo completado de texto crudo (`./run full -p`) para benchmarks.
+- Compatibilidad con endpoints de Hugging Face (etiqueta `endpoints_compatible`).
+- Capacidades de razonamiento, codigo, matematicas y tool calling: no documentadas en la informacion disponible.
 
 ## Casos de uso
 
-- Inferencia local en portatiles ARM64: el modelo base cabe en memoria compartida de 48 GB y esta variante se ha medido en un ASUS Zenbook A16 con Snapdragon X2 Elite Extreme, por lo que es adecuado para ejecutar un LLM de 26B sin GPU dedicada.
-- Prototipado de cuantizacion ternaria: el fork de llama.cpp con PTQ1_0 y rotaciones de Hadamard permite investigar el impacto de la cuantizacion en expertos MoE sobre texto generado.
-- Evaluacion de rendimiento CPU en ARM64: los datos proporcionados comparan la decodificacion mediana entre la version upstream (22,32 tokens/s) y esta variante (21,91 tokens/s), util para decidir que fichero usar.
-- Reproducibilidad de builds: los scripts setup.sh, build.sh y repack.sh del repositorio permiten reconstruir localmente el fichero de 6.482.128.800 bytes y verificar el SHA-256.
-- Integracion con llama.cpp personalizado: el modelo y su formato requieren el fork; util para equipos que mantengan un build propio compatible con tensores no estandar.
-- Comparacion A/B de precision en la proyeccion de salida: los tres tests cortos greedy del autor produjeron texto identico entre versiones, lo que sirve para validar pipelines de repack.
+- Inferencia local en portatiles ARM64: ejecutar un modelo de 26B en un ASUS Zenbook A16 con 48 GB de memoria compartida, donde variantes de 6-8 GB permiten cargar el modelo en RAM/NPU sin depender de la nube.
+- Prototipado de IA de borde (edge AI) en dispositivos Snapdragon: usar `x2-full.gguf` con el runtime custom para validar el rendimiento de un LLM sobre Hexagon v81 antes de portar una aplicacion a produccion.
+- Investigacion sobre cuantizacion ternaria: comparar el comportamiento de Q2_0, Q3_K y Q8_0 en expertos y proyecciones midiendo tokens/s y calidad de completado con los scripts de benchmark incluidos.
+- Desarrollo de runtimes de inferencia: el backend de Hexagon, con FastRPC y scheduler estricto en HTP0, sirve de referencia para implementar decodificacion LLM en NPUs Qualcomm.
+- Generacion de texto corta en tareas de preguntas y respuestas: con 512 tokens de contexto probado, el modelo es adecuado para consultas aisladas del tipo "What is the capital of France?" con respuesta cerrada.
+- Chat local experimental: levantar el servidor `./run full --serve` y conectar clientes contra 127.0.0.1:8093 para evaluar conversaciones multirramas cortas en un entorno aislado.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Upstream 6,19 GB | X2 output 6,48 GB |
-|---|---:|---:|
-| Decodificacion mediana (CPU) | 22,32 tokens/s | 21,91 tokens/s |
-| Tres tests cortos greedy | Texto identico | Texto identico |
+| Metrica | `x2-experts.gguf` + `./run fast` (CPU) | `x2-full.gguf` (Hexagon v81) | `x2-full.gguf` (CPU) |
+|---|---|---|---|
+| Prompt tokens/s | no disponible | 54,32 | 38,34 |
+| Generacion tokens/s | 32,09 (mediana) | 6,32 | 24,30 |
+| Contexto probado | no disponible | 512 tokens | 512 tokens |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Las pruebas se realizaron en una unica maquina, con un enlace DSP en segundo plano en curso; el autor indica que la version upstream es el mejor punto de partida y que no se han evaluado calidad general, comportamiento en contexto largo ni estabilidad termica.
+| GGUF | CPU decode | CPU + Hexagon decode |
+|---|---|---|
+| Original Q3_K output | 22,53 tok/s | 22,67 tok/s |
+| Experimental Q8_0 output | 21,93 tok/s | 21,16 tok/s |
+
+Las mediciones de `x2-full.gguf` se realizaron sobre un prompt de 45 tokens; el modo Hexagon consume aproximadamente 112 ms por token generado en mapeo y liberacion FastRPC repetidos en una ejecucion instrumentada. Las pruebas con Q3_K y Q8_0 se hicieron con tres completados greedy cortos de hasta 32 tokens generados. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria compartida: 48 GB en el ASUS Zenbook A16 con Snapdragon X2 Elite Extreme; el fichero GGUF ocupa 6,48 GB (6,19 GB en upstream).
-- CPU: ARM64 (nucleos Oryon de Qualcomm) bajo Linux.
-- GPU dedicada: no disponible; el autor menciona Hexagon v81, pero no se describen requisitos ni resultados en ese acelerador.
-- Despliegue: llama.cpp con el fork de femtoAI (github.com/femtosense/llama.cpp); los lectores GGUF estandar pueden no cargar los tensores ternarios.
-- Rendimiento: 21,91 tokens/s de decodificacion mediana en CPU en esta variante; 22,32 tokens/s en upstream.
-- Integridad: SHA-256 local del fichero X2: 19647d7a05c9c57a8b493a394498cd0351d75b964fb5189966642b48e2b98dbd.
-- No se indica soporte para vLLM, TGI ni Ollama.
+- VRAM/RAM: 6,19 GB para `femto.gguf`; 6,48 GB para `x2-head.gguf`; 7,72 GB para `x2-experts.gguf`; 8,01 GB para `x2-full.gguf`. El repo completo ocupa 28,4 GB.
+- Hardware de referencia: ASUS Zenbook A16 con Snapdragon X2 Elite Extreme, 48 GB de memoria compartida y Linux ARM64.
+- GPU/NPU: backend NPU Hexagon v81 probado en Snapdragon X2. No hay datos de GPUs NVIDIA o AMD.
+- Consumer GPU (RTX 4090, 3090, etc.): no disponible; no se han publicado pruebas con `llama.cpp` estandar porque este carece de Q2_0 y de las transformadas de Hadamard del modelo.
+- Opciones de despliegue: runtime custom desde el repo `JLuethe/snapdragon-x2-femto-mini` (requiere fork de llama.cpp de femtoAI, SDK de Qualcomm, toolchain, FastRPC y libdrm). Los runtimes GGUF estandar pueden fallar.
+- Throughput medido: 32,09 tok/s (CPU + `x2-experts.gguf`), 24,30 tok/s CPU y 6,32 tok/s Hexagon con `x2-full.gguf`. Prompt processing: 54,32 tok/s en Hexagon y 38,34 tok/s en CPU.
+- Latencia adicional: unos 112 ms por token en la ruta Hexagon por el mapeo/liberacion FastRPC.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Femto Mini 1.0 26B (upstream, 6,19 GB) | 26B | no disponible | 22,32 tokens/s en CPU X2 | Apache 2.0 | Hugging Face (femtoAI) |
-| Femto-Mini-1.0-26B-Snapdragon-X2-GGUF (esta variante, 6,48 GB) | 26B | no disponible | 21,91 tokens/s en CPU X2 | Apache 2.0 | Hugging Face (Jpluethe) |
-| Alternativa externa | no disponible | no disponible | no disponible | no disponible | no disponible |
+No disponible. No se documentan modelos comparables de 26B en formato GGUF para Snapdragon X2 en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Variante experimental: el autor la describe como experimento independiente y recomienda la version upstream como punto de partida.
-- Incompatibilidad potencial con lectores GGUF estandar: los tensores PTQ1_0 y las rotaciones de Hadamard requieren el fork de femtoAI.
-- Mayor uso de memoria (6,48 GB frente a 6,19 GB) sin recuperar precision perdida en la compresion Q3_K.
-- Sin evaluacion de calidad: no hay benchmarks de tarea; solo tres tests cortos greedy.
-- Sin evaluacion de contexto largo ni estabilidad termica; las pruebas se hicieron en una unica maquina con un enlace DSP en segundo plano.
-- Sin afiliacion con femtoAI, ASUS ni Qualcomm; se trata de un trabajo de terceros.
-- Idiomas, sesgos y riesgo de alucinacion: no disponible en la informacion proporcionada.
-- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribucion y aviso de cambios; no obstante, la naturaleza experimental del repack aconseja validacion previa en produccion.
+- Contexto verificado de solo 512 tokens: el comportamiento con contexto largo no esta validado y el modelo puede degradarse fuera de ese rango.
+- Calidad del modelo sin evaluar: el autor indica explicitamente que la calidad, la estabilidad sostenida y el comportamiento en contexto largo permanecen sin verificar.
+- Requiere runtime custom: el GGUF no funciona en runtimes estandar de llama.cpp que carezcan de Q2_0 o de transformadas de Hadamard.
+- Dependencias fragiles: SDK de Qualcomm, toolchain, firmware y acceso al nodo de render MSM; el setup es de desarrollo, no de produccion.
+- Precision degradada por cuantizacion: los expertos en Q2_0 y la tabla de embeddings en Q8_0 con recuantizacion de Q3_K introducen error de redondeo que no puede recuperarse.
+- Repack sin entrenamiento: el autor aclara que no se hizo ningun ajuste fino adicional y que las cuatro variantes proceden del mismo modelo base.
+- Riesgo de alucinacion: no hay evaluaciones publicadas de factibilidad o hallucination rate; en completado crudo el modelo puede repetir texto o convertir el prompt en un cuestionario.
+- Idiomas: no se especifican capacidades multilingues.
+- Sesgos: no hay informacion sobre sesgos del modelo base ni del repack.
+- Licencia Apache 2.0: permite uso comercial, pero las dependencias del runtime (SDK de Qualcomm, firmware) pueden tener sus propias condiciones.
+- Proyecto independiente sin afiliacion a femtoAI, ASUS ni Qualcomm; el mantenimiento no esta garantizado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Jpluethe/Femto-Mini-1.0-26B-Snapdragon-X2-GGUF
-- Modelo base (GGUF): https://huggingface.co/femtoAI/femto-mini-1.0_26B_GGUF
-- Fork de llama.cpp de femtoAI: https://github.com/femtosense/llama.cpp
-- Repositorio de scripts y mediciones: https://github.com/JLuethe/snapdragon-x2-femto-mini
-- Resultados CPU (CSV): https://github.com/JLuethe/snapdragon-x2-femto-mini/blob/main/results/cpu.csv
+- Repositorio Hugging Face: https://huggingface.co/Jpluethe/Femto-Mini-1.0-26B-Snapdragon-X2-GGUF
+- Modelo base: https://huggingface.co/femtoAI/femto-mini-1.0_26B_GGUF
+- Repositorio GitHub del runtime: https://github.com/JLuethe/snapdragon-x2-femto-mini
+- Notas de mediciones Hexagon: https://github.com/JLuethe/snapdragon-x2-femto-mini/blob/main/X2-EXPERTS.md
+- Resultados CPU: https://github.com/JLuethe/snapdragon-x2-femto-mini/blob/main/results/cpu-fast.csv
+- Resultados comparativos Q3_K/Q8_0: https://github.com/JLuethe/snapdragon-x2-femto-mini/blob/main/results/clean.csv
+- Checksums: https://huggingface.co/Jpluethe/Femto-Mini-1.0-26B-Snapdragon-X2-GGUF/resolve/main/SHA256SUMS

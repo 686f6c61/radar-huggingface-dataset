@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Llama-3.1-Swallow-70B-v0.1-GGUF",
+  "slug": "mradermacher-llama-3-1-swallow-70b-v0-1-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Llama-3.1-Swallow-70B-v0.1-GGUF",
+  "created_at": "2024-10-09T09:54:57.000Z",
+  "updated_at": "2026-12-27T10:34:07.000Z",
+  "license": "llama3.1",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en",
+    "ja"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "ja",
+    "base_model:tokyotech-llm/Llama-3.1-Swallow-70B-v0.1",
+    "base_model:quantized:tokyotech-llm/Llama-3.1-Swallow-70B-v0.1",
+    "license:llama3.1",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 1005,
+  "trending_score": 0,
+  "parameters": 70553706560,
+  "parameters_human": "70.55B",
+  "storage_bytes": 573459797312,
+  "storage_human": "573.5 GB",
+  "context_length": 8192,
+  "base_model": "tokyotech-llm/Llama-3.1-Swallow-70B-v0.1",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

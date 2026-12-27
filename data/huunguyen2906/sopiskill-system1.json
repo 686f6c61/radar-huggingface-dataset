@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "HuuNguyen2906/sopiskill-system1",
+  "slug": "huunguyen2906-sopiskill-system1",
+  "author": "HuuNguyen2906",
+  "url": "https://huggingface.co/HuuNguyen2906/sopiskill-system1",
+  "created_at": "2026-12-27T09:37:21.000Z",
+  "updated_at": "2026-12-27T09:44:27.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "vi",
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "xlm-roberta",
+    "text-classification",
+    "nli",
+    "sopiskill",
+    "vi",
+    "en",
+    "base_model:vicgalle/xlm-roberta-large-xnli-anli",
+    "base_model:finetune:vicgalle/xlm-roberta-large-xnli-anli",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 559893507,
+  "parameters_human": "559.9M",
+  "storage_bytes": 2244692053,
+  "storage_human": "2.2 GB",
+  "context_length": null,
+  "base_model": "vicgalle/xlm-roberta-large-xnli-anli",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

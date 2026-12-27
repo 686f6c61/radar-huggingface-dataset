@@ -2,51 +2,48 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-Engram-IQ4_NL-NInfer-all es un artefacto de cuantización publicado por WaveCut (usuario de Hugging Face) sobre el modelo base DeepSeek-V4.1-Flash-1214 de deepseek-ai. No es un modelo completo: contiene únicamente la tabla Engram del modelo, es decir, las dos matrices de embeddings n-gram (bloques 1 y 14) que DeepSeek-V4.1-Flash-1214 utiliza para direccionar representaciones asociadas a n-gramas de tokens. El fichero resultante pesa 110,9 GB e implementa 196.600 millones de parámetros en formato IQ4_NL.
+Este artefacto es la tabla Engram del modelo DeepSeek-V4.1-Flash-1214 convertida a un formato propietario denominado NInfer v3, publicada por el usuario WaveCut y destinada exclusivamente a NInfer-all, un fork del motor de inferencia NInfer mantenido por el propio autor. No se trata de un modelo completo: es un componente de memoria N-gram (Engram) que contiene las filas de lookup referenciadas por los bloques 1 y 14 del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214.
 
-El artefacto En formato NInfer v3 está pensado para ser cargado junto a las conversiones NInfer de los pesos del modelo que omiten la tabla Engram, de modo que el runtime pueda resolver las filas de n-gramas sin duplicar el resto de los tensores. El autor incluye las filas por separado para que las conversiones de cuantización publicadas por ISTA-DASLab, Atomic Chat y OpenUncensored puedan compartir este único fichero de tabla en lugar de replicarlo.
+El archivo empaqueta las dos tablas Engram del modelo (384.006.168 filas del bloque 1 y 384.016.682 del bloque 14, en total 768.022.850 filas de 256 valores, equivalentes a unos 196,6 mil millones de parámetros) cuantizadas a IQ4_NL con llama.cpp. Su función es permitir que las conversiones de DeepSeek-V4.1-Flash-1214 publicadas sin tabla puedan leer sus filas desde este archivo.
 
-Su relevancia ahora: DeepSeek retrenó las tablas Engram en la release 1214, de modo que la tabla de la release 1017 (misma forma y mismos hashes, pero con otro SHA-256 de filas) es rechazada por NInfer. Este artefacto es la tabla correcta para la release 1214 y solo funciona con el fork NInfer-all (`iamwavecut/ninfer-all`), en concreto con el build compatible 2026-12-17.4 o posterior; el NInfer upstream no reconoce la familia de modelo ni los formatos `gguf_*` empleados.
+Es relevante ahora porque DeepSeek reentrenó las tablas Engram para la versión 1214 y cada modelo identifica su tabla mediante el SHA-256 de las filas, de modo que NInfer rechaza tablas de la versión 1017. La licencia declarada es MIT y el artefacto acumula 145.059 descargas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Tabla Engram (embeddings n-gram direccionados por hash), dos bloques: bloque 1 y bloque 14 |
-| Parámetros totales | 196.600.000.000 (196,6 B) en la tabla; el modelo base completo no se detalla en la información disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | IQ4_NL (bloques de 144 bytes por fila de 256 valores) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Artefacto de tabla Engram (memoria N-gram) para un modelo base transformer; no es un modelo ejecutable completo |
+| Parametros totales | 196,6 mil millones de parametros en la tabla Engram (768.022.850 filas x 256 valores); parametros del modelo base: no disponible |
+| Parametros activos | No aplica (artefacto de tabla; datos de activos del modelo base: no disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | IQ4_NL (bloques de 144 bytes por fila, sin matriz de importancia); conversion previa a bf16 con `convert_hf_to_gguf.py --ple-only` |
+| Idiomas soportados | No disponibles |
 | Licencia | MIT |
-| Formato de pesos | `.ninfer` (NInfer v3), un único fichero `DeepSeek-V4.1-Flash-1214-Engram-IQ4_NL-ninfer-v3.ninfer` |
+| Formato de pesos | NInfer v3 (`.ninfer`), archivo unico `DeepSeek-V4.1-Flash-1214-Engram-IQ4_NL-ninfer-v3.ninfer` de 110.940.717.600 bytes (103,32 GiB); el origen intermedio fue GGUF |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no es un transformer completo, sino el componente Engram del modelo DeepSeek-V4.1-Flash-1214. Cada uno de los dos bloques Engram (bloques 1 y 14) añade filas propias a su tabla: los n-gramas de 2, 3 y 4 tokens que terminan en una posición se hashean por cabeza de atención y direccionan 24 filas por token en cada bloque. El fichero contiene ambas tablas: 384.006.168 filas del primer bloque y 384.016.682 del segundo, para un total de 768.022.850 filas de 256 valores cada una (196,6 B parámetros) en bloques IQ4_NL de 144 bytes por fila.
+El artefacto corresponde a las tablas Engram del modelo DeepSeek-V4.1-Flash-1214. Los bloques Engram del modelo (bloques 1 y 14) añaden filas de su propia tabla: los n-gramas de 2, 3 y 4 tokens que terminan en una posición, con hash por cabeza, direccionan 24 filas por token en cada bloque. El archivo unifica ambas tablas en un solo componente `engram`, que registra los bloques, sus recuentos de filas, el formato y el SHA-256 de las filas (`7deeffdb8df6c375fcffa8d0a43799063461dacc26b58b76fcdb2343c267407e`).
 
-El proceso de derivación parte de la tabla original del modelo 1214, que pasó por llama.cpp en el commit `b74d39007` con `convert_hf_to_gguf.py --ple-only --outtype bf16` y posteriormente `llama-quantize --tensor-type per_layer_token_embd.weight=iq4_nl ... IQ4_NL` sin matriz de importancia. Después, el conversor de NInfer copió las filas al formato `.ninfer`. El fichero incluye un perfil de filas calientes (*hot-row profile*) de 345 MB para la opción `--ngram-residency ram-hot`, que ordena las filas según los n-gramas de tokens que las direccionan, calculado únicamente a partir de texto. El componente `engram` registra los bloques, sus conteos de filas, el formato y el SHA-256 de las filas (`7deeffdb8df6c375fcffa8d0a43799063461dacc26b58b76fcdb2343c267407e`), que NInfer compara para validar la tabla y rechazar la correspondiente a la release 1017.
-
-La diferencia principal respecto a la tabla 1017 es que DeepSeek retrenó las tablas Engram para la release 1214: las formas y las constantes de hash son las mismas, pero cada modelo identifica su tabla propia mediante el SHA-256 de las filas. La configuración de filas calientes de 1214 y la de 1017 coinciden en cómo hashean los n-gramas.
+La cuantización se realizó con llama.cpp en el commit `b74d39007`: primero `convert_hf_to_gguf.py --ple-only --outtype bf16` y después `llama-quantize --tensor-type per_layer_token_embd.weight=iq4_nl ... IQ4_NL`, sin matriz de importancia. Las tablas fueron reentrenadas por DeepSeek para la versión 1214, y NInfer identifica cada tabla por el SHA-256 de las filas, por lo que rechaza la tabla de la versión 1017 (que tiene la misma forma y constantes de hash). El perfil de filas calientes (hot-row profile, 345 MB para `--ngram-residency ram-hot`) se hereda de la tabla 1017: prioriza las filas según los n-gramas de tokens que las direccionan, calculados solo a partir de texto. No se dispone del detalle del entrenamiento del modelo base (tokens, composición del dataset, RLHF/DPO), que es anterior a esta conversión.
 
 ## Capacidades
 
-- El artefacto no ejecuta por sí mismo generación, razonamiento ni ninguna tarea de modelo: es una tabla de embeddings n-gram direccionada por hash.
-- Soporte de n-gramas de 2, 3 y 4 tokens que terminan en una posición, hasheados por cabeza.
-- 24 filas por token direccionadas en cada uno de los dos bloques Engram.
-- Carga compatible con el perfil de filas calientes (`--ngram-residency ram-hot`) para acelerar la residencia en memoria.
-- Validación por SHA-256 de las filas que permite a NInfer rechazar tablas de otra release.
-- No tiene soporte de tool calling, agentes, visión, audio ni capacidades multilingües propias; estas dependen del modelo base y no se detallan en la información disponible.
+- Almacenamiento y recuperación de asociaciones N-gram (2, 3 y 4-gramas) por hash de cabeza para los bloques 1 y 14 del modelo DeepSeek-V4.1-Flash-1214.
+- Residencia por bloques calientes (`--ngram-residency ram-hot`) para optimizar el acceso a las filas más direccionadas, con un perfil de 345 MB.
+- Compatibilidad verificada mediante SHA-256 de las filas, que impide confundir la tabla 1214 con la 1017.
+- No proporciona generación autónoma: requiere un modelo base DeepSeek-V4.1-Flash-1214 convertido a NInfer v3 y el motor NInfer-all (rama `master` de iamwavecut/ninfer-all).
+- Capacidades de tool calling, agentes, multilingüismo, visión o razonamiento: dependen del modelo base y no están documentadas en la información disponible.
+- No se documentan etiquetas think, modo de razonamiento ni capacidades multimodales específicas de este artefacto.
 
 ## Casos de uso
 
-- Cuantizaciones de DeepSeek-V4.1-Flash-1214 sin tabla Engram: cuando una conversión NInfer del modelo completo omite la tabla Engram, este fichero se carga como componente `engram` para resolver las filas de n-gramas. Es el caso documentado para las conversiones IQ1_M de ISTA-DASLab, IQ2_XXS de Atomic Chat y la edición Uncensored de OpenUncensored.
-- Ejecución local de DeepSeek-V4.1-Flash-1214 con NInfer-all: el runtime del fork (`ghcr.io/iamwavecut/ninfer-all` o build 2026-12-17.4) consume este `.ninfer` junto con los pesos cuantizados para servir inferencia en hardware propio o alquilado.
-- Despliegue por Docker: el artefacto está testeado para la imagen `ghcr.io/iamwavecut/ninfer-all`, lo que permite empaquetarlo en un contenedor reproducible para servicios internos de inferencia.
-- Reproducción de la release 1214 en lugar de la 1017: si un pipeline o un benchmark necesita la tabla Engram retrenada de diciembre de 2026, este es el fichero correcto; NInfer rechaza automáticamente la tabla 1017 por el SHA-256 de filas.
-- Optimización de residencia en memoria con `--ngram-residency ram-hot`: el perfil de filas calientes de 345 MB permite cargar en RAM únicamente las filas que más n-gramas de texto direccionan, reduciendo el coste de memoria de una tabla de 196,6 B parámetros.
-- Investigación sobre embeddings n-gram con hash: la estructura documentada (n-gramas de 2–4 tokens, hash por cabeza, 24 filas por token) permite analizar cómo DeepSeek incorpora asociaciones n-gram en dos bloques del modelo.
-- Distribución separada de artefactos: al publicar la tabla como fichero independiente, varias cuantizaciones del modelo pueden compartirla en lugar de empaquetarla varias veces, lo que simplifica la gestión de repositorios de pesos de 100 GB o más.
+- Despliegue completo de DeepSeek-V4.1-Flash-1214 en NInfer-all: el archivo se carga como componente `engram` junto a una conversión del modelo base (por ejemplo, las variantes GSQ-RCO IQ1_M, IQ2_XXS o Uncensored GSQ-RCO IQ2_XXS enlazadas) para que los bloques 1 y 14 dispongan de sus filas de memoria N-gram.
+- Inferencia de bajo presupuesto de memoria con cuantización agresiva: al combinarse con conversiones IQ1_M o IQ2_XXS del modelo base, este artefacto IQ4_NL aporta las filas Engram en bloques de 144 bytes por fila, permitiendo ejecutar el modelo en GPUs con poca VRAM a costa de la precisión de la tabla.
+- Investigación sobre memoria N-gram en LLMs: la tabla y su perfil de filas calientes permiten analizar qué n-gramas se direccionan y con qué frecuencia, útil para estudiar el papel de las memorias Engram en tareas de recuperación factual.
+- Reproducción de resultados del modelo 1214: el SHA-256 de las filas registrado en el componente `engram` facilita verificar que una conversión emplea la tabla correspondiente a la versión 1214 y no la 1017.
+- Servicio de inferencia en contenedor: el artículo se distribuye con la imagen Docker `ghcr.io/iamwavecut/ninfer-all:cuda13.4` (o `cuda12.9` para Pascal y Volta), lo que permite empaquetar el componente en pipelines de despliegue contenerizados.
+- Auditoría de integridad de artefactos cuantizados: los archivos `SHA256SUMS`, `NOTICE` y `LICENSE` junto al informe de conversión permiten validar la provenance de la cuantización IQ4_NL y rastrear el commit de llama.cpp utilizado.
 
 ## Benchmarks y rendimiento
 
@@ -54,46 +51,45 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Tamaño del fichero: 110.940.717.600 bytes (103,32 GiB) en IQ4_NL. La VRAM/RAM necesaria para cargarlo completo es del orden de 104 GiB, más el resto de pesos del modelo DeepSeek-V4.1-Flash-1214.
-- No cabe en GPU de consumo (RTX 4090 24 GB, RTX 5090 32 GB) de forma íntegra; requiere GPU de servidor tipo A100 80 GB (insuficiente en una sola unidad) o H100 80 GB, o bien memoria de sistema combinada.
-- Alternativa de memoria reducida mediante `--ngram-residency ram-hot` con el perfil de filas calientes de 345 MB, que reduce la residente de la tabla a cambio de paginar el resto de filas.
-- Opciones de despliegue documentadas: NInfer-all (fork `iamwavecut/ninfer-all`), build compatible 2026-12-17.4, o la imagen Docker `ghcr.io/iamwavecut/ninfer-all`. El NInfer upstream no lo soporta. No se documentan vLLM, llama.cpp, Ollama ni TGI para este artefacto.
+- VRAM/tamaño en disco: el archivo `.ninfer` ocupa 103,32 GiB (110.940.717.600 bytes); el perfil de filas calientes añade 345 MB en el modo `--ngram-residency ram-hot`.
+- GPU recomendadas: no disponibles; el artefacto se ejecuta mediante NInfer-all, con imágenes Docker para CUDA 13.4 y CUDA 12.9 (esta última para arquitecturas Pascal y Volta).
+- GPU de consumo: no disponible la confirmación de ejecución en consumer GPU; el tamaño de 103,32 GiB y las dependencias de CUDA indican requisitos de memoria muy elevados.
+- Opciones de despliegue: exclusivamente NInfer-all (rama `master` de iamwavecut/ninfer-all, instalable desde GitHub Releases o mediante la imagen Docker `ghcr.io/iamwavecut/ninfer-all:cuda13.4`). Las compilaciones estándar de NInfer no pueden leerlo, y el formato `gguf_*` de este modelo solo existe en esa línea de desarrollo; llamas, vLLM, Ollama y TGI no están soportados según la documentación.
 - Latencia y throughput: no disponibles.
-- El autor indica que paga alquileres de GPU para probar NInfer-all (cientos de dólares al mes) y busca patrocinadores, lo que sugiere entorno de pruebas con GPU alquiladas de gran memoria.
+- Financiación: el autor indica que paga los alquileres de GPU de NInfer-all de su bolsillo y busca patrocinadores a largo plazo.
 
 ## Comparativa con modelos similares
 
-| Artefacto | Modelo base | Tabla Engram | Formato | Licencia | Runtime |
-|---|---|---|---|---|---|
-| Este fichero: DeepSeek-V4.1-Flash-1214-Engram-IQ4_NL-NInfer-all | DeepSeek-V4.1-Flash-1214 | 1214, IQ4_NL, 768.022.850 filas, 196,6 B | `.ninfer` v3 | MIT | NInfer-all (fork) |
-| WaveCut/DeepSeek-V4.1-Flash-Engram-IQ4_NL-NInfer-all (1017) | DeepSeek-V4.1-Flash-1017 | 1017, filas IQ4_NL de ISTA-DASLab | `.ninfer` v3 | no disponible en esta ficha | NInfer-all |
-| WaveCut/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_M-NInfer-all | DeepSeek-V4.1-Flash-1214 | sin tabla: lee sus filas de este fichero | NInfer (modelo cuantizado IQ1_M) | no disponible en esta ficha | NInfer-all |
-| WaveCut/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-NInfer-all | DeepSeek-V4.1-Flash-1214 | sin tabla: lee sus filas de este fichero | NInfer (modelo cuantizado IQ2_XXS) | no disponible en esta ficha | NInfer-all |
+| Modelo/artefacto | Naturaleza | Tamaño | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1214-Engram-IQ4_NL (este) | Tabla Engram IQ4_NL para NInfer-all | 103,32 GiB | MIT | Hugging Face (WaveCut) |
+| DeepSeek-V4.1-Flash-Engram-IQ4_NL-NInfer-all (tabla 1017) | Tabla Engram IQ4_NL de la versión 1017, filas de ISTA-DASLab | 103 GiB aproximadamente (no confirmado) | no disponible | Hugging Face (WaveCut); rechazada por NInfer junto al modelo 1214 |
+| DeepSeek-V4.1-Flash-1214 GSQ-RCO IQ1_M NInfer-all | Conversión del modelo completo en IQ1_M | no disponible | no disponible | Hugging Face (WaveCut) |
+| DeepSeek-V4.1-Flash-1214 GSQ-RCO IQ2_XXS NInfer-all | Conversión del modelo completo en IQ2_XXS | no disponible | no disponible | Hugging Face (WaveCut) |
 
-No se dispone de comparativas de rendimiento (benchmarks) entre estas variantes en la información proporcionada. La diferencia funcional conocida es la compatibilidad: la tabla 1017 y la tabla 1214 tienen la misma forma y constantes de hash, pero cada modelo legitima su tabla por el SHA-256 de filas, de modo que NInfer rechaza la que no corresponde.
+Las comparaciones de parámetros, contexto y rendimiento frente al modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214 no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Este artefacto no es un modelo utilizable de forma autónoma: no genera texto ni responde consultas por sí solo. Necesita los pesos del modelo DeepSeek-V4.1-Flash-1214 en una conversión NInfer que omita la tabla Engram.
-- Dependencia estricta de NInfer-all (fork `iamwavecut/ninfer-all`, build 2026-12-17.4 o compatible). El NInfer upstream no reconoce la familia de modelo ni los formatos `gguf_*`, por lo que la carga falla fuera de ese fork.
-- Incompatibilidad con la tabla 1017: aunque tenga la misma forma, NInfer rechaza el fichero al no coincidir el SHA-256 de filas de la release 1214.
-- Licencia MIT: no es el modelo base sino el artefacto de tabla; el uso comercial del modelo completo depende de la licencia del base_model DeepSeek-V4.1-Flash-1214, que no se detalla aquí.
-- Tamaño elevado (103,32 GiB) para una sola tabla de embeddings; sin `--ngram-residency ram-hot` no hay reducción demostrada.
-- No se documentan idiomas soportados ni evaluación de sesgos, alucinación o robustez para este componente; son propiedades del modelo base y no se han publicado en la información disponible.
-- Dependencia de un build concreto del runtime: actualizaciones de NInfer-all pueden alterar el formato v3 o el manejo de `gguf_*`.
-- El repositorio declara 138.596 descargas y 2 likes en el momento de la consulta; el proyecto NInfer-all depende de financiación del autor para sus pruebas, lo que implica riesgo de mantenimiento a largo plazo.
+- No es un modelo autónomo: solo contiene la tabla Engram; sin un modelo base convertido a NInfer v3 y sin NInfer-all no puede ejecutarse.
+- Compatibilidad restringida: las compilaciones estándar de NInfer, y por extensión herramientas como llama.cpp, vLLM, Ollama o TGI según la documentación, no leen este artefacto (los formatos `gguf_*` de esta familia solo existen en la línea NInfer-all).
+- Riesgo de confusión de versión: NInfer rechaza la tabla 1017 si se empareja con el modelo 1214, pero el perfil de filas calientes se tomó de la tabla 1017, una discrepancia potencial en el comportamiento de residencia aunque el hash de filas sea el correcto.
+- Cuantización agresiva: la tabla IQ4_NL se generó sin matriz de importancia, lo que puede introducir pérdida de precisión en las asociaciones N-gram; no se publican métricas que cuantifiquen el impacto.
+- Sesgos y alucinación: dependen del modelo base y de las tablas Engram; no hay información sobre sesgos, idiomas ni tasas de alucinación de este artefacto.
+- Licencia MIT declarada por el autor de la conversión; las condiciones de la licencia del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214 no están disponibles en la información proporcionada y conviene verificarlas antes de uso comercial.
+- Descargas y popularidad: 145.059 descargas y solo 2 likes; no hay señales de validación comunitaria extensa del artefacto.
+- Mantenimiento: el proyecto depende de un único mantenedor que declara no poder costear indefinidamente los alquileres de GPU, riesgo de continuidad para producción.
 
 ## Enlaces
 
-- Artefacto en Hugging Face: https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-1214-Engram-IQ4_NL-NInfer-all
+- Hugging Face (este artefacto): https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-1214-Engram-IQ4_NL-NInfer-all
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- NInfer upstream: https://github.com/Neroued/ninfer
-- NInfer-all (fork del autor): https://github.com/iamwavecut/ninfer-all
-- Build compatible 2026-12-17.4: https://github.com/iamwavecut/ninfer-all/releases/tag/2026-12-17.4
-- Imagen Docker: `ghcr.io/iamwavecut/ninfer-all`
-- Tabla Engram 1017 (predecesora): https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-Engram-IQ4_NL-NInfer-all
-- Conversión IQ1_M de ISTA-DASLab: https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_M-NInfer-all
-- Conversión IQ2_XXS de Atomic Chat: https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-NInfer-all
-- Edición Uncensored IQ2_XXS de OpenUncensored: https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-IQ2_XXS-NInfer-all
-- Commit de llama.cpp empleado: https://github.com/ggml-org/llama.cpp/commit/b74d39007538b9785dba36efee303149a0acb4f6
-- Contacto de patrocinio del autor: https://selit.ski/#contact
+- NInfer-all en GitHub: https://github.com/iamwavecut/ninfer-all
+- Releases de NInfer-all: https://github.com/iamwavecut/ninfer-all/releases/latest
+- NInfer (upstream): https://github.com/Neroued/ninfer
+- Commit de llama.cpp usado en la cuantización: https://github.com/ggml-org/llama.cpp/commit/b74d39007538b9785dba36efee303149a0acb4f6
+- Tabla Engram 1017: https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-Engram-IQ4_NL-NInfer-all
+- Conversión asociada GSQ-RCO IQ1_M: https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_M-NInfer-all
+- Conversión asociada GSQ-RCO IQ2_XXS: https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-NInfer-all
+- Conversión Uncensored GSQ-RCO IQ2_XXS: https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-IQ2_XXS-NInfer-all
+- Contacto para patrocinio: https://selit.ski/#contact

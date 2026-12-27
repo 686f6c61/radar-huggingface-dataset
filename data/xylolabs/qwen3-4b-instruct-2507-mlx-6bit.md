@@ -1,58 +1,62 @@
 # Xylolabs/Qwen3-4B-Instruct-2507-MLX-6bit
 
 ## Resumen
+Esta ficha describe el paquete cuantizado Xylolabs/Qwen3-4B-Instruct-2507-MLX-6bit, una compilación de pesos MLX de 6 bits (formato afín, 3,366 GB, 6,69 bpw) del modelo original Qwen/Qwen3-4B-Instruct-2507, realizada por Xylolabs con métodos de cuantización OBS/GPTQ. Está diseñado específicamente para ejecutarse en Apple Silicon mediante la librería ml-explore/mlx-lm, y es el punto intermedio de una colección que también ofrece variantes de 8, 4 y 3 bits.
 
-Xylolabs/Qwen3-4B-Instruct-2507-MLX-6bit es una versión cuantizada a 6 bits en formato MLX affine del modelo Qwen/Qwen3-4B-Instruct-2507 de Alibaba Qwen. El modelo base es un transformer causal de 4.000 millones de parámetros (3.600 millones sin embeddings) con 36 capas, atención GQA (32 cabezas de consulta y 8 de clave/valor) y una ventana de contexto nativa de 262.144 tokens. La cuantización la ha realizado Xylolabs aplicando optimización OBS/GPTQ sobre los pesos en BF16 del commit fijado `cdbee75f17c0`.
+El modelo base Qwen3-4B-Instruct-2507 es un transformer causal de 4,0B parámetros (3,6B sin embeddings) desarrollado por el equipo Qwen de Alibaba, con 36 capas, atención GQA (32 cabezas Q, 8 KV) y una longitud de contexto nativa de 262.144 tokens. Es la versión actualizada en modo no pensante ("non-thinking") de Qwen3-4B, con mejoras notables en seguimiento de instrucciones, razonamiento lógico, comprensión de texto, matemáticas, ciencia, código y uso de herramientas.
 
-La relevancia de esta ficha reside en que permite ejecutar un modelo de 4B con capacidades de razonamiento, código y tool calling en Apple Silicon con un peso de 3,366 GB a 6,69 bits por peso, manteniendo una fidelidad del 97,09 % de acuerdo top-1 frente al original BF16 en WikiText-2. Qwen3-4B-Instruct-2507 es la revisión no-thinking de Qwen3-4B publicada en julio de 2025, con mejoras sustanciales en instrucciones, matemáticas, código y conocimiento multilingüe de cola larga.
+La relevancia de este paquete radica en que permite ejecutar un modelo de 4B con contexto extremadamente largo (256K) en equipos Apple Silicon con memoria unificada moderada, manteniendo una calidad muy alta frente al modelo BF16 original: el 97,09% de coincidencia top-1 en WikiText-2 y 97,41% en el conjunto held-out, con 7/7 aciertos en el test de respuesta.
 
-Este repositorio está pensado para desarrolladores que necesitan un modelo pequeño, con licencia Apache 2.0, desplegable localmente en Macs con 8 GB o más de memoria unificada, sin depender de servicios en la nube. No incluye modo thinking: el modelo no genera bloques con etiquetas think y la opción `enable_thinking=False` ya no es necesaria.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer causal, decoder-only, con GQA (32 cabezas Q, 8 cabezas KV), 36 capas, RMSNorm y embeddings atados con LM head |
-| Parametros totales | 4.000 millones (3.600 millones sin embeddings) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer causal (decoder-only) con GQA: 32 cabezas Q, 8 cabezas KV, 36 capas |
+| Parámetros totales | 4,0B (3,6B sin embeddings) según la model card del modelo base |
+| Parámetros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | 262.144 tokens nativos |
-| Tipos de cuantizacion | MLX affine 6 bits con group size 64 y OBS/GPTQ; embeddings y LM head en 8 bits; RMSNorms en BF16 |
-| Idiomas soportados | no disponible |
+| Tipos de cuantización | MLX afín de 6 bits (grupo 64) en proyecciones de atención y MLP; embeddings/LM head (tied) en 8 bits (grupo 64); RMSNorms en BF16 |
+| Idiomas soportados | No disponible (la información de tags no detalla idiomas; el modelo base declara cobertura multilingüe de cola larga sin listado cerrado) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), 3,4 GB de tamaño de repo, 3,366 GB de pesos |
+| Formato de pesos | Safetensors (formato MLX), archivo model.safetensors, 3,366 GB en disco |
 
 ## Arquitectura y entrenamiento
+El modelo base Qwen3-4B-Instruct-2507 es un transformer causal denso de 4,0B parámetros con 36 capas y atención de consultas agrupadas (GQA) con 32 cabezas Q y 8 cabezas KV, lo que reduce la memoria del KV cache durante la inferencia con contextos largos. La model card del modelo original indica que fue entrenado en dos fases (pretraining y post-training), pero no detalla el número exacto de tokens ni la composición del dataset ni si se usaron técnicas concretas de RLHF o DPO.
 
-El modelo base es un transformer decoder-only de 36 capas con atención por consultas agrupadas (GQA) para reducir el coste de la KV-cache: 32 cabezas de consulta frente a 8 de clave/valor. Emplea embeddings de tokens atados con la LM head y normalización RMSNorm. Qwen3-4B-Instruct-2507 se entrenó en dos fases (pretraining y post-training) y es la variante "non-thinking" de Qwen3-4B, sin modo de razonamiento extendido: no produce bloques con etiquetas think y, según la model card, ya no hace falta especificar `enable_thinking=False`. La model card de Qwen reporta mejoras en cobertura de conocimiento multilingüe de cola larga, alineación con preferencias subjetivas y comprensión de contexto largo de hasta 256K.
-
-La cuantización de este repositorio aplica MLX affine de 6 bits con tamaño de grupo 64 y optimización OBS/GPTQ a las proyecciones de atención (q/k/v/o_proj) y de MLP (gate/up/down_proj), manteniendo embeddings y LM head en 8 bits y las RMSNorms en BF16. El resultado son 6,69 bits por peso y un peso total de 3,366 GB. Frente a BF16, la divergencia KL es 0,002537 en WikiText-2 y 0,002420 en chat, con un acuerdo top-1 del 97,09 % y 97,57 % respectivamente; en un conjunto held-out la KL es 0,002365 y el acuerdo top-1 del 97,41 %. La model card reporta 7/7 en el "answer check" para 6 bits, 4 bits y 8 bits, y 6/7 para 3 bits.
+Esta ficha corresponde al paquete cuantizado de Xylolabs, que aplica cuantización MLX afín de 6 bits con algoritmo OBS/GPTQ a las proyecciones de atención (q/k/v/o_proj) y del MLP (gate/up/down_proj) con tamaño de grupo 64; los token embeddings y el LM head (compartidos, tied) se mantienen en 8 bits y los RMSNorms en BF16. El paquete fija el commit cdbee75f17c0 del modelo base y se publica con objetos safetensors de 3,366 GB (6,69 bpw).
 
 ## Capacidades
-
-- Generación de texto, razonamiento lógico y matemáticas: patrones como MMLU-Pro (69,6), GPQA (62,0), AIME25 (47,4), HMMT25 (31,0) y ZebraLogic (80,2) en el modelo base.
-- Programación: LiveCodeBench v6 (35,1), MultiPL-E (76,8) y Aider-Polyglot (12,9).
-- Instrucciones y alineación: IFEval (83,4), Arena-Hard v2 (43,4), Creative Writing v3 (83,5) y WritingBench (83,4).
-- Uso de herramientas (tool calling / function calling) y capacidades de agente: la model card menciona BFCL-v3, aunque el dato numérico está truncado en la información disponible.
-- Comprensión de contexto largo: ventana nativa de 262.144 tokens, con mejoras específicas para 256K según la model card.
-- Conocimiento multilingüe de cola larga mejorado respecto a Qwen3-4B (sin listado explícito de idiomas).
-- Modo no-thinking: no genera razonamiento extendido ni bloques con etiquetas think; responde de forma directa.
-- No dispone de visión ni audio según la información disponible.
+- Generación de texto conversacional en modo no pensante (no genera bloques de razonamiento ni etiquetas think).
+- Razonamiento lógico y matemático: el modelo base obtiene 47,4 en AIME25, 31,0 en HMMT25 y 80,2 en ZebraLogic.
+- Comprensión de conocimiento general y científico: 69,6 en MMLU-Pro, 84,2 en MMLU-Redux y 62,0 en GPQA en el modelo base.
+- Generación de código: 35,1 en LiveCodeBench v6, 76,8 en MultiPL-E y 24,4 en Aider-Polyglot para el modelo base.
+- Uso de herramientas y function calling: la model card del modelo base cita mejoras en tool usage.
+- Comprensión de contexto largo: 262.144 tokens nativos (256K), con mejoras declaradas en el modelo base.
+- Multilingüismo: la model card del modelo base declara ganancias en conocimiento de cola larga en múltiples idiomas, pero no proporciona lista ni métricas por idioma.
+- Ejecución en Apple Silicon mediante mlx-lm, con API de generación (mlx_lm.generate).
 
 ## Casos de uso
-
-- Asistente conversacional en local para desarrolladores en macOS: con 3,366 GB de pesos y una ventana de 262.144 tokens se puede ejecutar vía `mlx-lm` en un Mac con 8–16 GB de memoria unificada para consultas de código y documentación con fragmentos largos de contexto.
-- Generación y revisión de código en pipelines locales: el modelo base obtiene 76,8 en MultiPL-E y 35,1 en LiveCodeBench v6; integrado en scripts con `mlx_lm.generate` o `mlx_lm.server`, sirve para autocompletar y explicar fragmentos sin salir del portátil.
-- Agentes con uso de herramientas (tool calling): al soportar function calling, se puede conectar a APIs locales o MCP para tareas multi-paso (búsqueda en ficheros, ejecución de comandos, consultas a bases de datos).
-- Procesamiento de documentos extensos: los 262.144 tokens de contexto permiten resumir o consultar manuales, repositorios o transcripciones en una sola pasada sin trocear en exceso.
-- Razonamiento matemático y de lógica paso a paso: el modelo base alcanza 80,2 en ZebraLogic y 47,4 en AIME25, útil para asistentes educativos o validación de problemas estructurados.
-- Atención al cliente offline y prototipado: IFEval 83,4 y Arena-Hard 43,4 permiten construir prototipos de chatbot con respuestas alineadas y buena redacción antes de escalar a un modelo mayor.
-- Evaluación comparativa de cuantizaciones en Apple Silicon: sirve como referencia práctica para medir el equilibrio entre latencia y calidad frente a las variantes 8-bit (4,274 GB, KL 0,000614) y 4-bit (2,318 GB, KL 0,061853) del mismo autor.
+- Asistentes conversacionales locales en Mac: el paquete MLX de 3,366 GB cabe en equipos Apple Silicon con 8 GB de memoria unificada o superior, permitiendo conversaciones privadas sin salida a red y con respuestas rápidas en modo no pensante.
+- Análisis de documentos largos en local: el contexto nativo de 262.144 tokens permite resumir, extraer información o responder preguntas sobre libros, contratos o bases de código completas sin trocear el texto.
+- Generación y revisión de código en flujos de desarrollo: el modelo base obtiene 76,8 en MultiPL-E y 35,1 en LiveCodeBench v6; integrado con mlx-lm puede usarse desde scripts o agentes en macOS para completar funciones, explicar errores y sugerir parches.
+- Automatización de razonamiento matemático y científico: los resultados de AIME25 (47,4), HMMT25 (31,0) y ZebraLogic (80,2) del modelo base lo hacen adecuado para problemas de competición, resolución de acertijos lógicos y asistencia en tareas STEM dentro de notebooks locales.
+- Uso de herramientas en agentes: la mejora en tool usage declarada por el modelo base permite construir agentes que invocan APIs o funciones estructuradas en entornos locales sin depender de la nube.
+- Evaluación y experimentación académica: investigadores en Apple Silicon pueden reproducir experimentos de cuantización comparando las variantes de 8, 6, 4 y 3 bits de Xylolabs, con las métricas de KL y top-1 publicadas como referencia.
+- Despliegue embebido en aplicaciones de escritorio: la librería mlx-lm permite integrar este modelo en apps macOS (por ejemplo, editores o clientes de correo) para tareas de reescritura, resumen y clasificación con latencias bajas y sin GPU dedicada.
 
 ## Benchmarks y rendimiento
+La model card de este paquete publica métricas de fidelidad respecto al modelo base BF16 (step=1024), medidas como divergencia KL (menor es mejor) y acuerdo top-1 (mayor es mejor):
 
-### Rendimiento del modelo base (Qwen3-4B-Instruct-2507)
+| Variante Xylolabs | Tamaño (GB) | WikiText-2 KL | WikiText-2 top-1 (%) | Chat KL | Chat top-1 (%) | Held-out KL | Held-out top-1 (%) | Answer check |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| MLX 8-bit | 4,274 | 0,000614 | 98,63 | 0,000708 | 98,69 | 0,000567 | 98,96 | 7/7 |
+| **MLX 6-bit (esta)** | 3,366 | 0,002537 | 97,09 | 0,002420 | 97,57 | 0,002365 | 97,41 | 7/7 |
+| MLX 4-bit | 2,318 | 0,061853 | 87,95 | 0,051801 | 88,94 | 0,055271 | 88,92 | 7/7 |
+| MLX 3-bit | 2,039 | 0,115213 | 85,83 | 0,116386 | 85,57 | 0,104573 | 86,02 | 6/7 |
 
-| Tarea | GPT-4.1-nano-2025-04-14 | Qwen3-30B-A3B Non-Thinking | Qwen3-4B Non-Thinking | Qwen3-4B-Instruct-2507 |
+Benchmarks del modelo base Qwen3-4B-Instruct-2507 frente a alternativas (según la model card del modelo base):
+
+| Benchmark | GPT-4.1-nano | Qwen3-30B-A3B Non-Thinking | Qwen3-4B Non-Thinking | Qwen3-4B-Instruct-2507 |
 |---|---:|---:|---:|---:|
 | MMLU-Pro | 62,8 | 69,1 | 58,0 | 69,6 |
 | MMLU-Redux | 80,2 | 84,1 | 77,3 | 84,2 |
@@ -64,63 +68,46 @@ La cuantización de este repositorio aplica MLX affine de 6 bits con tamaño de 
 | LiveBench 20241125 | 41,5 | 59,4 | 48,4 | 63,0 |
 | LiveCodeBench v6 (25.02-25.05) | 31,5 | 29,0 | 26,4 | 35,1 |
 | MultiPL-E | 76,3 | 74,6 | 66,6 | 76,8 |
-| Aider-Polyglot | 9,8 | 24,4 | 13,8 | 12,9 |
-| IFEval | 74,5 | 83,7 | 81,2 | 83,4 |
-| Arena-Hard v2* | 15,9 | 24,8 | 9,5 | 43,4 |
-| Creative Writing v3 | 72,7 | 68,1 | 53,6 | 83,5 |
-| WritingBench | 66,9 | 72,2 | 68,5 | 83,4 |
-| BFCL-v3 | 53,0 | 58,6 | truncado en la fuente | truncado en la fuente |
-
-### Fidelidad de la cuantización frente a BF16 (step=1024)
-
-| Cuantización | Tamaño (GB) | WikiText-2 KL | WikiText-2 top-1 (%) | Chat KL | Chat top-1 (%) | Held-out KL | Held-out top-1 (%) | Answer check |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Xylolabs MLX 8-bit | 4,274 | 0,000614 | 98,63 | 0,000708 | 98,69 | 0,000567 | 98,96 | 7/7 |
-| Xylolabs MLX 6-bit | 3,366 | 0,002537 | 97,09 | 0,002420 | 97,57 | 0,002365 | 97,41 | 7/7 |
-| Xylolabs MLX 4-bit | 2,318 | 0,061853 | 87,95 | 0,051801 | 88,94 | 0,055271 | 88,92 | 7/7 |
-| Xylolabs MLX 3-bit | 2,039 | 0,115213 | 85,83 | 0,116386 | 85,57 | 0,104573 | 86,02 | 6/7 |
+| Aider-Polyglot | 9,8 | 24,4 | No disponible | No disponible |
 
 ## Requisitos de hardware
-
-- Peso del modelo: 3,366 GB en safetensors (6,69 bits por peso). La memoria total necesaria incluye pesos más la KV-cache; con 262.144 tokens de contexto la KV-cache crece de forma significativa y conviene limitar la ventana efectiva en máquinas pequeñas.
-- Ejecución nativa en Apple Silicon mediante `mlx-lm`; es la plataforma objetivo del formato MLX.
-- Cabe en Macs con 8 GB de memoria unificada para prompts moderados y contextos reducidos; cómodo en configuraciones de 16 GB o superiores, especialmente con contexto largo.
-- GPU recomendadas: no disponible de forma explícita; el formato MLX está pensado para chips Apple (M1/M2/M3/M4). Para GPUs NVIDIA/AMD no es el formato recomendado.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
-- Opciones de despliegue: `mlx-lm` (CLI `mlx_lm.generate` y servidor `mlx_lm.server`). No hay confirmación de soporte GGUF, vLLM, TGI u Ollama para estos pesos MLX concretos.
+- Memoria: el archivo de pesos ocupa 3,366 GB; con contexto corto, el paquete entra en equipos Apple Silicon con 8 GB de memoria unificada. Con contexto largo (hasta 262.144 tokens), el KV cache crece proporcionalmente y se recomienda al menos 16-32 GB de memoria unificada, aunque no se publican cifras exactas de consumo.
+- GPU recomendadas: Apple Silicon (M1, M2, M3, M4 en sus variantes base, Pro, Max y Ultra) mediante mlx-lm. No está pensado para GPU NVIDIA; para estas existe la versión original BF16 o cuantizaciones GGUF/AWQ no incluidas en esta ficha.
+- Compatibilidad con GPU de consumo: no aplica a GPUs dedicadas (RTX 4090, etc.); el destino es memoria unificada de los chips de Apple.
+- Opciones de despliegue: mlx-lm (pip install -U mlx-lm) con mlx_lm.generate; también disponible la guía de Model Zoo de Xylolabs. No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no se publican cifras concretas en la información disponible; el rendimiento depende del chip Apple Silicon, la longitud de contexto y el tamaño del KV cache.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Observaciones |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Xylolabs/Qwen3-4B-Instruct-2507-MLX-6bit | 4,0B | 262.144 | MLX safetensors 6-bit | Apache 2.0 | Este repositorio; 3,366 GB, KL 0,002537 |
-| Qwen/Qwen3-4B-Instruct-2507 (BF16) | 4,0B | 262.144 | safetensors BF16 | Apache 2.0 | Referencia sin cuantizar; mayor memoria |
-| Xylolabs/Qwen3-4B-Instruct-2507-MLX-8bit | 4,0B | 262.144 | MLX safetensors 8-bit | Apache 2.0 | 4,274 GB, KL 0,000614 |
-| Xylolabs/Qwen3-4B-Instruct-2507-MLX-4bit | 4,0B | 262.144 | MLX safetensors 4-bit | Apache 2.0 | 2,318 GB, KL 0,061853 |
+| Xylolabs/Qwen3-4B-Instruct-2507-MLX-6bit | 4,0B (3,6B sin embeddings) | 262.144 tokens | Apache 2.0 | Hugging Face, formato MLX | Cuantización 6 bits; 3,366 GB; 97,09% top-1 en WikiText-2 |
+| Qwen/Qwen3-4B-Instruct-2507 (BF16) | 4,0B | 262.144 tokens | Apache 2.0 | Hugging Face, safetensors BF16 | Referencia sin cuantizar; requiere más memoria |
+| Xylolabs/Qwen3-4B-Instruct-2507-MLX-8bit | 4,0B | 262.144 tokens | Apache 2.0 | Hugging Face, formato MLX | 4,274 GB; 98,63% top-1 en WikiText-2; mayor fidelidad |
+| Xylolabs/Qwen3-4B-Instruct-2507-MLX-4bit | 4,0B | 262.144 tokens | Apache 2.0 | Hugging Face, formato MLX | 2,318 GB; 87,95% top-1; menor consumo, más pérdida |
+| Xylolabs/Qwen3-4B-Instruct-2507-MLX-3bit | 4,0B | 262.144 tokens | Apache 2.0 | Hugging Face, formato MLX | 2,039 GB; 85,83% top-1; 6/7 en answer check |
 
 ## Limitaciones y advertencias
-
-- No dispone de modo thinking: no genera bloques con etiquetas think ni razonamiento extendido. La model card indica que `enable_thinking=False` ya no es necesario.
-- La cuantización 6-bit introduce una divergencia KL de 0,002537 en WikiText-2 y un 97,09 % de acuerdo top-1 respecto a BF16; para tareas sensibles a precisión conviene evaluar la variante 8-bit.
-- Riesgo de alucinación inherente a un modelo de 4B: los benchmarks muestran buen rendimiento relativo, pero el conocimiento de cola larga sigue siendo limitado frente a modelos mayores.
-- Idiomas soportados no detallados en la información disponible; la model card del base menciona mejoras en multilingüe de cola larga, sin listado explícito.
-- El modelo está orientado a Apple Silicon (formato MLX); no es directamente utilizable en GPUs NVIDIA/AMD sin reconvertir pesos.
-- Licencia Apache 2.0 permite uso comercial, pero las condiciones finales dependerán del uso concreto y de las dependencias (MLX, `mlx-lm`).
-- El repositorio no incluye la model card del autor en español ni listado de idiomas; la documentación de referencia está en inglés.
-- La cifra BFCL-v3 del modelo base está truncada en la fuente proporcionada; no se ha podido verificar.
+- Modo no pensante: el modelo base no genera bloques de razonamiento (etiquetas think); no se debe usar para tareas que requieran traza de pensamiento explícita y el parámetro enable_thinking=False ya no es necesario.
+- Riesgo de alucinación y errores: como cualquier modelo de 4B, puede producir afirmaciones incorrectas o inventar hechos; el uso en producción debería combinarse con verificación externa y filtros.
+- Degradación por cuantización: aunque esta variante de 6 bits mantiene el 97,09% de acuerdo top-1, no es idéntica al modelo BF16; para tareas sensibles conviene la variante de 8 bits o el modelo original.
+- Limitaciones de idioma: la model card del modelo base declara cobertura multilingüe, pero la información disponible no especifica qué idiomas ni métricas por idioma; el castellano está soportado como idioma de conversación general, sin garantías más allá de las declaraciones del autor original.
+- Limitaciones de contexto: aunque el modelo soporta 262.144 tokens, la calidad efectiva puede degradarse en los extremos del contexto y el tamaño del KV cache puede ser prohibitivo en equipos con poca memoria unificada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial y modificación; deben respetarse las obligaciones de atribución (archivo NOTICE) y los términos del modelo base.
+- Dependencia de la librería mlx-lm: los pesos en formato MLX no son directamente compatibles con vLLM, llama.cpp u Ollama; requieren macOS con Apple Silicon o el ecosistema MLX.
+- Idiomas de los tags: los tags no enumeran idiomas y la model card del paquete no detalla el reparto de datos; no hay garantía específica para tareas multilingües críticas.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/Xylolabs/Qwen3-4B-Instruct-2507-MLX-6bit
+- Hugging Face (este paquete): https://huggingface.co/Xylolabs/Qwen3-4B-Instruct-2507-MLX-6bit
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Variantes MLX del mismo autor:
-  - https://huggingface.co/Xylolabs/Qwen3-4B-Instruct-2507-MLX-8bit
-  - https://huggingface.co/Xylolabs/Qwen3-4B-Instruct-2507-MLX-4bit
-  - https://huggingface.co/Xylolabs/Qwen3-4B-Instruct-2507-MLX-3bit
-- Guía de ejecución: https://modelzoo.xylolabs.com/m/qwen3-4b-instruct-2507-mlx-6bit/
-- Librería MLX-LM: https://github.com/ml-explore/mlx-lm
+- Variante MLX 8 bits: https://huggingface.co/Xylolabs/Qwen3-4B-Instruct-2507-MLX-8bit
+- Variante MLX 4 bits: https://huggingface.co/Xylolabs/Qwen3-4B-Instruct-2507-MLX-4bit
+- Variante MLX 3 bits: https://huggingface.co/Xylolabs/Qwen3-4B-Instruct-2507-MLX-3bit
+- Repositorio mlx-lm: https://github.com/ml-explore/mlx-lm
+- Guía de Model Zoo de Xylolabs: https://modelzoo.xylolabs.com/m/qwen3-4b-instruct-2507-mlx-6bit/
+- Repositorio de Xylolabs (tensix-bfp-gptq): https://github.com/XylolabsInc/tensix-bfp-gptq
 - Blog de Qwen3: https://qwenlm.github.io/blog/qwen3/
-- GitHub de Qwen3: https://github.com/QwenLM/Qwen3
+- Repositorio Qwen3 en GitHub: https://github.com/QwenLM/Qwen3
 - Documentación de Qwen: https://qwen.readthedocs.io/en/latest/
-- Chat Qwen: https://chat.qwen.ai
-- Paper relacionado (arXiv): https://arxiv.org/abs/2505.09388
+- Chat de Qwen: https://chat.qwen.ai
+- Papel de Qwen3 (referencia arXiv): https://arxiv.org/abs/2505.09388

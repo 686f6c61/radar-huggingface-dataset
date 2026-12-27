@@ -2,99 +2,102 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-Basalt es un pack cuantizado en formato Basalt v8 (EXL3 nativo de anchura mixta) del modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview`, publicado por el usuario abliter8-ai dentro del ecosistema "euroKitty". El modelo base es un Mixture-of-Experts de Mistral (familia Mistral-5) con 95,2B parámetros totales y 6,7B activos, contexto nativo de 1M tokens y capacidad multimodal de imagen a texto mediante un codificador de visión Pixtral de 30 capas.
+NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-Basalt es una cuantización EXL3 de pesos empaquetados para el motor Basalt, publicada por abliter8-ai (euroKitty) a partir del modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview` de Mistral. El modelo original es un mixture-of-experts multimodal (texto e imagen) de 95.200 millones de parámetros totales, con unos 6.700 millones activos por token, ventana de contexto de 1.048.576 tokens y 512 expertos enrutados por capa de las que se seleccionan 10 por token más 1 experto compartido.
 
-La relevancia de este pack radica en que reduce el peso en disco a 30,36-41,30 GiB (2,18-3,16 bpw) manteniendo las proyecciones densas en EXL3_K8..K14 sin expansión a MXFP8, e incluye un drafter MTP calibrado (nextn_depth=5) y el codificador de visión completo en BF16/F32. Está orientado a GPUs NVIDIA Blackwell (sm_120/sm_121) y declara entre 78 y 116 tok/s de decodificación en GPUs consumer Blackwell de 16-24 GiB y 84,8-110,5 tok/s en DGX Spark.
+Este repositorio no distribuye pesos nuevos: contiene tres paquetes alternativos en formato `.basalt` (EXL3 de anchura mixta, cuantización gsq-rco) de 30,36 GiB, 40,04 GiB y 41,30 GiB, que corresponden a 2,18, 3,02 y 3,16 bits por peso. Cada paquete incluye el codificador visual Pixtral de 30 capas (unos 3,11 GiB) y la cabeza de predicción multi-token s125 entrenada por el autor. La relevancia actual está en que permite ejecutar un MoE multimodal de 95B con decodificación especulativa propia en GPUs NVIDIA Blackwell de consumo (RTX 5060 Ti y 5070 Ti de 16 GB, GB10 Grace Blackwell) y en DGX Spark.
 
-El pack incluye además "abliteration" (eliminación de rechazos) aplicable por petición sin duplicar pesos, y se distribuye bajo la licencia mistral-5-ecosystem-open-weight-license.
+El modelo está publicado bajo licencia `mistral-5-ecosystem-open-weight-license` (etiquetada como "other") y su canal de despliegue es el motor Basalt, no compatible con llama.cpp, Ollama ni vLLM según la documentación del repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) transformer, familia Mistral-5; formato de cuantización EXL3 de anchura mixta (Basalt v8) |
-| Parametros totales | 95,2B (modelo base) |
-| Parametros activos | 6,7B |
-| Longitud de contexto | 1M tokens nativo |
-| Tipos de cuantizacion | EXL3 nativo de anchura mixta (EXL3_K8..K14 en proyecciones densas/salida, trellis `mul1` en expertos enrutados); packs a 2,18 bpw, 3,02 bpw y 3,16 bpw; torre de visión en BF16/F32 (6-bit EXL3 en safetensors original) |
-| Idiomas soportados | no disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license (etiquetada como "other") |
-| Formato de pesos | Basalt v8 (`.basalt`), single-file; safetensors EXL3 como origen de conversión |
+| Arquitectura | Transformer mixture-of-experts (MoE) multimodal texto+imagen; 512 expertos enrutados por capa con 10 seleccionados por token más 1 experto compartido |
+| Parametros totales | 95,2 mil millones |
+| Parametros activos | Aproximadamente 6,7 mil millones por token |
+| Longitud de contexto | 1.048.576 tokens |
+| Tipos de cuantizacion | EXL3 de anchura mixta (gsq-rco), tres paquetes: 2,18 bpw (30,36 GiB), 3,02 bpw (40,04 GiB) y 3,16 bpw (41,30 GiB); mínimo de 2,5 bits por experto enrutado en el paquete de 3,16 bpw |
+| Idiomas soportados | No disponible (la model card no lista idiomas) |
+| Licencia | mistral-5-ecosystem-open-weight-license (etiquetada como "other"); enlace a LICENSE.md en el repo de Mistral |
+| Formato de pesos | `.basalt` (EXL3 empaquetado para el motor Basalt); repo de 233,8 GB con los tres paquetes (111,71 GiB de ficheros de modelo) |
+| Biblioteca | basalt (librería `abliter8-ai/basalt`, versión v8) |
+| Pipeline | image-text-to-text |
+| Revision | `a484bd5ff929` |
+| Tarea | Vision, texto e imagen como entrada |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Mixture-of-Experts de la familia Mistral-5 con 95,2B parámetros totales y 6,7B activos, contexto nativo de 1M tokens y soporte multimodal mediante un codificador de visión Pixtral de 30 capas (186 tensores `v.*` en BF16/F32, 3,11 GiB). El pack añade un drafter MTP calibrado en BF16 (`s125`) con `nextn_depth = 5` (5 borradores completos) para decodificación especulativa, y mantiene las proyecciones densas en EXL3_K8..K14 nativo en lugar de expandirlas a MXFP8.
+La arquitectura del modelo base es un transformer MoE con capas de expertos enrutados (512 expertos por capa, 10 activos por token, más un experto compartido), lo que da una ratio de activación de aproximadamente 7 % sobre 95,2B parámetros totales. El modelo acepta texto e imagen; la torre visual es un codificador Pixtral de 30 capas empaquetado en este repositorio en BF16/F32 (186 tensores `v.*` y 11 claves `mistral5.vision.*`, 3,11 GiB) y habilita entrada `image_url` en `/v1/chat/completions` con el flag `--vision dynamic` (o se desactiva con `--vision off`).
 
-La cuantización emplea "routing-weighted, sensitivity-calibrated mixed-width EXL3": los expertos enrutados usan trellis `mul1` y las proyecciones densas/salida usan EXL3 nativo de anchura variable. El pack incluye adaptadores de abliteración aplicables por petición sin duplicar pesos (PEFT LoRA de 2,3 MB según la model card). No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF/DPO en el modelo base.
+Sobre el entrenamiento del modelo base, la model card de Mistral no aporta aquí los datos de pretraining, composición del dataset ni si hubo RLHF/DPO, por lo que esos detalles no están disponibles en la información proporcionada. Donde sí hay datos es en el proceso de cuantización y destilación de decodificación especulativa: el checkpoint de Mistral incluye su propia cabeza de predicción multi-token (MTP) que adelanta 3 tokens, y el autor ha entrenado una cabeza MTP adicional llamada s125 que adelanta hasta 5 tokens, integrada en los paquetes `.basalt`, de modo que el motor puede hacer decodificación especulativa sin modelo borrador externo. Como drafter opcional independiente existe DFlash2 (`TensorFold/NemoChonk-Nano-95B-A7B-DFlash2`) y su versión cuantizada 8 bpw de abliter8-ai. La cuantización EXL3 gsq-rco usa anchura mixta: el paquete de 3,16 bpw mantiene al menos 2,5 bits por experto enrutado, mientras que el de 2,18 bpw baja de media a 2,18 bits por peso.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en un modelo MoE de 95,2B totales / 6,7B activos.
-- Capacidad multimodal de imagen a texto (pipeline `image-text-to-text`) mediante el codificador Pixtral de 30 capas, activable con `--vision dynamic` para entrada `image_url` en `/v1/chat/completions`.
-- Contexto nativo de 1M tokens, con `PromptPath` de contexto largo no aliasado en el motor Basalt.
-- Decodificación especulativa con MTP de 5 borradores (`--spec 6`) y drafter calibrado BF16 `s125` (128/128 bit-exact según la model card).
-- Abliteración por petición mediante adaptadores PEFT LoRA sin duplicación de pesos.
-- Soporte de cuantización KV en FP8 (`--kv fp8`).
-- No se documentan en la información disponible capacidades de tool calling, agentes, audio ni modo de razonamiento explícito.
+- Generación de texto y razonamiento de largo alcance gracias a la ventana de 1.048.576 tokens.
+- Comprensión de imágenes (image-text-to-text) mediante el codificador Pixtral de 30 capas incluido en cada paquete.
+- Codificación y matemáticas: heredadas del modelo base, aunque no hay benchmarks publicados en la información disponible.
+- Decodificación especulativa integrada con cabeza MTP s125 (hasta 5 tokens adelantados) y compatible con la cabeza MTP nativa de Mistral (3 tokens).
+- Capacidad de cuantización EXTREMA: 95,2B en 30,36 GiB, pensada para GPUs de 16 GB y equipos con memoria de sistema limitada.
+- Decodificación en GPUs NVIDIA Blackwell (RTX 5060 Ti, RTX 5070 Ti, GB10 Grace Blackwell).
+- Soporte de la librería basalt (v8 / v0.10.0) con demos registradas en 8 ejecuciones sobre 3 combinaciones de dispositivo y motor.
+- Carece de confirmación de muchas capacidades habituales (tool calling, function calling, agentes, modo thinking, audio, multilingüismo) en la información disponible; no están documentadas en la model card.
 
 ## Casos de uso
 
-- Asistente multimodal local en estación de trabajo: con `--vision dynamic` el modelo acepta imágenes vía `image_url` y responde en texto, adecuado para análisis de capturas, documentos escaneados o diagramas en entornos con GPU Blackwell de 24 GiB o superiores.
-- Procesamiento de documentos largos: el contexto nativo de 1M tokens permite resumir, extraer y razonar sobre contratos, informes o codebases completos en una sola pasada sin troceado agresivo.
-- Despliegue en DGX Spark: con 84,8-110,5 tok/s de decodificación en un solo stream y footprint de 27,25-38,19 GiB en modo solo texto, es viable como servidor de inferencia personal o de equipo pequeño.
-- Inferencia en GPU consumer Blackwell: los packs de 2,18-3,02 bpw caben en GPUs de 16-24 GiB (RTX 5060 Ti, 5070 Ti, 5080, 5090) con 78-116 tok/s, útil para prototipado local de aplicaciones de visión-lenguaje.
-- Servicio con concurrencia moderada: la model card reporta escalado de concurrencia de 5,5x frente al fallback estándar (139,0 vs 25,2 en el caso medido), adecuado para equipos que comparten un único servidor.
-- Evaluación de modelos abliterados: los adaptadores LoRA por petición permiten comparar comportamiento con y sin abliteración sobre el mismo pack sin duplicar pesos, útil en investigación de alineamiento y seguridad.
-- Generación de código y razonamiento técnico: aunque no se documenta tool calling, el modelo base Mistral-5 de 95B es adecuado para tareas de generación y revisión de código en local con contexto largo.
+- Atención al cliente automatizada: con 1.048.576 tokens de contexto, el modelo puede mantener hilos de conversación multi-turno muy largos, incluido historial completo de tickets y documentación, sin truncar; su coste de memoria activa (6,7B parámetros por token) permite ejecutarlo en un RTX 5060 Ti con el paquete de 2,18 bpw.
+- Análisis de documentos extensos con imágenes: el paquete incluye el codificador Pixtral de 30 capas y admite `image_url`, lo que sirve para extraer datos de facturas, planos, tablas escaneadas y fotos junto a texto de referencia muy largo (libros, expedientes).
+- Descripción y accesibilidad de imágenes: procesamiento masivo de capturas de pantalla y fotografías para generar alt-text y descripciones en pipelines de publicación, con salida ajustable según el paquete elegido (más bits por peso, más fidelidad).
+- Inferencia local en estación de trabajo: con 30,36 GiB de pesos y una GPU de 16 GB más memoria de sistema, un desarrollador puede desplegar un MoE multimodal de 95B en local usando el motor Basalt y el drafter s125, reduciendo la latencia mediante decodificación especulativa.
+- Enrutado de consultas con modelos mixtos: el esquema MoE de 512 expertos y 10 activos permite servir un único conjunto de pesos para multitud de dominios (código, redacción, visual) en una GPU consumer, con la ventaja de que cada token activa solo el 7 % de los parámetros.
+- Prototipado de agentes visuales en DGX Spark: el paquete de 3,16 bpw está indicado por el autor para DGX Spark o GPUs Blackwell con 64 GB o más de RAM de sistema, lo que permite ejecutar el flujo completo (visión y texto) en un equipo aarch64 sin red.
+- Evaluación comparativa de cuantizaciones EXL3: los tres paquetes (2,18, 3,02 y 3,16 bpw) permiten medir la degradación de calidad frente al modelo base en un rango de memoria concreto, con la salvedad de que 3,02 bpw queda sustituido por 3,16 bpw según el autor.
 
 ## Benchmarks y rendimiento
 
-La model card incluye mediciones de rendimiento de inferencia (no de calidad de tareas). Se reproducen los datos disponibles:
-
-| Hardware | Motor y cuantizacion | Prefill (tok/s) | Decode solo C=1 (tok/s) | Escalado de concurrencia | Footprint residente |
-|---|---|---:|---:|---|---|
-| NVIDIA RTX PRO 6000 (96 GB) | TensorFold CUDA (3,16 / 3,02 / 2,18) | 8.070-8.438 (4K) | 277,1 (3,02 d=4) · 224,2 (3,16) · 203,5 (8b DFlash2) | 5,5x vs fallback (139,0 vs 25,2) | 31,0-41,5 GiB VRAM |
-| 2x DGX Spark (128 GB, RoCEv2 TP=2) | Hyperflare b12x (2,18 / 3,16) | 5.62... (dato truncado en la información) | no disponible | no disponible | no disponible |
-| DGX Spark (single) | Basalt v8 | no disponible | 84,8-110,5 | no disponible | 27,25-38,19 GiB (solo texto) |
-| GPU consumer Blackwell 16-24 GiB | Basalt v8 | no disponible | 78-116 | no disponible | no disponible |
-
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo documenta mediciones de ejecución (8 ejecuciones sobre RTX 5070 Ti 16 GB, GB10 Grace Blackwell y RTX 5060 Ti 16 GB con Basalt v8/v0.10.0), cuyos valores concretos no aparecen en el fragmento proporcionado.
 
 ## Requisitos de hardware
 
-- GPU primaria obligatoria: NVIDIA Blackwell (sm_120 / sm_121), por ejemplo RTX 5060 Ti, 5070 Ti, 5080, 5090, RTX PRO 6000 o DGX Spark. Las tarjetas Ampere/Ada (sm_80, sm_86, sm_89) no están soportadas como GPU primaria.
-- VRAM estimada: 27,25 GiB (2,18 bpw solo texto), 36,93 GiB (3,02 bpw solo texto) y 38,19 GiB (3,16 bpw solo texto); con visión activa, 30,36 / 40,04 / 41,30 GiB en disco incluyendo los 3,11 GiB de la torre Pixtral.
-- Cabe en GPU consumer Blackwell de 16-24 GiB según la model card (78-116 tok/s), aunque el pack de 2,18 bpw ocupa 30,36 GiB con visión, por lo que en 16-24 GiB requerirá desactivar visión o usar configuraciones específicas no detalladas.
-- Despliegue: motor Basalt (github.com/abliter8-ai/basalt, commit d801dcab6 o posterior), instalador euroKitty (`uv tool install --prerelease=allow --with hf-xet euroKitty && eurokitty install --engine basalt --yes`), con opciones `--vision dynamic|off`, `--kv fp8` y `--spec 6`.
-- Throughput medido: 277,1 tok/s en RTX PRO 6000 (3,02 bpw, d=4), 84,8-110,5 tok/s en DGX Spark, 78-116 tok/s en GPUs consumer Blackwell de 16-24 GiB. Prefill de 8.070-8.438 tok/s a 4K en RTX PRO 6000.
+- VRAM de modelo: 30,36 GiB (paquete 2,18 bpw), 40,04 GiB (3,02 bpw) o 41,30 GiB (3,16 bpw). Hay que sumar la caché de contexto, que no está cuantificada, y cada paquete ya incluye la torre Pixtral (3,11 GiB) y la cabeza s125.
+- GPU verificado por el autor: NVIDIA GeForce RTX 5070 Ti (16 GB GDDR7), RTX 5060 Ti (16 GB) y NVIDIA GB10 Grace Blackwell Superchip (DGX Spark, DGX OS 7 Ubuntu 24.04.4 LTS aarch64). Todas las ejecuciones registradas son con Basalt v8 o v0.10.0.
+- En GPUs de 16 GB el paquete de 2,18 bpw debe combinarse con memoria de sistema/RAM; el propio autor indica que el paquete de 3,16 bpw va dirigido a DGX Spark o GPUs Blackwell con 64 GB o más de RAM del sistema.
+- La etiqueta `blackwell` restringe el ejecutable Basalt a GPUs NVIDIA Blackwell en el estado actual; no se documenta soporte para A100, H100, RTX 4090 ni RTX 3090.
+- Motor de despliegue: Basalt (https://github.com/abliter8-ai/basalt). No se mencionan vLLM, llama.cpp, Ollama ni TGI, y el formato `.basalt` es propietario del motor, por lo que esas alternativas no son opciones documentadas.
+- Latencia y throughput: no hay cifras en la información disponible; solo se indica que hay 8 ejecuciones registradas y que la decodificación especulativa usa la cabeza s125 (hasta 5 tokens) o la MTP nativa (3 tokens).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion / formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-Basalt (este pack) | 95,2B totales / 6,7B activos | 1M | EXL3 nativo de anchura mixta, Basalt v8, 2,18-3,16 bpw | mistral-5-ecosystem-open-weight-license | Requiere GPU Blackwell; incluye visión Pixtral y abliteración |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview (base) | 95,2B / 6,7B activos | 1M | Pesos sin cuantizar del autor original | mistral-5-ecosystem-open-weight-license | Modelo de referencia sin cuantizar |
-| Packs Basalt MXFP4 de la comunidad | 95,2B / 6,7B activos | 1M | MXFP4, ~59 GB | según pack | Mayor tamaño en disco que los EXL3 nativos |
-| Packs Basalt con expansión MXFP8 | 95,2B / 6,7B activos | 1M | MXFP8 expandido | según pack | Proyecciones densas expandidas, mayor footprint |
+| Modelo | Parámetros | Activos | Contexto | Modalidad | Licencia | Disponibilidad |
+|---|---|---:|---:|---|---|---|
+| abliter8-ai/NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-Basalt | 95,2B | ~6,7B | 1.048.576 | texto + imagen | mistral-5-ecosystem-open-weight-license | Hugging Face, requiere motor Basalt |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview (base) | 95,2B | ~6,7B | 1.048.576 | texto + imagen | mistral-5-ecosystem-open-weight-license | Hugging Face, safetensors originales |
+| abliter8-ai/NemoChonk-Nano-95B-A7B-DFlash2-EXL3-8bpw | 95,2B | ~6,7B | 1.048.576 | texto + imagen (drafter opcional) | no disponible | Hugging Face |
+| TensorFold/NemoChonk-Nano-95B-A7B-DFlash2 | no disponible | no disponible | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone de comparativas con modelos de otros autores en la información proporcionada.
+No se dispone de datos de modelos comparables de otros desarrolladores en la información proporcionada; la comparativa se limita a las variantes del mismo modelo y sus derivados.
 
 ## Limitaciones y advertencias
 
-- Requiere GPU NVIDIA Blackwell (sm_120/sm_121) como GPU primaria; Ampere y Ada no son compatibles, lo que restringe el despliegue a hardware reciente.
-- El pack incluye abliteración (eliminación de rechazos), lo que puede degradar la seguridad y la adherencia a políticas en producción; debe evaluarse antes de uso comercial.
-- El motor Basalt debe ser el commit d801dcab6 o posterior; versiones anteriores no soportan EXL3 de anchura mixta ni MTP de 5 borradores de Mistral-5.
-- La licencia mistral-5-ecosystem-open-weight-license ("other") impone condiciones específicas de uso; no se detallan en la información disponible y deben revisarse antes de uso comercial.
-- No se han publicado benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible; el rendimiento en tareas no está verificado de forma independiente.
-- Riesgo de alucinación inherente a modelos de lenguaje; no se documentan tasas de alucinación medidas.
-- Idiomas soportados no disponibles; no se confirma cobertura multilingüe más allá de la del modelo base.
-- El tamaño del repo (233,8 GB) y los footprints de 30-41 GiB implican requisitos de almacenamiento y VRAM considerables; en GPUs de 16-24 GiB puede ser necesario desactivar visión.
-- La información de benchmarks de 2x DGX Spark está truncada en la fuente, por lo que no se puede verificar el dato completo de prefill.
+- La cuantización EXL3 a 2,18 bpw reduce la precisión drásticamente; el propio autor indica que el paquete de 3,16 bpw es el más cercano al modelo sin cuantizar y que 3,02 bpw está sustituido por 3,16 bpw, por lo que un uso exigente debería considerar 3,16 bpw o el modelo base en semiprecisión.
+- El repositorio ocupa 233,8 GB en total pero solo se debe descargar un paquete; descargar los tres es un error común y no aporta nada.
+- Licencia `mistral-5-ecosystem-open-weight-license` (other): puede tener condiciones específicas de uso comercial, atribución y redistribución; hay que leer el LICENSE.md de Mistral antes de explotarlo, ya que no es equivalente a Apache 2.0 ni MIT.
+- Dependencia de un motor propietario y de GPUs NVIDIA Blackwell: no hay ruta documentada para A100, H100 ni GPUs AMD/Apple. La etiqueta `abliteration` y el autor `abliter8-ai` sugieren un fine-tuning que elimina mecanismos de rechazo; las salvaguardas del modelo original pueden estar relajadas, por lo que no debería desplegarse en aplicaciones expuestas sin filtros de seguridad propios.
+- Riesgo de alucinación no evaluado: no hay benchmarks que cuantifiquen la fidelidad factual ni la degradación tras la cuantización y la ablación.
+- El modelo no documenta idiomas soportados; no se puede asumir cobertura multilingüe más allá de lo que el autor escriba en documentos adicionales.
+- La versión revisada es `a484bd5ff929`; el repositorio se actualizó el 26 de diciembre de 2026 y los ficheros pueden cambiar (hay revisiones anteriores con 3,02 bpw).
+- La cabeza drafter s125 no es un fichero independiente, va embebida en cada `.basalt`; el drafter DFlash2 es opcional y no está incluido.
+- Al ir empaquetado para Basalt v8, las interfaces de API (por ejemplo, `/v1/chat/completions` con `image_url` y flags `--vision dynamic` / `--vision off`) se rigen por las versiones del motor, no por un estándar abierto como llama.cpp.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/abliter8-ai/NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-Basalt
+- Modelo en Hugging Face: https://huggingface.co/abliter8-ai/NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-Basalt
+- Ficheros en la revisión actual: https://huggingface.co/abliter8-ai/NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-Basalt/tree/a484bd5ff9294c73c357ecb252f6f8ec639d68a1
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- Revisión del modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/tree/001e8a39c5a0
+- Licencia del modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/blob/main/LICENSE.md
 - Motor Basalt: https://github.com/abliter8-ai/basalt
-- Instalador euroKitty: https://github.com/abliter8-ai/euroKitty
-- Informe de resultados en hardware: https://artifacts.abliter8.ai/reports/nemochonk-nano-exl3-gsq-rco-results.html
+- Drafter opcional DFlash2: https://huggingface.co/TensorFold/NemoChonk-Nano-95B-A7B-DFlash2
+- DFlash2 en 8 bpw: https://huggingface.co/abliter8-ai/NemoChonk-Nano-95B-A7B-DFlash2-EXL3-8bpw
+- Script de entrenamiento de la cabeza MTP s125: https://github.com/abliter8-ai/abliter8-ai-Mistral-NanoChonk-95B-A7B-GSQ-RCO/blob/aba210c67bb6e5c1f0df42966937c5d2257f412e/scripts/mtp_train_v2.py
+- AGENTS.md del repositorio: https://huggingface.co/abliter8-ai/NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-Basalt/blob/main/AGENTS.md
+- Papers referenciados en las etiquetas: arXiv 2406.11235, arXiv 2604.18556, arXiv 2605.00649

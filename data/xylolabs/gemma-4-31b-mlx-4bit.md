@@ -2,97 +2,105 @@
 
 ## Resumen
 
-Xylolabs/gemma-4-31B-MLX-4bit es una cuantización de 4 bits en formato MLX de google/gemma-4-31B, el modelo multimodal de 31.000 millones de parámetros publicado por Google DeepMind. La ficha corresponde a un artefacto derivado, no al modelo original: Xylolabs convierte los pesos del modelo base a MLX para su uso con `mlx-lm` en hardware Apple Silicon (unified memory), con un tamaño de repositorio de 17,8 GB.
+`Xylolabs/gemma-4-31B-MLX-4bit` es una cuantizacion en 4 bits de los pesos del modelo `google/gemma-4-31B` de Google DeepMind, empaquetada en formato MLX para su ejecucion con `mlx-lm` en hardware Apple Silicon. El modelo base pertenece a la familia Gemma 4, que combina arquitecturas densas y Mixture-of-Experts (MoE), con soporte multimodal de texto e imagen (y audio en los modelos E2B, E4B y 12B) y una ventana de contexto de hasta 256K tokens en los modelos medianos.
 
-El modelo base forma parte de la familia Gemma 4, que incluye variantes densas y MoE (E2B, E4B, 12B, 26B A4B y 31B), con ventana de contexto de hasta 256K tokens en los modelos medianos, soporte multimodal de texto, imagen y vídeo (y audio en E2B, E4B y 12B), más de 140 idiomas, modos de razonamiento configurables y function calling nativo.
+El paquete de Xylolabs esta orientado a inferencia local en Macs con memoria unificada: los pesos 4-bit ocupan 17,735 GB, lo que permite ejecutar un modelo de 31B de parametros en equipos con 36 GB o mas de memoria unificada, algo inviable con los pesos en BF16. La cuantizacion reporta una divergencia KL media de 0,031330 frente a los pesos MLX BF16 del modelo base, con un 93,275% de coincidencia top-1 en WikiText-2.
 
-La relevancia de esta versión radica en que permite ejecutar un modelo de 31B en equipos Apple con memoria unificada desde 36 GB, algo inviable con los pesos BF16 originales. La cuantización mantiene una fidelidad declarada del 93,3 % en top-1 frente a BF16 en WikiText-2, con una divergencia KL de 0,0313, según las métricas del autor.
+Su relevancia radica en que ofrece una via de despliegue local de un modelo de razonamiento y codigo de la familia Gemma 4 sin depender de GPUs NVIDIA ni de servicios en la nube, a costa de una perdida medible de fidelidad respecto a los pesos originales.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (familia Gemma 4); el modelo base pertenece a la familia con variantes densas y MoE, pero no se especifica qué variante es el 31B |
-| Parámetros totales | 31B (según el nombre del modelo; recuento no verificado) |
-| Parámetros activos | No disponible |
-| Longitud de contexto | 32K tokens en la configuración de ejecución recomendada por el autor (hasta 256K en el modelo base según la model card de Google) |
-| Tipos de cuantización | 4 bits (MLX); el autor ofrece también una versión de 8 bits |
-| Idiomas soportados | No disponibles en esta ficha; el modelo base declara más de 140 idiomas |
+| Arquitectura | No disponible para el modelo base (familia Gemma 4 con variantes densas y MoE); pesos cuantizados en 4 bits en formato MLX |
+| Parametros totales | 31B (segun el nombre del modelo base; dato sin verificar por el autor) |
+| Parametros activos | No disponible |
+| Longitud de contexto | 32K (segun la tabla de hardware de la model card del cuantizador); el modelo base soporta hasta 256K |
+| Tipos de cuantizacion | 4-bit (esta variante); existe tambien una variante 8-bit de 32,6 GB del mismo autor |
+| Idiomas soportados | Mas de 140 idiomas en el modelo base; no se lista un desglose especifico para esta cuantizacion |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX safetensors (requiere `mlx-lm`) |
+| Formato de pesos | safetensors (formato MLX, libreria `mlx-lm` 0.32.2) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es una cuantización a 4 bits del modelo google/gemma-4-31B. Según la model card del modelo base, Gemma 4 combina arquitecturas densas y Mixture-of-Experts, procesa texto, imagen con relación de aspecto y resolución variables y vídeo (además de audio en los tamaños menores), e incorpora modos de razonamiento configurables, soporte nativo del rol `system` y function calling. Los detalles concretos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO) no se detallan en la información disponible.
+El modelo base `google/gemma-4-31B` forma parte de la familia Gemma 4 de Google DeepMind, disponible en cinco tamanos (E2B, E4B, 12B, 26B A4B y 31B) con variantes densas y Mixture-of-Experts. La familia introduce modos de razonamiento configurables, multimodalidad ampliada (texto e imagen con soporte de relacion de aspecto y resolucion variable, video y audio en los modelos pequenos), soporte nativo del rol `system` y function calling nativo. La model card del cuantizador reproduce parcialmente la model card del modelo base; los detalles completos sobre datos de entrenamiento, numero de tokens, composicion del dataset y etapas de RLHF/DPO no estan disponibles en la informacion proporcionada.
 
-La cuantización de Xylolabs se ha medido frente a los pesos MLX BF16 del modelo mediante divergencia KL y tasa de acuerdo top-1 sobre tres conjuntos: WikiText-2, chat sin procesar y texto retenido. El changelog indica que los pesos base de 4 bits se reemplazaron el 2 de diciembre de 2026.
+La contribucion de Xylolabs es exclusivamente de cuantizacion: pesos de 4 bits empaquetados para MLX, con un aviso de changelog del 2 de diciembre de 2026 indicando que se reemplazaron los pesos base de 4 bits. La model card documenta la fidelidad frente a los pesos MLX BF16 del modelo base mediante tres conjuntos de evaluacion (WikiText-2, conversacion sin procesar y texto reservado). No se describe en la informacion disponible el metodo concreto de cuantizacion empleado, aunque el repositorio del autor se llama `tensix-bfp-gptq`, lo que sugiere una variante de GPTQ.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modos de pensamiento configurables (el modelo base usa etiquetas think para el modo de razonamiento).
-- Comprensión de imagen y vídeo en el modelo base; la pipeline declarada de esta ficha es `image-text-to-text`, aunque la model card del cuantizador describe los pesos como "text-only MLX weights" para `mlx-lm`.
-- Generación de código y soporte de function calling nativo en el modelo base.
-- Capacidades agénticas y razonamiento multi-paso en el modelo base.
-- Soporte multilingüe amplio en el modelo base (más de 140 idiomas).
-- Soporte del rol `system` nativo para conversaciones estructuradas.
+- Generacion de texto, razonamiento y codigo, heredados del modelo base Gemma 4.
+- Modos de razonamiento configurables (la model card base menciona etiquetas think, sin detallar su comportamiento en esta cuantizacion).
+- Soporte multimodal del modelo base (texto e imagen); esta cuantizacion se etiqueta como `text-generation` y pesos "text-only", por lo que no se garantiza el uso de la torre de vision con estos pesos.
+- Function calling / tool calling nativo en el modelo base.
+- Capacidades agenticas y de razonamiento multi-paso en el modelo base.
+- Multilingue: mas de 140 idiomas segun el modelo base.
+- Soporte nativo del rol `system` en el modelo base.
+- Ejecucion en dispositivos Apple Silicon mediante `mlx-lm`.
 
 ## Casos de uso
 
-- Asistencia local en Mac: ejecutar un modelo de 31B en Mac Studio o MacBook con Apple Silicon y memoria unificada desde 36 GB mediante `mlx-lm`, sin depender de la nube.
-- Prototipado y evaluación offline: probar prompts, modos de razonamiento y flujos agénticos en local antes de pasar a un despliegue en servidor.
-- Generación de código en estaciones de trabajo Apple: usar el modelo como asistente de programación con function calling, integrándolo en scripts y herramientas CLI.
-- Procesamiento de documentos con contexto largo: aprovechar la ventana de 32K tokens de la configuración recomendada para resumir o extraer información de documentos extensos.
-- Desarrollo de aplicaciones de escritorio privadas: integrar el modelo en apps macOS donde los datos no deben salir del dispositivo.
-- Investigación reproducible: comparar el impacto de la cuantización 4-bit frente a 8-bit o BF16 usando las métricas KL y top-1 publicadas por el autor.
+- Asistente de codigo local en macOS: con `mlx-lm` y 32K de contexto, el modelo puede gestionar sesiones de autocompletado y explicacion de codigo en un Mac Studio con 36 GB o mas, sin enviar codigo a la nube.
+- Agente autonomo en portatil o sobremesa Apple: el soporte de function calling del modelo base permite encadenar herramientas locales (lectura de ficheros, ejecucion de comandos) con un coste de memoria de 17,7 GB.
+- Procesamiento de documentos largos: la ventana de 32K permite resumir y extraer informacion de informes tecnicos o contractos de varias decenas de paginas en una sola pasada.
+- Prototipado de aplicaciones de razonamiento: la cuantizacion reduce el coste de iteracion para probar prompts de razonamiento multi-paso antes de desplegar la version 8-bit o el modelo base en BF16.
+- Generacion de contenido multilingue: con soporte de mas de 140 idiomas en el modelo base, es util para traduccion, redaccion y revision en entornos sin acceso a APIs externas.
+- Evaluacion comparativa de cuantizaciones: la model card publica metricas KL y top-1 frente a BF16, lo que permite usarla como referencia en estudios sobre perdida de calidad por cuantizacion.
+- Inferencia en entornos con restricciones de conectividad: el despliegue local con `mlx-lm` elimina dependencias de red y permite operar en instalaciones aisladas.
 
 ## Benchmarks y rendimiento
 
-El autor publica métricas de fidelidad de la cuantización frente a los pesos MLX BF16 del mismo modelo (no benchmarks de tareas como MMLU o HumanEval):
+La model card del cuantizador publica metricas de fidelidad frente a los pesos MLX BF16 del modelo base, no benchmarks de tareas:
 
-| Cuantización | Tamaño | WikiText-2 KL | WikiText-2 top-1 | Raw chat KL | Raw chat top-1 | Held-out KL | Held-out top-1 |
+| Cuantizacion | Tamano | WikiText-2 KL | WikiText-2 top-1 | Chat sin procesar KL | Chat sin procesar top-1 | Texto reservado KL | Texto reservado top-1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Xylolabs MLX 4-bit | 17,735 GB | 0,031330 | 93,275 % | 0,026509 | 93,784 % | 0,032655 | 93,255 % |
-| Xylolabs MLX 8-bit | 32,600188 GB | 0,001769 | 97,853 % | 0,002050 | 98,275 % | 0,002043 | 98,000 % |
+| Xylolabs MLX 4-bit | 17,735 GB | 0,031330 | 93,275% | 0,026509 | 93,784% | 0,032655 | 93,255% |
+| Xylolabs MLX 8-bit | 32,600188 GB | 0,001769 | 97,853% | 0,002050 | 98,275% | 0,002043 | 98,000% |
 
-No se han publicado resultados de benchmarks de tareas en la información disponible.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria unificada mínima recomendada: 36 GB (Mac Studio M5 Max, GPU de 32 núcleos) para la versión 4-bit de 17,7 GB con contexto de 32K.
-- Configuraciones recomendadas por el autor: 48 GB y 128 GB (M5 Max, GPU de 40 núcleos) y 96 GB, 256 GB y 512 GB (M5 Ultra) con la versión 4-bit o 8-bit según memoria.
-- Solo está soportado en hardware Apple Silicon con MLX; no se indica soporte para GPU NVIDIA ni AMD en esta ficha.
-- Despliegue: `mlx-lm` versión 0.32.2, con el comando `mlx_lm.generate`. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este artefacto.
-- Latencia y throughput: no disponibles.
+- Memoria: 17,735 GB de pesos en 4-bit; la model card recomienda un Mac Studio M5 Max con 32-core GPU y 36 GB de memoria unificada para 32K de contexto.
+- Alternativa de mayor fidelidad: la variante 8-bit de 32,6 GB requiere 48 GB de memoria unificada o mas (Mac Studio M5 Max de 40-core GPU, M5 Ultra de 96 GB o superior).
+- Solo Apple Silicon: los pesos son MLX, por lo que no son directamente utilizables en GPUs NVIDIA o AMD; para otros aceleradores habria que usar los pesos originales de Gemma 4 en safetensors o GGUF (no disponible en esta informacion).
+- Opciones de despliegue: `mlx-lm` 0.32.2 mediante `mlx_lm.generate`; no se mencionan vLLM, llama.cpp, Ollama ni TGI para estos pesos.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Xylolabs/gemma-4-31B-MLX-4bit | 31B | 32K (configuración recomendada) | MLX 4-bit, 17,7 GB | Apache 2.0 | Hugging Face, 539 descargas |
-| Xylolabs/gemma-4-31B-MLX-8bit | 31B | 32K (configuración recomendada) | MLX 8-bit, 32,6 GB | Apache 2.0 | Hugging Face |
-| google/gemma-4-31B | 31B | Hasta 256K (familia Gemma 4) | Pesos originales (BF16) | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Plataforma | Notas |
+|---|---:|---:|---|---|---|
+| Xylolabs/gemma-4-31B-MLX-4bit | 31B | 32K (cuantizacion); hasta 256K en el modelo base | Apache 2.0 | Apple Silicon (MLX) | 17,735 GB; KL 0,031330 en WikiText-2 |
+| Xylolabs/gemma-4-31B-MLX-8bit | 31B | 32K | Apache 2.0 | Apple Silicon (MLX) | 32,6 GB; KL 0,001769; requiere 48 GB+ |
+| google/gemma-4-31B | 31B | Hasta 256K | Apache 2.0 | Multiplataforma | Pesos originales en BF16; referencia de calidad y multimodalidad completa |
 
-El único comparable directo con datos es la versión de 8 bits del mismo autor, que ofrece mayor fidelidad (top-1 del 97,9 % frente al 93,3 % en WikiText-2) a cambio de casi el doble de tamaño.
+No hay informacion disponible sobre otros modelos comparables de terceros en la busqueda realizada.
 
 ## Limitaciones y advertencias
 
-- El cuantizador describe los pesos como "text-only" para `mlx-lm`, aunque la pipeline declarada es `image-text-to-text`; la capacidad multimodal puede no estar disponible en esta conversión.
-- La cuantización 4-bit reduce la fidelidad: aproximadamente un 6,7 % de desacuerdo top-1 frente a BF16 en WikiText-2, con posible degradación en tareas sensibles a precisión.
-- El recuento de parámetros de 31B no está verificado en la ficha.
-- El contexto recomendado por el autor es de 32K, inferior a los 256K del modelo base.
-- Riesgo de alucinación y sesgos heredados del modelo base: no se documentan en la información disponible.
-- El changelog indica un reemplazo de pesos el 2 de diciembre de 2026; verificar la versión de pesos descargada.
-- Uso comercial permitido por la licencia Apache 2.0, con las obligaciones de atribución y aviso correspondientes (archivo NOTICE).
-- Requiere `mlx-lm` 0.32.2 y hardware Apple Silicon; no es portable a otros ecosistemas sin reconversión.
+- Perdida de fidelidad: la cuantizacion 4-bit presenta una KL media de 0,031330 frente a BF16 y un 93% de coincidencia top-1, lo que implica degradacion medible en tareas sensibles a la precision.
+- Contexto reducido: la model card del cuantizador especifica 32K de contexto frente a los hasta 256K del modelo base; no se documenta si la extension completa funciona con estos pesos.
+- Solo texto: los pesos se describen como "text-only MLX weights"; las capacidades de vision y video del modelo base no estan garantizadas.
+- Plataforma exclusiva: los pesos MLX solo funcionan en Apple Silicon con `mlx-lm`; no hay version para CUDA, ROCm ni CPU generica en esta informacion.
+- Idiomas: la model card base afirma soporte en mas de 140 idiomas, pero no se han publicado evaluaciones por idioma para esta cuantizacion.
+- Riesgo de alucinacion: no se proporcionan datos especificos de tasas de alucinacion para el modelo base ni para la cuantizacion.
+- Licencia: Apache 2.0 permite uso comercial; la model card remite al fichero `LICENSE` y a las modificaciones en `NOTICE` del repositorio.
+- Cambios recientes: el changelog del 2 de diciembre de 2026 indica que se reemplazaron los pesos 4-bit base, por lo que resultados obtenidos antes de esa fecha podrian no ser comparables.
+- El numero de parametros (31B) proviene del nombre del modelo base y el autor indica que el recuento no esta verificado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/gemma-4-31B-MLX-4bit
-- Versión 8-bit: https://huggingface.co/Xylolabs/gemma-4-31B-MLX-8bit
+- Variante 8-bit: https://huggingface.co/Xylolabs/gemma-4-31B-MLX-8bit
 - Modelo base: https://huggingface.co/google/gemma-4-31B
-- Guía de ejecución: https://modelzoo.xylolabs.com/m/gemma-4-31b-mlx-4bit/
-- ml-explore/mlx-lm: https://github.com/ml-explore/mlx-lm
-- Informe técnico (arXiv): https://arxiv.org/abs/2607.02770
-- Blog de lanzamiento de Gemma 4: https://blog.google/innovation-and-ai/technology/developers-tools/gemma-4/
-- Documentación: https://ai.google.dev/gemma/docs/core
+- Coleccion Gemma 4: https://huggingface.co/collections/google/gemma-4
+- Repositorio del cuantizador: https://github.com/XylolabsInc/tensix-bfp-gptq
+- MLX-LM: https://github.com/ml-explore/mlx-lm
+- Guia de ejecucion del model zoo: https://modelzoo.xylolabs.com/m/gemma-4-31b-mlx-4bit/
+- GitHub Gemma: https://github.com/google-gemma
+- Blog de lanzamiento: https://blog.google/innovation-and-ai/technology/developers-tools/gemma-4/
+- Documentacion: https://ai.google.dev/gemma/docs/core
+- Informe tecnico: https://arxiv.org/abs/2607.02770
 - Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Pagina de Google DeepMind: https://deepmind.google/models/gemma/

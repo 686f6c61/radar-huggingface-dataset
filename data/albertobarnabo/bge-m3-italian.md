@@ -1,129 +1,124 @@
 # albertobarnabo/bge-m3-italian
 
 ## Resumen
+`bge-m3-italian`, publicado por el usuario de Hugging Face `albertobarnabo`, es un modelo de embeddings de frases (pipeline `feature-extraction`) obtenido por ajuste fino de [BAAI/bge-m3](https://huggingface.co/BAAI/bge-m3) sobre datos de recuperación en italiano. Está pensado como reemplazo directo del modelo base: mantiene la misma arquitectura XLM-RoBERTa, la misma dimensionalidad de 1024 y la misma ventana de 8192 tokens, y conserva las tres cabezas de representación del original (densa, dispersa y ColBERT).
 
-bge-m3-italian es un modelo de embeddings para recuperación de información (retrieval) en italiano, desarrollado por el usuario albertobarnabo y publicado en Hugging Face. Se trata de un ajuste fino (fine-tune) del modelo multilingüe BAAI/bge-m3, del que hereda su arquitectura XLM-RoBERTa con 567.754.752 parámetros y una ventana de contexto de 8192 tokens. El objetivo es mejorar el rendimiento de búsqueda semántica específicamente sobre corpus en lengua italiana, manteniendo total compatibilidad con el modelo base: mismas 1024 dimensiones de embedding, mismo contexto y las tres cabezas de representación (dense, sparse y ColBERT) entrenadas y distribuidas.
+El problema que resuelve es la recuperación de información en italiano: mejora el ranking de pasajes y documentos largos en italiano respecto a `bge-m3` en modo híbrido, con mejoras estadísticamente significativas medidas con bootstrap emparejado, y sin necesidad de cambiar el código de integración (`SentenceTransformer` y `FlagEmbedding` funcionan tal cual).
 
-El modelo resuelve un problema concreto: los embeddings multilingües genéricos rinden por debajo de lo deseable en italiano, especialmente en documentos largos y en recuperación léxica. El autor reporta mejoras medibles frente a BAAI/bge-m3 en nDCG@10 sobre conjuntos de evaluación italianos, con incrementos de +0.027 en pasajes cortos con representación dense y +0.055 en documentos largos en modo híbrido, según una comparación con bootstrap pareado de 10.000 muestras.
-
-Es relevante ahora porque se posiciona como un reemplazo directo (drop-in replacement) del modelo base sin necesidad de modificar código, y porque está registrado en MTEB con resultados reproducibles de forma independiente. Su licencia MIT y su disponibilidad en formatos safetensors y ONNX (incluida una versión int8) facilitan su integración en pipelines de búsqueda y RAG en producción.
+Su relevancia actual radica en que es uno de los pocos embeddings italianos verificados de forma independiente en MTEB, con resultados públicos en el repositorio del benchmark, publicación bajo licencia MIT y artefactos ONNX (fp32 e int8 dinámico) listos para despliegue en CPU y en Text Embeddings Inference. El número de descargas registrado en el Hub es de 321.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | XLM-RoBERTa (transformer encoder) con cabezas dense, sparse y ColBERT |
-| Parametros totales | 567.754.752 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer tipo encoder (XLM-RoBERTa, base del modelo `BAAI/bge-m3`) con cabezas densa, dispersa (linear sparse) y ColBERT multi-vector |
+| Parametros totales | 567.754.752 (~568 M), segun metadatos del Hub |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 8192 tokens |
-| Tipos de cuantizacion | fp32 (PyTorch y ONNX), int8 dinámica (ONNX `model_qint8_avx512_vnni.onnx`, compatible con ARM) |
-| Idiomas soportados | Italiano (it); el modelo base es multilingüe pero el fine-tune está orientado a italiano |
+| Tipos de cuantizacion | fp32 (PyTorch y `onnx/model.onnx`); int8 dinamico (`onnx/model_qint8_avx512_vnni.onnx`), valido tambien en ARM |
+| Idiomas soportados | Italiano (`it`); no se declaran otros idiomas en la model card |
 | Licencia | MIT |
-| Formato de pesos | safetensors, ONNX; cabezas sparse y ColBERT en `sparse_linear.pt` / `colbert_linear.pt` |
+| Formato de pesos | safetensors (repo de 7,4 GB) y ONNX; las cabezas dispersa y ColBERT se distribuyen como `sparse_linear.pt` y `colbert_linear.pt` |
+
+Dimensionalidad de los embeddings densos: 1024. Librerias declaradas: `sentence-transformers`, `FlagEmbedding`, `fastembed`, `text-embeddings-inference`.
 
 ## Arquitectura y entrenamiento
+El modelo parte del checkpoint `BAAI/bge-m3` (encoder XLM-RoBERTa de ~568 M de parametros con tres cabezas: embedding denso de 1024 dimensiones, cabeza dispersa para coincidencia lexica y cabeza ColBERT para multi-vector por token). El ajuste se hizo con el metodo de fine-tuning *unified* de FlagEmbedding con auto-destilacion, entrenando las tres cabezas conjuntamente.
 
-El modelo parte de BAAI/bge-m3, un encoder XLM-RoBERTa que produce representaciones en tres modalidades simultáneas: un vector dense de 1024 dimensiones, una representación sparse de tipo léxico y una representación multi-vector ColBERT. El fine-tune conserva las tres cabezas y las entrena de forma conjunta mediante el método *unified* de FlagEmbedding con auto-destilación (self-distillation), de modo que las tres salidas se optimizan de manera coordinada en lugar de por separado.
-
-Los datos de entrenamiento consisten en 351.796 grupos de consulta en italiano, cada uno con un pasivo positivo y ocho negativos duros, construidos a partir de mMARCO-it y enlazados por identificador de MS MARCO con márgenes de un cross-encoder profesor en inglés. Aproximadamente el 9,5 % de los pasajes se descartaron por daños de codificación (mojibake) en la traducción de origen. El entrenamiento base fue de una época, 5.496 pasos, learning rate 1e-5, pasajes de 512 tokens, una GPU de 48 GB y unas 6 horas. Posteriormente se realizó una segunda pasada corta (30.000 grupos, documentos largos sintéticos de 2048 tokens mezclados con cortos, learning rate 5e-6) para recuperar la capacidad sobre documentos largos que el entrenamiento a 512 tokens había degradado.
+Datos: 351.796 grupos de consulta en italiano, cada uno con 1 positivo y 8 negativos duros, construidos a partir de mMARCO-it y con margenes de un cross-encoder docente en ingles unidos por identificador de MS MARCO. Aproximadamente un 9,5 % de los pasajes se descartaron por dano de *mojibake* en la traduccion original. Hiperparametros: 1 epoca, 5496 pasos, lr 1e-5, pasajes de 512 tokens, una GPU de 48 GB, ~6 horas. Posteriormente se hizo una segunda pasada corta de contexto largo: 30.000 grupos con documentos sinteticos de 2048 tokens mezclados con cortos, lr 5e-6, para recuperar la capacidad sobre documentos largos que el entrenamiento a 512 tokens habia degradado.
 
 ## Capacidades
-
-- Generación de embeddings dense de 1024 dimensiones para similitud semántica y búsqueda vectorial.
-- Representación sparse (léxica) apta para búsqueda híbrida y coincidencia de términos.
-- Representación multi-vector ColBERT para reranking tardío y recuperación de alta precisión.
-- Recuperación sobre documentos largos de hasta 8192 tokens.
-- Búsqueda híbrida combinando dense y sparse con una ponderación recomendada de `score = dense_similarity + 0.3 * lexical_matching_score`.
-- Compatibilidad con sentence-transformers, FlagEmbedding, Text Embeddings Inference, fastembed y el backend ONNX de sentence-transformers.
-- Extracción de características (pipeline `feature-extraction`) y similitud de frases (pipeline `sentence-similarity`).
-- No soporta tool calling, agentes ni generación de texto: es un modelo de embeddings, no un modelo generativo.
+- Generacion de embeddings densos de 1024 dimensiones (salida normalizada por defecto).
+- Representaciones dispersas (lexicas) para recuperacion hibrida dense + sparse, con formula recomendada `score = dense_similarity + 0.3 * lexical_matching_score`.
+- Representaciones ColBERT multi-vector por token, con scoring late interaction.
+- Similitud semantica y agrupacion de frases en italiano (tarea evaluada en STS22 y SIB200).
+- Recuperacion sobre pasajes cortos y sobre documentos largos de hasta 8192 tokens (evaluado en MLDR-it).
+- No es un modelo generativo: no hay soporte de tool calling, agentes, razonamiento multi-paso, vision ni audio. La salida es exclusivamente vectorial.
+- Uso como componente de *retrieval* en pipelines RAG y busqueda hibrida; se recomienda emparejarlo con `BAAI/bge-reranker-v2-m3` como reranker.
+- Exportable a ONNX para ejecucion en CPU; integrable con fastembed y Text Embeddings Inference.
 
 ## Casos de uso
-
-- Búsqueda semántica en corpus italianos: el modelo indexa documentos y consultas en el mismo espacio de 1024 dimensiones, permitiendo recuperar pasajes relevantes con nDCG@10 de 0.777 en pasajes cortos, superior al 0.751 del modelo base.
-- Sistemas RAG sobre documentación administrativa italiana: con 8192 tokens de contexto puede embeber fragmentos largos de normativa, contratos o manuales sin truncar, y combinarse con un reranker como BAAI/bge-reranker-v2-m3 para elevar el nDCG@10 de 0.796 a 0.821.
-- Búsqueda híbrida en motores de recuperación: al exponer cabezas dense y sparse, encaja en pipelines que combinan similitud vectorial y coincidencia léxica, donde reporta +0.031 en pasajes cortos y +0.055 en documentos largos frente al modelo base.
-- Despliegue en CPU con ONNX int8: la versión cuantizada ocupa 0,57 GB y mantiene una similitud coseno de 0.994 respecto a los embeddings PyTorch, lo que permite servir búsqueda en infraestructura sin GPU.
-- Indexación en bases de datos vectoriales como Qdrant mediante fastembed: la integración documentada permite añadir el modelo como modelo personalizado con pooling CLS, normalización y dimensión 1024.
-- Recuperación jurídica en italiano: el modelo obtiene 0.617 en JuriFindITRetrieval, frente a 0.594 de multilingual-e5-large, lo que lo hace adecuado para búsqueda sobre jurisprudencia y textos legales.
-- Atención al cliente y FAQ: con preguntas multi-turno y respuestas indexadas, el modelo permite recuperar la respuesta correcta en primera posición para el 66 % de las consultas, y reduce del 11,4 % al 8,6 % la proporción de preguntas sin respuesta en el top 10.
+- Busqueda hibrida documental en italiano: combinar similitud densa y dispersa sobre un indice Qdrant, Milvus o Elasticsearch para documentacion interna en italiano, aprovechando los 8192 tokens de contexto para no trocear en exceso los documentos.
+- RAG juridico o administrativo italiano: indexar normativa, deliberaciones o formularios y recuperar evidencia citando el pasaje; el modelo esta evaluado en `JuriFindITRetrieval` (0,617 frente a 0,594 de multilingual-e5-large).
+- Atencion al cliente sobre base de conocimiento italiana com 6,304 consultas tipicas: el caso de uso coincide con la evaluacion realizada sobre mMARCO-it dev (6,304 consultas sobre 206.000 pasajes), donde la respuesta correcta queda en la posicion 1 para el 66 % de las preguntas y fuera del top-10 solo en el 8,6 %, frente al 11,4 % del modelo base.
+- Despliegue en CPU sin GPU: usar `onnx/model_qint8_avx512_vnni.onnx` con fastembed (0,57 GB, coseno 0,994 frente a los embeddings PyTorch, y Spearman 0,8019 en STS22 sobre hardware AVX-512 VNNI); adecuado para entornos con infraestructura limitada o servidores sin acelerador.
+- Reemplazo directo en un pipeline ya montado sobre `bge-m3`: mismo nombre de modelo cambiado, 1024 dimensiones y 8192 de contexto; el codigo de `SentenceTransformer` y `FlagEmbedding` no requiere cambios.
+- Reranking en dos etapas: recuperar con `bge-m3-italian` y reordenar con `BAAI/bge-reranker-v2-m3`, que eleva el nDCG@10 de 0,796 a 0,821 sobre 2.000 consultas.
+- Deduplicacion y clustering de contenidos italianos (noticias, reseñas, tickets): la tarea `SIB200ClusteringS2S` esta registrada en MTEB con 0,342 de puntuacion principal.
+- Integracion en Text Embeddings Inference o fastembed para servicios HTTP de embeddings con cuantizacion int8.
 
 ## Benchmarks y rendimiento
 
-Recuperación en italiano, nDCG@10, comparación con bootstrap pareado de 10.000 muestras:
+Recuperacion en italiano, nDCG@10. Evaluacion con el mismo codigo y bootstrap emparejado de 10.000 muestras; pasajes cortos sobre mMARCO-it dev (6.304 consultas, 206k pasajes) y documentos largos sobre MLDR-it test (200 consultas, 10k documentos a 8192 tokens).
 
-| Tarea | BAAI/bge-m3 | bge-m3-italian v1.1 | Diferencia |
+| Tarea | BAAI/bge-m3 | bge-m3-italian v1.0 | bge-m3-italian v1.1 | Delta v1.1 vs base |
+|---|---|---|---|---|
+| Pasajes cortos, denso | 0,751 | 0,777 | 0,777 | +0,027 (IC [0,021; 0,032]) |
+| Pasajes cortos, hibrido | 0,752 | 0,787 | 0,783 | +0,031 (IC [0,026; 0,037]) |
+| Documentos largos, disperso | 0,740 | 0,736 | 0,781 | +0,041 (IC [0,005; 0,080]) |
+| Documentos largos, hibrido | 0,693 | 0,692 | 0,748 | +0,055 (IC [0,025; 0,087]) |
+| Documentos largos, denso | 0,627 | 0,595 | 0,609 | -0,019 (no significativo) |
+| Pasajes cortos, disperso | 0,474 | 0,482 | 0,450 | -0,023 |
+
+Tareas italianas de MTEB (solo subconjunto en italiano, solo embeddings densos; ninguna usada en entrenamiento):
+
+| Tarea MTEB (puntuacion principal) | BAAI/bge-m3 | bge-m3-italian | multilingual-e5-large |
 |---|---|---|---|
-| Pasajes cortos, dense | 0.751 | 0.777 | +0.027 · IC [.021, .032] |
-| Pasajes cortos, híbrido | 0.752 | 0.783 | +0.031 · IC [.026, .037] |
-| Documentos largos, sparse | 0.740 | 0.781 | +0.041 · IC [.005, .080] |
-| Documentos largos, híbrido | 0.693 | 0.748 | +0.055 · IC [.025, .087] |
-| Documentos largos, dense | 0.627 | 0.609 | −0.019 · no significativo |
-| Pasajes cortos, sparse | 0.474 | 0.450 | −0.023 · ver limitaciones |
+| XPQARetrieval | — | 0,762 | 0,743 |
+| STS22.v2 | 0,801 | 0,799 | 0,769 |
+| SIB200ClusteringS2S | 0,361 | 0,342 | — |
+| WebFAQRetrieval | — | 0,778 | 0,781 |
+| JuriFindITRetrieval | — | 0,617 | 0,594 |
+| BelebeleRetrieval | 0,936 | 0,932 | 0,951 |
 
-Pasajes cortos: mMARCO-it dev, 6.304 consultas sobre 206.000 pasajes. Documentos largos: MLDR-it test, 200 consultas sobre 10.000 documentos a 8192 tokens.
-
-Pipeline con reranker (2.000 consultas):
+Pipeline de dos etapas (2.000 consultas):
 
 | Pipeline | nDCG@10 |
 |---|---|
-| bge-m3-italian solo | 0.796 |
-| bge-m3-italian + BAAI/bge-reranker-v2-m3 | 0.821 |
+| bge-m3-italian solo | 0,796 |
+| bge-m3-italian + BAAI/bge-reranker-v2-m3 | 0,821 |
 
-Resultados MTEB en tareas italianas (puntuación principal):
-
-| Tarea | BAAI/bge-m3 | bge-m3-italian | multilingual-e5-large |
-|---|---|---|---|
-| XPQARetrieval | 0.530 | 0.762 | 0.473 |
-| STS22.v2 | 0.700 | 0.799 | 0.643 |
-| SIB200ClusteringS2S | 0.256 | 0.342 | 0.396 |
-| WebFAQRetrieval | 0.765 | 0.778 | 0.807 |
-| JuriFindITRetrieval | no disponible | 0.617 | 0.594 |
-| BelebeleRetrieval | no disponible | 0.932 | 0.951 |
-
-Verificación de formatos en STS22 (italiano, Spearman): PyTorch 0.7995, ONNX fp32 0.7995 con coseno 1.0000 respecto a los embeddings originales, int8 0.8019 en hardware AVX-512 VNNI.
+Consistencia de los formatos ONNX frente a PyTorch en STS22 italiano (Spearman): PyTorch 0,7995; ONNX fp32 0,7995 con coseno 1,0000 respecto a los embeddings originales; int8 0,8019 en hardware AVX-512 VNNI.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia en fp16: aproximadamente 1,2 GB para los pesos (567 millones de parámetros), más memoria para activaciones según la longitud de secuencia; con 8192 tokens el consumo de activaciones crece de forma notable.
-- VRAM estimada en fp32: aproximadamente 2,3 GB solo para pesos.
-- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM para secuencias cortas; para lotes grandes o contexto de 8192 tokens se recomienda A100, H100 o RTX 4090.
-- Cabe en GPU de consumo: sí, en RTX 3060, RTX 4060, RTX 4070, RTX 4090 y similares, especialmente con fp16 y lotes moderados.
-- Despliegue en CPU: viable con el archivo ONNX int8 (`model_qint8_avx512_vnni.onnx`), de 0,57 GB, compatible con Text Embeddings Inference, fastembed y el backend ONNX de sentence-transformers.
-- Opciones de despliegue: sentence-transformers, FlagEmbedding, Text Embeddings Inference (endpoints compatibles), fastembed, ONNX Runtime.
-- Latencia y throughput: no disponibles en la información proporcionada. El autor indica que el entrenamiento se realizó en una GPU de 48 GB durante unas 6 horas, pero no se publican cifras de inferencia.
+- VRAM para inferencia en PyTorch fp32: no se indica cifra concreta en la informacion disponible; con 568 M de parametros el peso ronda los 2,3 GB en fp32 y ~1,1 GB en fp16, a lo que se suma la activacion (relevante con contextos de 8192 tokens).
+- El propietario entrenó con una GPU de 48 GB (1 epoca, 5496 pasos, ~6 horas), aunque eso corresponde al entrenamiento, no a la inferencia.
+- Opcion CPU totalmente soportada mediante ONNX int8: 0,57 GB, coseno 0,994 frente a PyTorch; compatible con AVX-512 VNNI y con ARM.
+- Opcion ONNX fp32: `onnx/model.onnx`, con embeddings identicos al modelo PyTorch (coseno 1,0000).
+- Los pesos completos del repositorio ocupan 7,4 GB, incluidos los artefactos ONNX y las cabezas `sparse_linear.pt` y `colbert_linear.pt`.
+- Frameworks de despliegue: `sentence-transformers` (backend PyTorch y backend ONNX), `FlagEmbedding` (`BGEM3FlagModel`), `fastembed` (Qdrant), Text Embeddings Inference y el formato `endpoints_compatible` del Hub.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Idiomas | nDCG@10 pasajes cortos (dense) | STS22.v2 |
-|---|---|---|---|---|---|---|
-| bge-m3-italian | 567,8 M | 8192 | MIT | Italiano | 0.777 | 0.799 |
-| BAAI/bge-m3 | 567,8 M | 8192 | MIT | Multilingüe | 0.751 | 0.700 |
-| multilingual-e5-large | no disponible | no disponible | MIT | Multilingüe | no disponible | 0.643 |
+| Modelo | Parametros | Contexto | Licencia | Recuperacion italiana (nDCG@10 segun datos citados) |
+|---|---|---|---|---|
+| albertobarnabo/bge-m3-italian | ~568 M | 8192 | MIT | Pasajes cortos hibrido 0,783; documentos largos hibrido 0,748 |
+| BAAI/bge-m3 | ~568 M | 8192 | MIT | Pasajes cortos hibrido 0,752; documentos largos hibrido 0,693 |
+| multilingual-e5-large | No disponible en la informacion | No disponible en la informacion | No disponible en la informacion | XPQARetrieval 0,743; JuriFindITRetrieval 0,594; WebFAQRetrieval 0,781 |
 
-bge-m3-italian mejora al modelo base en recuperación italiana y en STS22, pero queda por debajo de multilingual-e5-large en SIB200ClusteringS2S (0.342 frente a 0.396), WebFAQRetrieval (0.778 frente a 0.807) y BelebeleRetrieval (0.932 frente a 0.951). En JuriFindITRetrieval supera a e5-large (0.617 frente a 0.594). Frente a BAAI/bge-m3 mantiene idéntica arquitectura, dimensión y contexto, por lo que la sustitución no requiere cambios de código.
+Comparativa en tareas MTEB italianas densas: `bge-m3-italian` gana en XPQARetrieval (0,762 vs 0,743 de e5-large) y en JuriFindITRetrieval (0,617 vs 0,594); queda por detras de e5-large en WebFAQRetrieval (0,778 vs 0,781) y BelebeleRetrieval (0,932 vs 0,951), y por detras del `bge-m3` base en STS22.v2 (0,799 vs 0,801) y SIB200ClusteringS2S (0,342 vs 0,361).
 
 ## Limitaciones y advertencias
-
-- La cabeza sparse empeora en pasajes cortos: 0.450 frente a 0.474 del modelo base (−0.023). El autor remite a la sección de limitaciones de la model card para explicar esta caída.
-- La representación dense en documentos largos no mejora de forma significativa (0.609 frente a 0.627, diferencia no significativa), por lo que en ese escenario conviene usar el modo híbrido o sparse.
-- El modelo está especializado en italiano; aunque el base sea multilingüe, no se garantiza el rendimiento en otras lenguas tras el fine-tune.
-- Riesgo de alucinación no aplicable directamente al ser un modelo de embeddings, pero los sistemas RAG que lo usen heredan el riesgo de recuperar pasajes irrelevantes cuando la similitud no capture la intención de la consulta.
-- Sesgos: no se documentan análisis de sesgo en la información disponible; al entrenarse sobre mMARCO-it, puede heredar sesgos de dominio y de traducción del corpus original.
-- Aproximadamente el 9,5 % de los pasajes se descartaron por mojibake en la traducción de origen, lo que puede introducir cobertura desigual en determinados temas.
-- La licencia MIT permite uso comercial sin restricciones conocidas, pero conviene verificar las condiciones de los datos de entrenamiento (mMARCO) para usos sensibles.
-- Para producción se recomienda combinar el modelo con un reranker; sin él, el nDCG@10 cae de 0.821 a 0.796 en el pipeline evaluado.
-- Las cabezas sparse y ColBERT no están incluidas en los archivos ONNX; solo la dense. Para búsqueda híbrida es necesario usar los pesos PyTorch y `sparse_linear.pt` / `colbert_linear.pt`.
+- Regresion en representaciones dispersas sobre pasajes cortos: 0,450 frente a 0,474 del modelo base (delta -0,023); la propia model card remite a sus limitaciones.
+- Regresion no significativa en recuperacion densa de documentos largos: 0,609 frente a 0,627 del base (IC no significativo).
+- Ligera perdida en tareas MTEB no orientadas a recuperacion: STS22.v2 (-0,002) y SIB200ClusteringS2S (-0,019) frente al base.
+- Entrenado exclusivamente con datos en italiano: no hay garantia de comportamiento multilingue equivalente al modelo base pese a compartir arquitectura XLM-RoBERTa.
+- Riesgo de alucinacion no aplica estrictamente (no genera texto), pero el modelo puede recuperar pasajes incorrectos si el indice o la segmentacion son deficientes; se recomienda reranker.
+- Las cabezas dispersa y ColBERT no estan incluidas en los ficheros ONNX: solo funcionan en rutas PyTorch/FlagEmbedding (`sparse_linear.pt`, `colbert_linear.pt`).
+- Aproximadamente el 9,5 % de los pasajes de mMARCO-it se descartaron por *mojibake*; el modelo no ha visto ese tipo de texto degradado.
+- Licencia MIT, sin restricciones conocidas de uso comercial; aun asi, al derivar de `BAAI/bge-m3`, conviene revisar los terminos del modelo base.
+- Adopcion muy baja en el Hub (1 like, 321 descargas a fecha de la informacion); la madurez y el soporte comunitario son limitados.
+- Las cifras de mejora se han medido con bootstrap emparejado sobre las tareas citadas; el intervalo de confianza de documentos largos dispersos es amplio ([0,005; 0,080]).
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/albertobarnabo/bge-m3-italian
 - Modelo base: https://huggingface.co/BAAI/bge-m3
 - Reranker recomendado: https://huggingface.co/BAAI/bge-reranker-v2-m3
-- Dataset de entrenamiento: https://huggingface.co/datasets/unicamp-dl/mmarco
-- Dataset de evaluación de documentos largos: https://huggingface.co/datasets/Shitao/MLDR
+- Dataset mMARCO: https://huggingface.co/datasets/unicamp-dl/mmarco
+- Dataset MLDR-it: https://huggingface.co/datasets/Shitao/MLDR
 - Resultados MTEB del modelo: https://github.com/embeddings-benchmark/results/tree/main/results/albertobarnabo__bge-m3-italian
-- Repositorio mteb: https://github.com/embeddings-benchmark/mteb
+- Repositorio MTEB: https://github.com/embeddings-benchmark/mteb
 - Leaderboard MTEB: https://huggingface.co/spaces/mteb/leaderboard
 - Text Embeddings Inference: https://github.com/huggingface/text-embeddings-inference
-- FlagEmbedding: no disponible como enlace en la información proporcionada
+- Imagen de resultados citada en la model card: `results.png` (en el repositorio del modelo)

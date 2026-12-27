@@ -2,108 +2,99 @@
 
 ## Resumen
 
-Renesas/Gemma-4-E2B-it-GGUF es un paquete de distribucion en formato GGUF de Gemma-4-E2B-it, el modelo de lenguaje de la familia Gemma 4 de Google ajustado por instrucciones, empaquetado por Renesas Electronics para su ejecucion en la plataforma automotriz y de alto rendimiento R-Car X5H con unidad de procesamiento neural NPX6. El objetivo no es ofrecer un modelo nuevo, sino un artefacto especifico de despliegue (cuantizaciones, binarios y graficas optimizadas para NPU) que permite ejecutar inferencia de texto en hardware embebido de Renesas con una huella de memoria reducida.
+Gemma-4-E2B-it-GGUF es la distribucion en formato GGUF del modelo Gemma 4 E2B-it de Google, publicada por Renesas para su plataforma R-Car X5H con NPU NPX6. Se trata de un modelo decoder-only de la familia Gemma 4 en su variante "E2B" (parametros elasticos, aproximadamente 2.000 millones de parametros efectivos), ajustado para instrucciones y orientado a generacion de texto y chat. Esta version es exclusivamente de texto: la entrada de imagen, audio y video se anuncia como "proximamente", aunque el repositorio ya incluye artefactos para audio.
 
-La arquitectura subyacente es un transformer decoder-only de tipo "E2B" (elastic parameters) con ~4.647.450.147 parametros totales segun los metadatos del Hub, aunque el autor describe un modelo con ~2B de parametros efectivos. Esta version se limita a entrada y salida de texto; imagen, audio y video se anuncian como capacidades en hoja de ruta parcialmente implementada (audio) o futura (imagen y video).
+El modelo base cuenta con 4.647.450.147 parametros en sus pesos completos segun los metadatos del Hub, frente a los aproximadamente 2.000 millones de parametros efectivos que sugiere la nomenclatura E2B, lo que indica una arquitectura con parametros elasticos que activa solo una parte en cada pasada. El repositorio ocupa 18,0 GB y acumula 1.927 descargas desde su creacion el 16 de septiembre de 2026.
 
-Su relevancia radica en que demuestra la integracion real de un LLM instructivo de ~2B efectivos en un NPU (NPX6) con rendimiento medido: 11,3 tokens/s en FP16 y 27,2 tokens/s en W4A16 en una sola NPU de 12 nucleos a 1066 MHz. El paquete incluye un runner Linux, firmware y graficas cuantizadas int4/int8 ya compiladas para la placa R-Car X5H.
+Su relevancia practica radica en que Renesas proporciona un runner nativo (version 0.1.0 para FP16 y 0.3.0 para W4A16) con grafos NPU precompilados, firmware y modulos de kernel, de modo que el modelo puede ejecutarse en hardware empotrado de automocion e industrial sin compilacion en placa. Es la via de despliegue de Gemma 4 en el SoC R-Car X5H con aceleracion NPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Gemma 4 decoder-only (E2B, parametros elasticos) |
-| Parametros totales | 4.647.450.147 (metadatos Hub); ~2B efectivos segun el autor |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP16 (GGUF F16) y W4A16 (4-bit pesos, 16-bit activaciones) en hoja de ruta; graficas NPU int4/int8 |
-| Idiomas soportados | no disponible en la informacion proporcionada |
-| Licencia | gemma (Gemma Terms of Use) |
-| Formato de pesos | GGUF (F16) y safetensors para el codificador de audio |
+| Arquitectura | Transformer decoder-only de Gemma 4, variante E2B con parametros elasticos |
+| Parametros totales | 4.647.450.147 (pesos completos segun metadatos del Hub); ~2B efectivos por la nomenclatura E2B |
+| Parametros activos | No disponible (no se especifica el numero exacto de parametros activos en la informacion proporcionada) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | FP16 (disponible, GGUF de 9,3 GB y 601 tensores); W4A16 (4 bits en pesos, 16 bits en activaciones, disponible en el runner 0.3.0); W8A8 en NPX_Toolkit; int4 e int8 embebidos en los grafos NPU |
+| Idiomas soportados | No disponible |
+| Licencia | Gemma |
+| Formato de pesos | GGUF (FP16), safetensors (torre de audio, ~615 MB, 752 tensores), grafos NPU propietarios con coeficientes int4/int8 (~2,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-Gemma-4-E2B-it deriva del modelo google/gemma-4-E2B-it, un transformer decoder-only de la familia Gemma 4 con parametros "elasticos" (el sufijo E2B indica ~2B efectivos). El repositorio de Renesas no anade entrenamiento propio: distribuye los pesos del modelo base junto con graficas de inferencia compiladas para la NPU NPX6, cuantizadas internamente en int4 e int8, mas un runner para Linux. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni el metodo de alineacion (RLHF/DPO) del modelo base.
+El modelo es un transformer decoder-only de la familia Gemma 4 en su variante E2B, que emplea parametros elasticos: el checkpoint completo contiene 4,65 GeV de pesos, aunque el modelo esta disenado para operar con aproximadamente 2.000 millones de parametros efectivos. Esta disenado para ejecutarse sobre la NPU NPX6 del SoC Renesas R-Car X5H, con grafos NPU precompilados que ya incorporan los coeficientes int4 e int8, de modo que los pesos FP16 del GGUF se aprovechan junto a las representaciones cuantificadas internas de la NPU.
 
-Detalles tecnicos del paquete: el GGUF FP16 ocupa 9,3 GB y contiene 601 tensores; el runner lee los pesos de texto del GGUF y, si se habilita audio, carga el codificador de audio desde un safetensors separado de ~615 MB (752 tensores: `model.audio_tower.*` y `model.embed_audio.*`). El instalador incluye 14 ELFs de firmware por cada NPU, modulos de nucleo (snps_accel, snps_arcsync, snps_rproc) y graficas con sus coeficientes int4/int8 de ~2,5 GB. Todo esta precompilado para la placa: no se compila nada en el dispositivo.
+Los datos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada; la model card remite a la model card oficial de Gemma 4 de Google para los detalles del entrenamiento. Como innovaciones tecnicas destacables en esta distribucion, el runner de Renesas separa la torre de texto (GGUF FP16) de la torre de audio (safetensors extraido del checkpoint de 10 GB mediante peticiones HTTP con rangos), soporta entrada de audio en clips de 16 kHz mono de hasta 30 segundos y ofrece un instalador autodescomprimible con firmware NPU (14 ELFs por NPU), modulos de kernel (`multi_cma`: `snps_accel`, `snps_arcsync`, `snps_rproc`) y scripts de arranque de la NPU.
 
 ## Capacidades
 
-- Generacion de texto y chat conversacional (entrada y salida solo de texto en esta version).
-- Ajuste por instrucciones del modelo base (E2B-it).
-- Entrada de audio opcional mediante un codificador de audio separado (wav 16 kHz mono, hasta 30 segundos).
-- Encodificacion de audio medida en hardware: 81,6 ms para un clip de 30 segundos en W8A8.
-- Plantilla de chat incluida (`chat_template.jinja`).
-- Soporte de tool calling / function calling: no disponible en la documentacion de este repositorio.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la documentacion de este repositorio.
-- Capacidades multilingues: no disponibles.
-- Image y video input: anunciados como "coming soon".
+- Generacion de texto y conversacion multi-turno en modo instruct (etiqueta `conversational`, plantilla de chat incluida en `chat_template.jinja`).
+- Razonamiento y comprension de lenguaje natural propios de un modelo instruct de la familia Gemma 4.
+- Procesamiento de entrada de audio mediante la torre de audio del checkpoint base, con clips de 16 kHz mono de hasta 30 segundos (codificacion de audio medible en 81,6 ms para un clip de 30 segundos en la X5H).
+- Capacidad prevista de imagen y video con los futuros proyectores multimodales (mmproj), marcados como "proximamente" en la hoja de ruta.
+- Ejecucion acelerada en NPU con cuantizaciones mixtas: FP16, W4A16 y W8A8 segun el artefacto y el runner.
+- Compatible con endpoints del Hub (`endpoints_compatible`).
+- No disponible en la informacion proporcionada: soporte de tool calling o function calling, capacidades de agentes, codigo y matematicas especificas, y cobertura multiidioma detallada.
+- Modo "thinking": no se menciona en la informacion disponible.
 
 ## Casos de uso
 
-- Asistentes conversacionales embebidos en el vehiculo: el runner ejecuta chat de texto sobre la NPU NPX6 dentro del sistema R-Car X5H, sin GPU dedicada, con 27,2 tokens/s (cold) o 29,5 tokens/s (warmup) en W4A16, suficiente para interacciones de voz-a-texto y texto-a-respuesta en cabina.
-- Procesamiento de comandos de voz con audio: el codificador de audio acepta clips de hasta 30 segundos (16 kHz mono) y los transcribe/procesa en 81,6 ms, permitiendo pipelines de asistente en el borde sin salir del SoC.
-- Informacion operativa en pantallas de instrumentacion: generar resumenes o mensajes para el cuadro de instrumentos a partir de datos del vehiculo, aprovechando que el paquete incluye toda la pila (kernel modules, firmware, runner) preintegrada.
-- Inferencia local en cajas de gateway o centralitas con xOS v4.34: el repositorio ofreceria un artefacto listo para instalar con `setup_npu.sh` y un unico ejecutable (`gemma4-e2b-runner <PROMPT>`), reduciendo el trabajo de integracion en produccion automotriz.
-- Prototipado de agentes para pruebas de hardware (HIL): el autor reporta mediciones con hardware-in-the-loop; el runner permite evaluar el modelo en placa real antes de fijar un diseño de producto.
-- Tareas de generacion de texto en equipos con restriccion de memoria: el modelo E2B con ~2B efectivos y cuantizacion W4A16 encaja en presupuestos de memoria menores que un LLM de 7B, habilitando asistentes en paneles y dispositivos con recursos acotados.
-- Evaluacion de la puerta Gemma 4 para fabricantes Tier-1: el paquete permite probar calidad de chat/instrucciones del modelo base de Google sobre hardware Renesas, con la hoja de ruta hacia audio, imagen y video como ventaja comercial.
+- Asistentes conversacionales en vehiculo o cabina automotriz: el modelo se ejecuta localmente sobre la NPU de la R-Car X5H con el runner de Renesas, ofreciendo chat de texto en el propio SoC con una latencia de decodificacion de 27,2-29,5 tokens/s en W4A16, adecuada para interacciones de voz a texto en tiempo real.
+- Procesamiento de comandos de voz transcritos en sistemas empotrados: con la torre de audio se pueden transcribir o codificar clips de hasta 30 segundos (81,6 ms por clip de 30 s a 30,7 tokens/s equivalentes de audio), habilitando interfaces por voz sin salir del dispositivo.
+- Prefill rapido en pipelines de dialogo de contexto largo: con W4A16, el modelo procesa 829 tokens de entrada en 0,708 s en frio (1170 tokens/s) y 0,577 s en caliente (1436 tokens/s), lo que permite ventanas de prefill de unos pocos miles de tokens compatibles con respuestas interactivas.
+- Despliegue en sistemas de informacion y entretenimiento de automocion: al ser un artefacto GGUF compatible con `endpoints_compatible`, puede integrarse en servicios locales o remotos expuestos a traves de interfaces estandar de inferencia.
+- Evaluacion de modelos en silicona empotrada: investigadores que necesiten medir el rendimiento de Gemma 4 en hardware NPU pueden usar el instalador autodescomprimible (runner 0.3.0) para reproducir las cifras publicadas (11,3 tokens/s en FP16, 27,2-29,5 tokens/s en W4A16) sin compilaciones en la placa.
+- Prototipado de asistentes industriales de texto en dispositivos con memoria limitada: el modelo en W4A16 reduce el coste de memoria y aprovecha los grafos NPU de 2,5 GB, lo que permite ejecutar un modelo de la familia Gemma 4 en un SoC dedicado con acceso root y aproximadamente 2 GB de disco libre para el paquete.
+- Investigacion de cuantizacion para hardware dedicado: la disponibilidad de las variantes FP16, W4A16 e int8 en los grafos permite estudiar el impacto de la cuantizacion mixta sobre la precision y el throughput en la NPU NPX6.
 
 ## Benchmarks y rendimiento
 
-El repositorio publica rendimiento medido (no precision de benchmarks) sobre Renesas R-Car X5H (xOS-v4.34, NPX_Custom), 1 NPU, 12 nucleos, 1066 MHz, batch size 1, entrada de texto:
+La model card indica explicitamente que la precision (accuracy) esta "por determinar" y no se ha medido o publicado para este repositorio. Los unicos datos publicados son de rendimiento (throughput) en la plataforma Renesas R-Car X5H (xOS-v4.34, NPX_Custom), hardware-in-the-loop, con 1 NPU, 12 nucleos, 1066 MHz y batch size 1:
 
-| Modelo | Precision | Dispositivo | Rendimiento | Tipo |
+| Fase | Precision | Dispositivo | Rendimiento | Tipo |
 |---|---|---|---|---|
-| decode | FP16 | X5H · 1 NPU · 12 core · 1066 MHz | 11,3 tokens/s | Medido |
-| decode | W4A16 | X5H · 1 NPU · 12 core · 1066 MHz | 27,2 tokens/s (cold), 29,5 tokens/s (warmup) | Medido |
-| prefill | W4A16 | X5H · 1 NPU · 12 core · 1066 MHz | input 829 tokens: 0,708 s @ 1170 tps (cold); 0,577 s @ 1436 tps (warmup) | Medido |
-| audio-encode | W8A8 | X5H · 1 NPU · 12 core · 1066 MHz | clip de 30 s: 81,6 ms | Medido |
+| Decodificacion | FP16 | X5H, 1 NPU, 12 nucleos, 1066 MHz | 11,3 tokens/s | Medido |
+| Decodificacion | W4A16 | X5H, 1 NPU, 12 nucleos, 1066 MHz | 27,2 tokens/s (frio), 29,5 tokens/s (caliente) | Medido |
+| Prefill (829 tokens de entrada) | W4A16 | X5H, 1 NPU, 12 nucleos, 1066 MHz | 0,708 s a 1170 tokens/s (frio), 0,577 s a 1436 tokens/s (caliente) | Medido |
+| Codificacion de audio (clip de 30 s) | W8A8 | X5H, 1 NPU, 12 nucleos, 1066 MHz | 81,6 ms | Medido |
 
-En precision (MMLU, HumanEval, GSM8K u otros) el autor indica: "TBD — not yet measured/published for this repo". No se han publicado resultados de benchmarks de precision en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Plataforma obligatoria: placa Renesas R-Car X5H (b001, doble NPX48K, acceso root) con xOS-v4.34 y NPU NPX6. El paquete no esta pensado para ejecutarse con el stack estandar de GPU o CPU.
-- Almacenamiento libre: ~2 GB para el paquete de instalacion y ~2,5 GB adicionales una vez instalado (graficas con coeficientes int4/int8).
-- Pesos de texto: `gemma-4-E2B-it-F16.gguf`, 9,3 GB, 601 tensores.
-- Pesos de audio (opcional): `gemma-4-E2B-it-audio.safetensors`, ~615 MB, extraibles del checkpoint de 10 GB de google/gemma-4-E2B-it mediante peticiones HTTP range.
-- GPU recomendadas: no disponible; el artefacto es para NPU integrada en SoC Renesas, no para A100/H100/RTX 4090.
-- Consumer GPU (RTX 4090, etc.): no es el escenario documentado; el paquete se distribuye como binarios y graficas especificas de la placa, por lo que no hay soporte declarado para llama.cpp, Ollama, vLLM o TGI en este repositorio.
-- Despliegue: instalador Linux autodescomprimible (`gemma4-e2b-runner-0.1.0-Linux.sh` para FP16, `gemma4-e2b-runner-0.3.0-Linux.sh` para W4A16), `setup_npu.sh` para inicializar la NPU y ejecucion con `./gemma4-e2b-runner <PROMPT>`.
-- Latencia y throughput estimados: ver tabla anterior (11,3 tokens/s FP16; 27,2-29,5 tokens/s W4A16; prefill 1170-1436 tokens/s; audio-encode 81,6 ms por 30 s).
+- Plataforma de ejecucion oficial: placa Renesas R-Car X5H (revision b001, doble NPX48K) con NPU NPX6 y acceso root, sistema xOS-v4.34.
+- Memoria y disco: el repositorio ocupa 18,0 GB, pero para ejecutar en la placa se necesita aproximadamente 2 GB para el paquete instalador y unos 2,5 GB adicionales una vez instalado (grafos NPU con coeficientes int4/int8); el GGUF FP16 de texto pesa 9,3 GB (601 tensores) y la torre de audio opcional unos 615 MB.
+- Cuantizacion: FP16 (9,3 GB de pesos de texto) para el runner 0.1.0; W4A16 (4 bits en pesos) y W8A8 con NPX_Toolkit para el runner 0.3.0.
+- No hay datos publicados sobre ejecucion en GPU consumer (RTX 4090 y similares), A100, H100 u otras GPUs diferentes a la plataforma Renesas, ni sobre despliegue con vLLM, llama.cpp, Ollama o TGI; el unico runtime documentado es el runner propietario de Renesas.
+- Latencia y throughput: ver la tabla de la seccion anterior (11,3 tokens/s en FP16 y 27,2-29,5 tokens/s en W4A16 en decodificacion, con 1 NPU a 1066 MHz y batch 1).
+- El instalador es autodescomprimible y no compila nada en la placa; requiere el binario correspondiente a la version de xOS (rcar-x5hv1, xOS-v4.34).
 
 ## Comparativa con modelos similares
 
-No hay datos comparativos publicados en la informacion disponible que enfrenten este paquete con alternativas. Como referencia de categoria, la tabla siguiente resume lo que se puede inferir sin inventar datos adicionales:
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Gemma-4-E2B-it-GGUF (Renesas) | 4.647.450.147 totales (~2B efectivos) | No disponible | 11,3 tokens/s (FP16) y 27,2-29,5 tokens/s (W4A16) en R-Car X5H, 1 NPU, 1066 MHz | Gemma | GGUF FP16 + runner NPU; W4A16 y multimodal en preparacion |
+| google/gemma-4-E2B-it | Misma base (E2B) | No disponible | No disponible en la informacion proporcionada | Gemma | Checkpoint original de Google (safetensors de 10 GB), segun referencias de la model card |
+| Otros modelos de la misma categoria | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-| Aspecto | Renesas/Gemma-4-E2B-it-GGUF | google/gemma-4-E2B-it (base) | Otros GGUF comunitarios de Gemma 4 E2B |
-|---|---|---|---|
-| Parametros totales | 4.647.450.147 (Hub); ~2B efectivos | Igual (es el modelo fuente) | no disponible |
-| Contexto | no disponible | no disponible | no disponible |
-| Licencia | gemma | gemma | no disponible |
-| Hardware objetivo | NPU NPX6 en R-Car X5H | GPU/CPU genericos | CPU/GPU genericos (chasqui) |
-| Cuantizaciones | FP16 y W4A16 (graficas int4/int8) | pesos completos | no disponible |
-| Rendimiento | 11,3 / 27,2 / 29,5 tokens/s en NPU | no disponible | no disponible |
+La comparativa se limita al modelo base de Google, ya que la informacion proporcionada no incluye datos de otros modelos de tamano o tarea equivalentes.
 
 ## Limitaciones y advertencias
 
-- Version text-only en esta entrega: sin imagen, video ni (en la documentacion principal) audio; el soporte de imagen y video figura como "coming soon".
-- Precision (exactitud de respuestas): sin benchmarks publicados; el autor marca la seccion de precision como "TBD". No hay evidencia de calidad en tareas estandar.
-- Dependencia cerrada de hardware: requiere placa R-Car X5H con NPU NPX6 y xOS-v4.34; no es un GGUF portable para llama.cpp, Ollama o GPU de escritorio.
-- Riesgo de alucinacion: inherente a un LLM de ~2B efectivos; el paquete no documenta medidas de mitigacion.
-- Sesgos e idiomas: no se especifica la cobertura linguistica ni se documentan sesgos del modelo fuente en esta information.
-- Licencia: Gemma Terms of Use; uso comercial permitido con condiciones que deben revisarse (restricciones de uso prohibido y obligaciones de politica de uso aceptable).
-- Mantenimiento: el artefacto se actualiza con fecha 2026-12-23 y el autor Renesas no tiene historial de seguimiento destacado en el Hub; conviene verificar integridad con los hash SHA-256 proporcionados.
-- Dependencia de artefactos externos: el GGUF F16 se descarga desde un tercero (SthRen0125) y el audio requiere extraccion selectiva del checkpoint de Google, lo que anade riesgo de cadena de suministro.
+- Version solo de texto: la entrada de imagen, audio y video no esta soportada todavia en esta release; audio y video se anuncian como "proximamente" y el proyector de vision (mmproj) aun no esta disponible.
+- Precision (accuracy) sin medir ni publicar: la model card marca los benchmarks de calidad como "TBD", de modo que no hay evidencia publicada del rendimiento en tareas de conocimiento, codigo o matematicas para esta distribucion.
+- Dependencia total de hardware Renesas R-Car X5H: el runner, el firmware NPU y los modulos de kernel estan compilados para esa placa y version de xOS (v4.34); no se documenta ejecucion en GPU ni en otros SoC.
+- La extraccion de la torre de audio requiere descargar 752 tensores (`model.audio_tower.*`, `model.embed_audio.*`) del checkpoint de 10 GB de Google y verificar el hash sha256 del GGUF; el runner espera una estructura de directorios concreta.
+- La licencia es Gemma, con las condiciones de uso de Google asociadas; debe revisarse el texto de licencia completo antes de uso comercial.
+- Riesgo de alucinacion y sesgos: no hay informacion especifica en la documentacion proporcionada sobre sesgos conocidos, idiomas soportados ni evaluaciones de seguridad; aplicar las mismas precauciones que en cualquier modelo de lenguaje de este tamano.
+- Ambiguedad de parametros: el Hub reporta 4,65 GeV de pesos completos frente a los ~2B efectivos de la nomenclatura E2B; el consumo de memoria real depende del artefacto y de los grafos NPU precompilados.
+- La cuantizacion W4A16 y el soporte multimodal estan en la hoja de ruta como "proximamente" en algunos puntos del documento (la tabla de artefactos contradice la seccion de hoja de ruta, donde W4A16 aparece ya completado); conviene validar la disponibilidad efectiva de cada artefacto en el repositorio.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/Renesas/Gemma-4-E2B-it-GGUF
+- Modelo en Hugging Face: https://huggingface.co/Renesas/Gemma-4-E2B-it-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-E2B-it
 - Model card oficial de Gemma 4: https://ai.google.dev/gemma/docs/core/model_card_4
-- Banner de Gemma 4: https://ai.google.dev/gemma/images/gemma4_banner.png
-- Descarga del GGUF F16 (tercero): https://huggingface.co/SthRen0125/google_gemma-4-E2B-it/resolve/main/gemma-4-E2B-it_text_model_gguf/gemma-4-E2B-it-F16.gguf
-- Renesas Electronics: https://www.renesas.com/en
-- Renesas productos y microcontroladores: https://www.renesas.com/en/products y https://www.renesas.com/en/products/microcontrollers-microprocessors
-- Wikipedia Renesas Electronics: https://en.wikipedia.org/wiki/Renesas_Electronics
+- Distribucion GGUF referenciada en la model card: https://huggingface.co/SthRen0125/google_gemma-4-E2B-it/resolve/main/gemma-4-E2B-it_text_model_gguf/gemma-4-E2B-it-F16.gguf
+- Repositorio citado en la model card: https://github.com/SthRen0125/google_gemma-4-E2B-it

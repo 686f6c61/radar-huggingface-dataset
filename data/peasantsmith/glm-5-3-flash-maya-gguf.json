@@ -5,7 +5,7 @@
   "author": "peasantsmith",
   "url": "https://huggingface.co/peasantsmith/GLM-5.3-Flash-Maya-GGUF",
   "created_at": "2026-10-07T07:25:49.000Z",
-  "updated_at": "2026-11-19T11:45:19.000Z",
+  "updated_at": "2026-12-27T00:01:57.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -27,7 +27,7 @@
     "feature-extraction"
   ],
   "likes": 149,
-  "downloads_30d": 2482181,
+  "downloads_30d": 2479859,
   "trending_score": 10,
   "parameters": 1171080448,
   "parameters_human": "1.17B",

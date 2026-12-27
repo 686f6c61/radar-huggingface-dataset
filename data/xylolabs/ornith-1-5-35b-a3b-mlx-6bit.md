@@ -2,108 +2,106 @@
 
 ## Resumen
 
-Ornith-1.5-35B-A3B-MLX-6bit es una cuantización de 6 bits en formato MLX del modelo ornith-ai/Ornith-1.5-35B-A3B, publicada por Xylolabs para su uso con la librería `mlx-lm` en Apple Silicon. Se trata de un modelo de mezcla de expertos (MoE) con una etiqueta de arquitectura `qwen3_5_moe`, construido por el equipo Ornith sobre Qwen3.5 y con un bucle de auto-mejora end-to-end que amplía el de Ornith-1.0.
+Ornith-1.5-35B-A3B-MLX-6bit es una cuantización en 6 bits, en formato MLX y safetensors, del modelo de mezcla de expertos ornith-ai/Ornith-1.5-35B-A3B, publicada por Xylolabs para su uso con la librería `mlx-lm` en hardware de Apple Silicon. El modelo base pertenece a la familia Ornith-1.5, un linaje construido sobre arquitecturas Qwen (Qwen3.5/Qwen3.6) y Gemma que se caracteriza por un bucle de auto-mejora end-to-end en el que se optimizan conjuntamente la generación de tareas, la construcción de andamiajes (harnesses) y los rollouts de solución mediante aprendizaje por refuerzo.
 
-El modelo base activa aproximadamente 3B parámetros por token, lo que lo sitúa en la categoría de MoE de tamaño medio con un coste de inferencia contenido pese a tener 35B parámetros totales. Según la model card del autor original, supera a Qwen 3.6-35B en benchmarks de código y agentes, y a modelos densos como Gemma 4-31B y Muse Glimmer-30B en tareas de codificación agéntica.
+El modelo base es un MoE de 35 000 millones de parámetros totales con aproximadamente 3 000 millones activos por token, orientado a tareas de codificación y agentes. Esta ficha describe la variante cuantizada por Xylolabs, no el modelo original: la conversión aplica cuantización por observación (OBS) en dos pasadas sobre las proyecciones de atención, el MLP de expertos y la cabeza de salida, manteniendo conv1d, A_log, dt_bias y normalizaciones en BF16/F32. Incluye además un borrador (drafter) MTP de 8 bits para decodificación especulativa en `oMLX`.
 
-Esta variante concreta destaca por su método de cuantización: 6 bits affine con group size 64 y optimización OBS en dos pasadas, con capas sensibles (gates de expertos, `shared_expert_gate`) mantenidas en 8 bits y normalizaciones, sesgos y parámetros SSM en BF16/F32 sin pérdida. Incluye además un drafter MTP de 8 bits de 905 MB para decodificación especulativa en `oMLX >= 0.8.6rc1`. La licencia es MIT.
+Es relevante ahora porque ofrece un modelo MoE de 35B con una huella de 29,07 GB (frente a 37,7 GB en 8 bits y 22,3 GB en 4 bits) pensado para equipos Apple y porque su autor publica métricas de fidelidad de cuantización (KL divergence y top-1 agreement) verificables, lo que permite evaluar el compromiso precisión/tamaño antes de desplegar.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE), etiqueta `qwen3_5_moe`, basada en Qwen3.5 con componentes de atención lineal (`linear_attn`) y módulos SSM (`Conv1d`, `A_log`, `dt_bias`) |
-| Parámetros totales | 35B (según denominación del modelo; recuento sin verificar por la plataforma) |
-| Parámetros activos | ~3B por token |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | 6-bit affine (group size 64) con OBS en dos pasadas; capas de gate en 8-bit affine; `Conv1d`, `A_log`, `dt_bias` y RMSNorms en BF16/F32 lossless. Existen variantes hermanas de 4-bit y 8-bit |
-| Idiomas soportados | No disponible |
-| Licencia | MIT (construido sobre Qwen3.5, Apache-2.0) |
-| Formato de pesos | safetensors en formato MLX; incluye `model-mtp.safetensors` (905 MB, drafter MTP de 8 bits, 44 tensores `language_model.mtp.*`) |
-| Tamaño del repositorio | 29,1 GB |
-| Librería | mlx (`mlx-lm`) |
-| Pipeline | text-generation |
+| Arquitectura | Mezcla de expertos (MoE) con capas de atención lineal (`linear_attn`) y autoatención clásica (`self_attn`), derivada de Qwen3.5 (`qwen3_5_moe`) |
+| Parametros totales | 35B (según el nombre del modelo y la model card; no disponible el desglose exacto) |
+| Parametros activos | ~3B por token (según la model card del modelo base) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 6-bit affine con group size 64 (pesos principales); 8-bit affine (gs=64) para `gate` y `shared_expert_gate`; BF16/F32 sin pérdida para `Conv1d`, `A_log`, `dt_bias` y `RMSNorms`; drafter MTP en 8 bits |
+| Idiomas soportados | no disponible |
+| Licencia | MIT (el modelo base se construye sobre Qwen3.5, bajo Apache-2.0) |
+| Formato de pesos | safetensors (MLX), con fichero adicional `model-mtp.safetensors` de 905 MB para `oMLX` |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del Ornith-1.5-35B-A3B original: un transformer con mezcla de expertos en el bloque MLP (`switch_mlp` con proyecciones `gate_proj`, `up_proj` y `down_proj`), un experto compartido (`shared_expert`) con su propio gate, y atención lineal (`linear_attn` con proyecciones `in_proj_qkv`, `in_proj_z`, `in_proj_a`, `in_proj_b` y `out_proj`) que convive con la atención estándar (`q_proj`, `k_proj`, `v_proj`, `o_proj`). La presencia de `Conv1d`, `A_log` y `dt_bias` en la lista de precisión indica componentes de tipo espacio de estados (SSM) integrados en el stack, lo que apunta a un diseño híbrido atención/SSM.
+El modelo base es un MoE que combina capas de atención lineal (`linear_attn` con proyecciones `in_proj_qkv`, `in_proj_z`, `in_proj_a`, `in_proj_b` y `out_proj`) y capas de autoatención estándar (`q_proj`, `k_proj`, `v_proj`, `o_proj`), con un MLP de expertos enrutado (`switch_mlp` con `gate_proj`, `up_proj`, `down_proj`) más un experto compartido (`shared_expert`) y puertas de enrutado. Activa unos 3B parámetros de los 35B totales. El modelo card indica que Ornith-1.5 extiende Ornith-1.0 (desarrollado sobre Qwen3.5 y Gemma 4 con preentrenamiento continuado y post-entrenamiento adicional) y que se entrena mediante un bucle de auto-mejora end-to-end con aprendizaje por refuerzo. No se especifica el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas concretas como DPO o RLHF estándar.
 
-El entrenamiento del modelo base se describe como un proceso de auto-mejora end-to-end que extiende Ornith-1.0 (desarrollado sobre Qwen3.5 y Gemma4 con pretraining continuado, mid-training y post-training adicionales). La innovación de Ornith-1.5 consiste en optimizar conjuntamente la generación de tareas, la construcción del scaffold y los rollouts de solución, en lugar de depender de un conjunto fijo de tareas curadas a mano: el sistema genera continuamente nuevas tareas de entrenamiento, descubre estrategias para resolverlas y mejora la política mediante refuerzo. El número exacto de tokens de entrenamiento y la composición del dataset no están disponibles en la información proporcionada.
-
-La cuantización aportada por Xylolabs utiliza OBS (optimización de segunda orden) en dos pasadas sobre los pesos del MoE (`switch_mlp`), con cuantización affine de 6 bits y group size 64. La model card indica que todas las comparativas de precisión se midieron en NVIDIA H200 con `mlx-lm` frente a BF16 en tres conjuntos: WikiText-2, chat y texto reservado (held-out).
+La innovación técnica destacable de la familia, según la documentación disponible, es la expansión del bucle de auto-mejora: en lugar de usar un conjunto fijo de tareas curadas a mano y andamiajes diseñados manualmente, Ornith-1.5 genera continuamente nuevas tareas de entrenamiento, descubre estrategias efectivas para resolverlas y mejora la política mediante refuerzo. Respecto al modelo base, no hay en la información proporcionada datos sobre el número de tokens de entrenamiento ni sobre la distribución exacta de los datasets.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés (pipeline `text-generation`, tags `conversational`).
-- Razonamiento y razonamiento multi-paso orientado a agentes: el modelo base se posiciona explícitamente por delante de Qwen 3.6-35B en benchmarks de código y agentes.
-- Codificación agéntica: la model card del autor original declara ventajas amplias frente a modelos densos como Gemma 4-31B y Muse Glimmer-30B.
-- Recuperación de información y uso en tareas de código (categories declareadas por el autor del modelo base; sin detalle de tool calling en la información disponible).
-- Decodificación especulativa mediante el drafter MTP de 8 bits incluido (`model-mtp.safetensors`), activable con `mtp_enabled = true` en `oMLX >= 0.8.6rc1`.
-- Arquitectura híbrida con atención lineal y componentes SSM, que reduce el coste de atención en secuencias largas.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generación de texto conversacional (`pipeline_tag: text-generation`).
+- Razonamiento y resolución de tareas de programación y agentes, según la model card del modelo base.
+- Capacidades de agente y razonamiento multi-paso (la model card menciona tareas agentic y harnesses de evaluación).
+- Codificación en producción: la familia Ornith-1.5 se posiciona expresamente para benchmarks de codificación y agentic coding.
+- Soporte de tool calling / function calling: no se menciona explícitamente en la información disponible.
+- Capacidades multilingües: no disponible.
+- Modo de pensamiento explícito (etiquetas think): no mencionado en la información disponible.
+- Visión y audio: no soportados (no se mencionan en la información disponible).
 
 ## Casos de uso
 
-- Asistentes de código locales en equipos Apple Silicon: el modelo se ejecuta con `mlx-lm.generate --model Xylolabs/Ornith-1.5-35B-A3B-MLX-6bit`, aprovechando la cuantización de 6 bits para reducir el footprint a 29,1 GB y mantener una fidelidad alta (KL de 0,026 en WikiText-2 y 0,018 en chat frente a BF16).
-- Agentes de codificación en pipelines de revisión: el modelo base se presenta como superior a Qwen 3.6-35B en benchmarks de código y agentes, lo que permite integrarlo en tareas de generación y corrección de parches dentro de flujos automatizados.
-- Servidor LLM local en Mac Studio o MacBook Pro de gama alta: mediante `omlx serve --model-dir ./models`, con decodificación especulativa MTP activada para aumentar el throughput en generación interactiva.
-- Evaluación comparativa de cuantizaciones: el repo incluye gráficas de KL medio y top-1 por tamaño de fichero junto a las variantes 4-bit (22,3 GB) y 8-bit (37,7 GB), lo que permite seleccionar el punto de la curva precisión/memoria adecuado para cada máquina.
-- Prototipado de investigación sobre auto-mejora y RL: el modelo base Ornith-1.5 documenta un bucle de optimización conjunto de tareas, scaffolds y rollouts, útil como artefacto de referencia para estudios sobre entrenamiento auto-generado.
-- Despliegue en macOS sin GPU dedicada: al depender de MLX (Metal), el modelo cubre escenarios de borde y entornos de desarrollo sin acceso a CUDA, manteniendo 7/7 en la comprobación de respuestas del conjunto de evaluación de Xylolabs.
+- Asistentes de programación en local sobre Apple Silicon: el formato MLX 6-bit permite cargar el MoE de 35B-A3B (29,07 GB) en un Mac con memoria unificada suficiente y usarlo vía `mlx-lm` con `mlx_lm.generate`, lo que resulta adecuado para autocompletado, revisión de código y generación de parches sin GPU dedicada.
+- Evaluación de agentes de codificación: el modelo base se posiciona específicamente para tareas agentic; en un harness local se le puede pedir planificar, editar ficheros y ejecutar bucles de corrección multi-paso.
+- Inferencia con decodificación especulativa MTP: con `oMLX >= 0.8.6rc1` y `mtp_enabled = true`, el drafter MTP de 8 bits (905 MB) permite acelerar la generación, útil en tareas de código de salida larga.
+- Experimentación reproducible en investigación: la cuantización publica métricas de fidelidad frente a BF16 (WikiText-2 KL, chat KL, held-out KL y top-1 agreement), lo que permite reproducir experimentos y decidir entre 4/6/8 bits según el presupuesto de memoria.
+- Prototipado de chatbots en local: con `mlx_lm.generate --model ... --prompt "Hello"`, se puede validar calidad y latencia antes de pasar a despliegues más grandes.
+- Generación de documentación técnica y explicaciones: el modelo produce texto conversacional en inglés y (no confirmado) otros idiomas; útil como asistente de redacción en local con memoria controlada.
+- Extracción y análisis de código en pipelines de CI/CD: aunque la información no detalla integración específica con herramientas, el modelo puede integrarse como generador en scripts de revisión de código locales.
 
 ## Benchmarks y rendimiento
 
-La model card de Xylolabs publica datos de fidelidad frente a BF16 medidos en H200 con `mlx-lm`:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card del modelo base afirma que Ornith-1.5-35B-A3B supera a Qwen 3.6-35B en benchmarks de codificación y agentes, y a modelos densos como Gemma 4-31B y Muse Glimmer-30B en agentic coding, pero no se incluyen cifras numéricas en la información proporcionada.
 
-| Cuantización | Tamaño (GB) | WikiText-2 KL | Top-1 | Chat KL | Top-1 | Held-out KL | Top-1 | Answer check |
+Sí se publican métricas de fidelidad de la cuantización frente a BF16 (medidas en NVIDIA H200 con `mlx-lm` sobre WikiText-2, chat y texto reservado):
+
+| Cuantizacion | Tamano (GB) | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 | Answer check |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | Xylolabs MLX 6-bit | 29,074 | 0,026272 | 92,89% | 0,018060 | 95,30% | 0,020137 | 93,98% | 7/7 |
 | Xylolabs MLX 8-bit | 37,734 | 0,022047 | 93,62% | 0,013537 | 95,94% | 0,016231 | 94,55% | 7/7 |
 | Xylolabs MLX 4-bit | 22,298 | 0,045724 | 90,73% | 0,035178 | 93,41% | 0,043632 | 91,73% | 7/7 |
 
-En benchmarks de capacidad del modelo base, la model card de Ornith-1.5-35B-A3B menciona la figura `ornith_35b_eval.png` y afirma ventajas sobre Qwen 3.6-35B, Gemma 4-31B y Muse Glimmer-30B, pero los valores numéricos de esa tabla no están disponibles en el texto extraído. No se han publicado resultados numéricos de MMLU, HumanEval o GSM8K en la información disponible.
-
 ## Requisitos de hardware
 
-- Inferencia en Apple Silicon mediante MLX (Metal): la cuantización de 6 bits ocupa 29,074 GB en disco; se recomienda al menos 32 GB de memoria unificada, y 48 GB o más para trabajar con contexto largo y el drafter MTP.
-- El drafter MTP añade 905 MB (`model-mtp.safetensors`, 8 bits) para decodificación especulativa en `oMLX >= 0.8.6rc1`.
-- GPUs recomendadas: no hay datos específicos para MLX en CUDA; las mediciones de fidelidad se realizaron en NVIDIA H200 con `mlx-lm` frente a BF16.
-- Cabe en consumer GPU: no disponible en la información proporcionada para el formato MLX; el formato está orientado a Apple Silicon.
-- Opciones de despliegue: `mlx-lm` (`mlx_lm.generate`), `oMLX >= 0.8.6rc1` (`omlx serve --model-dir`). vLLM, llama.cpp, Ollama y TGI no están indicados para este formato MLX.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria unificada estimada: el repositorio ocupa 29,1 GB; el fichero de pesos 6-bit pesa 29,074 GB. Hay que prever memoria adicional para KV cache y activaciones (no disponible la cifra exacta).
+- GPU recomendadas: no se especifican GPU concretas en la información disponible. Las métricas del autor se midieron en NVIDIA H200 con `mlx-lm`, lo que indica que la ejecución MLX puede correr en entornos NVIDIA, aunque el formato MLX está optimizado para Apple Silicon.
+- Cabe en consumer GPU: con 22,3 GB (4-bit) puede caber en GPUs de 24 GB; con 29,07 GB (6-bit) requiere al menos 32 GB de memoria unificada o VRAM. No disponible una lista detallada de GPUs compatibles.
+- Opciones de despliegue: `mlx-lm` (`mlx_lm.generate`), `oMLX >= 0.8.6rc1` (`omlx serve --model-dir ./models`) y descarga con `hf download`. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponibles. Se menciona que el drafter MTP de 8 bits permite habilitar decodificación especulativa (`mtp_enabled = true`), lo que puede mejorar el throughput, pero sin cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales / activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Ornith-1.5-35B-A3B-MLX-6bit (este) | 35B / ~3B | No disponible | MIT | MLX safetensors, 29,1 GB |
-| Ornith-1.5-35B-A3B (base) | 35B / ~3B | No disponible | MIT (sobre Apache-2.0) | Disponible en Hugging Face (ornith-ai) |
-| Xylolabs MLX 8-bit | 35B / ~3B | No disponible | MIT | 37,7 GB; KL 0,022 en WikiText-2 |
-| Xylolabs MLX 4-bit | 35B / ~3B | No disponible | MIT | 22,3 GB; KL 0,046 en WikiText-2 |
-| Qwen 3.6-35B | 35B / no disponible | No disponible | No disponible | No disponible |
-
-Según la model card del modelo base, Ornith-1.5-35B-A3B supera a Qwen 3.6-35B en todos los benchmarks de código y agentes, y a Gemma 4-31B y Muse Glimmer-30B en codificación agéntica; los números concretos de esas comparativas no están disponibles en la información proporcionada. La variante de 8 bits tiene un KL un 16% menor que la de 6 bits (0,022 frente a 0,026 en WikiText-2) a cambio de 8,7 GB adicionales de disco.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Ornith-1.5-35B-A3B-MLX-6bit | 35B totales, ~3B activos | no disponible | Fidelidad frente a BF16: top-1 92,89% (WikiText-2) | MIT | Hugging Face, `mlx-lm`/`oMLX` |
+| Ornith-1.5-35B-A3B (base, BF16) | 35B totales, ~3B activos | no disponible | Referencia BF16 | MIT (sobre Qwen3.5 Apache-2.0) | Hugging Face, `ornith-ai/Ornith-1.5-35B-A3B` |
+| Xylolabs MLX 8-bit | 35B totales, ~3B activos | no disponible | top-1 93,62% (WikiText-2); 37,734 GB | MIT | Hugging Face |
+| Xylolabs MLX 4-bit | 35B totales, ~3B activos | no disponible | top-1 90,73% (WikiText-2); 22,298 GB | MIT | Hugging Face |
+| Qwen 3.6-35B | no disponible | no disponible | Según la model card del base, superado por Ornith-1.5-35B-A3B | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El recuento de parámetros de la plataforma está sin verificar; no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
-- La model card de Xylolabs no indica qué idiomas soporta el modelo; aunque las etiquetas de la plataforma no listan idiomas, la documentación del base no confirma cobertura multilingüe.
-- La longitud de contexto no está disponible en la información proporcionada, lo que impide garantizar el comportamiento en ventanas largas.
-- La cuantización de 6 bits introduce una divergencia medible frente a BF16 (KL de 0,026 en WikiText-2, top-1 de 92,89%), que puede ser relevante en tareas de precisión numérica o código sensible.
-- El formato MLX está orientado a Apple Silicon; no es directamente desplegable en vLLM, llama.cpp, Ollama o TGI sin reconversión.
-- El repositorio hereda avisos de licencia de Qwen3.5 (Apache-2.0) y del modelo base Ornith (MIT); deben revisarse `LICENSE`, `UPSTREAM_QWEN_LICENSE` y `NOTICE` antes de uso comercial.
-- No hay datos publicados de MMLU, HumanEval, GSM8K ni de sesgos o tasas de alucinación en la información disponible.
-- La decodificación especulativa MTP requiere `oMLX >= 0.8.6rc1` y un drafter de 8 bits (905 MB) que no está incluido en el cómputo de 29,074 GB de la cuantización principal.
+- Es una cuantización en 6 bits: la model card reporta una pérdida de fidelidad frente a BF16 (KL 0,026272 en WikiText-2 y top-1 92,89%), por lo que puede degradar tareas sensibles a precisión numérica.
+- No se han publicado benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible; las afirmaciones de superioridad del modelo base no se pueden verificar con cifras.
+- Idiomas soportados no disponibles: no se puede confirmar el rendimiento solvente en castellano ni en idiomas distintos del inglés.
+- Sesgos conocidos: no se documentan en la información disponible, aunque el modelo hereda los sesgos de Qwen3.5 y Gemma 4 por linaje.
+- Riesgo de alucinación: no cuantificado en la información disponible; es un riesgo inherente a los modelos de generación de texto.
+- Licencia MIT para los pesos cuantizados, pero construidos sobre Qwen3.5 (Apache-2.0); conviene revisar `LICENSE`, `UPSTREAM_QWEN_LICENSE` y `NOTICE` antes de uso comercial.
+- Formato MLX específico: la cuantización está pensada para `mlx-lm`/`oMLX`; no es un GGUF estándar y su uso en otros motores (vLLM, llama.cpp, TGI) no está documentado.
+- Longitud de contexto no disponible: no se puede garantizar el manejo de conversaciones o documentos muy largos.
+- El drafter MTP requiere `oMLX >= 0.8.6rc1`; en versiones anteriores no está disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Ornith-1.5-35B-A3B-MLX-6bit
-- Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B
+- Hugging Face (este repositorio): https://huggingface.co/Xylolabs/Ornith-1.5-35B-A3B-MLX-6bit
+- Hugging Face (modelo base): https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B
 - Variante 8-bit: https://huggingface.co/Xylolabs/Ornith-1.5-35B-A3B-MLX-8bit
 - Variante 4-bit: https://huggingface.co/Xylolabs/Ornith-1.5-35B-A3B-MLX-4bit
-- Guía de ejecución del Model Zoo: https://modelzoo.xylolabs.com/m/ornith-1.5-35b-a3b-mlx-6bit/
-- `mlx-lm`: https://github.com/ml-explore/mlx-lm
-- Blog de Ornith: https://deep-reinforce.com/ornith.html
-- Blog de Ornith 1.5: https://ornith.ai/ornith_1_5.html
-- Repositorio de cuantización de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
 - BENCHMARKS.md: https://huggingface.co/Xylolabs/Ornith-1.5-35B-A3B-MLX-6bit/blob/main/BENCHMARKS.md
+- Guía de Model Zoo: https://modelzoo.xylolabs.com/m/ornith-1.5-35b-a3b-mlx-6bit/
+- Repositorio mlx-lm: https://github.com/ml-explore/mlx-lm
+- Repositorio Xylolabs (gptq): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Blog de Ornith: https://ornith.ai/ornith_1_5.html
+- Blog de Deep Reinforce (Ornith): https://deep-reinforce.com/ornith.html
+- Gráfica de KL media: https://huggingface.co/Xylolabs/Ornith-1.5-35B-A3B-MLX-6bit/resolve/main/accuracy-mean-kl-dark.png
+- Gráfica de top-1: https://huggingface.co/Xylolabs/Ornith-1.5-35B-A3B-MLX-6bit/resolve/main/accuracy-top1-dark.png
+- Imagen de benchmarks del modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B/resolve/10fbf86fed7ecee4a061f8b499a618f46001cac1/assets/ornith_35b_eval.png

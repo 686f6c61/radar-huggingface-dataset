@@ -35,8 +35,8 @@
     "en",
     "arxiv:2609.14193",
     "arxiv:2402.09353",
-    "base_model:daruokta/prism-t5gemma2-4b",
-    "base_model:adapter:daruokta/prism-t5gemma2-4b",
+    "base_model:daruokta/prism",
+    "base_model:adapter:daruokta/prism",
     "license:gemma",
     "endpoints_compatible",
     "region:us"

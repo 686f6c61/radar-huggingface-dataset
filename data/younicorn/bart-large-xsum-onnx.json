@@ -5,7 +5,7 @@
   "author": "Younicorn",
   "url": "https://huggingface.co/Younicorn/bart-large-xsum-ONNX",
   "created_at": "2026-12-12T03:56:53.000Z",
-  "updated_at": "2026-12-15T22:35:42.000Z",
+  "updated_at": "2026-12-27T02:06:58.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "summarization",

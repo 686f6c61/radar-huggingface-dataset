@@ -2,108 +2,119 @@
 
 ## Resumen
 
-ppo-Pyramids es un agente de aprendizaje por refuerzo entrenado desde cero con Unity ML-Agents para el entorno Pyramids, correspondiente a la unidad 5 del curso de Deep Reinforcement Learning de Hugging Face. Lo publica el usuario Daniele-04 en el repositorio Daniele-04/ppo-Pyramids y se distribuye como política exportada a ONNX junto con los ficheros de resultados, validación e historial de entrenamiento.
+ppo-Pyramids es una politica de aprendizaje por refuerzo (reinforcement learning) entrenada desde cero en Unity ML-Agents para el entorno Pyramids, correspondiente a la Unidad 5 del curso de Deep Reinforcement Learning de Hugging Face. El modelo ha sido desarrollado por el usuario Daniele-04 y resuelve la tarea de pulsar un interruptor, alcanzar una piramide y recoger el bloque dorado que corona la estructura, con recompensa derivada del simulador y sin correcciones scriptadas en las acciones.
 
-El agente resuelve una tarea de navegación con objetivo: pulsar un interruptor, alcanzar la pirámide y recoger el bloque dorado. Para ello combina PPO con Random Network Distillation (RND) como mecanismo de exploración. La política final, evaluada sobre 1.024 episodios de test nuevos, obtiene una recompensa media de 1,7793 (con desviación poblacional de 0,2076) y alcanza el bloque dorado en 1.020 de 1.024 episodios (99,61 %).
+Se trata de una politica neuronal de pequeña escala (capas ocultas de 384 unidades) que consume observaciones vectoriales y raycasts del entorno y emite acciones discretas muestreadas de la distribucion aprendida. El entrenamiento combina PPO con Random Network Distillation (RND) como bonus de exploracion, aplicado unicamente durante la fase de entrenamiento, y alcanza una recompensa media de 1,7793 (+/- 0,2076) en 1.024 episodios de test, con exito en 1.020 de ellos (99,61 %).
 
-El modelo es relevante como ejemplo reproducible de entrenamiento de refuerzo en Unity con técnicas de exploración por curiosidad, y su interés práctico es limitado fuera de ese entorno: es una política específica de Pyramids, no un modelo de lenguaje, y no tiene licencia declarada.
+Su relevancia es acotada pero clara: sirve como referencia reproducible de un agente PPO+RND para un entorno estandar de ML-Agents, con politica exportada en ONNX para inferencia en CPU, datos de evaluacion publicados y una metodologia de validacion documentada (semillas reservadas, protocolo registrado antes del test).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Política de red neuronal entrenada con PPO + RND en Unity ML-Agents; tamaño de capa oculta 384 unidades (según el historial de entrenamiento) |
-| Parametros totales | No disponible |
+| Arquitectura | Politica neuronal MLP para PPO (observaciones vectoriales y raycasts, acciones discretas); bonus RND solo en entrenamiento |
+| Parametros totales | No disponible (capas ocultas de 384 unidades; numero exacto de parametros no declarado) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica; observaciones compuestas por sensores de rayos y vectoriales con tamaños [56, 56, 56, 4] |
-| Tipos de cuantizacion | No disponible; el fichero Pyramids.onnx se ejecuta en ONNX Runtime en CPU |
-| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
+| Longitud de contexto | No disponible (politica de decision por paso, sin contexto textual) |
+| Tipos de cuantizacion | No disponible (politica exportada en ONNX; cuantizacion no declarada) |
+| Idiomas soportados | No aplica (agente de control, no modelo de lenguaje) |
 | Licencia | No disponible |
-| Formato de pesos | ONNX (política exportada); librería declarada: ml-agents |
+| Formato de pesos | ONNX (`Pyramids.onnx`), libreria `ml-agents` |
+
+Otros datos tecnicos relevantes: tamaños de observacion en el build suministrado de [56, 56, 56, 4]; accion muestreada directamente de la politica (`discrete_actions` en salida nativa de ONNX Runtime); inferencia ejecutada en CPU; espacio de acciones discreto.
 
 ## Arquitectura y entrenamiento
 
-El agente es una política neuronal entrenada con Proximal Policy Optimization (PPO) en Unity ML-Agents, con capa oculta de 384 unidades y recogida de observaciones basada en sensores de rayos (tamaños [56, 56, 56, 4]). Las acciones se muestrean directamente de la política aprendida sin correcciones programadas, y el modelo exportado expone la salida nativa `discrete_actions` en ONNX.
+La politica es una red neuronal fully-connected entrenada con PPO dentro de Unity ML-Agents. Consume las observaciones del entorno: tres sensores de rayos de tamaño 56 cada uno mas una observacion vectorial de tamaño 4, lo que da el vector [56, 56, 56, 4]. Las acciones se muestrean de forma estocastica de la politica aprendida, sin reglas ni correcciones scriptadas. El algoritmo de entrenamiento es PPO con un bonus de exploracion RND (Random Network Distillation), que solo se usa durante el entrenamiento y se excluye de todas las recompensas reportadas.
 
-El endowment del entrenamiento se estructura en fases (pyramid02, pyramid04, pyramid07 y pyramid08), cada una con semilla, pasos e hiperparámetros propios: entre 384 unidades ocultas, learning rates iniciales de 0,00015 a 0,00035 y descuento extrínseco de 0,995 a 0,997. El checkpoint final acumula 3.500.343 pasos de entrenamiento en su linaje. En pyramid05 se probó una señal auxiliar con forma de potencial (incremento γΦ(siguiente) − Φ(actual)) aplicada solo durante el entrenamiento; en pyramid07 se añadió un bonus de hasta un punto por episodio por progreso nuevo observado, también solo en entrenamiento. La selección del checkpoint final se hizo sobre 576 episodios de validación, maximizando la media menos la desviación poblacional, y se reservaron cuatro lanzamientos de test independientes.
+El linaje de entrenamiento del checkpoint seleccionado acumula 3.500.343 pasos repartidos en cuatro fases: pyramid02 (semilla 512, 1.000.225 pasos, 384 unidades ocultas, lr inicial 0,00035, descuento extrinseco 0,997), pyramid04 (semilla 532, 1.000.042 pasos, lr 0,00022, descuento 0,997), pyramid07 (semilla 562, 1.000.115 pasos, lr 0,00026, descuento 0,995) y pyramid08 (semilla 572, 499.961 pasos, lr 0,00015, descuento 0,995). En fases intermedias se probaron señales de entrenamiento adicionales: en pyramid05 una señal basada en potencial γΦ(next) − Φ(current) sobre el estado del interruptor y los impactos de rayo, y en pyramid07 un bonus de progreso de como maximo un punto por episodio. El checkpoint final se entrenó sin la señal de potencial, pero el bonus de progreso forma parte del linaje seleccionado. La seleccion final comparo candidatos sobre 576 episodios de validacion maximizando media menos desviacion estandar poblacional (mejor candidato: pyramid08 paso 499.961, temperatura 1,6, media 1,7766, SD 0,2337, media−SD 1,5429).
 
 ## Capacidades
 
-- Navegación y resolución de la tarea Pyramids en Unity: pulsar el interruptor, llegar a la pirámide y recoger el bloque dorado.
-- Política de acciones discretas muestreada directamente, sin heurísticas de script.
-- Evaluación determinista o estocástica según temperatura configurada en el muestreo.
-- Integración con Unity ML-Agents y con el curso de Deep RL de Hugging Face.
-- Ejecución en ONNX Runtime en CPU, sin necesidad de GPU.
-- No es un modelo de lenguaje ni tiene capacidades de generación de texto, código, visión, tool calling, agentes multilingües ni pensamiento extendido.
+- Control de un agente en el entorno Unity ML-Agents Pyramids: pulsar el interruptor, localizar la piramide objetivo y derribarla para recoger el bloque dorado.
+- Toma de decisiones secuenciales por episodio con acciones discretas muestreadas de la politica.
+- Procesamiento de observaciones sensoriales: tres sensores de raycast (56 valores cada uno) y un vector de estado de 4 valores.
+- Politica exportada a ONNX, ejecutable con ONNX Runtime en CPU sin dependencias de GPU.
+- Capacidades de lenguajenatural, vision general, tool calling, razonamiento simbolico o agentes textuales: no disponibles (no es un modelo de lenguaje).
+- Multilingue: no aplica.
 
 ## Casos de uso
 
-- Investigación en aprendizaje por refuerzo: el checkpoint permite reproducir y comparar el rendimiento de PPO con y sin RND en Pyramids, con los ficheros de resultados y validación disponibles.
-- Docencia en cursos de RL: se puede usar como referencia de solución en la unidad 5 del curso de Deep RL de Hugging Face y comparar con la demo web de Unity.
-- Validación de pipelines de exportación ONNX: el fichero `Pyramids.onnx` sirve para probar la conversión de políticas ML-Agents a ONNX y su ejecución en CPU.
-- Benchmarking de tuning de hiperparámetros: el historial de entrenamiento permite analizar el efecto de la temperatura, el learning rate y el descuento en la recompensa media.
-- Pruebas de protocolos de evaluación: el modelo documenta un protocolo reproducible con semillas de lanzamiento, 256 inicios de episodio por semilla y métricas poblacionales de media y desviación.
-- Demostración en Unity: la política puede cargarse en un entorno Unity ML-Agents local para visualizar el comportamiento del agente.
+- Evaluacion reproducible de PPO+RND: usar el checkpoint como referencia de rendimiento en el entorno Pyramids para comparar implementaciones propias de PPO, RND o variantes de recompensa, gracias a los datos de test publicados (1.024 episodios, media 1,7793).
+- Inferencia ligera en CPU con ONNX Runtime: integrar `Pyramids.onnx` en pipelines de simulacion o en el navegador mediante el demo de Unity, al no requerir GPU ni framework de deep learning completo en produccion.
+- Investigacion en recompensas auxiliares (reward shaping): el repositorio documenta los scripts `train_potential.py` y `train_progress.py`, utiles para estudiar el efecto de señales de entrenamiento adicionales sobre la politica final.
+- Docencia y formacion en RL: ejemplo completo de la Unidad 5 del curso de Deep RL de Hugging Face, con historial de entrenamiento (`training.json`), validacion (`validation.json`) y datos de test (`results.json`) para ilustrar el ciclo entrenamiento-validacion-test.
+- Generacion de datos sinteticos de trayectorias: la politica puede rodar el simulador para recolectar trayectorias de exito (99,61 % de episodios) y usarlas como datos de imitacion o como lineas base para otros agentes.
+- Validacion de entornos de simulacion: servir de agente de referencia para comprobar que cambios en el build de Unity o en la fisica del simulador no degradan el comportamiento del entorno (regresion funcional).
 
 ## Benchmarks y rendimiento
 
-Los resultados declarados por el autor en la model card son:
+Datos declarados por el autor en el model-index y la model card (no verificados por Hugging Face):
 
-| Tarea | Dataset | Metrica | Valor | Verificado |
-|---|---|---|---|---|
-| reinforcement-learning | ML-Agents-Pyramids | mean_reward | 1,7793 ± 0,2076 | false |
+| Metrica | Valor |
+|---|---|
+| Tarea | reinforcement-learning |
+| Dataset / entorno | ML-Agents-Pyramids |
+| mean_reward (model-index) | 1,7793 +/- 0,2076 |
+| Episodios de test | 1.024 (4 lanzamientos x 256) |
+| Episodios con exito (bloque dorado recogido) | 1.020 de 1.024 (99,61 %) |
+| Episodios con timeout | 4 |
+| Recompensa minima / maxima | -1,000 / 1,991 |
+| Mediana de decisiones hasta la recompensa terminal (episodios exitosos) | 190 |
 
-El desglose por semilla de lanzamiento (256 episodios por semilla, 1.024 en total) es:
+Desglose por semilla de lanzamiento:
 
-| Semilla | Episodios | Recompensa media | Desviacion poblacional | Minimo | Maximo |
+| Semilla | Episodios | Recompensa media | SD poblacional | Minimo | Maximo |
 |---|---:|---:|---:|---:|---:|
 | 56197 | 256 | 1,7793 | 0,2040 | -1,000 | 1,984 |
 | 63443 | 256 | 1,7822 | 0,2054 | -1,000 | 1,991 |
 | 78607 | 256 | 1,7714 | 0,2128 | -1,000 | 1,942 |
 | 91771 | 256 | 1,7843 | 0,2077 | -1,000 | 1,981 |
-| Agregado | 1024 | 1,7793 | 0,2076 | -1,000 | 1,991 |
+| Agregado | 1.024 | 1,7793 | 0,2076 | -1,000 | 1,991 |
 
-El agente alcanzó el bloque dorado en 1.020 de 1.024 episodios (99,61 %); los 4 restantes terminaron por timeout. El objetivo sugerido por el notebook del curso es 1,75 de recompensa media. La mediana de tiempo hasta la recompensa terminal en episodios exitosos fue de 190 decisiones.
+El notebook del curso sugiere una recompensa media objetivo de 1,75; el valor self-reported de media menos desviacion estandar es 1,5717. No hay datos de benchmarks comparativos con otros modelos.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU mediante ONNX Runtime, sin necesidad de GPU (la evaluación se ejecutó en CPU).
-- VRAM estimada: no disponible; el tamaño del repositorio es de 0,0 GB y no se especifica el número exacto de parámetros.
-- GPU recomendadas: no aplica para inferencia; no se documentan requisitos de entrenamiento.
-- Compatibilidad con GPU de consumo: irrelevante para la inferencia ONNX tal como se probó.
-- Opciones de despliegue: ONNX Runtime (puerta de entrada documentada) y Unity ML-Agents para carga de la política en el entorno.
-- Latencia y throughput: no disponibles; no se reportan tiempos de inferencia ni de episodio.
+- Inferencia en CPU: el autor ejecuto ONNX Runtime en CPU para evaluar las acciones discretas; no se requiere GPU.
+- VRAM estimada: no disponible; por el tamaño de la politica (capas ocultas de 384 unidades) el requisito es de pocos megas de memoria, pero el dato exacto no esta declarado.
+- GPU recomendadas: no aplica; el entrenamiento completo (3,5 millones de pasos) se realizo en el simulador de Unity, requisito dominante frente al computo de la red.
+- Compatibilidad con GPU de consumo: si, la inferencia cabe sobradamente en cualquier GPU de consumo e incluso en CPU; no hay metricas publicadas.
+- Opciones de despliegue: ONNX Runtime (via `Pyramids.onnx`), el paquete `ml-agents` del que depende la libreria declarada, y el demo de Unity en Spaces.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tarea | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| ppo-Pyramids (este) | Pyramids | No disponible | No aplica | mean_reward 1,7793 ± 0,2076 en 1.024 episodios | No disponible | ONNX y ML-Agents |
-| Otros agentes del curso Deep RL de Hugging Face | Otros entornos (LunarLander, etc.) | No disponible | No aplica | No disponible | No disponible | Repositorios de la comunidad |
-| Agentes ML-Agents de referencia de Unity | Diversos entornos | No disponible | No aplica | No disponible | No disponible | Repositorios de ML-Agents |
+| Modelo | Entorno | Algoritmo | Recompensa media | Formato | Licencia |
+|---|---|---|---|---|---|
+| ppo-Pyramids (Daniele-04) | ML-Agents Pyramids | PPO + RND | 1,7793 en 1.024 episodios | ONNX | No disponible |
+| Otros agentes de la Unidad 5 del curso de Deep RL | ML-Agents Pyramids | PPO / PPO + RND | No disponible | No disponible | No disponible |
+| Politica de referencia del tutorial oficial | ML-Agents Pyramids | PPO | No disponible | No disponible | No disponible |
 
-No hay modelos comparables con especificaciones publicadas en la información disponible.
+No se dispone de datos publicados de otros agentes comparables en la informacion proporcionada; la unica referencia de rendimiento es el objetivo orientativo del notebook del curso (recompensa media 1,75).
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se especifican condiciones de uso comercial, atribución ni redistribución.
-- Específico a un único entorno: la política está entrenada para Pyramids y no generaliza a otras tareas.
-- Métrica no verificada: el resultado del model-index está marcado como `verified: false`; la propia model card indica que la resta de media menos desviación mostrada (1,5717) resulta de un cálculo manual, no de una comprobación independiente.
-- Sesgos y reproducibilidad: nuevas ejecuciones pueden producir trayectorias y recompensas distintas aun con semillas nominales iguales, pues los episodios paralelos comparten proceso de Unity y la demo web tiene su propio flujo aleatorio.
-- Detalles del protocolo: 789 observaciones de reinicio contenían recompensa no nula antes de cualquier acción; esos valores se registran aparte conforme a la convención del entrenador ML-Agents, lo que puede afectar comparaciones con otros entrenamientos.
-- Señales de entrenamiento solo añadidas en fase de entrenamiento: el bonus de progreso de pyramid07 y la señal de potencial de pyramid05 no forman parte de las recompensas reportadas, pero pueden haber cambiado la estrategia aprendida.
-- El repositorio figura con 0 descargas y 0 likes y fue creado en diciembre de 2026, por lo que la validación por parte de la comunidad es nula.
-- No es un modelo de lenguaje: no se le pueden aplicar expectativas de generación de texto, multilingüismo ni tool calling.
+- Licencia no declarada: no se indica licencia, por lo que el uso comercial o la redistribucion no estan autorizados implicitamente.
+- Alcance muy limitado: la politica solo funciona en el entorno ML-Agents Pyramids con el build de observaciones [56, 56, 56, 4]; no es un modelo general ni transferible sin reentrenar.
+- Recompensa minima de -1,000: el agente aun falla en algunos episodios (4 timeouts de 1.024), y el metodo penaliza el tiempo hasta el exito.
+- Dependencia del simulador: los resultados proceden de Unity local; ejecuciones nuevas pueden producir trayectorias y retornos distintos incluso con las mismas semillas nominales, y el demo en navegador tiene su propio flujo aleatorio.
+- Convencion de evaluacion: 789 observaciones de reset llevaban recompensa distinta de cero antes de cualquier accion y se registraron por separado segun la convencion del trainer de ML-Agents; quien replique la evaluacion debe aplicar la misma convencion para comparar.
+- Señales de entrenamiento: el linaje seleccionado incluye un bonus de progreso solo de entrenamiento que puede cambiar la estrategia aprendida; la recompensa de entorno reportada no incluye dichos bonus.
+- Datos no verificados: el model-index marca los resultados como `verified: false`; la evaluacion la realiza el autor.
+- Riesgo de sobreajuste al entorno: no hay evidencia publicada de generalizacion a variantes del entorno, cambios de fisica u otras tareas.
+- Sin capacidades de lenguaje: no debe usarse para tareas de texto, codigo o dialogo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Daniele-04/ppo-Pyramids
-- Unidad 5 del curso de Deep RL de Hugging Face: https://huggingface.co/learn/deep-rl-course/en/unit5/hands-on
-- Demo de Unity del entorno Pyramids: https://huggingface.co/spaces/unity/ML-Agents-Pyramids
+- Modelo en Hugging Face: https://huggingface.co/Daniele-04/ppo-Pyramids
+- Repeticion de la politica (demo): https://huggingface.co/Daniele-04/ppo-Pyramids/resolve/main/replay.mp4
+- Politica exportada: https://huggingface.co/Daniele-04/ppo-Pyramids/blob/main/Pyramids.onnx
+- Datos de test: https://huggingface.co/Daniele-04/ppo-Pyramids/blob/main/results.json
+- Validacion: https://huggingface.co/Daniele-04/ppo-Pyramids/blob/main/validation.json
+- Historial de entrenamiento: https://huggingface.co/Daniele-04/ppo-Pyramids/blob/main/training.json
+- Script de señal de potencial: https://huggingface.co/Daniele-04/ppo-Pyramids/blob/main/train_potential.py
+- Script de bonus de progreso: https://huggingface.co/Daniele-04/ppo-Pyramids/blob/main/train_progress.py
+- Demo Unity del entorno: https://huggingface.co/spaces/unity/ML-Agents-Pyramids
+- Curso de Deep RL, Unidad 5: https://huggingface.co/learn/deep-rl-course/en/unit5/hands-on
 - Comprobador de progreso del curso: https://huggingface.co/spaces/ThomasSimonini/Check-my-progress-Deep-RL-Course/blob/main/app.py
-- Política exportada ONNX: ./Pyramids.onnx
-- Datos de test: ./results.json
-- Validación: ./validation.json
-- Historial de entrenamiento: ./training.json
-- Script de señal de potencial: ./train_potential.py
-- Script de bonus de progreso: ./train_progress.py

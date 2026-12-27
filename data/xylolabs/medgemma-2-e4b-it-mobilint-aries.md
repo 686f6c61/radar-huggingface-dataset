@@ -2,114 +2,118 @@
 
 ## Resumen
 
-MedGemma 2 E4B-it es un modelo multimodal de IA médica desarrollado por Google, construido sobre la arquitectura Gemma 4 y afinado para comprensión de texto, imagen y audio en contextos clínicos. Esta versión concreta, publicada por Xylolabs, es una cuantización del modelo base google/medgemma-2-E4B-it empaquetada en formato `.mxqpack` para la aceleradora NPU Mobilint ARIES (MLA100), mediante el compilador y runtime de código abierto de Xylolabs.
+MedGemma 2 E4B IT es un modelo multimodal de tipo imagen-texto-a-texto desarrollado por Google como parte de la familia MedGemma, construida sobre la arquitectura Gemma 4 y especializada en comprension de texto e imagen medicos. La variante E4B corresponde a un modelo denso de 4B de parametros con ajuste fino por instrucciones, disponible en Hugging Face como `google/medgemma-2-E4B-it`.
 
-La relevancia de esta ficha reside en que demuestra la viabilidad de ejecutar un modelo médico multimodal de aproximadamente 4.000 millones de parámetros sobre hardware de inferencia dedicado (NPU) en lugar de GPU convencional, con cuantización W8A16 en el decodificador de texto y W8A8/W8A16 en los codificadores de audio y visión. El paquete completo ocupa 8,28 GB para el decodificador y unos 497 MB adicionales para los codificadores, con una latencia de unos 2,07 s hasta el primer token y 11,36 tokens/s en decodificación voraz sobre MLA100.
+La ficha que nos ocupa, `Xylolabs/medgemma-2-E4B-it-Mobilint-ARIES`, no es el modelo original, sino un empaquetado comunitario cuantizado de ese modelo base para el acelerador NPU Mobilint ARIES (MLA100), compilado con `aries-open-compiler` para los runtimes `aries-open-rt` y `aries-open-driver`. Se distribuye en formato `.mxqpack` dentro de tres bundles independientes: decodificador de texto (W8A16, 8,28 GB), codificador de vision (W8A16, 184 MB) y codificador de audio (W8A8, 313 MB), lo que permite ejecutar inferencia multimodal sobre NPU en lugar de GPU.
 
-El modelo base está sujeto a los términos de uso Health AI Developer Foundations (HAI-DEF) de Google, con restricciones de uso clínico que se detallan más abajo.
+Es relevante ahora porque demuestra la viabilidad de desplegar modelos medicos multimodales sobre hardware NPU de bajo consumo (24,3 W y 2,14 J/token medidos en MLA100), con perdida de calidad cuantificada frente a FP32 (KL de 0,0032 en WikiText-2 y 98,8 % de coincidencia top-1) y soporte de agentes de codigo mediante instrucciones tipo slowstart. El repositorio no registra descargas ni likes en el momento au consultado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | transformer multimodal (base Gemma 4), con decodificador de texto, codificador de visión y codificador de audio |
-| Parametros totales | ~4.000 millones (variante E4B del modelo base) |
-| Parametros activos | no disponible (no es MoE; la variante A4B del modelo base sí es MoE, pero este paquete no) |
-| Longitud de contexto | no disponible en la información proporcionada |
-| Tipos de cuantizacion | W8A16 (decodificador, Global8); W8A8 (codificador de audio, Global8 M=64); W8A16 (codificador de visión, Global8 M=64) |
-| Idiomas soportados | en, ko, multilingüe |
-| Licencia | Health AI Developer Foundations Terms of Use (`other`, health-ai-developer-foundations) |
-| Formato de pesos | `.mxqpack` (empaquetado Mobilint ARIES); modelo base en safetensors en Hugging Face |
-| Tamano del repositorio | 8,8 GB |
-| Pipeline | image-text-to-text |
-| Modelo base | google/medgemma-2-E4B-it (commit 394ee9f08c) |
-| Runtime requerido | aries-rt v0.1.5 o posterior, aries-open-driver, aries-open-compiler |
+| Arquitectura | Transformer multimodal (Gemma 4) con decodificador de texto, codificador de vision y codificador de audio; empaquetado para NPU Mobilint ARIES (MLA100) |
+| Parametros totales | 4B (variante E4B del modelo base; el bundle cuantizado ocupa 8,28 GB en disco) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | W8A16 (texto y vision), W8A8 (audio), esquema Global8 de 8 nucleos con prefill M=64; formato propietario `.mxqpack` |
+| Idiomas soportados | en, ko, multilingual (segun tags del repo) |
+| Licencia | health-ai-developer-foundations (Health AI Developer Foundations Terms of Use) |
+| Formato de pesos | `.mxqpack` (bundles separados: `medgemma2_e4b_it_w8a16o16_global8.mxqpack`, `medgemma2_e4b_it_vision_global8_m64.mxqpack`, `medgemma2_e4b_it_audio_global8_m64.mxqpack`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde al modelo base google/medgemma-2-E4B-it, una variante de Gemma 4 afinada para dominios médicos. Según la model card de MedGemma 2, esta generación pasa de una respuesta pasiva a cuentas a modelos con capacidad de razonamiento orientados a flujos clínicos reales. La arquitectura Gemma 4 no fue modificada; MedGemma 2 aplica el ajuste instructivo sobre la base multimodal existente, incluyendo visión y audio.
+El modelo base es MedGemma 2 en su variante E4B IT, un modelo denso de 4.000 millones de parametros construido sobre la arquitectura Gemma 4 sin modificaciones en la arquitectura base, segun la model card de Google. Incorpora tres componentes: un decodificador de texto, un codificador de vision y un codificador de audio, lo que permite entrada multimodal imagen-texto y (en esta ficha) audio-texto. La variante IT implica ajuste fino por instrucciones. No se dispone de datos sobre numero de tokens de entrenamiento, composicion del dataset, proceso de RLHF/DPO ni innovaciones tecnicas adicionales en la informacion proporcionada; la model card referencia papers en arXiv pero no detalla hiperparametros.
 
-Este paquete concreto de Xylolabs no reentrena ni ajusta el modelo: es una cuantización post-entrenamiento (W8A16/W8A8) del modelo base impulsada por `aries-open-compiler` y ejecutada con `aries-open-runtime`, con validación frente a la inferencia en FP32 vía KL de WikiText-2 (0,0032; 98,8% top-1) y KL de chat EN+KO (0,0022; 98,8% top-1). La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO en el modelo base.
+La contribucion especifica de Xylolabs es el proceso de compilacion y cuantizacion para la NPU Mobilint ARIES MLA100: el modelo se compila con `aries-open-compiler` para los runtimes `aries-open-rt` (v0.1.5 o posterior) y `aries-open-driver`, con decodificacion voraz (greedy) y esquema de cuantizacion Global8 con prefill M=64. Se midieron tres bundles de forma independiente y el repo incluye `BENCHMARKS.md` y `MANIFEST` con hashes SHA-256 y salidas de inferencia en vivo. La paridad de silicio frente a FP32 se reporta como 0 ULP para los codificadores de vision y audio, con coseno de 0,9894 en el codificador de audio.
 
 ## Capacidades
 
-- Generación de texto y razonamiento clínico en inglés, coreano y otros idiomas multilingües.
-- Comprensión de imágenes médicas (rayos X, radiografías, imágenes radiológicas y fotografías clínicas) mediante el codificador de visión.
-- Procesamiento de audio, incluyendo transcripción ASR (verificado 13/13 en pruebas verbatim) y entrada de audio de 16 kHz.
-- Pipeline image-text-to-text: respuesta condicionada a imagen y texto simultáneamente.
-- Ajuste instructivo (it) para diálogo multi-turno y seguimiento de instrucciones.
-- Integración con el runtime `aries-rt` mediante subcomandos `pack-llm` con opciones `--vision-pack`, `--image`, `--audio-pack`, `--audio`, `--max-soft-tokens` y `--chat`.
-- Razonamiento clínico orientado a flujos de trabajo (workflows) según la model card de MedGemma 2.
-- No se menciona en la información disponible soporte explícito de tool calling, function calling ni modo de pensamiento con etiquetas think para este paquete.
+- Generacion de texto multimodal a partir de imagen y audio (pipeline `image-text-to-text`, con soporte declarado de audio).
+- Comprension de imagenes medicas, con codificador de vision cuantizado a W8A16 que logra paridad 0-ULP en silicio (64 tokens, IDs y top-5 exactos).
+- Reconocimiento automatico de voz (ASR) en modo verbatim: 13/13 transcripciones correctas en la evaluacion del bundle de audio.
+- Razonamiento en contexto medico: 8/8 aciertos en QA de chat frente a la referencia Hugging Face FP32.
+- Capacidades multilingues limitadas a los idiomas declarados (en, ko, multilingual).
+- Soporte de chat multi-turno mediante el modo `--chat` de `aries-rt`.
+- Generacion de codigo y agentes: la model card ofrece un prompt de quickstart para que un agente de codigo ejecute el modelo en `aries-rt`.
+- No se menciona tool calling, function calling ni modo de razonamiento explicito en la informacion proporcionada.
 
 ## Casos de uso
 
-- **Triaje asistencial con imagen y texto**: el modelo consumes imágenes radiológicas y texto clínico en una sola llamada (`--image sample.ppm --prompt`), adecuado para entornos donde un NPU MLA100 está disponible junto a una estación de trabajo médica, con latencia de 390,5 ms para la codificación de visión y 2,07 s de TTFT.
-- **Transcripción automática de notas clínicas habladas**: el codificador de audio (299,7 ms para 3,96 s de WAV a 96 tokens) y la verificación 13/13 verbatim permiten integrar el modelo en sistemas de dictado médico en inglés y coreano.
-- **Asistente de consulta en el borde (edge) sin GPU**: al ejecutarse en NPU Mobilint ARIES con un consumo de 24,3 W y 2,14 J/token, resulta adecuado para portátiles o dispositivos clínicos sin dependencia de servidores externos ni inferencia en la nube.
-- **Procesado de historiales médicos multi-idioma**: el soporte de en, ko y multilingüe lo hace apto para sistemas hospitalarios con pacientes coreanos y angloparlantes.
-- **Pipelines de investigación médica offline**: el paquete W8A16 con calidad verificada (KL 0,0032 en WikiText-2, 8/8 QA) permite experimentación en laboratorios sin acceso a GPU, usando `aries-rt pack-llm` para reproducir resultados.
-- **Clasificación y resumen de informes de imagen**: con `--max-soft-tokens 64`, se puede obtener una descripción textual compacta de imágenes médicas para formularios estructurados o alertas clínicas.
-- **Prototipado de aplicaciones de instrucción multimodal**: la variante instruct (`-it`) sirve para construir chatbots sobre datos clínicos propios antes de migrar a la variante A4B (26B MoE) de mayor capacidad.
+- Analisis de imagenes medicas en el borde: el bundle de vision (184 MB, W8A16) permite clasificar y describir imagenes clinicas sobre hardware NPU de bajo consumo (11,46 tok/s en modo emparejado), util para puestos de diagnostico o dispositivos sin GPU.
+- Transcripcion clinica automatizada: el bundle de audio (W8A8, 313 MB) transcribe audio a 16 kHz en 299,7 ms para 3,96 s de WAV (96 tokens), adecuado para dictado medico o registro de consultas en tiempo real.
+- Asistente de chat medico en terminal: el modo `--chat` de `aries-rt` permite conversaciones multi-turno con prompts de contexto, aunque la longitud maxima de contexto no esta publicada.
+- Despliegue en infraestructura sin GPU: al ejecutarse sobre `/dev/aries0` con un consumo de 24,3 W y 2,14 J/token, encaja en entornos con restricciones termicas o de espacio como cajas de asistencia en planta.
+- Prototipos de agentes de codigo que invocan el modelo: el quickstart para agentes permite automatizar la ejecucion de `aries-rt` desde un agente que descarga el modelo y lanza la inferencia.
+- Evaluacion de compresion y cuantizacion: investigadores pueden comparar los KL (0,0032 en WikiText-2, 0,0022 en chat) y porcentajes top-1 (98,8 %) frente a FP32 para estudiar cuantizacion W8A16/W8A8 en NPU.
+- Generacion de informes multimodales combinando imagen y audio: el runtime admite `--vision-pack` y `--audio-pack`, aunque no se documenta el uso simultaneo de ambos en el mismo comando.
+- Educacion y demostraciones sobre IA medica open source en hardware accesible: el repositorio de 8,8 GB cabe en hardware consumer y permite estudiar inferencia multimodal en NPU.
 
 ## Benchmarks y rendimiento
 
-Los datos proporcionados corresponden a mediciones del paquete cuantizado en hardware Mobilint MLA100 (PCIe 4.0 x8, firmware 1.2.8, Ryzen 5 9600X, 64 GB DDR5, Ubuntu 26.04.1 LTS, decodificación voraz, prefill por lotes a 8 núcleos `Global8`, `M=64`), con referencia frente a FP32 en Hugging Face sobre WikiText-2 de 256 tokens y prompt de chat EN+KO.
+Los datos publicados provienen de las mediciones del autor de la ficha (Mobilint MLA100, PCIe 4.0 x8, firmware 1.2.8, Ryzen 5 9600X, 64 GB DDR5, Ubuntu 26.04.1 LTS, decodificacion greedy, Global8 a M=64, frente a referencia Hugging Face FP32):
 
-| Paquete | Precision | Tamano | NPU DRAM | Calidad | Rendimiento en MLA100 |
-|---|---|---:|---:|---|---|
-| decodificador de texto | W8A16 (Global8) | 8,28 GB | 4,39 GiB | KL Wiki 0,0032 (98,8% top-1); KL chat 0,0022 (98,8% top-1); 8/8 QA | 11,36 tok/s; TTFT@512 2.074 ms; 24,3 W; 2,14 J/tok |
-| codificador de audio | W8A8 (Global8, M=64) | 313 MB | 282 MiB de pesos | coseno 0,9894 frente a FP32; paridad de silicio 0 ULP; 13/13 ASR verbatim | 299,7 ms codificación de audio (96 tokens / WAV de 3,96 s) |
-| codificador de visión | W8A16 (Global8, M=64) | 184 MB | 164 MiB de pesos | paridad de silicio 0 ULP (64 tokens, IDs/top-5 exactos) | 390,5 ms codificación de visión; 11,46 tok/s en modo emparejado |
+| Bundle | Precision | Tamano | DRAM NPU | Calidad | Rendimiento en MLA100 |
+|---|---|---|---|---|---|
+| Texto (`w8a16o16_global8`) | W8A16 | 8,28 GB | 4,39 GiB | WikiText-2 KL 0,0032 (98,8 % top-1); chat KL 0,0022 (98,8 % top-1); 8/8 QA | 11,36 tok/s; TTFT@512 2.074 ms; 24,3 W; 2,14 J/tok |
+| Audio (`audio_global8_m64`) | W8A8 | 313 MB | 282 MiB | Coseno 0,9894 vs FP32; paridad 0-ULP; 13/13 ASR verbatim | 299,7 ms de codificacion para 96 tokens / WAV de 3,96 s |
+| Vision (`vision_global8_m64`) | W8A16 | 184 MB | 164 MiB | Paridad 0-ULP (64 tokens, IDs y top-5 exactos) | 390,5 ms de codificacion; 11,46 tok/s emparejado |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, MedQA) en la información proporcionada para este paquete ni para el modelo base que aquí se haya podido consultar. Los datos de calidad citados son métricas de cuantización frente al FP32 del modelo base, no evaluaciones de conocimiento médico.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible para este modelo.
 
 ## Requisitos de hardware
 
-- NPU Mobilint MLA100 obligatoria para ejecutar los paquetes `.mxqpack`; no son compatibles con CUDA, ROCm ni Metal.
-- Decodificador: 8,28 GB en disco y 4,39 GiB de DRAM del NPU en ejecución.
-- Codificadores adicionales: 282 MiB (audio) y 164 MiB (visión) de pesos en NPU DRAM.
-- Requiere `aries-open-driver` y `aries-rt` v0.1.5 o posterior, dispositivo `/dev/aries0`.
-- Entorno de referencia verificado: AMD Ryzen 5 9600X, 64 GB DDR5, Ubuntu 26.04.1 LTS, conexión PCIe 4.0 x8, firmware 1.2.8.
-- No cabe en GPU de consumo porque el formato `.mxqpack` es específico de Mobilint; para GPU convencional se debe usar el modelo base `google/medgemma-2-E4B-it` en safetensors.
-- Latencia observada: TTFT@512 de 2.074 ms; throughput de 11,36 tok/s en decodificación voraz.
-- Consumo energético: 24,3 W en ejecución, 2,14 J/token.
-- No se dispone de opciones de despliegue con vLLM, llama.cpp, Ollama o TGI para este paquete; solo `aries-rt`.
+- VRAM/hardware objetivo: NPU Mobilint ARIES MLA100 con `/dev/aries0`, PCIe 4.0 x8 y firmware 1.2.8; no es un despliegue sobre GPU.
+- Consumo de DRAM de la NPU: 4,39 GiB para el decodificador de texto, 282 MiB para el bundle de audio y 164 MiB para el de vision.
+- Memoria del sistema: entorno de referencia con Ryzen 5 9600X y 64 GB DDR5; no se indica el minimo.
+- Software: `aries-open-driver` y `aries-rt` v0.1.5 o posterior; descarga con `hf download`.
+- Consumo energetico: 24,3 W y 2,14 J/token en el decodificador de texto medido.
+- Throughput y latencia: 11,36 tok/s y TTFT@512 de 2.074 ms en texto; 299,7 ms para codificar audio; 390,5 ms para codificar vision; 11,46 tok/s en modo emparejado con vision.
+- Opciones de despliegue: solo runtime `aries-rt` (formato `.mxqpack`). No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- No cabe en GPU consumer porque el formato es exclusivo de NPU ARIES; el modelo base `google/medgemma-2-E4B-it` si podria ejecutarse en GPU en su formato original, aunque esta ficha no proporciona esos datos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Hardware | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato / destino | Rendimiento publicado |
 |---|---|---|---|---|---|
-| MedGemma 2 E4B-it (base, Google) | ~4B | no disponible | HAI-DEF | GPU/CPU (safetensors) | Hugging Face, Vertex Model Garden |
-| MedGemma 2 A4B-it (Google) | 26B MoE (4B activos aprox.) | no disponible | HAI-DEF | GPU server-scale | Hugging Face, Model Garden |
-| MedGemma 1.5 / 1 (Google) | no disponible | no disponible | HAI-DEF | GPU/CPU | Hugging Face, documentación |
-| Este paquete (Xylolabs/Mobilint) | ~4B | no disponible | HAI-DEF | NPU MLA100 | Hugging Face |
+| `Xylolabs/medgemma-2-E4B-it-Mobilint-ARIES` | 4B (E4B) | no disponible | HAI-DEF | `.mxqpack` / NPU MLA100 | 11,36 tok/s, KL 0,0032, 8/8 QA |
+| `google/medgemma-2-E4B-it` | 4B (E4B) | no disponible | HAI-DEF | Hugging Face (safetensors presumible; no confirmado) | no disponible |
+| `google/medgemma-2-A4B-it` (MoE) | 26B MoE | no disponible | HAI-DEF | Hugging Face | no disponible |
+| MedGemma 1.5 | no disponible | no disponible | HAI-DEF | Hugging Face | no disponible |
 
-La variante base E4B-it es el equivalente directo para GPU; este paquete cuantizado es preferible solo si se dispone de NPU Mobilint ARIES. La variante A4B (26B MoE) tiene mayor capacidad pero no puede ejecutarse en la NPU MLA100 según los datos disponibles.
+No se dispone de datos de MMLU, HumanEval ni GSM8K para comparar numericamente; la unica comparativa cuantitativa disponible es frente a la referencia FP32 del mismo modelo base.
 
 ## Limitaciones y advertencias
 
-- Licencia HAI-DEF con restricciones recogidas en la sección 3.2 de los términos y en la Política de Uso Prohibido; su uso clínico y su redistribución están sujetos a esas condiciones, no a una licencia permisiva estándar.
-- El modelo no está aprobado para diagnóstico clínico automático ni para decisiones médicas sin supervisión humana; la model card no documenta validación regulatoria alguna.
-- La cuantización W8A16 introduce degradación medida respecto al FP32 (KL 0,0032 en WikiText-2, coseno 0,9894 en audio); puede afectar tareas sensibles a la precisión numérica.
-- El paquete solo funciona en hardware Mobilint MLA100 con `aries-rt` v0.1.5+; no es portable a GPU ni a otras NPU.
-- Los idiomas oficialmente listados son en, ko y multilingüe; en la práctica el mejor rendimiento se verifica en inglés y coreano, y no se aportan evaluaciones para español.
-- Riesgo de alucinación inherente en la generación de texto médico; no se ha publicado tasa de alucinación en la información disponible.
-- Es un proyecto comunitario, no afiliado ni respaldado por Mobilint ni Google; los nombres ARIES y Mobilint son marcas registradas.
-- El modelo no está pensado para uso en poblaciones pediátricas, embarazadas o situaciones de emergencia según las cláusulas típicas de HAI-DEF, tal como figuran en la Política de Uso Prohibido.
+- El modelo esta especializado en dominio medico y puede ser inadecuado para tareas generales; no es un dispositivo medico ni sustituye juicio clinico.
+- La licencia Health AI Developer Foundations Terms of Use impone restricciones de uso en la Seccion 3.2, incluyendo la Prohibited Use Policy; redistribuciones deben respetarlas.
+- El repositorio es un proyecto comunitario independiente, no afiliado a Mobilint; las marcas ARIES y Mobilint pertenecen a Mobilint, Inc.
+- Riesgo de alucinacion: no se reportan tasas medidas de alucinacion; la cuantizacion introduce un KL de 0,0032 en WikiText-2 y 0,0022 en chat respecto a FP32, lo que implica divergencias frente a la referencia original.
+- No se publica longitud de contexto, por lo que el uso en documentos largos no esta garantizado.
+- Idiomas soportados limitados a en, ko y multilingue generico; no hay confirmacion de rendimiento en castellano.
+- Hardware muy especifico: requiere NPU Mobilint ARIES MLA100, `aries-open-driver` y `aries-rt` v0.1.5 o posterior; no funciona en GPU sin recompilacion o conversion a otro formato.
+- El runtime `aries-rt` aparece en la quickstart con uso de `--vision-pack` y `--audio-pack` por separado; no se documenta el uso combinado de ambos packs en el mismo comando.
+- Sin descargas ni likes registrados en el repositorio (0/0) y creado en diciembre de 2026: no existe evidencia de adopcion por parte de la comunidad.
+- Los datos de rendimiento provienen de un unico entorno de referencia (Ryzen 5 9600X, 64 GB DDR5); el throughput puede variar segun la instalacion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/medgemma-2-E4B-it-Mobilint-ARIES
-- Modelo base: https://huggingface.co/google/medgemma-2-E4B-it/tree/394ee9f08c07a240872abc64a7b63e0bb8cbc13b
-- Colección MedGemma 2: https://huggingface.co/collections/google/medgemma-2
-- Términos HAI-DEF: https://developers.google.com/health-ai-developer-foundations/terms
-- Documentación MedGemma: https://developers.google.com/health-ai-developer-foundations/medgemma
-- Model card MedGemma 1.5: https://developers.google.com/health-ai-developer-foundations/medgemma/model-card-v1.5
-- Model card MedGemma 1: https://developers.google.com/health-ai-developer-foundations/medgemma/model-card-v1
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/medgemma-2-E4B-it-Mobilint-ARIES
+- Modelo base: https://huggingface.co/google/medgemma-2-E4B-it
+- Repositorio base con commit referenciado: https://huggingface.co/google/medgemma-2-E4B-it/tree/394ee9f08c07a240872abc64a7b63e0bb8cbc13b
+- Repositorio del compilador ARIES: https://github.com/XylolabsInc/aries-open-compiler
+- Runtime ARIES: https://github.com/XylolabsInc/aries-open-runtime
+- Driver ARIES: https://github.com/XylolabsInc/aries-open-driver
+- Benchmarks del proyecto: https://github.com/XylolabsInc/npu-benchmarks
+- Assets de Xylolabs (referenciados en la model card): https://raw.githubusercontent.com/XylolabsInc/tensix-bfp-gptq/main/assets/xylolabs-lockup.svg
+- Terminos de la licencia HAI-DEF: https://developers.google.com/health-ai-developer-foundations/terms
+- Documentacion MedGemma: https://developers.google.com/health-ai-developer-foundations/medgemma
+- Model card de MedGemma 1.5: https://developers.google.com/health-ai-developer-foundations/medgemma/model-card-v1.5
+- Model card de MedGemma 1: https://developers.google.com/health-ai-developer-foundations/medgemma/model-card-v1
+- Coleccion Hugging Face de MedGemma 2: https://huggingface.co/collections/google/medgemma-2
+- GitHub oficial de MedGemma: https://github.com/google-health/medgemma
 - Blog de lanzamiento: https://blog.google/innovation-and-ai/technology/health/medgemma-2
-- Blog de investigación: https://research.google/blog/introducing-medgemma-2-our-most-capable-open-model-for-health-ai-developers
-- GitHub MedGemma: https://github.com/google-health/medgemma
-- Repositorio de herramientas: https://github.com/XylolabsInc/aries-open-compiler , https://github.com/XylolabsInc/aries-open-runtime , https://github.com/XylolabsInc/aries-open-driver
-- Benchmarks: https://github.com/XylolabsInc/npu-benchmarks
+- Blog de investigacion: https://research.google/blog/introducing-medgemma-2-our-most-capable-open-model-for-health-ai-developers
 - Model Garden: https://console.cloud.google.com/agent-platform/publishers/google/model-garden/medgemma2
+- Contacto y soporte HAI-DEF: https://developers.google.com/health-ai-developer-foundations/medgemma/get-started#contact
+- Papers citados en tags (arXiv): 2604.05081, 2405.03162, 2601.13918, 2308.16458, 2410.21591, 2605.20176, 2506.04405, 2505.11733, 2412.19260, 2203.14371, 2009.13081, 2603.09018, 1909.06146, 2511.15718, 2510.01179, 2411.15640, 1605.01397, 2404.05590, 2102.09542

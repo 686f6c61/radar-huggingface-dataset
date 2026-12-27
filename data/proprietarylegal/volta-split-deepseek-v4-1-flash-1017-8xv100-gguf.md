@@ -2,102 +2,105 @@
 
 ## Resumen
 
-Volta-sPLIt-DeepSeek-V4.1-Flash-1017-8xV100-GGUF es un repositorio de servicio (serving kit), no un modelo de pesos. Lo publica PLI Labs, el brazo de investigación abierta de Proprietary Legal Intelligence, y su función es documentar y empaquetar un perfil de despliegue optimizado del modelo DeepSeek-V4.1-Flash-1017 sobre ocho GPU NVIDIA V100-SXM2 de 2018 (arquitectura Volta, sm70). El repositorio no contiene pesos: el modelo servido es byte-idéntico a ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF, con configuración, tokenizador y drafter DSpark de deepseek-ai/DeepSeek-V4.1-Flash-1017.
+Volta sPLIt · DeepSeek-V4.1-Flash-1017-8xV100-GGUF es un kit de despliegue (serving kit) publicado por PLI Labs, el brazo de investigación abierta de Proprietary Legal Intelligence, para ejecutar el modelo DeepSeek-V4.1-Flash-1017 en ocho GPU NVIDIA V100-SXM2 de 32 GB con paralelismo de pipeline 2 y tensorial 4 (PP2 x TP4). El repositorio no contiene pesos propios: reutiliza sin modificar los ficheros GGUF de ISTA-DASLab y añade la configuración de servidor, los parches y las mediciones necesarias para servir el modelo en hardware Volta (sm70), una arquitectura que las pilas de inferencia modernas suelen dejar fuera de soporte.
 
-El interés técnico reside en que demuestra que un modelo MoE de gran tamaño puede servirse a velocidades útiles en hardware Volta antiguo, sin necesidad de A100/H100. El despliegue usa paralelismo de pipeline 2 por tensor 4 (PP2 x TP4), cuantización GGUF mixta (expertos en IQ2_XXS, Engram en IQ4_NL) y decodificación especulativa con el drafter DSpark. Las cifras medidas son de 215 tok/s en código, 203 tok/s en JSON estructurado, 118 tok/s en texto legal y 85-110 tok/s en prosa y chat, con lectura de prompt de hasta 2.200 tok/s a 128K de contexto.
+El modelo base es un Transformer de mezcla de expertos (MoE) con capacidad de razonamiento extendido (etiquetas think) y modo de pensamiento configurable. El interés de esta publicación es práctico: demuestra que un modelo de esta categoría puede servirse en V100 con decodificación especulativa, manteniendo los expertos enrutados en memoria de GPU y las tablas Engram en memoria de host, con velocidades de lectura de prompt de hasta 2.222 tokens por segundo y decodificación de 80 a 215 tokens por segundo según el tipo de texto.
 
-La relevancia actual es doble: por un lado, ofrece una vía económica para servir modelos de razonamiento y generación de código de gran contexto en infraestructura V100 ya amortizada; por otro, publica un kit reproducible (parches de motor, perfil de servicio, conjunto de switches de producción y arnés A/B) que cualquier equipo puede auditar y replicar. La licencia es Apache 2.0.
+Es relevante ahora porque buena parte de la infraestructura instalada en organizaciones (y en el sector legal, nicho de su autor) sigue siendo Volta, y este kit documenta con cifras reproducibles qué rendimiento cabe esperar en ese parque de hardware. El proyecto está en evolución: la model card indica que el repositorio de GitHub apunta ya a una versión de reemplazo (Volta 8X AmPLIfy, en formato EXL3) y que la build de noviembre de 2026 queda en una rama archivada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer (DeepSeek-V4.1-Flash-1017), con drafter especulativo DSpark |
-| Parametros totales | no disponible (el nombre indica 1017; no se detalla en la informacion) |
+| Arquitectura | Transformer MoE (mezcla de expertos) con capacidad de razonamiento y tablas Engram en memoria de host |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | 524K por petición (según badge de la model card); mediciones hasta 256K |
-| Tipos de cuantizacion | GGUF mixta: expertos IQ2_XXS, Engram IQ4_NL |
+| Longitud de contexto | Hasta 256K tokens (medido en barrido de 1K a 256K) |
+| Tipos de cuantizacion | GGUF cuantizado (la build de reemplazo usa EXL3); niveles concretos no disponibles |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (los pesos viven en el repo base ISTA-DASLab, no en este) |
+| Formato de pesos | GGUF (ficheros de ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer con mezcla de expertos (MoE) de la familia DeepSeek-V4.1-Flash, identificado como 1017. El repositorio Volta-sPLIt no entrena ni afina el modelo: toma el checkpoint GGUF cuantizado de ISTA-DASLab y lo sirve con un perfil de motor parcheado. La cuantización es mixta: los expertos MoE usan IQ2_XXS (2 bits con escalado por bloques) y el módulo Engram usa IQ4_NL (4 bits no lineal), una combinación que reduce el peso en memoria lo suficiente para repartirlo en ocho V100 de 32 GB.
+El modelo subyacente, DeepSeek-V4.1-Flash-1017, es un Transformer de mezcla de expertos con modo de pensamiento activable (etiquetas think) y un parámetro de esfuerzo de razonamiento. En este kit de despliegue, los expertos enrutados residen en la memoria de las ocho GPU V100-SXM2 (32 GB cada una) y las tablas Engram permanecen en memoria de host. La topología de servicio combina paralelismo de pipeline en dos etapas (PP2) con paralelismo tensorial de grado cuatro (TP4), y la decodificación especulativa se usa para acelerar la generación: con pensamiento desactivado se aceptan del orden de 4,70 tokens por ronda en salida de código con decodificación greedy.
 
-La innovación técnica destacable es el uso de decodificación especulativa con el drafter DSpark de DeepSeek, que acelera la generación al proponer tokens que el modelo grande verifica en paralelo. El despliegue combina PP2 (dos etapas de pipeline) con TP4 (cuatro vías de tensor), repartiendo el modelo por las ocho GPU. No se detallan en la información proporcionada el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si hubo fases de RLHF, DPO u otras técnicas de alineación: la model card de este repositorio documenta exclusivamente la configuración de servicio y las mediciones de rendimiento, no el entrenamiento. La innovación destacable de esta publicación es de ingeniería: la adaptación a sm70 (Volta), el reparto de memoria entre GPU y host y la decodificación especulativa calibrada por tipo de texto, con un registro de mediciones reproducible en el repositorio.
 
 ## Capacidades
 
-- Generación de texto en prosa, chat multi-turno y redacción de documentos legales.
-- Generación de código de alta velocidad (hasta 215 tok/s en las mediciones).
-- Generación de salida estructurada JSON (hasta 207 tok/s), adecuada para pipelines de extracción y validación.
-- Modo de razonamiento (thinking) activable, con esfuerzo de razonamiento configurable (medido a esfuerzo 50).
-- Contexto largo de hasta 524K tokens por petición, con lectura de prompt de hasta 2.200 tok/s a 128K.
-- Decodificación especulativa integrada mediante el drafter DSpark.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Capacidades de visión o audio: no disponible en la información proporcionada.
+- Generación de texto en modo conversacional y de instrucciones.
+- Modo de razonamiento configurable (pensamiento activado o desactivado, con parámetro de esfuerzo/effort).
+- Generación de código: evaluada sobre el código fuente Python de vLLM como prompt de referencia.
+- Salida estructurada: generación de JSON, evaluada con elementos de LegalBench como líneas JSON.
+- Texto legal y prosa textual de gran longitud: procesa documentos de hasta 256K tokens de contexto.
+- Decodificación especulativa integrada en el servidor de inferencia.
+- Soporte de integración con vLLM como motor de servicio.
+- Multilingüe y tool calling: no confirmado en la información disponible.
+- Visión y audio: no consta soporte en la información disponible.
 
 ## Casos de uso
 
-- Generación de código en producción: con 215 tok/s en código y soporte de contexto de hasta 524K, el modelo puede autocompletar funciones, generar tests y refactorizar módulos dentro de un IDE o un pipeline de CI/CD, leyendo repositorios completos en una sola petición.
-- Extracción y validación de datos estructurados: la velocidad de 203 tok/s en JSON permite procesar lotes de documentos y emitir registros validables contra un esquema, útil en ingestión de contratos, facturas o expedientes.
-- Análisis de contratos y due diligence legal: con 118 tok/s en texto legal y contexto de cientos de miles de tokens, se pueden cargar contratos completos y corpus normativos para resumir cláusulas, detectar riesgos y comparar versiones.
-- Asistentes de chat para atención al cliente: la ventana de contexto larga permite mantener conversaciones multi-turno con historial extenso y documentación de producto adjunta, a 80-110 tok/s.
-- Procesamiento de corpus largos en lote: la lectura de prompt de 2.200 tok/s a 128K hace viable clasificar, resumir o etiquetar documentos de gran tamaño en modo batch, aunque el primer token tarde unos 59 s.
-- Razonamiento multi-paso con modo thinking: para tareas que requieren planificación (análisis de casos, generación de código complejo), el modo thinking a esfuerzo 50 mantiene velocidades de 125-180 tok/s en código y JSON.
-- Reutilización de infraestructura V100 existente: equipos con clústeres Volta amortizados pueden desplegar un modelo de gran contexto sin migrar a A100/H100, usando el kit de servicio publicado.
+- Análisis de contratos y expedientes judiciales: con una ventana de 256K tokens, el modelo puede ingerir un contrato completo o un expediente extenso en una sola petición; en las pruebas, la lectura de documentos legales de 256K alcanza 2.197-2.222 tokens por segundo y la decodificación hasta 103,1 tokens por segundo, suficiente para resúmenes y respuestas en cuestión de minutos.
+- Aprovechamiento de hardware V100 ya instalado: organizaciones con servidores de 8x V100-SXM2 pueden servir un modelo MoE moderno sin migrar a A100/H100, gracias a la topología PP2xTP4 y al reparto de las tablas Engram en memoria de host.
+- Generación de código en pipelines internos: con pensamiento desactivado el modelo produce código a 194-215 tokens por segundo en prompts de 1K-128K, y con pensamiento activado a 125-143 tokens por segundo, adecuado para asistentes de código con latencia interactiva.
+- Extracción y estructuración de datos: la salida JSON alcanza 195-212 tokens por segundo (pensamiento desactivado) en prompts de hasta 128K tokens, útil para convertir documentos legales o corporativos en registros estructurados a gran escala.
+- Concurrencia con decodificación especulativa: el modelo de reemplazo (Volta 8X AmPLIfy, EXL3) incorpora "amplificación" de la decodificación especulativa, pensada para mejorar el rendimiento en escenarios de servicio con especulación.
+- Conversación y asistencia sobre documentación larga: con prompts de chat sobre novelas completas (Les Misérables) el sistema sostiene 80-110 tokens por segundo hasta 256K de contexto, lo que permite asistentes sobre corpus documentales propios.
+- Referencia de ingeniería para portar modelos MoE a hardware antiguo: los parches y el registro de mediciones sirven a equipos que necesiten reproducir el despliegue o adaptarlo a otras configuraciones de V100.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible. Los datos publicados son mediciones de throughput y latencia del despliegue, reproducidas a continuación.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. El repositorio publica medidas de rendimiento del servidor, no de precisión de la tarea. Se resume a continuación lo medido el 2026-11-05 en 8x V100-SXM2 32 GB (150 W por tarjeta, reloj máximo 1.522 MHz, greedy, 1.024 tokens de salida, pensamiento desactivado salvo indicación):
 
-| Prompt | Primer token | Lectura de prompt | Código | JSON | Legal | Prosa | Chat |
+| Prompt (tokens) | Primer token | Lectura de prompt (tok/s) | Código (tok/s) | Estructurado (tok/s) | Legal (tok/s) | Prosa (tok/s) | Chat (tok/s) |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| 1K | 1,22 s | 820-948 tok/s | 215,0 | 202,5 | 117,6 | 89,2 | 95,1 |
-| 8K | 6,94 s | 1.178-1.188 tok/s | 207,9 | 209,0 | 109,1 | 92,2 | 108,2 |
-| 32K | 17,2 s | 1.894-1.913 tok/s | 200,5 | 206,6 | 116,5 | 90,1 | 106,9 |
-| 128K | 59,2 s | 2.198-2.220 tok/s | 182,8 | 196,5 | 110,9 | 91,1 | 95,8 |
-| 256K | 118,7 s | 2.197-2.222 tok/s | 160,0 | 179,7 | 103,1 | 84,1 | 80,5 |
+| 1K | 1,22 s | 820-948 | 215,0 | 202,5 | 117,6 | 89,2 | 95,1 |
+| 4K | 3,26 s | 1.245-1.264 | 194,9 | 195,6 | 111,6 | 92,9 | 103,4 |
+| 16K | 10,4 s | 1.574-1.583 | 201,8 | 212,7 | 105,6 | 95,8 | 110,7 |
+| 64K | 30,9 s | 2.111-2.132 | 194,1 | 196,3 | 108,3 | 92,1 | 94,7 |
+| 128K | 59,2 s | 2.198-2.220 | 182,8 | 196,5 | 110,9 | 91,1 | 95,8 |
+| 256K | 118,7 s | 2.197-2.222 | 160,0 | 179,7 | 103,1 | 84,1 | 80,5 |
 
-Con thinking activado (esfuerzo 50), la decodificación baja a 106-178 tok/s en código y JSON y se mantiene en rangos similares en el resto de categorías. Las mediciones se hicieron con decodificación greedy, 1.024 tokens de salida y una media de dos ejecuciones por celda; la diferencia máxima entre ejecuciones fue de 2,7 tok/s.
+Con pensamiento activado (esfuerzo 50), la decodificación en código baja a 106,3-143,6 tokens por segundo y el primer token se mantiene en el mismo orden (1,2 s a 1K; 119,0 s a 256K). En prompts cortos con pensamiento desactivado, la salida de código alcanza 213,1 tokens por segundo en greedy (rango 211,8-213,3) y 196,8 en muestreo con temperatura 1 (rango 188,3-203,8), con 4,70 tokens aceptados por ronda de especulación en greedy.
 
 ## Requisitos de hardware
 
-- GPU: 8x NVIDIA V100-SXM2 de 32 GB (arquitectura Volta, sm70), repartidas con PP2 x TP4.
-- VRAM total: 256 GB agregados en las ocho V100; la cuantización mixta IQ2_XXS/IQ4_NL es lo que permite encajar el modelo en ese presupuesto.
-- No cabe en GPU de consumo: un modelo de esta escala con 524K de contexto no se puede ejecutar en RTX 4090 (24 GB) ni en configuraciones de una sola GPU de consumo.
-- Opciones de despliegue: motor vLLM parcheado (el repositorio incluye parches de motor, perfil de servicio y switches de producción); no se mencionan llama.cpp, Ollama ni TGI.
-- Latencia: primer token de 1,2 s a 1K y 59 s a 128K; 119 s a 256K. Lectura de prompt de hasta 2.200 tok/s.
-- Throughput: 215 tok/s en código, 203 en JSON, 118 en legal, 85-110 en prosa y chat, con una petición a la vez.
+- VRAM: el kit está diseñado para 8x V100-SXM2 de 32 GB (256 GB en total); los expertos enrutados caben en GPU y las tablas Engram quedan en memoria de host. La VRAM mínima para configuraciones menores no está documentada.
+- GPU recomendadas: NVIDIA V100-SXM2 32 GB (sm70), 8 unidades; no se documentan configuraciones para A100, H100 ni GPUs de consumo.
+- GPU de consumo: no disponible; el kit no documenta despliegue en RTX 3090/4090 ni similares.
+- Despliegue: servidor compatible con vLLM con decodificación especulativa y topología PP2xTP4; los puntos de entrada, parches y pasos están en el repositorio de GitHub enlazado.
+- Latencia y rendimiento: primer token entre 1,22 s (prompt de 1K) y 118,7 s (prompt de 256K); lectura de prompt de 820 a 2.222 tokens por segundo según longitud; decodificación de 80,5 a 215,0 tokens por segundo según tipo de texto y modo de pensamiento. Throughput concurrente no documentado (las medidas son con una petición a la vez).
+- Consumo: las pruebas se realizaron con 150 W por tarjeta y techo de reloj de 1.522 MHz.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Throughput medido | Licencia | Disponibilidad |
+| Modelo | Tipo | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Volta-sPLIt DeepSeek-V4.1-Flash-1017 (este kit) | no disponible (MoE) | 524K | 215 tok/s código, 203 JSON | Apache 2.0 | Pesos en ISTA-DASLab; kit en este repo |
-| ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF | mismos pesos | mismo | no disponible | Apache 2.0 | Hugging Face |
-| deepseek-ai/DeepSeek-V4.1-Flash-1017 (original) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Volta sPLIt · DeepSeek-V4.1-Flash-1017-8xV100-GGUF | Kit de servicio / GGUF sobre DeepSeek V4.1 Flash | 256K tokens | 80-215 tok/s en 8x V100 (ver tabla) | Apache 2.0 | Hugging Face y GitHub (PLI Labs) |
+| ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF | Pesos GGUF del mismo modelo base | no disponible en la ficha | no disponible en la ficha | no disponible en la ficha | Hugging Face |
+| Volta 8X AmPLIfy DeepSeek-V4.1-Flash-1214-EXL3-8xV100-SXM2-PP2xTP4 | Build de reemplazo, formato EXL3, con amplificación especulativa | no disponible en la ficha | no disponible en la ficha | no disponible en la ficha | GitHub y Hugging Face (referenciado como nueva versión) |
 
-No se dispone de datos de rendimiento de los modelos comparables en la información proporcionada, por lo que la comparación se limita a identidad de pesos, licencia y disponibilidad. La diferencia real de este repositorio es el perfil de servicio sobre V100, no el modelo en sí.
+No hay en la información disponible comparaciones frente a otros modelos MoE servidos en V100 ni frente a alternativas en A100/H100.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: hay que descargar el checkpoint de ISTA-DASLab y el tokenizador/configuración de deepseek-ai por separado; sin esos artefactos el kit no sirve.
-- Las mediciones son de una sola petición concurrente; no se publican cifras de throughput agregado con batching, por lo que el rendimiento en producción multi-usuario es incierto.
-- El primer token a 128K tarda 59 s y a 256K, 119 s: inadecuado para interacción en tiempo real con prompts muy largos.
-- La cuantización IQ2_XXS en expertos puede degradar la calidad frente al modelo en precisión completa; no se publican evaluaciones de calidad que cuantifiquen esa pérdida.
-- No se detallan sesgos conocidos, riesgo de alucinación ni limitaciones idiomáticas en la información disponible.
-- El hardware objetivo es Volta (sm70), arquitectura de 2018; los parches de motor son específicos de esa plataforma y pueden no trasladarse a otras generaciones.
-- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del checkpoint base y del drafter DSpark antes de uso comercial.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta: es un artefacto reciente y poco validado por la comunidad.
+- El repositorio "no contiene pesos": si los ficheros fuente de ISTA-DASLab se retiran o cambian, el kit deja de ser reproducible tal y como se documenta; las revisiones concretas se listan en la model card.
+- Es una build de serving específica: las cifras se midieron con una petición en curso cada vez, greedy y 1.024 tokens de salida; no hay datos de concurrencia, latencias bajo carga ni throughput agregado.
+- Todas las pruebas usan hardware V100-SXM2 con reloj limitado a 1.522 MHz y 150 W por tarjeta; otros perfiles de frecuencia o potencia pueden variar el rendimiento.
+- La build está envejecida por diseño: el repositorio de GitHub apunta ya a una versión de reemplazo (1214, EXL3) y la de este repositorio (1017) reside en una rama archivada; nuevas instalaciones deberían evaluar la versión vigente.
+- La licencia Apache 2.0 figura en los metadatos del repositorio y del modelo base, pero must be verified por el usuario contra la ficha del modelo base antes de uso comercial; no se documentan restricciones adicionales.
+- No hay información sobre sesgos, idiomas soportados ni calidad en tareas concretas: las mediciones son de velocidad, no de precisión, y el riesgo de alucinación o de salida incorrecta no está caracterizado en la ficha.
+- La ventana de 256K implica costes altos de prefill: un prompt de 256K tarda casi dos minutos en producir el primer token en esta configuración.
+- El pensamiento activado reduce la velocidad de decodificación en código y JSON (106-144 tok/s frente a 160-215 tok/s desactivado) y, según la model card, acepta menos borradores por ronda de especulación.
+- La ficha no documenta soporte de tool calling, agentes ni multimodalidad; no debe asumirse.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ProprietaryLegal/Volta-sPLIt-DeepSeek-V4.1-Flash-1017-8xV100-GGUF
-- GitHub del proyecto: https://github.com/ProprietaryLegal/Volta-sPLIt-DeepSeek-V4.1-Flash-1017-8xV100-SXM2-PP2xTP4
-- Pesos base (ISTA-DASLab): https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF
-- Modelo original (deepseek-ai): https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- PLI Labs: https://proprietarylegal.ai/labs.html
+- Hugging Face: https://huggingface.co/ProprietaryLegal/Volta-sPLIt-DeepSeek-V4.1-Flash-1017-8xV100-GGUF
+- Repositorio GitHub (Volta sPLIt, enlazado como fuente completa): https://github.com/ProprietaryLegal/Volta-sPLIt-DeepSeek-V4.1-Flash-1017-8xV100-SXM2-PP2xTP4
+- Rama archivada de la build 1017 (enlace de la model card): https://github.com/ProprietaryLegal/Volta-8X-AmPLIfy-DeepSeek-V4.1-Flash-1214-EXL3-8xV100-SXM2-PP2xTP4/tree/volta-split-1017
+- Build de reemplazo Volta 8X AmPLIfy (EXL3): https://github.com/ProprietaryLegal/Volta-8X-AmPLIfy-DeepSeek-V4.1-Flash-1214-EXL3-8xV100-SXM2-PP2xTP4
+- Modelo base (GGUF de ISTA-DASLab): https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF
+- PLI Labs (autor): https://proprietarylegal.ai/labs.html
 - Proprietary Legal Intelligence: https://proprietarylegal.ai

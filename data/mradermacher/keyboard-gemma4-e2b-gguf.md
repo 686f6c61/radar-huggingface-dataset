@@ -2,49 +2,51 @@
 
 ## Resumen
 
-`keyboard-gemma4-e2b-GGUF` es una coleccion de cuantizaciones en formato GGUF generadas por mradermacher a partir del modelo base `makes-sense/keyboard-gemma4-e2b`, un modelo afinado para tareas de teclado: autocompletado y correccion de erratas. El modelo original deriva de la familia Gemma 4 (variante "e2b") y se ha entrenado sobre el dataset `makes-sense/keyboard-train` empleando GRPO (Group Relative Policy Optimization), una tecnica de aprendizaje por refuerzo. Los tags de la model card lo vinculan al contexto de la competicion Halo (white-circle).
+`mradermacher/keyboard-gemma4-e2b-GGUF` es la version cuantizada en formato GGUF del modelo `makes-sense/keyboard-gemma4-e2b`, un modelo afinado por Makes Sense a partir de la familia Gemma 4 (variante e2b) y orientado a tareas de teclado: autocompletado de texto y correccion de erratas (typo correction). El modelo original se ha entrenado sobre el dataset `makes-sense/keyboard-train` empleando GRPO (Group Relative Policy Optimisation), una tecnica de aprendizaje por refuerzo, y esta etiquetado con terminos como `halo`, `white-circle` y `conversational`.
 
-El repositorio cuantizado ocupa 49,4 GB e incluye pesos en varios niveles de cuantizacion (desde Q2_K de 3,1 GB hasta f16 de 9,4 GB), ademas de dos ficheros `mmproj` para el componente multimodal. El modelo base declara 4.628.569.635 parametros en los metadatos del Hub, aunque la nomenclatura "e2b" sugiere una variante de 2B parametros activos o efectivos; esta discrepancia no se aclara en la informacion disponible. La licencia es Apache 2.0 y el unico idioma declarado es ingles.
+Los metadatos del Hub indican 4.628.569.635 parametros de pesos completos, lo que situa al modelo en la gama de ~4,6 mil millones de parametros, coherente con el sufijo e2b de Gemma 4. El repositorio GGUF ocupa 49,4 GB en total porque incluye 13 cuantizaciones distintas mas dos ficheros `mmproj` (suplemento multimodal), lo que indica que el modelo original tiene capacidad de procesamiento de imagenes.
 
-Este lanzamiento es relevante porque pone a disposicion de la comunidad versiones GGUF listas para inferencia local en CPU y GPU de consumo de un modelo especializado en prediccion de texto de teclado, un nicho poco cubierto por los modelos generalistas.
+Su relevancia practica radica en que ofrece un modelo especializado en asistencia de escritura (autocompletado y correccion) con licencia Apache 2.0, distribuido en cuantizaciones que van desde 3,1 GB (Q2_K) hasta 9,4 GB (f16), lo que permite desplegarlo en portatiles y equipos de consumo con llama.cpp u Ollama. A fecha de la ficha acumula 1750 descargas en el Hub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (familia Gemma 4, variante e2b; transformer segun tags, no confirmado en la informacion) |
-| Parametros totales | 4.628.569.635 (metadatos del Hub) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Transformer (familia Gemma 4, variante e2b); detalles internos no disponibles |
+| Parametros totales | 4.628.569.635 (~4,6 mil millones) segun metadatos del Hub |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; mmproj en Q8_0 y f16 |
+| Idiomas soportados | ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (con ficheros mmproj para multimodal) |
+| Formato de pesos | GGUF (cuantizaciones estaticas); modelo original en transformers/safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `makes-sense/keyboard-gemma4-e2b`, derivado de la familia Gemma 4. Los tags indican que se ha afinado con GRPO, un algoritmo de aprendizaje por refuerzo que optimiza recompensas relativas dentro de grupos de respuestas, habitualmente usado para mejorar tareas de generacion y alineacion. El dataset de entrenamiento es `makes-sense/keyboard-train`, orientado a autocompletado y correccion de erratas en teclado.
+El modelo base `makes-sense/keyboard-gemma4-e2b` deriva de la familia Gemma 4 de Google en su variante e2b y ha sido afinado por Makes Sense sobre el dataset `makes-sense/keyboard-train`. La model card del repositorio cuantizado no detalla la arquitectura interna del transformer (numero de capas, dimensiones de atencion, tipo de atencion), por lo que esos datos no estan disponibles. La presencia de ficheros `mmproj` en el repositorio GGUF confirma que el modelo original soporta entrada multimodal (imagenes), aunque la especializacion declarada es texto: `keyboard`, `autocomplete` y `typo-correction`.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, si hubo fases de SFT previas o DPO, ni sobre innovaciones tecnicas concretas (atencion lineal, decodificacion especulativa, etc.). La presencia de ficheros `mmproj` en las cuantizaciones indica que el modelo base soporta entrada multimodal, aunque la model card no detalla que modalidades ni como se integra con la tarea de teclado. Los comentarios internos de la model card (`quantize_version: 2`, `output_tensor_quantised: 1`, `convert_type: hf`) confirman que las cuantizaciones se generaron con el pipeline de conversion de mradermacher a partir de pesos en formato Hugging Face.
+El entrenamiento incluye una fase de aprendizaje por refuerzo con GRPO, segun las etiquetas de la model card. Las etiquetas `halo` y `white-circle` aparecen asociadas al modelo, pero no se documenta su significado en la informacion disponible. No se especifica el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases adicionales de RLHF o DPO. El cuantizador, mradermacher, indica que las cuantizaciones son estaticas y que, en el momento de la publicacion, no habia cuantizaciones ponderadas o imatrix disponibles.
 
 ## Capacidades
 
-- Autocompletado de texto de teclado: prediccion de la siguiente palabra o fragmento durante la escritura.
-- Correccion de erratas (typo correction) en texto en ingles.
-- Generacion de texto conversacional (tag `conversational`).
-- Entrada multimodal: los ficheros `mmproj` sugieren soporte de entrada visual, aunque no se especifica su uso.
-- Afinado con RL (GRPO) orientado a la tarea de teclado.
-- No se declara soporte explicito de tool calling, function calling, agentes o modo de razonamiento extendido (thinking).
+- Autocompletado de texto orientado a entradas de teclado: el modelo esta especializado en sugerir continuaciones de texto mientras el usuario escribe.
+- Correccion de erratas: deteccion y correccion de errores tipograficos, segun las etiquetas `typo-correction`.
+- Generacion de texto conversacional: la etiqueta `conversational` indica que el modelo puede mantener turnos de conversacion.
+- Procesamiento multimodal: el repositorio incluye ficheros `mmproj` (Q8_0 y f16), lo que indica soporte de entrada de imagenes en el modelo base, aunque la model card no detalla las capacidades de vision.
+- Uso en ingles unicamente: el campo `language` del Hub solo declara `en`.
+- Tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Modo de razonamiento explicito (etiquetas think): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Autocompletado en editores y campos de texto: el modelo puede predecir continuaciones de palabras o frases mientras el usuario escribe, integrándose en un plugin de editor o en un teclado de movil mediante inferencia GGUF local con llama.cpp.
-- Correccion ortografica en tiempo real: al estar afinado en `typo-correction`, puede corregir erratas tipicas en ingles antes de enviar un formulario o mensaje, reduciendo la friccion en aplicaciones de mensajeria.
-- Teclados virtuales en dispositivos de bajos recursos: las cuantizaciones Q2_K (3,1 GB) y Q3_K_S (3,2 GB) permiten ejecutar el modelo en portatiles sin GPU dedicada o en mini-PC, ofreciendo sugerencias de teclado de forma local y sin dependencia de la nube.
-- Asistentes de escritura en aplicaciones de escritorio: integrado en un cliente de correo o un editor de notas, el modelo puede sugerir completaciones de frase y corregir errores antes de guardar el documento.
-- Prototipado de competiciones y demos: los tags `halo` y `halo-competition` indican que el modelo se ha desarrollado en el marco de una competicion; sirve como base para experimentos de RL aplicado a teclado y para reproducir resultados de la competicion.
-- Investigacion en RL para generacion de texto: al estar entrenado con GRPO, es un punto de partida para estudiar como el aprendizaje por refuerzo afecta a tareas de autocompletado y correccion, comparando cuantizaciones y midiendo el impacto de la precision en la calidad de las sugerencias.
-- Inferencia multimodal experimental: con los ficheros `mmproj`, se puede explorar el uso de entrada visual combinada con la tarea de teclado (por ejemplo, sugerir texto a partir de una captura), aunque esta capacidad no esta documentada en detalle.
+- Autocompletado en editores de texto y IDE: el modelo puede integrarse mediante llama.cpp o un servidor GGUF para sugerir continuaciones de frases o lineas mientras el usuario escribe, aprovechando su especializacion en `autocomplete` y su tamano de ~4,6 mil millones de parametros, manejable en portatiles.
+- Correccion ortografica en formularios web: desplegado en el backend de una aplicacion de formularios, el modelo puede revisar y corregir erratas en campos de texto libre antes de enviarlos, gracias a su entrenamiento especifico en `typo-correction`.
+- Asistencia de escritura en aplicaciones de mensajeria: el modelo puede generar sugerencias de respuesta y corregir errores en chats de soporte o mensajeria interna, en un contexto de solo ingles.
+- Extension de navegador para corrector de textos: gracias a las cuantizaciones Q4_K_M (3,5 GB) y Q3_K_M (3,3 GB), puede ejecutarse localmente en un navegador con backend local (por ejemplo, llama.cpp con servidor HTTP) sin enviar datos a la nube.
+- Transcripcion y limpieza de notas: combinando la capacidad multimodal del `mmproj` (f16 o Q8_0) con la correccion de erratas, puede extraer texto de capturas de pantalla y corregir errores tipograficos en el resultado.
+- Prototipado rapido de asistentes de escritura en investigacion: con licencia Apache 2.0 y cuantizaciones desde 3,1 GB, es util para experimentos academicos de evaluacion de modelos de asistencia de escritura en entornos con recursos limitados.
+- Despliegue en entornos sin GPU dedicada: las cuantizaciones Q4_K_S y Q4_K_M (3,5 GB) permiten inferencia en CPU con llama.cpp u Ollama para casos de uso de baja concurrencia.
 
 ## Benchmarks y rendimiento
 
@@ -52,44 +54,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia segun cuantizacion: Q2_K ~3,1 GB, Q3_K_S ~3,2 GB, Q3_K_M ~3,3 GB, Q3_K_L ~3,4 GB, IQ4_XS ~3,4 GB, Q4_K_S ~3,5 GB, Q4_K_M ~3,5 GB, Q5_K_S ~3,7 GB, Q5_K_M ~3,7 GB, Q6_K ~3,9 GB, Q8_0 ~5,0 GB, f16 ~9,4 GB. A estos tamanos hay que sumar la memoria del contexto y, si se usa multimodal, los ficheros mmproj (0,7 GB en Q8_0 o 1,1 GB en f16).
-- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano, las cuantizaciones Q4_K_M y Q5_K_M caben en GPUs de consumo de 8 GB (RTX 3060, RTX 4060); Q8_0 y f16 requieren 8-12 GB (RTX 4070, RTX 3080) o GPUs de datacenter (A100, H100) si se busca maximo throughput.
-- Cabe en GPU de consumo: si, en practicamente todas las cuantizaciones Q2_K a Q5_K_M; Q8_0 y f16 tambien caben en GPUs de 8-12 GB.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF (koboldcpp, LM Studio). El modelo base es compatible con transformers y `endpoints_compatible` segun los tags.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: segun la cuantizacion, desde ~3,1 GB (Q2_K) hasta ~9,4 GB (f16) solo para los pesos, mas overhead de contexto KV-cache (no disponible el tamano de contexto, por lo que no se puede estimar con precision).
+- Cabe en GPU de consumo: si. Las cuantizaciones Q4_K_M y Q4_K_S (3,5 GB) caben en GPUs de 6-8 GB de VRAM (RTX 3060, RTX 4060, RTX 2060); Q8_0 (5,0 GB) y f16 (9,4 GB) requieren 8-12 GB o mas (RTX 3070/4070 o superiores).
+- GPU recomendadas: para produccion con alta concurrencia, A100 40/80 GB o H100; para equipos de desarrollo, RTX 4090 (24 GB) o RTX 4070 Ti; para entornos modestos, RTX 3060 12 GB o incluso CPU con llama.cpp.
+- Opciones de despliegue: llama.cpp, Ollama, llama-cpp-python, servidores GGUF compatibles con la API de OpenAI (el tag `endpoints_compatible` sugiere compatibilidad con endpoints); vLLM y TGI no estan confirmados para GGUF en la informacion disponible.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Formato |
 |---|---|---|---|---|---|
-| keyboard-gemma4-e2b-GGUF | 4,63 B (metadatos) | No disponible | Apache 2.0 | GGUF | Especializado en teclado (autocompletado y erratas), afinado con GRPO |
-| Gemma 2 2B (referencia de familia) | 2,6 B | 8K | Gemma Terms | safetensors, GGUF | Modelo generalista; no especializado en teclado |
-| Qwen2.5-3B-Instruct | 3,1 B | 32K | Apache 2.0 | safetensors, GGUF | Generalista multilingue; no especializado en teclado |
-| Llama 3.2 3B Instruct | 3,2 B | 128K | Llama 3.2 Community | safetensors, GGUF | Generalista; no especializado en teclado |
+| mradermacher/keyboard-gemma4-e2b-GGUF | ~4,6 B | no disponible | Autocompletado y correccion de erratas (en) | Apache 2.0 | GGUF |
+| makes-sense/keyboard-gemma4-e2b (modelo base) | ~4,6 B | no disponible | Autocompletado y correccion de erratas (en) | Apache 2.0 | transformers/safetensors |
+| Modelos Gemma de Google de tamano similar | no disponible | no disponible | Proposito general | no disponible | no disponible |
+| Modelos especializados en asistencia de escritura | no disponible | no disponible | Autocompletado/correccion | no disponible | no disponible |
 
-Los modelos comparables son generalistas; no se ha identificado en la informacion disponible otro modelo afinado especificamente para autocompletado y correccion de teclado con el que comparar directamente. La ventaja de este modelo es su especializacion y su licencia Apache 2.0 permisiva; la desventaja es la ausencia de datos de benchmarks que permitan cuantificar su calidad frente a alternativas.
+No se dispone de datos suficientes en la informacion proporcionada para establecer comparativas numericas con alternativas concretas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se declara soporte de otros idiomas.
-- No hay benchmarks publicados, por lo que no se puede verificar su calidad frente a modelos generalistas en tareas de teclado.
-- La discrepancia entre el nombre "e2b" y los 4,63 B parametros de los metadatos del Hub no se explica; conviene verificar el tamano real del modelo base antes de planificar despliegues.
-- Al estar entrenado con RL (GRPO) sobre un dataset especifico de teclado, puede degradarse en tareas generales de generacion de texto o razonamiento.
-- Riesgo de alucinacion en autocompletado: como cualquier modelo generativo, puede sugerir palabras o correcciones incorrectas; en produccion conviene filtrar o limitar las sugerencias.
-- La longitud de contexto no esta documentada, lo que dificulta planificar el uso en conversaciones multi-turno o documentos largos.
-- El repo cuantizado ocupa 49,4 GB en total por incluir todas las variantes; descargar solo la cuantizacion necesaria.
-- Las cuantizaciones Q2_K y Q3_K_S, aunque pequenas, pueden degradar notablemente la calidad; la model card recomienda Q4_K_S o Q4_K_M como "fast, recommended" y Q8_0 como "fast, best quality".
-- Los ficheros mmproj anaden complejidad y memoria; si no se necesita multimodal, pueden omitirse.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base `makes-sense/keyboard-gemma4-e2b` y de la familia Gemma 4 por si hubiera restricciones adicionales no reflejadas en esta ficha.
+- Idioma: el modelo solo declara soporte de ingles (`en`); su uso en castellano u otros idiomas no esta validado.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: al ser un modelo afinado con GRPO sobre un dataset especifico de teclado, puede generar sugerencias incorrectas o inventadas fuera de su dominio de entrenamiento; no hay evaluaciones publicadas que cuantifiquen este riesgo.
+- Longitud de contexto: no disponible; esto limita la planificacion de aplicaciones que requieran ventanas largas.
+- Cuantizaciones estaticas: el cuantizador advierte de que las cuantizaciones ponderadas o imatrix no estaban disponibles en el momento de la publicacion; las cuantizaciones de baja precision (Q2_K, Q3_K_M) pueden degradar la calidad.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar que el modelo base `makes-sense/keyboard-gemma4-e2b` y la familia Gemma 4 no impongan terminos adicionales (Google suele publicar terminos de uso propios para Gemma; revisar antes de produccion).
+- Capacidad multimodal: los ficheros `mmproj` estan presentes, pero la model card no detalla que tareas de vision soporta ni su calidad.
+- Fecha de creacion reciente (14 de diciembre de 2026) y escaso historial de validacion (0 likes), por lo que la madurez del modelo en produccion es limitada.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/keyboard-gemma4-e2b-GGUF
 - Modelo base: https://huggingface.co/makes-sense/keyboard-gemma4-e2b
 - Dataset de entrenamiento: https://huggingface.co/datasets/makes-sense/keyboard-train
-- Pagina de descargas de mradermacher: https://hf.tst.eu/model#keyboard-gemma4-e2b-GGUF
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- FAQ y peticiones de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests
-- Empresa de mradermacher: https://www.nethype.de/
+- Pagina de resumen del cuantizador: https://hf.tst.eu/model#keyboard-gemma4-e2b-GGUF
+- Guia de uso de GGUF (referencia TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Peticiones de modelos al cuantizador: https://huggingface.co/mradermacher/model_requests
+- Empresa del cuantizador: https://www.nethype.de/

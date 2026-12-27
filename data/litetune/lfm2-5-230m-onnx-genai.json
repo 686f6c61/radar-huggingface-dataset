@@ -5,7 +5,7 @@
   "author": "litetune",
   "url": "https://huggingface.co/litetune/lfm2.5-230m-onnx-genai",
   "created_at": "2026-12-26T03:49:13.000Z",
-  "updated_at": "2026-12-26T03:52:13.000Z",
+  "updated_at": "2026-12-26T17:30:23.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",

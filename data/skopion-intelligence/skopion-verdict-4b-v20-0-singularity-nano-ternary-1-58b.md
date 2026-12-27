@@ -1,92 +1,101 @@
 # SKOPION-Intelligence/skopion-verdict-4b-v20.0-singularity-nano-ternary-1.58b
 
 ## Resumen
-SKOPION Verdict 4B v20.0 SINGULARITY Nano-Ternary 1.58b es un modelo de clasificación de texto y evaluación automática (LLM-as-a-judge) desarrollado por SKOPION-Intelligence, orientado a la verificación de cumplimiento normativo en entornos regulados europeos. El modelo se presenta como un evaluador especializado capaz de emitir veredictos sobre decisiones en dominios como KRITIS (infraestructuras críticas alemanas), NIS2, EU AI Act y estándares militares NATO STANAG, con un enfoque declarado en inferencia causal mediante operadores do(X) y control de riesgo conformal.
+SKOPION Verdict 4B v20.0 SINGULARITY Nano-Ternary 1.58b es un modelo especializado en clasificación de texto y evaluacion automatica (LLM-as-a-judge y reward model) desarrollado por SKOPION-Intelligence, orientado a veredictos de conformidad regulatoria, auditoria y decision binaria o multietiqueta con garantias formales de cobertura. Se presenta como un checkpoint archivado de la generacion v20.0 (fases 67-75), ya superado por v21.0 OMNI-PROVER, con pesos no publicados segun la propia model card.
 
-La arquitectura declarada es un transformer causal con cuantización ternaria extrema de 1.58 bits (pesos en {-1, 0, +1}), lo que reduce el peso del modelo a 1.12 GB para un total de 4B parámetros. Esta compresión está pensada para despliegue en hardware de borde (Jetson Orin NX, HP ZGX Nano AI, IPC industriales) con un consumo declarado de 0.74 julios por decisión. El modelo soporta inglés, alemán y polaco.
+El modelo emplea cuantizacion ternaria de 1.58 bits con valores {-1, 0, +1}, lo que reduce el peso a aproximadamente 1,12 GB para una escala nominal de 4B parametros. A esa compresion suma tecnicas declaradas por el autor como inferencia causal mediante intervenciones do(X), prediccion conforme con control de riesgo alfa 0,0001 (cobertura del 99,99 %) y certificados criptograficos de veredicto (PCVC-v20).
 
-Su relevancia actual radica en la creciente demanda de sistemas de auditoría automática verificables para el cumplimiento del EU AI Act y NIS2, aunque conviene señalar que las cifras de rendimiento declaradas (98.67% de precisión media y 100% en varios subconjuntos) no están verificadas de forma independiente y proceden exclusivamente del autor.
+Su relevancia es limitada para uso general: la model card es un snapshot historico de evaluacion, los pesos no estan disponibles y la licencia es propietaria con ambito soberano, por lo que solo resultaria util como referencia tecnica para comparar enfoques de cuantizacion ternaria aplicada a clasificacion auditada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal con cuantización ternaria (1.58-bit) y operadores causales do(X) |
-| Parametros totales | 4B (según model card); nombre del modelo indica variante "1.58b" |
-| Parametros activos | no disponible (no se declara arquitectura MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Ternaria nativa {-1, 0, +1} a 1.58 bits; otras cuantizaciones no disponibles |
-| Idiomas soportados | en, de, pl |
-| Licencia | skopion-sovereign-kritis-audit-license-v1.0 (licencia propia, "other") |
-| Formato de pesos | no disponible (librería transformers; safetensors no confirmado) |
+| Arquitectura | Transformer causal cuantizado en ternario (1.58 bits, {-1, 0, +1}) con intervenciones causales do(X); no se detalla numero de capas ni dimensiones |
+| Parametros totales | 4B (nominales) |
+| Parametros activos | No aplica (no se declara arquitectura MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Ternaria nativa de 1.58 bits (valores -1, 0, +1); tamano aproximado de pesos 1,12 GB |
+| Idiomas soportados | Ingles, aleman, polaco |
+| Licencia | skopion-sovereign-kritis-audit-license-v1.0 (licencia propietaria) |
+| Formato de pesos | No disponible (la model card declara `weights_published = false`) |
 
 ## Arquitectura y entrenamiento
-La model card describe un transformer causal con cuantización ternaria de 1.58 bits, en la que cada peso se restringe al conjunto {-1, 0, +1}. Esta representación reduce el tamaño del checkpoint a 1.12 GB para 4B parámetros declarados, lo que permite despliegue en dispositivos de borde. El modelo incorpora de forma declarada "Causal do(X)", un mecanismo de inferencia causal inspirado en el cálculo de intervenciones, orientado a distinguir correlación de causalidad en la evaluación de decisiones.
+La model card describe un transformer causal con pesos cuantizados en ternario a 1,58 bits, comparado con la tecnica popularizada por BitNet b1.58, lo que reduce el almacenamiento a unos 1,12 GB para una escala de 4B parametros. Sobre esa base el autor declara dos componentes tecnicos adicionales: inferencia causal basada en intervenciones do(X) orientada a estimar efectos de decisiones, y control de riesgo conforme con cobertura garantizada del 99,99 % (alfa = 0,0001) mediante split-conformal, ademas de certificados criptograficos post-cuanticos ligados a cada veredicto (PCVC-v20).
 
-El entrenamiento se organiza en "fases" (Phases 67–75) dentro de la generación v20.0 SINGULARITY, e incluye "waves" específicas: Wave-15 centrada en estándares militares NATO STANAG, Wave-16 en robustez adversarial ("Adversarial Omega") y Wave-17 en razonamiento causal do(X). No se especifica el número de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF, DPO u otras técnicas de alineamiento. Tampoco se detalla la arquitectura interna (número de capas, dimensión oculta, mecanismo de atención). El modelo incorpora de forma declarada control de riesgo conformal split-conformal con cobertura del 99.99% (alpha = 0.0001) y certificados criptográficos de veredicto (PCVC-v20), si bien no se aportan detalles técnicos sobre su implementación.
+No se publican en la informacion disponible detalles sobre volumen de tokens de entrenamiento, composicion del dataset, proceso de RLHF o DPO, numero de capas, dimension del modelo ni funcion de perdida. Tampoco se describe el pipeline de ajuste para la tarea de clasificacion ni la naturaleza exacta del entrenamiento de la capa de veredicto. Las referencias al modelo se presentan como snapshot historico (fases 67-75) con pesos no liberados.
 
 ## Capacidades
-- Clasificación de texto y emisión de veredictos binarios o categorizados sobre cumplimiento normativo (KRITIS, NIS2, EU AI Act).
-- Evaluación automática tipo LLM-as-a-judge y modelo de recompensa (reward model).
-- Razonamiento causal declarado mediante operadores do(X) para distinguir relaciones causales de correlacionales.
-- Verificación de estándares militares NATO STANAG (Wave-15).
-- Robustez adversarial declarada frente a entradas manipuladas (Wave-16 Adversarial Omega).
-- Control de riesgo conformal con garantía de cobertura declarada del 99.99%.
-- Emisión de certificados criptográficos de veredicto (PCVC-v20).
-- Soporte multilingüe en inglés, alemán y polaco.
-- Tool calling, function calling, capacidades de agente y modo thinking: no disponibles o no declarados.
+- Clasificacion de texto orientada a veredictos (pipeline_tag declarado: text-classification).
+- Role de LLM-as-a-judge y reward model segun etiquetas del repositorio.
+- Capacidades declaradas de inferencia causal con intervenciones do(X).
+- Prediccion conforme con garantia de cobertura nominal del 99,99 % (alfa = 0,0001).
+- Generacion de certificados criptograficos de veredicto (PCVC-v20) con enfoque post-cuantico.
+- Soporte multilingue limitado a ingles, aleman y polaco.
+- Enfoque declarado en marcos regulatorios y de seguridad: KRITIS, NIS2, EU AI Act y NATO STANAG.
+- No se declara soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
-- Auditoría de cumplimiento KRITIS: el modelo puede clasificar documentación y decisiones de operadores de infraestructuras críticas alemanas para verificar requisitos regulatorios, aprovechando su especialización declarada en el dominio y su soporte de alemán.
-- Evaluación de conformidad con el EU AI Act: uso como juez automático para clasificar sistemas de IA según niveles de riesgo y emitir veredictos documentados con certificados criptográficos verificables.
-- Verificación NIS2 en ciberseguridad: clasificación de políticas y configuraciones de seguridad frente a los requisitos de la directiva, con trazabilidad mediante PCVC-v20.
-- Despliegue en borde para defensa: evaluación de informes y comunicaciones conforme a estándares NATO STANAG en hardware de bajo consumo (Jetson Orin NX, IPC industriales), con 0.74 J por decisión declarados.
-- Filtrado y moderación adversarial: uso del subconjunto Wave-16 para detectar entradas manipuladas o intentos de evasión en pipelines de clasificación en producción.
-- Evaluación de modelos en pipelines MLOps: uso como reward model o juez automático para puntuar salidas de otros modelos en procesos de selección y control de calidad.
-- Análisis causal de decisiones: aplicación de do(X) para estimar el efecto de intervenciones en sistemas de decisión automatizada, por ejemplo en la evaluación de políticas de acceso o asignación de recursos.
+- Auditoria de conformidad regulatoria: el modelo se plantea para emitir veredictos automatizados sobre documentos y decisiones tecnicas bajo KRITIS, NIS2 o EU AI Act, apoyandose en la garantia de cobertura conforme declarada para justificar umbrales de aceptacion.
+- Evaluacion de respuestas de otros LLM: puede actuar como juez automatico asignando etiquetas de calidad o seguridad a pares pregunta-respuesta, con certificados PCVC-v20 como evidencia trazable de cada veredicto.
+- Modulo de reward model en pipelines de RLHF o filtrado de datos: dado su tamano reducido (1,12 GB) y orientacion a clasificacion, seria viable puntuar candidatos en lotes grandes sin coste elevado de GPU.
+- Despliegue en perimetria o dispositivos edge bajo requisitos de seguridad industrial: el autor reporta 0,74 J por decision sobre Jetson Orin NX / HP ZGX Nano AI, lo que encaja en consumos restringidos y despliegues con KPIs energeticos.
+- Clasificacion multilingue en entornos DE/EN/PL: aplicable a triaje documental europeo (aleman, ingles, polaco) en flujos donde se requiere una etiqueta discreta y defendible.
+- Evaluacion adversarial y robustez: la model card reporta 100 % en las olas Wave-16 Adversarial Omega y Wave-15 NATO STANAG, por lo que el modelo se orienta a evaluacion de robustez de sistemas ante prompts adversariales en contextos militares o criticos.
+- Validacion de decisiones con incertidumbre cuantificada: la prediccion conforme con alfa = 0,0001 permite rechazar automaticamente predicciones fuera de la region de confianza, util en pipelines donde una decision incorrecta tiene coste regulatorio.
 
 ## Benchmarks y rendimiento
-Datos declarados por el autor en la model card (no verificados de forma independiente):
+Los datos siguientes corresponden al model-index declarado por el autor (no verificados por Hugging Face; `verified: false` en todos los casos):
 
-| Benchmark | Métrica | Resultado |
-|---|---|---|
-| Strict-98 External Decision & Judge Benchmark Matrix (100 suites / 29.340 evaluaciones, 94 modelos) | Precisión media (%) | 98,67 |
-| Wave-15 Military NATO STANAG + Wave-16 Adversarial Omega + Wave-17 Singularity Causal do(X) (28 suites) | Precisión (%) | 100,00 |
+| Benchmark | Metrica | Valor declarado | Verificado |
+|---|---|---|---|
+| Strict-118 External Decision & Judge Benchmark Matrix (120 suites / 35.340 evaluaciones) | Exactitud media (%) | 98,89 | No |
+| Strict-98 External Mean Accuracy | Exactitud media (%) | 98,67 | No |
+| Wave-15 Military STANAG, Wave-16 Adversarial Omega y Wave-17 Singularity Causal do(X) | Exactitud (%) | 100,00 | No |
 
-No se han publicado resultados de benchmarks estándar reconocidos (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible para tareas estandar como MMLU, HumanEval, GSM8K o similares.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: aproximadamente 1,12 GB para los pesos en precisión ternaria nativa; el overhead de activaciones y KV cache no está documentado.
-- GPU recomendadas: hardware de borde declarado por el autor, incluyendo HP ZGX Nano AI, NVIDIA Jetson Orin NX e IPC industriales. Para servidor no se especifican GPU concretas (A100, H100, RTX 4090).
-- Compatibilidad con GPU de consumo: por tamaño (1,12 GB) cabría en cualquier GPU consumer moderna, aunque no se confirma soporte de kernels ternarios en CUDA estándar ni en librerías de inferencia convencionales.
-- Opciones de despliegue: librería transformers; no se declara soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El autor declara un consumo de 0,74 julios por decisión en el hardware de borde indicado.
+- VRAM estimada: aproximadamente 1,12 GB solo para pesos en formato ternario de 1,58 bits; el autor no detalla memoria adicional de activaciones, que en la practica puede ser mayor que la de los pesos.
+- Consumo reportado: 0,74 julios por decision sobre HP ZGX Nano AI, Jetson Orin NX y Edge IPC.
+- GPU recomendadas: no disponibles en la model card; el perfil energetico sugiere aceleradores edge como Jetson Orin NX y equivalentes, aunque no se aporta soporte oficial para GPUs de datacenter.
+- Cabe en GPU de consumo: si los pesos fuesen accesibles, por tamano encajaria en cualquier GPU con al menos 2-4 GB libres; sin embargo, `weights_published = false`, por lo que no es desplegable actualmente.
+- Opciones de despliegue: no se indican (no se mencionan vLLM, llama.cpp, Ollama ni TGI); la libreria declarada es transformers con pipeline text-classification.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
+No se aportan en la informacion disponible modelos comparables con datos verificables. Como referencias estructurales (no comparadas por el autor), se citan las familias de transformers ternarios de 1,58 bits como BitNet b1.58 y los modelos juez de menor tamano para clasificacion; ninguna se compara numericamente en la model card.
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Licencia | Pesos liberados |
 |---|---|---|---|---|
-| SKOPION Verdict 4B v20.0 (este modelo) | 4B (ternario 1.58-bit) | no disponible | Propietaria (skopion-sovereign-kritis-audit-license-v1.0) | Juez/evaluador de cumplimiento normativo |
-| Modelos de clasificación tipo DeBERTa-v3 | ~0,1–1,5B | 512 tokens típicamente | MIT / Apache 2.0 | Clasificación general de texto |
-| Jueces LLM generalistas (p. ej. variantes de 7–8B) | 7–8B | 4k–32k tokens | Apache 2.0 / Llama | Evaluación generalista LLM-as-a-judge |
-| Modelos de recompensa abiertos (p. ej. ArmoRM, Starling-RM) | 7B | 4k–8k tokens | Apache 2.0 | Reward modeling generalista |
-
-La comparación directa con alternativas es limitada: no se dispone de datos de contexto, benchmarks estándar ni detalles de arquitectura que permitan una comparación cuantitativa rigurosa. La licencia propietaria y la ausencia de verificación independiente de resultados son diferencias relevantes frente a las alternativas abiertas.
+| SKOPION Verdict 4B v20.0 Nano-Ternary | 4B (ternario 1,58 bits) | No disponible | Propietaria (sovereign-kritis) | No (`weights_published = false`) |
+| Modelos ternarios 1,58 bits tipo BitNet b1.58 | No disponible en esta fuente | No disponible en esta fuente | No disponible en esta fuente | No disponible en esta fuente |
+| Otros modelos juez de tamano 4B | No disponible en esta fuente | No disponible en esta fuente | No disponible en esta fuente | No disponible en esta fuente |
 
 ## Limitaciones y advertencias
-- Los resultados de benchmarks (98,67% y 100%) están declarados por el autor y marcados como no verificados; no deben tomarse como evidencia independiente de rendimiento.
-- La licencia skopion-sovereign-kritis-audit-license-v1.0 es propietaria; las condiciones de uso comercial, redistribución y modificación deben consultarse en el enlace oficial antes de cualquier despliegue en producción.
-- Cobertura lingüística limitada a inglés, alemán y polaco; no se declara soporte de español ni de otros idiomas.
-- No se documenta la longitud de contexto, lo que impide evaluar su idoneidad para documentos largos o conversaciones multi-turno.
-- No se detallan datos de entrenamiento, composición del dataset ni técnicas de alineamiento, lo que dificulta evaluar sesgos y riesgo de alucinación.
-- El modelo está especializado en dominios regulatorios y militares concretos; su uso fuera de esos dominios no está validado.
-- La cuantización ternaria extrema puede degradar la precisión en tareas que requieran matices finos; no se aportan análisis de ablación.
-- El soporte de kernels ternarios en herramientas estándar (vLLM, llama.cpp, TGI) no está confirmado, lo que puede complicar el despliegue en infraestructura convencional.
-- No hay evidencia independiente de la eficacia del control conformal ni de los certificados PCVC-v20 declarados.
+- Pesos no publicados: la model card declara explicitamente `weights_published = false`; no es posible reproducir, auditar ni desplegar el modelo por parte de terceros.
+- Checkpoint archivado: v20.0 SINGULARITY esta superseded por v21.0 OMNI-PROVER, y la verificacion empirica sugerida por el autor es la v34.5.0 con DOI Zenodo.
+- Benchmarks no verificados: todas las metricas del model-index tienen `verified: false`; proceden de evaluacion declarada por el propio autor y no son reproducibles sin pesos ni dataset completo.
+- Problema de comparabilidad: la model card no describe los datasets subyacentes a las suites Strict-118/Wave ni la metodologia estadistica, lo que impide contrastar el 98,89 % frente a modelos publicos en tareas estandar.
+- Cobertura conforme no auditada de forma independiente: la garantia split-conformal con alfa = 0,0001 es una afirmacion del autor sin verificacion externa.
+- Ambito linguistico limitado: solo ingles, aleman y polaco; no se garantiza comportamiento en castellano ni otros idiomas.
+- Licencia propietaria skopion-sovereign-kritis-audit-license-v1.0: restringe uso comercial y redistribucion; requiere revision legal antes de cualquier integracion.
+- Sesgos y alucinaciones: no se publica analisis de sesgo ni evaluaciones de alucinacion; como clasificador con salida de veredicto, no existen garantias sobre dominios fuera de las suites reportadas.
+- Contexto no especificado: sin longitud de contexto documentada, el uso en documentos largos no esta soportado formalmente.
+- Madurez operativa baja y ausencia de traccion: repositorio con 0 descargas y 0 likes, sin evidencia de uso en produccion por terceros.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/SKOPION-Intelligence/skopion-verdict-4b-v20.0-singularity-nano-ternary-1.58b
-- Portal oficial del programa: https://skopion.de/en/research-innovation/skopion-verdict-ai-research-program
-- Portal SKOPION Polonia: https://skopion.pl
-- Contacto: kontakt@skopion.pl / kontakt@skopion.de
-- Dataset de benchmark referenciado: SKOPION-Intelligence/SKOPION-Verdict-Bench-56Suites (en Hugging Face)
+- Hugging Face: https://huggingface.co/SKOPION-Intelligence/skopion-verdict-4b-v20.0-singularity-nano-ternary-1.58b
+- Dataset SKOPION-Verdict-Bench-56Suites: https://huggingface.co/datasets/SKOPION-Intelligence/SKOPION-Verdict-Bench-56Suites
+- Portal oficial EN: https://skopion.de/en/research-innovation/skopion-verdict-ai-research-program
+- Portal oficial DE: https://skopion.de/de/forschung-innovation/skopion-verdict-ki-forschungsprogramm
+- Portal oficial PL: https://skopion.de/pl/badania-innowacje/program-badawczy-ai-skopion-verdict
+- DOI v21.0.0: https://doi.org/10.5281/zenodo.24009481
+- DOI v20.0.0: https://doi.org/10.5281/zenodo.24005153
+- DOI concepto: https://doi.org/10.5281/zenodo.24005152
+- DOI verificacion empirica v34.5.0: https://doi.org/10.5281/zenodo.25422892
+- Comunidad Zenodo: https://zenodo.org/communities/skopion-intelligence/
+- Repositorio GitHub de benchmarks: https://github.com/SKOPION-Intelligence/skopion-verdict-benchmarks
+- Adaptador JevBench / Decision Index 0.4: https://github.com/SKOPION-Intelligence/skopion-verdict-benchmarks/blob/main/docs/JEVBENCH_DECISION_INDEX_SUBMISSION.md
+- Dataset Kaggle: https://www.kaggle.com/datasets/skopionintelligence/skopion-verdict-v20-singularity-benchmarks
+- Licencia: https://skopion.de/en/research-innovation/skopion-verdict-ai-research-program

@@ -2,116 +2,110 @@
 
 ## Resumen
 
-Qwen-AgentWorld-35B-A3B-SuperRoc-GGUF es una cuantización GGUF en formato ROCm-FP4 del modelo base Qwen/Qwen-AgentWorld-35B-A3B, publicada por el usuario kingjones777 y optimizada para su ejecución en el motor de inferencia local Super Roc sobre chips AMD Strix Halo (Ryzen AI Max+ 395, gfx1151). El modelo base es un transformer de tipo Mixture-of-Experts con 35B de parámetros totales y 3B activos por token, orientado a generación de texto y flujos conversacionales con soporte de tool calling y modo de razonamiento opcional (etiquetas think).
+Qwen-AgentWorld-35B-A3B-SuperRoc-GGUF es una cuantizacion GGUF en formato ROCm-FP4 del modelo Qwen-AgentWorld-35B-A3B, publicada por el usuario kingjones777 con el objetivo de maximizar el rendimiento en APUs AMD Strix Halo (Ryzen AI Max+ 395, gfx1151) mediante el motor de inferencia Super Roc. El repositorio, de 18,8 GB, contiene un unico fichero GGUF de 4 bits generado con imatrix que ocupa 18.797.590.976 bytes y promedia 4,34 bits por peso.
 
-El artefacto se distribuye como un único archivo GGUF de aproximadamente 18,8 GB con cuantización Q4_0 combinada con ROCm-FP4 e imatrix, lo que permite cargar el modelo completo en memoria unificada de 128 GB y mantener una ventana de contexto de hasta 131.072 tokens. Su relevancia actual radica en que demuestra inferencia local de un MoE de 35B a velocidades superiores a 70 tok/s de generación en hardware de consumo AMD, con soporte de tool calling y contexto largo, sin depender de GPUs NVIDIA ni de servicios en la nube.
+El modelo base es un MoE de aproximadamente 34,7 mil millones de parametros totales con unos 3 mil millones activos por token, orientado a agentes, generacion de codigo y llamadas a herramientas. Esta cuantizacion elimina la multimodalidad: la model card indica que el checkpoint original no incluye pesos de vision, por lo que el build es solo texto. Su relevancia actual radica en que demuestra un pipeline de cuantizacion especifico para GPU AMD RDNA 3.5 capaz de cargar 131.072 tokens de contexto en 20 segundos y sostener 71,83 tokens/s de generacion en un chip de memoria unificada y consumo modesto.
 
-La model card indica que el checkpoint original no incluye pesos de visión, por lo que esta build es exclusivamente de texto. La licencia declarada es Apache 2.0.
+La licencia Apache 2.0 del modelo base se mantiene en esta redistribucion, lo que facilita su uso comercial y su evaluacion en produccion local sin necesidad de GPU dedicada de gran VRAM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), según el modelo base Qwen-AgentWorld-35B-A3B |
-| Parametros totales | 34.660.610.688 (~35B) |
-| Parametros activos | ~3B (indicado por el sufijo A3B del nombre) |
-| Longitud de contexto | 131.072 tokens (configurada en la orden de ejemplo de Super Roc) |
-| Tipos de cuantizacion | Q4_0 combinada con ROCm-FP4 (FAST-imatrix); un único archivo GGUF |
-| Idiomas soportados | No disponible en la información proporcionada |
+| Arquitectura | Transformer con mezcla de expertos (MoE), con capas recurrentes segun la model card; el detalle completo del modelo base no esta disponible en la informacion proporcionada |
+| Parametros totales | 34.660.610.688 (~34,7 B) |
+| Parametros activos | ~3 B segun el sufijo A3B del nombre (no confirmado en la model card) |
+| Longitud de contexto | 131.072 tokens cargados en la medicion publicada |
+| Tipos de cuantizacion | ROCmFP4 (4,25 bits/peso) en expertos, atencion, capas recurrentes y expertos compartidos; Q6_K (6,56 bits/peso) en output head e input embedding; FP32 en routers y capas recurrentes; Q8_0 (8,5 bits/peso) en capas recurrentes. Media: 4,34 bits por peso |
+| Idiomas soportados | No disponible (no se declaran en la ficha de Hugging Face) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (Qwen-AgentWorld-35B-A3B-Q4_0-ROCmFP4-FAST-imatrix.gguf, 18.797.590.976 bytes) |
-| Modelo base | Qwen/Qwen-AgentWorld-35B-A3B |
-| Motor de inferencia objetivo | Super Roc (llama.cpp/ggml con soporte ROCm-FP4) |
-| Perplejidad reportada | 7,51 sobre un documento técnico en inglés de 11K tokens con contexto 4096 |
-| Tamaño del repositorio | 18,8 GB |
+| Formato de pesos | GGUF (fichero unico: Qwen-AgentWorld-35B-A3B-Q4_0-ROCmFP4-FAST-imatrix.gguf) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen-AgentWorld-35B-A3B emplea una arquitectura Mixture-of-Experts con 34.660.610.688 parámetros totales y aproximadamente 3B activos por token, lo que reduce el coste computacional por paso de decodificación frente a un modelo denso del mismo tamaño. La información proporcionada no detalla la composición del dataset de entrenamiento, el número de tokens vistos ni si se aplicaron etapas de RLHF o DPO; estos datos deben consultarse en la model card del modelo base en Hugging Face.
+La informacion disponible corresponde a una cuantizacion del checkpoint Qwen/Qwen-AgentWorld-35B-A3B, no al modelo original. La model card de la cuantizacion detalla la distribucion de precision resultante: los expertos, las capas de atencion, las capas recurrentes y los expertos compartidos se almacenan en ROCmFP4 con 4,25 bits por peso y una escala cada 32 pesos (17,86 GB); el output head y el input embedding en Q6_K (0,83 GB); los routers en FP32 (89 MB) y las capas recurrentes en Q8_0 (4 MB). El reparto asimetrico preserva en mayor precision los componentes sensibles al ruteo de expertos, lo cual es coherente con un modelo MoE.
 
-La build publicada por kingjones777 no modifica la arquitectura: es una cuantización de pesos a Q4_0 con formato ROCm-FP4 y calibración imatrix, orientada a maximizar el rendimiento en GPUs AMD con soporte ROCm. Incluye soporte de modo de razonamiento activable por petición mediante `chat_template_kwargs.enable_thinking`, con etiquetas think, y una plantilla de chat conversacional. El motor Super Roc añade prompt lookup y caché de prompt (en la medición, 6.961 de 6.986 tokens de prompt reutilizados en el segundo turno). No se ha publicado información sobre decodificación especulativa en esta build: el campo "Drafter" figura como "off" en las mediciones.
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO del modelo base. La cuantizacion emplea una matriz de importancia (imatrix) para el fichero Q4_0-ROCmFP4-FAST. La model card menciona soporte de modo thinking, desactivado por defecto en el comando de ejemplo y activable por peticion mediante chat_template_kwargs.enable_thinking; no se publican detalles internos sobre su implementacion. Tampoco se describe decodificacion especulativa: el campo Drafter aparece como off en las mediciones.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con contexto de hasta 131.072 tokens.
-- Razonamiento opcional mediante modo thinking activable por petición (etiquetas think).
-- Tool calling / function calling: la model card reporta 7/8 llamadas correctas en modo required y 7/8 en modo auto.
-- Generación de código: se reportan 71,8 tok/s en un promedio de dos prompts de código.
-- Capacidades multilingües: no disponibles en la información proporcionada (los idiomas del modelo base no se detallan en esta ficha).
-- Capacidades de visión: no soportadas; el checkpoint original no incluye pesos de visión y esta build es solo de texto.
-- Capacidades de audio: no disponibles.
-- Integración con clientes compatibles con la API de chat de Super Roc y con Lemonade.
+- Generacion de texto conversacional en formato chat (pipeline text-generation, tag conversational).
+- Razonamiento con modo thinking opcional, activable por peticion.
+- Generacion de codigo: la model card reporta 71,8 tokens/s en prompts de codigo.
+- Llamadas a herramientas (tool calling): 7 de 8 acercamientos en modo required y 7 de 8 en modo auto.
+- Gestion de contexto largo: 131.072 tokens cargados, con prompt cache (6.961 de 6.986 tokens recuperados de cache en el segundo turno).
+- Uso como backend de agentes multi-paso, dado su nombre AgentWorld y el soporte de function calling.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Vision: no soportada; el checkpoint original no incluye pesos de vision y el build es solo texto.
+- Compatibilidad con endpoints tipo OpenAI mediante el servidor de Super Roc, y con Lemonade.
 
 ## Casos de uso
 
-- Asistente local de código en estación de trabajo AMD: con 71,8 tok/s de generación en código y 131.072 tokens de contexto, el modelo puede mantener conversaciones largas sobre un repositorio completo cargado en el prompt, sin salir del equipo ni enviar código a terceros.
-- Agentes con tool calling en local: la tasa reportada de 7/8 llamadas correctas en modos required y auto permite construir agentes que invoquen funciones (consulta de bases de datos, APIs internas, ejecución de scripts) en un entorno controlado y sin coste por token.
-- Atención al cliente automatizada multi-turno: la ventana de 131.072 tokens y la caché de prompt (más del 99% de tokens reutilizados en el segundo turno de la medición) reducen el coste de mantener historiales largos y documentación de producto en contexto.
-- Análisis de documentación técnica extensa: la perplejidad de 7,51 sobre un documento técnico en inglés de 11K tokens con contexto 4096 indica un comportamiento razonable para resumen, extracción y preguntas y respuestas sobre manuales y especificaciones.
-- Razonamiento con modo thinking en tareas de planificación: activando el modo de razonamiento por petición, el modelo puede descomponer problemas multi-paso antes de responder, útil en pipelines de agentes que requieren justificación intermedia.
-- Despliegue en portátiles y mini-PC con memoria unificada: el GGUF de 18,8 GB cabe en equipos con 32 GB o más de memoria unificada (con capas parcialmente en memoria del sistema en GPUs con menos VRAM), lo que permite inferencia local en hardware de consumo AMD.
-- Servidor de inferencia personal compatible con API de chat: la orden `superroc serve` expone un endpoint compatible con clientes tipo OpenAI, lo que facilita integrarlo en herramientas de desarrollo, editores y scripts propios.
+- Infraestructura de agentes locales en APU: el modelo puede orquestar tool calling con 7/8 llamadas correctas en las pruebas publicadas y 131.072 tokens de contexto, lo que permite mantener historicos largos de sesiones agente en un equipo Strix Halo sin GPU dedicada.
+- Asistente de codigo en estaciones de trabajo AMD: con 71,8 tokens/s en generacion de codigo, es viable como autocompletado conversacional y revision de parches en local, con privacidad total de los repositorios.
+- Analisis de documentos tecnicos extensos: la cuantizacion ha sido evaluada sobre un documento tecnico en ingles de unos 11.000 tokens con perplejidad 7,51 a contexto 4096; es adecuada para resumir manuales, RFC o informes largos en una sola ventana.
+- Routing de peticiones con function calling en servicio propio: el servidor de Super Roc expone una API compatible con el estandar de endpoints, por lo que puede sustituir a un modelo remoto en pipelines que ya usan ese formato, incluido Lemonade.
+- Chat multi-turno con cache de prompt: la recuperacion de 6.961 tokens de 6.986 en el segundo turno reduce drasticamente el coste de prefijo en conversaciones con system prompt extenso.
+- Evaluacion de cuantizaciones para desarrolladores de motores: al incluir tabla de precision, hashes SHA256 y metricas de rendimiento medibles, sirve como referencia reproducible para comparar ROCmFP4 frente a otros esquemas de 4 bits en RDNA 3.5.
 
 ## Benchmarks y rendimiento
 
-Las mediciones publicadas corresponden al motor Super Roc 0.20.0 sobre Ryzen AI Max+ 395 (gfx1151) con 128 GB de memoria, una petición a la vez, medidas el 2026-11-23:
+Datos publicados en la model card, medidos el 2026-11-23 en Ryzen AI Max+ 395 con 128 GB de memoria y Super Roc 0.20.0, a una peticion simultanea:
 
 | Metrica | Valor |
 |---|---|
 | Tiempo de carga | 20 s |
 | Prompt tok/s (p1k) | 1799,9 |
 | Prompt tok/s (p8k) | 1894,2 |
-| Generación tok/s (p1k) | 71,83 |
-| Generación tok/s (p8k) | 169,03 |
-| Generación de código tok/s | 71,8 (media de 2 prompts) |
+| Generacion tok/s (p1k) | 71,83 |
+| Generacion tok/s (p8k) | 169,03 |
+| Generacion de codigo | 71,8 tok/s (media de 2 prompts) |
 | Tool calls (required / auto) | 7/8 / 7/8 |
-| Caché de prompt turno 2 (cached / prompt tokens) | 6961 / 6986 |
+| Prompt cache turno 2 | 6961 / 6986 tokens |
 | Contexto cargado | 131.072 tokens |
-| Drafter | off |
-| Perplejidad (documento técnico inglés 11K tokens, contexto 4096) | 7,51 |
+| Perplejidad (documento tecnico en ingles de 11K tokens, contexto 4096) | 7,51 |
+| Drafter (decodificacion especulativa) | off |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks estandar como MMLU, HumanEval o GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada para inferencia: ~18,8 GB para el archivo GGUF Q4_0 ROCm-FP4, más overhead de contexto KV. En la medición de referencia se cargó con contexto de 131.072 tokens en un chip con 128 GB de memoria unificada.
-- GPU objetivo principal: AMD Ryzen AI Max+ 395 (Strix Halo, gfx1151), arquitectura RDNA 3.5 con memoria unificada.
-- Otras GPUs AMD en preview: RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), otras RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201), mediante la build AMD Preview 1 de Super Roc. No hay velocidades publicadas para estos chips.
-- GPUs NVIDIA: no soportadas por esta build ROCm-FP4; para NVIDIA habría que usar otra cuantización GGUF del modelo base con llama.cpp o vLLM.
-- Cabe en GPU de consumo: sí, en GPUs AMD con al menos ~20-24 GB de memoria (o con offload parcial de capas a memoria del sistema, a menor velocidad). En GPUs NVIDIA de consumo no aplica esta build concreta.
-- Opciones de despliegue: Super Roc (`superroc serve`), Lemonade (con `llamacpp.rocm_bin=/opt/superroc/lemonade`), y en general llama.cpp/ggml con soporte ROCm-FP4. vLLM, TGI y Ollama no están documentados para esta build en la información disponible.
-- Latencia y throughput: 1799,9 tok/s de prompt y 71,83 tok/s de generación con prompt de 1K; 1894,2 tok/s de prompt y 169,03 tok/s de generación con prompt de 8K; tiempo de carga de 20 s; 71,8 tok/s en generación de código.
+- Memoria: el fichero GGUF ocupa 18,79 GB; la carga completa con contexto de 131.072 tokens requiere aproximadamente 24 GB o mas de memoria disponible. La medicion se realizo en un Ryzen AI Max+ 395 con 128 GB de memoria unificada.
+- GPU objetivo: AMD Strix Halo (gfx1151), unica arquitectura con velocidades publicadas.
+- GPUs AMD adicionales en vista previa: RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), otras RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201) mediante el release AMD Preview 1 de Super Roc; no hay velocidades publicadas para estas tarjetas.
+- Si el modelo no cabe en la memoria de la GPU, Super Roc permite mantener capas en memoria del sistema a menor velocidad.
+- No hay soporte ni datos de funcionamiento en GPUs NVIDIA en la informacion proporcionada; ROCmFP4 es un formato orientado a AMD y Hugging Face aun no reconoce estos tipos de tensor.
+- Motores de despliegue documentados: Super Roc (servidor compatible con endpoints), Lemonade y, como base tecnica, llama.cpp/ggml. No se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput: 1799,9 tok/s de prompt a p1k, 1894,2 tok/s a p8k, 71,83 tok/s de generacion a p1k y 169,03 tok/s a p8k; tiempo de carga de 20 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen-AgentWorld-35B-A3B-SuperRoc-GGUF (esta build) | 35B totales, ~3B activos | 131.072 tokens (configurado) | 71,83 tok/s gen (p1k), 169,03 tok/s gen (p8k) en Strix Halo; perplejidad 7,51 | Apache 2.0 | GGUF en Hugging Face; motor Super Roc y Lemonade |
-| Qwen/Qwen-AgentWorld-35B-A3B (modelo base) | 35B totales, ~3B activos | No disponible en la información proporcionada | No disponible | Apache 2.0 (según metadatos heredados) | Pesos originales en Hugging Face |
-| Otras cuantizaciones GGUF del mismo modelo base | 35B totales, ~3B activos | Depende de la build | No disponible | Apache 2.0 | Repositorios GGUF comunitarios |
-| Modelos densos de ~30-35B en GGUF Q4 | ~30-35B | Variable | No disponible | Variable | Amplia disponibilidad |
+No se han publicado comparativas frente a otras cuantizaciones ni frente a modelos de la misma categoria en la informacion disponible. Las unicas referencias identificadas son el modelo base cuantizado (Qwen/Qwen-AgentWorld-35B-A3B) y los formatos ROCmFPX del equipo de Charlie Pasant (ahora Carlo Pasquale), sobre los que no se incluyen metricas comparativas.
 
-No se dispone en la información proporcionada de datos comparativos de benchmarks frente a modelos de la misma categoría (por ejemplo, otros MoE de ~30-35B con 3B activos). La comparativa se limita a parámetros, contexto y licencia.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Este build (ROCmFP4 GGUF) | 34,7 B (~3 B activos segun nombre) | 131.072 | Apache 2.0 | Hugging Face, 18,8 GB |
+| Qwen/Qwen-AgentWorld-35B-A3B (base) | 34,7 B | No disponible | Apache 2.0 | Hugging Face, pesos completos |
+| Otros builds ROCmFPX | No disponible | No disponible | No disponible | GitHub del proyecto ROCmFPX |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la información proporcionada; deben evaluarse en la model card del modelo base Qwen-AgentWorld-35B-A3B.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; la perplejidad de 7,51 no garantiza veracidad factual. En producción conviene validar salidas y usar tool calling para datos críticos.
-- Limitaciones de contexto o idioma: la ventana configurada es de 131.072 tokens, pero las mediciones de calidad (perplejidad) se hicieron con contexto 4096; el rendimiento puede degradarse en longitudes mayores. Los idiomas soportados no están documentados en esta ficha.
-- Sin visión: el checkpoint original no incluye pesos de visión; esta build es solo de texto.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y conservación de avisos; verificar los términos del modelo base y de las dependencias (llama.cpp/ggml, MIT; ROCmFPX).
-- Dependencia de hardware AMD: la build ROCm-FP4 está optimizada para Strix Halo (gfx1151); en otras GPUs AMD es preview sin velocidades publicadas, y en NVIDIA no es aplicable.
-- Cuantización Q4_0: introduce pérdida de precisión frente a pesos originales; para tareas sensibles conviene comparar con cuantizaciones de mayor bits.
-- Tool calling imperfecto: 7/8 llamadas correctas en las mediciones; en producción se recomienda validación y reintentos.
-- Modo thinking desactivado por defecto en la orden de ejemplo; hay que activarlo por petición con `chat_template_kwargs.enable_thinking`.
-- Fecha de creación futura (2026-11-23) en los metadatos: verificar la procedencia y reproducibilidad del artefacto antes de usarlo en producción.
+- Solo texto: el checkpoint original no incluye pesos de vision, por lo que no hay capacidades multimodales.
+- Requiere motor especifico: el formato ROCmFP4 no es reconocido por Hugging Face ni por la mayoria de motores GGUF; la ejecucion documentada es con Super Roc o Lemonade configurado con el binario de Super Roc. En llama.cpp generico el resultado puede variar o no funcionar.
+- Las velocidades publicadas corresponden exclusivamente a un Ryzen AI Max+ 395 con 128 GB; para el resto de GPU AMD listadas no hay mediciones y se pide a los usuarios reportar resultados en el issue 4 del repositorio.
+- Al ser una cuantizacion de 4,34 bits por peso con perplejidad 7,51 en un caso concreto, la degradacion frente al modelo original no esta cuantificada con benchmarks estandar.
+- Riesgo de alucinacion inherente a un modelo de lenguaje de este tamano; no hay informacion sobre tasas de error en tareas factuales.
+- No se declaran los idiomas soportados ni sesgos conocidos; la evaluacion de calidad multilingue queda pendiente.
+- El modo thinking esta desactivado por defecto en el comando de ejemplo; los resultados de tool calling y rendimiento se midieron con thinking off.
+- El repositorio tiene 472 descargas y 0 likes, y el emisor es un usuario individual; conviene auditar el SHA256 del fichero (8c98f0a24bb2c887ed9d987ac86853f893840e6795c498115fa0549cea0b6ba2) antes de desplegarlo en produccion.
+- La licencia Apache 2.0 permite uso comercial siempre que se cumplan sus condiciones de aviso y atribucion a los autores originales.
 
 ## Enlaces
 
-- Hugging Face (esta build): https://huggingface.co/kingjones777/Qwen-AgentWorld-35B-A3B-SuperRoc-GGUF
+- Repositorio Hugging Face: https://huggingface.co/kingjones777/Qwen-AgentWorld-35B-A3B-SuperRoc-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen-AgentWorld-35B-A3B
-- Repositorio Super Roc: https://github.com/kingjones30/superroc
-- Build AMD Preview 1: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
-- Issue de reportes de compatibilidad AMD: https://github.com/kingjones30/superroc/issues/4
-- Documentación de Lemonade para Super Roc: https://github.com/kingjones30/superroc/blob/main/docs/LEMONADE.md
-- ROCmFPX: https://github.com/charlie12345/ROCmFPX
+- Motor de inferencia Super Roc: https://github.com/kingjones30/superroc
+- Build de vista previa para otras GPU AMD (AMD Preview 1): https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
+- Issue de reportes de rendimiento: https://github.com/kingjones30/superroc/issues/4
+- Guia de configuracion de Lemonade: https://github.com/kingjones30/superroc/blob/main/docs/LEMONADE.md
+- Proyecto ROCmFPX (formatos ROCm-FP4): https://github.com/charlie12345/ROCmFPX

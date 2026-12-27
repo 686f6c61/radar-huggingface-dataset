@@ -2,95 +2,100 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-3.02bpw-Abliteration-LoRA es un adaptador LoRA de rango 3 y precision BF16 (PEFT) publicado por abliter8-ai que implementa una edicion de "abliteration" (proyeccion fuera del subespacio de direccion de rechazo) sobre el checkpoint cuantizado EXL3 de 3.02 bits por peso de NemoChonk-Nano-95B-A7B-GSQ-RCO. El adaptador pesa 2.22 MiB (2.325.184 bytes) frente a los 38 GiB de una copia completa del modelo, lo que permite alternar entre comportamiento alineado y comportamiento sin censura adjuntando o retirando el LoRA en tiempo de carga.
+`NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-3.02bpw-Abliteration-LoRA` es un adaptador LoRA de rango 3 publicado por abliter8-ai para el repositorio de pesos cuantizados EXL3 a 3.02 bits por peso (bpw) de NemoChonk Nano 95B, un modelo de lenguaje de tipo mixture-of-experts (MoE) desarrollado por Mistral. El modelo base cuenta con 95.200 millones de parametros totales, de los cuales aproximadamente 6.700 millones se activan por token, acepta texto e imagenes como entrada y dispone de una ventana de contexto de 1.048.576 tokens. El adaptador ocupa exactamente 2.325.184 bytes (2,22 MiB) y su proposito es reducir el comportamiento de rechazo del modelo base cuando se carga junto al checkpoint EXL3 de 3.02 bpw.
 
-El modelo base es un transformer Mixtral-style de 95.000 millones de parametros totales con 7.000 millones activos (MoE, arquitectura de mezcla de expertos) cuantizado con EXL3 (ExLlamaV3) a 3.02 bpw, con cuantizacion GSQ y RCO. El adaptador se genera descomponiendo las matrices cuantizadas `.trellis`/`.suh`/`.svh` mediante un decodificador `mul1` bit-exact de EXL3 y calculando la actualizacion proyectiva `dW = -B diag(s) B^T W` sobre 72 matrices de escritura de salida (`mixer.o_proj`, `ffn.shared_w2`, `ffn.routed_expert_up_proj`) en los bloques logicos 8 a 35, con un error absoluto medio de reconstruccion de 0.000680.
+El adaptador empaqueta un subespacio de direccion de rechazo de rango 3 extraido de `OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored` y lo aplica como una proyeccion sobre el flujo residual en las 72 matrices de escritura de salida de los bloques decodificadores logicos 8 a 35 (`mixer.o_proj`, `ffn.shared_w2` y `ffn.routed_expert_up_proj`). Segun la model card, la actualizacion es equivalente a una ablacion proyectiva completa hasta un error absoluto medio de 0.000680 respecto a las matrices `mul1` decodificadas del checkpoint EXL3.
 
-Su relevancia practica es que demuestra un metodo de "abliteration por delta de bajo rango": en lugar de duplicar checkpoints de 38 GiB, un loft de rango 3 reproduce casi exactamente la edicion completa, lo que reduce coste de almacenamiento y permite desplegar el modelo con o sin censura desde el mismo peso base.
+Su relevancia practica reside en el ahorro de almacenamiento y de memoria: en lugar de mantener una segunda copia completa del modelo de 95B (que ocuparia entre 28 y 39 GiB), el adaptador permite activar o desactivar el comportamiento ablacionado cargando o descargando un fichero de 2,3 MB. No obstante, el adaptador esta calibrado especificamente para el checkpoint de 3.02 bpw y no es intercambiable con las variantes de 2.18 bpw ni de 8 bpw.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) sobre base Mistral/NemoChonk; el adaptador es un LoRA PEFT de rango 3 aplicado sobre 72 modulos de salida en bloques 8 a 35 |
-| Parametros totales | 95.000 millones (95B) en el modelo base |
-| Parametros activos | 7.000 millones (7B) en el modelo base |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 (ExLlamaV3) a 3.02 bpw con GSQ y RCO; el adaptador es BF16 |
-| Idiomas soportados | en, fr, de, zh |
-| Licencia | mistral-5-ecosystem-open-weight-license (licencia "other") |
-| Formato de pesos | safetensors (adapter_model.safetensors, 2.22 MiB, 144 tensores BF16 en 72 modulos); base en formato EXL3 (.trellis/.suh/.svh) |
-
-Nota adicional: el adaptador tiene r=3, alpha=3.0, contiene 144 tensores BF16 sobre 72 modulos objetivo verificados, y el modelo base declara `base_model_relation: adapter`. Tambien existe un sidecar de runtime de 1.03 MB (`--ablate`) para conmutacion por peticion con cero VRAM y cero KV-bleed en los runtimes basalt y Crucible.
+| Arquitectura | Mixture-of-experts (MoE) sobre transformer, con cabezal de prediccion multi-token (MTP); el repositorio es un adaptador LoRA PEFT sobre un checkpoint cuantizado EXL3 |
+| Parametros totales | 95.200 millones (modelo base) |
+| Parametros activos | Aproximadamente 6.700 millones por token (512 expertos enrutados por capa, 10 seleccionados por token mas 1 experto compartido) |
+| Longitud de contexto | 1.048.576 tokens |
+| Tipos de cuantizacion | EXL3 a 3.02 bpw (checkpoint objetivo); el adaptador se almacena en BF16 |
+| Idiomas soportados | Ingles, frances, aleman y chino |
+| Licencia | `mistral-5-ecosystem-open-weight-license` (etiquetada como `other` en el repositorio) |
+| Formato de pesos | `adapter_model.safetensors` (PEFT / LoRA), compatible con exllamav3 y TabbyAPI |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer Mixtral-style con mezcla de expertos: 95.000 millones de parametros totales y 7.000 millones activos por token, cuantizado con EXL3 a 3.02 bpw mediante GSQ y RCO. El adaptador LoRA de rango 3 no ha sido entrenado con un dataset supervisado clasico, sino construido analiticamente: se descomponen las matrices objetivo cuantizadas con un decodificador EXL3 `mul1` bit-exact, se calcula `lora_A = diag(s)(B^T W)` y `lora_B = -B` a partir de la direccion de rechazo extraida del checkpoint `OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored` (sha256 `29b6c8b38d933396...`), y se obtiene una actualizacion proyectiva `dW = -B diag(s) B^T W` sobre las 72 matrices de salida de los bloques 8 a 35.
+El modelo base es un transformer de tipo MoE con 512 expertos enrutados por capa de expertos, de los cuales se seleccionan 10 por token junto con un experto compartido. Mistral entrega el checkpoint con su propio cabezal de prediccion multi-token que redacta 3 tokens por adelantado, lo que permite decodificacion especulativa sin un modelo borrador externo. abliter8-ai ha entrenado ademas un cabezal MTP propio denominado `s125` que redacta hasta 5 tokens, y existe un borrador opcional independiente, `DFlash2`, de TensorFold.
 
-La innovacion tecnica destacable es que la proyeccion se aplica sobre los pesos ya cuantizados EXL3 reproduciendo el resultado de una copia "uncensored" completa con un error absoluto medio de 0.000680 (maximo 0.001323) en las 72 matrices `mul1` decodificadas. No se dispone de informacion sobre datos de entrenamiento del modelo base, proceso de RLHF/DPO ni innovaciones adicionales (decodificacion especulativa, attention linear, etc.), por lo que se marca como no disponible.
+El adaptador LoRA es de rango 3 y se obtuvo mediante una actualizacion de ablacion proyectiva en el espacio de salida, expresada en la model card como `dW = -B diag(s) B^T W`. Dicha actualizacion depende directamente de la matriz de pesos cuantizada `W` de cada checkpoint, razon por la cual el adaptador se genero a medida contra el pack EXL3 de 3.02 bpw. La model card no proporciona detalle sobre los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset ni etapas de RLHF o DPO), ni sobre el proceso concreto de extraccion del subespacio de rechazo.
 
 ## Capacidades
 
-- Generacion de texto en los idiomas declarados (en, fr, de, zh).
-- Razonamiento y generacion de codigo y matematicas: capacidad heredada del modelo base 95B-A7B, aunque en la informacion disponible no se detallan evaluaciones concretas.
-- Eliminacion de la direccion de rechazo (abliteration): el adaptador induce un comportamiento menos restrictivo ("uncensored") al aplicarse sobre el checkpoint de 3.02 bpw.
-- Conmutacion dinamica: al ser un LoRA PEFT de 2.22 MiB, permite activar o desactivar la edicion de abliteracion cargando o descargando el adaptador, sin duplicar el modelo.
-- Compatibilidad con ExLlamaV3 y TabbyAPI como adaptador drop-in; el sidecar `--ablate` de 1.03 MB permite conmutacion por peticion con cero VRAM y cero KV-bleed en los runtimes basalt y Crucible.
-- Soporte de tool calling, function calling, agentes y multi-step reasoning: no disponible en la informacion proporcionada.
-- Capacidades de vision, audio o thinking mode: no disponible en la informacion proporcionada.
+- Generacion de texto multilingue en ingles, frances, aleman y chino.
+- Entrada multimodal de texto e imagenes en el modelo base.
+- Ventana de contexto de 1.048.576 tokens, apta para documentos muy extensos y conversaciones de largo alcance.
+- Decodificacion especulativa mediante cabezal MTP propio, con redaccion de hasta 5 tokens (variante `s125` entrenada por abliter8-ai, frente a los 3 tokens del cabezal de Mistral).
+- Reduccion del comportamiento de rechazo mediante adaptacion estrecha de rango 3 sobre las capas de salida, sin sustituir el checkpoint cuantizado.
+- Posibilidad de alternar entre comportamiento alineado y ablacionado cargando o descargando el adaptador, o bien mediante un sidecar en tiempo de ejecucion `--ablate` en los motores `basalt` y `Crucible`.
+- Compatibilidad con el ecosistema exllamav3 y TabbyAPI al cargarse sobre el pack EXL3 exacto.
 
 ## Casos de uso
 
-- Despliegue de bajo coste de un MoE de 95B con y sin abliteracion: en lugar de almacenar dos checkpoints de ~38 GiB, se carga el checkpoint base de 3.02 bpw y se adjunta o retira el LoRA de 2.22 MiB segun la politica del cliente, reduciendo el almacenamiento de pesos a la mitad aproximadamente.
-- Servidores de inferencia con TabbyAPI / ExLlamaV3: el adaptador se carga como LoRA compatible con el motor de decodificacion EXL3, lo que facilita su integracion en pilas ya existentes sin recompilar el modelo ni cambiar el formato de pesos.
-- Conmutacion por peticion en produccion: con el sidecar de runtime `--ablate` de 1.03 MB en los runtimes basalt o Crucible se puede activar la abliteracion unicamente para las peticiones que lo requieran, con cero consumo de VRAM adicional y sin contaminacion de la caché KV entre peticiones.
-- Investigacion sobre alineacion y direcciones de rechazo: el LoRA documenta el subespacio de rango 3 extraido del checkpoint `OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored`, lo que permite estudiar la aplicacion y retirada de la direccion de rechazo de forma controlada y reproducible.
-- Evaluacion reproducible de cuantizacion EXL3: al incluir el error de reconstruccion de 0.000680 medio y 0.001323 maximo frente al decodificador `mul1`, sirve como banco de pruebas para validar decodificadores EXL3 y flujos de cuantizacion.
-- Escenarios con restricciones de memoria de almacenamiento: en entornos con ancho de banda o disco limitados, el delta de 2.22 MiB frente a 38 GiB simplifica la distribucion y versionado del modelo modificado.
-- Generacion de texto multilingue (en, fr, de, zh) con el matiz de comportamiento ajustado por el LoRA, adecuado para prototipos donde se quiera comparar respuestas con y sin la edicion de abliteracion.
+- Evaluacion de seguridad y robustez: los equipos de investigacion pueden comparar el comportamiento del modelo alineado frente al ablacionado sobre el mismo checkpoint de 3.02 bpw, cambiando solo un adaptador de 2,3 MB y sin duplicar el almacenamiento de un modelo de 95B.
+- Servicio autoalojado con conmutacion por peticion: en motores que soportan el sidecar `--ablate` de abliter8-ai (`basalt` o `Crucible`), el operador puede activar o desactivar la ablacion por peticion con coste cero de VRAM y sin contaminacion de la cache KV.
+- Procesamiento de documentos largos: la ventana de mas de un millon de tokens permite resumir, extraer y razonar sobre libros completos, expedientes o bases de codigo extensas sin troceado.
+- Analisis de imagenes con texto asociado: la entrada multimodal del modelo base permite describir capturas, diagramas tecnicos o graficos dentro de flujos documentales.
+- Generacion asistida con decodificacion especulativa: el cabezal MTP de hasta 5 tokens puede acelerar la inferencia en ecosistemas EXL3 sobre GPU de consumo o de gama alta con memoria insuficiente para el modelo completo en precision alta.
+- Ocupacion reducida en nodos con memoria limitada: al trabajar sobre un pack de 3.02 bpw y no necesitar una segunda copia sin censura, encaja mejor en una unica GPU de 24-48 GB o en configuraciones divididas en varias GPU.
+- Investigacion sobre direcciones de rechazo: el error absoluto medio documentado (0.000680) frente a la edicion proyectiva completa permiten reproducir estudios de mecanicismo interpretativo sobre el efecto de la ablacion en modelos MoE grandes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye cifras de MMLU, HumanEval, GSM8K ni de evaluaciones de seguridad o de tasa de rechazo; ademas, el autor indica explicitamente que no hay ejecuciones registradas de este repositorio en su registro y que las cifras proceden de una revision anterior de la ficha. La unica metrica tecnica publicada es de fidelidad de la adaptacion: error absoluto medio de 0.000680 y error absoluto maximo de 0.001323 sobre las 72 matrices `mul1` decodificadas del checkpoint EXL3 de 3.02 bpw.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia, el modelo base tiene 95B de parametros totales con 7B activos cuantizados a 3.02 bpw (unos 35-40 GiB de pesos, coherente con las menciones del model card a checkpoints de "28-39 GiB"), pero la VRAM real depende de contexto y de la precision de la caché KV, que no se detalla.
-- GPU recomendadas: no disponible en la informacion proporcionada. Por el tamano del checkpoint (~38 GiB) quedaria fuera de GPUs de consumo de gama alta en configuracion estandar, aunque la informacion disponible no confirma requisitos concretos.
-- Cabe en consumer GPU: no disponible.
-- Opciones de despliegue: ExLlamaV3, TabbyAPI (mencionados como compatibles), y los runtimes propios basalt y Crucible con sidecar `--ablate`. Otras opciones como vLLM, llama.cpp, Ollama o TGI no aparecen en la informacion disponible; llama.cpp/Ollama no son compatibles de forma documentada con EXL3.
-- Latencia y throughput estimados: no disponible.
-- Nota de recursos: el adaptador LoRA ocupa 2.22 MiB, y el sidecar de abliteracion de runtime ocupa 1.03 MB, ambos despreciables en comparacion con los pesos base.
+- El adaptador LoRA es de 2,22 MiB (2.325.184 bytes) en BF16 de rango 3: su huella en memoria es despreciable frente a la del checkpoint base.
+- El requisito dominante es el del checkpoint EXL3 de 3.02 bpw de 95B: la VRAM necesaria depende del reparto de tipos del pack y de la cache KV para un contexto de hasta 1.048.576 tokens; la model card no publica cifras de VRAM.
+- El modelo base no cabe en una GPU de consumo en precision alta; con un pack de 3.02 bpw y contexto moderado, los despliegues tipicos requieren GPU de gama alta (A100, H100, H200) o configuraciones multi-GPU (por ejemplo, 2-4 GPU de 24-48 GB), sin cifras confirmadas por el autor.
+- Motores compatibles citados: exllamav3 y TabbyAPI, ademas de los servidores propios de abliter8-ai `basalt` y `Crucible`, que soportan el sidecar `--ablate` de 1,03 MB.
+- No se indica compatibilidad directa con llama.cpp, Ollama, vLLM o TGI para este conjunto cuantizado EXL3.
+- Latencia y throughput: no disponibles. La model card menciona los cabezales MTP (3 tokens del modelo base, hasta 5 tokens con `s125`) como mecanismo de aceleracion, pero no publica mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-3.02bpw + LoRA de abliteracion (este) | 95B totales / 7B activos | no disponible | EXL3 3.02 bpw + LoRA BF16 2.22 MiB | mistral-5-ecosystem-open-weight-license | Hugging Face |
-| NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-3.02bpw (base, sin LoRA) | 95B totales / 7B activos | no disponible | EXL3 3.02 bpw | mistral-5-ecosystem-open-weight-license | Hugging Face |
-| NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-2.18bpw-Abliteration-LoRA | 95B totales / 7B activos | no disponible | EXL3 2.18 bpw + LoRA BF16 | mistral-5-ecosystem-open-weight-license | Hugging Face |
-| OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored | 95B totales / 7B activos | no disponible | no disponible (checkpoint de origen de la direccion de rechazo) | no disponible | Hugging Face |
-
-No se dispone de datos de benchmarks que permitan comparar el rendimiento real entre estas variantes; la unica metrica cuantitativa disponible es la fidelidad de reconstruccion del LoRA respecto al checkpoint uncensored (error absoluto medio 0.000680, maximo 0.001323).
+| Este adaptador sobre el pack de 3.02 bpw | 95,2B totales / ~6,7B activos | 1.048.576 | EXL3 3.02 bpw + LoRA BF16 rango 3 | `mistral-5-ecosystem-open-weight-license` | Adaptador de 2,22 MiB; solo compatible con el pack de 3.02 bpw |
+| `abliter8-ai/NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-2.18bpw-Abliteration-LoRA` | 95,2B totales / ~6,7B activos | 1.048.576 | EXL3 2.18 bpw + LoRA | `mistral-5-ecosystem-open-weight-license` | Adaptador equivalente para el pack de 2.18 bpw; no intercambiable con el de 3.02 bpw |
+| `OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored` | 95,2B totales / ~6,7B activos | 1.048.576 | Checkpoint completo sin cuantizar | No disponible | Origen del subespacio de rechazo; ocupa entre 28 y 39 GiB |
+| `mistralai/NemoChonk-Nano-95B-A7B-Preview` | 95,2B totales / ~6,7B activos | 1.048.576 | Checkpoint original de Mistral | `mistral-5-ecosystem-open-weight-license` | Modelo base alineado, con cabezal MTP propio de 3 tokens |
+| `TensorFold/NemoChonk-Nano-95B-A7B-DFlash2` (y su copia EXL3 8 bpw) | No disponible | 1.048.576 | EXL3 8 bpw en la variante de abliter8-ai | No disponible | Borrador opcional para decodificacion especulativa |
 
 ## Limitaciones y advertencias
 
-- El adaptador solo es valido para el checkpoint `abliter8-ai/NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-3.02bpw`: la actualizacion proyectiva depende de la matriz cuantizada `W`, por lo que no debe aplicarse sobre el checkpoint de 2.18 bpw ni sobre otras variantes (para 2.18 bpw existe un LoRA especifico).
-- Riesgo de alucinacion: el modelo base no presenta datos públicos de evaluacion en la informacion disponible; la abliteracion suele aumentar la propension a generar contenido sensible o inexacto al reducir la direccion de rechazo, sin que se documenten mediciones especificas.
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- Limitaciones de idioma: solo se declaran en, fr, de y zh; no se garantiza un comportamiento equivalente en castellano ni en otros idiomas.
-- Restricciones de licencia: la licencia `mistral-5-ecosystem-open-weight-license` es "other"; hay que revisar `LICENSE.md` antes de uso comercial. La etiqueta `uncensored` y `abliteration` indica que el comportamiento se ha modificado, lo que puede afectar al cumplimiento de politicas internas.
-- Longitud de contexto no documentada: no se puede garantizar el rendimiento en contextos largos.
-- Requisitos de VRAM no documentados: el despliegue a 3.02 bpw de un MoE de 95B exige infraestructura multi-GPU o de gama profesional, pero no hay cifras verificables en la ficha.
-- El sidecar `--ablate` esta ligado a los runtimes basalt y Crucible; su uso con ExLlamaV3 generico o TabbyAPI puede no estar soportado.
-- Tamano del repo de 0.0 GB reportado por Hugging Face y solo 51 descargas y 0 likes: el vector es reciente y su adopcion es baja, con poca validacion comunitaria.
+- El adaptador no funciona por si solo: requiere cargarse junto al checkpoint exacto `abliter8-ai/NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-3.02bpw`. No esta emparejado con otras tasas de bits (2.18 bpw u 8 bpw), segun indica la propia model card.
+- La ablacion reduce los rechazos por construccion, lo que incrementa el riesgo de generar contenido sensible, danino o inapropiado sin filtro previo; debe valorarse el despliegue en produccion con moderacion externa.
+- La model card advierte de que no hay ejecuciones registradas de este repositorio en el registro del autor, de modo que las propiedades descritas provienen de la revision anterior de la ficha.
+- No se publican datos de sesgos, composicion de entrenamiento ni evaluaciones de alucinacion del modelo base.
+- La licencia `mistral-5-ecosystem-open-weight-license` impone condiciones especificas para uso comercial; es necesario revisar el fichero `LICENSE.md` del repositorio antes de desplegar el modelo.
+- La cuantizacion a 3.02 bpw introduce perdida de precision en los pesos; aunque el adaptador reproduce la edicion proyectiva con error absoluto medio de 0.000680, el rendimiento del modelo cuantizado frente al checkpoint original no se documenta.
+- Los idiomas soportados declarados son solo ingles, frances, aleman y chino; no hay indicacion de calidad en castellano ni en otros idiomas.
+- El contexto de 1.048.576 tokens no viene acompanado de cifras de VRAM ni de rendimiento para ventanas extremas.
+- La compatibilidad se limita al ecosistema exllamav3 y TabbyAPI (y a los motores `basalt` y `Crucible` de abliter8-ai); no se garantiza en otros runtimes.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/abliter8-ai/NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-3.02bpw-Abliteration-LoRA
-- Modelo base (3.02 bpw): https://huggingface.co/abliter8-ai/NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-3.02bpw
-- LoRA de abliteracion para 2.18 bpw: https://huggingface.co/abliter8-ai/NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-2.18bpw-Abliteration-LoRA
-- Checkpoint de origen de la direccion de rechazo: https://huggingface.co/OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored
-- Perfil del autor: https://huggingface.co/abliter8-ai
-- Runtime basalt: https://github.com/abliter8-ai/basalt
-- Runtime Crucible: https://github.com/abliter8-ai/crucible-strix-halo
+- Repositorio del adaptador: https://huggingface.co/abliter8-ai/NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-3.02bpw-Abliteration-LoRA
+- Revision concreta del adaptador: https://huggingface.co/abliter8-ai/NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-3.02bpw-Abliteration-LoRA/tree/bcb08d06be0e
+- Pesos del adaptador: https://huggingface.co/abliter8-ai/NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-3.02bpw-Abliteration-LoRA/blob/bcb08d06be0e3fe7a895770a798c4015578c087a/adapter_model.safetensors
+- Checkpoint base EXL3 de 3.02 bpw: https://huggingface.co/abliter8-ai/NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-3.02bpw
+- Adaptador equivalente para 2.18 bpw: https://huggingface.co/abliter8-ai/NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-2.18bpw-Abliteration-LoRA
+- Modelo de origen de la ablacion: https://huggingface.co/OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored
+- Modelo original de Mistral: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/tree/001e8a39c5a0
+- Parametros del modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/blob/001e8a39c5a0/params.json
+- Borrador opcional DFlash2: https://huggingface.co/TensorFold/NemoChonk-Nano-95B-A7B-DFlash2
+- Copia EXL3 8 bpw del borrador: https://huggingface.co/abliter8-ai/NemoChonk-Nano-95B-A7B-DFlash2-EXL3-8bpw
+- Repositorio de entrenamiento MTP y scripts: https://github.com/abliter8-ai/abliter8-ai-Mistral-NanoChonk-95B-A7B-GSQ-RCO
+- Motor `basalt`: https://github.com/abliter8-ai/basalt
+- Motor `crucible-strix-halo`: https://github.com/abliter8-ai/crucible-strix-halo
+- Licencia: https://huggingface.co/abliter8-ai/NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-3.02bpw-Abliteration-LoRA/blob/main/LICENSE.md
+- Referencia tecnica arXiv citada en las etiquetas: https://arxiv.org/abs/2406.11235

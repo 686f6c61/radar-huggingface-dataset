@@ -2,98 +2,101 @@
 
 ## Resumen
 
-YOLO-Act es una política robótica de imitación al estilo ACT, empaquetada en un único archivo (`vlam.py`), que combina un codificador de imagen YOLO (yolo26n, preentrenado con pesos COCO) con un transformer que predice los siguientes 100 comandos articulares para un entorno ALOHA de dos brazos. Lo desarrolla PruthviGeedh como proyecto independiente, no afiliado a Ultralytics, LeRobot ni al equipo de ACT.
+YOLO-Act es una política robótica de imitación estilo ACT (Action Chunking with Transformers) presentada en un único archivo (`vlam.py`) por PruthviGeedh. Utiliza un codificador de imágenes YOLO (`yolo26n.pt`, 2,3 M de parámetros) preentrenado sobre COCO y lo conecta a un transformer que predice los siguientes 100 comandos articulares para dos brazos robóticos. El modelo completo suma 13,5 M de parámetros.
 
-El modelo resuelve la tarea de transferencia de un cubo entre dos brazos robóticos en simulación MuJoCo, a partir de una única cámara RGB (192x256) y 14 posiciones articulares como entrada. Con 13,5 millones de parámetros en total (2,3 millones del codificador YOLO), es un modelo muy ligero orientado a experimentación en robótica con aprendizaje por imitación, entrenado sobre 50 demostraciones humanas del dataset `lerobot/aloha_sim_transfer_cube_human`.
+Resuelve la tarea de transferencia de un cubo entre dos brazos en el simulador ALOHA (MuJoCo) a partir de una sola cámara RGB (192x256) y 14 posiciones articulares como entrada. Es relevante como experimento reproducible de bajo coste: entrenado en 2,5 horas sobre `mps` (Apple Silicon) con 50 demostraciones humanas del dataset `lerobot/aloha_sim_transfer_cube_human`, alcanza un 74,4 % de éxito en 500 episodios de test, frente al 83,0 % reportado por LeRobot para su ACT de referencia.
 
-Su relevancia radica en que muestra una integración pragmática de YOLO como backbone visual dentro de una arquitectura tipo ACT, con código mínimo y reproducible (100.000 pasos de entrenamiento, 2,5 horas en `mps`), y publica comparativas honestas frente al ACT de referencia de LeRobot, incluidos checkpoints intermedios y vídeos de evaluación.
+El interés técnico está en evaluar hasta qué punto un backbone de detección como YOLO sirve como codificador visual en políticas de chunking de acciones, y en ofrecer un pipeline completo (entrenamiento, evaluación y checkpoints intermedios) en un formato compacto y replicable.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Política de imitación tipo ACT: codificador visual YOLO (yolo26n) + transformer que predice 100 comandos articulares |
-| Parámetros totales | 13,5 M (2,3 M del codificador YOLO) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (no es un modelo de lenguaje; entrada secuencial de imagen + 14 posiciones articulares) |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | No disponible (no es un modelo de texto) |
-| Licencia | AGPL-3.0 |
-| Formato de pesos | PyTorch (checkpoint cargado con `VLAMPolicy.from_pretrained`); subcarpetas `checkpoints/step_<N>` |
+| Arquitectura | Policy tipo ACT: codificador YOLO (`yolo26n.pt`, preentrenado en COCO) + transformer que predice chunk de 100 acciones |
+| Parametros totales | 13,5 M (codificador YOLO: 2,3 M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica; entrada de 1 imagen RGB 192x256 + 14 posiciones articulares; horizonte de predicción de 100 pasos |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No aplica (modelo robótico, sin capacidades de lenguaje) |
+| Licencia | AGPL-3.0 (heredada de Ultralytics) |
+| Formato de pesos | Checkpoints PyTorch (repo de 0,2 GB; `vlam.py` + `checkpoints/`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura sigue el esquema ACT (Action Chunking with Transformers): un codificador de imagen YOLO preentrenado (yolo26n, 2,3 M de parámetros) extrae características visuales de una imagen RGB de 192x256, que se combinan con las 14 posiciones articulares actuales y se pasan a un transformer que predice los siguientes 100 objetivos de posición articular para ambos brazos. La salida en bloques de 100 comandos (action chunking) reduce el error de composición que aparece al encadenar predicciones paso a paso.
+La política toma una imagen RGB de 192x256 y 14 posiciones articulares (ambos brazos), extrae características con el codificador YOLO26n preentrenado y las pasa a un transformer que emite los 100 siguientes objetivos de posición articular para los dos brazos. Sigue el esquema de chunking de acciones de ACT (Action Chunking with Transformers), con la particularidad de sustituir el backbone habitual por el encoder de Ultralytics.
 
-El entrenamiento se realizó sobre el dataset `lerobot/aloha_sim_transfer_cube_human` (50 demostraciones humanas, licencia MIT), durante 100.000 pasos con batch 8, optimizador AdamW, learning rate 0,0001 (×0,1 para el codificador), decaimiento coseno y semilla 0, invirtiendo 2,5 horas en `mps`. El autor publica checkpoints intermedios en los pasos 25.000 y 50.000, y no se menciona uso de RLHF, DPO ni fine-tuning por refuerzo.
+El entrenamiento emplea el dataset `lerobot/aloha_sim_transfer_cube_human` (50 demostraciones humanas, licencia MIT), con 100.000 pasos, batch size 8, optimizador AdamW, learning rate 0,0001 (multiplicado por 0,1 en el encoder) con decaimiento coseno y semilla 0. Se completó en 2,5 horas sobre backend `mps`. No se reporta uso de RLHF, DPO ni ajuste fino adicional.
 
 ## Capacidades
 
-- Generación de comandos articulares: predice los siguientes 100 objetivos de posición para dos brazos robóticos a partir del estado actual.
-- Percepción visual: procesa una imagen RGB (192x256) mediante un codificador YOLO preentrenado con pesos COCO.
-- Aprendizaje por imitación: política entrenada a partir de demostraciones humanas (behavior cloning con action chunking).
-- Ejecución en bucle cerrado en simulación: pensada para ser consultada repetidamente durante un episodio en el simulador ALOHA/MuJoCo.
-- Integración mínima: un único archivo (`vlam.py`) con la clase `VLAMPolicy` y carga directa desde Hugging Face.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (no es un modelo de lenguaje).
+- Predicción de comandos articulares en bloque (action chunking) de 100 pasos para dos brazos.
+- Control robótico bimanual en tarea de transferencia de cubo en simulación ALOHA.
+- Codificación visual mediante YOLO26n preentrenado sobre COCO.
+- Evaluación reproducible en simulador MuJoCo/LeRobot mediante scripts del repositorio.
+- Checkpoints intermedios disponibles (pasos 25.000, 50.000 y 100.000).
+- No tiene capacidades de lenguaje, visión generalista, tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Investigación en aprendizaje por imitación: reproducir y modificar la política para estudiar el efecto de sustituir el backbone visual (ACT clásico con ResNet) por un detector YOLO en tareas de manipulación bimanual.
-- Benchmark de referencia en simulación: usar las métricas publicadas (372/500 aciertos, 74,4%) como línea base al comparar nuevas políticas en la tarea ALOHA de transferencia de cubo.
-- Prototipado rápido de políticas robóticas: el tamaño (13,5 M de parámetros) y el entrenamiento en 2,5 horas en `mps` permiten iterar en un portátil con Apple Silicon sin GPU de datacenter.
-- Educación en robótica: el código en un solo archivo y el script `run.sh` (setup, eval, benchmark) facilitan la demostración end-to-end de una política de imitación en MuJoCo.
-- Estudio de action chunking: la predicción de 100 comandos por paso permite analizar el compromiso entre frecuencia de inferencia y estabilidad del control, con checkpoints intermedios (25k, 50k) para trazar curvas de aprendizaje.
-- Integración como componente visual en pipelines de robótica: el codificador YOLO puede reutilizarse para tareas de detección en paralelo, aunque la política está especializada en la tarea de transferencia de cubo.
+- Investigación en políticas de imitación: comparar un backbone de detección (YOLO) frente a backbones de visión generalista o ViT en tareas de manipulación, usando el mismo dataset y protocolo de evaluación.
+- Reproducción de la línea base ACT: servir como implementación de una sola página (`vlam.py`) para experimentos docentes o prototipos sobre ALOHA en MuJoCo.
+- Pruebas de pipeline LeRobot: validar el flujo de entrenamiento y evaluación con `lerobot/aloha_sim_transfer_cube_human` antes de escalar a tareas reales.
+- Benchmark de action chunking: evaluar el efecto del tamaño de horizonte (100 pasos) y de la frecuencia de replanificación sobre la tasa de éxito.
+- Desarrollo de modelos compactos en hardware modesto: el modelo (13,5 M parámetros) permite iteración rápida en Apple Silicon o GPUs de consumo.
+- Base para transferencia futuro a robot real: el checkpoint sirve de punto de partida para estudiar regularización y dominio, aunque no se ha validado en hardware físico.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Éxito | Intervalo de confianza 95% |
+| Modelo | Éxito en test | Intervalo de confianza 95 % |
 |---|---|---|
-| Este modelo (YOLO-Act) | 372/500 (74,4%) | 70% – 78% |
-| ACT publicado por LeRobot (mismas posiciones iniciales) | 415/500 (83,0%) | 79% – 86% |
+| YOLO-Act (este modelo) | 372/500 (74,4 %) | 70 % – 78 % |
+| LeRobot ACT publicado | 415/500 (83,0 %) | 79 % – 86 % |
 
-Progreso durante el entrenamiento (evaluaciones de 50 episodios):
+Evolución durante el entrenamiento (50 episodios por punto):
 
-| Pasos de entrenamiento | Éxito | Intervalo de confianza 95% |
+| Pasos | Éxito | IC 95 % |
 |---|---|---|
-| 25.000 | 31/50 (62,0%) | 48% – 74% |
-| 50.000 | 30/50 (60,0%) | 46% – 72% |
-| 100.000 | 35/50 (70,0%) | 56% – 81% |
+| 25.000 | 31/50 (62,0 %) | 48 % – 74 % |
+| 50.000 | 30/50 (60,0 %) | 46 % – 72 % |
+| 100.000 | 35/50 (70,0 %) | 56 % – 81 % |
+
+La evaluacion de los 500 episodios se realizó con las mismas posiciones iniciales que la referencia de LeRobot, según la model card.
 
 ## Requisitos de hardware
 
-- El modelo tiene 13,5 M de parámetros: la inferencia cabe holgadamente en cualquier GPU consumer, e incluso en CPU, aunque no se han publicado cifras exactas de VRAM.
-- GPU recomendadas: no aplica una GPU de datacenter; el autor entrenó en `mps` (Apple Silicon), lo que sugiere que una RTX 4090 o incluso una GPU integrada es más que suficiente para inferencia.
-- Entrenamiento completo en 2,5 horas en `mps` con batch 8; en GPU NVIDIA dedicada sería previsiblemente más rápido, aunque no se han publicado medidas.
-- Opciones de despliegue: librería PyTorch con `ultralytics` (dependencia obligatoria para el codificador YOLO); carga mediante `snapshot_download` y `VLAMPolicy.from_pretrained`; evaluación con el repo `pgeedh/yolo-act` (`./run.sh eval` para 50 episodios, `benchmark` para 500).
-- Latencia y throughput estimados: no disponibles.
+- Inferencia: 13,5 M parámetros en PyTorch; el modelo cabe ampliamente en CPU, Apple Silicon (`mps`) o cualquier GPU con más de 1 GB de VRAM.
+- Entrenamiento: 2,5 horas sobre `mps` (Apple Silicon) con 100.000 pasos y batch 8; no requiere GPU de datacenter.
+- GPU recomendadas: cualquier GPU consumer (RTX 3060 o superior, o Apple M1/M2/M3) es suficiente; A100/H100 no son necesarias.
+- Simulación: la evaluación requiere MuJoCo/LeRobot; el coste principal es la simulación física, no la red neuronal.
+- Despliegue: `huggingface_hub.snapshot_download` + `VLAMPolicy.from_pretrained` con PyTorch y Ultralytics; scripts `./run.sh setup`, `./run.sh eval` y `benchmark` en el repositorio.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Tarea | Contexto | Rendimiento | Licencia |
+| Modelo | Parámetros | Tarea | Éxito | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| YOLO-Act (este modelo) | 13,5 M (2,3 M encoder) | ALOHA transfer_cube, simulación | No disponible | 74,4% (372/500) | AGPL-3.0 |
-| LeRobot ACT (`lerobot/act_aloha_sim_transfer_cube_human`) | No disponible | ALOHA transfer_cube, simulación | No disponible | 83,0% (415/500) | No disponible en la información proporcionada |
-| Otros modelos de la comparativa del autor (figuras del repo) | No disponible | ALOHA transfer_cube | No disponible | No disponible | No disponible |
+| YOLO-Act (este modelo) | 13,5 M | ALOHA transfer_cube | 74,4 % (500 ep.) | AGPL-3.0 | Hugging Face + GitHub |
+| LeRobot ACT (`lerobot/act_aloha_sim_transfer_cube_human`) | No disponible | ALOHA transfer_cube | 83,0 % (500 ep., reportado) | No indicada en la información | Hugging Face |
+| Otros modelos de la comparativa del autor (`figures/results.png`) | No disponible | ALOHA transfer_cube | No disponible (gráfico) | No disponible | En el repo del autor |
 
 ## Limitaciones y advertencias
 
-- Solo simulación: no se ha probado en un robot real.
-- Una única tarea y una única semilla de entrenamiento (seed 0), lo que limita la generalización de las conclusiones.
-- Rendimiento inferior al ACT publicado por LeRobot (74,4% frente a 83,0%), con intervalos de confianza que no se solapan.
-- Entrada muy restringida: una cámara RGB de 192x256 y 14 posiciones articulares; no se documenta robustez a cambios de iluminación, fondo o cámara.
-- Licencia AGPL-3.0 heredada de Ultralytics: implica obligaciones copyleft fuertes para uso comercial o distribución; quien integre el modelo en un producto debería revisar las implicaciones.
-- Depende de `ultralytics`, lo que arrastra también sus términos de licencia y de uso.
-- Los vídeos publicados muestran los dos primeros episodios de test en cada checkpoint, no una selección de los mejores; el autor lo advierte explícitamente.
-- No hay datos de benchmarks en dominios generales (MMLU, HumanEval, GSM8K): no es un modelo de lenguaje.
-- Riesgo de alucinación no aplica en el sentido habitual, pero sí riesgo de predicciones de trayectoria erróneas fuera de la distribución de entrenamiento.
+- Solo validado en simulación (MuJoCo/ALOHA); no se ha probado en un robot físico.
+- Una única tarea (transfer_cube) y una sola semilla de entrenamiento (seed 0); no hay estudio de varianza entre ejecuciones.
+- Resultado inferior a la referencia ACT publicada por LeRobot (74,4 % frente a 83,0 %).
+- La licencia AGPL-3.0, heredada de Ultralytics, impone obligaciones copyleft: cualquier uso en productos en red o distribuidos requiere liberar el código correspondiente.
+- Los vídeos `preview` muestran solo episodios exitosos; los vídeos por checkpoint muestran los dos primeros episodios de test sin selección.
+- No hay información sobre cuantización, latencia ni despliegue alternativo fuera del flujo PyTorch/LeRobot.
+- Sensibilidad a posiciones iniciales no cuantificada más allá de la coincidencia con la evaluación de LeRobot.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/PruthviGeedh/yolo-act-aloha-transfer
-- Repositorio de código y registro de experimentos: https://github.com/pgeedh/yolo-act
+- Modelo en Hugging Face: https://huggingface.co/PruthviGeedh/yolo-act-aloha-transfer
+- Repositorio de código: https://github.com/pgeedh/yolo-act
 - Dataset de entrenamiento: https://huggingface.co/datasets/lerobot/aloha_sim_transfer_cube_human
-- ACT de referencia de LeRobot: https://huggingface.co/lerobot/act_aloha_sim_transfer_cube_human
-- Ultralytics (codificador YOLO): https://github.com/ultralytics/ultralytics
-- Repositorio original de ACT: https://github.com/tonyzhaozh/act
-- LeRobot (datos y simulador): https://github.com/huggingface/lerobot
+- Referencia ACT de LeRobot: https://huggingface.co/lerobot/act_aloha_sim_transfer_cube_human
+- Ultralytics YOLO: https://github.com/ultralytics/ultralytics
+- ACT original: https://github.com/tonyzhaozh/act
+- LeRobot: https://github.com/huggingface/lerobot
+- Vídeo de éxito: https://huggingface.co/PruthviGeedh/yolo-act-aloha-transfer/resolve/main/videos/preview.mp4
+- Vídeo de evaluación: https://huggingface.co/PruthviGeedh/yolo-act-aloha-transfer/resolve/main/videos/eval_rollouts_100000.mp4

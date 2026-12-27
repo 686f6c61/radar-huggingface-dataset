@@ -2,95 +2,89 @@
 
 ## Resumen
 
-`hahoe-ko-pii-ner` es un modelo de reconocimiento de entidades nombradas (NER) especializado en la deteccion y el enmascarado de datos personales (PII) en texto coreano. Lo publica el usuario Timu-code en Hugging Face y es un ajuste fino de `atonlee/koelectra-ko-pii-ner`, a su vez basado en KoELECTRA-small con 14 millones de parametros. El objetivo practico es servir como filtro de privacidad antes de enviar texto a un servicio de IA conversacional: el proyecto Hahoe lo ejecuta en el navegador del usuario para enmascarar nombres, telefonos y otros identificadores antes de que el texto salga del dispositivo.
+`hahoe-ko-pii-ner` es un modelo de reconocimiento de entidades nombradas (NER) especializado en datos personales (PII) en coreano, publicado por Timu-code. Se trata de un ajuste fino de `atonlee/koelectra-ko-pii-ner` (KoELECTRA-small, 14 millones de parametros) entrenado adicionalmente sobre texto dialogico coreano para mejorar la deteccion de datos personales en conversaciones. El modelo etiqueta 59 etiquetas BIO sobre 29 tipos de entidad, manteniendo el tokenizador y el esquema de etiquetas del modelo original.
 
-El modelo conserva el esquema de etiquetado del modelo original (59 etiquetas BIO sobre 29 tipos de entidad) y su tokenizador, pero se ha entrenado de forma adicional sobre dialogos coreanos del dataset KDPII, manteniendo a la vez el rendimiento sobre formularios y documentos mediante mezcla de datos y predicciones del modelo base. Se distribuye en formato ONNX cuantizado en uint8 (14,7 MB) y en safetensors, lo que permite inferencia tanto en Python con Transformers como en JavaScript con Transformers.js.
-
-Su relevancia actual radica en que cubre un nicho poco atendido: la desidentificacion de PII en coreano con un modelo pequeno (14M parametros) que cabe en el navegador y puede integrarse en pipelines de privacidad sin depender de infraestructura GPU.
+Su relevancia practica radica en que esta pensado para ejecutarse en el navegador mediante Transformers.js y ONNX Runtime WebAssembly, dentro de la herramienta Hahoe, que enmascara datos personales antes de que el texto se envie a un chatbot de IA. Con un peso cuantizado uint8 de apenas 14,7 MB, permite privacidad diferencial local sin depender de servidores. La evaluacion del autor indica una mejora ligera sobre el modelo base en el conjunto de test KDPII (97,8% de spans completamente enmascarados frente a 96,9%).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | KoELECTRA-small (transformer tipo ELECTRA, encoder) |
+| Arquitectura | Transformer encoder tipo ELECTRA (KoELECTRA-small) |
 | Parametros totales | 14.071.355 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (ventanas de entrenamiento de 300 caracteres) |
-| Tipos de cuantizacion | uint8 ONNX (`onnx/model_quantized.onnx`, 14,7 MB); pesos PyTorch en safetensors |
-| Idiomas soportados | coreano (ko) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (ventanas de entrenamiento de 300 caracteres) |
+| Tipos de cuantizacion | uint8 ONNX (q8, 14,7 MB); pesos PyTorch en safetensors |
+| Idiomas soportados | Coreano (ko) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors, ONNX (cuantizado uint8) |
-| Tarea | token-classification (NER de PII) |
-| Etiquetas | 59 etiquetas BIO sobre 29 tipos de entidad |
-| Modelo base | atonlee/koelectra-ko-pii-ner |
-| Libreria | transformers.js |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer de la familia ELECTRA en su variante small (KoELECTRA-small), con 14,07 millones de parametros. No es un modelo generativo: realiza etiquetado por token (token classification) para detectar y clasificar spans de texto que corresponden a datos personales. Mantiene exactamente el tokenizador y el conjunto de 59 etiquetas BIO sobre 29 tipos de entidad del modelo base `atonlee/koelectra-ko-pii-ner`.
+El modelo emplea una arquitectura ELECTRA encoder (KoELECTRA-small) con 14 millones de parametros, orientada a clasificacion de tokens (token-classification) con esquema BIO de 59 etiquetas sobre 29 tipos de PII. El checkpoint base es `atonlee/koelectra-ko-pii-ner`, y el ajuste fino adicional se realizo sobre tres fuentes, con 5.067 ventanas de 300 caracteres de cada una: KDPII v1 train (dialogo coreano, el objetivo principal), `townboy/korean-pii-dataset` (formularios y documentos vistos por el modelo original) y la particion de validacion de `BCCard/privacy-filter-openpii-masking` (texto empresarial y de desarrollo etiquetado con las predicciones del modelo original para evitar olvido catastrofico).
 
-El ajuste fino se realizo con ventanas de 300 caracteres, 5.067 ventanas de cada uno de tres datasets: KDPII v1 (dialogo coreano, el texto objetivo), `townboy/korean-pii-dataset` (formularios y documentos que el modelo original ya conocia, para evitar olvido catastrofico) y el split de validacion de `BCCard/privacy-filter-openpii-masking` (texto empresarial y de desarrolladores, etiquetado con las propias predicciones del modelo base). Los tokens de nombre tienen un peso 8 veces mayor en la perdida. Se conservo el checkpoint con mejor F1 medio sobre los tres conjuntos de validacion. Algunas etiquetas de KDPII se excluyeron de la perdida (fechas de nacimiento, titulaciones, apodos, altura, peso, sexo y apellidos antes de un cargo) por inconsistencias de etiquetado. El codigo de entrenamiento esta en la carpeta `train/` del repositorio Hahoe.
+Como innovacion de entrenamiento, los tokens de nombre tienen un peso de 8 en la funcion de perdida, y se excluyen del calculo algunas etiquetas de KDPII (fechas de nacimiento, titulaciones, apodos, altura, peso, sexo y apellidos antes de un cargo) cuando KDPII no las anota. El checkpoint final se selecciono por mejor F1 promedio en los tres conjuntos de validacion, sin usar nunca KDPII test para elegir hiperparametros.
 
 ## Capacidades
 
-- Deteccion y clasificacion de entidades de datos personales (PII) en texto coreano: nombres, telefonos, fechas y otros identificadores segun el esquema de 29 tipos.
-- Etiquetado por token con esquema BIO (59 etiquetas), compatible con `aggregation_strategy='simple'` en el pipeline de Transformers.
-- Inferencia en navegador mediante Transformers.js con cuantizacion uint8.
-- Inferencia en Python mediante la libreria `transformers`.
-- Enmascarado de PII como paso previo a enviar texto a un chat de IA (integracion con el proyecto Hahoe).
-- No soporta generacion de texto, razonamiento, codigo, matematicas, vision, tool calling ni agentes: es exclusivamente un clasificador de tokens.
-- Capacidad multilingue limitada al coreano.
+- Reconocimiento de entidades nombradas de datos personales en coreano: nombres, telefonos, direcciones y otros tipos cubiertos por las 29 clases de PII.
+- Clasificacion de tokens con esquema BIO de 59 etiquetas, compatible con la agregacion de spans (`aggregation_strategy='simple'`).
+- Inferencia en navegador mediante Transformers.js y ONNX Runtime WebAssembly con pesos cuantizados uint8.
+- Enmascaramiento local de PII previo al envio de texto a sistemas de IA, como parte de la herramienta Hahoe.
+- Inferencia en Python mediante la libreria `transformers` con el pipeline `token-classification`.
+- No dispone de generacion de texto, razonamiento general, codigo, matematicas, vision ni tool calling: es un modelo exclusivamente extractivo de etiquetado.
 
 ## Casos de uso
 
-- Filtro de privacidad en clientes de chat con IA: el modelo se ejecuta en el navegador via Transformers.js y enmascara nombres, telefonos y demas PII antes de que el prompt se envie al servidor, reduciendo la exposicion de datos sensibles.
-- Desidentificacion de dialogos para investigacion: permite anonimizar conversaciones coreanas (por ejemplo, del corpus KDPII) antes de compartirlas o publicarlas, cumpliendo con requisitos de privacidad.
-- Procesamiento de formularios y documentos coreanos: el modelo conserva el rendimiento sobre formularios y documentos gracias a la mezcla de `townboy/korean-pii-dataset` en el entrenamiento.
-- Cumplimiento normativo en pipelines de datos: como paso de preprocesado en ETL para detectar y enmascarar PII en texto empresarial y de desarrolladores antes de almacenarlo o analizarlo.
-- Redaccion de documentos legales o medicos en coreano: deteccion de identificadores personales antes de exportar o compartir documentos con terceros.
-- Integracion en aplicaciones web ligeras: al pesar 14,7 MB en ONNX uint8, puede desplegarse en entornos sin GPU y ejecutarse en cliente, ideal para extensiones de navegador o herramientas de privacidad.
-- Reentrenamiento o ampliacion del esquema de etiquetas: al mantener el tokenizador y el esquema del modelo base, sirve como punto de partida para ajustes adicionales sobre otros dominios coreanos.
+- Enmascaramiento previo a chatbots de IA en el navegador: Hahoe 0.5.4 ejecuta el modelo como WASM para sustituir nombres y telefonos por marcadores antes de que el texto salga del dispositivo, con 97,5% de spans completamente enmascarados en KDPII test segun la medicion en navegador.
+- Procesamiento de dialogos de atencion al cliente en coreano: el ajuste sobre KDPII train lo hace adecuado para conversaciones multi-turno donde aparecen nombres y datos de contacto intercalados.
+- Redaccion de documentos empresariales: etiquetado de texto procedente de formularios y entornos de desarrollo (BCCard OpenPII) para auditoria de cumplimiento de privacidad.
+- Extension de navegador o aplicacion web de privacidad: los 14,7 MB del modelo cuantizado permiten cargarlo en un cliente ligero sin backend.
+- Preprocesado en pipelines de analitica de texto coreano: integracion en Python con `transformers` antes de tareas de mineria o clasificacion para anonimizar registros.
+- Filtrado de PII en conjuntos de pares dialogo-respuesta antes de su publicacion o investigacion, reduciendo riesgo de reidentificacion.
+- Evaluacion comparativa de sistemas de desidentificacion coreanos, usando los conjuntos sinteticos v0 y v1 de Hahoe como referencia.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor para la configuracion por defecto de Hahoe 0.5.4 (reglas mas este modelo) sobre los tipos que Hahoe enmascara por defecto. Un span se considera completamente enmascarado solo si ninguno de sus caracteres queda visible; un enmascarado parcial cuenta como fuga.
+Los datos publicados por el autor comparan el modelo con el base en el conjunto de preparacion por defecto de Hahoe 0.5.4 (reglas mas modelo), sobre los tipos que Hahoe enmascara por defecto. Un span se considera enmascarado solo si ningun caracter permanece visible.
 
-| Conjunto | Modelo original | Este modelo |
+| Metrica | Modelo original | Este modelo |
 |---|---|---|
-| KDPII test: completamente enmascarado | 96,9% | 97,8% |
-| KDPII test: fugas / falsos enmascarados | 21 / 75 | 13 / 44 |
-| Hahoe synthetic set v0: enmascarado / falsos | 100% / 0 | 100% / 0 |
-| Hahoe synthetic set v1: enmascarado / falsos | 93,3% / 1 | 95,2% / 2 |
+| KDPII test: enmascarado completo | 96,9% | 97,8% |
+| KDPII test: perdidos / falsos positivos | 21 / 75 | 13 / 44 |
+| Hahoe sintetico v0: enmascarado completo / falsos positivos | 100% / 0 | 100% / 0 |
+| Hahoe sintetico v1: enmascarado completo / falsos positivos | 93,3% / 1 | 95,2% / 2 |
 
-Nota del autor: el modelo aprendio de KDPII train, por lo que KDPII test mide su rendimiento sobre el mismo tipo de texto. Los conjuntos sinteticos v0 y v1 muestran su comportamiento en otro tipo de texto; en v1 enmascara una palabra adicional que no es dato personal (una religion nombrada como asignatura escolar).
+Medido con ONNX Runtime nativo. En navegador (WASM), el modelo enmascara el 97,5% de KDPII test (15 perdidos, 46 falsos positivos); v0 y v1 mantienen los mismos resultados. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otras tareas estandar, al no ser aplicables a un modelo de token-classification de 14M.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en cualquier configuracion; el modelo ONNX cuantizado ocupa 14,7 MB y los pesos PyTorch son del orden de decenas de MB.
-- GPU recomendadas: no requiere GPU; funciona en CPU. Cualquier GPU consumer (incluso integradas) es suficiente.
-- Cabe en cualquier GPU consumer y en navegador (Transformers.js con dtype `q8`).
-- Opciones de despliegue: Transformers.js (`@huggingface/transformers`), libreria `transformers` de Python, ONNX Runtime. No se documenta soporte especifico de vLLM, llama.cpp, Ollama ni TGI (no son aplicables a un modelo de token classification de este tamano).
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- VRAM estimada: inferior a 1 GB en todas las configuraciones; el modelo cuantizado ocupa 14,7 MB.
+- GPU recomendadas: no requiere GPU; funciona en CPU o en el navegador via WASM. Cualquier GPU consumer (RTX 3060 o superior) lo ejecuta con latencias despreciables.
+- Cabe en cualquier GPU consumer y en dispositivos de gama baja, incluso moviles, gracias a los 14 millones de parametros.
+- Opciones de despliegue: Transformers.js (dtype q8), `transformers` de Python con pipeline `token-classification`, ONNX Runtime (nativo o WASM). No se menciona soporte verificado en vLLM ni llama.cpp.
+- Latencia y throughput: no disponibles de forma numerica; la model card solo indica que el checkpoint uint8 de 14,7 MB es ejecutable en navegador con ONNX Runtime WASM.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Timu-code/hahoe-ko-pii-ner | 14,07M | NER de PII en coreano | Apache-2.0 | Hugging Face (ONNX + safetensors) |
-| atonlee/koelectra-ko-pii-ner | no disponible (base KoELECTRA-small) | NER de PII en coreano | no disponible | Hugging Face |
-| ai4privacy/pii-masking-openpii-1.5m (dataset, no modelo) | no aplica | datos de PII multilingue | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento PII coreano | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `Timu-code/hahoe-ko-pii-ner` | 14,07M | No disponible | 97,8% enmascarado KDPII test | Apache-2.0 | Hugging Face, Transformers.js, ONNX |
+| `atonlee/koelectra-ko-pii-ner` | 14M (KoELECTRA-small) | No disponible | 96,9% enmascarado KDPII test | Apache-2.0 | Hugging Face, transformers |
+| Otros modelos PII coreanos | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de NER de PII en coreano en la informacion proporcionada. El unico punto de comparacion cuantitativo es el modelo base `atonlee/koelectra-ko-pii-ner`, frente al cual este modelo mejora en KDPII test (97,8% frente a 96,9% de spans completamente enmascarados) y en el conjunto sintetico v1 (95,2% frente a 93,3%).
+La unica comparacion con datos verificables es con el modelo base; no se dispone de informacion de terceros comparables de PII coreano con resultados publicados en la documentacion analizada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero si hay riesgo de falsos positivos (enmascarar texto que no es PII) y falsos negativos (dejar PII sin enmascarar). En el conjunto v1 el modelo produce 2 falsos enmascarados frente a 1 del original.
-- Limitaciones de contexto o idioma: solo coreano; entrenado con ventanas de 300 caracteres, por lo que textos muy largos deben trocearse.
-- Restricciones de licencia: pesos bajo Apache-2.0 (heredada del modelo base). Los datos de entrenamiento son CC BY 4.0 y no se redistribuyen en el repositorio.
-- Caveat de evaluacion: el modelo se entreno con KDPII train, por lo que los resultados en KDPII test no son una medida independiente; los conjuntos sinteticos v0 y v1 son la referencia para texto de otro dominio.
-- Algunas etiquetas de KDPII se excluyeron de la perdida (fechas de nacimiento, titulaciones, apodos, altura, peso, sexo y apellidos antes de un cargo), lo que puede afectar la deteccion de esos tipos.
-- Es un modelo exclusivamente de clasificacion de tokens: no genera texto ni soporta tool calling, agentes o razonamiento multi-paso.
+- Sesgo de evaluacion: el modelo se entreno con KDPII train, por lo que KDPII test mide sobre la misma distribucion de texto que vio durante el entrenamiento; los conjuntos sinteticos v0 y v1 son la unica referencia fuera de esa distribucion.
+- Falsos positivos documentados: en v1 enmascara una palabra extra que no es dato personal (una religion citada como asignatura escolar), y crece a 2 falsos positivos frente a 1 del modelo original.
+- Cobertura limitada al coreano: no se ha validado para otros idiomas.
+- Esquema de etiquetas heredado: 29 tipos y 59 etiquetas BIO del modelo original; tipos no incluidos en ese esquema no se detectan.
+- Sin modo generativo ni tool calling: no sustituye a un LLM, solo clasifica spans.
+- Licencia Apache-2.0 permisiva para uso comercial, igual que el modelo base; los datos de entrenamiento son CC BY 4.0 y no se redistribuyen en el repositorio.
+- La medicion en WASM difiere ligeramente del ONNX nativo (97,5% frente a 97,8% en KDPII test), con un false mask adicional; conviene validar en el entorno objetivo de despliegue.
+- Sin informacion sobre comportamiento en textos muy largos: el entrenamiento se realizo con ventanas de 300 caracteres.
 
 ## Enlaces
 
@@ -98,8 +92,8 @@ No se dispone de datos de benchmarks comparativos con otros modelos de NER de PI
 - Modelo base: https://huggingface.co/atonlee/koelectra-ko-pii-ner
 - Repositorio Hahoe: https://github.com/Timu-code/hahoe
 - Codigo de entrenamiento: https://github.com/Timu-code/hahoe/tree/main/train
-- Notas de evaluacion de Hahoe: https://github.com/Timu-code/hahoe/blob/main/docs/evaluation.md
-- Dataset KDPII: https://zenodo.org/records/10968609
+- Notas de evaluacion: https://github.com/Timu-code/hahoe/blob/main/docs/evaluation.md
+- Dataset KDPII v1: https://zenodo.org/records/10968609
 - Dataset townboy/korean-pii-dataset: https://huggingface.co/datasets/townboy/korean-pii-dataset
 - Dataset BCCard/privacy-filter-openpii-masking: https://huggingface.co/datasets/BCCard/privacy-filter-openpii-masking
 - Dataset ai4privacy/pii-masking-openpii-1.5m: https://huggingface.co/datasets/ai4privacy/pii-masking-openpii-1.5m

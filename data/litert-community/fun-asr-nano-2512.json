@@ -5,7 +5,7 @@
   "author": "litert-community",
   "url": "https://huggingface.co/litert-community/Fun-ASR-Nano-2512",
   "created_at": "2026-09-27T06:24:23.000Z",
-  "updated_at": "2026-12-24T16:26:52.000Z",
+  "updated_at": "2026-12-27T03:47:21.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",

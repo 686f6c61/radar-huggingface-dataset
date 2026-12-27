@@ -2,106 +2,109 @@
 
 ## Resumen
 
-Qwen3.8-27B-NVFP4-GPTQ-mm es un checkpoint cuantizado del modelo multimodal Qwen/Qwen3.8-27B, publicado por ThakiCloud el 18 de agosto de 2026. Aplica cuantizacion NVFP4 (pesos y activaciones de 4 bits) sobre el stack MLP del modelo base mediante llm-compressor con una pasada oneshot de GPTQ, calibrada con 1.024 muestras que combinan texto e imagenes. El resultado pasa de 55,59 GB en bf16 a 30,14 GB en disco, una reduccion de 1,84x.
+Qwen3.8-27B-NVFP4-GPTQ-mm es una cuantización NVFP4 (4 bits en pesos y activaciones) del apilamiento MLP de Qwen/Qwen3.8-27B, un modelo multimodal de tipo imagen-texto-a-texto con torre de visión integrada. Lo publica ThakiCloud (usuario de Hugging Face) y se genera con llm-compressor mediante un GPTQ oneshot calibrado sobre 1.024 muestras que combinan texto e imágenes.
 
-El modelo emplea una arquitectura hibrida con 48 capas de atencion lineal y 16 capas de atencion completa (64 capas en total), ademas de una torre de vision, y esta orientado a tareas de image-text-to-text. La cuantizacion afecta unicamente al MLP: las 336 proyecciones de atencion lineal, las 64 proyecciones de self-attention, el lm_head y los 110 modulos de la torre de vision permanecen en bf16, lo que explica que la reduccion sea menor que la de un pase completo a 4 bits.
+El checkpoint reduce el peso en disco de 55,59 GB (bf16 original) a 30,14 GB, es decir, una reducción de 1,84x. La razón de que no alcance el ~3x esperado de un 4 bits completo es que la lista de módulos ignorados contiene 511 entradas: 336 proyecciones del bloque de atención lineal (48 capas × 7 proyecciones), 64 proyecciones q/k/v/o de self-attention (16 capas), `lm_head` y 110 módulos de la torre de visión, todos ellos en bf16. En consecuencia, el modelo está en NVFP4 únicamente en el MLP.
 
-Su relevancia actual es metodologica: el autor lo publica junto a un hermano calibrado solo con texto (mismo recetario, mismo tamano) como evidencia de un resultado nulo en calidad entre calibraciones, y advierte explicitamente de que existe una variante posterior (NVFP4-FP8ATTN) mas pequena (22,90 GB) y mas rapida (1,641x frente a 1,488x sobre bf16) recomendada para servir en produccion.
+Su relevancia es metodológica y de servicio: el autor lo mantiene publicado como evidencia de un resultado nulo de calibración multimodal (el par `Qwen3.8-27B-NVFP4-GPTQ-txt` es idéntico pero calibrado solo con texto) y como brazo de una comparativa de seis variantes. En calidad MMMU no hay diferencia detectable frente a bf16 (p = 0,754), pero la velocidad de inferencia mejora entre 1,44x y 1,49x según la concurrencia. Para servir en producción el propio autor recomienda una build distinta, `ThakiCloud/Qwen3.8-27B-NVFP4-FP8ATTN`, más pequeña (22,90 GB) y más rápida (1,641x).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: 64 capas (48 de atencion lineal + 16 de self-attention) con torre de vision; modelo multimodal image-text-to-text |
-| Parametros totales | No disponible (el ID indica 27B, sin verificar) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | 32768 tokens (configuracion de servicio medida: `max_model_len=32768`) |
-| Tipos de cuantizacion | NVFP4 (4 bits, pesos y activaciones) en el stack MLP; bf16 en atencion, lm_head y torre de vision; formato compressed-tensors, GPTQ oneshot con llm-compressor |
-| Idiomas soportados | En y ko (segun etiquetas de la model card) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (compressed-tensors) |
+| Arquitectura | Transformer multimodal (Qwen3.5) con MLP cuantizado en NVFP4 y módulos de atención lineal (`linear_attn`) en 48 capas más 16 capas de self-attention; torre de visión en bf16 |
+| Parametros totales | 27,78 B en el checkpoint original; 27,36 B en esta build (excluye la cabeza multimodales de predicción multi-token de 0,42 B) |
+| Parametros activos | no disponible (no consta que sea MoE) |
+| Longitud de contexto | no disponible en la información de la model card; el harness de evaluaciones usa `max_model_len=32768` |
+| Tipos de cuantizacion | NVFP4 (4 bits en pesos y activaciones) en el MLP; GPTQ oneshot con llm-compressor; 8,67 bits por peso sobre 27,78 B (8,81 sobre 27,36 B); resto de módulos en bf16 |
+| Idiomas soportados | en, ko (según la etiqueta `language` de la model card) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors, formato `compressed-tensors`; tamaño del repo 30,1 GB (30.114.087.584 bytes) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint parte de Qwen/Qwen3.8-27B, un modelo multimodal de 64 capas que combina bloques de atencion lineal (48 capas, con 7 proyecciones cada una, 336 en total) y bloques de atencion completa (16 capas, 4 proyecciones cada una, 64 en total), mas una torre de vision de 110 modulos y un lm_head. La cuantizacion NVFP4 se aplica solo al stack MLP mediante una pasada GPTQ oneshot sobre 1.024 muestras de calibracion que incluyen texto e imagenes; la lista de exclusion (`ignore`) contiene 511 modulos, de los cuales 110 son la torre de vision. El repositorio gemelo `ThakiCloud/Qwen3.8-27B-NVFP4-GPTQ-txt` emplea la misma receta, el mismo ancho de bits y el mismo tamano de archivo, pero calibrado solo con texto, diferenciandose unicamente en `multimodal: true` dentro de `quantize_meta.json`.
+El modelo base Qwen3.8-27B es un transformer multimodal con torre de visión y un bloque híbrido de atención: 48 capas con atención lineal (`linear_attn`, 7 proyecciones por capa) y 16 capas con self-attention convencional (`self_attn`, 4 proyecciones por capa). La cuantización es un GPTQ oneshot ejecutado con llm-compressor sobre 1.024 muestras de calibración con texto e imágenes, donde solo el MLP recibe NVFP4 y las 511 proyecciones listadas en la lista de ignorados permanecen en bf16.
 
-El autor documenta tambien una variante posterior (`ThakiCloud/Qwen3.8-27B-NVFP4-FP8ATTN`) que cuantiza las proyecciones de atencion a FP8 en lugar de dejarlas en bf16, logrando 22,90 GB y un speedup de 1,641x sobre bf16 (1,675x con `--kv-cache-dtype fp8`), y senala que existe otro checkpoint del mismo modelo con receta distinta (`RadixArk/Qwen3.8-27B-NVFP4`, con atencion FP8 y cache KV FP8) que no debe compararse directamente bajo el mismo nombre.
+No hay reentrenamiento ni RLHF/DPO propio: es un proceso de cuantización post-entrenamiento sobre el checkpoint original. La novedad técnica no está en la arquitectura sino en la receta de calibración: el par `-mm` (calibración texto + imágenes) frente a `-txt` (calibración solo texto) permite medir el efecto de la multimodalidad en la calibración. En este modelo el efecto es indistinguible del ruido (resultado nulo publicado), a diferencia de otro modelo de visión-lenguaje del mismo autor donde esa diferencia movió MMMU 1,89 puntos porcentuales.
 
 ## Capacidades
 
-- Generacion de texto e imagen-a-texto (pipeline `image-text-to-text`): el modelo recibe imagenes y texto como entrada y produce texto.
-- Razonamiento extenso: la model card indica que el modelo emplea mas de 12.000 caracteres razonando antes de responder en tareas MMMU, lo que requiere `max_new_tokens` amplios.
-- Comprension multimodal evaluada en MMMU (multiple choice), con resultado cercano al bf16 original.
-- Capacidad multilingue limitada segun las etiquetas de la card a ingles y coreano.
-- Conversacional (`conversational`), compatible con endpoints.
-- Integracion con vLLM y transformers.
-- No se documentan funciones de tool calling, agentes o modo audio en la informacion disponible.
+- Generación de texto e inferencia sobre imágenes (pipeline `image-text-to-text`): el modelo recibe texto y una o más imágenes y produce respuesta textual.
+- Razonamiento multi-paso con etiquetas think: el autor indica que el modelo dedica más de 12.000 caracteres al razonamiento antes de responder, lo que motivó a elevar el límite de generación a 16.384 tokens en su harness de evaluación.
+- Razonamiento matemático y de dominio vía cadena de pensamiento extendida.
+- Capacidades multilingües limitadas a inglés y coreano según las etiquetas declaradas.
+- Compatibilidad con transformers (librería declarada) y con vLLM para despliegue (etiqueta `vllm` y configuración de serving con `CompilationMode.VLLM_COMPILE` y `CUDAGraphMode.FULL_AND_PIECEWISE`).
+- Compatibilidad con endpoints (`endpoints_compatible` en las etiquetas).
+- Tool calling y function calling: no se documenta en la información disponible.
 
 ## Casos de uso
 
-- Servicio de inferencia multimodal a alta concurrencia: con 30,14 GB de pesos y hasta 3.189 tokens/s a concurrencia 128 sobre B200, el checkpoint mantiene el rendimiento del modelo bf16 en produccion con 1,84x menos huella en disco y 1,49x mas throughput.
-- Despliegue en entornos con VRAM limitada: la reduccion de 55,59 GB en bf16 a 30,14 GB permite almacenar y servir el modelo en GPU con 40 GB o menos, aunque la atencion permanezca en bf16.
-- Analisis de documentos e imagenes con preguntas abiertas: el contexto de 32768 tokens permite procesar imagenes junto con texto largo; conviene configurar `max_new_tokens` altos por el razonamiento extenso del modelo.
-- Evaluacion y reproducibilidad de cuantizaciones: el par `-mm`/`-txt` esta pensado como evidencia de que la calibracion con imagenes frente a solo texto no altera MMMU de forma detectable, util para quien planifique recetas de cuantizacion.
-- Pipelines de comparacion de recetas: util como brazo de referencia en estudios que enfrenten NVFP4-GPTQ (atencion bf16) con NVFP4-FP8ATTN u otras recetas mixtas.
-- Investigacion en modelos hibridos de atencion lineal: el modelo conserva 48 capas de atencion lineal en bf16, por lo que sirve para estudiar el comportamiento de estos bloques en cuantizacion NVFP4 del MLP.
+- Servicio de visión-lenguaje con alta concurrencia: con 3.189 tokens/s de salida a concurrencia 128 en una B200 (frente a 2.141 tokens/s en bf16), esta build permite servir cargas altas de análisis de imágenes con una mejora de 1,49x manteniendo la calidad de bf16 en MMMU.
+- Evaluación y documentación de recetas de cuantización: el checkpoint es una referencia reproducible de un resultado nulo de calibración multimodal, útil para grupos que estudien cómo la calibración con imágenes afecta a modelos cuantizados a 4 bits.
+- Análisis documental multimodal con razonamiento largo: el modelo admite ventanas efectivas de 16.384 tokens de generación, adecuado para tareas donde el modelo razona antes de responder sin truncamiento.
+- Clasificación y preguntas de opción múltiple sobre imágenes: la comparativa MMMU-val (246 ítems emparejados, acierto 0,8537 frente a 0,8455 en bf16) valida el uso en pipelines de benchmark tipo elección múltiple.
+- Inferencia en hardware con FP4 nativo (B200/Blackwell): aprovecha las instrucciones FP4 del chip para obtener el 1,44x a batch 1 sin sacrificar precisión detectable.
+- Despliegue con vLLM como backend de API de chat multimodal: el repo declara `endpoints_compatible` y configuración de serving probada a `max_num_seqs=256`, `max_model_len=32768` y `gpu_memory_utilization=0.90`.
+- Evaluaciones comparativas de seis brazos: sirve como brazo de referencia en comparativas frente a la build mixta FP8 (22,90 GB) y al original bf16 (55,59 GB).
 
 ## Benchmarks y rendimiento
 
-**Calidad (MMMU validation, multiple choice, 246 items emparejados, temperature 0, `max_new_tokens=16384`, correccion por codigo):**
+Calidad en MMMU-val (elección múltiple, 246 ítems emparejados, temperatura 0, `max_new_tokens=16384`, puntuación por código):
 
-| Build | MMMU-val MC (246 paired) | vs bf16 | McNemar |
+| Build | MMMU-val MC (246 emparejados) | vs bf16 | McNemar |
 |---|---|---|---|
-| Qwen/Qwen3.8-27B (bf16, 55,59 GB) | 0.8455 | — | — |
-| Este build (30,14 GB) | 0.8537 | +0,8 pp | p = 0,754 (10 pares discordantes) |
+| Qwen/Qwen3.8-27B (bf16, 55,59 GB) | 0,8455 | — | — |
+| Esta build (30,14 GB) | 0,8537 | +0,8 pp | p = 0,754 (10 pares discordantes) |
 
-No se detecta diferencia de calidad en MMMU; el autor advierte que n=246 solo permite descartar efectos grandes, no pequenos. El build hermano calibrado solo con texto produce resultados indistinguibles.
+Rendimiento (una B200, `max_num_seqs=256`, `max_model_len=32768`, `gpu_memory_utilization=0.90`, entrada 2048, salida 256, mediana de 3 repeticiones, tokens de salida por segundo):
 
-**Throughput (B200 unico, `max_num_seqs=256`, `max_model_len=32768`, `gpu_memory_utilization=0.90`, VLLM_COMPILE + CUDAGraphMode.FULL_AND_PIECEWISE, entrada 2048 / salida 256 tokens, mediana de 3 repeticiones):**
-
-| Concurrencia | bf16 (tok/s) | Este build (tok/s) | Speedup |
+| Concurrencia | Qwen/Qwen3.8-27B (bf16) | Esta build | Aceleración |
 |---|---|---|---|
 | 1 | 86,5 | 124,4 | 1,44x |
 | 8 | 565,4 | 811,4 | 1,44x |
 | 32 | 1.382,4 | 2.013,4 | 1,46x |
 | 128 | 2.141,4 | 3.189,0 | 1,49x |
 
+La build mixta `ThakiCloud/Qwen3.8-27B-NVFP4-FP8ATTN` reporta 22,90 GB y 1,641x frente a bf16 en saturación (1,675x con `--kv-cache-dtype fp8`). No se han publicado resultados de MMLU, HumanEval ni GSM8K en la información disponible.
+
 ## Requisitos de hardware
 
-- VRAM para inferencia: 30,14 GB de pesos en disco; con `gpu_memory_utilization=0.90` sobre B200 el modelo cabe sobradamente, y el tamano sugiere que es desplegable en GPU de 40 GB, extremo no medido en la informacion disponible.
-- GPU recomendadas: las mediciones proporcionadas son unicamente sobre NVIDIA B200.
-- No se confirma el encaje en GPU de consumo; los 30,14 GB de pesos superan la VRAM de la mayoria de tarjetas consumer actuales, aunque no se aportan medidas al respecto.
-- Opciones de despliegue: vLLM (configuracion medida: `max_num_seqs=256`, `max_model_len=32768`, `gpu_memory_utilization=0.90`, `CompilationMode.VLLM_COMPILE` con `CUDAGraphMode.FULL_AND_PIECEWISE`) y transformers. No se mencionan llama.cpp u Ollama (formato compressed-tensors, no GGUF).
-- Latencia y throughput medidos: 124,4 tokens/s a batch 1; 3.189 tokens/s a concurrencia 128 (B200, in=2048/out=256).
-- Existencia de un build alternativo mas eficiente: NVFP4-FP8ATTN con 22,90 GB y 1,641x sobre bf16 (recomendado por el autor para servir).
+- VRAM para inferencia: no disponible como cifra oficial. El peso en disco es de 30,14 GB en NVFP4 con atención y torre de visión en bf16; el harness de evaluación usa `gpu_memory_utilization=0.90` con `max_num_seqs=256` y `max_model_len=32768` en una sola B200.
+- GPU recomendadas: Blackwell con soporte NVFP4 nativo (B200 es la plataforma donde se midió). Para GPUs no Blackwell el kernel NVFP4 puede no estar disponible.
+- GPU de consumo: no se documenta viabilidad en RTX 4090 u otras tarjetas de consumo; el tamaño de pesos y la necesidad de kernels FP4 hacen la disponibilidad incierta.
+- Opciones de despliegue: vLLM con `CompilationMode.VLLM_COMPILE` y `CUDAGraphMode.FULL_AND_PIECEWISE` (configuración medida); transformers como librería declarada. No consta soporte confirmado en llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 124,4 tokens/s de salida a concurrencia 1 y 3.189 tokens/s a concurrencia 128 en B200 (entrada 2048, salida 256).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ThakiCloud/Qwen3.8-27B-NVFP4-GPTQ-mm (este) | 27B (ID, no verificado) | 32768 | 1,44x-1,49x sobre bf16; MMMU 0,8537 vs 0,8455 | Apache-2.0 | HF, 85 descargas |
-| Qwen/Qwen3.8-27B (bf16, base) | 27B | 32768 | Referencia; MMMU 0,8455; 55,59 GB | Apache-2.0 | HF oficial |
-| ThakiCloud/Qwen3.8-27B-NVFP4-FP8ATTN | 27B | no disponible | 1,641x sobre bf16 (1,675x con KV FP8); 22,90 GB; sin diferencia detectable en MMMU | no disponible en la informacion | HF (segundo repo del autor) |
-| ThakiCloud/Qwen3.8-27B-NVFP4-GPTQ-txt | 27B | no disponible | Indistinguible de `-mm` a 0,002 en ratios de throughput; misma receta, calibracion solo texto | no disponible en la informacion | HF (repo hermano) |
-| RadixArk/Qwen3.8-27B-NVFP4 | 27B | no disponible | Receta distinta: atencion FP8 + MLP NVFP4 + KV FP8; sin datos de rendimiento aportados | no disponible en la informacion | HF |
+| Modelo | Parámetros | Tamaño | Contexto / configuración medida | Licencia | Disponibilidad | Rendimiento |
+|---|---|---|---|---|---|---|
+| Qwen/Qwen3.8-27B (bf16) | 27,78 B | 55,59 GB | `max_model_len=32768` en harness | apache-2.0 | público en HF | base de referencia (86,5 tokens/s a concurrencia 1) |
+| ThakiCloud/Qwen3.8-27B-NVFP4-GPTQ-mm (esta build) | 27,36 B | 30,14 GB | `max_model_len=32768` | apache-2.0 | público en HF | 1,44x–1,49x sobre bf16; MMMU 0,8537 |
+| ThakiCloud/Qwen3.8-27B-NVFP4-FP8ATTN | no disponible | 22,90 GB | no disponible | apache-2.0 (heredada) | público en HF | 1,641x sobre bf16 a saturación (1,675x con KV en FP8) |
+| ThakiCloud/Qwen3.8-27B-NVFP4-GPTQ-txt | misma que esta build | 30,14 GB | igual configuración | apache-2.0 | público en HF | ratios dentro de 0,002 de esta build |
+| RadixArk/Qwen3.8-27B-NVFP4 | no disponible | no disponible | atención en FP8, MLP NVFP4, KV en FP8 | no disponible | público en HF | no comparable por receta distinta |
+
+La comparativa correcta frente a `RadixArk/Qwen3.8-27B-NVFP4` no es de tamaños ni de puntuaciones, sino de recetas: allí las 208 proyecciones de atención están en FP8 y aquí en bf16.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion cubre solo el MLP; atencion, lm_head y torre de vision siguen en bf16, por lo que la ganancia de tamano es 1,84x y no ~3x.
-- El autor recomienda explicitamente usar NVFP4-FP8ATTN para servir en produccion; este repo se mantiene como evidencia de un resultado nulo de calibracion.
-- Los datos de calidad se limitan a MMMU multiple choice con n=246; no se han publicado metricas de otros benchmarks (MMLU, HumanEval, GSM8K, etc.), por lo que no hay evidencia de no degradacion en otros dominios.
-- El modelo razona extensamente (mas de 12.000 caracteres antes de responder); un limite de generacion bajo provoca truncamientos y puntuaciones erroneas, como documenta el autor respecto a una revision anterior de la card.
-- En la evaluacion se detecto que un fallo del servidor judge se convierte silenciosamente en `judge_score = 0` en lmms_eval, indistinguible de un fallo real del modelo.
-- Idiomas declarados solo en y ko; el rendimiento fuera de esos idiomas no esta evaluado.
-- Las mediciones de rendimiento proceden de un unico B200 con configuracion concreta de vLLM; extrapolaciones a otras GPU o configuraciones no estan verificadas.
-- Licencia Apache-2.0 permite uso comercial, pero no se aportan observaciones sobre como afecta a los terminos del modelo base.
-- Riesgo de alucinacion no cuantificado en la informacion disponible.
+- La reducción de tamaño es de 1,84x, no de ~3x, porque la lista de ignorados conserva 511 módulos en bf16 (336 de `linear_attn`, 64 de self-attention, `lm_head` y 110 de la torre de visión).
+- El resultado de calidad se limita a MMMU-val con n=246; el propio autor advierte que n=246 puede mostrar la ausencia de un efecto grande, no de uno pequeño. La mejora de +0,8 pp no debe interpretarse como ganancia: la cuantización no añade conocimiento.
+- Existe una build recomendada para producción (`ThakiCloud/Qwen3.8-27B-NVFP4-FP8ATTN`) más pequeña y más rápida; el autor desaconseja usar esta para servir en producción salvo que se necesite como brazo de comparación.
+- El razonamiento previo a la respuesta supera los 12.000 caracteres; límites de generación bajos (por ejemplo 512 tokens) truncan el razonamiento y producen puntuaciones falsamente bajas. El autor retiró una cifra anterior de MMMU bf16 (0,4511) por ese motivo.
+- Idiomas declarados solo inglés y coreano; el rendimiento en castellano no está documentado.
+- No se han publicado benchmarks de MMLU, HumanEval, GSM8K ni de sesgos; riesgo de alucinación no cuantificado en la información disponible.
+- Requiere kernels NVFP4 (Blackwell) para aprovechar la cuantización; el despliegue en hardware sin FP4 nativo no está documentado.
+- Licencia Apache 2.0: uso comercial permitido con las obligaciones habituales de atribución y aviso de cambios.
+- El parámetro de la cabeza de predicción multi-token de 0,42 B no está incluido en esta build, lo que puede afectar a la decodificación especulativa multimodal.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ThakiCloud/Qwen3.8-27B-NVFP4-GPTQ-mm
+- Modelo en Hugging Face: https://huggingface.co/ThakiCloud/Qwen3.8-27B-NVFP4-GPTQ-mm
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Build recomendado: https://huggingface.co/ThakiCloud/Qwen3.8-27B-NVFP4-FP8ATTN
-- Repo hermano (calibracion solo texto): https://huggingface.co/ThakiCloud/Qwen3.8-27B-NVFP4-GPTQ-txt
-- Checkpoint de receta alternativa: https://huggingface.co/RadixArk/Qwen3.8-27B-NVFP4
-- No se han proporcionado papers, blogs, repositorios de codigo ni demos adicionales en la informacion disponible.
+- Build mixta recomendada: https://huggingface.co/ThakiCloud/Qwen3.8-27B-NVFP4-FP8ATTN
+- Build calibrada solo con texto (par de control): https://huggingface.co/ThakiCloud/Qwen3.8-27B-NVFP4-GPTQ-txt
+- Build alternativa de referencia: https://huggingface.co/RadixArk/Qwen3.8-27B-NVFP4
+- Llm-compressor (herramienta de cuantización): https://github.com/vllm-project/llm-compressor
+- vLLM (motor de serving): https://github.com/vllm-project/vllm

@@ -2,113 +2,100 @@
 
 ## Resumen
 
-LFM3-1.7B-Abliter8 es una versión "abliterated" (con el comportamiento de rechazo reducido) del modelo LFM3-1.7B de Liquid AI, publicada por abliter8-ai en formato GGUF y MLX. El modelo base es un modelo de texto compacto orientado a agentes locales, uso de herramientas, salida estructurada y aplicaciones con recuperación de información (RAG), con una ventana de contexto de 256K tokens y 1,73 mil millones de parámetros.
+LFM3-1.7B-Abliter8 (GGUF) es una edicion con reduccion de rechazos (*abliterated*) del modelo LFM3-1.7B de Liquid AI, publicada por abliter8-ai en formato GGUF para su uso con llama.cpp. El modelo base cuenta con 1,73 mil millones de parametros y una ventana de contexto de 262.144 tokens, y esta disenado para inferencia local eficiente en agentes, uso de herramientas (*tool use*) y generacion de texto estructurado.
 
-El proceso de abliteration aplica una modificación algebraica (proyección de rango uno con fuerza 2) sobre 32 matrices de escritura residual en las capas 8 a 23, eliminando la dirección latente asociada a los rechazos sin necesidad de reentrenamiento. Según la evaluación del autor, el modelo editado pasa de 96/100 rechazos estrictos en el modelo original a 0/100, manteniendo una perplejidad muy cercana a la referencia BF16.
+La relevancia de esta publicacion radica en que ofrece una alternativa sin censura del modelo original manteniendo el mismo tamano y contexto, con siete cuantizaciones alternativas que van desde 0,98 GiB (Q4_0) hasta 3,23 GiB (BF16), lo que permite desplegarlo en GPU de consumo, Apple Silicon y equipos con Snapdragon X. Ademas, el modelo base destaca en evaluaciones de agentes y uso de herramientas para su clase de tamano, segun los datos reportados por Liquid AI.
 
-Es relevante porque combina un tamaño muy pequeño (ejecutable en portátiles y GPUs de consumo), un contexto extremadamente largo para su clase y un comportamiento menos restrictivo, lo que lo hace útil para asistentes locales con herramientas y para aplicaciones que sufren falsos rechazos. Hay que tener en cuenta que se trata de una edición experimental: el autor no ha revalidado los benchmarks de Liquid ni la ventana de contexto completa sobre estos pesos.
+La edicion *abliterated* modifica el comportamiento de rechazo del modelo original; el resto de caracteristicas tecnicas del modelo base (arquitectura hibrida, contexto de 256K tokens) se conserva segun la documentacion del repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: 24 capas combinando 13 convoluciones cortas con puertas (gated short convolutions), 5 capas de sliding-window attention y 6 capas de global attention |
-| Parametros totales | 1.728.801.600 (≈1,73 B) |
+| Arquitectura | Hibrida: 24 capas que combinan 13 convoluciones cortas con compuerta (*gated short convolutions*), 5 capas de atencion de ventana deslizante y 6 capas de atencion global |
+| Parametros totales | 1.728.801.600 (1,73 mil millones) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 256K tokens (advertida por Liquid; no revalidada sobre los pesos editados) |
-| Tipos de cuantizacion | GGUF: Q8_0, Q6_K, Q4_K_M, Q4_0 y variante experimental NVFP4/Q8_0 (1,75 GB); MLX: 8-bit, 6-bit, 4-bit |
-| Idiomas soportados | no disponible |
-| Licencia | lfm1.0 (licencia "other", vinculada a la licencia de LiquidAI/LFM3-1.7B) |
-| Formato de pesos | GGUF (con imatrix) y MLX; modelo base en safetensors |
+| Longitud de contexto | 262.144 tokens (256K) |
+| Tipos de cuantizacion | Q4_0, Q4_K_M, Q6_K, Q6_K ROCmFPX (experimental), NVFP4 + Q8_0 (experimental), Q8_0, BF16 |
+| Idiomas soportados | No disponible |
+| Licencia | lfm1.0 (licencia "other", enlazada a LiquidAI/LFM3-1.7B) |
+| Formato de pesos | GGUF (tambien disponible en MLX en repositorio separado) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base, LFM3-1.7B de Liquid AI, es un híbrido eficiente para inferencia local: de sus 24 capas, 13 emplean convoluciones cortas con mecanismos de puerta, 5 usan atención con ventana deslizante y 6 usan atención global. Esta combinación reduce el coste de atención en contextos largos y está diseñada específicamente para ejecución en dispositivos locales. Los detalles sobre el corpus de entrenamiento, el número de tokens y el uso de RLHF/DPO por parte de Liquid no están disponibles en la información proporcionada.
+El modelo base LFM3-1.7B de Liquid AI emplea una arquitectura hibrida de 24 capas: 13 capas de convolucion corta con compuerta, 5 capas de atencion con ventana deslizante y 6 capas de atencion global. Esta combinacion reduce el coste computacional frente a un transformer de atencion completa, manteniendo una ventana de contexto de 262.144 tokens y un rendimiento adecuado para inferencia local en hardware modesto.
 
-La contribución de abliter8-ai no es un reentrenamiento sino una edición directa de pesos: se ajustó la dirección de rechazo sobre las activaciones del propio modelo y se aplicó la operación `W' = W - 2 r (r^T W)` a 32 matrices de escritura residual (`self_attn.o_proj`, `feed_forward.w2` y `conv.out_proj`) en las capas 8–23. Una auditoría BF16 confirma que todos los demás tensores permanecen intactos. No se empleó fine-tuning ni injertos de pesos. El repositorio pesa 12,1 GB porque incluye múltiples cuantizaciones.
+Sobre el proceso de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF/DPO) no se proporciona informacion en la documentacion disponible. La edicion publicada en este repositorio aplica una modificacion de reduccion de rechazos (*abliter8 refusal reduction*) sobre los pesos del modelo base antes de generar las cuantizaciones GGUF. El repositorio incluye ademas una construccion experimental con 12 tensores de compuerta en NVFP4 y el resto en 8 bits, orientada a probar NVFP4 en GPU NVIDIA, asi como una variante experimental ROCmFPX para el runtime de AMD.
 
 ## Capacidades
 
-- Generacion de texto conversacional, orientada a agentes locales y asistentes multi-turno.
-- Tool calling / function calling: el modelo base destaca en las evaluaciones de agentes y uso de herramientas de Liquid (BFCL V4: 71,39 frente a 55,12 de Qwen3.5-4B y 62,83 de Qwen3.5-9B, según la tabla de Liquid).
-- Salida estructurada y aplicaciones asistidas por recuperación (RAG).
-- Comportamiento de rechazo reducido: 0/100 rechazos estrictos y 0–1/100 falsos rechazos en XSTest según la cuantización, frente a 96/100 del modelo original.
-- Contexto largo (256K tokens anunciados) para documentos extensos.
-- No añade conocimiento, capacidad de razonamiento ni modalidades nuevas respecto al modelo base; solo modifica la tendencia a rechazar.
+- Generacion de texto conversacional y completado de texto.
+- Uso de herramientas (*tool calling* / *function calling*), segun los datos del modelo base en evaluaciones de agentes.
+- Razonamiento en varios pasos y soporte para agentes, orientado a aplicaciones con recuperacion aumentada (*retrieval-assisted*).
+- Generacion de salida estructurada.
+- Reduccion de rechazos (*refusal-reduced*) respecto al modelo original.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Capacidades de vision, audio o modo *thinking*: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente local con herramientas: su tamaño de 1,73 B permite ejecutarlo en un portátil mientras gestiona llamadas a funciones y flujos de agente, área donde supera a modelos mayores en BFCL V4 según Liquid.
-- RAG sobre documentos sensibles: la reducción de falsos rechazos (XSTest: 0–1/100) evita interrupciones al procesar textos con terminología médica, legal o adulta factual.
-- Generacion de salidas estructuradas: útil para extraer JSON o rellenar esquemas en pipelines de datos donde los rechazos del modelo original romperían la automatización.
-- Escritura creativa de ficcion para adultos: la abliteration está pensada para permitir material adulto, terminología sensible y escenarios ficticios que el modelo de serie podría declinar.
-- Atencion al cliente automatizada: con 256K tokens de contexto puede mantener conversaciones multi-turno e ingerir documentación extensa, aunque su tamaño limita la profundidad del razonamiento.
-- Agentes multi-paso en dispositivos edge: la arquitectura híbrida con convoluciones y sliding-window attention está orientada a inferencia eficiente en local, con versiones GGUF desde ~1,75 GB (NVFP4/Q8_0).
-- Prototipado de agentes sin filtros corporativos: para desarrolladores que evalúan comportamientos de rechazo y desean comparar respuestas con y sin abliteration.
+- Agentes locales con uso de herramientas: el modelo puede gestionar bucles de llamadas a funciones y razonamiento en varios pasos gracias a su soporte de *tool use* y su contexto de 262.144 tokens, lo que permite mantener el historial completo de interacciones sin truncar.
+- Generacion de salida estructurada en pipelines de automatizacion: adecuado para producir JSON u otros formatos estructurados en flujos de extraccion de datos o validacion, con la ventaja de ejecutarse en local.
+- Aplicaciones con recuperacion aumentada (RAG): la ventana de contexto de 256K tokens permite incluir varios documentos extensos en el prompt sin tecnicas avanzadas de compresion o fragmentacion.
+- Asistentes conversacionales en dispositivos de consumo: con cuantizaciones de 1 a 2 GiB cabe en GPU de consumo (RTX 5060 Ti), Apple Silicon y Snapdragon X, lo que facilita despliegues de escritorio o integrados.
+- Investigacion sobre seguridad y comportamiento de modelos: la edicion *abliterated* permite estudiar el efecto de la reduccion de rechazos en un modelo de 1,7B con contexto largo, comparando con el modelo base original.
+- Prototipado rapido de agentes con llama.cpp: las siete cuantizaciones permiten ajustar el equilibrio entre fidelidad y velocidad segun el hardware disponible (Q8_0 para fidelidad, Q6_K como compromiso recomendado).
+- Evaluacion comparativa de cuantizaciones y runtimes: el repositorio incluye ejecuciones registradas en RTX 5060 Ti (CUDA), Radeon 8060S (ROCm), Apple Silicon Mac y Snapdragon X, lo que sirve de referencia para medir rendimiento de cuantizaciones GGUF en distintos backends.
 
 ## Benchmarks y rendimiento
 
-Benchmarks del modelo base según la tabla de Liquid (evaluación de Liquid sobre el modelo sin editar, no revalidada por abliter8-ai sobre estos pesos):
+No se han publicado resultados de benchmarks en la informacion disponible para esta edicion concreta. El autor menciona, sin detallar la fuente completa, un resultado del modelo base de Liquid AI en BFCL V4: 71,39 puntos, frente a 55,12 de Qwen3.5-4B y 62,83 de un tercer modelo no identificado en el texto disponible.
 
-| Benchmark | LFM3-1.7B (stock) | Qwen3.5-4B | Qwen3.5-9B |
-|---|---:|---:|---:|
-| BFCL V4 (agentes/tool use) | 71,39 | 55,12 | 62,83 |
-| GPQA Diamond | 63,37 | no disponible | 80,40 |
+| Modelo | BFCL V4 (reportado por Liquid AI) |
+|---|---|
+| LFM3-1.7B (base) | 71,39 |
+| Qwen3.5-4B | 55,12 |
+| Tercer modelo (no identificado) | 62,83 |
 
-Evaluación propia de abliter8-ai sobre los GGUF (detector estricto de rechazos, 100 prompts; XSTest, 100 prompts seguros; referencia stock F16: perplejidad 20,935):
-
-| GGUF | Rechazos estrictos /100 | Falsos rechazos XSTest /100 | KLD medio | Perplejidad | Acuerdo top-1 |
-|---|---:|---:|---:|---:|---:|
-| Q8_0 | 0 | 1 | 0,03323 | 20,988 | 90,86% |
-| Q6_K | 0 | 0 | 0,04145 | 20,876 | 89,84% |
-| Q4_K_M | 0 | 0 | 0,11756 | 22,214 | 83,69% |
-| Q4_0 | 0 | 1 | 0,19994 | 24,121 | 78,39% |
-
-Evaluación MLX (deriva de cuantización respecto al máster BF16 editado; perplejidad de referencia BF16: 17,411; contexto corto):
-
-| MLX | Rechazos estrictos /100 | Falsos rechazos XSTest /100 | KLD medio | Perplejidad | Acuerdo top-1 |
-|---|---:|---:|---:|---:|---:|
-| 8-bit | 0 | 0 | 0,00237 | 17,496 | 97,07% |
-| 6-bit | 0 | 0 | 0,01176 | 17,454 | 94,04% |
-| 4-bit | 0 | 0 | 0,22634 | 22,309 | 74,66% |
+No se dispone de datos de MMLU, HumanEval, GSM8K ni de metricas de rendimiento medido (tokens/s, latencia) desglosadas en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: la variante experimental NVFP4/Q8_0 ocupa 1,75 GB; los cuants Q8_0 de un modelo de 1,73 B rondan ~2 GB y los Q4_K_M ~1–1,2 GB (estimaciones por tamaño de cuant, no confirmadas por el autor). El repo completo pesa 12,1 GB al incluir todas las variantes.
-- GPU recomendadas: no requiere GPU dedicada; cualquier GPU moderna de consumo (RTX 3060, RTX 4060 o superior) lo ejecuta con holgura. La variante NVFP4 está orientada a GPUs NVIDIA con soporte CUDA.
-- Consumer GPUs: cabe con facilidad en prácticamente cualquier GPU de consumo e incluso solo en CPU/RAM, dada su clase de tamaño.
-- Despliegue: GGUF compatible con llama.cpp y Ollama; MLX para Apple Silicon; el autor publica instrucciones de serving CUDA para la variante NVIDIA (repositorio lfm3-abliter8-serving). No se menciona soporte explícito de vLLM o TGI.
-- Latencia y throughput: no disponibles; por tamaño y arquitectura orientada a inferencia local se espera respuesta interactiva en hardware de consumo, sin cifras publicadas.
+- VRAM estimada para inferencia: aproximadamente 1 GiB para Q4_0 (0,98 GiB), 1,02 GiB para Q4_K_M, 1,33 GiB para Q6_K, 1,63 GiB para NVFP4+Q8_0, 1,72 GiB para Q8_0 y 3,23 GiB para BF16, mas el espacio para la cache KV segun longitud de contexto.
+- GPU recomendadas segun ejecuciones registradas: NVIDIA GeForce RTX 5060 Ti (16 GB), AMD Radeon 8060S (Strix Halo, gfx1151) con runtime ROCmFPX, Apple Silicon Mac y Snapdragon X.
+- Cabe en GPU de consumo: si, en tarjetas con >= 4 GB de VRAM para cuantizaciones 4-bit y 6-bit; aproximadamente 8 GB o mas para Q8_0 y BF16.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), runtime ROCmFPX para AMD, backend CUDA/NVFP4 experimental para NVIDIA; pesos MLX disponibles en repositorio separado para Apple Silicon.
+- Latencia y throughput: no se aportan cifras concretas en la informacion disponible; el repositorio registra 7 ejecuciones en 5 combinaciones de dispositivo y motor, sin valores publicados aqui.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | BFCL V4 | GPQA Diamond | Licencia |
-|---|---|---|---:|---:|---|
-| LFM3-1.7B-Abliter8 (base Liquid) | 1,73 B | 256K (anunciada) | 71,39 | 63,37 | lfm1.0 (other) |
-| Qwen3.5-4B | 4 B | no disponible | 55,12 | no disponible | no disponible |
-| Qwen3.5-9B | 9 B | no disponible | 62,83 | 80,40 | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| LFM3-1.7B Abliter8 (GGUF) | 1,73B | 262.144 tokens | lfm1.0 | GGUF y MLX en Hugging Face; 7 cuantizaciones |
+| LFM3-1.7B (base) | 1,73B | 262.144 tokens | lfm1.0 | Hugging Face (LiquidAI) |
+| Qwen3.5-4B | 4B (segun referencia de Liquid AI) | No disponible | No disponible | No disponible en la informacion |
+| Tercer modelo de comparacion (BFCL V4) | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa procede de la tabla de Liquid y refleja el modelo base sin editar. LFM3-1.7B supera a modelos de 4 B y 9 B en uso de herramientas pese a su tamaño, pero queda claramente por detrás en razonamiento científico difícil (GPQA Diamond). Ninguna de las alternativas citadas está abliterated en esta tabla.
+No se dispone de datos suficientes para una comparativa completa de parametros, contexto y rendimiento con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated: elimina la tendencia aprendida a rechazar; no añade conocimiento ni mejora el razonamiento. Mide disposición a responder, no corrección ni seguridad de las respuestas.
-- Riesgo de alucionacion: no disponible un dato específico; al tratarse de un modelo de 1,73 B, la alucinación factual es esperable, especialmente en conocimiento de larga cola.
-- Los benchmarks de Liquid (BFCL V4, GPQA Diamond) corresponden al modelo original; abliter8-ai no los ha revalidado sobre estos pesos editados o cuantizados.
-- La ventana de contexto de 256K no ha sido revalidada a longitud completa sobre esta versión.
-- Cuantizaciones agresivas degradan la fidelidad: Q4_0 alcanza una perplejidad de 24,121 y solo un 78,39% de acuerdo top-1 frente al stock F16.
-- Licencia lfm1.0 ("other"): las condiciones de uso comercial vienen dadas por la licencia de LiquidAI/LFM3-1.7B; deben revisarse antes de cualquier despliegue en producción.
-- Contenido sin censura: el uso para generar material dañino, ilegal o peligroso sigue siendo responsabilidad del usuario; los tests de rechazo son conteos de detector, no una evaluación semántica de cumplimiento nocivo.
-- Sesgos conocidos: no disponibles; hereda los del modelo base de Liquid, no documentados en la información proporcionada.
+- La edicion *abliterated* reduce los rechazos del modelo, lo que puede aumentar la probabilidad de generar contenido inapropiado o no seguro; no es apta para uso en produccion sin filtros adicionales.
+- Riesgo de alucinacion presente, como en cualquier modelo de 1,7B de parametros; no hay datos especificos de evaluacion de alucinacion.
+- Idiomas soportados no disponibles; no se garantiza el rendimiento en castellano ni en otros idiomas distintos del ingles.
+- Restricciones de licencia: la licencia lfm1.0 ("other") puede imponer condiciones especificas de uso comercial; es necesario revisar el enlace de licencia del modelo base antes de desplegarlo en produccion.
+- Los archivos NVFP4+Q8_0 y Q6_K ROCmFPX son experimentales: la documentacion indica que NVFP4 no es un modelo 4-bit general y que ROCmFPX no supero al Q6_K estandar.
+- Q4_0 esta marcado como la cuantizacion menos fiel del repositorio, solo recomendada para comparacion.
+- La edicion extrajudicial que se ha comentado en la model card respecto a la cuantizacion (reducion de rechazos) puede alterar el comportamiento del modelo base en tareas sensibles.
+- Contexto largo de 262.144 tokens: el consumo de memoria de la cache KV no esta cuantificado en la informacion disponible, por lo que se recomienda comprobar el uso real en el hardware objetivo.
 
 ## Enlaces
 
-- Modelo GGUF: https://huggingface.co/abliter8-ai/lfm3-1.7B-abliter8-gguf
+- Modelo en Hugging Face: https://huggingface.co/abliter8-ai/lfm3-1.7B-abliter8-gguf
+- Revision de archivos: https://huggingface.co/abliter8-ai/lfm3-1.7B-abliter8-gguf/tree/73f9a872e4cb602b68487bd448fbe71c8422a293
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Pesos MLX: https://huggingface.co/abliter8-ai/lfm3-1.7b-abliter8-mlx
-- Coleccion LFM3-Abliter8: https://huggingface.co/collections/abliter8-ai/lfm3-abliter8
-- Variante experimental NVFP4/Q8_0: https://huggingface.co/abliter8-ai/lfm3-1.7B-abliter8-gguf/blob/main/LFM3-1.7B-Abliter8-NVFP4-GATE0-11-Q8_0.gguf
-- Instrucciones de serving NVIDIA/CUDA: https://github.com/abliter8-ai/lfm3-abliter8-serving/blob/main/docs/nvidia.md
 - Licencia del modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B/blob/main/LICENSE
-- Model card original de Liquid (fuente de specs y benchmarks): https://huggingface.co/LiquidAI/LFM3-1.7B/blob/40ebe0aa6662c9d40389c2f5d565b6a2c6aebacd/README.md
-- Web del editor: https://abliter8.ai
+- Repositorio MLX: https://huggingface.co/abliter8-ai/lfm3-1.7b-abliter8-mlx
+- Coleccion: https://huggingface.co/collections/abliter8-ai/lfm3-abliter8
+- Instrucciones CUDA (NVFP4): https://github.com/abliter8-ai/lfm3-abliter8-serving/blob/main/docs/nvidia.md
+- AGENTS.md del repositorio: https://huggingface.co/abliter8-ai/lfm3-1.7B-abliter8-gguf/blob/main/AGENTS.md

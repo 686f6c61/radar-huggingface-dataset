@@ -2,92 +2,89 @@
 
 ## Resumen
 
-`Tamarillo/prompt-complexity-router-small` es un clasificador de texto basado en ModernBERT (concretamente en el modelo multilingue `jhu-clsp/mmBERT-small`) disenado para enrutar prompts de LLM segun su complejidad. Lo publica el proyecto Tamarillo bajo licencia Apache-2.0 y resuelve un problema de costes en produccion: decidir en milisegundos si una consulta debe enviarse a un modelo barato (por ejemplo, `gpt-4o-mini`) o a uno de razonamiento avanzado (por ejemplo, `o3-mini`), en lugar de usar siempre el modelo mas caro.
+Tamarillo/prompt-complexity-router-small es un clasificador de texto basado en `jhu-clsp/mmBERT-small`, desarrollado por Tamarillo, que estima la complejidad de un prompt para enrutarlo dinámicamente hacia un modelo de lenguaje mas barato o mas capaz. El modelo clasifica cada entrada en tres niveles (`STRONG_MODEL_NEEDED`, intermedio y facil), de modo que tareas sencillas se envian a modelos economicos (por ejemplo, `gpt-4o-mini`) y las tareas de razonamiento o codigo se derivan a modelos frontier (por ejemplo, `o3-mini`), reduciendo asi el coste de inferencia en produccion.
 
-El modelo tiene 140.642.691 parametros, un contexto de 2.048 tokens (con RoPE extendido a 8K) y soporte para 16 idiomas, entre ellos el espanol. Su valor practico esta en el coste de inferencia: la version cuantizada en ONNX (Gather-INT8) ocupa 255,9 MB y procesa 64 tokens en unos 27,3 ms en CPU, lo que permite ejecutarlo como paso previo en cualquier pipeline sin GPU dedicada. Es relevante ahora porque la practica de enrutamiento tipo RouteLLM se ha convertido en una tecnica estandar de optimizacion de costes en agentes y aplicaciones multi-modelo.
-
-El repositorio incluye pesos en `safetensors` y `onnx`, y el autor proporciona integraciones directas con `transformers`, `onnxruntime`, `Transformers.js` y un drop-in de una linea para `lm-sys/RouteLLM`. El modelo clasifica prompts en tres niveles de complejidad (simple, medio y fuerte) y expone una puntuacion de probabilidad que se puede calibrar con umbrales.
+Tiene 140.642.691 parametros en pesos completos, una longitud de contexto de 2.048 tokens (con ventana RoPE de 8K), soporte para 16 idiomas (en, zh, es, fr, de, ru, pl, ja, ko, pt, it, ar, tr, nl, th, hi) y licencia Apache-2.0. Su relevancia actual radica en la combinacion de latencia baja en CPU (27,3 ms a 64 tokens con el ONNX Gather-INT8 de 255,9 MB), la compatibilidad directa con `lm-sys/RouteLLM` (`BERTRouter`) y la disponibilidad en formatos ONNX, safetensors y ejecucion en navegador via `@huggingface/transformers`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (mmBERT, encoder transformer bidireccional) |
+| Arquitectura | Transformer encoder basado en `jhu-clsp/mmBERT-small` (tipo ModernBERT), clasificacion de secuencia |
 | Parametros totales | 140.642.691 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2.048 tokens (RoPE extendido a 8K segun el autor) |
-| Tipos de cuantizacion | ONNX Gather-INT8 (`onnx/model_quantized.onnx`, 255,9 MB); pesos `safetensors` sin cuantizar en el repo |
-| Idiomas soportados | en, zh, es, fr, de, ru, pl, ja, ko, pt, it, ar, tr, nl, th, hi |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors, onnx |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 2.048 tokens (ventana RoPE de 8K) |
+| Tipos de cuantizacion | Gather-INT8 ONNX (`onnx/model_quantized.onnx`, 255,9 MB); pesos safetensors en precision original |
+| Idiomas soportados | 16: en, zh, es, fr, de, ru, pl, ja, ko, pt, it, ar, tr, nl, th, hi |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `jhu-clsp/mmBERT-small`, un encoder transformer de la familia ModernBERT optimizado para multimodalidad linguistica y secuencias largas de hasta 8K tokens, adaptado aqui para clasificacion de secuencias (`AutoModelForSequenceClassification`). Se utiliza con una cabeza de clasificacion de tres clases que representa el nivel de complejidad del prompt y una puntuacion derivada de probabilidades (`S = p[0] + 0.5 * p[1]`, segun los ejemplos de la model card).
+El modelo deriva del backbone `jhu-clsp/mmBERT-small`, un encoder de tipo ModernBERT y multilingue. Sobre ese backbone se ha configurado una cabeza de clasificacion de secuencia (`AutoModelForSequenceClassification`) con tres clases, cuya salida softmax permite calcular la probabilidad de `STRONG_MODEL_NEEDED` y una puntuacion de complejidad `S = P(STRONG) + 0,5 * P(intermedia)`. El despliegue principal es via ONNX cuantizado en INT8, orientado a CPU y edge.
 
-El autor documenta un entrenamiento por destilacion, segun las etiquetas del repositorio (`distillation`), sobre un dataset propio (`Tamarillo/prompt-routing-complexity-2026`). Ademas, el repositorio referencia conjuntos de datos de arena y comparativas entre modelos: `lmarena-ai/arena-human-preference-140k`, `lmarena-ai/arena-human-preference-55k`, `routellm/gpt4_judge_battles` y `withmartian/routerbench`, asi como datasets de matematicas (`qwedsacf/competition_math`), generacion de codigo (`google-research-datasets/mbpp`) y resumen de textos legales (`FiscalNote/billsum`). No se detallan en la informacion disponible el numero exacto de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO; el modelo es un clasificador, por lo que esos procesos no son directamente aplicables.
+El entrenamiento se ha realizado mediante destilacion (tag `distillation`) sobre un conjunto heterogeneo de datasets: `Tamarillo/prompt-routing-complexity-2026`, `lmarena-ai/arena-human-preference-140k` y `55k`, `routellm/gpt4_judge_battles`, `withmartian/routerbench`, ademas de datasets de dominio como `qwedsacf/competition_math`, `google-research-datasets/mbpp` y `FiscalNote/billsum`. No se dispone de detalles sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni el uso de tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Clasificacion de prompts en tres niveles de complejidad (simple, medio, fuerte) con puntuacion de probabilidad y confianza.
-- Enrutamiento de peticiones entre modelos de distintos costes (integracion con `lm-sys/RouteLLM` como `BERTRouter`).
-- Soporte multilingue en 16 idiomas, con espanol incluido.
-- Ejecucion en varios entornos: Python con `transformers`, `onnxruntime`, `Transformers.js` y WASM en navegador.
-- Inferencia en CPU con baja latencia (27,3 ms a 64 tokens en la variante INT8).
-- Integracion como paso de observabilidad y control de costes en agentes (`agent-observability`, `cost-optimization`).
-- Distincion de tareas del prompt que implican razonamiento, codigo, matematicas o resumen, segun los datasets de entrenamiento referenciados.
+- Clasificacion de complejidad de prompts en tres niveles (fuerte, intermedio y facil).
+- Puntuacion continua de complejidad (`S`) para calibrar umbrales de enrutado.
+- Enrutado directo a modelos por tier mediante `router.route_model(prompt, easy=..., medium=..., hard=...)`.
+- Integracion de una linea con `lm-sys/RouteLLM` (`BERTRouter`).
+- Multilingue en 16 idiomas, incluidos espanol, chino, japones, coreano, arabe, turco, hindi y tailandes.
+- Ejecucion en CPU, edge y navegador (ONNX Runtime, `@huggingface/transformers` / Transformers.js).
+- Orientado a observabilidad de agentes y optimizacion de coste (tags `agent-observability` y `cost-optimization`).
+- No es un modelo generativo: no produce texto, solo etiquetas y probabilidades de clase.
 
 ## Casos de uso
 
-- Enrutamiento de peticiones en produccion: anteponer el modelo a un gate de LLM para decidir si un prompt se envia a un modelo economico o a uno de razonamiento, reduciendo costes sin degradar la calidad en tareas simples.
-- Control de costes en agentes multi-paso: clasificar cada subconsulta de un agente antes de llamar al LLM, reservando los modelos caros solo para pasos que lo requieran.
-- Observabilidad y telemetria de prompts: registrar la distribucion de complejidad de las consultas para detectar cambios en el trafico y ajustar la politica de enrutamiento.
-- Uso en navegador o edge: desplegar la version WASM/INT8 en el cliente para clasificar prompts antes de enviarlos a un backend y evitar peticiones innecesarias a modelos grandes.
-- Modracion previa al enrutamiento: combinar la clasificacion de complejidad con reglas de coste y seguridad para decidir el modelo y aplicar guardarrailes.
-- Optimizacion de pipelines de evaluacion: el modelo es el mismo que usa RouteLLM como parte de la familia de modelos, lo que facilita comparar politicas de enrutamiento en benchmarks como `routerbench`.
-- Clasificacion de tareas tecnicas: identificar prompts que involucran codigo o matematicas (por ejemplo, en un asistente de desarrollo) para derivarlos a modelos especializados.
-- Resumen y triaje de documentos largos: el contexto de 2.048 tokens permite clasificar la primera parte de correos, tickets o resumenes legales antes de decidir el modelo.
+- Enrutado de peticiones en una API de LLM: antes de llamar al modelo generativo, el router clasifica el prompt y selecciona un modelo barato para consultas sencillas y uno frontier para razonamiento complejo, reduciendo coste por token.
+- Reduccion de coste en produccion con umbrales calibrados: usando `calculate_strong_win_rate` y `calibration.json` (referencia ~0,29 para presupuesto del 50 % al modelo fuerte), se ajusta un punto de operacion que mantiene la calidad con un menor gasto.
+- Atencion al cliente automatizada: las consultas cortas y directas se derivan a modelos economicos, mientras las peticiones tecnicas o ambiguas van a modelos mas capaces, manteniendo conversaciones multi-turno con contexto definido por el enrutador.
+- Pipelines de agentes y observabilidad: instrumentar cada paso de un agente con el router para etiquetar la dificultad del prompt y monitorizar la distribucion de complejidad a lo largo del tiempo.
+- Despliegue en edge o navegador: con `onnx/model_quantized.onnx` de 255,9 MB y 27,3 ms en CPU a 64 tokens, el modelo se ejecuta en entornos sin GPU para filtrar peticiones antes de llamar a la nube.
+- Clasificacion de prompts de codigo y matematicas: entrenado con `mbpp`, `competition_math` y `billsum`, se usa para enrutar tareas algorítmicas o de resumen legal hacia modelos con mayor capacidad.
+- Modo caido o control de calidad: bloqueo o escalado automatico de prompts marcados como `STRONG_MODEL_NEEDED` antes de enviar la peticion, evitando respuestas de baja calidad de modelos pequenos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio menciona integracion con RouteLLM y un valor de calibracion (`win_rate >= 0.29`, aproximadamente el 50% del presupuesto de referencia en `calibration.json`), pero no se aportan tablas comparativas de MMLU, HumanEval, GSM8K ni metricas equivalentes.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en `safetensors` (FP32/BF16): en torno a 0,6 GB de pesos, sin necesidad de GPU; el modelo es pequeño y cabe holgadamente en cualquiera.
-- Version ONNX Gather-INT8: 255,9 MB de disco y ejecucion en CPU.
-- GPU recomendadas: no requiere GPU; en CPU se ha medido 27,3 ms a 64 tokens. En GPU podria desplegarse en cualquier tarjeta consumer (por ejemplo, RTX 30/40) o en A100/H100 si se integra en un pipeline conjunto con el LLM enrutado.
-- Cabe en cualquier GPU consumer, y tambien en entornos sin GPU (CPU, edge, navegador con WASM).
-- Opciones de despliegue: `transformers`, `onnxruntime`, `Transformers.js`, `text-embeddings-inference`, y enrutadores RouteLLM; el SDK `tamarillo-guardrails` ofrece un cliente con backend ONNX.
-- Latencia: 27,3 ms a 64 tokens en CPU con `onnx/model_quantized.onnx`. No se indican cifras de throughput. Se recomienda no superar 2.048 tokens por secuencia, aunque el autor menciona 8K con RoPE.
+- VRAM para inferencia en pesos completos: aproximadamente 0,56 GB solo de pesos (140,6 M parametros en FP16/BF16) mas activaciones; no disponible dato exacto de VRAM medida.
+- Despliegue cuantizado ONNX Gather-INT8: 255,9 MB, apto para CPU y equipos sin GPU.
+- GPU recomendadas: no disponible dato especifico; el modelo esta optimizado para CPU y entornos limitados.
+- Cabe en GPU consumer de forma holgada (cualquier GPU con >= 1-2 GB de VRAM puede ejecutar pesos completos; con ONNX INT8 puede incluso prescindir de GPU).
+- Opciones de despliegue: `transformers` (PyTorch), `onnxruntime`, `tamarillo-guardrails[onnx]`, `lm-sys/RouteLLM` (`BERTRouter`), `@huggingface/transformers` (Transformers.js), Hugging Face Spaces WASM y Text Embeddings Inference.
+- Latencia: 27,3 ms en CPU a 64 tokens con ONNX Gather-INT8 (dato oficial del autor). Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enrutado LLM | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Tamarillo/prompt-complexity-router-small | 140,6 M | 2.048 (8K RoPE) | Clasificador de complejidad para enrutamiento | Apache-2.0 | Hugging Face, ONNX, WASM |
-| lm-sys/RouteLLM (routers) | Segun router (BERT, matrix factorization, etc.) | Segun router | Enrutamiento entre modelos fuerte/debil | MIT (repositorio RouteLLM) | GitHub y Hugging Face, integrable con este modelo |
-| Modelos de clasificacion BERT-base multilingues | 100-180 M | 512 | Clasificacion generica de texto | Apache-2.0 / MIT variable | Hugging Face |
+| Tamarillo/prompt-complexity-router-small | 140,6 M | 2.048 (RoPE 8K) | Si (RouteLLM drop-in) | Apache-2.0 | Hugging Face + PyPI + ONNX + WASM |
+| `jhu-clsp/mmBERT-small` (modelo base) | ~140 M | Segun config ModernBERT | No (evaluado como encoder multilingue) | Apache-2.0 (según autor del base) | Hugging Face |
+| Clasificadores de enrutado RouteLLM (BERTRouter con checkpoints propios) | Variable | Variable | Si | Segun checkpoint | `lm-sys/RouteLLM` |
 
-La comparativa directa con benchmarks no esta disponible en la informacion proporcionada. Frente a los clasificadores BERT-base genericos, este modelo se distingue por el contexto ampliado (2.048 tokens frente a 512), la integracion directa en RouteLLM y la disponibilidad de versiones ONNX/WASM para inferencia en CPU y navegador.
+No se dispone de datos de benchmarks comparativos ni de otros enrutadores especificos con el mismo proposito en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo es un clasificador de complejidad, no un generador: no responde consultas ni razona sobre el contenido mas alla de clasificarlo.
-- Puede heredar sesgos del modelo base `jhu-clsp/mmBERT-small` y de los datasets de arena y comparativas usados en el entrenamiento.
-- Riesgo de alucinacion no aplica directamente en sentido generativo, pero si el riesgo de clasificacion errónea: prompts ambiguos o mixtos pueden asignarse a una clase incorrecta y provocar enrutamientos suboptimos o costes elevados.
-- Las etiquetas de complejidad dependen de las definiciones y los datos de destino (dataset propietario y comparativas de modelos); pueden no transferirse a dominios muy especificos sin recalibrar umbrales.
-- Aunque se declaran 16 idiomas, no se detalla la calidad por idioma; el espanol esta incluido en la lista, pero no hay evaluaciones publicadas.
-- La longitud de contexto es de 2.048 tokens (8K con RoPE segun el autor); prompts mas largos se truncaran y perderan informacion.
-- La model card no especifica condiciones adicionales al uso comercial aparte de la licencia Apache-2.0; se recomienda revisar los terminos del modelo base mmBERT-small y de los datasets empleados (algunos, como los de LMArena, tienen condiciones propias).
-- El SDK propietario `tamarillo-guardrails` facilita el uso, pero es una dependencia adicional del proveedor; para produccion conviene validar la version y la reproducibilidad del pipeline.
+- Es un clasificador, no un generador: no debe usarse para generar texto ni como evaluador de calidad de respuestas.
+- La etiqueta de complejidad es una estimacion; los umbrales (como 0,29) deben calibrarse con datos propios del dominio antes de usarse en produccion.
+- Ventana de contexto de 2.048 tokens: los prompts mas largos deben truncarse, lo que puede distorsionar la clasificacion.
+- Riesgo de alucinacion de clasificacion: prompts ambiguos o fuera de dominio pueden recibir una etiqueta poco fiable.
+- Idiomas: el entrenamiento cubre 16 idiomas, pero no se aportan metricas por idioma; el rendimiento en idiomas distintos del ingles no esta documentado publicamente.
+- Sesgos: no se documentan analisis de sesgo del dataset ni de la calibracion por idioma o dominio.
+- Licencia Apache-2.0: permite uso comercial con atribucion y avisos, sin restricciones adicionales documentadas.
+- En produccion, conviene combinar el enrutado con un mecanismo de fallback (por ejemplo, reenviar al modelo fuerte en caso de baja confianza) y monitorizar la deriva del distribucion de completitud.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Tamarillo/prompt-complexity-router-small
-- Demo WASM en Spaces: https://huggingface.co/spaces/Tamarillo/prompt-complexity-router-demo
+- Hugging Face: https://huggingface.co/Tamarillo/prompt-complexity-router-small
+- Demo en Space (WASM): https://huggingface.co/spaces/Tamarillo/prompt-complexity-router-demo
 - Paquete PyPI: https://pypi.org/project/tamarillo-guardrails/
 - Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
 - Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small
-- Dataset de entrenamiento: https://huggingface.co/datasets/Tamarillo/prompt-routing-complexity-2026
-- Repositorio RouteLLM (integracion BERTRouter): https://github.com/lm-sys/RouteLLM
+- Dataset: https://huggingface.co/datasets/Tamarillo/prompt-routing-complexity-2026

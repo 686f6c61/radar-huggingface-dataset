@@ -5,7 +5,7 @@
   "author": "muquanta-axel-v17",
   "url": "https://huggingface.co/muquanta-axel-v17/Mistral-7B-v0.1-entier-W4-Q",
   "created_at": "2026-12-25T19:18:55.000Z",
-  "updated_at": "2026-12-26T19:32:34.000Z",
+  "updated_at": "2026-12-26T21:05:01.000Z",
   "license": "apache-2.0-weights-noncommercial-program",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

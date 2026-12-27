@@ -2,105 +2,103 @@
 
 ## Resumen
 
-UI-Mate-27B-ROCmFP4-STRIX-GGUF es una cuantización en formato GGUF del modelo tencent/UI-Mate-27B, un agente GUI desarrollado por Tencent que recibe una captura de pantalla como entrada y emite la siguiente acción como llamada a herramienta. El repositorio, publicado por el usuario kingjones777, está específicamente optimizado para hardware AMD Strix Halo (Ryzen AI Max+ 395 con GPU Radeon 8060S, arquitectura gfx1151) mediante el formato de cuantización ROCmFP4 y el runtime Super ROC, una bifurcación de llama.cpp orientada a ROCm.
+UI-Mate-27B-ROCmFP4-STRIX-GGUF es una cuantización en formato ROCmFP4 (4 bits) del modelo tencent/UI-Mate-27B, un agente de interfaz gráfica (GUI agent) desarrollado por Tencent que recibe capturas de pantalla y devuelve la siguiente acción a ejecutar en forma de llamada a herramienta. La versión publicada por kingjones777 está optimizada específicamente para el chip AMD Strix Halo (Ryzen AI Max+ 395 con Radeon 8060S, gfx1151) bajo ROCm 7.2.4, y empaqueta en un único repositorio el modelo cuantizado, el proyector de visión en BF16 y un modelo borrador DFlash2 para decodificación especulativa.
 
-El paquete incluye tres ficheros: el modelo cuantizado (14,09 GiB), un proyector de visión en BF16 (0,87 GiB) y un modelo borrador DFlash2 para decodificación especulativa (1,06 GiB). La relevancia de esta build radica en que demuestra que un agente GUI de 27B puede ejecutarse a velocidades utilizables (30,3 tok/s en el arnés de agente GUI con el borrador activo) sobre una APU con memoria unificada de 128 GB, un escenario que hasta ahora quedaba fuera del alcance de GPUs de consumo convencionales.
+El modelo base tiene 27B de parámetros nominales (los metadatos del Hub reportan 1.924.404.480 parámetros en los tensores del archivo GGUF) y la cuantización ocupa 14,09 GiB (15.127.582.592 bytes). Su relevancia radica en que demuestra un agente GUI viable a velocidad utilizable en hardware integrado de AMD: 30,3 tok/s en el arnés de agente GUI con el borrador especulativo frente a 13,9 tok/s sin él, con 17 de 17 llamadas a herramienta válidas y una perplejidad de 5,9876 en validación (n_ctx 4096, 5 fragmentos), inferior a la del Q4_K_M de bartowski (6,0938).
+
+El repositorio se publica con licencia Apache 2.0, en formato GGUF para llama.cpp, y su caso de uso principal es la automatización de escritorio mediante bucle de agente multimodal con caché de prefijo activada entre turnos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) con proyector de visión; detalles internos no disponibles |
-| Parametros totales | 27B (según nombre del modelo); metadatos del Hub reportan 1.924.404.480 pesos en el fichero GGUF cuantizado |
+| Arquitectura | Transformer multimodal (image-text-to-text) con capas recurrentes; etiquetado como qwen3.5/qwen3.6 en los tags del autor |
+| Parametros totales | 27B nominales (metadatos del Hub: 1.924.404.480 parametros en los tensores) |
 | Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | Hasta 65.536 tokens en la configuración de ejemplo (`--context 65536`) |
-| Tipos de cuantizacion | ROCmFP4 (receta STRIX), con cabeza de salida y embeddings en Q6_K; borrador en Q4_K_M; proyector en BF16 |
+| Longitud de contexto | 65.536 tokens (configuracion del arranque de ejemplo: `--context 65536`); mediciones publicadas hasta 26.819 tokens de prompt |
+| Tipos de cuantizacion | ROCmFP4 (4,25 bits/peso con una escala por 32 pesos; 4,5 bits/peso con dos escalas por 32 pesos), salida y embedding en Q6_K, capas recurrentes/normas/escalas en FP32; borrador DFlash2 en Q4_K/Q6_K; proyector de vision en BF16 |
 | Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp / Super ROC) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es tencent/UI-Mate-27B, un agente GUI multimodal que procesa capturas de pantalla y genera llamadas a herramientas para controlar interfaces. La arquitectura interna del modelo base (número de capas, atención, datos de entrenamiento, uso de RLHF o DPO) no se detalla en la información disponible. El repositorio tampoco documenta el proceso de entrenamiento del modelo original.
+No se dispone de detalles del entrenamiento del modelo base en la informacion proporcionada: el repositorio solo documenta la cuantizacion. Por los metadatos se deduce una arquitectura transformer multimodal de tipo imagen-texto con capas recurrentes (los encabezados de precision distinguen "feed-forward, atención y capas recurrentes" frente a "capas recurrentes, normas y escalas en FP32"), lo que sugiere un diseno hibrido con componentes recurrentes, coherente con los tags qwen3.5/qwen3.6 asociados al autor. El modelo funciona como agente de GUI: la entrada es una captura de pantalla y la salida es una llamada a herramienta con la accion siguiente.
 
-La contribución técnica de esta build es la cuantización ROCmFP4 con receta STRIX, aplicada con imatrix y con la cabeza de salida y los embeddings en Q6_K para preservar precisión en las capas más sensibles. El paquete incorpora además un modelo borrador Qwen3.6-27B-DFlash2 (adaptación no oficial de JetBrains del DFlash 2 de Inco AI) en Q4_K_M para decodificación especulativa, ya que UI-Mate no incluye cabeza de predicción multi-token propia. Con el borrador se acepta el 42 % de los tokens propuestos y se logra un factor de aceleración de 2,18× en el arnés de agente GUI (de 13,9 a 30,3 tok/s). El runtime Super ROC añade caché de prefijo de prompt activada (`--prompt-lookup`) para no reprocesar la conversación completa en cada turno del bucle del agente.
+La innovacion practica del repositorio es la combinacion de cuantizacion ROCmFP4 especifica para AMD con decodificacion especulativa DFlash2 y caché de prompt entre turnos. En el arnés de agente GUI, el borrador especulativo mejora la decodificacion de 13,9 a 30,3 tok/s (2,18x) con un 42 % de tokens propuestos aceptados. El modelo se distribuye junto con un proyector de vision BF16 (931.146.368 bytes) y un borrador Qwen3.6-27B-DFlash2-JetBrains-Q4_K_M.gguf (1.143.006.848 bytes). El prompt processing medido es de 586,1 tok/s con 1.564 tokens de prompt, 570,1 tok/s con 13.382 y 547,3 tok/s con 26.819; la decodificacion es de 37,9 / 24,4 / 24,4 tok/s en esos mismos tamanos. Las cifras se tomaron el 7 de noviembre de 2026 con la build Super ROC fd85671, una peticion cada vez, caché fria y los parametros de muestreo de la configuracion del modelo (temperatura 1,0, top-p 0,95, top-k 20, modo thinking activado).
 
 ## Capacidades
 
-- Generación de llamadas a herramientas a partir de capturas de pantalla: el modelo lee la pantalla y emite la siguiente acción como tool call estructurada.
-- Razonamiento con modo thinking activado (`--think on`).
-- Capacidades de visión: procesamiento de imágenes mediante el proyector BF16 incluido.
-- Soporte de tool calling en modo requerido: 7 de 7 casos correctos en las pruebas del autor.
-- Razonamiento multi-paso orientado a agentes: el bucle de agente GUI con caché de prefijo mantiene el contexto entre turnos.
-- Generación de código: evaluado con seis prompts de programación (media de 27,3 tok/s).
-- Capacidades multilingües: no disponible.
-- Decodificación especulativa con modelo borrador externo DFlash2.
+- Generacion de acciones de interfaz grafica: analisis de capturas de pantalla y emision de llamadas a herramienta con la accion siguiente.
+- Razonamiento multimodal (tipo de pipeline image-text-to-text) con soporte de vision mediante proyector BF16 separado.
+- Llamada a herramienta y funcionamiento en modo obligatorio: 17 de 17 llamadas validas en el arnes de agente GUI y 7 de 7 en modo requerido.
+- Bucle de agente multiturno con caché de prefijo de conversacion (`--prompt-lookup` en Super ROC).
+- Modo thinking activable (`--think on`), citado en la model card mediante la etiqueta think.
+- Decodificacion especulativa con modelo borrador DFlash2.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Automatización de escritorio con agentes GUI: el modelo recibe capturas de pantalla y emite clics, escritura o navegación como llamadas a herramientas; los 17 casos oficiales de Tencent produjeron llamadas válidas, lo que lo hace adecuado para pilotos de automatización de tareas repetitivas en escritorio.
-- Agentes de navegador web: con contexto de hasta 65.536 tokens y caché de prefijo, puede mantener el historial de una sesión de navegación multi-paso sin reprocesar la conversación en cada acción.
-- Asistentes de pruebas de interfaz (QA): generación de secuencias de acciones sobre una aplicación a partir de capturas, integrable en pipelines de pruebas end-to-end.
-- Automatización de formularios y extracción de datos de pantalla: el modelo combina visión y tool calling para rellenar campos o leer valores visibles y devolverlos como salida estructurada.
-- Despliegue local en estaciones de trabajo AMD: con 14,09 GiB de modelo y memoria unificada de 128 GB en Ryzen AI Max+ 395, permite ejecutar un agente GUI en hardware de sobremesa sin GPU dedicada de gran VRAM.
-- Generación de código asistida en entornos con GPU AMD: la media de 27,3 tok/s en prompts de programación lo hace viable para autocompletado y generación de scripts en local.
-- Investigación en decodificación especulativa: el paquete incluye el borrador DFlash2 y métricas de aceptación, útil para reproducir y comparar técnicas de especulación sobre ROCm.
+- Automatizacion de escritorio: un bucle de agente que captura la pantalla, pide la siguiente accion al modelo y la ejecuta sobre la aplicacion objetivo. La ventana de 65.536 tokens y la caché de prefijo permiten mantener el historial de pasos sin reprocesar toda la conversacion.
+- Atencion al cliente asistida por escritorio: el modelo puede interpretar capturas del cliente y proponer la accion correctiva o el siguiente paso de navegacion como llamada a herramienta validable antes de ejecutarse.
+- Pruebas de regresion de interfaz: generar secuencias de acciones a partir de capturas para validar flujos de aplicaciones, aprovechando el modo de llamada obligatoria (7 de 7 validas) para exigir salida estructurada.
+- Servicio local de agente en hardware AMD: despliegue en una maquina con Ryzen AI Max+ 395 y 128 GB de memoria unificada mediante `superroc serve`, con peticiones de hasta 64 MiB para admitir el payload de la captura.
+- Generacion de codigo asociada a la accion: el modelo documenta 27,3 tok/s generando codigo en el mismo hardware, util para emitir scripts de automatizacion derivados de la accion propuesta.
+- Prototipado de agentes de vision en investigacion: el repositorio incluye modelo, proyector y borrador, lo que facilita reproducir las mediciones publicadas en un entorno controlado (perplejidad 5,9876, 17/17 llamadas validas).
 
 ## Benchmarks y rendimiento
 
-Mediciones del autor sobre AMD Ryzen AI Max+ 395 (Radeon 8060S, gfx1151), 128 GB de memoria unificada, ROCm 7.2.4, una petición a la vez y caché de prompt en frío:
-
 | Metrica | Resultado |
-|---|---|
+|---|---:|
+| Cuantizacion | ROCmFP4 (receta STRIX), cabeza de salida y embedding en Q6_K |
 | Tamano del modelo | 14,09 GiB (15.127.582.592 bytes) |
-| Decodificacion en arnes GUI-agent (con borrador) | 30,3 tok/s |
-| Decodificacion en arnes GUI-agent (sin borrador) | 13,9 tok/s |
-| Tokens de borrador aceptados | 42 % |
-| Decodificacion a 1.564 / 13.382 / 26.819 tokens de prompt | 37,9 / 24,4 / 24,4 tok/s |
-| Prefill a 1.564 / 13.382 / 26.819 tokens de prompt | 586,1 / 570,1 / 547,3 tok/s |
-| Generacion de codigo (6 prompts, 256 tokens) | 27,3 tok/s de media (rango 25,8-29,9) |
-| Tool calls en arnes GUI-agent | 17 de 17 validos |
-| Tool calls en modo requerido | 7 de 7 correctos |
-| Perplejidad (held out, n_ctx 4096, 5 chunks) | 5,9876 (Q4_K_M de bartowski: 6,0938) |
+| Hardware probado | AMD Ryzen AI Max+ 395 (Strix Halo), 128 GB unificados |
+| GPU | Radeon 8060S, gfx1151 |
+| Version de ROCm | 7.2.4 |
+| Decodificacion en arnes de agente GUI | 30,3 tok/s con borrador; 13,9 tok/s sin borrador |
+| Decodificacion con 1.564 / 13.382 / 26.819 tokens de prompt | 37,9 / 24,4 / 24,4 tok/s |
+| Prefill con 1.564 / 13.382 / 26.819 tokens de prompt | 586,1 / 570,1 / 547,3 tok/s |
+| Llamadas a herramienta, arnes de agente GUI | 17 de 17 validas |
+| Llamadas a herramienta, modo requerido | 7 de 7 validas |
+| Perplejidad (validacion, n_ctx 4096, 5 fragmentos) | 5,9876 (Q4_K_M de bartowski: 6,0938) |
+| Tokens propuestos aceptados | 42 % (183 de 387 con prompt de 1K) |
+| Caché de prompt | activada |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks classicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: 14,09 GiB para el modelo, 0,87 GiB para el proyector de visión y 1,06 GiB para el borrador DFlash2; en total unos 16 GiB, más el espacio de caché KV para el contexto configurado (hasta 65.536 tokens).
-- Hardware probado: AMD Ryzen AI Max+ 395 (Strix Halo) con 128 GB de memoria unificada y GPU Radeon 8060S (gfx1151).
-- Otras GPUs AMD: build de vista previa para RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), otras RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201); sin velocidades publicadas. Si la GPU tiene menos memoria que el modelo, algunas capas pueden residir en memoria del sistema a menor velocidad.
-- GPU de consumo: no hay datos de ejecución en GPUs NVIDIA o en tarjetas AMD de consumo con menos de 16 GB de VRAM.
-- Despliegue: runtime Super ROC (bifurcación de llama.cpp para ROCm) mediante `superroc serve`; el formato GGUF es compatible con llama.cpp, aunque las métricas publicadas corresponden a Super ROC build fd85671.
-- Latencia y throughput: prefill de 547-586 tok/s y decodificación de 24,4-37,9 tok/s según longitud de prompt; 30,3 tok/s en el arnés de agente GUI con el borrador activo.
-- Nota de configuración: `--max-request-bytes 67108864` eleva el límite de petición a 64 MiB para que quepa el payload de una captura de pantalla; `--prompt-lookup` mantiene la caché de prefijo entre turnos.
+- VRAM/memoria: el archivo del modelo ocupa 14,09 GiB; sumando proyector BF16 (0,87 GiB) y borrador (1,06 GiB) el conjunto ronda los 16 GiB.
+- Hardware de referencia: AMD Ryzen AI Max+ 395 con 128 GB de memoria unificada y Radeon 8060S (gfx1151), ROCm 7.2.4, con la build Super ROC fd85671.
+- Otras GPU AMD: build de vista previa para RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201); sin velocidades publicadas para esos chips.
+- GPU con menos memoria que el modelo: puede mantener algunas capas en memoria del sistema a menor velocidad.
+- Despliegue: servidor `superroc serve` con llama.cpp y backend ROCm; el formato GGUF es compatible con el ecosistema llama.cpp.
+- Latencia y rendimiento medidos: 30,3 tok/s en el arnes de agente GUI con borrador especulativo; prefill de 586,1 tok/s a 1.564 tokens de prompt y 547,3 tok/s a 26.819.
+- Cabe en GPU de consumo con al menos 16 GB de memoria en el caso AMD; la cuantizacion ROCmFP4 es especifica de AMD, por lo que no se documenta su uso en GPU NVIDIA.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| UI-Mate-27B-ROCmFP4-STRIX-GGUF | 27B (14,09 GiB cuantizado) | Hasta 65.536 tokens | 30,3 tok/s en agente GUI (Strix Halo); perplejidad 5,9876 | Apache 2.0 | GGUF para Super ROC/ROCm |
-| tencent/UI-Mate-27B (base) | 27B | No disponible | No disponible en esta ficha | Apache 2.0 según este repo | Pesos originales en Hugging Face |
-| Cuantización Q4_K_M de bartowski | 27B | No disponible | Perplejidad 6,0938 (peor que ROCmFP4) | Apache 2.0 (heredada) | GGUF para llama.cpp |
-| Qwen3.6-27B-DFlash2 (borrador) | 27B | No disponible | No es un modelo de propósito general; se usa como borrador especulativo | Apache 2.0 | GGUF Q4_K_M |
-
-No se dispone de datos de benchmarks comparativos con otros agentes GUI de la misma categoría en la información proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia |
+|---|---|---|---|---|
+| UI-Mate-27B-ROCmFP4-STRIX-GGUF | 27B (1.924.404.480 en tensores) | 65.536 | 30,3 tok/s en agente GUI; perplejidad 5,9876 | apache-2.0 |
+| UI-Mate-27B (tencent/UI-Mate-27B, base) | 27B | No disponible | No disponible | No disponible |
+| Q4_K_M de bartowski (misma familia, segun la model card) | 27B | No disponible | Perplejidad 6,0938 | No disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; el modelo base no documenta sesgos en la información proporcionada.
-- Riesgo de alucinación: no se han publicado evaluaciones específicas; en tareas de agente GUI, una llamada a herramienta mal formada o una acción incorrecta sobre la pantalla puede tener consecuencias reales, por lo que conviene validar las acciones antes de ejecutarlas.
-- Limitaciones de contexto e idioma: el contexto máximo documentado es de 65.536 tokens; los idiomas soportados no están disponibles.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base y el borrador DFlash2 tienen sus propias condiciones que deben verificarse; el borrador es una adaptación no oficial de JetBrains.
-- Dependencia de hardware: las métricas publicadas son exclusivas de Strix Halo (gfx1151) con ROCm 7.2.4 y Super ROC; en otras GPUs AMD el soporte es de vista previa y sin velocidades medidas, y si la memoria es insuficiente las capas en memoria del sistema degradan el rendimiento.
-- Dependencia del borrador: la aceleración de 2,18× depende del modelo DFlash2 incluido; sin él, la decodificación cae a 13,9 tok/s en el arnés de agente GUI.
-- El límite de tamaño de petición por defecto es insuficiente para capturas de pantalla; es obligatorio subirlo a 64 MiB para el caso de uso previsto.
-- No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) que permitan comparar la calidad del modelo frente a alternativas.
+- El modelo esta cuantizado a 4 bits (media de 4,5 bits/peso), lo que introduce perdida de precision frente al modelo base; no se publica comparativa de tareas frente al BF16 original.
+- Las mediciones de rendimiento se tomaron con una sola peticion simultanea, caché fria y prompts fijos: el throughput con concurrencia no esta documentado.
+- ROCmFP4 no es reconocido por Hugging Face, de modo que la etiqueta de tamano o precision del repositorio puede mostrar un valor distinto al real.
+- Los tipos de tensor ROCmFP4 son especificos de AMD: no hay garantia de funcionamiento en GPU NVIDIA ni de soporte en implementaciones genericas de llama.cpp.
+- En chips AMD distintos de gfx1151 el soporte es de vista previa y sin velocidades publicadas; con memoria insuficiente algunas capas pasan a memoria del sistema y la velocidad cae.
+- El modo thinking esta activado por defecto en las mediciones y aumenta el consumo de tokens; desactivarlo cambia el comportamiento y no hay datos publicados al respecto.
+- No se documentan sesgos, idiomas soportados ni evaluaciones de alucinacion sobre el modelo base.
+- Las acciones propuestas por el modelo deben validarse antes de ejecutarse en un sistema real: 17 de 17 llamadas fueron validas en las pruebas del autor, pero la validacion estructural no garantiza que la accion sea correcta.
+- La licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia y condiciones del modelo base tencent/UI-Mate-27B y del borrador Qwen3.6-27B-DFlash2, no detalladas en la informacion disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/kingjones777/UI-Mate-27B-ROCmFP4-STRIX-GGUF
-- Modelo base: https://huggingface.co/tencent/UI-Mate-27B
-- Runtime Super ROC (repositorio): https://github.com/kingjones30/superroc
-- Build de vista previa para otras GPUs AMD: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
-- Issues de Super ROC (reportes de compatibilidad): https://github.com/kingjones30/superroc/issues/4
+- https://huggingface.co/kingjones777/UI-Mate-27B-ROCmFP4-STRIX-GGUF
+- https://huggingface.co/tencent/UI-Mate-27B
+- https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
+- https://github.com/kingjones30/superroc/issues/4

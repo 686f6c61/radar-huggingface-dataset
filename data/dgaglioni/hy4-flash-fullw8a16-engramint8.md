@@ -1,110 +1,103 @@
 # dgaglioni/Hy4-Flash-FullW8A16-EngramINT8
 
 ## Resumen
+Hy4-Flash-FullW8A16-EngramINT8 es una cuantización de precisión mixta del modelo Tencent Hy4-flash (220B parámetros totales, 11.3B activos en texto y 0.43B en visión, contexto nativo de 1M tokens) publicada por el usuario dgaglioni. El checkpoint aplica W8A16 en todo el tronco no enrutado (matrices de atención, MLP densa de la capa L0, expertos compartidos y proyecciones latentes MoE, proyecciones lineales Engram y el drafter especulativo DFly2 de 5 capas) y almacena las tablas de embeddings Engram multi-cabeza (63.5B parámetros) en INT8 por fila con escala BF16.
 
-Hy4-Flash-FullW8A16-EngramINT8 es una cuantización de precisión mixta del modelo multimodal Tencent Hy4-flash, publicada por el usuario dgaglioni. Se trata de un transformer MoE (mixture of experts) con 220.000 millones de parámetros totales, 11.300 millones activos en el tronco de texto y 430 millones adicionales en la torre de visión, con una ventana de contexto nativa de 1 millón de tokens y un borrador especulativo DFly2 de 5 capas integrado.
+El objetivo es reducir la huella del modelo para que pueda ejecutarse en estaciones de trabajo con 2 a 6 GPU de 24 GB (48-144 GB de VRAM) mediante el motor QEngine v2.6.1, que admite detección automática del formato por tensor. Frente a la variante anterior con tronco BF16, el repositorio reduce el tamaño en disco de 232.28 GB a 226.60 GB y libera unos 5.9 GB de VRAM no reservada a expertos en una configuración de 4× RTX 3090, permitiendo mantener 283.8 de los 512 expertos MoE residentes por capa (11.635 slots totales).
 
-La variante cuantiza a W8A16 las 434 matrices lineales no enrutadas del tronco (proyecciones de atención, MLP denso de la capa 0, expertos compartidos, proyecciones latentes del MoE, proyecciones lineales de Engram y el borrador DFly2), reduciendo su tamaño de 11,53 GB en BF16 a 5,86 GB con un error relativo L2 medio del 0,661 %. Además, las tablas de embeddings Engram se almacenan en INT8 por fila simétrica. El resultado es un repositorio de 226,6 GB (211,04 GiB) frente a los 294,32 GB de la versión con Engram en BF16.
-
-Su relevancia radica en que permite ejecutar un modelo de 220B en configuraciones de 2 a 6 GPUs de 24 GB (48-144 GB de VRAM) mediante el motor QEngine, liberando unos 5,9 GB de VRAM no destinada a expertos y permitiendo 273 de 512 expertos residentes por capa en un rig de 4× RTX 3090. La contrapartida es que requiere un motor específico: ni vLLM, ni SGLang, ni Transformers cargan estos tensores sin adaptaciones.
+La relevancia actual radica en que combina una arquitectura MoE multimodal de muy gran escala (220B totales) con un esquema de cuantización que hace viable su despliegue en hardware de consumo, a costa de depender de un motor específico: ni vLLM, ni SGLang, ni Transformers cargan de serie las tablas Engram en I8 ni las capas mixtas W8A16 del tronco y del drafter.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (texto + visión) con atención DSA/SWA, capas Engram y borrador especulativo DFly2 de 5 capas |
-| Parametros totales | 220B (según model card del autor) |
-| Parametros activos | 11,3B en texto + 0,43B en visión |
-| Longitud de contexto | 1M tokens nativos |
-| Tipos de cuantizacion | W8A16 grupo-128 simétrico (compressed-tensors pack-quantized) en tronco y expertos; INT8 por fila simétrico en tablas Engram |
+| Arquitectura | Transformer MoE multimodal (texto + visión), con drafter especulativo DFly2 de 5 capas integrado y tablas Engram multi-cabeza |
+| Parametros totales | 220B (modelo base Tencent Hy4-flash) |
+| Parametros activos | 11.3B en texto + 0.43B en visión |
+| Longitud de contexto | 1M tokens nativo (prefill consistente por encima de 600K con HY4_KV_BIG_STAGE=1) |
+| Tipos de cuantizacion | W8A16 group-128 (I32 empaquetado + weight_scale BF16 + weight_shape I64) en tronco y drafter; I8 por fila con escala BF16 en tablas Engram; expertos MoE enrutados en W8A16 |
 | Idiomas soportados | no disponible |
-| Licencia | tencent-hy-license (etiqueta `other`) |
-| Formato de pesos | safetensors (148 shards, 226,6 GB) |
+| Licencia | tencent-hy-license (código "other"); enlace a la licencia del modelo base en Hugging Face |
+| Formato de pesos | safetensors (148 shards, formato compressed-tensors pack-quantized), 226.60 GB / 211.04 GiB |
 
 ## Arquitectura y entrenamiento
+El modelo base es Tencent Hy4-flash, un transformer con mezcla de expertos (MoE) de 220B parámetros totales y 11.3B activos en el flujo de texto, más 0.43B dedicados a visión, con contexto nativo de 1 millón de tokens. Incluye además un drafter especulativo denominado DFly2 de 5 capas, utilizado para decodificación especulativa, y tablas de embeddings multi-cabeza Engram que acumulan 63.5B parámetros. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO.
 
-El modelo base Tencent Hy4-flash es un transformer MoE con 41 capas de expertos enrutados, cada una con 512 expertos (gate, up y down), más un MLP denso en la capa 0 y expertos compartidos. La atención combina 12 capas DSA (atención dispersa) y 30 capas SWA (atención de ventana deslizante), e incorpora un módulo Indexer y proyecciones iHC. Cuatro capas Engram (1, 11, 21 y 31) contienen tablas de embeddings multi-cabeza que suman 63.500 millones de parámetros. El borrador especulativo DFly2 de 5 capas permite decodificación especulativa nativa.
-
-Esta ficha corresponde a una cuantización, no a un entrenamiento nuevo: no se dispone de datos sobre el corpus de preentrenamiento, el número de tokens, la composición del dataset ni si hubo RLHF o DPO en el modelo original. La innovación técnica de esta variante es la cuantización combinada: los expertos enrutados y las 434 matrices lineales no enrutadas usan W8A16 con escala BF16 y grupo de 128, mientras que las tablas Engram usan INT8 por fila. El checkpoint incluye además un prior de enrutamiento equilibrado por dominio (`expert_prior.bin`) que reduce la RAM de expertos fijados en host de 140,54 GiB a 112,94 GiB en un rig de 4× RTX 3090.
+El trabajo de dgaglioni no es un reentrenamiento, sino una cuantización post-entrenamiento con dos componentes diferenciados. Por un lado, las 434 matrices lineales BF16 no enrutadas (proyecciones de atención, MLP densa de la capa L0, expertos compartidos y proyecciones latentes MoE, proyecciones lineales Engram y las 5 capas del drafter DFly2) pasan de 11.53 GB en BF16 a 5.86 GB en W8A16 group-128, con un error relativo medio L2 de reconstrucción del 0.661%. Por otro, las tablas Engram multi-cabeza (63.5B parámetros, repartidas en los shards 00001-00004) se almacenan en INT8 simétrico por fila con escala BF16. El repositorio incluye además un prior de enrutamiento equilibrado por dominio (expert_prior.bin). Los shards 00005-00148 contienen tanto los expertos MoE enrutados como las capas lineales cuantizadas, en formato compressed-tensors pack-quantized.
 
 ## Capacidades
-
-- Generación de texto y razonamiento multimodal (pipeline `image-text-to-text`): acepta imágenes y texto como entrada.
-- Modo de razonamiento explícito (thinking mode) activable, con etiquetas think en la salida; el autor reporta mejor calidad con thinking activado.
-- Razonamiento multi-paso y flujos agénticos, evaluados en el pack `hermesagent-20` y `cli-40` de club-3090.
-- Tool calling y function calling, evaluados en el pack `toolcall-15`.
-- Seguimiento de instrucciones y salida estructurada, evaluados en `instructfollow-15` y `structoutput-15`.
-- Extracción de datos y razonamiento matemático, evaluados en `dataextract-15` y `reasonmath-15`.
-- Contexto largo de hasta 1M tokens nativos, con prefill verificado más allá de 600K tokens mediante `HY4_KV_BIG_STAGE=1`.
-- Decodificación especulativa integrada mediante el borrador DFly2 de 5 capas.
-- Capacidades multilingües: no disponible (no se especifican idiomas).
+- Generación de texto conversacional multi-turno con ventana de contexto nativa de hasta 1M tokens.
+- Procesamiento de imagen y texto (pipeline image-text-to-text): el modelo base incorpora 0.43B parámetros de visión.
+- Razonamiento en modo thinking (etiquetas think), con distinta fidelidad cuando el modo thinking está activado o desactivado.
+- Carga de trabajo agéntica y de código, con decodificación especulativa mediante el drafter DFly2 de 5 capas.
+- Ejecución con paralelismo tensorial (TP) sobre varias GPU mediante QEngine v2.6.1.
+- Gestión de KV cache parcial por prefijos de 32K (checkpoints v2) y staging de KV para prefill de más de 600K tokens.
+- Visión ejecutable en CPU sin coste de VRAM o en CUDA bajo demanda mediante hy4_vram_lend.
+- Soporte multilingüe: no disponible (no se documentan los idiomas del modelo base).
 
 ## Casos de uso
-
-- Atención al cliente automatizada: el modelo puede mantener conversaciones multi-turno con historial extenso gracias a su ventana de 1M tokens, y el modo thinking permite razonar sobre políticas y datos del cliente antes de responder.
-- Generación de código en producción: soporta tool calling y salida estructurada, por lo que puede integrarse en pipelines de CI/CD para revisión de parches, generación de tests o resolución de bugs (evaluado en el pack `bugfind-15`).
-- Agentes autónomos de línea de comandos: los packs `hermesagent-20` y `cli-40` evalúan precisamente tareas agénticas multi-paso y uso de shell, adecuadas para automatización de operaciones.
-- Análisis de documentos e imágenes: al ser un modelo image-text-to-text, puede extraer información de capturas, diagramas o documentos escaneados combinados con texto largo.
-- Extracción estructurada de datos: el pack `dataextract-15` y la salida estructurada permiten convertir texto no estructurado en JSON u otros formatos para ingesta en bases de datos.
-- Asistente de razonamiento matemático y técnico: el pack `reasonmath-15` y el modo thinking lo hacen adecuado para tutoría o verificación de cálculos en documentación técnica.
-- Despliegue en infraestructura modesta de investigación: con 2-6 GPUs de 24 GB (48-144 GB de VRAM) y QEngine, un laboratorio puede servir un modelo de 220B sin clúster de datacenter.
+- Despliegue de un MoE de 220B en una estación con 4× RTX 3090 (96 GB): es el escenario de referencia del autor, con 283.8 de 512 expertos residentes por capa y 112.90 GiB de RAM de host para el resto de los expertos, lo que permite servir el modelo en hardware de consumo.
+- Razonamiento agéntico de varios pasos: la combinación de modo thinking, 11.3B parámetros activos y drafter especulativo ofrece 80.05 tok/s en tareas narrativas y 102.19 tok/s en código con decodificación especulativa, adecuado para bucles de herramientas.
+- Asistencia de programación con contexto de repositorio completo: la ventana de 1M tokens permite cargar grandes bases de código; el modo thinking activado rinde 102.19 tok/s en el benchmark de código y 129/150 aciertos p@1 en el 8-Pack Quality.
+- Procesamiento de documentos largos con imágenes: el pipeline image-text-to-text y el prefill consistente por encima de 600K tokens permiten analizar informes extensos con figuras en una sola pasada.
+- Aplicaciones con requisitos de latencia y memoria de host: el prior de enrutamiento incluido reduce la RAM de expertos fijada en 27.64 GiB respecto a la versión sin prior, útil en servidores con memoria de sistema limitada.
+- Análisis de código y datos estructurados: la suite de 7 dominios del autor (169 tareas) se completa en 13.577 s con 67.0 tok/s de media, lo que da una referencia concreta para tareas de evaluación y análisis automatizado.
+- Entornos sin GPU dedicada para visión: la ejecución de visión en CPU o en CUDA bajo demanda permite usos mixtos donde el presupuesto de VRAM está acaparado por los expertos MoE.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor con `club-3090` (v0.12.0) en un rig de 4× RTX 3090 a 290 W, comparando esta variante con la versión de tronco en BF16:
+Los datos disponibles provienen de los benchmarks del propio autor ejecutados con QEngine v2.6.1 sobre 4× RTX 3090 a 290 W:
 
-| Metrica | Hy4-Flash-W8A16-EngramINT8 (tronco BF16) | FullW8A16-EngramINT8 (esta ficha) |
+| Benchmark | Variante tronco BF16 | Hy4-Flash-FullW8A16-EngramINT8 |
 |---|---|---|
-| Calidad 8-Pack, thinking ON (p@1) | 128-129/150 (85-86 %) | 129/150 (86 %) |
-| Calidad 8-Pack, thinking ON (p@3) | 134/150 | 134/150 (89 %) |
-| Calidad 8-Pack, thinking OFF (p@1) | 124/150 (83 %) | 116/150 (77 %) |
-| Calidad 8-Pack, thinking OFF (p@3) | 132/150 (88 %) | 125/150 (83 %) |
-| Suite 319 tareas, thinking ON | 263/319 (82,4 %) | no disponible |
-| Narrative (bench.sh) | 69,9 | 67,0 (baseline v1.7.4) |
-| Code (bench.sh) | 77,9 | 91,6 (baseline v1.7.4) |
-| Decodificación 10K | 52,2 tok/s | 47,8 tok/s |
-| Prefill 90K / decodificación 90K | 991,4 / 52,2 tok/s | 987,8 / 44,3 tok/s |
+| club-3090 bench.sh, narración (Thinking ON) | 72.44 tok/s (pico 76.65) | 80.05 tok/s (pico 83.29) |
+| club-3090 bench.sh, código (Thinking ON) | 79.36 tok/s (pico 85.33) | 102.19 tok/s (pico 107.55) |
+| Prefill 10K / decode | 947.2 / 52.56 tok/s | 1.009.7 / 57.90 tok/s |
+| Prefill 90K / decode | 1.040,6 / 55.34 tok/s | 1.090,8 / 55.96 tok/s |
+| club-3090 8-Pack Quality (Thinking ON) | 128/150 p@1 (85.3%), 134/150 p@3 (89.3%) | 129/150 p@1 (86.0%), 134/150 p@3 (89.3%) |
+| club-3090 8-Pack Quality (Thinking OFF) | 124/150 p@1 (82.7%), 132/150 p@3 (88.0%) | 116/150 p@1 (77.3%), 125/150 p@3 (83.3%) |
+| Suite 7 dominios (169 tareas, Thinking ON) | 140/169 (82.8%) en 15.540 s | 134/169 (79.3%) en 13.577 s |
+| Total combinado 319 tareas (Thinking ON) | 268/319 (84.0%) | 263/319 (82.4%) |
 
-Nota del autor: el resultado inferior en thinking OFF puede mitigarse con la variable de entorno `HY4_QABS_W8=0`. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de MMLU, HumanEval ni GSM8K en la información disponible. Tampoco hay datos de throughput para configuraciones distintas de las 4× RTX 3090.
 
 ## Requisitos de hardware
-
-- VRAM: el autor indica que el checkpoint está diseñado para rigs de 2 a 6 GPUs de 24 GB (48-144 GB de VRAM). En 4× RTX 3090 (96 GB) caben 273 de 512 expertos por capa en VRAM (53,3 %).
-- RAM de host: 112,94 GiB de expertos fijados en host con `expert_prior.bin` en el rig de 4× RTX 3090; sin fijar, 140,54 GiB.
-- GPU recomendadas: RTX 3090 (validada por el autor); no hay datos publicados para A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: sí, en configuraciones multi-GPU de 24 GB; no cabe en una sola GPU de consumo.
-- Despliegue: exclusivamente QEngine (rama `hy4-flash`, basada en QEngine v2.4.0). Stock vLLM, SGLang y Transformers no cargan los tensores I8 de Engram ni las capas W8A16 mixtas sin adaptaciones.
-- Latencia y throughput: en 4× RTX 3090, prefill de 90K a 987,8 tok/s y decodificación de 90K a 44,3 tok/s (baseline v1.7.4); arranque de 103-112 s, más unos 19 s con `--engram-ram 1`.
+- VRAM: el autor recomienda configuraciones de 2 a 6 GPU de 24 GB (48-144 GB de VRAM). En 4× RTX 3090 (96 GB) caben 283.8 de 512 expertos MoE por capa (11.635 slots, 55.4% del total).
+- RAM de host: 112.90 GiB para los expertos no residentes en GPU con el prior de enrutamiento incluido, frente a 140.54 GiB sin prior.
+- Almacenamiento: 226.60 GB (211.04 GiB) en 148 shards safetensors.
+- GPU recomendadas: RTX 3090 de 24 GB en configuraciones multi-GPU (el escenario validado por el autor). No hay datos publicados para A100, H100 ni otras GPUs.
+- Arranque: 110.5 s en 4× RTX 3090; 129 s con precarga Engram en RAM (--engram-ram 1, 18.8 s adicionales).
+- Motor de despliegue: exclusivamente QEngine v2.6.1, rama hy4-flash del port de dgaglioni (o PR #187 en el repositorio upstream). vLLM, SGLang y Transformers no cargan de serie este checkpoint.
+- Renderizado: se pueden usar los 4 shards de tablas Engram en I8 y las capas W8A16 mixtas; no se dispone de estimaciones de VRAM para cuantizaciones de menor precisión, ya que el modelo ya está en 8 bits.
+- Rendimiento medido: 80.05 tok/s narración y 102.19 tok/s código con Thinking ON; 1.009,7 tok/s de prefill a 10K y 1.090,8 tok/s a 90K en la misma configuración.
+- Opciones de engine: TP-sharding de pesos no enrutados, CUDA VMM lazy para W.x_ik y kvw, HY4_KV_BIG_STAGE=1 para prefill por encima de 600K, HY4_AR_EARLY=1, pf_warm_cache_tp y QE_ASYNC_PROMPT=1.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Hy4-Flash-FullW8A16-EngramINT8 (esta ficha) | 220B totales / 11,3B activos | 1M | tencent-hy-license | QEngine únicamente; 226,6 GB |
-| Hy4-Flash-W8A16-EngramINT8 (dgaglioni) | 220B totales / 11,3B activos | 1M | tencent-hy-license | QEngine; 232,28 GB, tronco BF16 |
-| tencent/Hy4-flash (base) | 220B totales / 11,3B activos | 1M | tencent-hy-license | Pesos BF16; formatos estándar |
-| Alternativas de otros fabricantes | no disponible | no disponible | no disponible | no disponible |
-
-La comparativa se limita a las variantes del mismo modelo base: no se dispone de datos sobre modelos comparables de otros fabricantes en la información proporcionada.
+| Modelo | Parámetros | Contexto | Licencia | Formato / motor | Observaciones |
+|---|---|---|---|---|---|
+| Hy4-Flash-FullW8A16-EngramINT8 (este repo) | 220B totales, 11.3B activos (+0.43B visión) | 1M | tencent-hy-license | safetensors W8A16 + I8 Engram, QEngine | 102.19 tok/s en código (4× 3090); 263/319 en total combinado |
+| Hy4-Flash-W8A16-EngramINT8 (variante anterior) | 220B totales, 11.3B activos | 1M | tencent-hy-license | safetensors W8A16 expertos + Engram I8, tronco BF16, QEngine | 232.28 GB en disco; 252.1/512 expertos residentes; 268/319 en calidad con 15.540 s |
+| Tencent Hy4-flash (modelo base) | 220B totales, 11.3B activos | 1M | tencent-hy-license | BF16 original | Referencia de precisión; su tamaño impide el despliegue en 4× 24 GB en las mismas condiciones |
+| Alternativas de código abierto del mismo orden | no disponible | no disponible | no disponible | no disponible | No se dispone de información de modelos comparables en la documentación consultada |
 
 ## Limitaciones y advertencias
-
-- Compatibilidad de motor restringida: requiere QEngine (rama `hy4-flash`); vLLM, SGLang y Transformers no lo cargan de serie, lo que limita su portabilidad a producción.
-- Pérdida de fidelidad en modo no-thinking: la calidad baja de 83 % a 77 % en p@1 respecto a la variante con tronco BF16; el autor sugiere `HY4_QABS_W8=0` como mitigación.
-- Licencia `tencent-hy-license`: es una licencia propia con condiciones que deben revisarse antes de cualquier uso comercial; no es una licencia open source estándar.
-- Riesgo de alucinación: no hay datos publicados sobre tasas de alucinación del modelo base ni de esta cuantización.
-- Idiomas soportados no disponibles: no se puede garantizar el rendimiento en castellano u otros idiomas.
-- Tamaño de despliegue elevado: 226,6 GB en disco y más de 112 GiB de RAM de host en el rig de referencia, lo que exige infraestructura considerable.
-- La cuantización W8A16 introduce un error de reconstrucción L2 medio del 0,661 % en las matrices del tronco, con impacto medible en tareas de razonamiento sin modo thinking.
-- Los benchmarks reportados provienen de un único rig (4× RTX 3090) y de un conjunto de pruebas propio del autor (`club-3090`), no de evaluaciones independientes.
+- Dependencia de un motor específico: vLLM, SGLang y Transformers no cargan las tablas Engram en I8 ni las capas W8A16 mixtas del tronco y del drafter. El uso fuera de QEngine requiere implementar el formato.
+- Licencia tencent-hy-license: es una licencia propia del modelo base, con condiciones comerciales que deben revisarse antes de un uso en producción.
+- Pérdida de calidad con Thinking OFF: en el 8-Pack Quality el checkpoint obtiene 116/150 p@1 (77.3%) frente a 124/150 (82.7%) de la variante BF16, una caída de 5.4 puntos. El autor sugiere HY4_QABS_W8=0 para mayor fidelidad en modo no-thinking.
+- Degradación en la suite de 7 dominios: 134/169 (79.3%) frente a 140/169 (82.8%) de la variante BF16, aunque con un 12.6% menos de tiempo de ejecución.
+- Error de cuantización acumulado: el tronco W8A16 tiene un error L2 relativo medio del 0.661%, que puede afectar tareas sensibles a la precisión numérica.
+- RAM de host elevada: incluso con el prior de enrutamiento, se requieren 112.90 GiB de RAM para los expertos no residentes en GPU en una configuración de 4× 3090.
+- Idiomas, sesgos y tasas de alucinación no documentados en la información disponible; el modelo base no publica en este repositorio la composición de su dataset ni evaluaciones de seguridad.
+- El rendimiento de visión no se ha validado mediante benchmarks publicados en la información disponible (solo se documenta la ejecución en CPU o CUDA bajo demanda).
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/dgaglioni/Hy4-Flash-FullW8A16-EngramINT8
-- Modelo base: https://huggingface.co/tencent/Hy4-flash
-- Licencia: https://huggingface.co/tencent/Hy4-flash/blob/main/LICENSE
-- Variante con tronco BF16: https://huggingface.co/dgaglioni/Hy4-Flash-W8A16-EngramINT8
-- Port de QEngine para Hy4-flash: https://github.com/dgaglioni/QEngine/tree/hy4-flash
+- Modelo en Hugging Face: https://huggingface.co/dgaglioni/Hy4-Flash-FullW8A16-EngramINT8
+- Modelo base Tencent Hy4-flash: https://huggingface.co/tencent/Hy4-flash
+- Licencia del modelo base: https://huggingface.co/tencent/Hy4-flash/blob/main/LICENSE
+- Variante anterior (tronco BF16): https://huggingface.co/dgaglioni/Hy4-Flash-W8A16-EngramINT8
+- Fork de QEngine con soporte hy4-flash: https://github.com/dgaglioni/QEngine/tree/hy4-flash
 - QEngine upstream: https://github.com/bpx03/QEngine
-- PRs de QEngine: https://github.com/bpx03/QEngine/pull/65, https://github.com/bpx03/QEngine/pull/66, https://github.com/bpx03/QEngine/pull/67
-- Suite de benchmarks club-3090: https://github.com/noonghunna/club-3090
+- PR #187 de QEngine: https://github.com/bpx03/QEngine/pull/187
+- Repositorio club-3090 (bench.sh y 8-Pack): https://github.com/noonghunna/club-3090
+- Suite local-llm-quality-pack: https://github.com/dgaglioni/local-llm-quality-pack

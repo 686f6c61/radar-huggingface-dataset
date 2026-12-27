@@ -2,103 +2,105 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-3.02bpw es una cuantización mixta en formato EXL3 (ExLlamaV3) del modelo Mistral NemoChonk-Nano-95B-A7B-Preview, un modelo híbrido de tipo Mezcla de Expertos (MoE) con 95.000 millones de parámetros totales y 7.000 millones activos por token. La cuantización la publica el usuario abliter8-ai sobre la conversión de mrfakename del checkpoint original de Mistral, y usa una asignación de bits guiada por sensibilidad por capa (GSQ-RCO) con un presupuesto almacenado de 3,0207 bits por peso (bpw) y una media ponderada de lectura activa de 3,4262 bpw.
+NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-3.02bpw es una cuantización de un modelo de lenguaje de tipo mixture-of-experts (MoE) desarrollado originalmente por Mistral, cuya versión base es `mistralai/NemoChonk-Nano-95B-A7B-Preview` (a su vez convertida a Hugging Face por `mrfakename`). El modelo cuenta con 95,2 mil millones de parámetros totales de los que aproximadamente 6,7 mil millones se activan por token, admite texto e imagen como entrada y ofrece una ventana de contexto de 1.048.576 tokens.
 
-El checkpoint concentra la precisión en los expertos enrutados con más tráfico (3,5–4,0 bpw), reduce los expertos especialistas fríos a 2,0–2,5 bpw, mantiene el tronco denso y las proyecciones compartidas entre 5 y 8 bpw y conserva la cabeza `lm_head` a 8,0 bpw. Incluye, además, una cabeza de predicción multi-token (MTP) calibrada en BF16 (`s125`) integrada en el propio formato, pensada para decodificación especulativa en ExLlamaV3.
+Esta variante concreta ha sido producida por `abliter8-ai` mediante una campaña de cuantización sensible denominada GSQ-RCO (Gumbel-Softmax Quantization con Riemannian Constrained Optimisation) y el cuantizador nativo de ExLlamaV3 (Hadamard + trellis `mul1` + LDLQ). El resultado es un checkpoint EXL3 de 3,02 bits por peso en promedio (3,4262 bpw ponderado por lecturas activas), diseñado para presupuestos de VRAM ajustados en torno a 40 GiB y para maximizar la velocidad en llamadas a herramientas.
 
-El modelo tiene pipeline `image-text-to-text` (entrada de imagen y texto), etiquetas de decodificación especulativa (`dflash2`, `mtp`), soporte de llamada a herramientas y un tamaño de repositorio de 41,0 GB, lo que lo sitúa en el rango de presupuestos de VRAM de 40 GiB. Es relevante porque demuestra cómo una cuantización de precisión mixta dirigida por sensibilidad puede reducir la VRAM residente sin degradar la calidad frente a una cuantización uniforme de referencia.
+Su relevancia actual reside en que demuestra que una asignación no uniforme de bits —más precisión en expertos calientes y proyecciones sensibles, menos en expertos fríos— permite almacenar un MoE de casi 100 B en un entorno de 40 GiB de VRAM, con una huella 1 GiB inferior a la cuantización uniforme de referencia `turboderp/NemoChonk-Nano-95B-A7B-Preview-exl3 (sc_3.12bpw)`. El repositorio incluye además una cabeza MTP propia (s125) para decodificación especulativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido MoE (denominación NemoChonk de Mistral), con cabeza MTP integrada |
-| Parametros totales | 95B (según la model card; el recuento disponible no está verificado) |
-| Parametros activos | 7B |
-| Longitud de contexto | 1M (metadatos de contexto máximo según la model card) |
-| Tipos de cuantizacion | EXL3 mixta GSQ-RCO a 3,02 bpw almacenados; expertos activos en 3,43 bpw; expertos almacenados en 2,92 bpw; tronco denso 5–7 bpw; `lm_head` 8,0 bpw; `embed_tokens` en BF16; cuantizador Hadamard + trellis `mul1` + LDLQ de ExLlamaV3 |
-| Idiomas soportados | en, fr, de, es, pt, it, ja, ko, ru, zh |
-| Licencia | mistral-5-ecosystem-open-weight-license (license: other) |
-| Formato de pesos | EXL3 (safetensors) para la biblioteca exllamav3 |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) con expertos enrutados, expertos compartidos, cabeza MTP propia y soporte multimodal (texto + imagen) |
+| Parametros totales | 95,2 mil millones (según la model card del autor) |
+| Parametros activos | ~6,7 mil millones por token; 512 expertos enrutados con 10 seleccionados por token + 1 experto compartido |
+| Longitud de contexto | 1.048.576 tokens |
+| Tipos de cuantizacion | EXL3 (ExLlamaV3) con asignación no uniforme GSQ-RCO: 3,5–4,0 bpw en expertos calientes/sensibles a profundidad, 2,0–2,5 bpw en expertos fríos, 5–7 bpw en proyecciones densas/compartidas, 8,0 bpw en `lm_head`. Media efectiva: 3,02 bpw (3,4262 bpw ponderado por lecturas activas) |
+| Idiomas soportados | Inglés, francés, alemán, español, portugués, italiano, japonés, coreano, ruso y chino |
+| Licencia | Mistral 5 Ecosystem Open-Weight License (`license: other`, archivo `LICENSE.md`) |
+| Formato de pesos | safetensors (EXL3 / ExLlamaV3, requiere `custom_code`), 41,0 GB en el repositorio (38,18 GiB, 13 archivos grandes) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE de Mistral con 95B de parámetros totales y 7B activos. El checkpoint cuantizado no modifica la arquitectura del modelo original: aplica una asignación de precisión por capa y por experto derivada de una campaña de cuantización GSQ-RCO, en la que perturbaciones de Gumbel-Softmax informan de precios KL por peso bajo una optimización con restricciones riemannianas. El resultado es un mapa de sensibilidad que distribuye 3,5–4,0 bpw a los expertos enrutados calientes y sensibles a la profundidad, 2,0–2,5 bpw a los especialistas fríos, 5–7 bpw al tronco denso y compartido, 8,0 bpw a `lm_head` y BF16 para `embed_tokens`.
+La arquitectura base es un transformer MoE con 512 expertos enrutados por capa, de los que se seleccionan 10 por token más un experto compartido. El modelo admite entradas multimodales (texto + imagen) y una ventana de contexto de 1.048.576 tokens. La versión original de Mistral incluye una cabeza MTP (multi-token prediction) propia capaz de redactar 3 tokens por adelantado. Esta cuantización añade una cabeza MTP propia llamada `s125`, que puede redactar hasta 5 tokens por adelantado (`mtp-s125-bf16-overlay.safetensors`, 147,04 MiB), y que fue entrenada con el script `mtp_train_v2.py` publicado por el autor. Está disponible además un drafter separado opcional, DFlash2.
 
-La cuantización se compila con el cuantizador nativo de ExLlamaV3 (Hadamard + trellis `mul1` + LDLQ). La cabeza MTP calibrada en BF16 (`s125`) se integra en los pesos para habilitar decodificación especulativa de forma nativa. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si el modelo base recibió RLHF/DPO; esta información no está disponible.
+El proceso de cuantización combina dos técnicas: por un lado, una campaña de sensibilidad GSQ-RCO (Gumbel-Softmax Quantization con Riemannian Constrained Optimisation con precios KL-por-peso) que determina qué capas y proyecciones requieren más bits; y por otro, el cuantizador nativo de ExLlamaV3 (Hadamard + trellis `mul1` + LDLQ). Se aplicó un perfil de enrutamiento MoE multi-dominio de 94,8 millones de selecciones para identificar expertos calientes y fríos. El resultado concentra el 67,20 % de las lecturas activas de expertos en el rango 3,5–4,0 bpw, con una media ponderada de 3,4262 bpw, almacenando los expertos a 2,9200 bpw. No se dispone de información sobre el número de tokens de entrenamiento original del modelo base ni sobre el uso de RLHF/DPO.
 
 ## Capacidades
 
-- Generación de texto multilingüe en 10 idiomas (en, fr, de, es, pt, it, ja, ko, ru, zh).
-- Entrada de imagen y texto (pipeline `image-text-to-text`), con razonamiento multimodal.
-- Razonamiento y generación de código (la model card cita un resultado de 8/10 en Python para la variante de 3,16 bpw).
-- Llamada a herramientas y function calling, con hasta 260,8 tok/s en escenarios de tool calling según la model card.
-- Razonamiento en varios pasos y cargas de trabajo agénticas, con trazas de agente/tool usadas para la evaluación KLD.
-- Decodificación especulativa con cabeza MTP integrada (`mtp`, `dflash2`).
-- Ventana de contexto de 1M según los metadatos del modelo.
+- Generación de texto y razonamiento en conversaciones multi-turno con ventana de contexto muy extendida (1.048.576 tokens).
+- Entrada multimodal: comprende texto e imagen (pipeline `image-text-to-text`).
+- Soporte multilingüe en diez idiomas: inglés, francés, alemán, español, portugués, italiano, japonés, coreano, ruso y chino.
+- Llamada a herramientas (tool calling / function calling) con énfasis en velocidad (el autor destaca 260,8 tok/s para máximo rendimiento en tool-calls).
+- Decodificación especulativa mediante cabeza MTP propia (`s125`, hasta 5 tokens) y drafter opcional DFlash2.
+- Razonamiento multi-paso y escenarios agénticos (el autor evalúa la cuantización sobre trazas agénticas/agentic tool traces).
+- Ejecución en GPUs NVIDIA mediante ExLlamaV3; la model card menciona también ROCm de AMD en las etiquetas, aunque las pruebas documentadas son sobre NVIDIA.
 
 ## Casos de uso
 
-- Atención al cliente multi-turno: con una ventana de 1M tokens y soporte de function calling, el modelo puede encadenar conversaciones largas y llamar a APIs internas de pedidos, devoluciones o CRM sin truncar el historial.
-- Automatización de agentes de código: la combinación de tool calling y decodificación especulativa con cabeza MTP permite ciclos de edición-compilación-ejecución con latencias bajas (203–260 tok/s en una RTX PRO 6000 Blackwell WS).
-- Procesamiento de documentos con imagen: el pipeline `image-text-to-text` cubre extracción de información de facturas, formularios o capturas de pantalla, adecuado en despliegues con presupuesto de 40 GiB de VRAM.
-- Asistentes multilingües en producción: el soporte de 10 idiomas cubre atención y generación en mercados europeos y asiáticos sin cambiar de modelo.
-- Evaluación comparativa de cuantizaciones: el checkpoint sirve como referencia reproducible para medir KLD frente a WikiText-2, PPL (6,7038 en el hermano de 3,16 bpw) y trazas de agente/tool en pipelines de interpretación de LLM.
-- Generación aumentada por recuperación (RAG) con contexto extenso: la ventana de 1M tokens permite inyectar corpus completos en lugar de fragmentos, útil para búsqueda jurídica o documental.
-- Despliegue en estaciones de trabajo con 40 GiB de VRAM: al residir en 40,00 GiB según la model card, es viable en tarjetas de gama profesional con presupuesto justo.
+- Atención al cliente automatizada: el modelo gestiona conversaciones multi-turno con una ventana de más de un millón de tokens, lo que permite mantener el historial completo del cliente sin recortes.
+- Agentes de automatización con tool calling: la cuantización está optimizada para velocidad en llamadas a herramientas (260,8 tok/s en el benchmark del autor), adecuada para pipelines de agentes que encadenan múltiples invocaciones.
+- Generación de código en producción integrada en CI/CD: el modelo soporta tool calling y se evaluó en Python coding (8/10 en la variante 3.16 bpw), apto para tareas de generación y revisión de código.
+- Análisis documental multimodal: al aceptar texto e imagen, sirve para extraer información de documentos con tablas, diagramas o capturas de pantalla.
+- Búsqueda y resumen sobre corpus extensos: la ventana de 1M tokens permite resumir o consultar libros completos o bases documentales sin fragmentación.
+- Despliegue en estaciones de trabajo con VRAM limitada (40 GiB): el objetivo explícito de esta cuantización es ofrecer un MoE de 95B en GPUs como NVIDIA RTX PRO 6000 Blackwell o NVIDIA GB10 Grace Blackwell Superchip.
+- Traducción y atención multilingüe en 10 idiomas: útil para servicios con clientes en español, francés, alemán, chino, japonés, etc.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Referencia |
-|---|---|---|
-| Media de KLD en trazas de agente/tool (mediana, held-out) | -8,3% frente a turboderp exl3 `sc_3.12bpw` | Cuantización uniforme de turboderp |
-| Media de KLD en WikiText-2 (mediana) | -4,6% frente a turboderp exl3 `sc_3.12bpw` | Cuantización uniforme de turboderp |
-| Perplejidad WikiText-2 | 6,7038 (variante 3,16 bpw) | Variante 3,16 bpw del mismo autor |
-| Evaluación de código Python | 8/10 (variante 3,16 bpw) | Variante 3,16 bpw del mismo autor |
-| VRAM residente | 40,00 GiB | 41,00 GiB en turboderp `sc_3.12bpw` |
-| Velocidad de decodificación especulativa | 203,9–260,8 tok/s | 1× RTX PRO 6000 Blackwell WS; +4,2% a +14,2% frente a la referencia |
-| Velocidad en modo plano (sin MTP) | 138,9 tok/s | Misma GPU |
+Los datos proporcionados por el autor (model card) no incluyen tablas de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.). Se han publicado únicamente resultados de cuantización y velocidad:
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K u otros benchmarks estándar en la información disponible.
+| Metrica | Valor | Contexto |
+|---|---|---|
+| Wool/Perplexity WikiText-2 (PPL) | 6.7038 | Reportado para la variante hermana 3.16 bpw |
+| Python coding | 8/10 | Reportado para la variante hermana 3.16 bpw |
+| Velocidad en tool-calls | 260,8 tok/s | Cabeza 8-bit, repo 3.02 bpw |
+| VRAM residente | 40,00 GiB | Frente a 41,00 GiB de `sc_3.12bpw` |
+| Mejora KLD mediana en trazas agénticas | -8,3 % | Frente a `sc_3.12bpw` |
+
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 40,00 GiB residentes según la model card para este checkpoint de 3,02 bpw; el repo ocupa 41,0 GB en disco.
-- GPUs recomendadas: RTX PRO 6000 Blackwell WS (mediciones publicadas de 138,9 a 260,8 tok/s); cualquier GPU con 40+ GiB de VRAM.
-- Gama consumer: la model card indica que para 16–32 GiB (RTX 3090, RTX 4090, RTX 5070 Ti, RTX 5060 Ti 16 GB) se use la variante de 2,18 bpw; este checkpoint de 3,02 bpw no cabe en esas tarjetas.
-- Opciones de despliegue: biblioteca `exllamav3` (ExLlamaV3) como runtime principal; soporte ROCm (etiqueta `amd-rocm`); TensorFold para aceleración CUDA. No consta soporte GGUF, llama.cpp, vLLM, TGI ni Ollama para este formato.
-- Latencia y throughput: 138,9 tok/s en modo plano, 203,9–260,8 tok/s con decodificación especulativa mediante la cabeza MTP, y hasta 260,8 tok/s en tool calling, medidos en una RTX PRO 6000 Blackwell WS.
+- VRAM estimada: aproximadamente 40 GiB residentes en VRAM según el autor (40,00 GiB, frente a 41,00 GiB de la cuantización uniforme de referencia). El repositorio pesa 38,18 GiB en disco (41,0 GB).
+- GPU recomendadas por el autor: NVIDIA GB10 Grace Blackwell Superchip (DGX OS 7, Ubuntu 24.04.4 LTS aarch64) y NVIDIA RTX PRO 6000 Blackwell Workstation Edition (Linux x86_64). Son los dos entornos en los que se han registrado pruebas.
+- No cabe en GPUs de consumo de 16–32 GiB; el autor recomienda para esas GPUs (RTX 3090, RTX 4090, RTX 5070 Ti, RTX 5060 Ti 16 GB) la variante `abliter8-ai/NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-2.18bpw`. Para 48+ GiB de VRAM recomienda la variante 3.16 bpw.
+- Opciones de despliegue: ExLlamaV3 (requerido, por el formato EXL3 y el `custom_code`), con soporte de decodificación especulativa mediante la cabeza MTP s125 incluida en el repo o mediante el drafter DFlash2 opcional. No se mencionan vLLM, llama.cpp, Ollama ni TGI (el formato EXL3 no es compatible con ellos).
+- Latencia y throughput: 260,8 tok/s en tool-calls (cabeza 8-bit) según el autor. No se proporcionan más cifras de latencia o throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato / bit | Contexto | Licencia | VRAM residente |
+| Modelo | Parametros | Contexto | Formato | Licencia | Availability / entorno |
 |---|---|---|---|---|---|
-| abliter8-ai/NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-3.02bpw | 95B / 7B activos | EXL3, 3,02 bpw | 1M | Mistral 5 Open Weight | 40,00 GiB |
-| abliter8-ai/NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-3.16bpw | 95B / 7B activos | EXL3, 3,16 bpw | 1M | Mistral 5 Open Weight | 48+ GiB (recomendado) |
-| abliter8-ai/NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-2.18bpw | 95B / 7B activos | EXL3, 2,18 bpw | 1M | Mistral 5 Open Weight | 16–32 GiB |
-| turboderp/NemoChonk-Nano-95B-A7B-Preview-exl3 (`sc_3.12bpw`) | 95B / 7B activos | EXL3 uniforme, 3,12 bpw | 1M (modelo base) | Mistral 5 Open Weight | 41,00 GiB |
-
-La diferencia clave entre este checkpoint y la cuantización uniforme de turboderp es la asignación de bits por capa y la cabeza MTP integrada: este modelo gasta 1,00 GiB menos de VRAM y reduce la KLD mediana en trazas de agente/tool un 8,3% y en WikiText-2 un 4,6%.
+| abliter8-ai/NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-3.02bpw | 95,2B totales, ~6,7B activos | 1.048.576 | EXL3 (exllamav3) | Mistral 5 Ecosystem Open-Weight License | NVIDIA, ~40 GiB VRAM |
+| abliter8-ai/NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-3.16bpw | 95,2B totales, ~6,7B activos | 1.048.576 | EXL3 | Mistral 5 Ecosystem Open-Weight License | 48+ GiB VRAM, mejor KLD y PPL |
+| abliter8-ai/NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-2.18bpw | 95,2B totales, ~6,7B activos | 1.048.576 | EXL3 | Mistral 5 Ecosystem Open-Weight License | GPUs de consumo 16–32 GiB |
+| turboderp/NemoChonk-Nano-95B-A7B-Preview-exl3 (sc_3.12bpw) | 95,2B totales, ~6,7B activos | 1.048.576 | EXL3 | Licencia del modelo base | ~41 GiB VRAM, referencia uniforme |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95,2B totales, ~6,7B activos | 1.048.576 | BF16 (original) | Mistral 5 Ecosystem Open-Weight License | Checkpoint original de Mistral |
 
 ## Limitaciones y advertencias
 
-- El recuento de parámetros (95B totales / 7B activos) no está verificado según la model card; no debe usarse para inferir el tamaño de los pesos ni la VRAM.
-- La licencia es `mistral-5-ecosystem-open-weight-license`, con campo `license: other`; las restricciones comerciales deben consultarse en el archivo LICENSE.md del repo antes de su uso en producción.
-- Formato EXL3 exclusivo de exllamav3: no hay versiones GGUF, quantizadas para llama.cpp ni para vLLM/TGI en esta publicación.
-- Al tratarse de una cuantización agresiva (2,0–2,5 bpw en expertos fríos, 3,5–4,0 bpw en expertos activos), el comportamiento en tareas de razonamiento largo o generación JSON estricta puede degradarse frente al modelo base en BF16; la comparación publicada es frente a una cuantización uniforme, no frente al original.
-- El checkpoint no incluye el modelo base en BF16; la evaluación de calidad frente al original no está disponible.
-- Riesgo de alucinación y sesgos inherentes al modelo base de Mistral: no se publican evaluaciones de seguridad, sesgo ni robustez en la información disponible.
-- El tamaño de contexto de 1M proviene de los metadatos de la model card; no se detallan método de extensión de contexto ni calidad de recuperación a larga distancia.
-- Las mediciones de velocidad (138,9–260,8 tok/s) son específicas de una RTX PRO 6000 Blackwell WS y no son extrapolables a otras GPUs.
+- Es una cuantización de 3,02 bpw: aunque la asignación no uniforme GSQ-RCO concentra bits en las partes sensibles, existe pérdida de precisión respecto al modelo BF16 original. La propia model card indica que los 3.16 bpw ofrecen mejor KLD y PPL que esta variante 3.02 bpw.
+- El rendimiento en alguna tarea específica (como Python coding 8/10 en 3.16 bpw) no está medido directamente en esta variante; se cita de la hermana 3.16 bpw.
+- Requiere ExLlamaV3 y `custom_code`: no es desplegable en motores genéricos como vLLM, llama.cpp, Ollama o TGI. Esto reduce la portabilidad.
+- Limitaciones de idioma: aunque se listan diez idiomas, la model card se centra en inglés y no ofrece evaluaciones por idioma; el rendimiento en idiomas minoritarios como coreano o ruso no está verificado.
+- Licencia: Mistral 5 Ecosystem Open-Weight License (`license: other`). Hay que revisar `LICENSE.md` para restricciones de uso comercial y atribución antes de producción.
+- No se han publicado cifras de sesgo ni de tasa de alucinación en la información disponible.
+- El modelo está pensado para GPU NVIDIA; la etiqueta `amd-rocm` aparece en el repo pero no hay pruebas documentadas sobre ROCm.
+- Los parámetros (95,2B totales, ~6,7B activos) proceden de la model card del autor y figuran sin verificar en los metadatos de Hugging Face.
 
 ## Enlaces
 
-- Hugging Face (checkpoint): https://huggingface.co/abliter8-ai/NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-3.02bpw
-- Modelo base en Hugging Face: https://huggingface.co/mrfakename/NemoChonk-Nano-95B-A7B-Preview-HF
+- Repositorio Hugging Face: https://huggingface.co/abliter8-ai/NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-3.02bpw
+- Archivos de la revisión: https://huggingface.co/abliter8-ai/NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-3.02bpw/tree/b82ff8ad033d00f6c99b9aa0bae6561b083b4ce3
+- Modelo base convertido de Hugging Face: https://huggingface.co/mrfakename/NemoChonk-Nano-95B-A7B-Preview-HF
 - Modelo original de Mistral: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Variante 3,16 bpw: https://huggingface.co/abliter8-ai/NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-3.16bpw
-- Variante 2,18 bpw: https://huggingface.co/abliter8-ai/NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-2.18bpw
-- Cuantización uniforme de comparación: https://huggingface.co/turboderp/NemoChonk-Nano-95B-A7B-Preview-exl3
-- Página del autor: https://huggingface.co/abliter8-ai
-- Runtime TensorFold: https://huggingface.co/TensorFold
-- Papers citados en los tags: arxiv:2604.18556 y arxiv:2605.00649 (sin detalle disponible en la información consultada)
+- Variante hermana 3.16 bpw: https://huggingface.co/abliter8-ai/NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-3.16bpw
+- Variante hermana 2.18 bpw: https://huggingface.co/abliter8-ai/NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-2.18bpw
+- Cuantización de referencia (sc_3.12bpw): https://huggingface.co/turboderp/NemoChonk-Nano-95B-A7B-Preview-exl3
+- Drafter DFlash2: https://huggingface.co/TensorFold/NemoChonk-Nano-95B-A7B-DFlash2
+- Copia EXL3 8bpw de DFlash2: https://huggingface.co/abliter8-ai/NemoChonk-Nano-95B-A7B-DFlash2-EXL3-8bpw
+- Repositorio de código / scripts de cuantización y entrenamiento MTP: https://github.com/abliter8-ai/abliter8-ai-Mistral-NanoChonk-95B-A7B-GSQ-RCO
+- Guía para agentes (AGENTS.md): https://huggingface.co/abliter8-ai/NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-3.02bpw/blob/main/AGENTS.md
+- Papers referenciados en metadatos: arXiv 2406.11235, arXiv 2604.18556, arXiv 2605.00649 (no se dispone de detalle más allá de los identificadores)

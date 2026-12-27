@@ -2,86 +2,84 @@
 
 ## Resumen
 
-Lithium Guard 1.1 es un adaptador LoRA sobre el modelo base Qwen2.5-1.5B-Instruct, desarrollado por el usuario HezyyyCode, orientado a la moderacion de contenido en chino mediante una tarea de clasificacion binaria: detectar si un texto contiene lenguaje toxico o no. El adaptador se ha entrenado con QLoRA de 4 bits sobre un conjunto de datos reducido, etiquetado por el propio autor como "smoke test", lo que indica que se trata de una prueba de concepto mas que de un modelo listo para produccion.
+Lithium Guard 1.1 (Qwen2.5-1.5B LoRA) es un adaptador LoRA de tipo PEFT sobre el modelo base `Qwen/Qwen2.5-1.5B-Instruct`, desarrollado por el usuario HezyyyCode y publicado en Hugging Face el 24 de diciembre de 2026. Su tarea es la clasificación binaria de texto en chino para detección de lenguaje tóxico o contenido hostil, con salida generativa de `0` (texto normal) o `1` (lenguaje soez, insultos, ataques, discriminación o amenazas). No es un modelo independiente: requiere cargar el modelo base de 1.500 millones de parámetros junto con el adaptador.
 
-El modelo resuelve un problema acotado: dado un texto en chino, emitir un unico token (`0` para texto normal, `1` para texto con insultos, ataques, discriminacion o amenazas) siguiendo un prompt de sistema que define los criterios de moderacion. Su relevancia actual es limitada pero ilustrativa: demuestra como adaptar un LLM pequeno (1.5B) mediante PEFT para tareas de moderacion con un coste computacional minimo, entrenable en una GPU T4 de Kaggle y desplegable en hardware de consumo.
+El adaptador se entrenó mediante QLoRA de 4 bits con rango `r=16`, `lora_alpha=16` y `lora_dropout=0.05` sobre los módulos de atención y feed-forward (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`), en una GPU T4 de Kaggle. El repositorio ocupa aproximadamente 0,1 GB y la licencia es MIT, lo que permite uso comercial sin restricciones de atribución más allá de la propia licencia. El modelo está etiquetado como `smoke-test`, lo que indica que el autor lo concibe como una prueba de concepto con un conjunto de datos reducido, no como un clasificador listo para producción.
 
-El repositorio ocupa 0.1 GB, emplea licencia MIT y solo declara soporte para chino (`zh`). No se han publicado metricas de evaluacion ni detalles sobre el volumen exacto de datos de entrenamiento.
+Su relevancia actual es limitada pero útil como ejemplo reproducible de moderación de contenido en chino con un modelo de 1,5B desplegable en hardware consumer. Por su tamaño, permite ejecutar inferencia local en una RTX 4090 o incluso en GPU de 8-12 GB con cuantización, a diferencia de clasificadores basados en modelos de 7B en adelante.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5-1.5B-Instruct) con adaptador LoRA (PEFT) |
-| Parametros totales | No disponible (adaptador LoRA con r=16 sobre un base de 1.5B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (heredada del base Qwen2.5-1.5B-Instruct) |
-| Tipos de cuantizacion | Entrenamiento con QLoRA 4-bit; inferencia no especificada |
+| Arquitectura | Transformer decoder-only (Qwen2.5) con adaptador LoRA PEFT |
+| Parámetros totales | 1,5 mil millones (modelo base Qwen2.5-1.5B-Instruct); el adaptador LoRA añade parámetros adicionales no especificados |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada; el modelo base Qwen2.5-1.5B-Instruct soporta hasta 32.768 tokens, pero el adaptador no declara una longitud propia |
+| Tipos de cuantización | QLoRA de 4 bits durante el entrenamiento; el adaptador puede cargarse sobre el base en float16, bfloat16 o cuantizado (no se declaran GGUF ni otros formatos) |
 | Idiomas soportados | Chino (`zh`) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (adaptador PEFT) |
-
-Configuracion LoRA declarada: `r=16`, `lora_alpha=16`, `lora_dropout=0.05`, modulos objetivo `q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj`.
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1.5B parametros. El ajuste se realiza mediante QLoRA de 4 bits con rango 16 y alpha 16, cubriendo las proyecciones de atencion (q, k, v, o) y las del bloque MLP (gate, up, down). El entrenamiento se llevo a cabo en una GPU Kaggle T4.
+El modelo es un adaptador LoRA sobre `Qwen/Qwen2.5-1.5B-Instruct`, un transformer decoder-only de 1,5B parámetros con la arquitectura Qwen2.5 (atención con RoPE, SwiGLU en el feed-forward y normalización RMSNorm). El adaptador se entrenó con QLoRA de 4 bits, configurado con rango `r=16`, `lora_alpha=16` y `lora_dropout=0.05`, aplicado a los siete módulos lineales de atención y MLP (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj`, `down_proj`).
 
-La tarea se formula como clasificacion generativa: el prompt de sistema instruye al modelo a actuar como revisor de seguridad de contenido en chino y a emitir unicamente `0` o `1`, sin explicacion. La model card indica explicitamente que los datos de entrenamiento son "pocos ejemplos" y que se trata de una "prueba de humo" (smoke test), por lo que no hay informacion sobre numero de tokens, composicion del dataset ni tecnicas de alineacion como RLHF o DPO.
+La tarea se formula como clasificación generativa: el prompt incluye un system prompt en chino que instruye al modelo a actuar como auditor de seguridad de contenido y a responder únicamente `0` o `1`, sin explicación. El entrenamiento se realizó en una GPU T4 de Kaggle con un conjunto de datos descrito por el autor como «pequeño» y de «prueba de humo» (smoke test); no se especifican número de tokens, composición del dataset, ni si hubo RLHF o DPO. No se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Clasificacion binaria de texto en chino: `0` (normal) frente a `1` (lenguaje insultante, ataque, discriminacion, amenaza).
-- Deteccion de formas de agresion mas sutiles segun el prompt del autor: sarcasmo hostil, "阴阳怪气" (sarcasmo pasivo-agresivo) y negatividad hostil.
-- Distincion entre discusion neutra, refutacion, aclaracion o cita de terminos sensibles sin intencion atacante.
-- Salida restringida a un token (`0` o `1`) con `max_new_tokens=4` y decodificacion greedy (`do_sample=False`), lo que favorece baja latencia.
-- No se declaran capacidades de tool calling, agentes, vision, audio ni razonamiento multi-paso; el adaptador esta especializado en una unica tarea.
-- Multilingue: no disponible; solo se declara chino.
+- Clasificación binaria de texto en chino: `0` para texto normal, `1` para contenido con lenguaje soez, insultos, ataques, discriminación, amenazas o sarcasmo hostil.
+- Generación de texto con formato de chat Qwen (`<|im_start|>` / `<|im_end|>`), heredada del modelo base.
+- Salida restringida a una etiqueta de un solo dígito (`max_new_tokens=4`, decodificación greedy sin muestreo), lo que facilita el parseo en pipelines.
+- Razonamiento y comprensión del contexto en chino limitados por el tamaño del adaptador y la naturaleza del entrenamiento.
+- No se declara soporte de tool calling, function calling ni modo agente.
+- No se declara soporte multilingüe más allá del chino.
+- No se declara soporte de visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Moderacion de comentarios en plataformas chinas: el modelo clasifica cada comentario entrante como `0` o `1` en una unica pasada corta, integrándose en un pipeline previo a la publicacion.
-- Filtrado de resenas de usuarios: permite marcar automaticamente resenas con insultos o ataques personales antes de que lleguen a un sistema de atencion al cliente.
-- Pre-filtro en sistemas de chat: descarta mensajes toxicos antes de pasarlos a un modelo mayor o a un agente humano, reduciendo coste en la fase de moderacion.
-- Deteccion de discurso de odio en foros y redes sociales: el prompt cubre ataques a grupos, discriminacion y amenazas, adecuado para triage de reportes.
-- Monitorizacion de comunidades en tiempo real: el bajo coste del adaptador sobre 1.5B permite desplegarlo en hardware modesto para clasificar flujos continuos de mensajes.
-- Herramienta de anotacion asistida: pre-etiqueta corpus chinos para revision humana posterior, acelerando la construccion de datasets de moderacion.
-- Prueba de concepto de moderacion sobre LLM pequeno: sirve como plantilla reproducible para experimentar con QLoRA y prompts de clasificacion en una T4 gratuita.
+- Moderación previa a publicación en foros y comentarios en chino: el modelo recibe el texto del usuario y devuelve `0` o `1`, permitiendo filtrar automáticamente contenido tóxico antes de que se publique o se responda.
+- Clasificación de tickets de soporte: integrado en un pipeline que recibe quejas o solicitudes en chino y marca aquellas con lenguaje hostil para enrutarlas a un agente humano con prioridad.
+- Filtrado de datasets para entrenamiento: procesar corpus en chino y eliminar muestras etiquetadas como `1` antes de usarlas en el preentrenamiento o el fine-tuning de modelos generativos.
+- Protección de comunidades en videojuegos o chats en vivo: el tamaño de 1,5B permite ejecutarlo en local junto a la infraestructura del servicio, con latencia baja en GPU consumer.
+- Validación de prompts de entrada en asistentes conversacionales en chino: detectar ataques o amenazas dirigidas al personal antes de pasar el mensaje al modelo principal.
+- Sistema de alerta temprana para equipos de confianza y seguridad: clasificar un flujo de mensajes y escalar los marcados a revisión humana, con visibilidad sobre el volumen de contenido hostil por canal.
+- Banco de pruebas para evaluar técnicas de moderación: por su licencia MIT y su pequeño tamaño, sirve como base para experimentar con estrategias de prompt, umbrales de decisión o ensamblados con otros clasificadores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de exactitud, precision, recall ni F1, ni comparativas con otros modelos de moderacion.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el adaptador LoRA ocupa muy poco espacio y el base de 1.5B en FP16 requiere del orden de 3 GB, aunque el dato no esta confirmado en la informacion.
-- GPU recomendadas: no disponible; el entrenamiento se realizo en una Kaggle T4, lo que sugiere que el adaptador puede ejecutarse en GPUs modestas.
-- Cabe en GPU de consumo: previsiblemente si, dado el tamano de 1.5B del base, aunque no se detalla en la model card.
-- Opciones de despliegue: segun el ejemplo de uso, se carga con `transformers` (`AutoModelForCausalLM`) y `peft` (`PeftModel.from_pretrained`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- El modelo base Qwen2.5-1.5B-Instruct ocupa aproximadamente 3 GB en float16 y unos 1,5 GB en cuantización de 4 bits; el adaptador LoRA añade una fracción mínima (el repositorio completo pesa 0,1 GB).
+- GPU recomendadas: NVIDIA T4 (entrenamiento del adaptador), RTX 4090 o A100 para inferencia con mayor throughput. Cabe en cualquier GPU consumer con 6 GB de VRAM o más si se cuantiza el base a 4 bits; en float16 se recomienda 8 GB o más para dejar margen a la caché KV.
+- Opciones de despliegue: biblioteca `transformers` + `peft` (flujo documentado en la model card); `vLLM` y `llama.cpp` no están declarados como soportados en la información disponible, aunque la arquitectura Qwen2.5 base es compatible con ellos si se fusiona el adaptador.
+- Latencia y throughput estimados: no disponibles. La generación está limitada a `max_new_tokens=4` con decodificación greedy, lo que mantiene el coste por petición muy bajo en cualquier GPU compatible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Lithium Guard 1.1 (Qwen2.5-1.5B LoRA) | Adaptador sobre base de 1.5B | No disponible | Clasificacion binaria en chino | MIT | Hugging Face (PEFT) |
-| Qwen2.5-1.5B-Instruct (base) | 1.5B | No disponible en la informacion | Chat general | No disponible en esta ficha | Hugging Face |
-| Alternativas de moderacion en chino | No disponible | No disponible | Clasificacion | No disponible | No disponible |
+| Lithium Guard 1.1 (Qwen2.5-1.5B LoRA) | 1,5B base + adaptador LoRA | No disponible | Clasificación binaria de toxicidad en chino | MIT | Hugging Face (31 descargas, 1 like) |
+| Qwen2.5-1.5B-Instruct (base) | 1,5B | 32.768 tokens | Generación y chat en chino/multilingüe | Apache 2.0 | Hugging Face |
+| Modelos de moderación basados en BERT en chino (p. ej. variantes de toxicidad sobre `bert-base-chinese`) | ~100M | 512 tokens | Clasificación de toxicidad | Variable según autor | Hugging Face / ModelScope |
 
-No se dispone de datos comparativos de rendimiento ni de otros modelos de moderacion equivalentes en la informacion proporcionada.
+No se han identificado en la información proporcionada otros adaptadores LoRA de moderación en chino directamente comparables con Lithium Guard 1.1.
 
 ## Limitaciones y advertencias
 
-- Entrenado con datos de "smoke test": el propio autor lo califica como prueba de humo, por lo que la calidad y la generalizacion no estan validadas.
-- Sin metricas de evaluacion publicadas: no hay evidencia cuantitativa de precision o recall.
-- Solo chino: no se declara soporte multilingue; su uso con textos en castellano u otros idiomas no esta garantizado.
-- Riesgo de alucinacion en la salida: aunque se pide un unico token `0`/`1`, no hay evaluacion de la adherencia al formato en casos limite.
-- El ejemplo de uso de la model card referencia un repositorio con otro nombre (`HezyyyCode/lithium-guard-1.1-cold-qwen2.5-1.5b`), lo que puede provocar confusion al cargar el adaptador; debe ajustarse al ID real.
-- Licencia MIT: permite uso comercial, pero al tratarse de un adaptador de un modelo base, conviene verificar los terminos de Qwen2.5-1.5B-Instruct.
-- Requiere cargar el modelo base ademas del adaptador, lo que anade complejidad de despliegue frente a un modelo clasico de clasificacion.
-- Inconsistencia de versionado: el titulo de la model card dice "Lithium Guard 1.0" mientras que el repositorio se llama "1.1".
+- Entrenamiento de prueba de humo: el autor declara un conjunto de datos pequeño, por lo que la calidad del clasificador en producción no está validada y puede fallar en dominios no vistos.
+- Sesgos conocidos: no se documenta análisis de sesgos; un adaptador entrenado con datos reducidos puede sobrerrepresentar ciertos patrones de toxicidad y generar falsos positivos en discurso legítimo (críticas, jerga, citas).
+- Riesgo de alucinación en formato: aunque el prompt fuerza una salida `0` o `1`, el modelo generativo puede devolver texto adicional o una etiqueta incorrecta si el prompt se desvía del formato documentado.
+- Limitaciones de idioma: solo chino (`zh`); no se garantiza comportamiento en otros idiomas ni en mezclas de chino e inglés.
+- Longitud de contexto: no se declara una longitud de entrenamiento específica; entradas muy largas pueden degradar la clasificación aunque el base soporte ventanas grandes.
+- Restricciones de licencia: licencia MIT, permisiva para uso comercial, pero el modelo base Qwen2.5-1.5B-Instruct tiene su propia licencia (Apache 2.0) que debe respetarse al redistribuir el modelo combinado.
+- Caveat de producción: el adaptador requiere cargar el base y aplicar PEFT en tiempo de inferencia; para despliegues en producción conviene fusionar los pesos (`merge_and_unload`) o validar el flujo con `trust_remote_code=True` y pin de versiones de `transformers` y `peft`.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/HezyyyCode/lithium-guard-1.1-qwen-2.5-1.5b
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Librería PEFT: https://github.com/huggingface/peft

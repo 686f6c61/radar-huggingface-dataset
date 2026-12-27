@@ -5,10 +5,10 @@
   "author": "ProprietaryLegal",
   "url": "https://huggingface.co/ProprietaryLegal/Volta-sPLIt-DeepSeek-V4.1-Flash-1017-8xV100-GGUF",
   "created_at": "2026-11-03T17:48:39.000Z",
-  "updated_at": "2026-11-11T02:08:48.000Z",
+  "updated_at": "2026-12-26T16:36:01.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
-  "pipeline_tag": null,
+  "pipeline_tag": "text-generation",
   "library": null,
   "languages": [],
   "tags": [
@@ -22,8 +22,7 @@
     "vllm",
     "speculative-decoding",
     "serving",
-    "base_model:ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF",
-    "base_model:finetune:ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF",
+    "text-generation",
     "license:apache-2.0",
     "region:us"
   ],

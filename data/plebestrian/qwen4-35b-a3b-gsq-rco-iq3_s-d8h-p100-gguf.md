@@ -2,111 +2,120 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-GSQ-RCO-IQ3_S-D8H-P100-GGUF es una cuantizacion GGUF hibrida del modelo Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE), publicada por el usuario Plebestrian. No es un modelo entrenado desde cero: es una derivacion de las cuantizaciones GSQ-RCO de ISTA-DASLab y de Unsloth, donde las proyecciones densas, la cabeza de salida, una proyeccion de expertos y la capa MTP se sustituyen por tensores Q8_0 de Unsloth, manteniendo el resto en IQ3_S. El objetivo es acelerar la inferencia en GPU Pascal sin `dp4a` (concretamente una Tesla P100 de 16 GB), donde el cuello de botella es el desempaquetado de pesos cuantizados y no el ancho de banda.
+Qwen4-35B-A3B es un modelo de lenguaje de arquitectura MoE (Mixture of Experts) de Qwen, con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token. Esta ficha describe la cuantización GGUF IQ3_S-D8H-P100 publicada por el usuario Plebestrian en Hugging Face, que combina una base cuantizada GSQ-RCO IQ3_S con capas densas y cabeza de salida en Q8_0 ("D8H"), orientada específicamente a la ejecución en una única GPU Tesla P100 de 16 GB con el motor Strata.
 
-El autor reporta unos 92 tokens/s en chat y unos 114 tokens/s escribiendo codigo con 256k tokens de contexto en una unica P100 de 16 GB, usando el motor Strata. Frente a la cuantizacion IQ3_S de la que parte, la mejora es de aproximadamente el 22% (20% en chat y 33% en codigo), con una divergencia KL ligeramente inferior. El repo ocupa 58,8 GB divididos en dos shards: el modelo en si (17,8 GB) y una tabla de embeddings por capa (PLE) en BF16 de 41 GB que permanece en RAM del sistema.
+La particularidad de esta versión es que reemplaza las proyecciones densas y el head de salida por tensores Q8_0 copiados byte a byte del cuantizado de Unsloth, mientras mantiene los expertos MoE en IQ3_S. Según la model card, el resultado alcanza unas 101 t/s en promedio con contexto de 256k, un 22 % más rápido que el IQ3_S base en el mismo hardware, con una divergencia KL ligeramente mejor (0,0918 frente a 0,0954 en contexto corto).
 
-Es relevante ahora por dos motivos: demuestra que es viable ejecutar un MoE de 35B con contexto de 256k en hardware de datacenter antiguo, y documenta un metodo reproducible de mezcla de cuantizaciones (Q8_0 en capas densas y en IQ3_S en expertos) validado con divergencia KL por dominio. Conviene senalar que se trata de un proyecto de aficionado, con mediciones en una sola maquina y codigo no revisado linea por linea.
+La relevancia de esta ficha es doble: documenta una técnica de cuantización mixta aplicable a hardware sin `dp4a`, y muestra un modelo MoE de 35B ejecutable en una GPU de 16 GB de gama profesional antigua, con la tabla de embeddings por capa (PLE) en BF16 de ~41 GB en RAM del sistema. Es un proyecto de aficionado, con mediciones en una sola máquina y código de parcheo generado con asistencia de IA y sin revisión línea a línea.
 
 ## Especificaciones tecnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con capa MTP (especulativa); mezcla de atencion y SSM segun los nombres de tensores (`attn_*`, `ssm_*`) |
-| Parametros totales | 56.376.690.560 segun metadatos del Hub (35B del modelo + ~20B de tabla n-gram PLE + capa MTP) |
-| Parametros activos | ~3B por token |
-| Longitud de contexto | 256k tokens (reportado por el autor) |
-| Tipos de cuantizacion | IQ3_S (masa de expertos), Q8_0 (capas densas, cabeza de salida, `blk.2.ffn_down_exps`, capa MTP), BF16 (tabla PLE); el PLE admite IQ4_NL, Q8_0, Q5_0/Q5_1, Q4_0 y FP8 en Strata |
-| Idiomas soportados | No disponibles en los metadatos; la evaluacion de KL cubre aleman, frances, espanol, ruso, chino y japones |
-| Licencia | `other`, licencia mixta por fichero (`mixed-per-file`); enlace en `LICENSES/README.md` |
-| Formato de pesos | GGUF (dos shards: `00001-of-00002` de 17,8 GB y `00002-of-00002` de 41 GB) |
-| Tamano del repositorio | 58,8 GB |
-| Descargas / likes | 6.015 descargas / 0 likes |
-| Creado / actualizado | 2026-12-09 / 2026-12-23 |
+| Arquitectura | MoE (Mixture of Experts) con capas SSM y MTP; arquitectura base Qwen4-35B-A3B |
+| Parámetros totales | 35.000 millones (56.376.690.560 contados por el Hub, incluyendo PLE y capa MTP) |
+| Parámetros activos | ~3.000 millones por token |
+| Longitud de contexto | 256k |
+| Tipos de cuantización | IQ3_S (expertos MoE), Q8_0 (proyecciones densas, cabeza de salida, `blk.2.ffn_down_exps`, capa MTP), BF16 (tabla PLE); soporta además Q5_0/Q5_1, Q4_0 e IQ4_NL en la PLE según Strata |
+| Idiomas soportados | No disponibles |
+| Licencia | Otra (mixed-per-file), con enlace a `LICENSES/README.md` |
+| Formato de pesos | GGUF, dos shards (`00001-of-00002.gguf` de 17,8 GB y `00002-of-00002.gguf` de 41 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen4-35B-A3B, un MoE de ~35B parametros totales con ~3B activos por token, segun las etiquetas y los permisos de inferencia del README. Los nombres de tensores que cita el autor (`attn_qkv_gate`, `attn_q`, `attn_output`, `ssm_out`, `ffn_down_exps`) indican una combinacion de capas de atencion y capas con modulos de tipo SSM. La capa `blk.40` es una capa MTP (multi-token prediction) asociada a una actualizacion de Qwen del 7 de diciembre de 2026, usada para decodificacion especulativa. Esta cuantizacion no entrena ni hace fine-tuning: reempaqueta tensores.
+El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con capas de tipo SSM, un router de expertos y una capa MTP (Multi-Token Prediction) destinada a decodificación especulativa. En esta cuantización, los expertos se mantienen en IQ3_S, mientras que las 74 proyecciones densas que no estaban en Q8_0 (`attn_qkv_gate`, `attn_q`, `attn_output`, `ssm_out`) y el `output.weight` se sustituyen por tensores Q8_0 de Unsloth. También se actualizan a Q8_0 la proyección descendente del experto de la capa 2 (`blk.2.ffn_down_exps`, que Strata no puede ejecutar en GPU en IQ2_S) y la capa MTP (`blk.40`, de Q4_K a Q8_0, correspondiente a la actualización del 7 de diciembre de Qwen).
 
-El interes tecnico esta en la mezcla de cuantizaciones. La P100 carece de `dp4a`, de modo que el coste dominante es el desempaquetado aritmetico; por eso los k-quants e i-quants resultan caros. El autor mantiene IQ3_S en los expertos (la mayor parte del modelo, que debe caber en VRAM) y sustituye por tensores Q8_0 reales de Unsloth, no por reescalado de los existentes, las 74 proyecciones densas que no eran Q8_0, `output.weight` (de Q6_K a Q8_0), `blk.2.ffn_down_exps` (de IQ2_S a Q8_0, porque Strata no ejecuta proyecciones down IQ2_S en GPU) y `blk.40` (de Q4_K a Q8_0). La compatibilidad de los tensores mezclados se valido comprobando nombres, formas, pesos del router, tensores sin cuantizar identicos salvo `ssm_a` (diferencia de ~1e-8 por redondeo en coma flotante), tensores del mismo tipo byte a byte identicos y brecha esperada en los de tipo distinto (coseno 0,966-0,9998). No consta informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni uso de RLHF/DPO.
+La motivación técnica es el cuello de botella de la P100: al carecer de `dp4a` (producto escalar entero de 8 bits por hardware), el tiempo por token se consume en desempaquetar pesos cuantizados, no en leerlos. Reducir el reloj de la GPU un tercio costó un 28 % de velocidad, lo que confirma el problema aritmético. Los k-quants e i-quants son baratos en memoria pero caros de desempaquetar; Q8_0 es lo contrario y Strata tiene un kernel Pascal dedicado para él. La mezcla mantiene los expertos pequeños en VRAM y acelera las capas que más se ejecutan. El autor verificó compatibilidad entre ambos cuantizados: nombres y formas de tensores y pesos del router coinciden, los tensores sin cuantizar son idénticos salvo `ssm_a` (diferencia ~1e-8) y los que comparten tipo son byte-idénticos; en los que difieren, la brecha corresponde al redondeo del cuantizado GSQ (coseno 0,966–0,9998).
+
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO del modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y en varios idiomas (la evaluacion KL incluye aleman, frances, espanol, ruso, chino y japones).
-- Escritura y autocompletado de codigo en C++ y Python: el autor mide 114 tokens/s escribiendo codigo en P100.
-- Contexto largo: ventana declarada de 256k tokens, con evaluacion en ventanas de 32k.
-- Razonamiento multi-paso y seguimiento de instrucciones, heredado del modelo base Qwen4-35B-A3B.
-- Decodificacion especulativa mediante capa MTP (`blk.40`) convertida a Q8_0.
-- Compatible con endpoints (`endpoints_compatible` en las etiquetas) y pipeline conversacional (`conversational`), aunque el campo `pipeline` del Hub figura como no disponible.
-- No se reportan capacidades de vision, audio, tool calling ni function calling en la informacion disponible.
+- Generación de texto conversacional (chat) y narrativa.
+- Generación y edición de código en C++ y Python, incluyendo edición de ficheros de 30k tokens (~106 t/s según la model card).
+- Razonamiento de múltiples pasos y procesado de prompts largos (lectura de un prompt de 30k a ~1.130 t/s).
+- Contexto de 256k tokens.
+- Capacidades multilingües: la model card evalúa divergencia KL sobre textos en alemán, francés, español, ruso, chino y japonés, aunque no se especifican los idiomas oficialmente soportados.
+- Decodificación especulativa mediante capa MTP (`blk.40` en Q8_0).
+- Tool calling / function calling y uso como agente: no disponible en la información proporcionada.
+- Modo thinking y visión: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en hardware antiguo: ejecutar un MoE de 35B con contexto de 256k en una unica Tesla P100 de 16 GB, dejando la tabla PLE de 41 GB en RAM; es el escenario para el que se diseno y se midio (92 tokens/s en chat).
-- Servidor de codigo asistido en produccion sobre GPUs recicladas: 114 tokens/s escribiendo codigo permiten servir autocompletado y generacion de funciones en un nodo con P100 sin migrar a GPU con `dp4a` o tensor cores.
-- Analisis de repositorios completos: la ventana de 256k admite volcar varios ficheros de codigo en un mismo prompt para revision de cambios o generacion de tests.
-- Procesamiento multilingue de cadenas de interfaz: el modelo conserva calidad medida sobre textos de UI en seis idiomas, util para traduccion y normalizacion de recursos.
-- Experimentos de investigacion sobre cuantizacion: caso de uso metodologico, ya que la ficha y el repositorio documentan un procedimiento replicable de mezcla de cuantizaciones con verificacion por divergencia KL.
-- Base para comparativas de motores: el autor compara el mismo modelo en Strata y en llama.cpp, por lo que sirve para evaluar kernels Pascal frente a implementaciones genericas.
-- Evaluacion de divergencia KL por dominio: util en pipelines internos que necesitan medir la perdida de calidad de una cuantizacion frente a Q8_0 antes de desplegarla.
+- Asistencia conversacional en local sobre Tesla P100: el modelo sostiene diálogos multi-turno con contexto de 256k y ~100 t/s en chat, adecuado para despliegues sin GPU moderna que exijan privacidad de datos.
+- Edición de código en producción sobre ficheros grandes: con ~106 t/s al editar un fichero de 30k tokens, permite refactorizaciones o correcciones en pipelines internos sin salir de la máquina.
+- Generación de código nuevo: ~112 t/s en tareas de escritura de código, útil para autocompletado o generación de módulos en entornos de desarrollo internos.
+- Procesado de documentos largos: la ventana de 256k y la lectura de un prompt de 30k a ~1.130 t/s permiten resumir, extraer información o responder preguntas sobre documentos extensos en una sola pasada.
+- Investigación y evaluación de cuantizaciones: la ficha y los datos de KL permiten reproducir y comparar estrategias de cuantización mixta (Q8_0 en densas, IQ3_S en expertos) en hardware sin `dp4a`.
+- Prototipado de agentes con decodificación especulativa: la capa MTP en Q8_0 facilita experimentos de inferencia acelerada en entornos de hobby o laboratorio.
+- Despliegue en estaciones con 64 GB de RAM y GPU de 16 GB: la tabla PLE puede sustituirse por IQ4_NL (11,5 GB) para ajustar el modelo a memoria de sistema más reducida.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor aporta divergencia KL frente a Q8_0 completo de Unsloth con `llama-perplexity --kl-divergence`, sobre textos locales (documentacion, C++, Python y cadenas de UI multilingues), no sobre un conjunto estandar.
+La model card no presenta benchmarks estándar (MMLU, HumanEval, GSM8K), sino mediciones de divergencia KL frente al Q8_0 completo de Unsloth con `llama-perplexity --kl-divergence`, sobre textos locales (documentación de Strata y llama.cpp para prosa, fuente de llama.cpp para C++, gguf-py para Python, cadenas de interfaz multilingües).
 
-Contexto corto (ventanas de 512 tokens, 32 por dominio; menor es mejor):
+Contexto corto (ventanas de 512 tokens, 32 por dominio):
 
-| Modelo | Prosa | C++ | Python | Multilingue | Media | Mismo token top-1 |
+| Modelo | Prosa | C++ | Python | Multilingüe | Media | Mismo token top |
 |---|---:|---:|---:|---:|---:|---:|
-| GSQ-RCO IQ3_S | 0.0633 | 0.1089 | 0.1262 | 0.0832 | 0.0954 | 91,6% |
-| Este modelo (D8H) | 0.0602 | 0.1049 | 0.1241 | 0.0779 | 0.0918 | 91,7% |
+| GSQ-RCO IQ3_S | 0,0633 | 0,1089 | 0,1262 | 0,0832 | 0,0954 | 91,6 % |
+| Este modelo (IQ3_S-D8H) | 0,0602 | 0,1049 | 0,1241 | 0,0779 | 0,0918 | 91,7 % |
 
-Contexto largo (ventanas de 32k tokens, con al menos 16k de contexto previo por token evaluado):
+Contexto largo (ventanas de 32k tokens; cada token puntuado tiene al menos 16k de contexto):
 
-| Modelo | Codigo | Prosa | Media | Mismo token top-1 |
-|---|---:|---:|---:|---:|
-| GSQ-RCO IQ3_S | 0.0413 | 0.0655 | 0.0534 | 92,4% |
-| Este modelo (D8H) | 0.0398 | no disponible (cifra truncada en la fuente) | no disponible | no disponible |
+| Modelo | Código | Prosa | Media | Mismo token top |
+|---|---|---|---|---|
+| GSQ-RCO IQ3_S | no disponible en la información proporcionada | no disponible | no disponible | no disponible |
+| Este modelo (IQ3_S-D8H) | no disponible en la información proporcionada | no disponible | no disponible | no disponible |
 
-Rendimiento en una Tesla P100 de 16 GB con Strata: ~92 tokens/s en chat y ~114 tokens/s escribiendo codigo, con 256k de contexto; aproximadamente un 22% mas rapido que el IQ3_S base (20% en chat, 33% en codigo). En una RX 6600 XT este D8H es un 12% mas lento que el IQ3_S base, segun el autor. Sustituir la tabla PLE BF16 por la copia IQ4_NL de Unsloth (11,5 GB) mantiene la velocidad, aumenta ~2% la KL en contexto corto, no afecta en contexto largo y reduce ~29 GB de RAM.
+Rendimiento de inferencia medido en una única Tesla P100 de 16 GB con Strata 0.2.38 y contexto de 256k:
+
+| Escenario | Velocidad |
+|---|---|
+| Chat | ~100 t/s |
+| Narrativa | ~87 t/s |
+| Código nuevo | ~112 t/s |
+| Edición de fichero de 30k tokens | ~106 t/s |
+| Lectura de prompt de 30k tokens | ~1.130 t/s |
+| Media general | ~101 t/s |
+
+Compárese con el IQ3_S base: ~67 t/s tras ajuste, unas 22 % más lento (20 % en chat, 33 % en escritura de código). La capa MTP por sí sola aporta poco; la mayor parte de la ganancia viene de las capas densas. En una RX 6600 XT este D8H fue ~12 % más lento que el IQ3_S base.
 
 ## Requisitos de hardware
 
-- VRAM: el primer shard (17,8 GB nominales en fichero) debe caber en GPU; el autor lo ejecuta en una GPU de 16 GB con este shard cargado y el segundo fuera de VRAM. Para contexto de 256k hay que anadir la cache KV, cuyo tamano no esta documentado en la informacion disponible.
-- RAM del sistema: ~41 GB para la tabla PLE en BF16. Con la copia IQ4_NL (11,5 GB) el modelo cabe en una maquina de 64 GB; la copia Q8_0 (~21 GB) se situa entre ambas.
-- GPU: Tesla P100 de 16 GB es el objetivo primario. El autor indica que en GPUs modernas con `dp4a` o tensor cores conviene usar el GSQ-RCO IQ3_S base o cuantizaciones superiores. No hay datos para A100, H100 ni RTX 4090.
-- Consumer GPU: en una RX 6600 XT el D8H es un 12% mas lento que el IQ3_S base; no se indican requisitos de VRAM para esa tarjeta. No hay datos de otras GPU de consumo.
-- Motores de despliegue: Strata (patch del autor, con kernel especifico para Q8_0 en Pascal) es el motor de referencia. El autor menciona comparaciones con llama.cpp (`llama-perplexity`), pero no confirma compatibilidad de los ficheros D8H con llama.cpp, vLLM, TGI o Ollama.
-- Latencia y throughput: ~92 tokens/s en chat y ~114 tokens/s en codigo en P100; no hay medidas de latencia por token ni de time-to-first-token.
+- VRAM necesaria para inferencia: ~17,8 GB del primer shard; con 16 GB de VRAM el primer shard se ajusta y la tabla PLE (41 GB en BF16) permanece en RAM del sistema. La PLE en IQ4_NL ocupa 11,5 GB y permite ajustar el modelo a una máquina de 64 GB de RAM.
+- GPU recomendadas: Tesla P100 de 16 GB (objetivo de diseño). El autor indica que en GPUs más nuevas con `dp4a` o tensor cores conviene usar el GSQ RCO IQ3_S base o cuantizaciones superiores.
+- Cabe en GPU de consumo: no confirmado para esta cuantización; en RX 6600 XT rinde ~12 % peor que el IQ3_S base. La PLE exige además suficiente RAM del sistema (~41 GB en BF16, ~11,5 GB en IQ4_NL).
+- Opciones de despliegue: Strata 0.2.38 (motor probado en la model card). No se detallan otras opciones (vLLM, llama.cpp, Ollama, TGI) en la información disponible.
+- Latencia y throughput estimados: ~101 t/s de generación promedio y ~1.130 t/s de lectura de prompt en Tesla P100.
 
 ## Comparativa con modelos similares
 
-No hay datos de benchmarks publicados que permitan comparar con modelos de la misma categoria. Las unicas referencias con datos son las cuantizaciones del mismo modelo base:
+| Modelo | Parámetros | Contexto | Cuantización | Rendimiento KL (media, contexto corto) | Licencia | Hardware objetivo |
+|---|---|---|---|---|---|---|
+| Este modelo (IQ3_S-D8H-P100) | ~35B (56,4B contados por el Hub, ~3B activos) | 256k | IQ3_S + Q8_0 densas + BF16 PLE | 0,0918 | Otra (mixed-per-file) | Tesla P100 16 GB + 64 GB RAM |
+| GSQ-RCO IQ3_S | ~35B | 256k | IQ3_S | 0,0954 | No disponible | P100 (~22 % más lento en el mismo hardware) |
+| Unsloth Q8_0 | ~35B | 256k | Q8_0 | Referencia (0) | No disponible | GPUs con tensor cores |
+| Qwen4-35B-A3B base | ~35B (~3B activos) | 256k | BF16 | No disponible | No disponible | GPUs de gama alta |
 
-| Modelo | Parametros | Contexto | Rendimiento (P100, chat) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Este modelo (GSQ-RCO IQ3_S D8H P100) | 56,4B en total (~3B activos) | 256k | ~92 t/s | `other`, mixta por fichero | Repo de Plebestrian |
-| GSQ-RCO IQ3_S (ISTA-DASLab) | 35B + PLE | 256k | ~79 t/s (base; un 20% menos en chat) | no disponible | Repo de ISTA-DASLab |
-| Cuantizaciones de Uns loth (Q8_0/IQ4_NL) | 35B + PLE | 256k | no disponible | no disponible | `unsloth/Qwen4-35B-A3B-GGUF` |
-| Qwen4-35B-A3B (base, BF16) | 35B | 256k | no disponible (no cabe en 16 GB) | no disponible | `Qwen/Qwen4-35B-A3B` |
+No se dispone de datos de benchmarks estándar ni de otras alternativas comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Proyecto de aficionado: las mediciones se hicieron en una sola maquina y el codigo original (patch de Strata y scripts) no ha sido revisado linea por linea, segun el propio autor.
-- Licencia `other` con esquema mixto por fichero: la reutilizacion comercial depende del fichero concreto y debe verificarse en `LICENSES/README.md`. La licencia del modelo base Qwen4-35B-A3B no figura en la informacion disponible.
-- Necesita ambos shards: sin la tabla PLE de 41 GB en RAM el modelo no es utilizable; requiere ~41 GB de sistema (o 11,5 GB con la copia IQ4_NL).
-- Riesgo de alucinacion no cuantificado: no hay evaluacion en conjunto estandar, ni mediciones sobre exactitud factual, codigo compilable o matematica.
-- Idiomas: los metadatos no enumeran idiomas soportados; la evidencia se limita a una medicion de KL sobre cadenas de UI en seis idiomas, que no equivale a una evaluacion de calidad multilingue.
-- Rendimiento especifico de Pascal: la ganancia es negativa en algunas GPU modernas (un 12% mas lento que el IQ3_S base en RX 6600 XT); no es una cuantizacion universal.
-- Compatibilidad de motores no garantizada: el valor anade un motor especifico (Strata) con kernels propios; el uso en llama.cpp, vLLM, TGI u Ollama no esta documentado.
-- La cifra de 56,4B parametros del Hub incluye el PLE y la capa MTP: quien dimensione infraestructura no debe confundirla con los 35B del modelo activo.
-- Posible limitacion de la capa MTP: por si sola aporta poco a la ganancia de velocidad; la mayor parte proviene de las capas densas en Q8_0.
+- Proyecto de aficionado: las mediciones se hicieron en una sola máquina y el código de parcheo de Strata es en su mayoría generado con asistencia de IA y sin revisión línea a línea.
+- Orientado a Tesla P100: en GPUs con `dp4a` o tensor cores es probablemente peor opción que el IQ3_S base o cuantizaciones superiores; en RX 6600 XT es ~12 % más lento que el IQ3_S base.
+- Requiere los dos shards: el shard 2 (PLE en BF16, 41 GB) debe permanecer en RAM del sistema; una máquina con menos de ~64 GB puede sustituirlo por IQ4_NL (11,5 GB), con ~2 % más de divergencia KL en contexto corto.
+- Licencia mixed-per-file: consultar `LICENSES/README.md` antes de uso comercial; los idiomas oficialmente soportados no se detallan.
+- Riesgo de alucinación y sesgos conocidos: no disponible en la información proporcionada.
+- La brecha de cuantización frente a Q8_0 implica pérdida de calidad medida por KL (media 0,0918 en contexto corto, con 91,7 % de coincidencia en el token top).
+- El modelo base Qwen4-35B-A3B puede tener sus propias limitaciones de licencia y seguridad no reflejadas en esta ficha.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Plebestrian/Qwen4-35B-A3B-GSQ-RCO-IQ3_S-D8H-P100-GGUF
-- Licencias (ficheros): https://huggingface.co/Plebestrian/Qwen4-35B-A3B-GSQ-RCO-IQ3_S-D8H-P100-GGUF/blob/main/LICENSES/README.md
+- Hugging Face: https://huggingface.co/Plebestrian/Qwen4-35B-A3B-GSQ-RCO-IQ3_S-D8H-P100-GGUF
+- Licencias: https://huggingface.co/Plebestrian/Qwen4-35B-A3B-GSQ-RCO-IQ3_S-D8H-P100-GGUF/blob/main/LICENSES/README.md
 - Motor Strata: https://github.com/Niko1221/Strata
-- Modelo base Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantizaciones GSQ-RCO de ISTA-DASLab: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
-- Cuantizaciones de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Notas de ajuste (TUNING-P100.md): https://huggingface.co/Plebestrian/Qwen4-35B-A3B-GSQ-RCO-IQ3_S-D8H-P100-GGUF/blob/main/TUNING-P100.md
+- Base GSQ-RCO GGUF: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+- Cuantizado de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B

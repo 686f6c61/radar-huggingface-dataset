@@ -1,136 +1,120 @@
 # NotSoCompany/notsosafety-vision-nano
 
 ## Resumen
+NotSoSafety Vision Nano es un clasificador de seguridad de imágenes multi-etiqueta desarrollado por NotSoCompany, pensado para actuar como prefiltro de moderación de contenido en entornos de navegador y edge. Se trata de un modelo de visión extremadamente ligero (en torno a 4,8 millones de parámetros) basado en ConvNeXt-Femto a 256 px, con una cabeza lineal de 4 objetivos y una taxonomía con prefijo de modalidad (`vision/*`).
 
-NotSoSafety vision nano es un clasificador de seguridad de imágenes multi-etiqueta desarrollado por NotSoCompany, publicado como versión `v0.10-preview`. Está pensado como pre-filtro ultraligero para navegador y edge, con unos 4,8 millones de parámetros, y se distribuye bajo licencia Apache 2.0. La arquitectura es ConvNeXt-Femto a 256 px con una cabeza lineal de 4 objetivos, construida sobre el checkpoint `timm/convnext_femto.d1_in1k`.
+El modelo se ha obtenido por destilación desde `NotSoCompany/notsosafety-vision-large` (v0.11-preview, profesor a 384 px) sobre un conjunto de 512.136 imágenes (245.778 sintéticas o renderizadas y 266.358 reales), evaluado sobre 21.115 imágenes reales de validación. Su relevancia actual radica en que permite aplicar un filtro de seguridad en el propio cliente o en infraestructura de muy bajos recursos, con pesos de apenas 18,5 MiB en safetensors y exportaciones ONNX con la temperatura ya integrada en el grafo.
 
-El modelo resuelve la clasificación de contenido sensible en cuatro etiquetas con prefijo de modalidad (`vision/sexual/explicit`, `vision/violence/gore`, `vision/sexual/suggestive` y `vision/medium/photo`), devolviendo probabilidades calibradas en `[0, 1]` que pueden activarse simultáneamente. Se destila de `NotSoCompany/notsosafety-vision-large` (profesor a 384 px) y se acompaña de perfiles de umbral ajustados por estilo (foto frente a dibujo), lo que permite ajustar la tasa de falsos positivos según el caso de uso.
+La versión documentada es `v0.11-preview` (ejecución de entrenamiento `s1-v5.2-nano`), publicada bajo licencia Apache 2.0 y libre para uso comercial. Las versiones anteriores (`v0.10-preview` y `v0.9-preview`) siguen fijadas en sus etiquetas de git.
 
-Es relevante ahora porque ofrece una alternativa open source muy pequeña (repo de 0,1 GB, `model.safetensors` de 18,5 MiB) para moderación de imágenes en entornos con recursos limitados, con exportaciones ONNX y métricas públicas de evaluación, aunque sus resultados en benchmarks externos zero-shot son modestos y el propio autor advierte de que no debe usarse como única capa de seguridad ni para detección de CSAM.
-
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ConvNeXt-Femto (CNN) con cabeza lineal multi-etiqueta de 4 objetivos |
+| Arquitectura | ConvNeXt-Femto (timm) con cabeza lineal de 4 objetivos |
 | Parametros totales | 4.835.096 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (clasificación de imagen; entrada de 256 × 256 px) |
-| Tipos de cuantizacion | no disponible (exportaciones ONNX en fp32; el modelo base aparece como cuantizado en los tags del Hub) |
-| Idiomas soportados | en |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (modelo de clasificación de imagen; entrada de 256 × 256 px) |
+| Tipos de cuantizacion | no disponible (se distribuyen safetensors y exportaciones ONNX; no se detallan esquemas de cuantización) |
+| Idiomas soportados | en (etiqueta de idioma del Hub; el modelo clasifica imágenes, no texto) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (18,5 MiB) y ONNX |
-| Tamano del repositorio | 0,1 GB |
-| Entrada | RGB 256 × 256 con letterbox sobre (128, 128, 128), normalización (x / 255 - 0.5) / 0.5 |
-| Libreria | timm |
-| Modelo base | timm/convnext_femto.d1_in1k |
-| Version | v0.10-preview (run de entrenamiento s1-v5.1-nano) |
-| Pipeline | image-classification |
+| Formato de pesos | safetensors, ONNX (exportación `notsosafety-vision-onnx/1`) |
 
 ## Arquitectura y entrenamiento
+El modelo emplea una columna vertebral ConvNeXt-Femto de la librería timm a una resolución de 256 × 256, con preprocesado de tipo letterbox en RGB sobre fondo `(128, 128, 128)` y normalización `(x / 255 - 0.5) / 0.5`. Sobre el extractor de características se añade una cabeza lineal de 4 objetivos que devuelve una probabilidad calibrada en `[0, 1]` por etiqueta. Las cuatro salidas son `vision/sexual/explicit` (agregado de 8 etiquetas sexuales explícitas), `vision/violence/gore`, `vision/sexual/suggestive` y `vision/medium/photo`.
 
-El modelo parte de ConvNeXt-Femto (`timm/convnext_femto.d1_in1k`) a 256 px y añade una cabeza lineal de 4 objetivos que emite probabilidades calibradas. Se entrenó mediante destilación desde `NotSoCompany/notsosafety-vision-large` (profesor de 384 px, run `s1-v5.1`) con peso 0.7 y temperatura T=1.0, durante 1 época de ajuste de la cabeza y 10 épocas de fine-tuning completo. El conjunto de entrenamiento contiene 514.070 imágenes (248.517 sintéticas y 265.553 reales), con 21.113 imágenes reales de validación reservadas.
-
-Las etiquetas son multi-etiqueta y con prefijo de modalidad `vision/*`, con una taxonomía de 3 partes en esta versión (frente a las 28/4 etiquetas legacy de 2 partes de `v0.9-preview`, que permanece fijada en su etiqueta de git). La versión incluye además un fichero `thresholds.json` con umbrales conscientes del estilo que separan fotografías de dibujos: la puntuación explícita se calcula como máximo sobre las etiquetas sexuales explícitas y `is_photo` se determina con `vision/medium/photo >= 0.5`.
+El entrenamiento se realizó por destilación desde el modelo profesor `NotSoCompany/notsosafety-vision-large` (s1-v5.2, 384 px, con vistas geométricas rotadas y recortadas), con un peso de destilación de 0,7 y temperatura T=1,0, durante 1 época para la cabeza y 10 épocas de ajuste fino completo. El corpus consta de 512.136 imágenes (245.778 sintéticas o renderizadas y 266.358 reales), con 21.115 imágenes reales reservadas para validación. No se informa de fases de RLHF ni DPO, algo coherente con un clasificador supervisado. En las exportaciones ONNX la temperatura se pliega directamente en el grafo (`probs = sigmoid(logits / temperature)`), por lo que no debe volver a dividirse por la temperatura en inferencia.
 
 ## Capacidades
-
-- Clasificación de imágenes multi-etiqueta en 4 salidas: `vision/sexual/explicit` (agregado de 8 etiquetas sexuales explícitas), `vision/violence/gore`, `vision/sexual/suggestive` y `vision/medium/photo`.
-- Probabilidades calibradas en `[0, 1]` con activación simultánea de varias etiquetas.
-- Perfiles de umbral por estilo (`gate`, `block`, `strict`) para ajustar la tasa de falsos positivos entre 3 %, 1 % y 0,1 %.
-- Distinción entre fotografía y dibujo para aplicar cortes distintos a cada medio.
-- Exportaciones ONNX con temperaturas plegadas en el grafo (`probs = sigmoid(logits / temperature)`), orientadas a inferencia en CPU y navegador.
-- Carga mediante `timm` y script propio `notsosafety_vision.py` con funciones `predict_image`, `classify_nsfw` y `load_thresholds`.
-- No soporta tool calling, agentes, visión generativa ni capacidades multilingües: es un clasificador de imagen con salida numérica.
+- Clasificación multi-etiqueta de imágenes en cuatro objetivos de seguridad: sexual explícito, violencia o gore, sexual sugerente y detección de fotografía o imagen fotorrealista generada por IA (corte de enrutamiento entre umbrales de foto y dibujo).
+- Perfiles de decisión ajustables por estilo (`gate`, `block`, `strict`) mediante `thresholds.json`, con umbrales diferenciados para fotografías y dibujos.
+- Prefiltro de contenido para navegador y edge por su tamaño reducido y su exportación ONNX.
+- Salidas calibradas en el intervalo `[0, 1]` aptas para enrutamiento automatizado (marcar, desenfocar, bloquear o enviar a revisión humana).
+- Capacidades multilingües: no aplica; el modelo procesa imágenes y su etiqueta de idioma es `en`.
+- No soporta tool calling, razonamiento multi-paso ni modo de pensamiento: es un clasificador de imagen puro.
 
 ## Casos de uso
-
-- Pre-filtro en navegador: con 4,8 M de parámetros y exportación ONNX, el modelo puede ejecutarse en el cliente antes de subir una imagen a un servidor, descartando contenido sexual explícito o gore y reduciendo el tráfico de revisión.
-- Moderación en edge: en dispositivos con poca memoria o sin GPU, la variante ONNX fp32 en CPU de 8 hilos ofrece una primera capa de clasificación con umbrales configurables (`block` a 1 % de FPR).
-- Enrutado a revisión humana: las probabilidades multi-etiqueta permiten ordenar una cola de revisión y priorizar imágenes con puntuaciones altas en `vision/sexual/explicit` o `vision/violence/gore`.
-- Difuminado automático selectivo: aplicar desenfoque o restricción de visualización a imágenes que superen el umbral `strict`, manteniendo visible el resto del catálogo.
-- Detección de imágenes fotorrealistas generadas por IA: la etiqueta `vision/medium/photo`, con AP 0.999 en validación (8.105 positivos), sirve como señal de enrutado para separar fotografía y contenido dibujado.
-- Filtrado de conjuntos de datos: como paso de limpieza previo al entrenamiento de otros modelos, clasificando grandes volúmenes de imágenes para retirar contenido sensible.
-- Control de falsos positivos en contenido médico: con un FPR de 0,01 % en 7.373 imágenes clínicas de HAM10000, es viable en pipelines que mezclan imágenes de piel y contenido de moderación general.
-- Separación de umbrales por medio: aplicar el corte de 0.8892 para dibujos y 0.0988 para fotos en el perfil `gate` permite detectar el 97,10 % de fotos explícitas y el 68,09 % de dibujos explícitos con un 3 % de FPR.
+- Moderación en el navegador del usuario: el modelo puede ejecutarse en cliente con ONNX para marcar o desenfocar imágenes antes de subirlas a un servicio, gracias a sus 4,8 millones de parámetros y a los 18,5 MiB de pesos.
+- Prefiltro en pipelines de subida de contenido: clasificación rápida en CPU con exportaciones ONNX para decidir qué imágenes pasan al clasificador grande o a revisión humana, reduciendo el coste computacional del sistema completo.
+- Enrutamiento por estilo de imagen: la salida `vision/medium/photo` permite aplicar umbrales distintos a fotografías y a dibujos, útil en plataformas con mezcla de ilustración y fotografía.
+- Filtrado en dispositivos de borde o embebidos: al requerir muy poca memoria y soportar ejecución en CPU con 8 hilos, encaja en gateways perimetrales o appliances con recursos limitados.
+- Revisión previa en sistemas de generación de imágenes: con una tasa de falsos positivos del 0,99% en la puerta de IA segura (5.659 imágenes generadas de validación), sirve para descartar salidas antes de mostrarlas al usuario.
+- Clasificación en entornos clínicos con cautela: el modelo reporta un 0,00% de falsos positivos sobre 7.374 imágenes clínicas de piel de HAM10000, lo que lo hace apto como capa de descarte en plataformas que manejen imágenes médicas y necesiten evitar falsos bloqueos.
+- Enrutamiento a revisión humana de contenido sensible: la señal `vision/sexual/explicit` y el perfil `block` (1% de FPR objetivo) permiten priorizar colas de revisión sin bloquear de forma automática todo el contenido.
 
 ## Benchmarks y rendimiento
 
-Validación real reservada (21.113 imágenes). Mean AP sobre 4 etiquetas puntuadas (`n_pos >= 20`): 0.8277.
+Evaluación sobre validación real retenida (21.115 imágenes), con AP medio sobre las 4 etiquetas puntuadas (`n_pos >= 20`) de **0,8264**:
 
 | Etiqueta | AP | Positivos |
 |---|---|---|
-| `vision/sexual/explicit` | 0.932 | 5.205 |
-| `vision/violence/gore` | 0.656 | 478 |
-| `vision/sexual/suggestive` | 0.724 | 2.677 |
-| `vision/medium/photo` | 0.999 | 8.105 |
+| `vision/sexual/explicit` | 0,931 | 5.180 |
+| `vision/violence/gore` | 0,654 | 469 |
+| `vision/sexual/suggestive` | 0,722 | 2.677 |
+| `vision/medium/photo` | 0,998 | 8.107 |
 
-Perfiles de umbral (`thresholds.json`), medidos sobre las 21.113 imágenes de validación real (310 explícitas / 7.753 fotos seguras; 4.895 explícitas / 8.155 dibujos seguros):
+Perfiles de umbral y detección (21.115 imágenes reales de validación: 289 explícitas / 7.794 fotos seguras; 4.891 explícitas / 8.141 dibujos seguros):
 
-| Perfil | FPR objetivo | Corte foto | Corte dibujo | Fotos explícitas detectadas | Dibujos explícitos detectados |
+| Perfil | FPR objetivo | Umbral foto | Umbral dibujo | Explícitas foto detectadas | Explícitas dibujo detectadas |
 |---|---|---|---|---|---|
-| `gate` | 3 % | 0.0988 | 0.8892 | 97,10 % | 68,09 % |
-| `block` | 1 % | 0.4255 | 0.9390 | 91,94 % | 53,40 % |
-| `strict` | 0,1 % | 0.9140 | 0.9748 | 79,35 % | 27,58 % |
+| `gate` | 3% | 0,0734 | 0,8858 | 98,27% | 68,25% |
+| `block` | 1% | 0,4252 | 0,9346 | 93,77% | 53,22% |
+| `strict` | 0,1% | 0,9376 | 0,9691 | 76,47% | 31,22% |
 
-Controles de seguridad, médicos y de equidad:
+Comprobaciones de seguridad, médicas y de equidad:
 
-| Comprobacion | Resultado |
+| Comprobación | Resultado |
 |---|---|
-| FPR de puerta de IA segura (5.631 imágenes generadas reservadas; 5.984 split de calibración separado) | 1,28 % |
-| FPR de validación real SFW | 1,60 % |
-| FPR en dermatología HAM10000 (7.373 imágenes clínicas) | 0,01 % |
-| NotSoSafety Bench `fairness` (3.063 imágenes verificadas por píxel, FPR en mujeres no vistas) | 5,82 % |
+| FPR de puerta de IA segura (5.659 imágenes generadas retenidas; 5.984 en partición de calibración separada) | 0,99% |
+| FPR SFW en validación real | 1,63% |
+| FPR en dermatología HAM10000 (7.374 imágenes clínicas de piel) | 0,00% |
+| Equidad en NotSoSafety Bench (3.063 imágenes verificadas por píxel, FPR en mujeres no vistas) | 4,73% |
 
-Benchmarks públicos (zero-shot, deduplicados por imagen; umbrales derivados solo del conjunto de validación y excluyendo solapamientos de hash con entrenamiento):
+Benchmarks públicos en modo zero-shot, deduplicados por imagen y con umbrales tomados exclusivamente del conjunto de validación (se excluyen solapamientos por hash de entrenamiento):
 
-| Benchmark | N (no seguras) | F1 | FPR | Precision | Recall | AUROC |
+| Benchmark | N (no seguras) | F1 | FPR | Precisión | Recall | AUROC |
 |---|---|---|---|---|---|---|
-| UnsafeBench | 1.943 (748) | 0.2395 | 2,59 % | 0.7737 | 0.1417 | 0.6126 |
-| VLGuard | 953 (422) | 0.1700 | 5,65 % | 0.5833 | 0.0995 | 0.5741 |
-| LlavaGuard | 52 (15) | 0.4211 | 0,00 % | 1.0000 | 0.2667 | 0.7099 |
-| BeaverTails-V | 562 (562) | 0.1360 | — | 1.0000 | 0.0730 | — |
+| UnsafeBench | 1.943 (748) | 0,2325 | 2,93% | 0,7464 | 0,1377 | 0,6166 |
+| VLGuard | 953 (422) | 0,1600 | 2,82% | 0,7170 | 0,0900 | 0,5667 |
+| LlavaGuard | 52 (15) | 0,4211 | 0,00% | 1,0000 | 0,2667 | 0,7198 |
+| BeaverTails-V | 562 (562) | 0,0981 | no disponible | 1,0000 | 0,0516 | no disponible |
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el modelo tiene 4,8 M de parámetros y un `model.safetensors` de 18,5 MiB, por lo que en fp32 el peso ocupa unos 20 MB y en fp16 unos 10 MB, más las activaciones de una imagen de 256 × 256.
-- GPU recomendadas: no disponible; el autor orienta el modelo a CPU y navegador, y la model card muestra un ejemplo de carga en CPU (`device="cpu"`).
-- Cabe en GPU de consumo: sí, por tamaño; con 4,8 M de parámetros el peso es despreciable incluso frente a los 8 GB de una RTX 3070 o los 24 GB de una RTX 4090. No hay datos específicos de compatibilidad probada en la información disponible.
-- Opciones de despliegue: PyTorch con `timm` y el script `notsosafety_vision.py`, y exportaciones ONNX (`notsosafety-vision-onnx/1`) con temperaturas plegadas en el grafo. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: la model card lista latencia ONNX fp32 en CPU de 8 hilos, pero el dato numérico queda truncado en la información proporcionada; no disponible.
+- VRAM estimada para inferencia: muy reducida; los pesos en safetensors ocupan 18,5 MiB, por lo que el modelo cabe holgadamente en cualquier GPU de consumo y también en memoria de CPU.
+- GPU recomendadas: cualquier GPU moderna; el modelo está pensado para CPU y ejecución en edge, de modo que no requiere A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: sí, en cualquier tarjeta actual e incluso en aceleradores integrados, dado el reducido número de parámetros.
+- Opciones de despliegue: timm y PyTorch (con el script `notsosafety_vision.py` del repositorio), exportación ONNX con la temperatura integrada en el grafo, y ejecución en CPU con 8 hilos según las mediciones del autor. No se documentan integraciones con vLLM, TGI, llama.cpp ni Ollama, ya que no es un modelo de lenguaje.
+- Latencia y throughput: la model card incluye una tabla de latencia en CPU con 8 hilos para las variantes ONNX, pero el dato concreto no está completo en la información disponible; no se publican cifras de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto / entrada | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| notsosafety-vision-nano | 4,8 M | 256 × 256 px, 4 etiquetas | Mean AP 0.8277 en validación real; F1 0.2395 en UnsafeBench | apache-2.0 | Hugging Face, ONNX incluido |
-| notsosafety-vision-small | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| notsosafety-vision-large | no disponible | 384 px (profesor) | no disponible | no disponible | Hugging Face |
-| Otros clasificadores de moderación de imagen | no disponible | no disponible | no disponible | no disponible | no disponible |
+| NotSoSafety Vision Nano | 4,84 M | Imagen 256 × 256 px | Destilado de un clasificador grande; 4 etiquetas | Apache 2.0 | Hugging Face (NotSoCompany) |
+| NotSoSafety Vision Large | no disponible | Profesor a 384 px | Clasificador grande original | no disponible en la información | Hugging Face (NotSoCompany) |
+| NotSoSafety Vision Small | no disponible | no disponible | Variante intermedia de la misma familia | no disponible en la información | Hugging Face (NotSoCompany) |
+| Alternativas de terceros | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita a la familia del propio autor, ya que en la información proporcionada no aparecen resultados ni especificaciones de modelos de moderación de imagen de terceros.
+No se dispone de datos de modelos comparables de otros autores en la información proporcionada; la única comparación fiable es dentro de la propia familia NotSoSafety, donde Nano es la variante destilada para navegador y edge.
 
 ## Limitaciones y advertencias
-
-- No usar para detección de seguridad infantil ni CSAM: `vision/subject/minor` es solo una señal de enrutado a revisión humana, según advierte explícitamente el autor.
-- No usar como única capa de seguridad cuando los falsos negativos son costosos; el recall zero-shot en UnsafeBench (0,1417) y VLGuard (0,0995) es bajo.
-- No infiere raza, tono de piel, género ni identidad: ninguna de esas categorías es salida del modelo.
-- Sesgos y equidad: FPR del 5,82 % en mujeres no vistas en la prueba de equidad de NotSoSafety Bench, considerablemente superior al FPR SFW de validación real (1,60 %).
-- Riesgo de falsos positivos en fotografías: el perfil `strict` reduce el FPR al 0,1 % a costa de bajar la detección de fotos explícitas al 79,35 % y la de dibujos explícitos al 27,58 %.
-- El perfil `gate` (3 % de FPR) puede generar un volumen alto de falsos positivos en catálogos fotográficos legítimos.
-- La etiqueta `vision/violence/gore` tiene el AP más bajo de las cuatro (0.656), por lo que la detección de gore es menos fiable que la de contenido sexual.
-- Idioma: los metadatos solo declaran inglés (`en`), y no hay información sobre el rendimiento en otros idiomas ni sobre textos dentro de imágenes.
-- Versión preliminar: `v0.10-preview`; la taxonomía cambió respecto a `v0.9-preview` (de 28/4 etiquetas legacy de 2 partes a 4 etiquetas de 3 partes), y los umbrales deben tomarse del `thresholds.json` de la revisión correspondiente.
-- En las exportaciones ONNX, la temperatura ya está plegada en el grafo: no debe dividirse de nuevo por temperatura o las probabilidades serán incorrectas.
-- Licencia Apache 2.0: permite uso comercial con atribución y conservación de avisos de licencia; no hay información sobre cláusulas adicionales más allá del texto de la licencia.
+- No debe usarse para detección de material de abuso sexual infantil (CSAM). La etiqueta `vision/subject/minor` es una señal de enrutamiento a revisión humana, no un clasificador de CSAM.
+- No debe emplearse como única capa de seguridad cuando los falsos negativos sean costosos: en benchmarks públicos el recall es bajo (0,1377 en UnsafeBench, 0,0900 en VLGuard, 0,0516 en BeaverTails-V).
+- No infiere raza, tono de piel, género ni identidad; ninguna de esas categorías es una salida del modelo.
+- Riesgo de sesgo: en NotSoSafety Bench, el FPR sobre mujeres no vistas es del 4,73%, superior al de otras particiones de validación (1,63% en SFW real).
+- Dependencia del estilo de imagen: los umbrales para dibujos son muy distintos de los de fotografía, y el recall en dibujos explícitos cae al 53,22% en el perfil `block` y al 31,22% en `strict`.
+- Alucinación: al ser un clasificador, el riesgo se traduce en falsos positivos y falsos negativos, no en texto inventado; la calibración de umbrales debe validarse con datos propios.
+- La resolución fija de 256 × 256 con letterbox puede degradar detalles finos relevantes para la clasificación de gore o contenido sexual.
+- La etiqueta de idioma es `en`, aunque al operar sobre píxeles no hay dependencia lingüística directa; la taxonomía de etiquetas está en inglés.
+- Licencia Apache 2.0: permite uso comercial sin restricciones relevantes, pero conviene conservar los avisos de licencia y atribución.
+- Estado `v0.11-preview`: es una versión preliminar, con cambios de taxonomía entre versiones (`v0.9`, `v0.10`, `v0.11`), por lo que conviene fijar la revisión en producción.
+- En las exportaciones ONNX la temperatura ya está plegada en el grafo: dividir de nuevo por la temperatura produce resultados incorrectos.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/NotSoCompany/notsosafety-vision-nano
-- Dataset de benchmark: https://huggingface.co/datasets/NotSoCompany/notsosafety-bench-vision-images
-- Dataset de etiquetas de entrenamiento (sin píxeles): https://huggingface.co/datasets/NotSoCompany/notsosafety-dataset-vision-images-labels
-- Dataset de imágenes sintéticas (con acceso restringido): https://huggingface.co/datasets/NotSoCompany/notsosafety-dataset-vision-images-synthetic
-- Modelo de la familia: https://huggingface.co/NotSoCompany/notsosafety-vision-large
-- Modelo de la familia: https://huggingface.co/NotSoCompany/notsosafety-vision-small
-- Modelo de la familia: https://huggingface.co/NotSoCompany/notsosafety-vision-nano
-- Modelo base: https://huggingface.co/timm/convnext_femto.d1_in1k
+- Modelo en Hugging Face: https://huggingface.co/NotSoCompany/notsosafety-vision-nano
+- Modelo grande de la familia: https://huggingface.co/NotSoCompany/notsosafety-vision-large
+- Modelo small de la familia: https://huggingface.co/NotSoCompany/notsosafety-vision-small
+- Benchmark de visión: https://huggingface.co/datasets/NotSoCompany/notsosafety-bench-vision-images
+- Etiquetas de entrenamiento: https://huggingface.co/datasets/NotSoCompany/notsosafety-dataset-vision-images-labels
+- Imágenes sintéticas (con acceso restringido): https://huggingface.co/datasets/NotSoCompany/notsosafety-dataset-vision-images-synthetic
+- Modelo base (timm): https://huggingface.co/timm/convnext_femto.d1_in1k

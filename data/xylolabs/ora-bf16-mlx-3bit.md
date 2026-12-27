@@ -2,107 +2,110 @@
 
 ## Resumen
 
-Ora-BF16-MLX-3bit es una cuantizacion a 3 bits del modelo Amazon-FAR/Ora-BF16, un modelo vision-language-action (VLA) de 9.000 millones de parametros disenado para razonar en lenguaje natural y controlar dos brazos roboticos a 30 Hz. La cuantizacion la ha realizado Xylolabs mediante cuantizacion afina de MLX con `group_size=64`, manteniendo intactos los 333 tensores del codificador de vision y los ficheros del tokenizador de acciones de Ora.
+Ora-BF16-MLX-3bit es una cuantización de 3 bits en formato MLX del modelo Amazon-FAR/Ora-BF16, un vision-language-action (VLA) de 9B parámetros desarrollado originalmente por Amazon FAR (Frontier AI & Robotics) y orientado al control de robots. La versión aquí descrita la publica Xylolabs, que aplica cuantización afín de 3 bits con `group_size=64` sobre el checkpoint BF16 de referencia, manteniendo intactos los 333 tensores del codificador visual y los ficheros del tokenizador de acciones.
 
-El modelo base parte de Qwen3.5-9B como backbone y combina comprension de imagen, generacion de texto y prediccion de acciones roboticas en un unico checkpoint. Esta variante esta pensada para Apple Silicon: el repositorio ocupa 4,845 GB en pesos cuantizados, frente a los 10,460 GB de la variante de 8 bits, lo que permite ejecutar inferencia VLA en equipos con memoria unificada limitada.
+El modelo resuelve una tarea concreta: razonar en lenguaje natural sobre una escena captada por cámara y emitir acciones de control para dos brazos robóticos a 30 Hz. Su relevancia radica en que reduce el peso del modelo a 4,845 GB, lo que permite ejecutarlo en Apple Silicon con MLX sin renunciar por completo a la fidelidad respecto a BF16, si bien con una degradación medible frente a otras cuantizaciones del mismo modelo.
 
-Su relevancia ahora reside en que acerca un modelo VLA de 9B a portatiles y estaciones Apple Silicon sin salir del ecosistema MLX, a costa de una perdida de fidelidad medible frente a BF16: la concordancia Top-1 cae al 80,76% en el punto de 3 bits, segun la propia tabla de exactitud del autor.
+La ficha describe la variante 3-bit exclusivamente; el modelo base Ora-BF16 es el origen de los datos de arquitectura y capacidades recogidos aquí.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal vision-language-action basada en Qwen3.5-9B (vision encoder + LLM + tokenizer de acciones) |
-| Parametros totales | 9B (segun la model card del modelo base Ora-BF16) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Vision-language-action (VLA) basada en Qwen3.5-9B; librería MLX |
+| Parámetros totales | 9B (según la model card del modelo base) |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 3-bit affine MLX con `group_size=64`; 333 tensores del vision encoder y tokenizador de acciones sin cuantizar |
+| Tipos de cuantización | 3-bit afín (affine), `group_size=64` |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX (safetensors), con ficheros `MANIFEST`, `BENCHMARKS.md` y `accuracy-by-size.csv` en el repo |
+| Formato de pesos | safetensors (formato MLX); repo de 5,0 GB |
 
 ## Arquitectura y entrenamiento
 
-Ora-BF16 es un modelo VLA de 9B construido sobre Qwen3.5-9B, exportado en BF16 sin cuantizar por el equipo Amazon FAR. Incorpora un procesador de camara, un tokenizador de texto y un tokenizador de acciones, y genera comandos para controlar dos brazos roboticos a 30 Hz simultaneamente con razonamiento en lenguaje natural. Los detalles de arquitectura fina (atencion, atencion lineal, decodificacion especulativa) no estan publicados.
+El modelo es una política VLA construida sobre Qwen3.5-9B y exportada por Amazon FAR en BF16 sin cuantizar. La model card del modelo base menciona que incluye un procesador de cámara, tokenizador de texto y tokenizador de acciones, y que el modelo razona en palabras mientras controla dos brazos robóticos a 30 Hz. No se detalla composición del dataset, número de tokens de entrenamiento ni si hubo RLHF o DPO; la model card indica que el paper, el código de entrenamiento y la infraestructura de RL están "coming soon".
 
-Sobre el modelo base, Xylolabs aplica cuantizacion afina a 3 bits en MLX con `group_size=64`, dejando sin tocar 333 tensores del codificador de vision y los ficheros del tokenizador de acciones para preservar la percepcion visual y el espacio de acciones. No se documenta si el modelo base fue entrenado con RLHF, DPO u otro metodo de alineacion; la model card indica que el paper, el codigo de entrenamiento y la infraestructura de RL estan pendientes de publicacion.
+La variante Xylolabs aplica una cuantización afín de 3 bits con `group_size=64` sobre los tensores del modelo. Los 333 tensores del codificador visual y los ficheros del tokenizador de acciones quedan sin modificar, de modo que la pérdida de fidelidad respecto a BF16 proviene únicamente de los pesos cuantizados del backbone lingüístico. El autor documenta una corrección posterior (22-12-2026) en los nombres de los tensores de visión del `model-00001-of-00001.safetensors`.
 
 ## Capacidades
 
-- Comprension de imagen y texto (`image-text-to-text`) con generacion de respuesta conversacional.
-- Prediccion de acciones roboticas de dos brazos a 30 Hz, con un tokenizador de acciones especifico.
-- Razonamiento en lenguaje natural coherente con la accion generada.
-- Pipeline conversacional multi-turno (etiqueta `conversational` en el repo).
-- Integracion en MLX para Apple Silicon (`mlx_vlm.generate`).
-- Capacidades multilingues: no disponibles.
-- Soporte de tool calling, function calling o agentes: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento en lenguaje natural como entrada al control robótico.
+- Comprensión de imagen (pipeline `image-text-to-text`): interpretación de escenas captadas por cámara.
+- Emisión de acciones de control para dos brazos robóticos a 30 Hz mediante tokenizador de acciones específico.
+- Razonamiento en palabras ("reasoning traces") antes de emitir la acción, según la descripción del modelo base.
+- Gestión de conversación multi-turno implícita en el pipeline declarado `conversational`.
+- Capacidades multilingües: no disponible.
+- Tool calling, agentes y modos de razonamiento especiales: no documentados en la información disponible.
 
 ## Casos de uso
 
-- Control de manipulado robotico de doble brazo en prototipos academicos: el modelo genera acciones a 30 Hz a partir de la camara, lo que permite prototipar tareas de pick-and-place en un simulador o banco de pruebas con un solo checkpoint.
-- Evaluacion de politicas VLA en portatil Apple Silicon: al ocupar 4,845 GB, se puede cargar en M4 Max o M3 Ultra con memoria unificada para iterar sobre prompts e imagenes sin depender de un cluster.
-- Investigacion en robtica con presupuesto de memoria reducido: la variante de 3 bits sirve para ajustar el pipeline de inferencia antes de pasar a las variantes de 6 u 8 bits.
-- Teleoperacion asistida y generacion de trayectorias candidatas: el modelo produce una accion explicita acompanada de texto que un humano operador puede auditar.
-- Prototipado de asistentes que ven y actuan: el pipeline `image-text-to-text` permite construir demos de un agente que describe una escena y propone la siguiente accion.
-- Punto de partida para destilacion o fine-tuning de un VLA mas pequeno: la cuantizacion permite ejecutar inferencias comparativas para generar etiquetas o evaluar la degradacion frente a BF16.
-- Benchmark de cuantizacion: util para estudiar la relacion tamano-precision en modelos VLA comparando las cuatro variantes MLX publicadas (8, 6, 4 y 3 bits).
+- Control de brazos robóticos en bucle cerrado: el modelo recibe la imagen de la escena y emite tokens de acción a 30 Hz, lo que permite pilotar una célula de manipulación con dos brazos desde Apple Silicon mediante MLX.
+- Prototipado de políticas VLA en local: al pesar 4,845 GB en 3 bits, se puede cargar en un Mac con Apple Silicon para iterar sobre prompts y comprobar el comportamiento antes de desplegar la versión BF16, 4-bit o 6-bit en el robot.
+- Investigación sobre el impacto de la cuantización en políticas VLA: los datos de KL y Top-1 publicados frente a BF16 permiten estudiar cómo degrada la precisión al reducir bits en tareas de acción robótica.
+- Integración en entornos sin GPU NVIDIA: la librería MLX está orientada a Apple Silicon, lo que ofrece una vía de ejecución alternativa en equipos macOS donde no hay CUDA.
+- Demostraciones interactivas en el navegador: el modelo base tiene un demo en Hugging Face Spaces; esta variante puede servir de fuente para reproducer localmente el comportamiento de dicho demo en un Mac.
+- Análisis de umbral de compresión: para equipos con poca memoria, esta variante 3-bit es la opción más ajustada del barrido de Xylolabs (8/6/4/3 bits), adecuada para experimentos donde el presupuesto de tamaño (menos de 5 GB) prima sobre la fidelidad.
 
 ## Benchmarks y rendimiento
 
-La model card publica metricas de divergencia KL y concordancia Top-1 frente a BF16 en PyTorch, medidas sobre WikiText-2 (80x512), chat nativo (39x512) y held-out (40x512):
+La model card de Xylolabs publica puntuaciones de fidelidad frente a la referencia BF16 del modelo base, medidas con ventanas de 512 tokens (WikiText-2: 80 ventanas; chat: 39; held-out: 40). La métrica es divergencia KL media y acuerdo Top-1.
 
-| Modelo | Bits | Size | Wiki KL | Chat KL | Held KL | Mean KL | Top-1 |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Ora-BF16-MLX-8bit | 8 | 10,460 GB | 0,000582 | 0,000499 | 0,000474 | 0,000518 | 98,64% |
-| Ora-BF16-MLX-6bit | 6 | 8,214 GB | 0,003531 | 0,003115 | 0,003082 | 0,003243 | 97,06% |
-| Ora-BF16-MLX-4bit | 4 | 5,968 GB | 0,044688 | 0,040213 | 0,035504 | 0,040135 | 89,75% |
-| Ora-BF16-MLX-3bit | 3 | 4,845 GB | 0,173720 | 0,162653 | 0,151198 | 0,162524 | 80,76% |
+| Repo | Bits | Group | Tamaño | Wiki KL | Chat KL | Held KL | Mean KL | Top-1 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Ora-BF16-MLX-8bit | 8-bit | 64 | 10,460 GB | 0,000582 | 0,000499 | 0,000474 | 0,000518 | 98,64% |
+| Ora-BF16-MLX-6bit | 6-bit | 64 | 8,214 GB | 0,003531 | 0,003115 | 0,003082 | 0,003243 | 97,06% |
+| Ora-BF16-MLX-4bit | 4-bit | 64 | 5,968 GB | 0,044688 | 0,040213 | 0,035504 | 0,040135 | 89,75% |
+| Ora-BF16-MLX-3bit | 3-bit | 64 | 4,845 GB | 0,173720 | 0,162653 | 0,151198 | 0,162524 | 80,76% |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, tasas de exito en tareas roboticas) en la informacion disponible.
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- Pesos en disco: 4,845 GB en el repo, segun la tabla del autor.
-- Memoria unificada recomendada en Apple Silicon: al menos 8 GB libres para cargar pesos, mas el margen para KV cache y procesamiento de imagenes; no se ha publicado una cifra oficial.
-- GPUs recomendadas: hardware Apple Silicon con Metal (serie M). No es un formato para CUDA; para GPUs NVIDIA existen las variantes GGUF y NVFP4 publicadas por el mismo autor.
-- Cabe en GPU de consumo: si, en Macs con memoria unificada de 16 GB o superior. En NVIDIA conviene usar las variantes GGUF o NVFP4, no este repositorio MLX.
-- Despliegue: `mlx_vlm` (`python -m mlx_vlm.generate --model Xylolabs/Ora-BF16-MLX-3bit`). No se documenta soporte en vLLM, TGI, Ollama o llama.cpp para este repo MLX concreto.
-- Latencia y throughput: no disponible. La model card del modelo base indica 30 Hz para control de brazos en BF16, pero no se publica la tasa de esta variante cuantizada en Apple Silicon.
+- Repo de 5,0 GB en disco; el checkpoint cuantizado en MLX pesa 4,845 GB, por lo que la VRAM/unified memory recomendada ronda los 6 GB, cifra no indicada en la model card.
+- Diseñado para Apple Silicon: la librería MLX y la etiqueta `apple-silicon` apuntan a ejecución nativa en chips M1 a M4.
+- Cabría en Mac con 16 GB de memoria unificada con margen amplio; la viabilidad en equipos de 8 GB no está documentada en la información disponible.
+- Despliegue mediante MLX-VLM (`python -m mlx_vlm.generate --model Xylolabs/Ora-BF16-MLX-3bit --image scene.jpg --prompt "..."`).
+- Opciones alternativas del mismo autor en otros formatos: GGUF (para llama.cpp), NVFP4 (para GPUs Blackwell o inferencia cuantizada en float4) y versiones MLX de 4, 6 y 8 bits.
+- Latencia y throughput no están publicados en la información disponible; el modelo base indica control a 30 Hz en su formato original.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Tamano | Mean KL vs BF16 | Top-1 | Licencia | Disponibilidad |
-|---|---|---|---:|---:|---:|---|---|
-| Ora-BF16-MLX-3bit | 9B | MLX 3-bit | 4,845 GB | 0,162524 | 80,76% | Apache 2.0 | Repo MLX |
-| Ora-BF16-MLX-4bit | 9B | MLX 4-bit | 5,968 GB | 0,040135 | 89,75% | Apache 2.0 | Repo MLX |
-| Ora-BF16-MLX-6bit | 9B | MLX 6-bit | 8,214 GB | 0,003243 | 97,06% | Apache 2.0 | Repo MLX |
-| Ora-BF16-MLX-8bit | 9B | MLX 8-bit | 10,460 GB | 0,000518 | 98,64% | Apache 2.0 | Repo MLX |
-| Ora-BF16 (base) | 9B | BF16 | no disponible | referencia | 100% | Apache 2.0 | Repo Amazon-FAR |
+| Modelo | Parámetros | Contexto | Formato / cuantización | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Ora-BF16-MLX-3bit (este) | 9B (base) | no disponible | MLX 3-bit, grupo 64, 4,845 GB | Apache 2.0 | HF, 76 descargas |
+| Ora-BF16-MLX-4bit | 9B (base) | no disponible | MLX 4-bit, 5,968 GB | Apache 2.0 | HF |
+| Ora-BF16-MLX-6bit | 9B (base) | no disponible | MLX 6-bit, 8,214 GB | Apache 2.0 | HF |
+| Ora-BF16 (modelo base) | 9B (base) | no disponible | BF16 sin cuantizar | Apache 2.0 | HF |
 
-No se dispone en la informacion proporcionada de comparaciones con otros modelos VLA (por ejemplo, pi0, OpenVLA) en parametros, contexto o rendimiento, por lo que esa comparativa queda como no disponible.
+Entre las variantes de Xylolabs, la 3-bit es la más pequeña y también la menos fiel: 80,76% de acuerdo Top-1 y Mean KL de 0,162524, frente a 89,75% y 0,040135 de la 4-bit, o 98,64% y 0,000518 de la 8-bit. Para el uso robótico en producción conviene evaluar si esa pérdida es aceptable para la tarea de manipulación concreta, dado que la model card solo ofrece métricas de lenguaje, no métricas de acción.
+
+No dispongo de otros modelos VLA (por ejemplo, de Google, Physical Intelligence u otros) con datos suficientes en la información proporcionada para establecer una comparativa cuantitativa adicional.
 
 ## Limitaciones y advertencias
 
-- Degradacion frente a BF16: la variante de 3 bits cae a un 80,76% de concordancia Top-1 y a un KL medio de 0,162524, ordenes de magnitud peor que la de 8 bits (98,64% y 0,000518). Es la variante mas agresiva de la familia MLX.
-- Riesgo de alucinacion incrementado sobre BF16: una divergencia KL tan alta en distribuciones de tokens sugiere una generacion menos fiel linguisticamente y, probablemente, acciones mas imprecisas.
-- Es un checkpoint para Apple Silicon: usar `mlx_vlm` en entornos NVIDIA, CUDA o Linux no es el camino recomendado; hay variantes GGUF y NVFP4 para esos casos.
-- No se documenta el contexto maximo ni los idiomas soportados, por lo que no se puede asumir un rango de contexto largo en produccion ni cobertura multilingue.
-- La model card del modelo base indica que el paper, el codigo de entrenamiento y la infraestructura de RL estan pendientes de publicacion: la reproducibilidad completa del entrenamiento no esta disponible.
-- La licencia es Apache 2.0 pero conviene revisar `NOTICE` y `LICENSE` del repo, dado que las modificaciones de cuantizacion las realiza Xylolabs sobre un modelo de Amazon FAR.
-- Uso en robtica real: no se publican tasas de exito en tareas fisicas para esta variante; para controlar hardware real probablemente conviene la 6 u 8 bits por fidelidad.
-- Descargas y validacion de la comunidad: 41 descargas y 0 likes en el momento de la ficha; el modelo esta recien publicado y poco validado.
+- Degradación de fidelidad frente a BF16: el acuerdo Top-1 baja al 80,76% y la divergencia KL media es de 0,162524, más de tres veces la de la versión 4-bit. Puede afectar al razonamiento antes de la acción y a la calidad de las acciones emitidas.
+- Solo se miden métricas de lenguaje; no se publican métricas específicas de acción robótica que permitan confirmar si la pérdida de fidelidad lingüística afecta al control del robot.
+- La versión 3-bit es la primera del barrido con una degradación marcada; para uso robótico real se recomienda evaluar la 4-bit o superior si hay memoria disponible.
+- Repo con corrección reciente de nombres de tensores de visión (22-12-2026): descargas anteriores a esa fecha pueden estar corruptas en el `safetensors`.
+- Sesgos conocidos: no documentados en la información disponible.
+- Riesgo de alucinación: no evaluado para esta variante; el modelo base no incluye evaluación al respecto en la información disponible.
+- Idiomas soportados: no disponibles; la model card no especifica la cobertura lingüística.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales (atribución, conservación de avisos), pero conviene revisar los avisos de Xylolabs y de Amazon FAR incluidos en el repo.
+- Ejecución restringida en la práctica a Apple Silicon (MLX); no es directamente utilizable en CUDA sin cambiar de formato (GGUF o NVFP4).
+- El modelo base tiene paper, código de entrenamiento e infraestructura de RL aún "coming soon"; la reproducibilidad completa no está disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Ora-BF16-MLX-3bit
-- Modelo base (BF16): https://huggingface.co/Amazon-FAR/Ora-BF16
-- Revision upstream concreta: https://huggingface.co/Amazon-FAR/Ora-BF16/tree/88b958391af7f29bcbbd166727d104d45391b713
-- Repositorio GitHub upstream: https://github.com/amazon-far/Ora
-- README GitHub (uso): https://github.com/amazon-far/Ora#usage
-- Web del proyecto: https://ora-omni.github.io
-- Coleccion de checkpoints: https://huggingface.co/collections/Amazon-FAR/ora-6b20afcb4bc1fc17457e350c
-- Demo en Spaces: https://huggingface.co/spaces/Amazon-FAR/Ora
-- Variantes MLX alternativas: https://huggingface.co/Xylolabs/Ora-BF16-MLX-8bit · https://huggingface.co/Xylolabs/Ora-BF16-MLX-6bit · https://huggingface.co/Xylolabs/Ora-BF16-MLX-4bit
-- Otras variantes de formato: https://huggingface.co/Xylolabs/Ora-BF16-GGUF · https://huggingface.co/Xylolabs/Ora-BF16-NVFP4
-- Backbone: https://huggingface.co/Qwen/Qwen3.5-9B
-- Repositorio de cuantizacion de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio Hugging Face (esta variante): https://huggingface.co/Xylolabs/Ora-BF16-MLX-3bit
+- Modelo base: https://huggingface.co/Amazon-FAR/Ora-BF16
+- Variante 8-bit: https://huggingface.co/Xylolabs/Ora-BF16-MLX-8bit
+- Variante 6-bit: https://huggingface.co/Xylolabs/Ora-BF16-MLX-6bit
+- Variante 4-bit: https://huggingface.co/Xylolabs/Ora-BF16-MLX-4bit
+- Versión GGUF: https://huggingface.co/Xylolabs/Ora-BF16-GGUF
+- Versión NVFP4: https://huggingface.co/Xylolabs/Ora-BF16-NVFP4
+- Repositorio GitHub de Xylolabs (tensix-bfp-gptq): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio GitHub de Amazon FAR (Ora): https://github.com/amazon-far/Ora
+- Web del proyecto Ora: https://ora-omni.github.io
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/Amazon-FAR/Ora
+- Colección de checkpoints de Ora: https://huggingface.co/collections/Amazon-FAR/ora-6b20afcb4bc1fc17457e350c
+- Qwen3.5-9B (base del backbone): https://huggingface.co/Qwen/Qwen3.5-9B

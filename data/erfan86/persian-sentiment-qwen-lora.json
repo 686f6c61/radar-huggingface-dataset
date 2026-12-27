@@ -5,10 +5,10 @@
   "author": "erfan86",
   "url": "https://huggingface.co/erfan86/persian-sentiment-qwen-lora",
   "created_at": "2026-12-26T15:14:59.000Z",
-  "updated_at": "2026-12-26T15:37:28.000Z",
+  "updated_at": "2026-12-26T15:58:04.000Z",
   "license": "other",
   "license_family": "oss",
-  "pipeline_tag": "text-classification",
+  "pipeline_tag": "text-generation",
   "library": "peft",
   "languages": [
     "fa"
@@ -20,11 +20,13 @@
     "sentiment-analysis",
     "qlora",
     "lora",
-    "text-classification",
+    "generative-classification",
+    "text-generation",
+    "conversational",
     "fa",
+    "dataset:hezarai/sentiment-dksf",
     "base_model:Qwen/Qwen2.5-0.5B-Instruct",
     "base_model:adapter:Qwen/Qwen2.5-0.5B-Instruct",
-    "license:other",
     "region:us"
   ],
   "likes": 0,
@@ -39,7 +41,7 @@
   "formats": [
     "safetensors"
   ],
-  "is_conversational": false,
+  "is_conversational": true,
   "gated": false,
   "disabled": false,
   "removed": false,

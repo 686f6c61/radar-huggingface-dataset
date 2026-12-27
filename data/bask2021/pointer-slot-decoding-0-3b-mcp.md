@@ -2,108 +2,91 @@
 
 ## Resumen
 
-Pointer-Slot Decoding (PSD) 0.3B es un checkpoint de referencia creado por el desarrollador Bask2021 que implementa una arquitectura de ejecución estructurada sobre el modelo base taobao-mnn/MNN-Pocket-0.3B (arquitectura Qwen3, 361,6 millones de parámetros, licencia Apache-2.0). El modelo añade a un backbone causal estándar de una sola pasada un pequeño cabezal externo de punteros en FP32 (509.984 parámetros, 2,04 MB) que permite seleccionar elementos de un catálogo discreto —APIs de herramientas o servidores MCP— y generar argumentos con restricciones gramaticales, reutilizando un único KV cache y sin ampliar el vocabulario del tokenizador.
+Pointer-Slot Decoding (PSD) 0.3B Prototype Checkpoint (MCP Reference) es un checkpoint de prototipo de ingenieria publicado por Bask2021, derivado mediante fine-tuning de taobao-mnn/MNN-Pocket-0.3B. Su proposito no es competir como modelo de proposito general, sino demostrar una tecnica de enrutamiento de herramientas y decodificacion de argumentos restringida por gramatica: combina sondeo de estados ocultos, puntuacion bilineal de punteros sobre un catalogo de herramientas y decodificacion forzada por prefijo dentro de una unica cache KV compartida.
 
-Su relevancia radica en la eficiencia estructural: al detenerse tras la primera etapa con cero tokens decodificados en los casos de abstención o escalado, reduce el coste de la abstención en frío hasta 15,6 veces respecto a la ejecución completa en una GPU L4, y entre 3,05 y 3,42 veces en caliente frente a decodificación autorregresiva con decodificación restringida por gramática (AR+GBNF). La garantía de cero alucinaciones fuera de catálogo (0,00 %) se deriva de la propia construcción del mecanismo de punteros, que solo puede indexar candidatos presentes en el catálogo suministrado.
+El modelo tiene unicamente 302,831 millones de parametros unicos (0,303B) y esta orientado a ejecucion estructurada en entornos MCP (Model Context Protocol), con cuantizacion y despliegue en el borde. Es relevante ahora porque propone un patron de bajo coste (una sola cache KV para cuatro bloques) para que modelos sub-1B resuelvan tool calling con argumentos derivados del catalogo, algo habitualmente reservado a modelos de decenas de miles de millones de parametros. El propio autor advierte de que se trata de un prototipo de ingenieria con benchmarks sinteticos que no deben citarse como SOTA academico.
 
-El checkpoint está entrenado específicamente sobre 2.400 consultas sintéticas en inglés de un benchmark MCP con K=32 operaciones, y su autor advierte explícitamente de que no es un enrutador conversacional listo para uso general. Para dominios concretos debe adaptarse mediante la receta LoRA del propio proyecto (Stage 3A/3B) con el cabezal FP32 sin congelar, o retrenarse el cabezal para un catálogo propio. Su tamaño reducido y su licencia permisiva lo hacen adecuado para entornos de edge y despliegues con presupuesto de cómputo muy ajustado.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal de 1D estándar (Qwen3) con cabezal externo de puntero-ranura (pointer-slot) en FP32 y puerta en cascada |
-| Parámetros totales | 361,6 M en el backbone; cabezal externo de 509.984 parámetros (2,04 MB) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | Cuantizado (cuantización específica no disponible); existe variante MLX 4-bit en Apple (169 MiB) y soporte de W4A16 QAT en la receta de entrenamiento |
-| Idiomas soportados | Inglés (entrenamiento y card) y chino (etiqueta del repositorio); el entrenamiento solo cubre inglés |
+| Arquitectura | Transformer causal 1D con self-attention estandar, sin mascaras 2D personalizadas; combina sondeo de estados ocultos, puntuacion bilineal de punteros (pointer scoring) y decodificacion forzada por prefijo sobre una cache KV compartida |
+| Parametros totales | 302,831M (0,303B) unicos con embeddings compartidos (correccion del autor respecto a la cifra informal previa de 361,6M) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Cuantizacion disponible en el repo (tag quantized); existe un bundle Apple MLX de 4 bits de 169 MiB; no se detallan otros esquemas |
+| Idiomas soportados | Ingles y chino segun metadatos; el entrenamiento de enrutamiento se realizo solo en ingles sintetico |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (librería transformers) |
-| Tamaño del repositorio | 0,6 GB |
-| Modelo base | taobao-mnn/MNN-Pocket-0.3B |
-| Pipeline | text-generation |
-| Etiquetas adicionales | tool-calling, mcp, structured-execution, edge-ai, quantized |
+| Formato de pesos | safetensors (libreria transformers); variante MLX 4-bit en repo separado |
 
 ## Arquitectura y entrenamiento
 
-PSD combina una selección de puntero solo en la fase de prefill con una decodificación de argumentos restringida por gramática, ambas ejecutadas sobre un backbone causal estándar de atención 1D con un único KV cache compartido. No se emplean máscaras de atención 2D personalizadas, ni se amplía el vocabulario: se reutilizan tokens de control reservados del tokenizador con escape determinista de la entrada. El mecanismo consta de un cabezal de puntero bilineal multi-etiqueta con unit-RMSNorm (1,837 MB) y una puerta en cascada MLP con margen de frontera `Delta_bnd` (0,203 MB), sumando 2,04 MB en FP32. Tras la primera etapa, el modelo puede terminar con cero tokens generados cuando la decisión es `abstain` o `escalate`, lo que evita por completo la fase de decodificación autoregresiva.
+PSD mantiene la arquitectura del backbone base (MNN-Pocket-0.3B, familia Qwen3 segun los tags) con self-attention causal 1D estandar, sin mascaras de atencion 2D personalizadas y sin ampliacion de vocabulario: reutiliza tokens reservados del tokenizer. Sobre ese backbone se anaden tres mecanismos ya conocidos que operan dentro de una misma cache KV compartida: sondeo/routing desde estados ocultos, puntuacion bilineal para seleccionar la herramienta del catalogo y decodificacion forzada por gramatica de prefijo para los argumentos. El autor declara explicitamente que no reclama teoria matematica nueva ni SOTA academico.
 
-El entrenamiento se realizó sobre 2.400 consultas sintéticas en inglés estructuradas en 3 plantillas fijas con el formato `server + op + k=v` por cada partición, sin corpus conversacional abierto, sin chino y con argumentos primitivos planos. La adaptación a dominios verticales se plantea mediante LoRA (r=32, alpha=64 sobre las proyecciones `q/k/v/o/gate/up/down`) junto con el cabezal FP32 de la etapa 1 sin congelar, entrenando con eliminaciones contrafactuales y reordenado dinámico del catálogo. En el benchmark interno de control de hogar inteligente (Benchmark #1) esta receta alcanza 98,33 % / 98,4 % sobre la variante cuantizada a 4 bits en MLX. En el caso de aplicar QAT W4A16 en la etapa 3C, congelar el cabezal de la etapa 1 penaliza 9,83 puntos porcentuales en A100 respecto al QAT completo (ablation A3).
+El entrenamiento se realizo sobre 2.400 consultas sinteticas en ingles con plantillas, divididas en 2.400 de entrenamiento y 600 de test, abarcando 18 y 6 servidores MCP respectivamente, con argumentos planos y sin corpus conversacionales abiertos ni datos en chino. El informe tecnico v1.3.1 documenta un postmortem de entrenamiento conjunto en el que se recomienda aplicar RMSNorm antes de la proyeccion y usar recorte de gradiente y tasas de aprendizaje desacoplados entre las cabezas de la etapa 1 y el LoRA del backbone; con clip_grad_norm_(1.0) compartido y estados ocultos sin normalizar, el grad_norm escala hasta 90,01 y la LoRA de la etapa 2 queda inanicionada.
 
 ## Capacidades
 
-- Selección de herramientas o operaciones de un catálogo discreto (MCP con K=32) mediante decodificación basada en punteros con solo prefill.
-- Generación de argumentos con restricciones gramaticales sobre el catálogo, con escape determinista de la entrada.
-- Abstención con salida temprana: cero tokens decodificados ante `abstain` o `escalate`, con latencia mínima.
-- Garantía estructural de 0,00 % de alucinación fuera del catálogo (el puntero solo indexa candidatos presentes).
-- Soporte de tool calling y de protocolo MCP en el dominio entrenado (plantillas `server + op + k=v`).
-- Capacidad de adaptación a dominios verticales (GUI de escritorio, dispositivos de hogar inteligente, habilidades robóticas) retrenando el cabezal de 2,04 MB o con LoRA sobre el backbone.
-- Multilingüismo limitado: el checkpoint está entrenado únicamente en inglés templado pese a las etiquetas del repositorio.
+- Generacion de texto con decodificacion restringida por gramatica de prefijo.
+- Tool calling y function calling mediante enrutamiento a un catalogo de herramientas MCP suministrado por el usuario.
+- Decodificacion de argumentos mediante punteros sobre valores del catalogo (pointer-slot decoding), con 0,00% de alucinacion fuera de catalogo por construccion.
+- Ejecucion estructurada en un unico paso de enrutamiento con cache KV compartida.
+- Capacidades multilingues limitadas: soporte declarado en ingles y chino, pero entrenamiento de enrutamiento exclusivamente en ingles.
+- Cuantizacion y despliegue en hardware de borde, incluida una variante MLX de 4 bits para Apple Silicon.
+- No dispone de capacidades de vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- **Enrutado de llamadas MCP en agentes de edge**: dado un catálogo de K=32 servidores y operaciones, el modelo selecciona en una sola pasada de prefill la operación solicitada y emite sus argumentos restringidos por gramática; su tamaño de 0,3 B permite ejecutarlo en local sin GPU dedicada.
-- **Control de hogar inteligente**: con la receta de adaptación LoRA y el cabezal sin congelar, alcanza 98,33 % de acierto en el Benchmark #1 del proyecto sobre dispositivos de un catálogo propio, con latencias muy reducidas al evitar la decodificación en los casos de abstención.
-- **Filtro de seguridad previo a ejecución**: como el modelo puede abstenerse con cero tokens generados y decide en la fase de prefill, se puede usar como primera barrera para rechazar consultas fuera de dominio antes de invocar herramientas reales, reduciendo coste frente a un router autoregresivo.
-- **Control de GUI de escritorio en automatización**: se pueden entrenar catálogos de controles y acciones de escritorio para que el modelo señalice el widget y emita los parámetros en una sola pasada; el bajo tamaño encaja en entornos de cliente sin red.
-- **Automatización de habilidades robóticas discretas**: catálogo de habilidades con argumentos primitivos planos; la naturaleza estructurada del puntero evita seleccionar habilidades inexistentes (0,00 % fuera de catálogo).
-- **Asistente de comandos en pipelines internos**: para APIs internas documentadas como catálogo, el modelo puede actuar como traductor de peticiones en lenguaje natural templado a la llamada correspondiente, sirviendo como base de bajo coste para prototipos antes de pasar a un modelo grande.
-- **Prototipado de routers de herramientas en entornos con presupuesto de memoria**: la variante MLX 4-bit (169 MiB) permite ejecutar el modelo en Mac y dispositivos Apple con un consumo de memoria mínimo para proyectos de investigación.
+- Enrutador de herramientas en asistentes MCP: el modelo recibe el catalogo de servidores y selecciona la herramienta y los argumentos en una sola pasada de decodificacion, lo que resulta adecuado por su mecanismo de punteros sobre catalogo y su cache KV unica.
+- Autorizacion y validacion previa de llamadas en pipelines de agentes: al restringir los argumentos al catalogo, se usa como primera capa para filtrar llamadas mal formadas antes de llegar a un ejecutor con permisos.
+- Automatizacion en dispositivos de borde: con 0,303B de parametros y una variante MLX 4-bit de 169 MiB, es viable en portatiles Apple Silicon y mini-PC para tareas de seleccion de funciones sin nube.
+- Rellenado de formularios y parametros desde plantillas: la decodificacion forzada por prefijo garantiza que cada campo se emita con el formato esperado, util en integraciones con APIs internas.
+- Prototipado e investigacion sobre decodificacion restringida: su funcion principal es servir de referencia reproducible para medir el equilibrio entre tokens ahorrados y ancho de banda en hardware concreto (el informe mide un punto de equilibrio de 5-6 tokens ahorrados en un M2 Ultra con 4 bits).
+- Base para fine-tuning especifico de dominio: dado que el autor advierte que la cobertura out-of-distribution cae al 0,6% en BFCL v3 live, se usa como punto de partida para ajustar modelos de enrutamiento en un dominio concreto.
+- Filtro de seguridad determinista complementario: combinado con una capa externa de politicas, sirve para detectar acciones destructivas o rutas no permitidas dentro del catalogo antes de ejecutarlas.
 
 ## Benchmarks y rendimiento
 
-La model card aporta mediciones internas y de evaluación de distribución fuera del entrenamiento (BFCL v3 live), aunque no publica una tabla de benchmarks clásicos (MMLU, HumanEval, GSM8K) en la información disponible.
-
-| Evaluación | Parámetro | Resultado |
-|---|---|---|
-| MCP interno (K=32) | Alucinación fuera de catálogo | 0,00 % |
-| MCP interno (K=32) | Error de vecino cercano | 0,00 % |
-| MCP interno (K=32) | Abstención en frío en L4 vs ejecución en frío | 15,6 × más rápida |
-| MCP interno (K=32) | Abstención en caliente vs AR+GBNF (0,3B y 4B) | 3,05×–3,42× más rápida |
-| BFCL v3 live (n=2.190, mean K=2,93) | Cobertura de ejecución por defecto | 0,6 % |
-| BFCL v3 live | AUROC con puntuación única | 0,32–0,54 |
-| BFCL v3 live (TEST, n=1.122) | Cobertura p_exec@FPR<=5 % | 3,7 % (con 51,2 % de riesgo de error) |
-| BFCL v3 live | AURC | 0,57–0,62 (frente a 0,61 de aceptar todo) |
-| BFCL v3 live | Top-1 de puntero sin puerta | 66,3 % (frente a 42,1 % aleatorio) |
-| Benchmark #1 hogar inteligente (LoRA + cabezal sin congelar, MLX 4-bit) | Alcanza | 98,33 % / 98,4 % |
+No se han publicado resultados de benchmarks en la informacion disponible que sean validos como rendimiento academico. La model card incluye una tabla de MCP con K=32 obtenida sobre un benchmark sintetico de plantillas en ingles (2.400 train / 600 test, 18 / 6 servidores) que, segun la propia auditoria posterior, contiene atajos de catalogo ciego con puntuaciones del 99,44% al 100%. El autor pide tratar esos numeros estrictamente como registro de cordura del checkpoint y de paridad de cuantizacion, no como SOTA. Se menciona tambien una evaluacion clean-room sobre BFCL v4 con particion personalizada de herramientas no comparable al leaderboard oficial, cuyos resultados numericos no se detallan en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: no hay cifras de VRAM explícitas en la información disponible. Para un backbone de 361,6 M de parámetros, una carga en FP16 ronda aproximadamente 0,7 GB de pesos; en cuantización 4-bit el paquete MLX del proyecto ocupa 169 MiB, lo que sugiere un consumo total inferior a 1 GB.
-- **GPU recomendadas**: L4 (mediciones aportadas en la card para la comparativa de latencia de abstención en frío); A100 en la ablation de QAT. Para el tamaño 0,3B cabe con holgura en cualquier GPU moderna de consumo.
-- **Cabeza en GPU consumer**: sí, en GPU integrada y discreta de consumo (RTX 3060, RTX 4090, Apple Silicon), y también en dispositivos CPU/NPU de edge.
-- **Opciones de despliegue**: librería transformers; paquete MLX 4-bit para Apple Silicon; soporte de cuantización W4A16 QAT en el flujo de entrenamiento; el resto de opciones (vLLM, llama.cpp, Ollama, TGI) no están documentadas en la información disponible.
-- **Latencia y throughput estimados**: no se publican valores absolutos en ms/token; solo ratios relativos (15,6× abstención en frío en L4, 3,05×–3,42× abstención en caliente frente a AR+GBNF).
+- VRAM estimada: no disponible para pesos completos en precision original; el bundle Apple MLX de 4 bits ocupa 169 MiB, lo que situa la inferencia por debajo de 1 GB en GPU o memoria unificada.
+- GPU recomendadas: no se especifican en la informacion disponible; por tamano, cabe en cualquier GPU consumer moderna y en Apple Silicon (el informe cita mediciones reales en un Apple M2 Ultra con cuantizacion 4 bits).
+- Cabe en GPU consumer: si, practicamente en cualquier GPU consumer actual y en mini-PC con poca VRAM.
+- Opciones de despliegue: transformers con safetensors (libreria declarada), MLX en Apple Silicon y MNN (herencia del backbone taobao-mnn/MNN-Pocket-0.3B). No se confirma soporte de vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: el informe tecnico reporta un punto de equilibrio de 5-6 tokens ahorrados respecto a la decodificacion estandar en un M2 Ultra con 4 bits; no se publican cifras absolutas de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Bask2021/pointer-slot-decoding-0.3b-mcp | 361,6 M (backbone) + 2,04 MB de cabezal | No disponible | Top-1 de puntero 66,3 % en BFCL v3 live sin puerta; 0,00 % fuera de catálogo en dominio | Apache-2.0 | Hugging Face (repo principal), ModelScope, paquete MLX 4-bit |
-| taobao-mnn/MNN-Pocket-0.3B (modelo base) | 361,6 M | No disponible | No disponible en la información proporcionada | Apache-2.0 | Hugging Face |
-| Router autoregresivo con gramática (AR+GBNF) | Depende del modelo | Depende del modelo | Abstención en caliente 3,05×–3,42× más lenta que PSD | No aplica | No aplica |
-| Otros routers de herramientas de tamaño comparable | No disponible | No disponible | No disponible | No disponible | No disponible |
+| PSD 0.3B Prototype (este) | 0,303B | no disponible | Enrutamiento MCP con punteros y gramatica de prefijo | Apache-2.0 | Hugging Face, MLX 4-bit, espejo en ModelScope |
+| taobao-mnn/MNN-Pocket-0.3B (base) | 0,303B | no disponible | LLM compacto de proposito general | no disponible en la informacion | Hugging Face |
+| Modelos de tool calling sub-1B de otros autores | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La comparativa cuantitativa frente a alternativas de la misma categoria no esta disponible en la informacion proporcionada; el unico punto de referencia solido es el modelo base del que deriva.
 
 ## Limitaciones y advertencias
 
-- **No es un enrutador conversacional listo para uso general**: fue entrenado solo con 2.400 consultas sintéticas en inglés templado, sin chino, sin corpus conversacional abierto y con argumentos primitivos planos. Fuera de dominio el rendimiento se degrada de forma severa.
-- **Rendimiento fuera de dominio muy bajo**: en BFCL v3 live la cobertura de ejecución por defecto cae al 0,6 %, el AUROC se sitúa entre 0,32 y 0,54, y recalibrar el umbral no recupera precisión utilizable (3,7 % de cobertura a 51,2 % de riesgo de error). El AURC (0,57–0,62) apenas supera el de aceptar todo (0,61).
-- **Sesgos conocidos**: no se documentan análisis de sesgo en la información disponible; el entrenamiento con plantillas sintéticas limita la cobertura lingüística y de expresiones.
-- **Alucinación**: la garantía de 0,00 % fuera de catálogo proviene de la propia construcción del puntero, no de una capacidad de razonamiento; el modelo no puede proponer herramientas fuera del catálogo.
-- **La seguridad no está garantizada por la garantía de catálogo**: el 0,00 % de alucinación fuera de catálogo no previene invocaciones peligrosas dentro del catálogo (operaciones destructivas o con permisos excesivos). El autor recomienda una capa de política externa para acciones destructivas, rutas y permisos.
-- **Limitación de idioma**: el repositorio etiqueta inglés y chino, pero el entrenamiento solo incluye inglés.
-- **Requisito de adaptación por dominio**: para uso productivo es necesario aplicar la receta LoRA (r=32, alpha=64) con el cabezal FP32 sin congelar; congelar el cabezal en el flujo de QAT W4A16 cuesta 9,83 puntos porcentuales.
-- **Licencia**: Apache-2.0, permisiva para uso comercial, sin restricciones adicionales documentadas.
-- **Advertencia de producción**: el modelo no es apto como componente crítico sin adaptación y sin una capa de seguridad externa.
+- No es un enrutador conversacional zero-shot: solo se entreno con 2.400 consultas sinteticas en ingles con plantillas, sin chino, sin corpus conversacionales abiertos y con argumentos planos.
+- En BFCL v3 live zero-training (n=2.190, fuera de distribucion), la cobertura por defecto cae al 0,6% y AUROC se situa en 0,32-0,54. El autor exige fine-tuning especifico de dominio para cualquier aplicacion real.
+- Los numeros de MCP con K=32 provienen de un benchmark sintetico con atajos de catalogo del 99,44% al 100%; no deben citarse como resultado academico.
+- La ausencia del 0,00% de alucinacion fuera de catalogo no impide llamadas peligrosas dentro del catalogo: hay que aplicar comprobaciones deterministas de acciones destructivas, rutas y permisos en una capa externa.
+- Entrenamiento conjunto delicado: sin RMSNorm previo a la proyeccion y sin recorte de gradiente y tasas desacopladas, el grad_norm alcanza 90,01 y la LoRA de la etapa 2 no converge.
+- Licencia Apache-2.0, permisiva para uso comercial, pero el estado de prototipo y los avisos de la model card hacen desaconsejable su uso en produccion sin evaluacion propia.
+- Longitud de contexto no especificada en la informacion disponible, lo que limita la planificacion de escenarios con catalogos muy grandes.
+- El repo tiene un historial minimo (0 descargas, 1 like) y la version actual es v1.3.1, que reemplaza el marco academico anterior v1.2.4; conviene revisar el postmortem antes de reutilizar los resultados previos.
 
 ## Enlaces
 
-- [Hugging Face: Bask2021/pointer-slot-decoding-0.3b-mcp](https://huggingface.co/Bask2021/pointer-slot-decoding-0.3b-mcp)
-- [Página del proyecto](https://psd.bakeyzhang.dev)
-- [Repositorio en GitHub](https://github.com/yes999zc/pointer-slot-decoding)
-- [Paper PDF v1.2.4](https://github.com/yes999zc/pointer-slot-decoding/releases/download/v1.2.4/paper_en.pdf)
-- [Zenodo DOI](https://doi.org/10.5281/zenodo.25436807)
-- [Paquete Apple MLX 4-bit](https://huggingface.co/Bask2021/pointer-slot-decoding-0.3b-mcp-mlx-4bit)
-- [Mirror en ModelScope](https://www.modelscope.ai/models/CONG_ZHANG/pointer-slot-decoding-0.3b-mcp)
-- [Modelo base: taobao-mnn/MNN-Pocket-0.3B](https://huggingface.co/taobao-mnn/MNN-Pocket-0.3B)
+- Modelo en Hugging Face: https://huggingface.co/Bask2021/pointer-slot-decoding-0.3b-mcp
+- Bundle Apple MLX 4-bit: https://huggingface.co/Bask2021/pointer-slot-decoding-0.3b-mcp-mlx-4bit
+- Repositorio GitHub: https://github.com/yes999zc/pointer-slot-decoding
+- Release v1.3.1 y postmortem: https://github.com/yes999zc/pointer-slot-decoding/releases/tag/v1.3.1
+- Informe tecnico en ingles (PDF): https://github.com/yes999zc/pointer-slot-decoding/releases/download/v1.3.1/tech_report_en.pdf
+- Informe tecnico en chino (PDF): https://github.com/yes999zc/pointer-slot-decoding/releases/download/v1.3.1/tech_report_zh.pdf
+- Pagina del proyecto: https://psd.bakeyzhang.dev
+- DOI en Zenodo: https://doi.org/10.5281/zenodo.25436807
+- Espejo en ModelScope: https://www.modelscope.ai/models/CONG_ZHANG/pointer-slot-decoding-0.3b-mcp
+- Modelo base: https://huggingface.co/taobao-mnn/MNN-Pocket-0.3B

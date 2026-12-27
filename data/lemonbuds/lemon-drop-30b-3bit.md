@@ -2,106 +2,123 @@
 
 ## Resumen
 
-Lemon Drop 30B 3-bit es una cuantización a 3 bits del modelo Muse Glimmer 1.5 30B de Meta, desarrollada por el usuario independiente Lemonbuds. No es un modelo nuevo ni ha sido entrenado adicionalmente: es una conversión de los pesos originales a un formato propio pensado para inferencia de texto rápido en procesadores sin tarjeta gráfica, concretamente en CPU x86 con extensiones AMX (Xeon Sapphire Rapids o posteriores). El paquete pesa 14,5 GB en disco (12,95 GB de matrices) y ocupa unos 13,6 GB en memoria.
+Lemon Drop 30B 3-bit es una cuantización a 3 bits del modelo Muse Glimmer 1.5 30B de Meta, desarrollada por Lemonbuds. No se trata de un modelo nuevo ni de un ajuste fino: es una recolocación de los pesos originales con valores distintos y un formato propietario que solo lee el motor CPU-LLMs del mismo autor. Su objetivo es ejecutar un modelo de 30.000 millones de parámetros en procesadores x86 sin tarjeta gráfica, con un tamaño de descarga de 14,5 GB (12,95 GB de matrices, más tablas de vocabulario y un drafter para decodificación especulativa) y unos 13,6 GB en memoria.
 
-El modelo conserva la ventana de contexto de hasta 131.072 tokens del original y declara soporte de decodificación especulativa mediante un drafter incluido en el paquete. Incluye únicamente la parte de texto: la componente de imagen del modelo base no está presente. Su relevancia actual radica en proponer una alternativa de cuantización que, según sus mediciones, queda más cerca del modelo BF16 original que la cuantización INT4 publicada por terceros (KL × 1000 de 57,3 frente a 67,8 en texto y de 43,4 frente a 40,5 en respuestas), a costa de un formato incompatible con llama.cpp y transformers.
+El modelo conserva una ventana de contexto de hasta 131.072 tokens y está pensado para CPUs con AMX (Xeon Sapphire Rapids o posteriores), aunque funciona con AVX-512 y AVX2 a menor velocidad. Según la model card, alcanza 18,3 tokens/s en preguntas cortas de código y 12,0 tokens/s tras 127.377 tokens de contexto con cuatro núcleos virtuales. La licencia es Apache 2.0 sobre los pesos cuantizados, pero la model card aclara que Meta no ha aprobado ni participado en esta versión, lo que introduce una advertencia relevante para producción.
 
-La licencia es Apache 2.0, la misma que el original, y los idiomas soportados son únicamente inglés.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer de 52 capas (arquitectura del modelo base Muse Glimmer 1.5 30B; no se especifica si es densa o MoE) |
-| Parametros totales | 30B (modelo base) |
-| Parametros activos | no disponible |
-| Longitud de contexto | Hasta 131.072 tokens; en un equipo con 16 GB de RAM y sin otros procesos, `chat.py` admite 65.536 |
-| Tipos de cuantizacion | 3 bits (aproximadamente la mitad de los pesos, como índice de pares en un libro de 64 pares), 4 bits (resto), 8 bits (embeddings), 3 bits (drafter), 4 bits (matriz de salida) |
+| Arquitectura | Transformer de la familia Muse Glimmer (no se detalla la variante interna en la información disponible) |
+| Parámetros totales | 30B (modelo base Muse Glimmer 1.5 30B); pesos cuantizados a 3 bits |
+| Parámetros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | Hasta 131.072 tokens; 65.536 en un equipo con 16 GB de RAM libre |
+| Tipos de cuantización | 3 bits, formato propietario del motor CPU-LLMs |
 | Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Propietario del motor CPU-LLMs (engines/glimmer); incompatible con llama.cpp y transformers |
+| Formato de pesos | Formato propietario de CPU-LLMs; no compatible con llama.cpp ni transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Muse Glimmer 1.5 30B de Meta, con una arquitectura transformer de 52 capas según la model card de la cuantización. No se han publicado en la información disponible detalles sobre la composición del dataset de entrenamiento del original, el número de tokens empleados, ni si se usó RLHF o DPO.
+El modelo es una cuantización de Muse Glimmer 1.5 30B de Meta a 3 bits, sin entrenamiento adicional. La model card no describe la arquitectura interna del modelo base ni los datos de entrenamiento, número de tokens o técnicas de alineación (RLHF/DPO) empleadas; toda esa información pertenece al modelo original de Meta y no está incluida en la ficha. El formato de pesos es propietario: incluye un drafter que habilita decodificación especulativa para acelerar la generación en CPU, lo que explica la mejora de velocidad frente a otras cuantizaciones de 3 bits en llama.cpp (18,3 tokens/s frente a 2,06 tokens/s en prompts de código según la comparativa publicada por el autor).
 
-La cuantización se realizó sin ningún paso de gradiente: cada matriz de las 52 capas se ajustó mediante regresión ridge a lo que computa el modelo BF16 original y después se redondeó con realimentación de error, usando 137.000 tokens de textos públicos y de respuestas generadas por el propio modelo. Aproximadamente la mitad de los pesos usan 3 bits codificados como índice de dos pesos en un libro de 64 pares, y el resto usa 4 bits; los embeddings se quedan en 8 bits, la matriz de salida en 4 bits y el drafter de Meta en 3 bits. El paquete incluye el drafter que habilita la decodificación especulativa.
+La innovación técnica principal es la combinación de cuantización a 3 bits con decodificación especulativa específica para CPU. La model card reporta una distancia KL × 1000 respecto al original de 16 bits de 57,3 en texto y 43,4 en respuestas del modelo, frente a 67,8 y 40,5 de los pesos INT4 de Meta; en 60 conversaciones públicas la distancia es de 94,8 frente a 71,0 de INT4. La parte de visión del modelo original no está incluida: es un modelo exclusivamente de texto.
 
 ## Capacidades
 
-- Generación de texto en inglés con contexto largo de hasta 131.072 tokens.
-- Razonamiento con niveles de esfuerzo (reasoning low y reasoning high), evaluado en AIME, GPQA, LiveCodeBench y MMLU-Pro.
-- Generación de código, evaluada con HumanEval+, MBPP+ y LiveCodeBench.
-- Seguimiento de instrucciones, evaluado con IFBench.
-- Decodificación especulativa mediante el drafter incluido en los pesos.
-- Inferencia en CPU x86 (Linux) optimizada para AMX, con soporte funcional aunque más lento en AVX-512 y AVX2.
-- Capacidades multilingües: únicamente inglés declarado.
-- Capacidades de visión: no incluidas (la parte de imagen del original se ha descartado).
-- Tool calling o function calling: no disponible en la información proporcionada.
+- Generación de texto y razonamiento de nivel alto (la model card cita configuraciones de "reasoning high" en varios benchmarks).
+- Generación y resolución de código: HumanEval+, MBPP+, LiveCodeBench v6.
+- Razonamiento matemático: AIME 2026.
+- Razonamiento científico y de múltiples pasos: GPQA Diamond.
+- Seguimiento de instrucciones: IFBench.
+- Capacidad de contexto largo: la model card reporta haber respondido 26 de 26 preguntas sobre un documento de 127.377 tokens y superado 7 de 8 tareas de código con tests ocultos.
+- Decodificación especulativa integrada mediante drafter propio.
+- Solo texto: no incluye la componente de imagen del modelo base.
+- Idioma: inglés únicamente según los metadatos.
+- No se menciona soporte explícito de tool calling ni de agentes en la información disponible.
 
 ## Casos de uso
 
-- Asistente de programación en servidores sin GPU: el modelo puede ejecutarse en Xeon Sapphire Rapids con AMX y dar 18,3 tokens/s en preguntas cortas de código con 4 núcleos virtuales, lo que permite integrarlo en entornos de desarrollo remotos o terminales.
-- Procesamiento de documentos largos en CPU: con la ventana de 131.072 tokens (65.536 en 16 GB de RAM), puede analizar repositorios, informes o logs extensos sin recortar el contexto, tarea idónea en máquinas de análisis sin acelerador.
-- Evaluación y prototipado en investigación: al estar bajo Apache 2.0 y ocupar 13,6 GB de memoria, permite a investigadores probar un modelo de 30B en hardware modesto y compararlo con versiones INT4.
-- Atención al cliente automatizada: conversaciones multi-turno largas en inglés, manteniendo cabeceras de contexto gracias a la ventana extendida y a que su perplejidad en documentos largos (27,4) se mantiene cerca del original.
-- Generación de código en plataformas de fricción baja: para entornos donde no se puede instalar una GPU, el motor C++ (libglimmer.so) y el formato propio permiten despliegue offline sin dependencias pesadas.
-- Tareas de razonamiento en lotes nocturnos: los resultados en AIME 2026 (93,3%) y GPQA Diamond (88,0%) con reasoning high permiten usarlo como motor de prueba en pipelines asíncronos en servidores de cálculo sin GPU.
-- Portabilidad a entornos aislados: un único directorio de 14,5 GB con checksum SHA-256 y el motor compilado con g++ permiten desplegar el modelo en máquinas aisladas sin conexión a internet.
+- Generación de código en equipos sin GPU: el modelo funciona en Xeon con AMX y consigue 18,3 tokens/s en preguntas cortas de código, lo que permite usarlo en estaciones de desarrollo o servidores sin acelerador gráfico.
+- Procesamiento de documentos largos en local: con 131.072 tokens de contexto (65.536 en máquinas de 16 GB), se pueden pasar libros técnicos, informes o bases de código completas para preguntas y resúmenes.
+- Asistentes de programación en entornos aislados: al ser un modelo de 30B cuantizado a 3 bits ejecutable en CPU, encaja en entornos con restricciones de red o de hardware donde no se puede usar un modelo en la nube ni una GPU.
+- Tareas de razonamiento matemático y científico en batch: los resultados en AIME 2026 (93,3 %) y GPQA Diamond (88,0 %) con razonamiento alto permiten usarlo para problemas de cálculo y ciencias en modo offline.
+- Evaluación de cumplimiento de instrucciones en pipelines internos: con un IFBench del 74,2 %, puede servir para tareas estructuradas de extracción y transformación de texto en inglés.
+- Servidores de inferencia CPU multiinquilino con baja concurrencia: el rendimiento es de un usuario; con cuatro núcleos virtuales mantiene 12,0 tokens/s tras más de 127.000 tokens, adecuado para uso interactivo individual más que para alta concurrencia.
+- Sustitución de pesos INT4 en máquinas con menos de 24 GB de RAM: el autor recomienda INT4 por encima de 24 GB o en Mac, pero esta versión a 3 bits permite mantener el modelo en memoria en equipos de 16 GB.
 
 ## Benchmarks y rendimiento
 
-| Test | Puntuación (Lemon Drop 3-bit) | Meta INT4 (publicado por terceros) |
-|---|---|---|
-| HumanEval+, 164 tareas, reasoning low | 93,9% | 92,7% |
-| MBPP+, 378 tareas, reasoning low | 78,6% | no disponible |
-| AIME 2026, 30 tareas, reasoning high | 93,3% (rango 95%: 79-98) | 80,0% con reasoning low |
-| GPQA Diamond, 50 preguntas, reasoning high | 88,0% (76-94) | no disponible |
-| LiveCodeBench v6, 40 problemas, reasoning high | 82,5% (68-91) | 66,9% con reasoning low |
-| MMLU-Pro, 70 preguntas, reasoning high | 84,3% (74-91) | no disponible |
-| IFBench, muestra equilibrada de 131, reasoning high | 74,2% (66-82) | no disponible |
+| Test | Lemon Drop 30B 3-bit | Pesos INT4 de Meta | Otros modelos publicados |
+|---|---:|---|---|
+| HumanEval+, 164 problemas, razonamiento bajo | 93,9 % (rango 89-97) | 92,7 % | o1-preview 89,0; Qwen2.5-Coder-32B 87,2; GPT-4o 87,2 |
+| MBPP+, 378 problemas, razonamiento bajo | 78,6 % (74-82) | no encontrado | o1-preview 80,2; Qwen2.5-Coder-32B 77,0 |
+| AIME 2026, 30 problemas, razonamiento alto | 93,3 % (79-98) | 80,0 % con razonamiento bajo | Qwen3.6-27B 94,1; Gemma 4 31B 89,2 |
+| GPQA Diamond, 50 preguntas, razonamiento alto | 88,0 % (76-94) | no encontrado | Qwen3.8-27B 89,2; Gemma 4 31B 85,7 |
+| LiveCodeBench v6, 40 problemas, razonamiento alto | 82,5 % (68-91) | 66,9 % con razonamiento bajo | Qwen3.8-27B 90,3; Gemma 4 31B 80,0 |
+| MMLU-Pro, 70 preguntas, razonamiento alto | 84,3 % (74-91) | no encontrado | Qwen3.6-27B 86,2; Gemma 4 31B 85,2 |
+| IFBench, muestra equilibrada de 131, razonamiento alto | 74,2 % (66-82) | no encontrado | Qwen3.8-27B 79,5; Gemma 4 31B 76,0 |
 
-Ambas columnas proceden de harness diferentes, según el autor. En una prueba de contexto largo con un documento de 127.377 tokens, el modelo respondió correctamente 26 de 26 preguntas y superó 7 de 8 tareas de código. Como medida de fidelidad al original, la distancia KL × 1000 es de 57,3 en texto y 43,4 en respuestas, frente a 67,8 y 40,5 de la INT4 de Meta.
+Notas de rendimiento publicadas en la model card:
+
+- Contexto largo: tras un documento de 127.377 tokens, respondió 26 de 26 preguntas y pasó 7 de 8 tareas de código con tests ocultos.
+- Velocidad en CPU (cuatro núcleos virtuales de Xeon con AMX, un usuario): 18,3 tokens/s en preguntas cortas de código; 12,0 tokens/s tras 127.377 tokens de contexto.
+- Comparativa de velocidad: INT4 de Meta con el mismo motor da 13,2 tokens/s en 40 tareas variadas y 10,2 tras 127.377 tokens; llama.cpp con pesos UD-IQ3_XXS y drafter da 2,06 tokens/s en diez prompts de código, frente a 15,5 en turnos con este motor (7,5 veces más rápido).
+- Distancia al original de 16 bits (KL × 1000): 57,3 en texto y 43,4 en respuestas, frente a 142,7 y 77,1 de IQ3_XXS de Magnitude (10,5 GB frente a 11,9 GB de este modelo).
+- En 60 conversaciones públicas con 44.281 lugares, los pesos INT4 de Meta quedan más cerca del original (71,0 frente a 94,8).
 
 ## Requisitos de hardware
 
-- Memoria en disco: 14,5 GB de descarga; 13,6 GB en memoria durante la inferencia.
-- Memoria RAM: 16 GB permiten un contexto de 65.536 tokens según el autor; 24 GB o más permiten la ventana completa y hacen preferible la INT4 de Meta.
-- CPU objetivo: Linux sobre x86 con un Xeon con AMX (Sapphire Rapids o posterior). Funciona en AVX-512 y AVX2, pero más lento.
-- Consumo: 4 núcleos virtuales de un Xeon con AMX dan 18,3 tokens/s en preguntas cortas de código y 12,0 tokens/s tras 127.377 tokens de contexto.
-- GPU: no disponible; el modelo está diseñado para CPU y el autor indica que no se ha probado con el modelo entero en un procesador de escritorio ni en Mac.
-- Despliegue: motor CPU-LLMs (engines/glimmer) con la librería `libglimmer.so` y el script `chat.py`; no funciona con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: únicamente las cifras del párrafo anterior; no consta otra medición.
+- Tamaño: 14,5 GB de descarga (12,95 GB de matrices más drafter y tablas); unos 13,6 GB en memoria.
+- Contexto máximo: 131.072 tokens; con 16 GB de memoria y nada más en ejecución, `chat.py` permite 65.536 tokens y recorta automáticamente la ventana si no hay memoria.
+- CPU: Linux x86 con g++ 13 o posterior. El objetivo es Xeon con AMX (Sapphire Rapids o posterior); con AVX-512 o AVX2 funciona pero más lento.
+- GPU: no es necesaria; el modelo está pensado para procesadores sin tarjeta gráfica. La model card no recomienda GPU para esta versión.
+- Memoria RAM: con 24 GB o más, o en Mac, el autor recomienda los pesos INT4 de Meta en lugar de esta cuantización.
+- Motor de despliegue: exclusivamente CPU-LLMs (repositorio github.com/Lemonbuds/CPU-llms, directorio engines/glimmer). No funciona con llama.cpp ni con transformers.
+- Instalación: script `setup.py` del motor que compila los kernels, descarga los pesos, los verifica y abre una conversación; también se puede hacer manualmente con `g++ -O3 -march=native -std=c++17 -shared -fPIC engine.cpp -o libglimmer.so -lpthread` y `chat.py`.
+- Rendimiento: 18,3 tokens/s en preguntas cortas de código y 12,0 tokens/s tras 127.377 tokens con cuatro núcleos virtuales de Xeon con AMX y un usuario.
+- Alternativa posterior: Lemon Zest 30B 3-bit es más pequeño y más cercano al original, para procesadores x86 con AVX-512 VBMI (Intel Ice Lake o posterior, AMD Zen 4 o posterior).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Calidad relativa | Licencia | Formato / motor |
+| Modelo | Parámetros | Contexto | Licencia | Formato / motor | Rendimiento destacado |
 |---|---|---|---|---|---|
-| Lemon Drop 30B 3-bit | 30B (base) | 131.072 | KL × 1000: 57,3 (texto), 43,4 (respuestas) | Apache 2.0 | Propio (CPU-LLMs) |
-| Muse Glimmer 1.5 30B INT4 (seudonym) | 30B (base) | no disponible | HumanEval+ 92,7%; KL × 1000: 67,8 / 40,5 | Apache 2.0 (heredada) | MLX 4-bit |
-| Muse Glimmer 1.5 30B (original BF16) | 30B | 131.072 | Referencia (KL 0) | Apache 2.0 | safetensors |
+| Lemon Drop 30B 3-bit | 30B (3 bits) | 131.072 | Apache 2.0 | Propietario CPU-LLMs | HumanEval+ 93,9 %; AIME 2026 93,3 %; 18,3 tok/s en CPU |
+| Muse Glimmer 1.5 30B INT4 (Meta) | 30B (4 bits) | No indicado en la información disponible | No indicado en la información disponible | Pesos INT4 de Meta | HumanEval+ 92,7 %; AIME 2026 80,0 %; 13,2 tok/s en el mismo motor |
+| Magnitude IQ3_XXS (GGUF) | 30B (3 bits) | No indicado en la información disponible | No indicado en la información disponible | GGUF / llama.cpp | Distancia KL × 1000 de 142,7 en texto y 77,1 en respuestas; 10,5 GB |
+| Qwen3.8-27B | 27B | No indicado en la información disponible | No indicado en la información disponible | No indicado en la información disponible | LiveCodeBench v6 90,3 %; IFBench 79,5 % |
+| Gemma 4 31B | 31B | No indicado en la información disponible | No indicado en la información disponible | No indicado en la información disponible | MMLU-Pro 85,2 %; AIME 2026 89,2 % |
 
-Comparativa limitada a variantes del mismo modelo base; no se dispone de datos de otros modelos de tamaño similar en la información proporcionada.
+La comparativa con Qwen3.8-27B y Gemma 4 31B aparece en la model card como referencia de otros modelos publicados, no como resultados obtenidos con este motor.
 
 ## Limitaciones y advertencias
 
-- Hereda todas las limitaciones, riesgos y avisos de uso de Muse Glimmer 1.5 30B de Meta, y le aplica la política de uso del original.
-- Puede afirmar cosas falsas con seguridad y escribir código inseguro; no ha recibido pruebas de seguridad propias.
-- Solo está en inglés; los usos en castellano no están soportados ni evaluados.
-- Calibrado para prosa y código en inglés: los documentos con fórmulas o documentos extensos dentro de un chat quedan algo más lejos del original que la INT4.
-- La perplejidad en un documento largo mixto es peor que la de la INT4 (27,4 frente a 21,8), aunque más cercana a la del original.
-- La velocidad tras 127.377 tokens se midió con un contexto leído por los pesos INT4 de Meta, y 8 de esas 40 respuestas se cortaron a 768 tokens.
-- Las mediciones se realizaron íntegramente en un tipo de servidor; no se ha probado en CPU de escritorio ni en Mac.
-- El formato es propietario y excluyente: no se carga en llama.cpp ni en transformers, lo que limita la portabilidad y las herramientas del ecosistema.
-- No es un modelo oficial de Meta ni cuenta con su aprobación; Muse y Meta son marcas registradas de Meta.
+- Formato propietario: no es compatible con llama.cpp ni con transformers; requiere el motor CPU-LLMs del autor.
+- No es un modelo oficial de Meta: la model card indica que Meta no ha aprobado ni participado en esta versión, lo que puede afectar a su viabilidad como dependencia en producción.
+- La licencia Apache 2.0 se aplica sobre los pesos cuantizados, pero no se aclara en la información disponible la relación con la licencia del modelo base.
+- Solo inglés: los metadatos indican `language: en`; no hay soporte multilingüe declarado.
+- Solo texto: la componente de imagen del modelo base no está incluida.
+- Rendimiento medido para un usuario: las cifras de velocidad corresponden a una sola sesión; no hay datos de concurrencia ni de throughput agregado.
+- Requiere Linux x86 y g++ 13 o posterior; no hay soporte declarado para Windows ni macOS (en Mac el autor recomienda los pesos INT4 de Meta).
+- Distancia al original mayor que INT4 en conversaciones: en 60 conversaciones públicas, la distancia KL × 1000 es 94,8 frente a 71,0 de INT4.
+- Riesgo de alucinación: no se publican evaluaciones específicas de factualidad en la información disponible; como cuantización a 3 bits, la degradación frente al original de 16 bits debe tenerse en cuenta.
+- Sesgos: la model card no documenta sesgos conocidos; deben heredarse del modelo base de Meta, no descritos en la información disponible.
+- El autor recomienda usar los pesos INT4 de Meta si se dispone de 24 GB de memoria o más, o en Mac; esta versión es una alternativa para equipos limitados a 16 GB.
+- Existe una versión posterior, Lemon Zest 30B 3-bit, más pequeña y más cercana al original y a velocidad similar, para x86 con AVX-512 VBMI; Lemon Drop queda congelado y los resultados de benchmarks publicados corresponden a esta versión.
+- Repositorio con 0 descargas y 0 likes en el momento de la ficha: modelo recién publicado, sin validación comunitaria.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Lemonbuds/Lemon-Drop-30B-3bit
+- Modelo en Hugging Face: https://huggingface.co/Lemonbuds/Lemon-Drop-30B-3bit
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Política de uso del modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/main/USAGE_POLICY.md
-- Motor de inferencia: https://github.com/Lemonbuds/CPU-llms/tree/main/engines/glimmer
-- Método de cuantización: https://github.com/Lemonbuds/CPU-llms/tree/main/engines/glimmer/rounding
-- Resultados y condiciones de evaluación: https://github.com/Lemonbuds/CPU-llms/blob/main/docs/results.md
-- Referencia de la cuantización INT4 de Meta: https://huggingface.co/seudonym/Muse-Glimmer-1.5-30B-QAD-INT4-MLX-4bit
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Versión posterior Lemon Zest: https://huggingface.co/Lemonbuds/Lemon-Zest-30B-3bit
+- Motor CPU-LLMs: https://github.com/Lemonbuds/CPU-llms/tree/main/engines/glimmer
+- Resultados de velocidad y ajustes: https://github.com/Lemonbuds/CPU-llms/tree/main/results/runs
+- Referencia de pesos INT4 (MLX): https://huggingface.co/seudonym/Muse-Glimmer-1.5-30B-QAD-INT4-MLX-4bit
+- Referencia de pesos IQ3_XXS (GGUF): https://huggingface.co/magnitudedev/Muse-Glimmer-1.5-30B-GGUF
+- Evaluaciones HumanEval/MBPP (EvalPlus): https://evalplus.github.io/leaderboard.html
+- Qwen3.6-27B: https://huggingface.co/Qwen/Qwen3.6-27B
+- Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
+- Gemma 4 31B: https://huggingface.co/google/gemma-4-31B-it
+- Artículo arXiv referenciado en las etiquetas: arxiv:2610.24628 (sin URL directa en la información disponible)

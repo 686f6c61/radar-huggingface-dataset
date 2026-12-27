@@ -2,124 +2,123 @@
 
 ## Resumen
 
-Zamba2-1.2B-instruct es un modelo de lenguaje de 1.200 millones de parámetros desarrollado originalmente por Zyphra, basado en una arquitectura híbrida que combina un backbone Mamba2 de tipo selective-scan con un único bloque transformer compartido que se aplica en seis posiciones intercaladas. Esta ficha corresponde concretamente a la conversión realizada por la comunidad litert-community al formato LiteRT-LM (`.litertlm`), pensada para inferencia en dispositivo (on-device) mediante el runtime LiteRT-LM de Google AI Edge.
+Zamba2-1.2B-instruct en formato LiteRT-LM es la conversión de Zyphra/Zamba2-1.2B-instruct al formato `.litertlm` de Google, pensado para inferencia en dispositivo (on-device). El modelo original lo desarrolla Zyphra y emplea una arquitectura híbrida poco habitual: un backbone Mamba2 de 32 capas (selective scan) combinado con un único bloque transformer compartido que se aplica en 6 posiciones intercaladas, cada una especializada mediante adaptadores LoRA. El resultado es un modelo de 1.200 millones de parámetros con atención compartida, lo que reduce drásticamente el coste de memoria y cómputo frente a un transformer denso equivalente.
 
-El modelo resuelve el problema de ejecutar un LLM conversacional en hardware de borde —smartphones Android, iPhone y placas como Raspberry Pi 5— sin depender de la nube. Para ello se distribuye una única variante cuantizada a int8 dinámico en capas lineales y embeddings, mientras que las convoluciones y el mecanismo de scan permanecen en coma flotante; las activaciones se declaran en fp32 para la ruta GPU. El archivo ocupa 1,33 GB y requiere LiteRT-LM ≥ 0.15.
+La conversión a LiteRT-LM permite ejecutar el modelo en móviles Android, iOS y placas como Raspberry Pi 5 mediante el runtime `litert-lm`, con una cuantización int8 dinámica en capas lineales y embeddings que deja las convoluciones y el scan en coma flotante, ocupando 1,33 GB. Es relevante ahora porque, según el autor de la conversión, es la primera vez que un Zamba2 se porta a un runtime móvil, y permite desplegar un modelo conversacional de 1,2B con contexto de 4.096 tokens en hardware de consumo sin GPU dedicada ni servidor.
 
-Su relevancia actual radica en que, según el autor de la conversión, se trata de la primera adaptación de Zamba2 a un runtime móvil. La model card documenta métricas medidas en dispositivo real (Galaxy S26, iPhone 17 Pro, Raspberry Pi 5) y una verificación de correctitud frente al modelo PyTorch original, lo que permite evaluar con datos concretos su viabilidad en producción embebida. La licencia Apache 2.0 facilita su uso comercial.
+El repo pesa 5,7 GB (incluye variantes y artefactos), tiene 381 descargas y licencia Apache-2.0, lo que facilita su uso comercial. La model card documenta numerosas mediciones en dispositivo y pruebas de corrección frente a la referencia en PyTorch.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: backbone Mamba2 (selective-scan, 32 capas) + un bloque transformer compartido aplicado en 6 posiciones intercaladas, con LoRA por posición |
-| Parámetros totales | 1.200 millones (1.2B) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | 4096 tokens (según las cachés KV descritas: 32 KV heads × 128 dim a 4096 de contexto) |
-| Tipos de cuantización | int8 dinámico en capas lineales y embedding; convoluciones y scan en float; activaciones fp32 para GPU |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM); modelo base en formato Hugging Face |
-| Tamaño del archivo | 1,33 GB (`Zamba2-1.2B-instruct_int8.litertlm`) |
-| Runtime requerido | LiteRT-LM ≥ 0.15 |
-| Plantilla de chat | ChatML estándar de Zamba2 (incluida en el archivo); desde 2026-09-21 acepta la forma content-parts de 0.18 |
-| Firmas de prefill | Múltiples longitudes de 1 a 1024 tokens |
+| Arquitectura | Híbrida Mamba2 (selective scan) + bloque transformer compartido con LoRA por posición (6 posiciones intercaladas) |
+| Parametros totales | 1.200 millones (1.2B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 4.096 tokens (según nota de KV cache a 4096 contexto); firmas de prefill exportadas de 1 a 1.024 tokens |
+| Tipos de cuantizacion | int8 dinámica en lineales y embedding; convoluciones y scan en float; activaciones fp32 declaradas para GPU |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `.litertlm` (LiteRT-LM); fichero `Zamba2-1.2B-instruct_int8.litertlm` de 1,33 GB |
+| Runtime | LiteRT-LM >= 0.15 (chat template actualizada para 0.18; corrección de bug de motor en v0.20.0) |
+| Chat template | ChatML de Zamba2 estándar (incluida en el fichero) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura de Zamba2 es una propuesta híbrida de Zyphra: un backbone Mamba2 de 32 capas basado en selective-scan sobre el que se intercala un único bloque transformer compartido en seis posiciones. Ese bloque reutiliza un solo conjunto de pesos de atención y MLP en cada posición, especializándose mediante adaptadores LoRA por posición, y atiende sobre la concatenación del estado oculto corriente y los embeddings originales. Este diseño reduce el número de parámetros de atención respecto a un transformer convencional del mismo tamaño y mantiene la eficiencia de decodificación propia de los modelos de estado recurrente.
+Zamba2 emplea un diseño híbrido: un backbone Mamba2 de 32 capas que usa selective scan como mecanismo recurrente, y un único bloque transformer (atención + MLP) compartido que se aplica en 6 posiciones intercaladas entre las capas de Mamba2. Cada posición reutiliza los mismos pesos de atención y MLP, pero está especializada mediante un adaptador LoRA propio. La atención opera sobre la concatenación del estado oculto en curso y los embeddings originales, lo que aporta capacidad de "recuerdo" del input inicial. Esta configuración reduce el número de parámetros de atención y memoria KV comparada con un transformer clásico.
 
-La información disponible no detalla la composición del dataset de entrenamiento, el número de tokens vistos ni si se aplicaron fases de RLHF o DPO en el modelo original de Zyphra; esos datos corresponden a la model card del modelo base y no se incluyen en la documentación de esta conversión. La innovación técnica documentada aquí es la propia conversión: exportación a LiteRT-LM con firmas de prefill multi-longitud (1–1024) para que el runtime elija fragmentos ajustados, tokenizer y plantilla ChatML embebidos, y una verificación de correctitud que compara logits contra PyTorch en 48 posiciones de decodificación con top-1 y top-5 idénticos en todas ellas, correlación media de logits de 1.0000 y KL media ≈ 0.
+El fichero LiteRT-LM exporta firmas de prefill de múltiples longitudes (de 1 a 1.024 tokens) para que el runtime seleccione bloques ajustados y minimice desperdicio. Existe una nota sobre el tamaño de las cachés KV: los 6 puntos de atención comparten 32 cabezas KV de dimensión 128 a 4.096 de contexto, en fp32 en el path de GPU. No se dispone en la información proporcionada de detalles sobre el dataset de entrenamiento (tokens, composición, si hubo RLHF/DPO) del modelo base Zyphra; la model card del repo de conversión no los detalla.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con plantilla ChatML.
-- Razonamiento aritmético básico y preguntas de conocimiento general (verificado con un conjunto de 8 preguntas de sanity check).
-- Inferencia en dispositivo con backend CPU y GPU (Metal en Apple, GPU en Android vía LiteRT-LM).
-- Soporte de decodificación con caché recurrente de estado y gestión de conversaciones mediante objetos Engine/Conversation del runtime.
-- Ejecución con prefill fragmentado en múltiples longitudes (1–1024) para optimizar el uso de memoria.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo thinking en la información disponible.
-- Capacidades multilingües: no disponibles en la documentación.
+- Generación de texto conversacional e instruct (pipeline `text-generation`, chat template ChatML de Zamba2).
+- Razonamiento básico y matemáticas elementales: la prueba de 8 preguntas acierta 7/8 de forma consistente en CPU y GPU (las cuatro combinaciones probadas); el fallo es siempre el mismo ("¿Cuál es mayor: 0.9 o 0.11?").
+- Capacidad multilingüe: no disponible (no se documentan idiomas soportados).
+- Inferencia en dispositivo (edge) con LiteRT-LM, en CPU y GPU (Metal en iOS, GPU Android).
+- Compatible con prompts de distintas longitudes (barrido de chunk de prefill limpio entre 12–51 en CPU y 12–31 en GPU).
+- Soporte de tool calling, agentes o multi-step reasoning: no documentado en la información disponible.
+- Capacidades especiales (thinking mode, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Asistentes conversacionales offline en smartphone: el modelo corre en un Galaxy S26 a 11,7 tok/s en GPU y 12,2 tok/s en CPU con TTFT de 1,94 s y 2,51 s respectivamente, suficiente para un chatbot local sin conexión que preserve la privacidad del usuario.
-- Respuestas a preguntas de conocimiento general y cálculo sencillo en aplicaciones móviles: el sanity check de 8 preguntas se supera en 7/8 de forma consistente en cuatro ejecuciones (GPU y CPU, LiteRT-LM 0.15.0 y 0.16.0), lo que lo hace apto para FAQ y asistencia ligera.
-- Automatización en Raspberry Pi 5: con 4 hilos de CPU alcanza 1,8 tok/s de decodificación y 24 tok/s de prefill con TTFT de 11,10 s, adecuado para tareas por lotes o notificaciones generadas localmente en domótica e IoT.
-- Procesamiento de prompts de hasta 1024 tokens en una sola pasada gracias a las firmas de prefill exportadas, útil para resumir correos, notas o mensajes cortos en el propio dispositivo.
-- Prototipado e investigación en eficiencia de modelos híbridos: la conversión permite medir el comportamiento real de la atención compartida de Zamba2 en hardware de borde con métricas reproducibles.
-- Aplicaciones con requisitos de memoria estrictos: el backend CPU en iPhone 17 Pro consume 1,82 GB de pico, lo que permite integrarlo en apps móviles sin agotar la memoria del sistema; el backend GPU requiere 5,43 GB y un dispositivo de 12 GB ejecuta las 12 firmas sin presión de memoria.
-- Evaluación comparativa de runtimes: sirve como banco de pruebas para comparar LiteRT-LM en CPU frente a GPU (por ejemplo, 1033 frente a 450 tok/s de prefill en un M4 Max).
+- **Asistente conversacional sin conexión en móviles**: con 1,33 GB en int8 y prefill 88–116 tok/s en Galaxy S26, el modelo puede atender un chatbot local en un teléfono de gama alta sin enviar datos a la nube, útil en escenarios de privacidad o entornos sin conectividad.
+- **Aplicaciones de iOS con GPU Metal**: en iPhone 17 Pro alcanza 12,8 tok/s de decodificación y 1,63 s de TTFT en GPU, suficiente para un chat interactivo con respuestas cortas y visibles en streaming sin penalizar la experiencia de usuario.
+- **Prototipado de agentes en Raspberry Pi 5**: con 24 tok/s de prefill y 1,8 tok/s de decode en CPU a 4 hilos, encaja en proyectos educativos o domóticos donde el coste de hardware es el factor limitante y se aceptan respuestas de pocas frases.
+- **Clasificación y extracción de información en formularios**: las capacidades instruct y la plantilla ChatML permiten usar prompts cortos (menos de 1.024 tokens) para tareas de etiquetado, resumen breve o extracción de campos sobre texto en el propio dispositivo.
+- **Generación de respuestas en asistentes de borde integrados en automoción o dispositivos empotrados**: el modelo cabe en 12 GB de RAM ampliamente y soporta las 12 firmas de prefill sin presión de memoria, ofreciendo respuestas deterministas verificadas por la propia model card.
+- **Punto de partida para experimentación con arquitecturas híbridas Mamba2**: investigadores pueden usar el modelo y el runtime para medir el impacto de los 6 bloques de atención compartida y de las cachés KV en hardware real, con logs de correctness (match logit con PyTorch: correlación 1.0000, KL ≈ 0).
+- **Prototipado rápido de conversaciones en macOS (Apple M4 Max)**: 74 tok/s de decode en GPU y 0,26 s de TTFT permiten iterar sobre prompts y plantillas antes de desplegar en un dispositivo físico.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido con `litert-lm benchmark` (LiteRT-LM 0.16.0) en Apple M4 Max, con `-p 256 -d 256 --runs 3 --cache no`:
+El repo no publica benchmarks clásicos (MMLU, HumanEval, GSM8K, etc.). Los datos disponibles son mediciones de rendimiento en dispositivo y verificaciones de corrección.
 
-| Backend | Prefill (256 tokens) | Decode | TTFT |
-|---|---|---|---|
-| GPU | 1033 tok/s | 74,0 tok/s | 0,26 s |
-| CPU | 450 tok/s | 22,7 tok/s | 0,61 s |
-
-Rendimiento en dispositivo (arranque en frío, ejecuciones únicas, prompt compuesto):
-
-| Dispositivo | Backend | Prefill | Decode | TTFT | Memoria pico |
-|---|---|---|---|---|---|
-| iPhone 17 Pro | GPU (Metal) | 96,6 tok/s | 12,8 tok/s | 1,63 s | 5,43 GB |
-| iPhone 17 Pro | CPU | 87,3 tok/s | 7,4 tok/s | 1,73 s | 1,82 GB |
-| Galaxy S26 | GPU | 116 tok/s | 11,7 tok/s | 1,94 s | No disponible |
-| Galaxy S26 | CPU | 88 tok/s | 12,2 tok/s | 2,51 s | No disponible |
-| Raspberry Pi 5 (CPU, 4 hilos) | CPU | 24 tok/s | 1,8 tok/s | 11,10 s | No disponible |
-
-Resultados de correctitud:
+Verificación de corrección:
 
 | Prueba | Resultado |
 |---|---|
-| Coincidencia de logits vs PyTorch (48 posiciones) | Top-1 y top-5 idénticos; correlación 1.0000; KL ≈ 0 |
-| Sanity check de 8 preguntas (4 ejecuciones) | 7/8 en todas; el mismo fallo en las cuatro: "¿Qué es mayor, 0,9 o 0,11?" → "0,11 es mayor que 0,9" |
-| Test compuesto de 8 ítems en iPhone 17 Pro CPU | 8/8 |
-| Test compuesto de 8 ítems en iPhone 17 Pro GPU | 6/8; los dos fallos coinciden con respuestas incorrectas del propio modelo de referencia fp32 |
-| Barrido de longitud de prompt (prefill por fragmentos) | CPU 12–51 y GPU 12–31 sin errores |
+| Match logit con PyTorch (48 posiciones) | top-1 y top-5 idénticos; correlación logit 1,0000; KL ≈ 0 |
+| Prueba de 8 preguntas (CPU y GPU, litert-lm 0.15 y 0.16) | 7/8 en las cuatro ejecuciones; fallo consistente en "¿Qué es mayor: 0.9 o 0.11?" |
+| Composite 8-items iPhone 17 Pro | CPU 8/8; GPU 6/8 (los dos fallos coinciden con fallos del propio modelo fp32 de referencia) |
+| Robustez de prefill por chunks | CPU chunks 12–51 y GPU chunks 12–31 sin problemas |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Rendimiento en Apple M4 Max (`litert-lm benchmark -p 256 -d 256 --runs 3 --cache no`):
+
+| Backend | Prefill (256) | Decode | TTFT |
+|---|---|---|---|
+| GPU | 1.033 tok/s | 74,0 tok/s | 0,26 s |
+| CPU | 450 tok/s | 22,7 tok/s | 0,61 s |
+
+Rendimiento en dispositivo (arranque en frío, ejecución única, prompt compuesto):
+
+| Dispositivo | Backend | Prefill | Decode | TTFT | Memoria pico |
+|---|---|---|---|---|---|
+| Galaxy S26 | GPU | 116 tok/s | 11,7 tok/s | 1,94 s | no disponible (4990 ops delegadas) |
+| Galaxy S26 | CPU | 88 tok/s | 12,2 tok/s | 2,51 s | no disponible |
+| iPhone 17 Pro | GPU (Metal) | 96,6 tok/s | 12,8 tok/s | 1,63 s | 5,43 GB |
+| iPhone 17 Pro | CPU | 87,3 tok/s | 7,4 tok/s | 1,73 s | 1,82 GB |
+| Raspberry Pi 5 | CPU, 4 hilos | 24 tok/s | 1,8 tok/s | 11,10 s | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el archivo int8 ocupa 1,33 GB; en iPhone 17 Pro el pico es de 1,82 GB en CPU y 5,43 GB en GPU (activaciones fp32 y cachés KV de las seis posiciones de atención compartida a 4096 de contexto).
-- GPU recomendadas: no se especifican modelos de datacenter; el modelo está orientado a GPU móviles e integradas. Como referencia de escritorio, un Apple M4 Max alcanza 74,0 tok/s de decodificación en GPU.
-- Cabe en GPU de consumo: sí, siempre que se disponga de memoria suficiente para la ruta GPU; un teléfono de 12 GB ejecuta las 12 firmas sin presión de memoria. Para la ruta CPU basta con menos de 2 GB.
-- Opciones de despliegue: exclusivamente el runtime LiteRT-LM (versión ≥ 0.15), mediante el comando `litert-lm run` con selección de backend (`--backend gpu`) y control de caché (`--cache no`). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: ver tabla de benchmarks. En Raspberry Pi 5 la decodificación cae a 1,8 tok/s y el TTFT sube a 11,10 s, lo que limita su uso a tareas no interactivas.
+- **VRAM/RAM**: fichero de pesos de 1,33 GB en int8. En CPU iPhone 17 Pro el pico real medido es de 1,82 GB; en GPU con activaciones fp32 y cachés KV de 32 cabezas × 128 dim a 4.096 de contexto el pico sube a 5,43 GB.
+- **GPU recomendadas/no aplicables**: es un modelo diseñado para edge, no requiere A100 ni H100. Se ejecuta en Apple M4 Max (GPU y CPU), Galaxy S26 (GPU y CPU), iPhone 17 Pro (Metal) y Raspberry Pi 5 (CPU).
+- **¿Cabe en consumer GPU?** No hay datos de ejecución con GPU de escritorio en la información disponible; el uso previsto es móvil/edge. En Mac con Apple Silicon y M4 Max funciona a 74 tok/s en GPU.
+- **Memoria recomendada**: 2 GB para CPU en iPhone, 6 GB para GPU con contexto completo; la model card indica que un teléfono de 12 GB ejecuta las 12 firmas sin presión de memoria.
+- **Opciones de despliegue**: LiteRT-LM >= 0.15 (obligatorio), disponible en Android, iOS y Linux/CPU. No está soportado en vLLM, llama.cpp, Ollama ni TGI en el formato `.litertlm` según la información disponible.
+- **Latencia y throughput**: TTFT 0,26 s (M4 Max GPU) a 11,10 s (Raspberry Pi 5 CPU). Throughput de 74 tok/s (M4 Max GPU) a 1,8 tok/s (Raspberry Pi 5 CPU).
+- **Nota de ingeniería**: la model card advierte que en litert-lm 0.18.0, al reutilizar un mismo Engine para dos conversaciones, el runtime reutiliza estado recurrente de la conversación anterior sin resetearlo. Se recomienda crear un Engine por conversación; el arreglo está incluido en v0.20.0, pero el modelo no se ha probado con Engine compartido en esa versión.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks estándar ni de comparaciones directas con otros modelos en la información proporcionada. La siguiente tabla recoge únicamente los datos verificables de esta conversión frente a su modelo base.
+No hay datos de benchmarks publicados en la información proporcionada que permitan una comparación de rendimiento numérica con modelos alternativos de tamaño similar. A continuación se ofrece una comparación cualitativa de disponibilidad y formato.
 
-| Modelo | Parámetros | Contexto | Formato | Runtime | Licencia |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad en runtime móvil |
 |---|---|---|---|---|---|
-| litert-community/Zamba2-1.2B-instruct (esta ficha) | 1,2B | 4096 | `.litertlm` int8 | LiteRT-LM ≥ 0.15 | Apache 2.0 |
-| Zyphra/Zamba2-1.2B-instruct (base) | 1,2B | No disponible en esta información | Pesos Hugging Face | PyTorch/Transformers | Apache 2.0 |
+| Zamba2-1.2B-instruct (LiteRT-LM) | 1,2B | 4.096 | `.litertlm` (int8) | Apache-2.0 | Sí (LiteRT-LM) |
+| Zyphra/Zamba2-1.2B-instruct (original) | 1,2B | 4.096 | safetensors PyTorch | Apache-2.0 | No directamente; requiere conversión |
+| Otros modelos ~1B en formato LiteRT-LM | no disponible | no disponible | `.litertlm` | variable | Sí, según catálogo de litert-community |
 
-Comparativa con alternativas de la misma categoría (otros modelos de ~1B para dispositivo): no disponible.
+Los rendimientos exactos de cada alternativa no están disponibles en la información proporcionada, por lo que no se incluyen cifras.
 
 ## Limitaciones y advertencias
 
-- El sanity check de 8 preguntas falla de forma consistente en la comparación numérica "0,9 frente a 0,11", lo que indica debilidades en razonamiento numérico básico.
-- Riesgo de alucinación y de errores en aritmética: en el test compuesto del iPhone 17 Pro, la ruta GPU reproduce dos respuestas incorrectas del propio modelo de referencia fp32 (un "63" en lugar de 56 y un eco roto en la rima).
-- La ruta GPU emplea activaciones fp32 y consume 5,43 GB de pico en iPhone 17 Pro, aproximadamente tres veces más que la ruta CPU (1,82 GB); en dispositivos con menos de 12 GB puede haber presión de memoria.
-- Problema conocido del runtime: en LiteRT-LM 0.18.0, un Engine que ya ejecutó una conversación reutiliza tokens de prompt compartidos y no reinicia el estado recurrente al iniciar una nueva conversación. La solución es crear un Engine nuevo por conversación; el fallo se corrigió en LiteRT-LM main el 2026-11-03 (commit e1f86b05) y está incluido en la release v0.20.0, aunque este modelo no se probó con Engine compartido en esa versión.
-- La prueba de conversación compartida no pudo completarse con el archivo `_int8` porque la respuesta del Engine nuevo a "17 × 23" no contenía 391 en ninguna de sus dos ejecuciones.
-- Idiomas soportados no documentados; no se garantiza un comportamiento multilingüe correcto.
-- No se documenta soporte de tool calling, agentes, visión ni audio, lo que limita su uso en pipelines complejos.
-- El modelo requiere LiteRT-LM ≥ 0.15; no es desplegable en runtimes convencionales de servidor sin conversión adicional.
-- La verificación de correctitud en iPhone 17 Pro GPU (6/8) fue puntuada con la misma comprobación que posteriormente se corrigió de 8/8 a 7/8 en el sanity check, y esas puntuaciones no se han vuelto a revisar según la model card.
-- Licencia Apache 2.0: permite uso comercial, pero conviene conservar los avisos de atribución correspondientes.
+- **Fallo consistente en razonamiento numérico básico**: en todas las ejecuciones probadas falla en "¿Cuál es mayor: 0.9 o 0.11?"; conviene evitar el modelo para tareas de comparación numérica sensible.
+- **Riesgo de alucinación**: no cuantificado en la información disponible, pero es un modelo de 1,2B; la model card reporta un fallo en el test compuesto de 8 ítems relativo al propio modelo fp32 de referencia, lo que indica límites en tareas de razonamiento compuesto.
+- **Bug del runtime en conversaciones múltiples**: en litert-lm 0.18.0, reutilizar un Engine filtra estado recurrente entre conversaciones. Corregido en v0.20.0, pero no verificado con este modelo en esa versión; usar un Engine por conversación.
+- **Idiomas**: no se documentan idiomas soportados; no se recomienda usarlo en producción multilingüe sin validar antes.
+- **Memoria en GPU**: las activaciones fp32 declaradas en el fichero incrementan el consumo en GPU; la decisión de usar GPU o CPU debe pesar el rendimiento frente al pico de 5,43 GB en iPhone 17 Pro.
+- **Restricciones de licencia**: Apache-2.0, permite uso comercial sin restricciones significativas, pero la model card no aclara las condiciones del modelo base más allá de la licencia heredada.
+- **Sesgos**: no hay información disponible sobre sesgos evaluados.
+- **Caveat de producción**: la prueba de correction "8-question sanity check" pasó de 8/8 a 7/8 en la actualización del 14-11-2026 (se corrigió un falso positivo de conteo); los resultados de GPU en iPhone 17 Pro con ese test compuesto no se han re-verificado tras la corrección.
+- **Chat template**: actualizada el 21-09-2026 para aceptar la forma "content-parts" de litert-lm 0.18; pesos, tokenizador y metadatos del ejecutor son byte-idénticos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/litert-community/Zamba2-1.2B-instruct
-- Modelo base: https://huggingface.co/Zyphra/Zamba2-1.2B-instruct
-- Runtime LiteRT-LM: https://github.com/google-ai-edge/litert-lm
-- Release v0.20.0 de LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM/releases/tag/v0.20.0
-- Commit de corrección del Engine compartido: https://github.com/google-ai-edge/LiteRT-LM/commit/e1f86b05bf8a731331622a2622440e9f93d9a9f5
-- Informe del problema de Engine compartido: https://github.com/google-ai-edge/LiteRT-LM/issues/3165
-- Ficha de compatibilidad en dispositivo (edge-compat): https://github.com/john-rocky/edge-compat/blob/main/cards/zamba2-1.2b-instruct-int8/CARD.md
+- Repositorio Hugging Face: https://huggingface.co/litert-community/Zamba2-1.2B-instruct
+- Modelo base Zyphra/Zamba2-1.2B-instruct: https://huggingface.co/Zyphra/Zamba2-1.2B-instruct
+- Runtime LiteRT-LM (Google AI Edge): https://github.com/google-ai-edge/litert-lm
+- Registro de la conversión (edge-compat): https://github.com/john-rocky/edge-compat/blob/main/cards/zamba2-1.2b-instruct-int8/CARD.md
+- Issue abierto sobre reutilización de Engine: https://github.com/google-ai-edge/LiteRT-LM/issues/3165
+- Commit con la corrección del bug del Engine (2026-11-03): https://github.com/google-ai-edge/LiteRT-LM/commit/e1f86b05bf8a731331622a2622440e9f93d9a9f5
+- Release LiteRT-LM v0.20.0: https://github.com/google-ai-edge/LiteRT-LM/releases/tag/v0.20.0

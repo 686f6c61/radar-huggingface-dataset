@@ -1,103 +1,96 @@
 # litert-community/Phonon-2.5-English
 
 ## Resumen
+Phonon-2.5-English para LiteRT es una conversión optimizada del modelo de reconocimiento automático de voz (ASR) FermionResearch/Phonon-2.5-English, orientada a la ejecución en dispositivos Android mediante LiteRT (antes TensorFlow Lite). Lo publica la comunidad litert-community y se apoya en la arquitectura Parakeet TDT (transducer con decodificación temporal) con tokenizador heredado de nvidia/parakeet-tdt-0.6b-v3.
 
-Phonon-2.5-English (LiteRT) es la conversion cuantizada y empaquetada del modelo de reconocimiento automatico del habla FermionResearch/Phonon-2.5-English, realizada por la comunidad litert-community. Convierte audio a texto en ingles y se distribuye en formato TFLite optimizado para ejecutarse en dispositivos Android: NPU Hexagon (Snapdragon SM8850), GPU movil y CPU. El modelo base deriva de la arquitectura Parakeet con decodificacion TDT y mantiene el tokenizer de nvidia/parakeet-tdt-0.6b-v3.
+El interés principal de esta versión es la eficiencia en hardware móvil: el autor reporta una transcripción 179 veces más rápida que el tiempo real en la NPU Hexagon de un Galaxy S26, además de 51 veces en GPU y 57 veces en CPU, con un WER de 1,647 % en LibriSpeech test-clean (frente al 1,655 % de la referencia en PyTorch float32). El paquete incluye grafos separados para encoder (float16 para GPU, int8 para CPU, float16 compilado para NPU SM8850), front-end log-mel, red de predicción y red conjunta del decoder TDT, y un runner de línea de comandos para Android.
 
-Su relevancia hoy radica en el rendimiento en dispositivos: en la NPU del Galaxy S26 transcribe 179 veces mas rapido que el tiempo real (51x en GPU, 57x en CPU del mismo telefono; 27x en la GPU de un Pixel 11 Pro), con una tasa de error de palabras del 1,647 % en LibriSpeech test-clean, frente al 1,655 % de la ejecucion de referencia en float32 con PyTorch. El repositorio ocupa 3,8 GB e incluye el encoder en tres variantes (float16 para NPU y GPU, int8 para CPU), el front end log-mel, el decoder TDT, el tokenizer y un runner de linea de comandos para Android.
+Es relevante para desarrolladores que necesitan ASR en inglés de alta precisión dentro de una app Android sin depender de la nube, con un total de descarga de en torno a 1,4–1,5 GB por backend y una licencia CC BY 4.0 que permite uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder Transformer + decoder TDT (Token-and-Duration Transducer), arquitectura Parakeet |
-| Parametros totales | No disponible (tamano del repo: 3,8 GB; encoder f16: ~1,45 GB, i8: ~0,90 GB) |
+| Arquitectura | Encoder-decoder TDT (transducer) estilo Parakeet; encoder con capas lineales, convoluciones depthwise, convoluciones 1×1 de subsampling, LayerNorm y 24 tablas de posición relativa; decoder con red de predicción y red conjunta |
+| Parametros totales | No disponible de forma explícita; el encoder float16 ocupa 1.450.788.816 bytes y el int8 902.202.176 bytes; el decoder int8 ocupa 17.866.768 bytes |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Ventanas de audio de 5, 7,5, 10, 15, 20, 25 y 30 s; audio largo se segmenta en ventanas consecutivas de 30 s (479.840 muestras a 16 kHz) |
-| Tipos de cuantizacion | float16 (encoder para NPU/GPU), int8 por canal en capas lineales y convoluciones 1x1 (encoder CPU), int8 en decoder (predict y joint) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | CC-BY-4.0 |
+| Longitud de contexto | Ventanas de audio de 5, 7,5, 10, 15, 20, 25 y 30 s (479.840 muestras = 30 s máximo por ventana) |
+| Tipos de cuantizacion | Float16 (encoder GPU/NPU), int8 por canal en salida para lineales y conv 1×1 (encoder y decoder CPU); convoluciones depthwise y tablas de posición relativa en float32 |
+| Idiomas soportados | Inglés (en) |
+| Licencia | CC BY 4.0 |
 | Formato de pesos | TFLite (LiteRT); tokenizer en JSON; runner en C++ |
 
 ## Arquitectura y entrenamiento
+El modelo es una conversión a LiteRT del ASR Phonon-2.5-English de FermionResearch, que sigue la arquitectura Parakeet TDT: un encoder convolucional y de atención con subsampling (factor 8 en tiempo), un front-end log-mel de 128 bins Slaney, un tokenizador heredado de nvidia/parakeet-tdt-0.6b-v3 y una decodificación greedy TDT con predicción de duración. La entrada es audio mono a 16 kHz que se trocea en ventanas consecutivas de hasta 30 s; cada ventana se procesa independientemente y los textos se unen con un espacio.
 
-El pipeline es: audio de 16 kHz mono -> ventanas de 30 s -> front end log-mel (pre-enfasis, STFT de 512 puntos, ventana Hann de 400 muestras, hop 160, 128 bins mel de tipo Slaney, log y normalizacion por ventana sobre los frames validos) -> encoder -> decodificacion TDT voraz -> texto. El encoder tiene una firma por longitud de ventana (`enc5` ... `enc30`) y produce salidas de dimension [1, T/8, 640]; en cada grafo se procesa el audio con la ventana mas corta que lo contiene, de modo que las ventanas mas cortas solo evitan trabajo de padding. Las capas lineales y convolucionales del encoder f16 almacenan pesos en float16, con entradas de LayerNorm reescaladas para evitar desbordamientos en aritmetica float16. La variante i8 usa pesos int8 con una escala por canal de salida en las capas lineales y en las dos convoluciones 1x1 de subsampling, con activaciones int8 calculadas en tiempo de ejecucion; las convoluciones depthwise y las 24 tablas de posicion relativa permanecen en float32.
+La conversión se realizó con litert-torch 0.9.4 para LiteRT 2.3.0. Se han generado grafos especializados por longitud de ventana (`enc5` a `enc30`), de modo que se ejecuta solo el tramo necesario para cada ventana. El encoder float16 incluye reescalado de entradas de LayerNorm para evitar desbordamientos en aritmética float16 y comparte una única copia de los pesos entre las siete firmas. El fichero NPU se compiló anticipadamente para la NPU Hexagon del SM8850 (Snapdragon), con QAIRT 2.50. El decoder mantiene estado recurrente (h, c de 640 dimensiones) y una matriz conjunta con 8.198 logits (8.193 tokens, con 8.192 como blank, más 5 duraciones de 0 a 4 frames).
 
-El decoder TDT (`phonon25en_decoder_i8`, 17,9 MB) consta de una red de prediccion (`predict`) y una red conjunta (`joint`) que emite 8.198 logits: 8.193 de token (8192 = blank) y 5 de duracion (0-4 frames). La decodificacion comienza con blank y estado h/c a cero, toma el argmax de token y duracion en cada paso y termina con el token 3 (endoftext) o al alcanzar el ultimo frame valido (o tras 3.750 pasos). La conversion se hizo con litert-torch 0.9.4 para LiteRT 2.3.0; el archivo NPU esta compilado a priori con QAIRT 2.50 para el Hexagon de SM8850 y reutiliza una unica copia compilada de los pesos para las siete longitudes de ventana. No se dispone de informacion sobre los datos de entrenamiento del modelo base ni sobre el uso de RLHF/DPO.
+No hay detalle en la información disponible sobre el dataset de entrenamiento del modelo base, el número de tokens vistos ni si hubo RLHF o DPO; esos datos corresponden a la ficha original de FermionResearch, no a esta conversión.
 
 ## Capacidades
-
-- Reconocimiento automatico del habla en ingles (transcripcion de audio de 16 kHz mono a texto).
-- Decodificacion TDT con duraciones explicitas por token, sin modelo de lenguaje externo.
-- Ejecucion acelerada en NPU Hexagon (SM8850), GPU movil y CPU de smartphones Android; tambien en CPU de escritorio desde Python.
-- Ejecucion con pipeline multihilo en el runner Android (`--pipeline 2`), con hasta dos ventanas en cola y solapamiento entre front end, encoder y decoding.
-- Entrada de audio de duracion arbitraria mediante segmentacion en ventanas consecutivas de 30 s.
-- Sin capacidad de traduccion, vision, tool calling ni agentes: es un modelo unicamente ASR.
+- Reconocimiento automático de voz en inglés con salida de texto, mediante decodificación greedy TDT.
+- Procesamiento de audio en streaming por ventanas de 5 a 30 s, con selección automática de la ventana más pequeña que contiene la entrada.
+- Ejecución acelerada en NPU Hexagon SM8850, GPU y CPU, seleccionando el fichero correspondiente al backend.
+- Pipelining en el runner de Android (front-end mel, encoder y decoder en hilos separados) con profundidad de cola configurable, tanto dentro de un fichero como entre ficheros.
+- Incluye un runner de línea de comandos (`ultra_asr_runner_p7.cc`) y un script de compilación (`build_android.sh`) para integrarlo en apps Android mediante la API C de LiteRT.
+- Utilidades de host: `tokenizer.json` y `tdt_text.py` para convertir los IDs de tokens en texto.
+- No dispone de tool calling, capacidades de agente, razonamiento multietapa, visión ni audio de salida.
 
 ## Casos de uso
-
-- Dictado offline en Android: el modelo corre en NPU/GPU del propio telefono con 179x/51x respecto al tiempo real, lo que permite transcripcion en streaming de notas de voz sin conexion, usando la ventana de 5 s para minimizar latencia y la de 30 s para grabaciones largas.
-- Subtitulado de videos en ingles: procesado por lotes con el runner `--pipeline 2` sobre archivos completos, aprovechando el solapamiento de ventanas para transcripciones de varias horas en una sola pasada.
-- Asistentes de voz on-device: dictado de comandos y entrada de texto en aplicaciones Android sin enviar audio a la nube, empotrando los TFLite directamente en la app via LiteRT C API.
-- Transcripcion de reuniones: archivos de audio en ingles entregados en ventanas de 30 s y unidas con un espacio; el WER de 1,647 % en LibriSpeech test-clean lo hace util para actas con post-edicion ligera.
-- Pipelines de analisis de audio en servidor: ejecucion en CPU de escritorio desde Python con las variantes i8, adecuada para transcripcion por lotes donde no hay GPU disponible.
-- Prototipado de ASR en movil: como referencia reproducible en Android, ya que el repo incluye runner C++ (`ultra_asr_runner_p7.cc`), script de compilacion (`build_android.sh`) y `tdt_text.py` para convertir token ids a texto.
-- Benchmarking de aceleradores: la comparativa NPU/GPU/CPU por dispositivo (S26, Pixel 11 Pro) sirve para medir el comportamiento de QAIRT y LiteRT en nuevos SoCs.
+- Transcripción en directo en apps Android: el grafo NPU del SM8850 procesa audio 179 veces más rápido que el tiempo real, por lo que se puede transcribir dictado o reuniones sin salir del dispositivo.
+- Subtitulado de vídeo en tiempo real en móviles de gama alta: usando ventanas de 5 a 10 s y el encoder f16 en GPU, se puede alimentar audio por bloques y unir las transcripciones con baja latencia.
+- Asistente de voz offline: integrar el decoder TDT y el front-end mel en un servicio foreground de Android permite dictado continuo sin conexión y sin datos que salgan del terminal.
+- Notas de reuniones en dispositivos de gama alta: el pipelining con dos ventanas encoladas oculta la latencia entre la extracción de características y la decodificación, adecuado para grabaciones largas en fichero.
+- Pipelines de accesibilidad: transcripción de audio a texto en aplicaciones de lectura de pantalla o transcripción instantánea para personas con discapacidad auditiva, aprovechando la licencia CC BY 4.0 para uso comercial.
+- Procesamiento por lotes en escritorio: el encoder int8 se ejecuta también en CPU de escritorio desde Python, por lo que sirve para transcribir corpus en inglés en un ordenador sin GPU.
+- Módulo de ASR dentro de un asistente local en Android: el runner permite sustituir el reconocimiento en la nube por un componente LiteRT en el mismo proceso, reduciendo latencia y costes de infraestructura.
+- Evaluación de calidad en producción: el WER reportado (1,647 % en LibriSpeech test-clean) facilita estimar el margen de error esperado en escenarios de habla clara en inglés.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Contexto |
-|---|---|---|
-| WER (LibriSpeech test-clean) | 1,647 % | NPU del Galaxy S26 |
-| WER (LibriSpeech test-clean) | 1,655 % | Referencia float32 en PyTorch |
-| Velocidad respecto al tiempo real | 179x | NPU del Galaxy S26 (SM8850) |
-| Velocidad respecto al tiempo real | 51x | GPU del Galaxy S26 |
-| Velocidad respecto al tiempo real | 57x | CPU del Galaxy S26 |
-| Velocidad respecto al tiempo real | 27x | GPU del Pixel 11 Pro |
-| Consumo pico de memoria | 1,63 GB | Runner en NPU, Galaxy S26 (12 GB) |
-| Consumo pico de memoria | 3,63 GB | Runner en GPU, Galaxy S26 |
-| Consumo pico de memoria | 6,09 GB | Runner en CPU, Galaxy S26 (Android cerro 20 apps en segundo plano) |
-| Consumo pico de memoria | 2,40 GB / 6,16 GB | GPU / CPU, Pixel 11 Pro (16 GB), sin apps cerradas |
-| Equivalencia de tokens | 658 ventanas, 655 enunciados | Mismos tokens, frames y duraciones con `--pipeline 2` y `--pipeline 0` (variante i8 en CPU de Mac) |
+| Benchmark | Resultado |
+|---|---|
+| LibriSpeech test-clean (WER, NPU Galaxy S26) | 1,647 % |
+| LibriSpeech test-clean (WER, PyTorch float32 de referencia) | 1,655 % |
+| Velocidad de transcripción en NPU Galaxy S26 | 179× tiempo real |
+| Velocidad de transcripción en GPU Galaxy S26 | 51× tiempo real |
+| Velocidad de transcripción en CPU Galaxy S26 | 57× tiempo real |
+| Consistencia de tokens (float32 ventanas cortas vs. referencia PyTorch) | Idénticos en las 83 ventanas de un subconjunto de 82 enunciados |
+| Consistencia de tokens (pipelining vs. monohilo, int8) | Idénticos en las 658 ventanas de un subconjunto de 655 enunciados de LibriSpeech |
 
-No se han publicado otros resultados de benchmarks (como MMLU, HumanEval o GSM8K, no aplicables a un modelo ASR) en la informacion disponible.
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible; el modelo es exclusivamente de ASR.
 
 ## Requisitos de hardware
-
-- VRAM/memoria estimada: encoder f16 ~1,45 GB en disco, i8 ~0,90 GB, NPU compilado ~1,40 GB; con mel, decoder y tokenizer el total es 1,44 GB (NPU), 1,48 GB (GPU) y 0,94 GB (CPU). En ejecucion, el pico del runner fue de 1,63 GB (NPU), 3,63 GB (GPU) y 6,09 GB (CPU) en el Galaxy S26, y de 2,40 GB (GPU) y 6,16 GB (CPU) en el Pixel 11 Pro.
-- GPU recomendadas: GPU moviles Adreno de Snapdragon SM8850 (Galaxy S26) y Tensor/PowerVR del Pixel 11 Pro, ambas con la variante f16; computacion en CPU de escritorio desde Python con la variante i8.
-- Compatibilidad con GPU de consumo: el modelo no esta pensado para GPU de escritorio como las RTX; la model card solo documenta ejecucion en telefono (NPU/GPU/CPU) y en CPU de escritorio/Mac desde Python.
-- Opciones de despliegue: LiteRT 2.3.0 con QAIRT 2.50 en Android (runner C++ incluido: `ultra_asr_runner_p7.cc` y `build_android.sh`), conversacion desde litert-torch 0.9.4, Python en escritorio para CPU, y `tokenizer.json` en el host con `tdt_text.py`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 179x / 51x / 57x respecto al tiempo real en NPU/GPU/CPU del Galaxy S26, y 27x en GPU del Pixel 11 Pro; no se da latencia absoluta ni throughput en tokens por segundo.
-- Carga de memoria: la variante menor en disco no es la mas ligera en ejecucion; la CPU requirio 6,09 GB y que Android cerrase apps en segundo plano.
+- VRAM/RAM estimada: 1,63 GB de pico en la NPU del Galaxy S26 (12 GB), 3,63 GB en GPU y 6,09 GB en CPU durante el mismo test; en el Pixel 11 Pro (16 GB) no se cerraron apps en segundo plano, mientras que en el Galaxy S26 Android cerró 20 apps en la ejecución por CPU.
+- Tamaño de descarga por backend: 1,44 GB con NPU, 1,48 GB con GPU y 0,94 GB con CPU, incluyendo mel, decoder y tokenizador.
+- GPU/NPU recomendadas: NPU Hexagon del Qualcomm SM8850 (Snapdragon de Galaxy S26) para el fichero `sm8850`; GPU móviles compatibles con LiteRT para el encoder f16; CPU para el encoder int8.
+- Cabe en dispositivos de gama alta con 12–16 GB de RAM; no hay datos para gamas medias o inferiores.
+- Despliegue: LiteRT C API en Android mediante el runner incluido o embebido en una app; ejecución en CPU de escritorio desde Python.
+- Latencia/throughput: 179× tiempo real en NPU, 57× en CPU y 51× en GPU del Galaxy S26; las cifras concretas de latencia por ventana no están publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto / ventana | Idioma | Licencia | Ejecucion en dispositivo |
-|---|---|---|---|---|---|---|
-| litert-community/Phonon-2.5-English | ASR TDT (Parakeet) en TFLite | No disponible (repo 3,8 GB) | Ventanas de 5-30 s, audio largo por segmentos | Ingles | CC-BY-4.0 | Si: NPU, GPU y CPU Android; Python en CPU |
-| FermionResearch/Phonon-2.5-English | ASR TDT (modelo base) | No disponible | No disponible | Ingles | No disponible | No disponible |
-| nvidia/parakeet-tdt-0.6b-v3 | ASR TDT | ~600 M (por nombre de modelo) | No disponible | Ingles | No disponible | No disponible (referencia por tokenizer compartido) |
+| Modelo | Parametros | Contexto/ventana | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| litert-community/Phonon-2.5-English | No disponible (encoder f16 1,45 GB, i8 0,90 GB; decoder i8 17,9 MB) | Ventanas de 5 a 30 s | CC BY 4.0 | Hugging Face, LiteRT (Android NPU/GPU/CPU) |
+| FermionResearch/Phonon-2.5-English (base) | No disponible | Ventanas de hasta 30 s | CC BY 4.0 | Hugging Face, PyTorch |
+| nvidia/parakeet-tdt-0.6b-v3 (tokenizador heredado) | 0,6 B | No disponible en la información | No disponible en la información | Hugging Face |
 
-No se ha proporcionado informacion de otros modelos comparables; la comparativa se limita a los modelos citados en la informacion disponible.
+No hay datos suficientes en la información proporcionada para comparar rendimiento numérico con alternativas; el único dato de rendimiento es el WER en LibriSpeech test-clean reportado por el autor.
 
 ## Limitaciones y advertencias
-
-- Solo ingles: no hay soporte multilingue ni traduccion.
-- Corte a 30 s: el audio largo se corta en puntos fijos, no en pausas; en un clip de 38 s de VoxPopuli la referencia PyTorch, la NPU y la GPU pierden las 13 palabras alrededor del corte. Las ventanas de menos de 320 muestras (dos frames mel) se descartan.
-- Concatenacion simple: los textos de ventana se unen con un espacio, sin realineamiento ni puntuacion entre ventanas.
-- La salida del encoder en filas posteriores a los frames validos es indefinida; los consumidores deben respetar `mel_mask` y `frame_mask`.
-- El token 3 (endoftext) no se marca como flag (la model card se interrumpe en ese punto); hay que tener cuidado al interpretar tokens especiales al decodificar.
-- Consumo de memoria en CPU movil elevado (6,09 GB en un Galaxy S26 de 12 GB, con cierre de apps en segundo plano): la variante int8 en disco no implica menor uso de memoria en ejecucion.
-- Riesgo de alucinacion y errores en audio ruidoso o con acentos no ingleses: no se proporcionan datos fuera de LibriSpeech test-clean.
-- El archivo NPU esta compilado especificamente para el Hexagon de SM8850 con QAIRT 2.50; no es portable a otros SoCs.
-- Licencia CC-BY-4.0: permite uso comercial con atribucion; no se indican restricciones adicionales del modelo base.
-- No hay datos sobre sesgos del modelo ni sobre conjuntos de evaluacion mas alla de LibriSpeech test-clean.
+- Solo soporta inglés; no hay capacidades multilingües.
+- El troceado en ventanas fijas de 30 s puede partir palabras: en un clip de VoxPopuli de 38 s se pierden las 13 palabras cercanas al corte a 30 s, tanto en la referencia PyTorch como en los grafos NPU y GPU.
+- Las ventanas de menos de 320 muestras (dos frames mel) se descartan y no producen texto.
+- Los grafos específicos (`enc5` a `enc30`) solo omiten trabajo de relleno; no cambian la calidad de la salida, pero obligan a gestionar siete firmas.
+- El fichero NPU está compilado exclusivamente para la NPU Hexagon del SM8850; en otros SoCs hay que usar los ficheros f16 o i8.
+- El decoder espera el token 3 (`<|endoftext|>`) como fin de ventana, pero ese token no está marcado como especial en `tokenizer.json`, por lo que una ventana que termine en él puede imprimir el literal si no se maneja en el host.
+- El pipelining no aporta mejora con una sola ventana; el beneficio aparece con varios ficheros o ventanas.
+- El uso en CPU puede provocar gestión agresiva de memoria del sistema Android (se cerraron 20 apps en segundo plano en el Galaxy S26).
+- Licencia CC BY 4.0: exige atribución en usos comerciales y derivados.
+- No se ha publicado información sobre sesgos del modelo base, composición del dataset de entrenamiento ni riesgos de alucinación más allá de los propios errores de transcripción.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/litert-community/Phonon-2.5-English
+- Hugging Face (conversión LiteRT): https://huggingface.co/litert-community/Phonon-2.5-English
 - Modelo base: https://huggingface.co/FermionResearch/Phonon-2.5-English
-- Tokenizer de referencia: nvidia/parakeet-tdt-0.6b-v3 (sin URL en la informacion proporcionada)
-- Librerias y herramientas citadas: litert-torch 0.9.4, LiteRT 2.3.0, QAIRT 2.50, `transformers` (ParakeetFeatureExtractor)
-- No se proporcionan enlaces adicionales a papers, blogs, repositorios de codigo ni demos en la informacion disponible.
+- Tokenizador de referencia: nvidia/parakeet-tdt-0.6b-v3 (disponible en Hugging Face)

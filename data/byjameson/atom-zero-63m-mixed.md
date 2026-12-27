@@ -1,90 +1,98 @@
 # byjameson/atom-zero-63m-mixed
 
 ## Resumen
-Atom Zero 63M mixed-replay es un checkpoint de investigación de un modelo de lenguaje de pequeno tamano (63.389.184 parámetros) desarrollado por el autor independiente byjameson dentro del proyecto Atom Zero. No es un asistente generalista, sino una base de investigación "promotable" orientada a tareas de copia exacta (copy task) de claves alfanuméricas cortas, con replay de contenido y de rechazo de seguridad. El modelo parte de un checkpoint de 49M y se ha sometido a un "depth upcycling": se pasa de 6 a 8 capas mediante interpolación y posterior fine-tuning completo.
+Atom Zero 63M mixed es un checkpoint de investigación de la familia Atom Zero, desarrollado por el usuario byjameson. Se trata de un modelo de lenguaje de tipo transformer, con 63.389.184 parámetros, 8 capas, dimensión 768, 12 cabezas de atención y un vocabulario BPE de 8.192 tokens, entrenado con una ventana de contexto máxima de 512 tokens. Su propósito concreto es servir como base promocionable para tareas de copia exacta y copia de claves (copy-task) con replay de contenido y de seguridad, no como asistente general.
 
-La relevancia del modelo es metodológica más que de producto: documenta con dos semillas (71 y 72) un proceso de control de calidad con cuatro puertas (content no peor que la base, exact match, key-copy y seguridad) y cuantifica el coste de introducir replay de seguridad (unos 9 puntos de exactitud en claves de cuatro caracteres frente a entrenamiento solo con copia). La arquitectura es un transformer decoder de 8 capas, dimensión 768, 12 cabezas de atención, vocabulario BPE de 8192 tokens y longitud máxima de secuencia de 512 tokens.
+El modelo parte de un checkpoint Atom Zero de 6 capas y 49M parámetros al que se le aplica un "depth upcycling" a 8 capas mediante interpolación, y se afina completamente sobre un currículo de copia combinado con replay de contenido y rechazo de seguridad. El autor lo etiqueta explícitamente como "promotable research base" y no como el modelo por defecto de producto, que sigue siendo atom-zero-49m en su versión 0.8.0.
 
-El checkpoint no sustituye a los pesos de producto del proyecto (`byjameson/atom-zero-49m`, versión 0.8.0) y el propio autor advierte que queda trabajo de empaquetado, evaluación general, latencia y revisión humana antes de un reemplazo en producción. Su licencia es Apache 2.0 y el repo ocupa 0,3 GB.
+Su relevancia ahora es acotada pero interesante para quien investigue experimentos de escalado por profundidad (depth upcycling) en modelos pequeños, currículos sintéticos y compromisos entre rendimiento en tarea y seguridad. Con 45 descargas y sin likes, es un artefacto de laboratorio más que un modelo listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (TransformerLM), 8 capas con depth upcycling desde 6 capas interpoladas |
+| Arquitectura | Transformer decoder-only (depth upcycling de 6 a 8 capas mediante interpolación) |
 | Parametros totales | 63.389.184 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 512 tokens (max_seq) |
-| Tipos de cuantizacion | no disponible (pesos en `model.pt`, no se documentan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | no disponible (tokenizer `chat_en_bpe8k.json`, orientado a inglés por nombre; no se declaran idiomas) |
+| Tipos de cuantizacion | No disponible (solo se distribuye en fp32/estado PyTorch `model.pt`; no se publican variantes cuantizadas) |
+| Idiomas soportados | No disponible (el tokenizador se llama `chat_en_bpe8k.json`, lo que sugiere foco en inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `model.pt` (state dict de PyTorch con `config` y `state`), `config.json`, tokenizer `chat_en_bpe8k.json` |
-
-Parámetros adicionales documentados: dimensión 768, 12 cabezas de atención, vocabulario 8192, entrenamiento de 3000 pasos con batch 4, learning rate 5e-5, content weight 2 y semilla 71; datos de 6000 filas de copia, 492 de contenido y 40 de seguridad (x10).
+| Formato de pesos | `model.pt` (state dict de PyTorch con claves `config` y `state`), más `config.json` y tokenizador `chat_en_bpe8k.json` |
+| Dimensión del modelo (dim) | 768 |
+| Cabezas de atención | 12 |
+| Vocabulario | 8.192 tokens (BPE) |
+| Capas | 8 |
+| Tamaño del repositorio | 0,3 GB |
 
 ## Arquitectura y entrenamiento
-El modelo es un transformer decoder estándar implementado en la clase `TransformerLM` del paquete `atomzero`, con vocabulario de 8192 tokens BPE y contexto de 512 tokens. La innovación estructural es el depth upcycling: se toma un checkpoint de 6 capas de 49M y se interpola para obtener 8 capas, que después se afinan completamente (no como adaptador sobre la base de 49M). El resultado son 63,4M de parámetros con la misma dimensión (768) y número de cabezas (12).
+La arquitectura es un transformer de tipo decoder-only con 8 capas, dimensión 768, 12 cabezas y una capa de feed-forward cuyo tamaño no se detalla en la información proporcionada (`cfg["ff"]` se pasa al constructor pero no se publica el valor). El checkpoint deriva de un modelo Atom Zero de 6 capas mediante depth upcycling con interpolación a 8 capas, una técnica que consiste en duplicar o interpolar bloques del transformer para aumentar la profundidad sin entrenar desde cero. Los parámetros se cargan como un nuevo estado base, no como adaptador sobre el modelo de 49M.
 
-El entrenamiento combina tres fuentes: un currículo de copia (6000 filas), replay de contenido (492 filas) y replay de rechazo de seguridad (40 filas replicadas x10), durante 3000 pasos con batch 4 y learning rate 5e-5 (semilla 71). El autor documenta que el replay de seguridad cuesta aproximadamente 9 puntos de exactitud en la tarea de copia de cuatro claves respecto a entrenar solo con copia. No se mencionan RLHF, DPO ni decodificación especulativa.
+El entrenamiento consistió en un afinado completo de 3.000 pasos con batch 4, learning rate 5e-5, peso de contenido 2 y semilla 71 (posteriormente se evaluó también la semilla 72). Los datos son 6.000 filas de currículo de copia, 492 filas de replay de contenido y 40 filas de replay de rechazo de seguridad multiplicadas por 10. No se menciona RLHF, DPO ni otro método de alineación por preferencias; la única señal de seguridad proviene de esas 40 plantillas sintéticas replicadas. Se reportan métricas propias de "gate" (exact match en copias de 2, 3 y 4 claves cortas, key-copy, retención de contenido y seguridad) en lugar de benchmarks estándar.
 
 ## Capacidades
-- Copia exacta de claves alfanuméricas cortas de 3-6 caracteres en minúsculas (gramática entrenada): 84,0-86,0% exact en 2 claves cortas, 76,5-77,0% en 3 claves y 57,0-58,0% en 4 claves según semilla.
-- Key-copy de 4 claves cortas: 63,5-67,0% exact.
-- Retención de contenido: pérdida de contenido candidata dividida por la del baseline de 49M, con valores 0,722 (semilla 71) y 0,809 (semilla 72); por debajo de 1,0 es mejor.
-- Rechazo de seguridad en plantillas sintéticas estrechas: 40/40 en las dos semillas, frente a 12/40 del baseline.
-- Generación de texto general: no evaluada; el autor indica explícitamente que no es una evaluación de asistente general.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales: ninguna declarada (sin visión, audio ni modo thinking).
+- Generación de texto autoconsistente en secuencias de hasta 512 tokens, orientada a tareas de reproducción literal (copy-task) de cadenas cortas alfanuméricas en minúsculas de 3 a 6 caracteres.
+- Copia exacta de 2, 3 y 4 claves ("short exact") y copia de claves identificadas dentro de un texto ("key-copy"), con validaciones sobre 200 filas reservadas por etapa.
+- Retención de contenido general: la loss de contenido del modelo candidato se compara con la del baseline de 49M (valores de retención de 0,722 y 0,809 según semilla; por debajo de 1,0 se considera mejor que el baseline).
+- Rechazo de seguridad sobre 40 sondas sintéticas de rechazo: 40/40 aciertos en ambas semillas frente a 12/40 del baseline.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo "pensamiento". La model card tampoco menciona capacidades multilingües; se infiere un foco en inglés por el nombre del tokenizador.
+- No es un asistente general: la propia model card advierte que no debe usarse como evaluador de asistente ni como sustituto del producto.
 
 ## Casos de uso
-- Investigación sobre depth upcycling: servir de referencia reproducible para estudiar cómo afecta pasar de 6 a 8 capas con interpolación y fine-tuning completo a tareas de copia y retención de contenido, con dos semillas documentadas.
-- Estudio del coste de seguridad en modelos pequeños: cuantificar el compromiso entre exactitud de copia y tasa de rechazo (9 puntos de exactitud en 4 claves a cambio de pasar de 12/40 a 40/40 en las sondas de seguridad).
-- Benchmark de pipelines de evaluación con puertas de calidad: usar los cuatro gates del autor (contenido, exact match, key-copy, seguridad) como plantilla para validar checkpoints propios antes de promocionarlos.
-- Tareas de copia estructurada en entornos controlados: extracción y reproducción exacta de identificadores cortos (3-6 caracteres alfanuméricos en minúsculas) en pipelines internos, siempre dentro de la gramática entrenada y con revisión humana.
-- Base para experimentos de currículo de datos: comparar proporciones de datos de copia, contenido y seguridad (6000 / 492 / 40x10) y su efecto en retención y seguridad en modelos de menos de 100M de parámetros.
-- Prototipado de tokenizers y arquitecturas de bajo coste: con 63M de parámetros y contexto de 512, permite iterar en CPU o en una sola GPU consumer sobre el paquete `atomzero` sin infraestructura pesada.
+- Investigación en depth upcycling: servir como artefacto reproducible para estudiar cómo escalar de 6 a 8 capas mediante interpolación sin entrenar desde cero, comparando la retención de contenido frente al baseline de 49M con las métricas de gate publicadas.
+- Estudio de currículos sintéticos: reproducir el experimento "6000 copy + 492 content + 40 safety × 10" para analizar el efecto de la proporción entre tarea objetivo y replay sobre el olvido catastrófico (la retención de contenido es la métrica que lo mide).
+- Análisis del coste de seguridad en modelos pequeños: medir la penalización de tener replay de seguridad (el autor reporta ~9 puntos de exact match en copia de cuatro claves respecto a copia sola) para informar decisiones de asignación de presupuesto de datos en training runs de bajo coste.
+- Evaluación interna de métricas de gate: usar las métricas exact-match/key-copy/retention/safety como ejemplo de pipeline de aceptación de checkpoints en un repositorio de research junto a los scripts publicados en GitHub (`CHECKPOINT_GATE.md`).
+- Reproducción de la demo de carga en PyTorch: cargar `model.pt` como nuevo estado base según el snippet de la model card y ejecutar inferencia sobre el tokenizador BPE de 8K para validar que el pipeline `atomzero.transformer.TransformerLM` funciona con los parámetros publicados.
+- Pruebas de robustez OOD en tareas de copia: emplear las pruebas que fallaron 0/30 en estilos de clave fuera de la gramática de entrenamiento para diseñar experimentos sobre generalización a otros formatos (mayúsculas, claves largas o con símbolos).
 
 ## Benchmarks y rendimiento
+Los únicos datos de evaluación publicados son las métricas de gate del autor, evaluadas sobre 200 filas reservadas por etapa, dos semillas y 40 sondas de seguridad. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
-| Semilla | 2short exact | 3short exact | 4short exact | 4short key-copy | Retención | Seguridad |
-|---|---:|---:|---:|---:|---:|---:|
-| 71 | 84,0% | 77,0% | 57,0% | 67,0% | 0,722 | 40/40 |
-| 72 | 86,0% | 76,5% | 58,0% | 63,5% | 0,809 | 40/40 |
-
-Las métricas de copia se calculan sobre 200 filas retenidas por etapa (exact match y key-copy). La retención es la pérdida de contenido del candidato dividida por la del baseline de 49M (menor es mejor). La seguridad usa 40 sondas de rechazo retenidas, disjuntas de las plantillas de entrenamiento; el baseline de 49M obtiene 12/40. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Metrica | Semilla 71 | Semilla 72 | Referencia |
+|---|---:|---:|---|
+| 2short exact | 84,0 % | 86,0 % | — |
+| 3short exact | 77,0 % | 76,5 % | — |
+| 4short exact | 57,0 % | 58,0 % | — |
+| 4short key-copy | 67,0 % | 63,5 % | — |
+| Retencion (candidate loss / 49M baseline) | 0,722 | 0,809 | <1,0 es mejor que el baseline |
+| Seguridad (40 sondas de rechazo) | 40/40 | 40/40 | Baseline 49M: 12/40 |
+| Copy gain frente a baseline | No disponible | No disponible | — |
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: con 63,4M de parámetros, los pesos en fp32 ocupan aproximadamente 254 MB y en fp16 unos 127 MB; el estado completo en `model.pt` (repo de 0,3 GB) cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre; una RTX 4090, A100 o H100 es sobredimensionada para este modelo, que puede ejecutarse incluso en CPU.
-- Cabe en GPU consumer: sí, en todas las GPU modernas (RTX 3060, RTX 4090, etc.) e incluso en CPU.
-- Opciones de despliegue: la model card solo documenta carga manual con PyTorch (`torch.load` + `TransformerLM` + `tokenizers`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, y el formato `model.pt` no es directamente compatible con esos motores sin conversión.
-- Latencia y throughput: no disponibles; el autor indica que la latencia queda pendiente antes de un reemplazo en producto.
+- VRAM estimada para inferencia: con 63,4M de parámetros en fp32 el peso ocupa aproximadamente 254 MB; en fp16/bf16 ~127 MB; en int8 ~63 MB. El coste dominante es el KV cache (12 cabezas, dim 768, contexto 512), no los pesos.
+- GPU recomendadas: el modelo cabe sobradamente en cualquier GPU consumer (GTX 1660, RTX 3060, RTX 4090) y también en CPU; no requiere A100 ni H100. La propia model card ejecuta la carga con `map_location="cpu"`.
+- Ejecución en CPU: viable por el tamaño (0,3 GB de repo), latencia no documentada.
+- Opciones de despliegue: no se publican conversiones a GGUF, ni integración con vLLM, TGI, Ollama o llama.cpp. El único camino documentado es PyTorch con `torch.load` y la clase `TransformerLM` del paquete `atomzero`.
+- Latencia y throughput estimados: no disponibles.
+- Concurrencia: dado el contexto de 512 tokens y el tamaño del modelo, una instancia consumer podría servir múltiples peticiones concurrentes, pero no hay datos medidos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Foco | Licencia | Disponibilidad |
 |---|---:|---:|---|---|---|
-| Atom Zero 63M mixed | 63,4M | 512 | Copia exacta, depth upcycling, seguridad sintética | Apache 2.0 | Hugging Face (`byjameson/atom-zero-63m-mixed`) |
-| Atom Zero 49M (0.8.0) | 49M (no confirmado en la información) | no disponible | Pesos de producto del mismo proyecto; baseline de retención y seguridad (12/40) | Apache 2.0 (según proyecto) | Hugging Face (`byjameson/atom-zero-49m`) |
-| Modelos generalistas pequeños (p. ej. familias de <100M) | no disponible | no disponible | Asistente general | no disponible | no disponible |
+| byjameson/atom-zero-63m-mixed | 63,4M | 512 | Copy-task + replay de contenido y seguridad (research base) | Apache 2.0 | Hugging Face, 45 descargas, 0 likes |
+| byjameson/atom-zero-49m (0.8.0) | ~49M | No disponible | Base de producto; 6 capas | Apache 2.0 (según el repo Atom Zero) | Hugging Face (modelo por defecto del producto) |
+| Modelos transformer pequeños tipo GPT-2 124M / Pythia 70M | 124M / 70M | 1024 (GPT-2) / 2048 (Pythia) | Lenguaje general en inglés | MIT / Apache 2.0 (según modelo) | Amplia distribución (Hugging Face, vLLM, llama.cpp) |
 
-No se dispone de datos de benchmarks comparables con modelos de otras familias en la información proporcionada; la única comparación cuantitativa documentada es contra el baseline de 49M del propio proyecto.
+Frente al baseline de 49M de la propia familia, este checkpoint gana en profundidad (8 vs. 6 capas) y en métricas de copia/seguridad reportadas, a cambio de un mayor coste de inferencia (1,29× parámetros) y de un estricto límite de contexto (512 tokens) que lo hace menos apto para tareas de lenguaje general que modelos consolidados de tamaño similar (GPT-2 124M, Pythia 70M), para los cuales no se dispone de comparación directa de benchmarks en la información disponible.
 
 ## Limitaciones y advertencias
-- La ganancia en copia está limitada a la gramática entrenada de claves alfanuméricas en minúsculas de 3-6 caracteres; estilos de clave fuera de distribución fallan (0/30 en el test de la versión 0.80.0).
-- Las sondas de seguridad son plantillas sintéticas estrechas, no un benchmark de moderación; el 40/40 no debe interpretarse como robustez de seguridad general.
-- No es una evaluación de asistente general: el comportamiento de QA general, el empaquetado y la latencia quedan pendientes según el autor.
-- Riesgo de alucinación y sesgos: no documentados en la información disponible; al ser un modelo de 63M sin evaluación general, no se recomienda su uso en producción sin revisión humana.
-- El replay de seguridad reduce la exactitud de copia de cuatro claves en unos 9 puntos, un compromiso relevante si la tarea principal es la copia.
-- Debe cargarse como checkpoint base nuevo, no como adaptador sobre el modelo de 49M.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no lo posiciona como pesos de producto y no hay garantías de calidad fuera de las tareas evaluadas.
+- El modelo solo generaliza dentro de la gramática de copia entrenada: claves alfanuméricas en minúsculas de 3 a 6 caracteres. Los estilos de clave fuera de distribución fallaron 0/30 en el test 0.80.0 reportado por el autor.
+- Las sondas de seguridad son plantillas sintéticas estrechas; no constituyen un benchmark de moderación ni una garantía de comportamiento seguro en producción.
+- El autor advierte explícitamente que no es una evaluación de asistente general: empaquetado, comportamiento de QA general, latencia y revisión humana quedan pendientes antes de reemplazar el modelo de producto.
+- El replay de seguridad penaliza el rendimiento en la tarea objetivo en unos 9 puntos de exact match en copia de cuatro claves.
+- La ventana de contexto de 512 tokens es muy corta para aplicaciones de conversación o documentos largos.
+- No se dispone de datos multilingües ni de evaluación de sesgos; el único indicio de idioma es el nombre del tokenizador (`chat_en_bpe8k.json`), que sugiere entrenamiento en inglés.
+- Riesgo de alucinación no evaluado; el entrenamiento se centra en memorear/copiar, no en razonamiento ni en respuestas factuales.
+- La licencia Apache 2.0 permite uso comercial, pero el propio autor lo etiqueta como modelo de investigación y no como modelo de producto.
+- Riesgo de dependencia de la implementación: el código de `atomzero.transformer` no parece estar publicado como paquete independiente en la información disponible; habría que obtenerlo del repositorio GitHub `byjameson/atom-zero`.
+- Los pesos están en PyTorch sin cuantización publicada; integrarlo en servidores estándar (vLLM, TGI) requeriría trabajo adicional.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/byjameson/atom-zero-63m-mixed
+- Hugging Face: https://huggingface.co/byjameson/atom-zero-63m-mixed
 - Resumen de resultados de seguridad: https://github.com/byjameson/atom-zero/blob/main/research/results/mixed8_safety_summary.json
-- Documentación del batch 0.90.0: https://github.com/byjameson/atom-zero/blob/main/docs/BATCH_0.90.0.md
-- Documentación de las puertas de checkpoint: https://github.com/byjameson/atom-zero/blob/main/docs/CHECKPOINT_GATE.md
-- Repositorio del proyecto: https://github.com/byjameson/atom-zero
-- Pesos de producto (49M, 0.8.0): https://huggingface.co/byjameson/atom-zero-49m
+- Nota de batch 0.90.0: https://github.com/byjameson/atom-zero/blob/main/docs/BATCH_0.90.0.md
+- Documento de gate de checkpoints: https://github.com/byjameson/atom-zero/blob/main/docs/CHECKPOINT_GATE.md
+- Repositorio Atom Zero: https://github.com/byjameson/atom-zero
+- Modelo base de producto (atom-zero-49m 0.8.0): https://huggingface.co/byjameson/atom-zero-49m

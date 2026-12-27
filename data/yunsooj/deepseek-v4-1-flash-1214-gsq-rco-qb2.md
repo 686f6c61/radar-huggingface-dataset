@@ -2,98 +2,105 @@
 
 ## Resumen
 
-Este repositorio no contiene un modelo entrenado nuevo, sino un paquete de despliegue (`tt-model` v5.1, `kind: http-server`) publicado por el usuario yunsooJ que sirve el checkpoint `ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF` sobre hardware Tenstorrent QuietBox 2 (2x P300c, 4 ASICs Blackhole, 480 tiles Tensix, 2.400 nucleos RISC-V, 128 GiB de GDDR6). El modelo servido es DeepSeek-V4.1-Flash-1214, con 748,5B parametros en formato MoE cuantizado (`IQ1_M` en 5 shards, Engram `IQ4_NL` y DSpark-3 `MXFP4`).
+DeepSeek-V4.1-Flash-1214-GSQ-RCO-QB2 es un paquete de contenedor `tt-model` (v6.2, esquema 5.1, tipo `http-server`) publicado por el usuario `yunsooJ` que sirve el modelo DeepSeek-V4.1-Flash-1214 (748,5B parámetros, cuantización GSQ-RCO `IQ1_M` en 5 shards más Engram `IQ4_NL`, un drafter DSpark-3 `MXFP4` y un codificador de visión `mmproj-Q8_0`) sobre hardware Tenstorrent QuietBox 2 con 4 ASIC Blackhole P300c. El modelo base es `ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF`, de licencia MIT.
 
-La relevancia del paquete reside en la ingenieria de inferencia: expone los 4 chips como un acelerador simetrico TP=4 con los 15.744 expertos residentes en GDDR6 (0 carriles de expertos en CPU) y consigue 85,10 tok/s de media y 112,47 tok/s de pico con `--experts 6`. Se apoya en firmware bare-metal propio para Blackhole (bh-gsq-tp4 M7.2, Apache-2.0) y en el runtime Strata (MIT) con un motor CPU Zen 5 AVX-512 para atencion dispersa y prefill.
+El repositorio no contiene los pesos: es un contenedor autónomo de 0,2 GB que descarga los ficheros GGUF desde Hugging Face durante el primer arranque y compila un empaquetado de pesos TP=4 en GDDR6 de unos 123 GiB en un volumen persistente `/weight-cache`. Su relevancia reside en que demuestra inferencia de un modelo de 748,5B parámetros con contexto de hasta 1M de tokens sobre una plataforma no-GPU (RISC-V/Tensix), con decodificación de 116,20 tok/s de media y 150,86 tok/s de pico, y prefill frío sin pérdida por encima de 1.050 tok/s.
 
-El repo ocupa 0,1 GB porque los pesos no se empaquetan en la imagen: se descargan de Hugging Face a la cache `HF_HOME` en el primer arranque y el pack TP=4 de ~123 GiB se construye una vez (~6 min) en el volumen persistente `/weight-cache`, recargando en caliente en ~26 s.
-
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (checkpoint DeepSeek-V4.1-Flash-1214) con atencion dispersa y modulos Engram y DSpark-3; paquete de despliegue en Tenstorrent Blackhole |
-| Parametros totales | 748,5B (15.744 expertos: 15.360 principales + 384 DSpark-3) |
-| Parametros activos | no disponible (la model card no detalla el numero de expertos activos por token) |
-| Longitud de contexto | no disponible (los perfiles mencionan 8k, p. ej. `tp4-8k-e6-fast-chat`, sin especificar el maximo) |
-| Tipos de cuantizacion | GSQ-RCO `IQ1_M` (modelo principal, 5 shards, ~114,2 GiB), Engram `IQ4_NL` (103 GiB), DSpark-3 `MXFP4` (8,0 GiB); tiering interno `BFP2_b` + ternario `BH-TQ1_75` a 1,75 bpw |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 (paquete); checkpoint base bajo MIT segun la model card |
-| Formato de pesos | GGUF (checkpoint base) + contenedor OCI `tt-model` v5.1 con pack TP=4 en `/weight-cache` |
+| Arquitectura | Transformer con MoE, atención dispersa en chip (Zero-PCIe On-Chip Sparse Attention Chain), más drafter DSpark-3 y codificador de visión mmproj |
+| Parametros totales | 748,5B (modelo DeepSeek-V4.1-Flash-1214 servido) |
+| Parametros activos | No cuantificado en la información; el runtime usa `--experts 6` y `topk=512` |
+| Longitud de contexto | Hasta 1M de tokens (1.047.792 tokens medidos en prefill; 1.048.400 en modo M11 Fast) |
+| Tipos de cuantizacion | GSQ-RCO `IQ1_M` (5 shards, ~114,2 GiB), Engram `IQ4_NL` (103 GiB), DSpark-3 `MXFP4` (8,0 GiB), `mmproj-Q8_0` (494 MiB); empaquetado final GDDR6 de ~123 GiB |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 (contenedor); modelo base MIT; firmware blackhole RISC-V/Tensix Apache-2.0; Strata MIT |
+| Formato de pesos | GGUF (shards IQ1_M, IQ4_NL, MXFP4, mmproj Q8_0) más `chat_template.jinja`; distribuidos como empaquetado TP=4 en GDDR6 |
+| Tamano del repositorio | 0,2 GB (sin pesos) |
+| Pipeline | text-generation |
+| Hardware objetivo | Tenstorrent QuietBox 2 (2x P300c, 4 ASIC Blackhole, 480 tiles Tensix, 2.400 núcleos RISC-V, 128 GiB GDDR6) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint subyacente es un transformer MoE de 748,5B parametros distribuido en 15.744 expertos, complementado con un modulo Engram (cuantizado a `IQ4_NL`) y un drafter DSpark-3 (`MXFP4`), que sugiere decodificacion especulativa. La model card no proporciona datos sobre tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO; el autor del paquete no es el entrenador del modelo, sino el integrador del despliegue.
+La arquitectura del modelo servido combina un transformer MoE (DeepSeek-V4.1-Flash-1214, 748,5B parámetros) con atención dispersa en chip, un codificador de visión (`mmproj-Q8_0`) y un drafter DSpark-3 cuantizado en `MXFP4` para decodificación especulativa. El runtime es un motor bare-metal sobre RISC-V/Tensix para Blackhole (`bh-gsq-tp4` M12 v4.2) integrado con Strata y con paralelismo tensorial simétrico TP=4 en una GPU virtual. La atención dispersa combina `wq_b`, `SPARSE_ATTN` (SFPU hardware O_ACC y solapamiento BFP8_KV asíncrono) y `wo_chain` en el chip, con `cos=0,9999974` y 13,56 ms por capa (3,05x frente a la versión separada).
 
-La contribucion tecnica esta en el motor de inferencia: arquitectura TP=4 simetrica virtual sobre 4 chips Blackhole (5,73x en decode y 29,5x en TTFT de 1K frente a PP=4), tiering hibrido Decode-Zipf que coloca los 2.828 expertos mas calientes en `BFP2_b` (~60% de acierto en decode) y los 12.916 restantes en ternario `BH-TQ1_75` desempaquetado al vuelo por los nucleos RISC-V; multicast 2D NoC0, SwiGLU SFPU distribuido en 36 tiles, `BH_CMD_PREFILL_MOE` residente en GDDR6 (93,72 ms/capa en T=4096) y solapamiento ping-pong entre atencion dispersa en CPU (AVX-512, 91,6% del pico BF16 de Zen 5) y ejecucion MoE en los chips, que oculta 14,45 s de prefill. El firmware bare-metal no registra fallos de canary (0/480) y el tiempo de decode en CPU baja de 6.500 a 702 ms.
+No se detallan en la información disponible los datos de entrenamiento (número de tokens, composición del dataset ni si se aplicó RLHF o DPO), dado que este repositorio es un empaquetado de inferencia sobre un modelo base de terceros. El runtime incluye mecanismos propios de rendimiento: prefill frío sin pérdida con `--prefill-chunk 32768`, prefill opcional M11 Fast, y planificador multi-usuario preventivo SmartQueue de 4 carriles (P0/P1/P2/P3) con DRR por usuario, `kv_only=1` y caché de slots `FastSlotBuf` de 80 GiB y 64 slots.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva con modo de razonamiento configurable (`reasoning_effort=low`, `none`, o modo de razonamiento profundo).
-- Modo chat instantaneo sin razonamiento con TTFT de ~553 ms (`--profile tp4-8k-e6-fast-chat`).
-- Decodificacion especulativa mediante el drafter DSpark-3 en `MXFP4`.
-- Servidor HTTP propio en el puerto 20000, integrado con `tt serve` y `tt-model serve`.
-- Atencion dispersa con kernels AVX-512 en CPU y fases MoE densas fusionadas.
-- Soporte de tool calling, agentes y capacidades multilingues: no disponible en la informacion proporcionada.
-- Vision y audio: no disponible en la informacion proporcionada.
+- Generación de texto autoregresiva con arquitectura MoE de 748,5B parámetros y 6 expertos activos por token (`e=6`, `topk=512`).
+- Contexto largo de hasta 1M de tokens, validado con pruebas de aguja (100 % en needles PASS en el barrido 1K-1M).
+- Capacidades de visión mediante el codificador `mmproj-Q8_0` (TTFT de 1,80 s, 143,66 tok/s post-texto en modo visión CPU sin VRAM).
+- Decodificación especulativa mediante el drafter DSpark-3 `MXFP4`.
+- Servicio HTTP compatible por API, con cabeceras `X-Strata-User`, campo OpenAI `user` y `client IP` para identificación de usuario.
+- Planificación multi-usuario preventiva con prioridades P0-P3, asignación DRR por usuario, heartbeats SSE `: queued` y `fast_lcp` como caché de prefijo incremental.
+- Evaluación de coherencia y estado en el runtime: validación de aguja Needles, canarios de error en 0/480 tiles y comprobaciones de frecuencia (frecuencias del orden de 5.813 a 9.643 Hz en tests de estrés).
 
 ## Casos de uso
 
-- Investigacion en hardware alternativo (Tenstorrent): reproducir y evaluar un MoE de 748,5B sobre 128 GiB de GDDR6 sin GPU NVIDIA, usando el firmware y la suite de evaluacion incluidos en `code/eval/`.
-- Servicio de chat de baja latencia: el perfil `tp4-8k-e6-fast-chat` con `reasoning_effort=none` ofrece ~553 ms de TTFT, adecuado para interfaz conversacional interactiva.
-- Razonamiento por lotes con `reasoning_effort=low`: el perfil por defecto rinde 85,10 tok/s de media y 112,47 tok/s de pico, util para generacion de informes o resumenes extensos.
-- Benchmarking de cuantizacion extrema: comparar la calidad de `IQ1_M` + Engram `IQ4_NL` frente a cuantizaciones mayores en tareas de texto, aprovechando que los pesos se descargan del repo GGUF fijado por revision.
-- Desarrollo de kernels y firmware: reutilizar `bh-gsq-tp4-m72.tar.gz` (Apache-2.0) como base para optimizar operadores Tensix, multicast NoC o desempaquetado ternario en aplicaciones propias.
-- Despliegue en entornos air-gapped: tras el primer arranque, el pack de ~123 GiB en `/weight-cache` recarga en ~26 s sin depender de la red, lo que facilita reinicios rapidos en produccion interna.
-- Evaluacion de pipelines de prefill largo: el solapamiento L2 (`BH_PF_L2_OVERLAP=1`, `SLAB=1024`) permite procesar prompts de 1K-4K tokens ocultando el prefill de CPU.
+- Atención al cliente con contexto largo: el modelo puede gestionar conversaciones con hasta 1M de tokens de historial o documentación adjunta, con TTFT en caliente de 129 ms (dT=4) y 554 ms (dT=31) medidos en el entorno de referencia.
+- Procesamiento de documentos extensos: análisis de informes de varios cientos de miles de tokens mediante prefill frío sin pérdida a ~1.000 tok/s (256K en 247 s, 512K en 519 s).
+- Servidores multi-usuario: el planificador SmartQueue de 4 carriles con prioridades y DRR permite atender cargas mixtas; en el test S4a de 4 operaciones concurrentes el orden de finalización fue P0 10,48 s, P1-B 14,05 s, P1-A 17,58 s y P2 51,68 s sin errores.
+- Visión aplicada sin GPU dedicada: el codificador `mmproj-Q8_0` opera en CPU con 0 VRAM y un TTFT de 1,80 s, lo que permite clasificación o descripción de imágenes en despliegues donde la GDDR6 está reservada a los expertos.
+- Experimentación en hardware no-GPU: investigadores con QuietBox 2 o Blackhole pueden reproducir inferencia de un modelo de 748,5B cuantizado a `IQ1_M`, una vía alternativa frente a clústeres de GPU.
+- Caché de prefijo y restauración de estado para tutores o asistentes con plantillas largas: la restauración de un slot de RAM de 0,98 GB tarda 0,0 s y un warm hit de `fast_lcp` se mide en 116 ms (99,93 % de acierto).
+- Evaluación de la plataforma Tenstorrent: el paquete sirve como caso de referencia para medir prefill y decodificación en Blackhole con 98,2 % de utilización en prefill de 1M.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos de rendimiento son de inferencia sobre Tenstorrent QuietBox 2 (2x P300c):
+Los datos disponibles corresponden a mediciones del propio contenedor, no a benchmarks estándar publicados para el modelo DeepSeek-V4.1-Flash-1214:
 
 | Metrica | Valor |
 |---|---|
-| Throughput decode (media / pico) | 85,10 / 112,47 tok/s (`--experts 6`, 100% residencia GDDR6) |
-| TTFT modo chat instantaneo | ~553 ms (`reasoning_effort=none`) |
-| Prefill MoE T=4096 | 93,72 ms/capa; 40 capas = 3,75 s (2,05x frente a `EXPERT_BATCH`) |
-| Mejora frente a PP=4 | 5,73x en decode, 29,5x en TTFT de 1K |
-| Tiempo de decode en CPU | 702 ms (9,3x menos que 6.500 ms) |
-| Construccion del pack TP=4 | ~6 min (primera vez); recarga en caliente ~26 s |
-| Prefill de CPU ocultado por solapamiento L2 | 14,45 s |
+| Decodificacion (`core7 e=6`) | 116,20 tok/s de media / 150,86 tok/s de pico (7/7 PASS) |
+| Prefill frio sin perdida, 1K | 2,43 s (421 tok/s) |
+| Prefill frio sin perdida, 4K | 6,37 s (643 tok/s) |
+| Prefill frio sin perdida, 16K | 17,46 s (938 tok/s) |
+| Prefill frio sin perdida, 64K | 61,99 s (1.057 tok/s) |
+| Prefill frio sin perdida, 256K | 247,11 s (1.061 tok/s) |
+| Prefill frio sin perdida, 512K | 518,96 s (1.010 tok/s) |
+| Prefill frio sin perdida, 1M (1.047.792 t) | 1.121,67 s (18m 42s, 934 tok/s, 98,2 % utilizacion Blackhole) |
+| Prefill frio opcional M11 Fast, 64K | 54,12 s (1.211 tok/s) |
+| Prefill frio opcional M11 Fast, 256K | 215,74 s (1.215 tok/s) |
+| Prefill frio opcional M11 Fast, 1M (1.048.400 t) | 953,70 s (15m 54s, 1.099 tok/s) |
+| TTFT en caliente a 1M | 129 ms (dT=4), 554 ms (dT=31), 4,12 s (dT=499) |
+| Restauracion de slot de 0,98 GB | save 0,1 s, restore 0,0 s, TTFT 599 ms (4/4 needles PASS) |
+| Vision CPU (0 VRAM) | TTFT 1,80 s, 143,66 tok/s post-texto |
+| SmartQueue S2 (preempcion P0) | TTFT 12,28 s, 31,12 s por delante de 45K P2 |
+| SmartQueue S3 (`fast_lcp` warm hit) | 116 ms, 99,93 % de acierto |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información proporcionada.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: Tenstorrent QuietBox 2 con 2x P300c (4 ASICs Blackhole P300c, 480 tiles Tensix, 2.400 nucleos RISC-V, 128 GiB de GDDR6).
-- Almacenamiento: ~114,2 GiB (GGUF principal) + 103 GiB (Engram) + 8,0 GiB (DSpark-3) en la cache `HF_HOME`, mas ~123 GiB de pack TP=4 en `/weight-cache`.
-- CPU: Zen 5 con AVX-512; la configuracion afinada usa 16 hilos con particionado de afinidad (`OMP 0..7`, reductor en CPU 11, worker de pipeline en CPU 12, hilos de chips 1..3 en CPUs 13..15).
-- VRAM de GPU: no aplica; el paquete no esta pensado para GPU NVIDIA y la model card no ofrece estimaciones de VRAM.
-- GPU consumer: no soportado por este paquete.
-- Despliegue: `tt serve yunsooJ/DeepSeek-V4.1-Flash-1214-GSQ-RCO-QB2` o `tt-model serve`, empaquetado con tt-model-manager 0.1.0 (manifest schema 5.1); requiere Docker, y `uv tool install tenstorrent` para el CLI.
-- Latencia y throughput: los indicados en la seccion de benchmarks; el primer arranque compila kernels y tarda varios minutos.
+- Diseñado para Tenstorrent QuietBox 2 con 2x P300c (4 ASIC Blackhole, 480 tiles Tensix, 2.400 núcleos RISC-V y 128 GiB GDDR6).
+- Los pesos requieren ~123 GiB de empaquetado GDDR6 en el modo TP=4, con 100 % de residencia de expertos en GDDR6 y 0 CPU expert lane según el autor.
+- Opcionalmente se usa un volumen `/weight-cache` persistente para la construcción inicial (~6 min) y recargas en caliente (~25 s).
+- Ficheros a descargar en el primer arranque: `IQ1_M` 5 shards (~114,2 GiB), Engram `IQ4_NL` 103 GiB, `dspark-MXFP4` 8,0 GiB, `mmproj-Q8_0` 494 MiB.
+- No se documenta ejecución en GPU consumer (RTX 4090, etc.) ni en A100/H100; el runtime es específico de Blackhole RISC-V/Tensix.
+- CPU recomendada por el autor: afinidad `GOMP_CPU_AFFINITY=0-7` y fijado disjunto de workers `[pipe=11, red=12, p1=13, p2=14, p3=15]`, con `BH_PF_OMP_THREADS=0`.
+- Opciones de despliegue: contenedor `tt-model` v6.2 con motor `bh-gsq-tp4` M12 v4.2 y Strata (`niko1221/strata@715c2c3`).
+- Latencia y throughput: prefill de 934-1.215 tok/s dependiendo de longitud y modo; decodificación 116,20 tok/s de media y 150,86 tok/s de pico; TTFT en caliente de 129-599 ms según escenario.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214 (checkpoint GGUF de ISTA-DASLab) | 748,5B MoE | no disponible | no disponible en benchmarks de calidad | MIT (segun la model card) | Hugging Face |
-| Este paquete (yunsooJ, TP=4 en Blackhole) | 748,5B MoE | no disponible | 85,10 / 112,47 tok/s en QuietBox 2 | apache-2.0 | Hugging Face, OCI via tt-model |
-| Alternativas de misma categoria (otros MoE de ~700B servidos en GPU o acelerador propio) | no disponible | no disponible | no disponible | no disponible | no disponible |
+No disponible. La información proporcionada no incluye comparativas con otros modelos de la misma categoría (MoE de centenares de miles de millones de parámetros) ni datos de referencia de DeepSeek-V4.1-Flash-1214 que permitan construir una tabla fiable.
 
 ## Limitaciones y advertencias
 
-- Es un paquete de despliegue, no un modelo nuevo: la calidad depende integramente del checkpoint `ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF` fijado a la revision `02631ea947c2548e52b520d72a8fe63d43804bf5`.
-- La cuantizacion `IQ1_M` y el ternario `BH-TQ1_75` (1,75 bpw) pueden degradar la calidad frente al modelo en precision completa; la model card no reporta evaluaciones que lo cuantifiquen.
-- El rendimiento declarado (85,10 / 112,47 tok/s) corresponde a un hardware muy especifico y a una configuracion concreta (`--experts 6`, politicas de tiering y afinidad de CPU); no es extrapolable a otros equipos.
-- Solo disponible para Tenstorrent p300x2/QuietBox 2; no hay soporte para GPU NVIDIA, AMD ni CPU convencional.
-- El primer arranque exige descargar mas de 225 GiB de pesos y compilar kernels (varios minutos); el pack TP=4 ocupa ~123 GiB adicionales en disco.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta: no hay validacion de la comunidad.
-- El autor no documenta sesgos, riesgo de alucinacion, idiomas soportados ni longitud maxima de contexto.
-- Licencia apache-2.0 para el paquete y MIT para el checkpoint segun la model card; conviene verificar las condiciones del repo base antes de uso comercial.
-- Los datos de rendimiento provienen de la propia model card del autor, sin verificacion independiente.
+- Los pesos no están incluidos en el repositorio; la descarga inicial asciende a más de 225 GiB de GGUF (114,2 GiB de shards `IQ1_M`, 103 GiB de Engram `IQ4_NL`, 8 GiB de drafter y 494 MiB de mmproj) y el empaquetado GDDR6 ocupa ~123 GiB.
+- El paquete está acoplado al hardware Tenstorrent QuietBox 2 con ASIC Blackhole; no hay indicación de portabilidad a GPU NVIDIA o AMD.
+- Los propios datos de rendimiento son mediciones autoinformadas por el autor del contenedor, no verificadas por terceros.
+- La cuantización `IQ1_M` en el modelo principal es extremadamente agresiva y puede degradar la calidad respecto a pesos sin cuantizar; no se aportan métricas de calidad (perplejidad, MMLU, HumanEval) en la información disponible.
+- No se especifican idiomas soportados ni sesgos conocidos.
+- El modelo base está bajo licencia MIT y el contenedor bajo Apache-2.0; no se indican restricciones adicionales de uso comercial en la información disponible.
+- El repositorio no tiene descargas ni likes y su fecha de creación es muy reciente (2026-12-24), por lo que no hay validación de la comunidad.
+- El contexto de 1M de tokens solo se valida con pruebas de aguja del propio autor; el comportamiento real en tareas de razonamiento de largo alcance no está medido.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/yunsooJ/DeepSeek-V4.1-Flash-1214-GSQ-RCO-QB2
-- Checkpoint base GGUF: https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF
-- tt-model-manager: https://github.com/tenstorrent/tt-model-manager
-- Prerrequisitos del CLI de Tenstorrent: https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md
+- [Repositorio Hugging Face: yunsooJ/DeepSeek-V4.1-Flash-1214-GSQ-RCO-QB2](https://huggingface.co/yunsooJ/DeepSeek-V4.1-Flash-1214-GSQ-RCO-QB2)
+- [Modelo base: ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF](https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF)
+- [Strata (repositorio referenciado): niko1221/strata@715c2c3](https://github.com/niko1221/strata)

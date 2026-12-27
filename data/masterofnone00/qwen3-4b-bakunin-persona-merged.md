@@ -1,95 +1,94 @@
 # masterofnone00/qwen3-4b-bakunin-persona-merged
 
 ## Resumen
+El modelo `masterofnone00/qwen3-4b-bakunin-persona-merged` es un ajuste fino (fine-tuning) de Qwen3-4B, desarrollado por el usuario `masterofnone00`, que actúa como Mikhail Bakunin (1814-1876), teórico del anarquismo colectivista, respondiendo en primera persona. Es la versión 2 del proyecto y se distribuye con el adaptador LoRA fusionado en pesos de 16 bits. El modelo está destinado a generación de texto conversacional en inglés y se entrenó con 1.800 conversaciones revisadas del dataset `masterofnone00/michel-bakunin-train`.
 
-`masterofnone00/qwen3-4b-bakunin-persona-merged` es un ajuste fino (fine-tune) derivado de la familia Qwen3, publicado por el usuario masterofnone00 en Hugging Face. El modelo parte del checkpoint cuantizado a 4 bits `unsloth/qwen3-4b-unsloth-bnb-4bit` y se distribuye en formato safetensors con 4.022.468.096 parametros totales (aproximadamente 4,02 mil millones), lo que lo situa en la gama de modelos densos pequenos aptos para inferencia en GPU de consumo. La licencia declarada es Apache 2.0 y el unico idioma declarado en la model card es el ingles.
+Con 4.022.468.096 parámetros y un tamaño de repositorio de 16,1 GB, este modelo se posiciona como una variante especializada de Qwen3-4B, un transformer de la familia Qwen3 desarrollada por Alibaba. El modelo base fue publicado por Unsloth, lo que facilita los flujos de ajuste fino y despliegue. Su relevancia actual radica en que demuestra la especialización de modelos pequeños medianos en personajes históricos y debates filosóficos, aunque con una audiencia muy nichada (solo 21 descargas y 0 interacciones registradas).
 
-El modelo se enmarca en la practica habitual de la comunidad: tomar un modelo base abierto, aplicar un ajuste fino con LoRA o QLoRA mediante la libreria Unsloth y TRL, y fusionar (merge) los adaptadores en un checkpoint completo. El nombre del repositorio sugiere una adaptacion de "persona" o rol conversacional, aunque la model card no documenta ni el dataset de entrenamiento, ni el objetivo, ni los hiperparametros utilizados. Su relevancia practica es limitada: se trata de un experimento personal con cero descargas y cero "likes" en el momento de la consulta, sin resultados de evaluacion publicados.
-
-No debe confundirse con un modelo oficial de Qwen. Es un derivado no verificado, sin documentacion tecnica detallada, por lo que cualquier uso en produccion exigiria una evaluacion independiente previa.
+El modelo está pensado para su uso con un prompt de sistema específico que define el personaje y las restricciones argumentativas, y no dispone de resultados de benchmarks publicados por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso con decoder-only (heredada de Qwen3-4B); la model card no la detalla |
-| Parametros totales | 4.022.468.096 (dato real de safetensors) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la model card; el modelo base Qwen3-4B declara 32.768 tokens nativos, ampliables con YaRN |
-| Tipos de cuantizacion | Repositorio principal en safetensors a precision completa (bf16/fp16, ~8,1 GB); no se publican variantes GGUF, AWQ ni GPTQ |
-| Idiomas soportados | Ingles (unico idioma declarado en la model card) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Arquitectura | Transformer (basado en Qwen3-4B, ajuste fino de persona) |
+| Parametros totales | 4.022.468.096 |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible (se distribuye en 16 bits; version GGUF disponible) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
+El modelo parte de Qwen3-4B, un transformer autoregresivo de 4 billones de parámetros, y se entrenó con un ajuste fino de tipo LoRA que posteriormente se fusionó en los pesos base en 16 bits. El entrenamiento se realizó con 1.800 conversaciones revisadas del dataset `masterofnone00/michel-bakunin-train`, frente a las 1.500 utilizadas en la versión 1. No se indica el número total de tokens de entrenamiento ni si se emplearon técnicas de RLHF o DPO. Tampoco hay datos sobre la composición exacta del dataset, aunque la model card indica que 150 de las respuestas son de debate entre tres filósofos y que muchas respuestas fueron escritas o reescritas por un modelo de IA sin verificación fuente por fuente.
 
-La arquitectura subyacente corresponde a Qwen3-4B, un transformer denso de tipo decoder-only con normalizacion RMSNorm, embeddings de tokens y atencion con consultas agrupadas (GQA). Segun la configuracion publica de esa familia, el modelo cuenta con 36 capas, un tamano oculto de 2560, 32 cabezas de atencion y 8 cabezas KV. Estas cifras no aparecen en la model card del derivado y deben considerarse heredadas del modelo base, no confirmadas por el autor.
-
-En cuanto al entrenamiento, la unica informacion aportada es que se utilizo Unsloth junto con la libreria TRL de Hugging Face, con una mejora declarada de velocidad de entrenamiento "2x mas rapida". Se desconoce por completo el numero de tokens de entrenamiento, la composicion del dataset, si hubo etapas de RLHF o DPO, la tasa de aprendizaje, el rango de LoRA o el numero de pasos. El modelo se deriva de un checkpoint base ya cuantizado a 4 bits (`unsloth-bnb-4bit`) y se distribuye como merge en precision completa, un flujo tipico de QLoRA en el que el adaptador se fusiona sobre el modelo y despues se guarda en bf16. No se documenta ninguna innovacion tecnica adicional (decodificacion especulativa, atencion lineal, modo thinking explicito, etc.).
+La versión 2 se entrenó desde cero (no continúa de la versión 1) y muestra mejoras cualitativas respecto a la v1: eliminó las "disclaimers" de stock (como "no viví para ver...") de 11 de 63 respuestas en la v1 a 0 de 63 en la v2, y aumentó la extensión media de respuesta de 90 a 100 palabras en las 19 preguntas de evaluación. El modelo requiere un prompt de sistema concreto para funcionar correctamente; sin él, las respuestas pueden romper el personaje.
 
 ## Capacidades
-
-- Generacion de texto conversacional en ingles, heredada de la capacidad general de Qwen3-4B.
-- Razonamiento basico y respuesta a instrucciones, sujeto a la degradacion tipica de un ajuste fino de persona no evaluado.
-- Generacion de codigo y resolucion de problemas matematicos simples, siempre que el ajuste no haya provocado olvido catastrofico (no verificado).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada; el modelo base Qwen3 lo soporta, pero este derivado no lo declara.
-- Capacidades de agente y razonamiento multi-paso: no documentadas.
-- Capacidades multilingues: la model card declara unicamente ingles, pese a que el modelo base Qwen3 cubre mas de 100 idiomas.
-- Capacidades especiales (vision, audio, modo thinking separado): no disponibles ni declaradas.
-- Perfil conversacional orientado a un personaje o persona concreta, inferido del nombre del repositorio, no confirmado en la documentacion.
+- Generación de texto conversacional en inglés en primera persona como Mikhail Bakunin.
+- Mantenimiento de un rol filosófico concreto (anarquismo colectivista) con un estilo argumentativo definido.
+- Respuesta a preguntas modernas formuladas con las categorías ideológicas del personaje.
+- Participación en debates entre filósofos (180 de las conversaciones de entrenamiento eran de debate).
+- Seguimiento de instrucciones de formato: límite de 120 palabras y cierre de la última frase, según el prompt de sistema.
+- No dispone de soporte confirmado de tool calling, function calling, visión, audio ni capacidades multimodales.
+- No dispone de modo "thinking" explícito; la model card indica desactivar `enable_thinking` en el tokenizador.
+- No multilingüe: solo inglés.
 
 ## Casos de uso
-
-- Experimentacion con personalidades conversacionales: el modelo permite estudiar como un ajuste fino de persona sobre un base de 4B altera el estilo, el tono y la coherencia del dialogo en ingles, sin coste de licencia.
-- Base para prototipos de chatbot de escritorio: con ~2,5-4 GB en cuantizacion de 4 bits, puede ejecutarse en un portatil con GPU integrada o CPU mediante llama.cpp tras convertir los pesos a GGUF.
-- Generacion de texto creativo en ingles: narrativa, dialogos y textos de caracter ensayistico, aprovechando el sesgo de persona del ajuste.
-- Investigacion sobre QLoRA y fusion de adaptadores: sirve como caso de estudio reproducible del flujo Unsloth + TRL + merge, util para comparar metodologias de fine-tuning.
-- Evaluacion de riesgos de modelos no documentados: util como ejemplo practico de por que un checkpoint sin dataset, sin evaluacion y sin ficha tecnica no deberia desplegarse sin auditoria.
-- Generacion de datos sinteticos de estilo controlado: en tareas de aumento de datos donde se busque un registro estilistico concreto en ingles.
-- Fine-tuning posterior por parte de la comunidad: al ser Apache 2.0 y estar en safetensors con transformers, puede actuar como punto de partida para ajustes adicionales.
+- Subreddit o foro de filosofía anarquista: el modelo puede responder a preguntas de usuarios manteniendo el personaje de Bakunin de forma argumentativa, siempre que se inyecte el prompt de sistema.
+- Bots de discusión histórica o educativa: útil para ilustrar el pensamiento anarquista del siglo XIX en un entorno controlado y con advertencias factuales.
+- Prototipos de debate multi-agente: al haber sido entrenado con 150 respuestas de debate entre tres filósofos, puede usarse como uno de los agentes argumentativos en simulaciones.
+- Generación de borradores de cartas o discursos en estilo anarquista decimonónico, con revisión editorial posterior.
+- Experimentación con técnicas de ajuste fino de LoRA y fusión de pesos en modelos Qwen3 pequeños, como caso reproducido en entornos de investigación.
+- Bot de rol en videojuegos o narrativa interactiva de ambientación histórica, donde el personaje debe mantener una ideología coherente.
+- Pruebas de juegos de red-teaming o de sesgo ideológico: el modelo argumenta una sola postura y sirve como caso de estudio para evaluar adherencia a personaje.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K, MT-Bench ni ninguna otra metrica, ni comparaciones con el modelo base. El repositorio registra 0 descargas y 0 "likes" en el momento de la consulta, por lo que tampoco existen evaluaciones de terceros.
+El autor solo publica una comparación cualitativa entre v1 y v2, evaluando 19 preguntas y 2 prompts de debate, tres veces cada uno a temperatura 0,4, con lectura manual (sin puntuación numérica). En esa comparación:
+
+| Métrica | v1 | v2 |
+|---|---|---|
+| Disclaimers de stock ("no viví para ver...") | 11 de 63 respuestas | 0 de 63 respuestas |
+| Longitud media en las 19 preguntas | 90 palabras | 100 palabras |
+
+No hay MMLU, HumanEval, GSM8K ni datos comparables.
 
 ## Requisitos de hardware
-
-- VRAM para inferencia en bf16/fp16: aproximadamente 8,1 GB solo de pesos, mas cache KV y activaciones; en la practica, entre 10 y 14 GB segun la longitud de contexto.
-- VRAM en cuantizacion de 8 bits: aproximadamente 4,5-6 GB.
-- VRAM en cuantizacion de 4 bits (bnb, AWQ o GPTQ, previa conversion): aproximadamente 2,5-4 GB, mas overhead de runtime.
-- GPU recomendadas: A100 40/80 GB, H100 y L40S para servicio en lote; RTX 4090, RTX 3090 y RTX 4080 para uso individual en bf16; RTX 3060 12 GB, RTX 4060 Ti 16 GB y RTX 4070 para cuantizacion de 4-8 bits.
-- Cabe en GPU de consumo: si, en la mayoria de tarjetas con 8 GB o mas usando cuantizacion de 4 bits; con 12 GB o mas es viable en bf16.
-- Opciones de despliegue: transformers (formato nativo del repositorio), vLLM y TGI para servicio de alto rendimiento en bf16, llama.cpp y Ollama tras convertir los pesos a GGUF, y text-generation-inference (etiquetado como compatible en el repositorio).
-- Latencia y throughput: no disponibles. Como referencia orientativa del orden de magnitud para un modelo denso de 4B en bf16, una GPU de la clase RTX 4090 suele situarse en el rango de decenas a un centenar de tokens por segundo en decodificacion de un unico flujo, y vLLM puede multiplicar el throughput agregado mediante batching continuo. Estas cifras no han sido medidas para este checkpoint concreto.
+- VRAM estimada para inferencia en 16 bits: aproximadamente 8-9 GB (pesos de ~8 GB más overhead de activaciones y KV cache).
+- VRAM estimada en cuantización 4-bit: aproximadamente 3-4 GB.
+- GPU recomendadas: A100, H100 para despliegue en producción; RTX 4090, RTX 3090 o RTX 4080 para inferencia local en 16 bits.
+- Cabe en GPU de consumo: sí, en cualquier GPU con 8 GB o más en 16 bits (por ejemplo, RTX 3070, RTX 4060 Ti) y en GPUs de 4 GB con cuantización 4-bit.
+- Opciones de despliegue: transformers con `pipeline`, text-generation-inference (compatible con endpoints), llama.cpp y Ollama mediante los ficheros GGUF publicados por el autor.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad y notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| qwen3-4b-bakunin-persona-merged (este modelo) | 4,02 B | No declarado (base: 32.768 nativos) | Apache 2.0 | Repositorio con 0 descargas, sin benchmarks ni documentacion de entrenamiento |
-| Qwen3-4B (modelo base de la familia) | 4,02 B | 32.768 nativos, ampliable con YaRN | Apache 2.0 | Ampliamente descargado, con evaluaciones publicas y soporte en vLLM, llama.cpp y Ollama |
-| Llama 3.2 3B Instruct | 3,21 B | 128.000 | Licencia comunitaria de Llama 3.2 | Amplio ecosistema, requiere aceptar la licencia; no plenamente Apache 2.0 |
-| Gemma 3 4B IT | ~4 B | 128.000 | Licencia de Gemma | Buen rendimiento multilingue; licencia con condiciones de uso adicionales |
+| `masterofnone00/qwen3-4b-bakunin-persona-merged` | 4,0 B | No disponible | Apache 2.0 | Hugging Face (21 descargas) |
+| `unsloth/Qwen3-4B` (modelo base) | 4,0 B | No disponible en la información | Apache 2.0 | Hugging Face, ampliamente usado |
+| `masterofnone00/qwen3-4b-bakunin-persona` (LoRA) | 4,0 B base + LoRA | No disponible | Apache 2.0 | Hugging Face |
+| `masterofnone00/qwen3-4b-bakunin-persona-GGUF` | 4,0 B (cuantizado) | No disponible | Apache 2.0 | Hugging Face |
 
-La comparacion se basa en las especificaciones publicas de esos modelos, no en datos aportados por la model card de este derivado. No existe ninguna evaluacion que permita afirmar que este ajuste iguale o supere al modelo base.
+No se dispone de información sobre otros modelos de persona de filósofos comparables en la búsqueda web proporcionada. El modelo base `unsloth/Qwen3-4B` no está especializado en personaje y, por tanto, tendrá un comportamiento generalista distinto.
 
 ## Limitaciones y advertencias
-
-- Ausencia total de documentacion: no se especifican dataset, hiperparametros, numero de tokens ni metodologia de evaluacion, lo que impide reproducir el entrenamiento o auditar sus resultados.
-- Riesgo elevado de olvido catastrofico: un ajuste fino de persona sobre un modelo pequeno puede degradar capacidades generales como el razonamiento, las matematicas o la generacion de codigo. No hay datos que permitan descartarlo.
-- Riesgo de alucinacion: inherente a los modelos de 4B, sin mitigaciones declaradas ni evaluaciones de veracidad.
-- Sesgos: no evaluados. El contenido derivado de una "persona" concreta puede reproducir sesgos ideologicos, historicos o de estilo no filtrados.
-- Limitacion idiomatica: la model card declara unicamente ingles. El rendimiento en castellano u otros idiomas es desconocido y probablemente degradado.
-- Licencia: Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el origen de los datos de ajuste ni sobre posibles reclamaciones de terceros derivadas del contenido de la persona emulada.
-- Produccion: con 0 descargas y 0 "likes", el modelo carece de validacion comunitaria. No es recomendable desplegarlo en entornos productivos sin una evaluacion exhaustiva y sin compararlo contra el modelo base.
-- Inconsistencia de metadatos: la fecha de creacion registrada en el repositorio es posterior al momento de la consulta, lo que sugiere metadatos no fiables o manipulados.
-- Cadena de custodia del checkpoint: al derivar de una version ya cuantizada a 4 bits, es posible que el merge en precision completa no recupere exactamente el comportamiento del modelo original.
+- Alucinación factual relevante: el autor advierte que el modelo inventa detalles sobre su propia vida; en una respuesta de prueba afirmó haber pasado treinta años en prisión. No se deben citar fechas, eventos ni citas textuales como si fueran de Bakunin.
+- Fidelidad histórica limitada: muchas respuestas de entrenamiento fueron escritas o reescritas por un modelo de IA sin comprobación fuente por fuente. La salida no debe citarse como palabras reales de Mikhail Bakunin.
+- Necesidad del prompt de sistema: sin él, el modelo rompe el personaje; en pruebas sin system prompt, las tres respuestas de prueba a "¿Eres Qwen?" fallaron y una dijo ser un modelo de lenguaje fabricado por Alibaba.
+- Deriva ideológica: el autor documenta al menos un caso en el que el modelo afirmó que la Luna debería pertenecer "al primer hombre que aterrice" antes de argumentar a favor de la propiedad común.
+- Sesgo ideológico deliberado: el modelo está entrenado para defender exclusivamente el anarquismo colectivista. No ofrece equilibrio argumentativo ni perspectivas contrarias.
+- No es consejo profesional: no debe usarse como asesoramiento legal, político o sanitario.
+- Idioma único: entrenado solo en inglés; respuestas en castellano no son fiables.
+- Restricciones de licencia: el modelo se distribuye con licencia Apache 2.0, que permite uso comercial, aunque el autor no da garantías sobre los datos de entrenamiento ni sobre la exactitud de las recreaciones.
+- Advertencia de producción: solo 21 descargas y 0 likes en el Hub; el modelo no tiene validación comunitaria y su uso en producción debería evaluarse con cautela.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/masterofnone00/qwen3-4b-bakunin-persona-merged
-- Modelo base declarado: https://huggingface.co/unsloth/qwen3-4b-unsloth-bnb-4bit
-- Repositorio de Unsloth: https://github.com/unslothai/unsloth
-- Documentacion de TRL (Hugging Face): https://huggingface.co/docs/trl
-- Familia Qwen3 (modelo original): https://huggingface.co/Qwen/Qwen3-4B
-- Paper tecnico de Qwen3: https://arxiv.org/abs/2505.09388
+- Versión LoRA: https://huggingface.co/masterofnone00/qwen3-4b-bakunin-persona
+- Versión GGUF: https://huggingface.co/masterofnone00/qwen3-4b-bakunin-persona-GGUF
+- Dataset de entrenamiento: https://huggingface.co/datasets/masterofnone00/michel-bakunin-train
+- Modelo base: https://huggingface.co/unsloth/Qwen3-4B

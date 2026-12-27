@@ -5,7 +5,7 @@
   "author": "ibrahima2222",
   "url": "https://huggingface.co/ibrahima2222/mmbert-punctuation-truecase-base",
   "created_at": "2026-12-26T03:30:26.000Z",
-  "updated_at": "2026-12-26T03:30:42.000Z",
+  "updated_at": "2026-12-26T04:32:01.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "token-classification",
@@ -75,7 +75,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 5,
   "trending_score": 0,
   "parameters": 307548696,
   "parameters_human": "307.5M",

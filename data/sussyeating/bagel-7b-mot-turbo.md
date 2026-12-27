@@ -2,101 +2,97 @@
 
 ## Resumen
 
-BAGEL-7B-MoT-Turbo es un checkpoint destilado en pasos (step-distilled) del modelo multimodal ByteDance-Seed/BAGEL-7B-MoT, publicado por el usuario SUSSYEATING en formato single-file `.safetensors` de 29,21 GB para su uso en ComfyUI. El modelo original es un transformer multimodal de tipo Mixture-of-Transformers (MoT) de 7.000 millones de parametros que unifica generacion de texto e imagen, edicion de imagenes y comprension visual en una sola arquitectura any-to-any.
+BAGEL-7B-MoT-Turbo es una variante destilada y acelerada del modelo multimodal BAGEL-7B-MoT original de ByteDance-Seed, publicada en Hugging Face por el usuario SUSSYEATING. El modelo conserva la arquitectura MoT (Mixture-of-Transformers) del original, que combina un transformer de lenguaje con un transformer de difusion dentro de una arquitectura any-to-any capaz de manejar texto e imagen como entrada y salida. La version "Turbo" incorpora una destilacion orientada a reducir los pasos de difusion, acelerando la generacion de imagen y edicion sin requerir el proceso completo de muestreo del modelo base.
 
-La aportacion de esta variante Turbo es la reduccion drastica del coste de inferencia: pasa de 50 pasos Euler con CFG 4.0/2.0 a 8 pasos Euler con `CFG = 1.0` (`num_timesteps = 9`, `timestep_shift = 3.0`), lo que segun las metricas del autor supone aproximadamente 7,9x de aceleracion en text-to-image (3,98 s frente a 31,58 s) y 13,1x en edicion de imagen (3,09 s frente a 40,46 s) sobre una RTX PRO 6000 Blackwell de 96 GB. Conserva todas las capacidades del modelo base: T2I, T2I con razonamiento (etiquetas think), edicion de imagen y comprension de imagen.
+El modelo se distribuye como archivo unico compatible con ComfyUI (`diffusion-single-file`), lo que facilita su integracion en flujos de generacion de imagen y edicion. El repo ocupa 29.2 GB con pesos en full precision o fp16, lo que implica un peso de descarga elevado y probablemente requiere quantizacion o conversion a fp8/bf16 para ejecucion en GPUs de consumo. La licencia CC-BY-ND-4.0 (NoDerivadas) es restrictiva: prohibe redistribuir versiones modificadas y limita el uso derivado, lo que afecta directamente a su uso en produccion comercial o en productos propietarios.
 
-Es relevante porque hace viable la generacion y edicion de imagenes de 1024x1024 con un modelo multimodal de 7B en un numero de pasos compatible con uso interactivo, manteniendo la licencia Apache 2.0 del modelo original.
+La relevancia actual radica en que la familia BAGEL de ByteDance ha ganado traccion como alternativa open-weights a modelos propietarios para tareas any-to-any (entrada y salida multimodal), y esta variante Turbo reduce la latencia de generacion, un cuello de botella clave en flujos de imagen generativa interactivos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Transformers (MoT) multimodal, base BAGEL-7B-MoT |
-| Parametros totales | 7B (heredados del modelo base) |
+| Arquitectura | Mixture-of-Transformers (MoT), multimodal any-to-any con modulo de difusion |
+| Parametros totales | 7B (segun nombre del modelo, no confirmado en la informacion) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 en este repo; variantes INT8 / INT6 / INT4 en SUSSYEATING/BAGEL-7B-MoT-Turbo-ConvRot |
+| Tipos de cuantizacion | No documentados en la ficha; el repo usa `diffusion-single-file` (formato unificado para ComfyUI). Se infiere que admite conversion a fp16/bf16/fp8/GGUF, pero no confirmado |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors single-file (29,21 GB) |
+| Licencia | CC-BY-ND-4.0 (Creative Commons BY-NoDerivatives 4.0) |
+| Formato de pesos | `diffusion-single-file` (archivo unico compatible con ComfyUI), probablemente safetensors embebido |
+| Modelo base | ByteDance-Seed/BAGEL-7B-MoT |
+| Tipo de modelo | Finetune/destilacion del modelo base |
+| Tamano del repo | 29.2 GB |
+| Acceso | Restringido (gated): requiere aceptar condiciones en Hugging Face |
 
 ## Arquitectura y entrenamiento
 
-El modelo base BAGEL-7B-MoT emplea una arquitectura Mixture-of-Transformers (MoT) que procesa conjuntamente tokens de texto e imagen dentro de un mismo transformer, lo que permite tareas any-to-any (texto a imagen, imagen a texto, imagen a imagen, edicion). Esta variante Turbo es un finetune destilado en pasos del checkpoint base: el autor no detalla el procedimiento de destilacion ni el dataset utilizado, solo indica que reduce el numero de pasos de muestreo de 50 a 8 con `CFG = 1.0` y `timestep_shift = 3.0`, eliminando el coste de la doble pasada que implica classifier-free guidance.
+La arquitectura subyacente es Mixture-of-Transformers (MoT), propuesta en la familia BAGEL, que en lugar de usar un decoderario puro de lenguaje o un UNet/diT independiente para difusion, integra los parametros de un transformer de lenguaje (7B) y de un transformer de difusion dentro de un unico modelo. Los dos submodelos comparten el espiritu de un MoE pero operan sobre modalidades distintas: las embeddings de texto y de imagen se procesan con mecanismos específicos y se combinan mediante atencion conjunta, permitiendo tareas any-to-any (texto→imagen, imagen→texto, imagen→imagen, texto→texto) con un solo conjunto de pesos.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. El checkpoint se distribuye como un unico `.safetensors` en BF16 pensado para cargarse con el nodo `ComfyUI-BAGEL` y el VAE oficial de FLUX (`ae.safetensors`).
+Esta variante "Turbo" es un finetune/destilacion del BAGEL-7B-MoT original, orientada a acelerar la fase de difusion. El termino "distilled" en los tags confirma que se aplico alguna tecnica de destilacion (probablemente destilacion de pasos de difusion o de un teacher con mas pasos). No se dispone de informacion detallada sobre el dataset de destilacion, el numero de tokens de entrenamiento ni si hubo RLHF, DPO o tecnicas de alignment posteriores en esta variante. Tampoco hay informacion sobre composicion del dataset ni datos de licenciamiento del corpus de entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto a imagen (T2I) a 1024x1024 en 8 pasos Euler.
-- Generacion de texto a imagen con razonamiento intermedio mediante etiquetas think (modo thinking).
-- Edicion de imagen (image editing) condicionada por instrucciones en lenguaje natural.
-- Comprension de imagen (image-text-to-text / image understanding).
-- Pipeline any-to-any: combinacion de entradas y salidas de texto e imagen.
-- Muestreo configurable: `num_timesteps` de 9 (8 pasos) por defecto, con 6-7 pasos para previsualizaciones rapidas.
-- No se documenta soporte de tool calling, function calling ni uso como agente multi-paso.
+- Generacion de imagen a partir de texto (text-to-image).
+- Edicion de imagen guiada por texto (image-to-image, image editing).
+- Comprension de imagen y texto combinados (image-text-to-text).
+- Generacion de texto y descripcion de imagenes (capacidad de VLM).
+- Modo any-to-any: entrada y salida pueden ser texto o imagen en la misma sesion.
+- No hay datos sobre soporte de tool calling ni function calling en la informacion disponible.
+- No hay datos sobre soporte de agentes ni razonamiento multi-paso en la informacion disponible.
+- Idioma no especificado; el modelo base BAGEL de ByteDance esta orientado principalmente a ingles y chino, pero este dato no esta confirmado para esta variante.
+- Compatible con ComfyUI mediante formato de archivo unico.
 
 ## Casos de uso
 
-- Generacion rapida de ilustraciones en ComfyUI: con 8 pasos Euler y CFG 1.0 se obtienen imagenes de 1024x1024 en torno a 4-8 segundos en una GPU de 96 GB, lo que permite iterar sobre prompts en un flujo de trabajo interactivo.
-- Edicion de imagenes por instruccion: el modelo modifica una imagen existente (por ejemplo, convertir una cabana a hora dorada en una escena invernal) en unos 3 segundos, adecuado para retoque asistido y variaciones creativas.
-- Previsualizacion rapida con 5-6 pasos: util para explorar composiciones y semillas antes de lanzar la generacion final con mas pasos.
-- Descripcion y analisis de imagenes: la capacidad de image understanding permite generar descripciones textuales de imagenes en 1,5 s, aprovechable en catalogacion o accesibilidad.
-- Generacion con razonamiento visual: el modo con etiquetas think permite que el modelo razone sobre la escena antes de generar, util para prompts complejos con multiples objetos o relaciones espaciales.
-- Prototipado de pipelines multimodales: al ser un unico archivo safetensors con licencia Apache 2.0, es sencillo integrarlo en pruebas de concepto de generacion y edicion sin depender de APIs externas.
-- Despliegue en GPUs de consumo mediante las variantes cuantizadas ConvRot (INT8/INT6/INT4) publicadas por el mismo autor para GPUs de 12-24 GB.
+- Generacion de imagenes en interfaz de diseno grafico: integrado en ComfyUI como nodo de generacion, el modelo produce imagenes condicionadas por prompt con menor latencia que el modelo base al usar el modo Turbo de destilacion.
+- Edicion de imagenes en produccion de contenido: permite modificar una imagen existente (cambiar fondo, objetos, estilo) mediante instrucciones textuales, adecuado para workflows creativos iterativos donde la velocidad importa.
+- Descripcion automatica de imagenes (image captioning): el submodelo de texto interpreta imagenes y genera descripciones, util para catalogacion y accesibilidad.
+- Prototipado de interfaz visual: desarrolladores pueden generar mockups y variantes visuales a partir de texto para validar disenos antes de implementarlos.
+- Aumento de datos para entrenamiento: generar variantes de imagenes existentes (image-to-image) para ampliar datasets de vision con menos coste que el modelo base.
+- Investigacion academica en modelos any-to-any: al ser un modelo abierto con pesos publicos, sirve como referencia para estudiar destilacion de difusion en arquitecturas MoT.
+- Flujos creativos multimedia en ComfyUI: combinacion de nodos de texto, imagen y edicion en un mismo grafo para tareas como generar fondo, editar objeto y componer escena.
+- No recomendado para produccion comercial con requisitos de redistribucion o modificacion por la licencia CC-BY-ND-4.0.
 
 ## Benchmarks y rendimiento
 
-Metricas publicadas por el autor en una RTX PRO 6000 Blackwell de 96 GB, a 1024x1024:
-
-| Tarea (1024x1024) | Base BF16 (50 pasos, CFG 4.0/2.0) | Turbo BF16 (`num_timesteps=9`, CFG 1.0) | Aceleracion | VRAM pico |
-|---|---|---|---|---|
-| T2I Watch (`t2i_watch_s1337`) | 31,58 s | 3,98 s | 7,9x | 30,25 GB |
-| T2I Cabin (`t2i_cabin_s42`, arranque en frio) | 35,81 s | 7,71 s | 4,6x | 30,08 GB |
-| T2I + think (`t2i_think_s42`, 92 palabras) | 34,72 s | 6,88 s | 5,0x | 30,27 GB |
-| Edicion de imagen (`edit_cabin_winter_s102`) | 40,46 s | 3,09 s | 13,1x | 31,26 GB |
-| Comprension de imagen (`understand_cabin`) | 1,58 s | 1,53 s | 1,0x (salida identica) | 30,62 GB |
-
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, FID, CLIP score, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de MMLU, HumanEval, GSM8K, GenEval, CLIP score ni metricas de calidad de imagen en la ficha de Hugging Face. El tag "fast" sugiere una mejora de latencia respecto al base, pero no se concretan numeros.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 30-31 GB de pico segun las metricas del autor (30,08-31,26 GB).
-- GPU recomendadas: RTX PRO 6000 Blackwell 96 GB (medida por el autor); cualquier GPU con 32 GB o mas de VRAM (A100 40/80 GB, H100, RTX 6000 Ada).
-- No cabe en GPUs de consumo de 24 GB en BF16; para ello el autor publica las variantes cuantizadas INT8/INT6/INT4 en SUSSYEATING/BAGEL-7B-MoT-Turbo-ConvRot, orientadas a GPUs de 12-24 GB.
-- Opciones de despliegue: ComfyUI con el nodo `ComfyUI-BAGEL` (ComfyUI >= v0.45.0) y el VAE oficial de FLUX (`ae.safetensors`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 3,98 s por imagen T2I de 1024x1024 y 3,09 s por edicion en la RTX PRO 6000 Blackwell; el arranque en frio anade unos 3,7 s (7,71 s frente a 3,98 s).
+- VRAM estimada: no disponible en la ficha. Por contexto, un modelo de 7B en bf16 requiere aproximadamente 14 GB solo para pesos, mas activaciones y KV cache; el repo de 29.2 GB sugiere que los pesos se distribuyen en fp32 o con estados de optimizador/checkpoint, por lo que la inferencia en fp32 no cabria en GPUs de consumo (necesitaria ~28 GB solo de pesos).
+- Cuantizacion a 8 bits o 4 bits seria necesaria para GPUs de 12-16 GB, pero no se documentan quantizaciones oficiales.
+- GPU recomendadas: no disponible. Por tamano, GPUs con 24 GB o mas (RTX 4090, A5000, L40S) serian necesarias para fp16/bf16 sin cuantizar; A100 40/80 GB y H100 para entrenamiento o inferencia a gran escala.
+- En consumer GPU: con cuantizacion agresiva (4 bits) podria caber en RTX 3060/4060 de 12 GB o RTX 4080/4090, pero no hay datafichas de quantizaciones verificadas.
+- Opciones de despliegue: `diffusion-single-file` para ComfyUI; no se documentan soporte nativo en vLLM, llama.cpp, Ollama o TGI (son infraestructuras orientadas a LLM, no a modelos de difusion multimodal).
+- Latencia y throughput: no disponibles. El tag "fast" no tiene cifras asociadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tipo | Licencia | Acceso |
 |---|---|---|---|---|---|
-| BAGEL-7B-MoT-Turbo (este) | 7B | no disponible | 8 pasos, CFG 1.0; 3,98 s T2I en RTX PRO 6000 | Apache 2.0 | Hugging Face, single-file safetensors |
-| ByteDance-Seed/BAGEL-7B-MoT (base) | 7B | no disponible | 50 pasos, CFG 4.0/2.0; 31,58 s T2I en la misma GPU | Apache 2.0 | Hugging Face |
-| SUSSYEATING/BAGEL-7B-MoT-Turbo-ConvRot | 7B (cuantizado INT8/INT6/INT4) | no disponible | Turbo cuantizado para GPUs de 12-24 GB | Apache 2.0 | Hugging Face |
-| SUSSYEATING/BAGEL-7B-MoT-ConvRot | 7B (cuantizado) | no disponible | Base 50 pasos cuantizado, incluye nodo ComfyUI-BAGEL | Apache 2.0 | Hugging Face |
+| SUSSYEATING/BAGEL-7B-MoT-Turbo | 7B (no confirmado) | no disponible | MoT any-to-any destilado | CC-BY-ND-4.0 | Gated |
+| ByteDance-Seed/BAGEL-7B-MoT (base) | 7B | no disponible en esta ficha | MoT any-to-any | no disponible en esta ficha | Publico |
+| Otros modelos any-to-any comparables (p. ej. Chameleon de Meta, Show-o, Transfusion) | 7B-34B | variable | mixtos | variable | no disponible en esta ficha |
 
-No se dispone de datos de benchmarks comparativos frente a modelos de la misma categoria (por ejemplo, otros modelos any-to-any de 7B) en la informacion proporcionada.
+La principal diferencia frente al modelo base es la destilacion orientada a velocidad (Turbo), con menor latencia de generacion a costa de, previsiblemente, cierta perdida de calidad frente al base. La licencia CC-BY-ND-4.0 es mas restrictiva que las licencias permisivas (Apache 2.0, MIT) de otros modelos open-weights, lo que limita su uso comercial en productos derivados.
 
 ## Limitaciones y advertencias
 
-- Es un finetune derivado de un modelo base; no se documenta el procedimiento de destilacion, por lo que no hay garantia de que la calidad visual iguale al base en todos los prompts, solo se aportan comparativas visuales de cuatro ejemplos.
-- El autor recomienda usar una semilla distinta a la de la imagen original al editar una imagen generada por BAGEL; reutilizar la misma semilla de ruido inicial empuja el resultado hacia la imagen sin editar.
-- Con 5-6 pasos Euler la calidad es inferior y esta pensada solo para previsualizaciones.
-- No hay informacion sobre sesgos, idiomas soportados ni riesgo de alucinacion en la comprension de imagen.
-- El repo ocupa 29,2 GB y requiere el VAE oficial de FLUX (`ae.safetensors`) como dependencia adicional.
-- La licencia Apache 2.0 permite uso comercial, pero el autor remite a `NOTICE` para la atribucion completa del modelo upstream.
-- No se documenta soporte de tool calling ni de agentes, por lo que no es adecuado como backend de agentes multimodales.
-- El modelo esta pensado para ComfyUI; no se documentan integraciones estandar de servidor de inferencia (vLLM, TGI).
+- Licencia CC-BY-ND-4.0: prohibicion de distribuir versiones modificadas y limitaciones para obras derivadas; revisar compatibilidad con uso comercial antes de adoptar.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face y no es instalable por cualquiera sin aprobacion.
+- Sin datos de sesgos: no hay documentacion sobre sesgos de generacion de imagen (estereotipos, sesgos de genero/raza) ni sobre contenido inapropiado.
+- Riesgo de alucinacion: los modelos de difusion multimodal pueden generar imagenes con atributos incorrectos o descripciones inconsistentes; no hay evaluacion de fidelidad disponible.
+- Idiomas no especificados; si el modelo base esta optimizado para ingles/chino, otros idiomas pueden degradarse.
+- Contexto no documentado: no se conoce la longitud maxima de prompts de texto soportada.
+- Tamano del repo (29.2 GB) y falta de cuantizaciones oficiales documentadas: la inferencia en consumer GPU puede requerir conversion manual no verificada.
+- El tag "fast" y la destilacion no estan cuantificados; no hay garantia de que la calidad visual sea equivalente al modelo base.
+- No hay benchmarks publicados que respalden comparaciones con modelos propietarios.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SUSSYEATING/BAGEL-7B-MoT-Turbo
 - Modelo base: https://huggingface.co/ByteDance-Seed/BAGEL-7B-MoT
-- Variante cuantizada Turbo: https://huggingface.co/SUSSYEATING/BAGEL-7B-MoT-Turbo-ConvRot
-- Variante cuantizada base con nodo ComfyUI: https://huggingface.co/SUSSYEATING/BAGEL-7B-MoT-ConvRot
-- Checkpoint: `./bagel-7b-mot-turbo.safetensors` (29,21 GB)
-- Logs de metricas: `./metrics/bagel_base_bf16.json` y `./metrics/bagel_turbo_bf16.json`
-- Licencia y atribucion: `./LICENSE` y `./NOTICE` en el repositorio
+- Repositorio BAGEL de ByteDance (referencia): no incluido en la informacion disponible
+- Paper de BAGEL (referencia): no incluido en la informacion disponible
+- ComfyUI: no incluido en la informacion disponible

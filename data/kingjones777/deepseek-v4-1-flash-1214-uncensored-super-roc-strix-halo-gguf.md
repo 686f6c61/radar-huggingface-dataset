@@ -2,93 +2,102 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-Uncensored-Super-Roc-Strix-Halo-GGUF es una cuantizacion GGUF de precision mixta del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, publicada por el usuario kingjones777 el 20 de diciembre de 2026. El paquete esta especificamente optimizado para ejecutarse en el APU AMD Ryzen AI Max+ 395 (Strix Halo, gfx1151) con 128 GB de memoria unificada bajo Linux y Vulkan RADV, mediante una revision concreta del fork ROCmFPX de llama.cpp.
+DeepSeek-V4.1-Flash-1214-Uncensored-Super-Roc-Strix-Halo-GGUF es una cuantización GGUF de precisión mixta del modelo DeepSeek-V4.1-Flash-1214, publicada por el usuario kingjones777 y optimizada especificamente para el chip AMD Ryzen AI Max+ 395 (Strix Halo, gfx1151) con memoria unificada de 128 GB. Se trata de un modelo de arquitectura Mixture of Experts (MoE) con 646.558.342.704 parámetros totales según los metadatos del Hub, distribuidos en 40 capas con 312 expertos enrutados retenidos por capa y 6 seleccionados por token más 1 compartido.
 
-La build, denominada "Super Roc E312-P62", emplea una arquitectura Mixture-of-Experts con 646.558.342.704 parametros totales segun los metadatos del Hub, 40 capas y 312 expertos enrutados retenidos por capa (6 seleccionados por token mas 1 compartido). La peculiaridad mas destacable es la division en dos partes: los pesos del modelo (102,13 GB) y una tabla Engram de 110,60 GB que se lee bajo demanda desde NVMe local, lo que exige un sistema de ficheros con I/O directo y alrededor de 113 GiB de memoria de sistema disponible.
+El problema que resuelve esta build es ejecutar un modelo MoE de cientos de miles de millones de parámetros en un único SoC con memoria unificada, mediante una tabla Engram en disco leída bajo demanda y tensores ROCmIQ específicos para GPU AMD. Requiere el fork ROCmFPX de llama.cpp sobre Vulkan RADV, no siendo compatible con lectores GGUF convencionales ni con el runner HIP estándar de Super Roc 0.26.6.
 
-Su relevancia radica en que permite ejecutar un modelo de esta escala en hardware de consumo profesional de AMD, con velocidades medidas de 162,1 tok/s de procesamiento de prompt y 20,2 tok/s en prosa, mejorables hasta 26,2 tok/s en codigo mediante un drafter especulativo DSpark Q8. Ademas, el autor la presenta como una variante "uncensored" bajo licencia MIT.
+Es relevante ahora porque demuestra inferencia práctica (162,1 tok/s de procesamiento de prompt y 20,2 tok/s en prosa) de un modelo gigante en hardware de consumo de gama alta, incorporando un cabezal de decodificación especulativa DSpark (Q8) que eleva la generación de código de 19,5 a 26,2 tok/s. La variante está marcada como "uncensored" y se distribuye bajo licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (40 capas, 312 expertos enrutados retenidos por capa, 6 seleccionados por token + 1 compartido) |
+| Arquitectura | Mixture of Experts (MoE), transformer, 40 capas, 312 expertos enrutados por capa, 6 seleccionados por token + 1 compartido; enrutadores en FP32 |
 | Parametros totales | 646.558.342.704 (metadatos del Hub) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible (perfil de prueba configurado a 8.192 tokens, microbatch de 2.048) |
-| Tipos de cuantizacion | GGUF de precision mixta; tensores de expertos ROCmIQ; drafter DSpark Q8_0 con expertos MXFP4 y tensores FP32; drafter DStrix IQ2 |
+| Parametros activos | No disponible (6 expertos enrutados + 1 compartido seleccionados por token; numero de parametros activos no publicado) |
+| Longitud de contexto | No disponible en la model card (perfil de prueba: 8.192 tokens, microbatch de 2.048 tokens) |
+| Tipos de cuantizacion | ROCmFP4 (2,06 bits) en expertos; Q5_K (5,5 bits) en atencion y extras; ROCmFPX 6 bits (6,5 bits) en expertos compartidos; IQ4_NL (4,5 bits) en embedding de entrada; IQ2_XXS_ROCMIQ; mezcla media de 2,23 y 2,63 bits por peso; cabezal DSpark en Q8_0 / MXFP4 / FP32 |
 | Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF dividido en dos partes: `model` (102,13 GB / 95,12 GiB) y tabla Engram (110,60 GB / 103,01 GiB) |
+| Formato de pesos | GGUF (dos partes: 102,13 GB + 110,60 GB; total 224,6 GB en el repositorio) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es deepseek-ai/DeepSeek-V4.1-Flash-1214, del que no se dispone en la informacion proporcionada de detalles sobre datos de entrenamiento, numero de tokens, composicion del dataset ni procesos de RLHF/DPO. La build cuantizada conserva una arquitectura MoE de 40 capas con 312 expertos enrutados retenidos por capa, de los que 6 mas 1 compartido se activan por token.
+El modelo base es DeepSeek-V4.1-Flash-1214, un transformer Mixture of Experts con 40 capas. La build Super Roc E312-P62 retiene 312 expertos enrutados por capa, de los que se seleccionan 6 por token, más 1 experto compartido. Los enrutadores permanecen en precisión completa FP32. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO del modelo base.
 
-La innovacion tecnica principal es la separacion de una tabla Engram de gran tamano (110,60 GB) que permanece en disco y se lee fila a fila bajo demanda desde NVMe mediante I/O directo, con la lectura perezosa de `per_layer_token_embd.weight` habilitada. Los tensores de expertos usan el formato ROCmIQ y requieren la revision `9bd077873963e573347feda2c10d50b9e8aee3db` del fork ROCmFPX de llama.cpp compilado con Vulkan. El sistema admite decodificacion especulativa mediante un drafter DSpark opcional (14,23B parametros totales, 3 capas, 5.120 de ancho oculto, 64 cabezas de atencion, 128 expertos enrutados con 3 seleccionados + 1 compartido) o un drafter IQ2 de 3,98 GB.
+La innovacion tecnica de esta build es la organizacion en dos partes: la primera (102,13 GB, 95,12 GiB) contiene los pesos del modelo, y la segunda (110,60 GB, 103,01 GiB) es una tabla Engram que permanece en disco (NVMe local con I/O directo) y cuyas filas se recuperan bajo demanda. Se usa una cuantizacion ROCmFP4 de 4 bits disenada para GPUs AMD y tipos de tensor ROCmIQ. Adicionalmente, el cabezal DSpark (14,23B parametros totales, 3 capas, anchura oculta 5.120, 64 cabezas de atencion, 128 expertos enrutados con 3 seleccionados + 1 compartido) oficia de decodificacion especulativa: genera hachas de borrador que el modelo verifica, acelerando la salida de tokens.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline `text-generation`, tag `conversational`).
-- Generacion de codigo, con mejora medida de 19,5 a 26,2 tok/s al anadir el drafter DSpark Q8 en dos respuestas Python completadas.
-- Soporte de tool calling y llamadas a funciones (el perfil de prueba incluye "text and tool calls").
-- Decodificacion especulativa con drafter DSpark Q8_0 (7,91 GB) o DStrix IQ2 (3,98 GB).
-- Etiquetas think desactivadas en el perfil de prueba (thinking off); no se detalla si el modelo base las soporta.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Vision, audio u otras modalidades: no disponibles.
+- Generacion de texto conversacional (etiqueta `conversational`).
+- Generacion de codigo: la model card reporta mejoras en tok/s de codigo con el cabezal especulativo DSpark (de 19,5 a 26,2 tok/s).
+- Soporte de tool calling / function calls: el perfil de prueba indica "text and tool calls".
+- Modo de razonamiento (thinking) desactivable: perfil de prueba con "thinking off".
+- Decodificacion especulativa mediante cabezal DSpark (opcional, dos variantes: Q8 de 7,91 GB y DStrix IQ2 de 3,98 GB).
+- Variante "uncensored" (sin filtros de contenido declarados).
+- Capacidades multilingues: no disponible.
+- Vision, audio: no disponible.
 
 ## Casos de uso
 
-- Asistente de codigo local en un Ryzen AI Max+ 395: con el drafter DSpark Q8 se midieron 26,2 tok/s en codigo y 42,3 segundos para dos turnos completos, lo que permite iterar sobre respuestas Python en un flujo de trabajo interactivo sin GPU dedicada.
-- Prototipado de agentes con tool calling: el perfil de prueba del autor incluye llamadas a herramientas, por lo que el modelo puede integrarse en flujos multi-paso siempre que se configure el servidor llama.cpp con el runtime ROCmFPX compatible.
-- Evaluacion de inferencia en memoria unificada de AMD: el paquete ofrece un punto de partida reproducible (scripts `run.sh`, comprobacion de `SHA256SUMS` y verificacion de I/O directo) para medir rendimiento en gfx1151 y en GPUs RDNA 3, 3.5 y 4 del preview AMD.
-- Chat conversacional largo: el perfil probado admite 8.192 tokens de contexto con microbatch de 2.048; la estructura de dos partes deja los pesos en memoria y la tabla Engram en disco, habilitando sesiones de chat extensas siempre que haya NVMe rapido.
-- Experimentacion con decodificacion especulativa: el autor publica comparativas medidas entre no usar drafter (19,5 tok/s en codigo) y usar DSpark Q8 (26,2 tok/s) o DStrix IQ2 (23,5 tok/s con limite de 512 tokens), utiles para replicar o extender sus pruebas.
-- Investigacion sobre variantes "uncensored" con licencia MIT: al estar etiquetado como `uncensored` y bajo licencia MIT, puede servir de banco de pruebas para analizar comportamiento de modelos sin filtros en contextos academicos o de red teaming controlado.
-- Despliegue en hardware AMD de gama alta con menos memoria que el modelo: segun la model card, una GPU con menos memoria puede mantener algunas capas en memoria de sistema a menor velocidad, lo que permite explorar configuraciones heterogeneas.
+- Asistente de codigo local sobre Strix Halo: con el cabezal DSpark Q8 el modelo alcanza 26,2 tok/s en generacion de codigo y completa dos respuestas Python en 42,3 s frente a 58,7 s sin borrador, lo que lo hace viable como copiloto offline en una estacion de trabajo con 128 GB de memoria unificada.
+- Chat conversacional local sin censura: para flujos donde se requiere control total del contenido generado (investigacion, escritura creativa, roleplay), el modelo ofrece 20,2 tok/s en prosa con 162,1 tok/s de procesamiento de prompt usando solo las dos partes del modelo.
+- Investigacion sobre MoE y cuantizacion extrema: caso de estudio para medir el impacto de cuantizaciones por debajo de 3 bits por peso en un MoE de 646B sobre GPU integrada con ROCm/Vulkan.
+- Despliegue con tool calling en agentes locales: el perfil de prueba valida tool calls, lo que permite integrar el modelo en agentes que llaman a APIs locales o ejecutan comandos en un entorno Linux.
+- Procesamiento de prompts largos en lote: los 162,1 tok/s de prompt processing permiten procesar entradas de 2K tokens en segundos en una unica maquina.
+- Evaluacion de decodificacion especulativa: banco de pruebas para comparar cabezales (DSpark Q8 frente a DStrix IQ2) con el mismo modelo base sin redescargar los pesos.
+- Uso en otras GPU AMD como preview: builds para RDNA 3/3.5/4 permiten probar el modelo en gfx1100-gfx1201 con menor VRAM, offload de capas a memoria de sistema.
 
 ## Benchmarks y rendimiento
 
-No hay benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion proporcionada. Los datos de rendimiento publicados son mediciones de inferencia del autor en un Ryzen AI Max+ 395 (gfx1151, 128 GB, Linux, Vulkan RADV), con contexto de 8.192 tokens, microbatch de 2.048, temperatura 0 y thinking desactivado:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card solo reporta mediciones de rendimiento de inferencia en el Ryzen AI Max+ 395 (gfx1151, 128 GB, Linux, Vulkan RADV):
 
-| Configuracion | Descarga extra | Prompt tok/s | Prosa tok/s | Codigo tok/s | Memoria de sistema minima disponible |
-|---|---:|---:|---:|---:|---:|
-| Solo modelo | Ninguna | 162,1 | 20,2 | 19,5 | 23,1 GiB |
-| Modelo + DSpark Q8 | 7,91 GB | 160,8 | 20,5 | 26,2 | 15,1 GiB |
-| Modelo + DSpark Q8 con confianza | Mismo fichero | 160,9 | 19,2 | 25,8 | 15,1 GiB |
+| Configuracion | Prompt tok/s | Prosa tok/s | Codigo tok/s | Memoria minima disponible |
+|---|---:|---:|---:|---:|
+| Modelo solo | 162,1 | 20,2 | 19,5 | 23,1 GiB |
+| Modelo + DSpark Q8 (7,91 GB) | 160,8 | 20,5 | 26,2 | 15,1 GiB |
+| DSpark Q8 con confianza activada | 160,9 | 19,2 | 25,8 | 15,1 GiB |
 
-En la prueba con DSpark Q8, los dos turnos de codigo tardaron 42,3 s frente a 58,7 s sin drafter, generando 1.060 tokens frente a 1.105 (mejora del 34,6% en tokens por segundo de codigo). En una prueba separada con el drafter DStrix IQ2 (3,98 GB) y confianza activada se midieron 160,1 tok/s en un prompt de 1.634 tokens, 15,2 tok/s en prosa y 23,5 tok/s en una respuesta de codigo que alcanzo el limite de 512 tokens.
+Mejora de especulacion: 34,6% en tok/s de codigo; dos turnos de codigo en 42,3 s frente a 58,7 s sin borrador (1.060 tokens generados frente a 1.105).
 
 ## Requisitos de hardware
 
-- GPU objetivo: AMD Ryzen AI Max+ 395 (Strix Halo, gfx1151) con 128 GB de memoria unificada. Preview disponible para RDNA 3 (gfx1100 a gfx1103), RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201) sin velocidades publicadas.
-- Memoria de sistema: el lanzador exige 113 GiB disponibles antes de arrancar; la GPU debe poder usar aproximadamente 100 GiB de memoria compartida.
-- Almacenamiento: 212,74 GB para las dos partes del modelo; 220,64 GB con el drafter Q8; espacio adicional para la build, cache y ficheros temporales. Debe ser NVMe local con I/O directo.
-- Despliegue: obligatorio el fork ROCmFPX de llama.cpp (revision `9bd077873963e573347feda2c10d50b9e8aee3db`) compilado con `-DGGML_VULKAN=ON -DGGML_HIP=OFF`. El runner HIP estandar de Super Roc 0.26.6 y los lectores GGUF convencionales no son compatibles con esta publicacion.
-- No cabe en GPUs de consumo con memoria dedicada actuales: el paquete supera ampliamente los 100 GiB. Solo es viable en sistemas con memoria unificada grande (como Strix Halo) o configuraciones que descarguen capas a memoria de sistema.
-- Latencia y throughput medidos: 162,1 tok/s de procesamiento de prompt a ~2K y 20,2 tok/s en prosa sin drafter; 160,8 tok/s de prompt y 26,2 tok/s en codigo con DSpark Q8.
+- Memoria: el lanzador comprueba 113 GiB de memoria de sistema disponible antes de arrancar; la GPU debe poder usar aproximadamente 100 GiB de memoria compartida. Repositorio de 224,6 GB (220,64 GB con cabezal Q8); se recomienda espacio extra para build, cache y temporales.
+- Almacenamiento: ambas partes deben residir en un sistema de archivos NVMe local con soporte de I/O directo; la tabla Engram (110,60 GB) se lee bajo demanda desde disco.
+- GPU objetivo: AMD Ryzen AI Max+ 395 (Strix Halo, gfx1151) con 128 GB de memoria unificada.
+- Otras GPU AMD (preview): RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201); con menos memoria que el modelo, algunas capas pueden residir en memoria de sistema a menor velocidad. Sin velocidades publicadas.
+- Despliegue: fork ROCmFPX de llama.cpp compilado con Vulkan (`-DGGML_VULKAN=ON -DGGML_HIP=OFF`), revision concreta `9bd077873963e573347feda2c10d50b9e8aee3db`; servidor `llama-server`. No compatible con lectores GGUF estandar ni con el runner HIP Super Roc 0.26.6.
+- Consumidor: no cabe en GPUs de consumo convencionales (por ejemplo RTX 4090) por el tamano de 212,74 GB; solo es viable en hardware con ~128 GB de memoria unificada.
+- Latencia y throughput medidos: ver tabla de benchmarks (162,1 tok/s prompt, 20,2 tok/s prosa, 26,2 tok/s codigo).
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de modelos comparables de la misma categoria o tamano con los que confrontar parametros, contexto, rendimiento, licencia y disponibilidad.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1214 (base) | No disponible | No disponible | No disponible | No disponible | Hugging Face (deepseek-ai) |
+| Super Roc E312-P62 (este) | 646,6B totales | No disponible (prueba a 8K) | 162,1 tok/s prompt, 20,2-26,2 tok/s generacion en Ryzen AI Max+ 395 | MIT | Hugging Face |
+| Build DStrix IQ2 (Harsha001) | Igual base | Igual base | 160,1 tok/s prompt, 15,2 tok/s prosa, 23,5 tok/s codigo | No disponible | Referenciada en la model card |
+
+No se han proporcionado modelos comparables adicionales de la misma categoria (MoE de cientos de miles de millones en memoria unificada), por lo que la comparativa con alternativas externas queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- Compatibilidad restringida: requiere el fork ROCmFPX de llama.cpp en Vulkan; los lectores GGUF estandar y el runner HIP de Super Roc 0.26.6 no soportan esta version.
-- Dependencia de I/O directo: la tabla Engram de 110,60 GB debe permanecer en NVMe y leerse bajo demanda; forzar toda la carga en memoria o usar mmap convencional degrada o rompe la ejecucion.
-- Requisitos de memoria elevados: 113 GiB de sistema disponibles y ~100 GiB de memoria compartida utilizables por la GPU; el autor recomienda espacio extra en disco para la build y temporales.
-- Rendimiento de prosa limitado: el drafter Q8 apenas mejora la prosa (20,2 a 20,5 tok/s) y en una prueba la reduce a 19,2 tok/s con confianza activada.
-- Sin datos publicados de comportamiento en tareas academicas; los unicos datos de rendimiento son mediciones del autor en una configuracion concreta.
-- Modelo etiquetado como `uncensored`: la model card no documenta politicas de seguridad ni evaluaciones de sesgo; se recomienda evaluar el comportamiento antes de uso en produccion.
-- Idiomas soportados no disponibles en los metadatos; no se garantiza cobertura multilingue.
-- Licencia MIT declarada, pero el modelo base (deepseek-ai/DeepSeek-V4.1-Flash-1214) tiene su propia licencia cuyos terminos no se detallan en la informacion proporcionada; conviene verificar compatibilidad antes de uso comercial.
-- Riesgo de alucinacion no cuantificado y sin benchmarks que lo evalues; el modelo no incluye informacion sobre RLHF/DPO ni calibracion.
-- La tarjeta esta parcialmente truncada al final de la seccion 4 ("Q8 for c..."), por lo que pueden faltar pasos de instalacion adicionales.
+- Compatibilidad restringida: requiere unicamente el fork ROCmFPX de llama.cpp sobre Vulkan RADV; los lectores GGUF convencionales no entienden los tensores ROCmIQ/ROCmFP4, y la etiqueta de Hugging Face puede mostrar cifras erroneas.
+- Requisitos de memoria muy altos: 113 GiB disponibles en sistema, ~100 GiB de memoria compartida utilizable por GPU y 212,74 GB en disco. No es ejecutable en GPUs de consumo habituales.
+- Rendimiento en otras GPU AMD sin datos publicados: solo el chip gfx1151 tiene mediciones; en el resto puede haber caidas notables por offload de capas a memoria de sistema.
+- Contexto no especificado oficialmente; el perfil probado es de 8.192 tokens.
+- Variante "uncensored": no aplica filtros de seguridad; los prompts pueden generar contenido sensible sin moderacion. No es apta para entornos de produccion sin capas de control propias.
+- Riesgo de alucinacion inherente a la generacion de texto sin datos de evaluacion publicados (no hay benchmarks estandar en la model card).
+- Idiomas soportados no documentados.
+- La licencia MIT es permisiva, pero la build depende de la licencia del modelo base y del fork ROCmFPX, cuyos terminos no se detallan.
+- El script de instalacion y descarga aparece truncado en la model card; el autor remite al repositorio de GitHub y a la pagina de Hugging Face para completar los pasos.
+- Campos opcionales del cabezal (confianza habilitada) empeoran ligeramente la generacion en prosa (19,2 frente a 20,5 tok/s).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kingjones777/DeepSeek-V4.1-Flash-1214-Uncensored-Super-Roc-Strix-Halo-GGUF
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
 - Fork ROCmFPX (revision usada): https://github.com/HV3002/ROCmFPX/tree/9bd077873963e573347feda2c10d50b9e8aee3db
-- Release de preview AMD: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
-- Issue de reporte para otras GPUs AMD: https://github.com/kingjones30/superroc/issues/4
+- Repositorio Super Roc: https://github.com/kingjones30/superroc
+- Release AMD Preview 1: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
+- Issue de reportes en otras GPU AMD: https://github.com/kingjones30/superroc/issues/4

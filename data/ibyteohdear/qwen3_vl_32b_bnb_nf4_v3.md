@@ -1,84 +1,79 @@
 # ibyteohdear/qwen3_vl_32b_bnb_nf4_v3
 
 ## Resumen
+qwen3_vl_32b_bnb_nf4_v3 es una version cuantizada en 4 bits del modelo multimodal mbhdev/Qwen3-VL-32B-Instruct-ultra-uncensored-heretic, publicada por el usuario ibyteohdear en Hugging Face el 24 de diciembre de 2026. Se trata de un cuantizado con bitsandbytes en formato NF4 con doble cuantizacion (nested absmax), pensado para reducir la huella de memoria de un modelo de vision-lenguaje de 32.000 millones de parametros sin salir del ecosistema transformers.
 
-qwen3_vl_32b_bnb_nf4_v3 es una cuantizacion de 4 bits del modelo multimodal mbhdev/Qwen3-VL-32B-Instruct-ultra-uncensored-heretic, publicada por el usuario ibyteohdear. Se trata de un derivado de la familia Qwen3-VL orientado a tareas image-text-to-text, es decir, recibe imagenes y texto y genera texto. El autor aplica cuantizacion bitsandbytes en formato NF4 con doble cuantizacion (nested absmax), pensada para reducir el uso de memoria respecto al checkpoint de precision original y facilitar su despliegue en GPUs con menos VRAM.
+El modelo resuelve el problema de ejecutar inferencia image-text-to-text sobre una base Qwen3-VL de gran tamano en GPUs con VRAM limitada, manteniendo en bfloat16 las partes mas sensibles (el torre visual, los embeddings, las normas y el lm_head). Su relevancia es practica: permite desplegar el backbone Qwen3-VL con transformers>=4.57 y sin configuracion manual de cuantizacion.
 
-El modelo base es una variante "heretic" y "abliterated" (sin censura), lo que implica que se ha modificado el comportamiento de rechazo del modelo original. El repositorio ocupa 76,8 GB, un dato relevante porque sugiere que el checkpoint cuantizado se distribuye junto a componentes no cuantizados o en bf16. La model card indica que el modulo visual, los embeddings, la normalizacion final y la cabeza de lenguaje se mantienen en bfloat16. No se dispone de licencia, idiomas, parametros verificados ni resultados de benchmarks en la informacion proporcionada.
+No se dispone de informacion detallada sobre arquitectura interna, longitud de contexto, idiomas soportados ni licencia mas alla de las etiquetas y datos de la model card; esta ficha recoge lo disponible y marca explicitamente lo que no lo esta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (familia Qwen3-VL, licencia no disponible; modulo visual + modelo de lenguaje) |
-| Parametros totales | no disponible (el recuento no esta verificado) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer multimodal (Qwen3-VL, image-text-to-text); no disponible mas detalle |
+| Parametros totales | no disponible (la model card no declara cifra verificada; el nombre sugiere 32B, recuento sin verificar) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bitsandbytes 4-bit NF4 con doble cuantizacion (nested absmax), almacenamiento en uint8, computo en bfloat16 |
+| Tipos de cuantizacion | 4-bit bitsandbytes NF4 con doble cuantizacion (nested absmax); almacenamiento uint8; compute dtype bfloat16; modulos en bf16: model.visual, model.language_model.embed_tokens, model.language_model.norm, lm_head |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (repo de 76,8 GB) |
 
 ## Arquitectura y entrenamiento
+La model card no documenta la arquitectura interna ni el proceso de entrenamiento. Por las etiquetas se trata de un Qwen3-VL orientado a image-text-to-text, es decir, un modelo multimodal capaz de procesar imagenes y texto. El checkpoint deriva del modelo base mbhdev/Qwen3-VL-32B-Instruct-ultra-uncensored-heretic, que a su vez es una variante abliterated (uncensored) de un Qwen3-VL instruct; no hay informacion sobre el proceso de abliteracion, la naturaleza del ajuste, el numero de tokens de entrenamiento ni si hubo RLHF o DPO.
 
-El modelo deriva de Qwen3-VL, una arquitectura multimodal con un codificador visual y un modelo de lenguaje basado en transformer. En esta version cuantizada, el autor mantiene en bfloat16 el modulo `model.visual`, los embeddings de tokens (`model.language_model.embed_tokens`), la normalizacion final (`model.language_model.norm`) y la cabeza de lenguaje (`lm_head`), mientras que el resto de pesos se almacenan en 4 bits con formato NF4 y doble cuantizacion. La carga se realiza directamente con `Qwen3VLForConditionalGeneration.from_pretrained` sin necesidad de pasar una `quantization_config` explicita, segun la model card.
-
-El modelo base lleva las etiquetas "heretic", "uncensored" y "abliterated", lo que indica que su entrenamiento o ajuste ha modificado el comportamiento de rechazo respecto al modelo instruct original. No se proporciona informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas como RLHF o DPO. Tampoco hay detalles sobre innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal.
+La innovacion tecnica concreta de este repo es la estrategia de cuantizacion: 4 bits NF4 con doble cuantizacion (cuantizar tambien las constantes de escala absmax), manteniendo en bfloat16 los modulos criticos para la calidad (torre visual, embed_tokens, norm y lm_head). Se carga directamente con Qwen3VLForConditionalGeneration.from_pretrained y device_map="auto" sin pasar quantization_config. La model card indica requisitos de bitsandbytes, accelerate y transformers>=4.57.
 
 ## Capacidades
-
-- Generacion de texto a partir de entradas que combinan imagen y texto (pipeline image-text-to-text).
-- El modelo base es de tipo instruct, por lo que cabe esperar capacidades de seguimiento de instrucciones, aunque no se documentan explicitamente.
-- El tag "abliterated"/"uncensored" indica que el comportamiento de rechazo ha sido atenuado o eliminado.
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, matematicas, codigo o audio.
-- Capacidades multilingues no disponibles en la informacion.
+- Generacion de texto condicionada a imagen (image-text-to-text).
+- Cuantizado 4-bit con carga directa en transformers sin configuracion manual.
+- Compatible con endpoints (etiqueta endpoints_compatible).
+- Capacidades de razonamiento, codigo y matematicas: no verificables a partir de la informacion disponible; el nombre hereda las de Qwen3-VL-Instruct, pero la model card no las detalla.
+- Tool calling / function calling y soporte de agentes: no disponible en la documentacion facilitada.
+- Capacidades multilingues: no disponible.
+- Modo thinking, audio u otras capacidades especiales: no disponible.
 
 ## Casos de uso
-
-- Descripcion y anotacion de imagenes en lote: el modelo puede procesar pares imagen-texto y generar descripciones o etiquetas, aprovechando el codificador visual mantenido en bf16 para preservar calidad.
-- Prototipado de asistentes visuales en entornos con VRAM limitada: la cuantizacion NF4 permite cargar un modelo de 32B nominales en GPUs donde el checkpoint en bf16 no cabria.
-- Investigacion sobre comportamiento de modelos sin censura: util para estudiar como la cuantizacion afecta a las tasas de rechazo en un modelo "abliterated".
-- Evaluacion de pipelines de cuantizacion: los embedding, norm y lm_head en bf16 junto con el modulo visual son un caso practico para medir degradacion frente al modelo de referencia.
-- Generacion de texto multimodal en notebooks y entornos de investigacion con `transformers>=4.57`, `bitsandbytes` y `accelerate`.
-- Aplicaciones de conversacion multimodal en las que se prioriza el ahorro de memoria sobre el maximo rendimiento.
-
-No se documentan casos de uso especificos por parte del autor; las limitaciones de licencia y calidad hacen que estos escenarios deban validarse antes de cualquier uso en produccion.
+- Asistente visual conversacional en GPU de 24-32 GB: al cargar con device_map="auto" y NF4, el modelo de 32B puede desplegarse en GPUs consumer si el total de memoria lo permite; la torre visual en bf16 anade overhead, por lo que conviene validar el encaje real.
+- Subtitulado y descripcion de imagenes: pipeline image-text-to-text de Qwen3-VL para generar descripciones o etiquetas a partir de imagenes en un endpoint compatible.
+- Chat multimodal en entornos con transformers>=4.57: integracion directa con AutoProcessor y Qwen3VLForConditionalGeneration dentro de scripts existentes.
+- Prototipado rapido de aplicaciones de vision-lenguaje: la ausencia de quantization_config simplifica el script de carga para pruebas.
+- Experimentos de alineacion / abliteration: interesa a investigadores que estudian modelos sin censura; no apto para produccion sin re-evaluacion de seguridad.
+- Evaluacion de cuantizacion NF4 en modelos Qwen3-VL: comparar calidad frente al base bf16 para calibrar perdida de rendimiento.
+- Despliegue en entornos de investigacion de un solo nodo con tarjetas como RTX 4090 (24 GB) o A6000 (48 GB), dependiendo de la memoria efectiva del cuantizado.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma precisa, ya que el recuento de parametros no esta verificado. El modelo se denomina "32B" y usa cuantizacion 4-bit, pero el repositorio ocupa 76,8 GB, por lo que el espacio en disco no debe tomarse como indicador de la VRAM de inferencia.
-- GPU recomendadas: no especificadas por el autor. Por el formato de cuantizacion (bitsandbytes NF4 con computo en bf16), se requiere una GPU NVIDIA compatible con bitsandbytes y bfloat16.
-- Uso en GPU consumer: no se puede confirmar sin el dato de parametros; con 32B en 4 bits la carga de pesos rondaria los 16 GB teoricos, pero no es un dato verificado.
-- Opciones de despliegue: `transformers` con `Qwen3VLForConditionalGeneration` y `device_map="auto"`, junto con `bitsandbytes`, `accelerate` y `transformers>=4.57`. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma verificada. El repo pesa 76,8 GB, pero parte de los modulos se mantienen en bf16 (torre visual, embeddings, norm, lm_head), por lo que la VRAM en inferencia es superior a lo que el peso cuantizado de los bloques sugiere; debe medirse.
+- GPUs recomendadas: no disponible explicitamente; por tamano del modelo, GPUs de 24-32 GB como RTX 4090 o A6000 son candidatas a probar, y A100/H100 para mayor margen.
+- Cabe en GPU consumer: no determinado; el modelo se publica explicitamente como build 4-bit para reducir huella, pero la parte bf16 anade overhead a validar.
+- Opciones de despliegue: transformers (con bitsandbytes y accelerate, transformers>=4.57) es el metodo documentado; compatibilidad con llama.cpp, Ollama o vLLM para cuantizados bitsandbytes no esta confirmada en la documentacion.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ibyteohdear/qwen3_vl_32b_bnb_nf4_v3 | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| mbhdev/Qwen3-VL-32B-Instruct-ultra-uncensored-heretic (base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| Modelos Qwen3-VL oficiales | no disponible en esta busqueda | no disponible | no disponible | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia |
+|---|---|---|---|---|
+| this model | no disponible (nombre sugiere 32B, sin verificar) | no disponible | bitsandbytes NF4, doble cuantizacion | no disponible |
+| mbhdev/Qwen3-VL-32B-Instruct-ultra-uncensored-heretic | no disponible | no disponible | no disponible | no disponible |
+| Qwen3-VL-32B-Instruct (Qwen, no en la informacion) | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos para comparaciones cuantitativas con alternativas de la misma categoria.
+No disponible comparativa de rendimiento: no hay benchmarks proporcionados para ninguno de los modelos.
 
 ## Limitaciones y advertencias
-
-- La cuantizacion 4-bit NF4 puede degradar la calidad frente al modelo base en bf16, aunque el autor no publica mediciones.
-- El modelo base es "uncensored"/"abliterated": puede generar contenido que otros modelos rechazarian, lo que implica riesgo legal y de seguridad en produccion.
-- Riesgo de alucinacion no evaluado.
-- Licencia no disponible, por lo que no se puede confirmar el uso comercial.
-- Idiomas soportados no disponibles.
-- Longitud de contexto no disponible.
-- El tag "heretic" y el ajuste del comportamiento de rechazo pueden invalidar evaluaciones de seguridad estandar.
-- El tamano del repositorio (76,8 GB) no coincide con el de un checkpoint puramente 4-bit, lo que debe tenerse en cuenta al planificar el almacenamiento.
-- No se documentan resultados de benchmarks ni comparativas con el modelo base.
+- Modelo marcado como uncensored y abliterated: se recomienda re-evaluar seguridad y alineacion antes de cualquier uso en produccion.
+- Etiqueta not-for-all-audiences: contenido no apto para todos los publicos; no usar en contextos sensibles sin filtros.
+- Riesgo de alucinacion: no disponible medicion cuantitativa; la cuantizacion 4-bit puede degradar la calidad respecto al base bf16.
+- Licencia no disponible: no se puede asumir uso comercial permitido; verificar con el autor del base y con Qwen antes de distribuir.
+- Idiomas y contexto no documentados: no asumir soporte multilingue ni ventanas largas sin pruebas.
+- Repo reciente (24 de diciembre de 2026) y con 74 descargas, 0 likes: poca validacion comunitaria.
+- Recuento de parametros sin verificar: no inferir tamano de pesos ni VRAM a partir del nombre.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/ibyteohdear/qwen3_vl_32b_bnb_nf4_v3
 - Modelo base: https://huggingface.co/mbhdev/Qwen3-VL-32B-Instruct-ultra-uncensored-heretic
+- Pajaro/autores: ibyteohdear (https://huggingface.co/ibyteohdear), mbhdev (https://huggingface.co/mbhdev)
+- No se encontraron otros enlaces (papers, blogs, repos, demos) en la informacion disponible.

@@ -2,98 +2,100 @@
 
 ## Resumen
 
-`antirez/mistral-5-flash-gguf` es una coleccion de conversiones a formato GGUF del modelo `mistralai/NemoChonk-Flash-422B-A24B-Preview`, preparadas por el desarrollador antirez para su runtime DwarfStar (`ds4`). El modelo subyacente es un transformer de tipo Mixture-of-Experts con 433.775.133.995 parametros totales (etiquetado como 422B-A24B, es decir, aproximadamente 422B totales y 24B activos por token) y capacidad multimodal de imagen a texto, ya que cada fichero GGUF empaqueta el modelo de lenguaje, su predictor MTP (multi-token prediction) y el codificador de imagen BF16 correspondiente en un unico archivo.
+`antirez/mistral-5-flash-gguf` es una colección de conversiones a GGUF del modelo multimodal `mistralai/NemoChonk-Flash-422B-A24B-Preview`, publicadas por el desarrollador antirez para su motor de inferencia DwarfStar (repositorio `ds4`). Cada archivo empaqueta en un único GGUF el modelo de lenguaje, un predictor MTP (multi-token prediction) y el codificador de imágenes en BF16, de modo que no hace falta un proyector separado.
 
-La relevancia de esta publicacion es practica: demuestra que un modelo MoE de mas de 400B parametros puede ejecutarse en una sola maquina de 128 GB de RAM mediante streaming desde SSD, con cuantizaciones agresivas de 2 bits en los expertos enrutados y Q8_0 en las proyecciones densas. Los tres ficheros publicados oscilan entre 133,75 GiB y 226,32 GiB, lo que permite elegir el equilibrio entre fidelidad de pesos y requisitos de almacenamiento.
+El modelo base es un Mixture-of-Experts de 422.000 millones de parámetros totales con 24.000 millones activos por token (según la nomenclatura 422B-A24B), con capacidad de entrada de imagen y texto. El interés práctico de esta conversión es que permite ejecutar un modelo de ese tamaño en una máquina única de 128 GB de memoria mediante streaming desde SSD, con cuantizaciones agresivas de 2 bits en los expertos enrutados y Q8_0 en las proyecciones densas.
 
-Conviene senalar que el repositorio tiene 0 descargas y 1 like en el momento de la consulta, y que la model card advierte explicitamente de que el soporte en lectores GGUF distintos de DwarfStar no ha sido probado. Es, por tanto, un artefacto experimental orientado a un runtime concreto mas que una distribucion generalista.
+La relevancia es doble: por un lado, demuestra que es viable servir modelos MoE de más de 400B parámetros en hardware de consumo/disco con técnicas de cuantización por capas y calibración específica; por otro, introduce tipos de tensor propios de DwarfStar (128 y 129) para la variante TQ2, que según el autor obtiene menor perplejidad que IQ2_XXS-Q2_K con el mismo tamaño en disco.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) multimodal, con predictor MTP y codificador de imagen BF16 integrado |
-| Parametros totales | 433.775.133.995 (etiquetado 422B-A24B) |
-| Parametros activos | 24B (segun nomenclatura A24B del modelo base) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el ejemplo de ejecucion usa `--ctx 8192`) |
-| Tipos de cuantizacion | Q8_0 en proyecciones densas; expertos enrutados en IQ2_XXS-Q2_K, Q2_K o MXFP4 |
+| Arquitectura | Mixture-of-Experts (nomenclatura 422B-A24B del modelo base); decodificador de texto más codificador de imagen BF16 y predictor MTP embebidos |
+| Parametros totales | 422.000 millones (según nombre del modelo base; tamaño no verificado por el recuento de parámetros del repo) |
+| Parametros activos | 24.000 millones (según nombre del modelo base; no verificado) |
+| Longitud de contexto | No disponible en la información proporcionada (el ejemplo de ejecución usa `--ctx 8192`) |
+| Tipos de cuantizacion | Proyecciones densas en Q8_0; expertos enrutados en TQ2/TQ2_5, IQ2_XXS-Q2_K, Q2_K o MXFP4; codificador de imagen en BF16 |
 | Idiomas soportados | No disponible |
-| Licencia | Mistral 5 Ecosystem Open-Weight License (licencia "other" en el Hub) |
-| Formato de pesos | GGUF (un unico fichero por variante, con vision y MTP incluidos) |
-| Tamano del repo | 544,9 GB |
-| Pipeline | image-text-to-text |
-| Modelo base | mistralai/NemoChonk-Flash-422B-A24B-Preview |
+| Licencia | Mistral 5 Ecosystem Open-Weight License (licencia `other`) |
+| Formato de pesos | GGUF (layout de un solo archivo con visión integrada y predictor MTP), específico para DwarfStar |
 
-Variantes publicadas:
+Variantes publicadas y tamaño con visión:
 
-| Fichero | Tamano con vision |
-|---|---|
-| `NemoChonk-Flash-422B-A24B-Preview-Q8_0-IQ2_XXS-Q2_K.gguf` | 133,75 GiB |
-| `NemoChonk-Flash-422B-A24B-Preview-Q8_0-Q2_K.gguf` | 147,41 GiB |
-| `NemoChonk-Flash-422B-A24B-Preview-Q8_0-MXFP4.gguf` | 226,32 GiB |
+| Archivo | Tamaño con visión | Cuantización de expertos |
+|---|---:|---|
+| `NemoChonk-Flash-422B-A24B-Preview-Q8_0-TQ2-TQ2_5-layer.gguf` | 133,75 GiB | TQ2 / TQ2_5 (tipos 128 y 129 de DwarfStar) |
+| `NemoChonk-Flash-422B-A24B-Preview-Q8_0-IQ2_XXS-Q2_K.gguf` | 133,75 GiB | IQ2_XXS (up) / Q2_K (down) |
+| `NemoChonk-Flash-422B-A24B-Preview-Q8_0-Q2_K.gguf` | 147,41 GiB | Q2_K |
+| `NemoChonk-Flash-422B-A24B-Preview-Q8_0-MXFP4.gguf` | 226,32 GiB | MXFP4 (conserva los pesos originales de expertos) |
+
+El tamaño total del repositorio es de 688,5 GB.
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Mixture-of-Experts de gran escala: 433.775.133.995 parametros totales con aproximadamente 24B activos por token, lo que reduce el coste computacional por token frente a un modelo denso equivalente. La conversion de antirez mantiene las proyecciones densas en Q8_0 y cuantiza unicamente los expertos enrutados, de modo que la parte del modelo que se activa en cada paso conserva mas precision relativa que los expertos en reposo. En las variantes con dos formatos en el nombre del fichero, el primero corresponde a las proyecciones "up" y el segundo a las "down"; las proyecciones up de 2 bits se calibraron especificamente sobre texto y codigo.
+El modelo base sigue una arquitectura Mixture-of-Experts con 422B parámetros totales y 24B activos, lo que en la práctica implica que cada token solo recorre una fracción de los expertos. Los archivos GGUF conservan esa estructura: las proyecciones densas se guardan en Q8_0 y los expertos enrutados en formatos de 2 bits o MXFP4 según la variante. El paquete incluye además un predictor MTP (activado con `--mtp`) orientado a decodificación especulativa y el codificador de imagen BF16, lo que hace al conjunto un modelo image-text-to-text autocontenido.
 
-Cada fichero GGUF integra tres componentes: el modelo de lenguaje, un predictor MTP (multi-token prediction, utilizable con el flag `--mtp`) y el codificador de imagen BF16, sin necesidad de un proyector separado. El layout de vision es propio de DwarfStar, de un solo fichero. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base.
+La innovación técnica más destacable de la conversión es la calibración diferenciada: según el autor, las proyecciones "up" de 2 bits se calibraron sobre texto y código, y el archivo TQ2 aplica un ajuste adicional a las escalas de la proyección "down" por capa. El resultado, siempre según la información del autor, es un TQ2 con menor perplejidad que IQ2_XXS-Q2_K al mismo tamaño de archivo (133,75 GiB). No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en un modelo MoE de 422B parametros con 24B activos.
-- Procesamiento de imagen a texto (pipeline `image-text-to-text`), con codificador de imagen BF16 incluido en el mismo fichero GGUF.
-- Decodificacion con predictor MTP, activable mediante `--mtp`, orientada a acelerar la generacion.
-- Ejecucion con streaming desde SSD (`--ssd-streaming`) y cache de expertos configurable (`--ssd-streaming-cache-experts`).
-- Capacidad de codigo: la calibracion de las proyecciones up de 2 bits se realizo sobre texto y codigo, lo que sugiere cobertura de tareas de programacion.
-- Capacidades multilingues: no disponible.
-- Soporte de tool calling, function calling y agentes: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento de gran escala, con 24B parámetros activos por token.
+- Comprensión de imágenes (pipeline image-text-to-text) mediante codificador BF16 embebido en el propio GGUF y flag `--image`.
+- Procesamiento de entradas mixtas imagen + texto con layout de visión de archivo único.
+- Decodificación especulativa mediante predictor MTP integrado (flag `--mtp`).
+- Especialización declarada por el autor en texto y código, al menos en la calibración de cuantización.
+- No se documentan en la información disponible capacidades de tool calling, modo de razonamiento explícito con etiquetas think, audio ni otros dominios.
 
 ## Casos de uso
 
-- Inferencia de un MoE de 422B en hardware de gama alta pero no de datacenter: con streaming desde SSD y cache de expertos, una maquina de 128 GB de RAM puede servir el modelo sin necesidad de un nodo con multiples GPU de 80 GB.
-- Experimentacion en investigacion sobre cuantizacion extrema de expertos: las tres variantes (IQ2_XXS-Q2_K, Q2_K y MXFP4) permiten comparar el impacto de distintos esquemas de 2 a 4 bits en los expertos enrutados manteniendo Q8_0 en las capas densas.
-- Analisis de imagenes con descripcion textual: el codificador de imagen BF16 integrado permite pasar una imagen con `--image photo.jpg` y obtener una respuesta textual, util para prototipos de vision-lenguaje.
-- Generacion de codigo asistida en local: la calibracion de las proyecciones up sobre texto y codigo, junto con la ventana configurable (el ejemplo usa 8192 tokens), lo hace adecuado para tareas de autocompletado y explicacion de codigo en entornos aislados.
-- Evaluacion de decodificacion especulativa con MTP: el predictor incluido permite medir ganancias de throughput frente a decodificacion autoregresiva estandar en el runtime DwarfStar.
-- Pruebas de despliegue con almacenamiento NVMe: el modelo sirve como banco de pruebas para medir latencia y throughput de streaming de pesos en funcion del tamano de cache de expertos (`--ssd-streaming-cache-experts 8000` en el ejemplo).
+- Investigación y experimentación local con modelos de frontera: ejecutar un MoE de 422B parámetros en una sola máquina de 128 GB con streaming desde SSD permite estudiar comportamiento de modelos de gran escala sin infraestructura de clúster.
+- Análisis de documentos con imagen y texto: el codificador de visión integrado permite pasar capturas, diagramas o escaneos junto con instrucciones textuales en una única llamada (`--image`), útil para prototipar asistentes documentales.
+- Generación asistida de código en un entorno controlado: la calibración de las proyecciones de 2 bits incluye texto y código, por lo que la variante TQ2 es la opción razonable para tareas de programación con la cuantización más agresiva.
+- Evaluación comparativa de cuantizaciones: disponer de TQ2, IQ2_XXS-Q2_K, Q2_K y MXFP4 al mismo modelo base permite medir el compromiso perplejidad/tamaño en un benchmark propio.
+- Prototipado de decodificación especulativa: el predictor MTP incluido en el GGUF (flag `--mtp`) sirve para estudiar aceleración de generación en modelos MoE de gran escala.
+- Validación de motores de inferencia alternativos: los archivos usan tipos de tensor y layout de visión propios de DwarfStar, lo que los convierte en material de prueba para desarrolladores de runtimes GGUF interesados en extensibilidad.
+- Experimentación con arquitecturas de memoria externa (SSD streaming): el modelo con 133,75 GiB y caché de expertos configurable (`--ssd-streaming-cache-experts 8000`) es un caso de prueba realista para pipelines que desbordan la VRAM.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento cualitativo aportado por el autor es que la variante TQ2 presenta menor perplejidad que IQ2_XXS-Q2_K con el mismo tamaño (133,75 GiB), sin cifras concretas de perplejidad.
 
 ## Requisitos de hardware
 
-- Almacenamiento: entre 133,75 GiB (IQ2_XXS-Q2_K) y 226,32 GiB (MXFP4) de espacio en SSD para los ficheros GGUF, mas el modelo completo de 544,9 GB si se descarga el repositorio entero.
-- RAM: la model card indica que se necesita streaming desde SSD en una sola maquina de 128 GB; el modelo no cabe completo en memoria en esa configuracion.
-- GPU: no se especifican modelos concretos; la model card indica compilar DwarfStar para la GPU disponible. No hay datos sobre si cabe en GPU de consumo.
-- Despliegue: runtime DwarfStar (`ds4`) con soporte de vision Mistral 5 integrado. El soporte en otros lectores GGUF (llama.cpp, Ollama, vLLM, TGI) no ha sido probado segun el autor.
-- Parametros de ejecucion de referencia: `--ssd-streaming`, `--ssd-streaming-cache-experts 8000`, `--ctx 8192`, `--mtp` opcional, `--image` para entrada visual.
+- Almacenamiento: se requiere SSD con streaming para ejecutar en una única máquina de 128 GB de memoria; los archivos pesan entre 133,75 GiB y 226,32 GiB con visión.
+- VRAM/memoria: no se proporcionan cifras de VRAM por cuantización más allá del peso del archivo en disco; el autor recomienda empezar con Q2_K en una máquina de 128 GB.
+- GPU recomendadas: no disponible en la información proporcionada; el proyecto DwarfStar se compila "para tu GPU" pero no se enumeran modelos concretos.
+- Cabe en GPU de consumo: no confirmado en la información disponible; con 133,75 GiB de pesos, no cabe en GPU de consumo individuales, por lo que el flujo previsto es streaming desde SSD.
+- Opciones de despliegue: DwarfStar (`ds4`) compilado con soporte de visión Mistral 5. El soporte en otros lectores GGUF "no está probado" según el autor.
+- Ejemplo de ejecución: `hf download antirez/mistral-5-flash-gguf NemoChonk-Flash-422B-A24B-Preview-Q8_0-Q2_K.gguf --local-dir gguf` y `./ds4 -m gguf/... --ssd-streaming --ssd-streaming-cache-experts 8000 --ctx 8192 -p '...'`.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato / disponibilidad |
-|---|---|---|---|---|
-| antirez/mistral-5-flash-gguf | 433,8B totales, ~24B activos | No disponible | Mistral 5 Ecosystem Open-Weight License | GGUF para DwarfStar, 3 variantes |
-| mistralai/NemoChonk-Flash-422B-A24B-Preview | 422B-A24B | No disponible | Mistral 5 Ecosystem Open-Weight License | Pesos originales en el Hub (modelo base) |
-| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `antirez/mistral-5-flash-gguf` (esta ficha) | 422B totales / 24B activos (según nombre del base) | no disponible | sin benchmarks públicos; TQ2 con menor perplejidad que IQ2_XXS-Q2_K según autor | Mistral 5 Ecosystem Open-Weight License | Hugging Face, 97.456 descargas, solo DwarfStar |
+| `mistralai/NemoChonk-Flash-422B-A24B-Preview` (modelo base) | 422B totales / 24B activos | no disponible | no disponible | no disponible en esta búsqueda | Hugging Face (origen de la conversión) |
+| GGUF Q2_K/Q4_K_M de otros MoE de gran escala (por ejemplo, familias Qwen/Llama de 200-400B) | variable | variable | no disponible | variable | lectores GGUF estándar (llama.cpp) |
 
-La unica comparacion documentada es con el modelo base del que derivan estas conversiones; no se dispone de datos de rendimiento ni de otros modelos comparables en la informacion proporcionada.
+La comparativa detallada con alternativas concretas no está disponible en la información proporcionada, más allá del propio modelo base y de la advertencia de que el layout de visión de archivo único no está probado en lectores GGUF distintos de DwarfStar.
 
 ## Limitaciones y advertencias
 
-- Soporte limitado de runtime: los ficheros usan el layout de vision de un solo fichero de DwarfStar y el autor indica que el soporte en otros lectores GGUF no ha sido probado. No son intercambiables con llama.cpp u Ollama sin verificacion previa.
-- Requisito de streaming: con 128 GB de RAM es obligatorio el streaming desde SSD, lo que implica que el rendimiento dependera de la velocidad del almacenamiento y del tamano de la cache de expertos.
-- Cuantizacion agresiva: las variantes IQ2_XXS-Q2_K y Q2_K comprimen los expertos a 2 bits, con la perdida de calidad asociada; la variante MXFP4 retiene los pesos originales de los expertos a costa de 226,32 GiB.
-- Licencia: Mistral 5 Ecosystem Open-Weight License, con terminos propios que deben revisarse en `LICENSE.md` antes de cualquier uso comercial.
-- Idiomas soportados no documentados, por lo que no se puede garantizar cobertura multilingue.
-- Riesgo de alucinacion y sesgos: no hay informacion publicada sobre evaluaciones de seguridad, sesgos o tasas de alucinacion para este modelo.
-- Madurez del artefacto: 0 descargas y 1 like en el Hub, con fecha de creacion en diciembre de 2026; es una publicacion reciente y poco validada por la comunidad.
-- No se documentan capacidades de tool calling ni de agentes, relevantes si se pretende integrar en pipelines automatizados.
+- Otras implementaciones: los archivos usan tipos de tensor propios de DwarfStar (128 y 129) y un layout de visión de archivo único; el soporte en otros lectores GGUF no está probado, por lo que no son intercambiables con llama.cpp o Ollama de forma garantizada.
+- Cuantizaciones de 2 bits: incluso con calibración por capas, 2 bits en los expertos enrutados es una compresión muy agresiva con riesgo de degradación en tareas sensibles; el autor solo reporta el orden relativo de perplejidad, no cifras absolutas.
+- Requisito de streaming: sin streaming desde SSD y 128 GB de memoria, las variantes de 133,75 GiB no son desplegables en una única máquina.
+- Licencia: se rige por la Mistral 5 Ecosystem Open-Weight License; las condiciones para uso comercial no están detalladas en la información disponible y deben consultarse en `LICENSE.md` antes de producción.
+- Idiomas: no disponible; no se puede asumir cobertura multilingüe.
+- Contexto: no documentado; el ejemplo usa 8192 tokens.
+- Alucinación y sesgos: no hay información específica disponible; al ser un modelo base de tipo preview, cabe esperar el comportamiento típico de un modelo de lenguaje de gran escala sin datos de alineación publicados.
+- Disponibilidad temporal: es un modelo "Preview" con fecha de creación de 18 de diciembre de 2026 y actualización de 26 de diciembre de 2026; las especificaciones pueden cambiar.
+- Recuento de parámetros: el ID de Hugging Face advierte que el recuento no está verificado y no debe usarse para inferir tamaño de pesos ni VRAM.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/antirez/mistral-5-flash-gguf
+- Hugging Face: https://huggingface.co/antirez/mistral-5-flash-gguf
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview
-- Runtime DwarfStar: https://github.com/antirez/ds4
-- Licencia: LICENSE.md dentro del repositorio de Hugging Face
+- Repositorio DwarfStar: https://github.com/antirez/ds4
+- Licencia: `LICENSE.md` en el repositorio de Hugging Face

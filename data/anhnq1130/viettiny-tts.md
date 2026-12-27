@@ -2,118 +2,98 @@
 
 ## Resumen
 
-VietTiny-TTS es un modelo de sintesis de voz (text-to-speech) en vietnamita desarrollado por anhnq1130, publicado en Hugging Face bajo el identificador `anhnq1130/VietTiny-TTS`. Se trata de un modelo extremadamente compacto: 792.000 parametros y una huella de 0,99 MB en su cuantizacion int8 minima. Su objetivo es ofrecer TTS en vietnamita de baja latencia que funcione completamente offline sobre CPU, con soporte de streaming y 8 voces que cubren las tres regiones dialectales del pais (norte, centro y sur).
+VietTiny-TTS es un modelo de síntesis de voz (text-to-speech) ultraligero de 5,8 millones de parámetros desarrollado por el usuario anhnq1130, especializado en vietnamita e inglés. Su principal atractivo es el tamaño: el modelo comprimido ocupa tan solo 6,1 MB y es capaz de generar audio en tiempo real sobre CPU, sin necesidad de GPU, a una velocidad aproximada de 70 veces el tiempo real. Incluye 24 voces que cubren las tres regiones dialectales de Vietnam.
 
-El modelo es un fine-tune de KingNish/Chotu-TTS-v0.3 sobre habla generada por VieNeu-TTS v3 Turbo, y se distribuye en formato ONNX (ademas de pesos PyTorch para reentrenamiento). Segun las mediciones del autor sobre un Intel i5-14400F, alcanza aproximadamente 140 veces el tiempo real en CPU, con una tasa de error de lectura del 3,2 % en un conjunto de 65 frases vietnamitas. La version publicada es la v0.1, marcada explicitamente como experimental: prioriza inteligibilidad y velocidad sobre naturalidad.
+Se trata de un fine-tuning del modelo acústico Chotu-TTS v0.3, emparejado con un vocoder neuronal propio, ambos entrenados sobre habla sintética generada por VieNeu-TTS v3 Turbo. En la versión v0.5, dos voces (Ngọc Huyền y Hải Đăng) incorporan una lectura más expresiva aprendida de VoxCPM2.
 
-Su relevancia actual radica en el nicho de despliegue en el borde (edge): modelos de TTS de menos de 1 MB que caben en cualquier dispositivo, no requieren GPU ni conexion de red y ofrecen latencia de milisegundos en la generacion del primer audio. El autor indica que el primer audio se obtiene en unos 3-4 ms sin contar la carga del modelo.
+Su relevancia actual radica en que demuestra que es posible desplegar TTS multilingüe de calidad aceptable en dispositivos edge, navegadores o entornos sin aceleración hardware, con una licencia Apache 2.0 permisiva para uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (TTS neuronal; pesos ONNX y PyTorch, sin detalle arquitectonico en la model card) |
-| Parametros totales | 792.000 (792K) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | int8 (minima y estandar), fp32, PyTorch fp32 |
-| Idiomas soportados | Vietnamita (vi) |
+| Arquitectura | Modelo acústico basado en Chotu-TTS v0.3 (finetune) + vocoder neuronal propio; exportado a ONNX |
+| Parametros totales | 5,8 M |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo TTS, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos ONNX, 6,1 MB) |
+| Idiomas soportados | vietnamita (vi) e inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`viettiny_int8_min.onnx`, `viettiny_int8.onnx`, `viettiny_fp32.onnx`) y PyTorch (`viettiny.pt`) |
-
-Detalles adicionales de los ficheros publicados:
-
-| Fichero | Tamano | Uso recomendado |
-|---|---|---|
-| `viettiny_int8_min.onnx` | 0,99 MB | Por defecto, el mas pequeno |
-| `viettiny_int8.onnx` | 1,25 MB | Compresion menos agresiva |
-| `viettiny_fp32.onnx` | 3,69 MB | Sin compresion |
-| `viettiny.pt` | 3,63 MB | PyTorch, para reentrenamiento |
-| `voices/*.bin`, `vocab.json` | No disponible | Necesarios para cualquier fichero ONNX |
+| Formato de pesos | ONNX |
+| Numero de voces | 24 (tres regiones dialectales de Vietnam) |
+| Tamano del repositorio | 0,2 GB |
+| Version documentada | v0.5 |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna del modelo: no se especifica si emplea un backbone tipo transformer, un codificador-decoder estilo Tacotron o un modelo de difusion compacto. Lo que si se documenta es que VietTiny-TTS es un fine-tune (relacion `finetune`) de KingNish/Chotu-TTS-v0.3, entrenado sobre habla sintetizada generada por VieNeu-TTS v3 Turbo. Es decir, el pipeline de datos es esencialmente sintetico, lo que explica el reducido tamano del modelo y su velocidad.
+VietTiny-TTS combina un modelo acústico fine-tuneado a partir de Chotu-TTS v0.3 con un vocoder neuronal nuevo desarrollado por el autor. Ambos componentes se entrenaron sobre habla generada sintéticamente por VieNeu-TTS v3 Turbo, lo que permite reducir drásticamente el tamaño del modelo (5,8 M de parámetros, 6,1 MB en ONNX) manteniendo inteligibilidad.
 
-El entrenamiento incorporo filtrado de datos mediante Whisper large-v3-turbo, que se uso para descartar muestras con discrepancias entre la transcripcion y el audio. El autor advierte explicitamente que este uso compartido de Whisper tanto en el filtrado como en la evaluacion confiere a VietTiny-TTS una ventaja parcial en la metrica de tasa de error de lectura. No se menciona el uso de RLHF, DPO ni tecnicas de alineacion por preferencias. La innovacion tecnica principal es la extrema compresion: el modelo cabe en menos de 1 MB en int8 con componentes auxiliares (`voices/*.bin`, `vocab.json`).
+La versión v0.5 introduce una mejora específica en dos voces (Ngọc Huyền y Hải Đăng), que adoptan un estilo de lectura más expresivo y pausado (aproximadamente un 15 % más lento) aprendido de VoxCPM2. El resto de las 22 voces permanece prácticamente sin cambios. El modelo está optimizado para streaming y ejecución offline sobre CPU, con una tasa de error de lectura declarada del 4,0 % en vietnamita y del 3,8 % en inglés.
 
 ## Capacidades
 
-- Sintesis de voz en vietnamita a partir de texto, con salida de audio en streaming.
-- Ocho voces en la misma compilacion: Minh Quan (hombre, norte), Truc Ly (mujer, norte), Ngoc Huyen (mujer, norte), Hai Dang (hombre, norte), Quang Son (hombre, centro), Ngoc Tran (mujer, centro), Thai Son (hombre, sur) y Thuc Doan (mujer, sur).
-- Ejecucion completamente offline sobre CPU, sin necesidad de GPU ni conexion de red.
-- Inferencia en ONNX Runtime (ficheros `.onnx`) y dispensacion de pesos PyTorch para reentrenar.
-- Baja latencia: el primer fragmento de audio se genera en 3-4 ms (sin contar la carga del modelo).
-- Rendimiento estimado por el autor: aproximadamente 140x el tiempo real en un Intel i5-14400F.
-- No soporta tool calling, razonamiento multi-paso ni capacidades de vision o audio de entrada; es un modelo estrictamente de TTS.
+- Síntesis de voz en vietnamita e inglés con 24 voces distintas.
+- Voces diferenciadas por región dialectal (norte, centro y sur de Vietnam) y por género.
+- Streaming de audio en tiempo real sobre CPU (~70x tiempo real).
+- Lectura de varias frases consecutivas con continuidad entre ellas, orientada a narración de historias.
+- Ejecución completamente offline, sin dependencia de servicios en la nube.
+- Exportación a ONNX para integración en navegadores y dispositivos edge.
+- Dos voces con estilo expresivo más pausado (Ngọc Huyền y Hải Đăng) en v0.5.
 
 ## Casos de uso
 
-- Asistentes de voz embebidos en dispositivos sin conexion: gracias a sus 0,99 MB en int8, el modelo cabe en firmware o apps moviles y puede sintetizar respuestas en vietnamita en el dispositivo, sin enviar texto a servidores externos.
-- Locucion de audiolibros y contenidos formativos en vietnamita: las ocho voces cubren los tres dialectos regionales, lo que permite asignar voces masculinas o femeninas segun la region del publico objetivo.
-- Avisos y senalizacion en transporte o comercios: la latencia de milisegundos en CPU permite reproducir mensajes cortos (paradas, anuncios, alertas de seguridad) en kioscos o paneles de bajo coste con hardware tipo Raspberry Pi o mini-PC.
-- Lectura de notificaciones en aplicaciones moviles en vietnamita: el soporte de streaming permite emitir audio a medida que se genera, reduciendo la percepcion de espera en notificaciones cortas.
-- Accesibilidad para personas con discapacidad visual: integracion en lectores de pantalla sin conexion para dar salida de voz a interfaces y documentos en vietnamita.
-- Prototipado rapido y experimentacion en TTS: como base muy ligera y con pesos PyTorch disponibles, sirve para fine-tuning adicional sobre corpus propios sin requerir grandes recursos de entrenamiento.
-- Sistemas IoT y domotica con comunicacion por voz: el coste de inferencia en CPU es lo suficientemente bajo para compartir recursos con otras tareas del dispositivo.
-- Generacion de audio de prueba en pipelines de datos sinteticos: el modelo puede producir muestras rapidas en vietnamita para entrenar o evaluar otros sistemas.
+- **Aplicaciones de lectura de noticias o artículos en vietnamita**: el modelo puede narrar textos largos frase a frase con continuidad, ejecutándose en el propio dispositivo del usuario sin coste de servidor.
+- **Asistentes de voz embebidos en dispositivos edge**: al ocupar 6,1 MB y correr en CPU, puede integrarse en routers, Raspberry Pi o móviles para dar respuestas habladas en vietnamita sin GPU.
+- **Aplicaciones web de accesibilidad**: su formato ONNX y su capacidad de streaming permiten reproducir texto como voz directamente en el navegador, útil para personas con discapacidad visual.
+- **Audiolibros y contenido narrado**: las 24 voces y la lectura multi-frase facilitan generar audiolibros de bajo coste con voces regionales diferenciadas.
+- **Contenido educativo bilingüe vietnamita-inglés**: el soporte de ambos idiomas permite crear materiales de aprendizaje de idiomas con pronunciación controlada.
+- **Prototipado rápido de interfaces conversacionales**: su huella mínima y licencia Apache 2.0 lo hacen adecuado para pruebas de concepto de asistentes de voz en producción sin infraestructura dedicada.
+- **Sistemas de megafonía o avisos automáticos**: generación offline de avisos hablados en vietnamita para entornos con conectividad limitada.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor, medidos sobre un Intel i5-14400F con el modelo Minh Quan. La metrica de "lectura incorrecta" es el porcentaje de silabas que Whisper large-v3-turbo transcribe de forma distinta a la frase original; el conjunto abarca 65 frases vietnamitas y 24 frases conversacionales con numeros y nombres propios.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ya que se trata de un modelo TTS. El autor sí declara métricas propias de calidad de lectura:
 
-| Modelo | Tamano | Error lectura (vi) | Error lectura (convers.) | UTMOS | Velocidad (x tiempo real) |
-|---|---:|---:|---:|---:|---:|
-| VietTiny-TTS (Minh Quan) | 0,99 MB | 3,2 % | 5,1 % | 2,37 | ~140, CPU |
-| sanoTTS vi-nano | ~0,2 MB | 9,4 % | 9,4 % | 1,96 | 149, CPU |
-| Piper vietnamita | 63 MB | 6,1 % | 9,1 % | 2,19 | 38, CPU |
-| VieNeu-TTS Nano | 282 MB | 4,4 % | 4,0 % | 2,57 | 5-6, CPU |
-| VieNeu-TTS v3 Turbo (voz de entrenamiento) | 336 MB | 4,8 % | 6,3 % | 3,31 | no medido en igualdad de condiciones |
-| Supertonic 3 (F1 femenina) | 398 MB | 10,5 % | 6,3 % | 3,78 | 3,4, CPU |
-| Supertonic 3 (M1 masculina) | 398 MB | 19,3 % | 9,4 % | 3,60 | 3,4, CPU |
-| MMS-TTS vietnamita (Meta) | 145 MB | 12,4 % | 23,4 % | 2,82 | 3,7, CPU |
-| edge-tts (Hoai My), requiere red | Servidor Microsoft | 3,5 % | 5,7 % | 2,58 | Depende de la red |
-| VoxCPM2 (imitacion de voz Minh Quan) | 5 GB | 6,0 % | 4,6 % | 2,90 | 0,94, GPU |
-
-Notas del autor: los tamanos no incluyen las bibliotecas auxiliares; UTMOS es una metrica de naturalidad poco fiable para vietnamita y solo debe tomarse como referencia; VieNeu Turbo y Supertonic 3 obtienen puntuaciones de naturalidad claramente superiores; VietTiny-TTS destaca en tamano, velocidad e inteligibilidad.
+| Metrica | v0.5 | Version anterior |
+|---|---|---|
+| Tasa de error de lectura en vietnamita | 4,0 % | 3,9 % |
+| Tasa de error de lectura en inglés | 3,8 % | 3,6 % |
+| Velocidad de inferencia (CPU) | ~70x tiempo real | no disponible |
+| Tamano del modelo | 6,1 MB | 6,1 MB |
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU. El modelo esta disenado para ejecucion en CPU y la model card no reporta requisitos de memoria en GPU.
-- GPU recomendadas: no aplica. Cualquier CPU moderna es suficiente; el autor midio con un Intel i5-14400F.
-- GPU de consumo: no es necesario. El modelo cabe holgadamente en memoria en cualquier dispositivo; en int8 el conjunto pesa 0,99 MB mas los ficheros `voices/*.bin` y `vocab.json`.
-- Opciones de despliegue: ONNX Runtime (ficheros `.onnx`), PyTorch (`viettiny.pt`), y la herramienta CLI del repositorio `say.py` (`python data/vi/say.py "texto" salida.wav voz [precision]`). No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, lo cual es esperable en un modelo de TTS.
-- Latencia y rendimiento: primeros 3-4 ms de audio tras la carga del modelo; velocidad aproximada de 140x tiempo real en un Intel i5-14400F. El modelo debe cargarse junto con `voices/*.bin` y `vocab.json`.
+- **VRAM estimada**: no requiere GPU; el modelo ocupa 6,1 MB en ONNX y está diseñado para ejecutarse en CPU.
+- **GPU recomendadas**: no aplica; el caso de uso principal es CPU. Cualquier GPU puede acelerar la inferencia, pero no es necesaria.
+- **Consumer GPU**: cabe en cualquier dispositivo, incluidos móviles, Raspberry Pi y navegadores, al no requerir GPU.
+- **Opciones de despliegue**: runtime ONNX (onnxruntime) en CPU, integración en navegador mediante ONNX Runtime Web, y despliegue offline en dispositivos edge. El repositorio GitHub del proyecto incluye el código de inferencia.
+- **Latencia y throughput**: aproximadamente 70x tiempo real sobre CPU según el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros / tamano | Idiomas | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| VietTiny-TTS | 0,99 MB (int8 min) | Vietnamita | No aplica (TTS) | ~140x tiempo real en CPU, error de lectura 3,2 % | Apache 2.0 | Hugging Face + GitHub |
-| sanoTTS vi-nano | ~0,2 MB | Vietnamita | No aplica (TTS) | 149x tiempo real en CPU, error de lectura 9,4 % | No disponible | No disponible en la informacion |
-| Piper vietnamita | 63 MB | Vietnamita | No aplica (TTS) | 38x tiempo real en CPU, error 6,1 % | No disponible | No disponible en la informacion |
-| VieNeu-TTS Nano | 282 MB | Vietnamita | No aplica (TTS) | 5-6x tiempo real en CPU, error 4,4 %, UTMOS 2,57 | No disponible | No disponible en la informacion |
-| Supertonic 3 (F1) | 398 MB | Vietnamita | No aplica (TTS) | 3,4x tiempo real en CPU, UTMOS 3,78 | No disponible | No disponible en la informacion |
-| MMS-TTS vietnamita | 145 MB | Vietnamita | No aplica (TTS) | 3,7x tiempo real en CPU, error 12,4 % | No disponible | No disponible en la informacion |
+| Modelo | Parametros | Idiomas | Licencia | Despliegue | Notas |
+|---|---|---|---|---|---|
+| VietTiny-TTS | 5,8 M | vi, en | Apache 2.0 | ONNX, CPU, edge | 24 voces, ~70x tiempo real en CPU |
+| Chotu-TTS v0.3 (modelo base) | no disponible | no disponible | no disponible | no disponible | Base del fine-tune acústico |
+| VieNeu-TTS v3 Turbo | no disponible | vietnamita | no disponible | no disponible | Usado para generar datos de entrenamiento |
+| VoxCPM2 | no disponible | no disponible | no disponible | no disponible | Fuente del estilo expresivo en dos voces |
 
-Frente a sus competidores, VietTiny-TTS destaca por su tamano minimo y su velocidad en CPU, con una tasa de error de lectura inferior a todos los modelos comparados. En cambio, su naturalidad (UTMOS 2,37) queda por debajo de VieNeu-TTS Nano (2,57) y, especialmente, de Supertonic 3 (3,78) y VieNeu-TTS v3 Turbo (3,31).
+No se dispone de datos suficientes para comparar parámetros, contexto ni rendimiento de los modelos alternativos mencionados en la model card.
 
 ## Limitaciones y advertencias
 
-- Version experimental (v0.1): el autor indica que el audio es claro y rapido pero aun no tan suave ni natural como el de modelos mas grandes.
-- La evaluación automatica mediante Whisper large-v3-turbo se uso tambien para filtrar los datos de entrenamiento, lo que introduce un sesgo favorable en la metrica de error de lectura.
-- UTMOS no es una metrica fiable para vietnamita; las cifras de naturalidad son orientativas.
-- Solo soporta vietnamita; no hay capacidades multilingues.
-- No hay informacion sobre sesgos de genero, dialecto o de otro tipo, ni sobre comportamiento ante texto no estandar (emojis, abreviaturas, mezcla con ingles).
-- No se han documentado protocolos de uso responsable, filtros de contenido ni evaluacion humana detallada.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia de los modelos base (KingNish/Chotu-TTS-v0.3) y del dataset sintetico (generado con VieNeu-TTS v3 Turbo) antes de desplegar en produccion.
-- El autor advierte de que las diferencias de latencia y calidad pueden variar segun el hardware; las cifras de 140x corresponden a un Intel i5-14400F concreto.
-- Los ficheros auxiliares (`voices/*.bin`, `vocab.json`) son obligatorios para cualquier fichero ONNX, por lo que el despliegue no puede limitarse al fichero `.onnx` de 0,99 MB.
-- El repositorio de Hugging Face tiene 0 descargas y 0 me gusta en el momento de la consulta; el modelo no cuenta aun con validacion de la comunidad.
+- El autor reconoce explícitamente que el modelo "todavía tiene puntos débiles".
+- La tasa de error de lectura empeoró ligeramente en v0.5 respecto a la versión anterior (4,0 % frente a 3,9 % en vietnamita; 3,8 % frente a 3,6 % en inglés).
+- Solo dos de las 24 voces (Ngọc Huyền y Hải Đăng) incorporan el estilo expresivo de v0.5; el resto permanece sin cambios.
+- El entrenamiento se realizó sobre habla sintética (VieNeu-TTS v3 Turbo), lo que puede introducir artefactos o limitaciones heredadas de esa fuente.
+- La model card no detalla sesgos demográficos ni sesgos de pronunciación por región; no hay información disponible sobre evaluación de sesgos.
+- El modelo tiene muy pocas descargas y likes en el momento de la ficha (0 descargas, 2 likes), por lo que su validación comunitaria es limitada.
+- Aunque la licencia Apache 2.0 permite uso comercial, conviene verificar las licencias de los modelos base (Chotu-TTS v0.3, VieNeu-TTS v3 Turbo, VoxCPM2) si se redistribuye el modelo entrenado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/anhnq1130/VietTiny-TTS
+- Demo en Spaces: https://huggingface.co/spaces/anhnq1130/VietTiny-TTS
 - Repositorio GitHub: https://github.com/quzanh1130/VietTiny-TTS
-- Ejemplos de audio (carpeta `samples/`): https://huggingface.co/anhnq1130/VietTiny-TTS/tree/main/samples
-- Modelo base: https://huggingface.co/KingNish/Chotu-TTS-v0.3
+- Modelo base Chotu-TTS v0.3: https://github.com/KingNish24/chotu-tts
+- Video de muestras: https://huggingface.co/anhnq1130/VietTiny-TTS/resolve/main/samples/viettiny_v0.5.mp4

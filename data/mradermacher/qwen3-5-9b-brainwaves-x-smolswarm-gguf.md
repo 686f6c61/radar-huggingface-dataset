@@ -2,96 +2,93 @@
 
 ## Resumen
 
-Qwen3.5-9B-Brainwaves-X-SmolSwarm-GGUF es la version cuantizada en formato GGUF del modelo nightmedia/Qwen3.5-9B-Brainwaves-X-SmolSwarm, un modelo de 9.163.539.456 parametros derivado de la familia Qwen3.5 y fusionado mediante mergekit. La cuantizacion la realiza mradermacher, autor habitual de conversiones GGUF en el ecosistema Hugging Face, y esta pensada para ejecucion local con llama.cpp, Ollama y entornos equivalentes.
+Qwen3.5-9B-Brainwaves-X-SmolSwarm es un modelo de lenguaje de 9.163 millones de parametros derivado de la familia Qwen3.5, publicado por nightmedia como un merge experimental (generado con mergekit) que combina caracteristicas de razonamiento con cadena de pensamiento (long CoT) y escritura creativa. mradermacher proporciona en este repositorio las cuantizaciones GGUF estaticas del modelo original en formato bf16, orientadas a su ejecucion en llama.cpp, Ollama y otros motores compatibles con GGUF.
 
-El modelo base combina capacidades de razonamiento con cadena de pensamiento (chain-of-thought y long-cot), generacion de codigo, matematicas, STEM, conversacion multilingue y escritura creativa de ficcion (tramas, sub-tramas, continuacion de escenas, roleplaying). La model card declara compatibilidad con ventanas de contexto de hasta 256k y 1M tokens, y menciona tecnicas de multi-token prediction y decodificacion especulativa en las etiquetas del repositorio.
+El modelo esta disenado para tareas conversacionales, razonamiento, matematicas, STEM, programacion e investigacion, con enfasis adicional en generacion creativa (ficcion, tramas, roleplay). La model card y las etiquetas mencionan soporte de contextos declarados de hasta 256k y 1M de tokens, decodificacion especulativa y multi-token prediction, y soporte multilingue en ingles, chino, japones y espanol. Su relevancia practica reside en que permite desplegar un modelo de 9B con licencia Apache 2.0 en hardware de consumo, sin depender de APIs propietarias.
 
-Es relevante ahora porque ofrece una alternativa de 9B parametros ejecutable en hardware de consumo, con licencia Apache 2.0 y soporte multilingue (ingles, chino, japones y espanol). El repositorio incluye cuantizaciones estaticas desde Q2_K hasta f16, ademas de un suplemento multimodal (mmproj) que sugiere capacidad de vision en el modelo base.
+Al tratarse de una cuantizacion estatica subida por un tercero (mradermacher) sobre un merge experimental de un modelo base de Qwen, conviene tratarlo como una variante de investigacion y no como un checkpoint oficial de Qwen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Qwen3.5 (fusion via mergekit; detalles finos no disponibles) |
-| Parametros totales | 9.163.539.456 |
+| Arquitectura | Transformer derivada de Qwen3.5 (modelo de fusion via mergekit) |
+| Parametros totales | 9.163.539.456 (~9.16B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | Hasta 256k y 1M tokens segun etiquetas de la model card (no verificado) |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS, f16, mmproj-Q8_0, mmproj-f16 |
+| Longitud de contexto | Declarada en etiquetas: 256k y 1M tokens; no verificado en la model card |
+| Tipos de cuantizacion | Estaticas: Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; y mmproj Q8_0 mmproj-f16 para complemento multimodal |
 | Idiomas soportados | en, zh, ja, es |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (modelo base en transformers/safetensors no disponible en este repo) |
+| Formato de pesos | GGUF (cuantizado desde el original en bf16/safetensors de nightmedia) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una fusion (merge) realizada con mergekit a partir de componentes de la familia Qwen3.5, segun las etiquetas del repositorio (`mergekit`, `merge`, `qwen3_5`, `Qwen3.5`). El autor del modelo base es nightmedia, y el resultado se distribuye en bf16 antes de la cuantizacion. La model card del repo cuantizado no aporta detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO; esos datos no estan disponibles.
+La arquitectura subyacente corresponde a la familia Qwen3.5 en configuracion transformer de aproximadamente 9.16B parametros. El modelo publicado por nightmedia, Qwen3.5-9B-Brainwaves-X-SmolSwarm, es un merge (fusion de pesos) realizado con mergekit que combina comportamientos de razonamiento de tipo chain-of-thought y long CoT (etiquetas think y razonamiento de cadena larga) con capacidades de escritura creativa y roleplay. La model card menciona tambien decodificacion especulativa y multi-token prediction, aunque no se detalla como estan implementadas en la configuracion del modelo.
 
-Las etiquetas indican el uso de tecnicas de razonamiento (chain-of-thought, long-cot), multi-token prediction y decodificacion especulativa, asi como referencias a destilacion (`distillation`, `coder-flash`, `claude`, `polaris`, `polaris-alpha`) que sugieren que parte del entrenamiento o ajuste se hizo destilando de modelos docentes. Estas afirmaciones provienen unicamente de las etiquetas y no estan respaldadas por documentacion tecnica detallada en la informacion disponible. El repositorio incluye ficheros mmproj (proyecciones multimodales) que apuntan a capacidad de vision, aunque no se documenta el modulo vision-language concreto.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO especificas para esta variante. Las etiquetas mencionan "distillation", "coder-flash", "claude", "polaris" y "polaris-alpha", lo que sugiere datos o tecnicas de destilacion de modelos como Claude, pero se trata de etiquetas del autor y no de una descripcion tecnica detallada. Tampoco hay informacion sobre la implementacion de atencion (atencion lineal, atencion completa, etc.) mas alla de lo que implique Qwen3.5.
 
 ## Capacidades
 
-- Generacion de texto conversacional y multilingue (en, zh, ja, es).
-- Razonamiento con cadena de pensamiento y modo long-cot (etiquetas think, segun la model card).
-- Generacion de codigo y resolucion de problemas de programacion.
-- Matematicas y tareas STEM.
-- Escritura creativa: generacion de tramas y sub-tramas, continuacion de escenas, ficcion de genero, ciencia ficcion y roleplaying.
-- Capacidad multimodal indicada por los ficheros mmproj (suplemento de proyeccion visual), aunque no se detalla la tarea concreta.
-- Compatibilidad con endpoints de inferencia (`endpoints_compatible` en las etiquetas).
-- Multi-token prediction y decodificacion especulativa segun etiquetas.
-- Soporte de tool calling / function calling: no disponible (no documentado explicitamente).
+- Generacion de texto conversacional multi-turno, con soporte de contexto largo (declarado hasta 256k/1M tokens).
+- Razonamiento con cadena de pensamiento larga (chain-of-thought, long CoT) mediante etiquetas think.
+- Generacion de codigo, matemáticas y tareas STEM.
+- Escritura creativa: ficcion, generacion de tramas y subtramas, continuacion de escenas, storytelling y roleplay.
+- Capacidades multilingues en ingles, chino, japones y espanol.
+- Complemento multimodal: el repositorio incluye archivos mmproj (Q8_0 y f16) que pueden aportar una componente multimodal, aunque la model card no describe las capacidades de vision con detalle.
+- Multi-token prediction y decodificacion especulativa declaradas en las etiquetas (no verificadas en la model card).
 
 ## Casos de uso
 
-- Asistente de programacion local: el modelo puede generar y revisar codigo en entornos sin conexion usando llama.cpp u Ollama, con cuantizaciones Q4_K_S o Q4_K_M que caben en GPU de consumo.
-- Escritura creativa y generacion de ficcion: las etiquetas de trama, sub-trama y continuacion de escenas lo hacen adecuado para herramientas de escritura asistida y generacion de borradores narrativos en espanol o ingles.
-- Roleplaying y chatbots de personaje: soporta conversacion multi-turno y estilo narrativo, con contexto potencialmente muy largo (hasta 256k/1M segun etiquetas) para mantener la coherencia de personaje.
-- Traduccion y asistencia multilingue: con soporte de en, zh, ja y es puede usarse en pipelines de traduccion o atencion al cliente en esos cuatro idiomas.
-- Tutoria STEM y resolucion de problemas matematicos: el modo chain-of-thought y long-cot permite generar explicaciones paso a paso, util en herramientas educativas.
-- Analisis de documentos extensos: si se confirma el contexto de 256k, podria procesar libros, informes o bases de codigo completas en una sola pasada.
-- Prototipado de agentes: la compatibilidad con endpoints y la decodificacion especulativa permiten integrarlo en stacks tipo vLLM o llama.cpp server para pruebas de agentes, aunque el soporte de tool calling no esta documentado.
+- Asistente de escritura creativa: generar tramas, subtramas y continuaciones de escenas en varios generos (ficcion, ciencia ficcion), aprovechando las etiquetas explicitas de fiction writing y storytelling.
+- Roleplay y entretenimiento conversacional: mantener personajes y dialogos coherentes en sesiones largas gracias al soporte de contexto extendido declarado.
+- Generacion y revision de codigo en desarrollo: las etiquetas coder-flash y coding indican orientacion a programacion, util en asistencia dentro del editor o en revision de parches puntuales.
+- Razonamiento y resolucion de problemas STEM: el modelo se orienta a matematicas y razonamiento en cadena (long CoT), adecuado para explicaciones paso a paso y problemas academicos.
+- Asistente de investigacion y estudio: las etiquetas research y stem sugieren uso para resumir, sintetizar y estructurar contenido tecnico en conversaciones multi-turno.
+- Soporte multilingue para usuarios de habla espanola, china o japonesa: la model card declara en, zh, ja y es, por lo que puede emplearse en atencion al cliente o documentacion en esos idiomas.
+- Despliegue local en estacion de trabajo: las cuantizaciones GGUF desde Q2_K hasta Q8_0 permiten ejecutar el modelo en llama.cpp/Ollama en hardware de consumo, sin dependencias de nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card de mradermacher no incluye tablas de evaluacion (MMLU, HumanEval, GSM8K, etc.) y las etiquetas son descriptivas, no metricas. No se inventan cifras.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (9.16B parametros): aproximadamente 5.6 GB en Q4_K_S, 5-6 GB en Q4_K_M, 6-7 GB en Q5, 7-8 GB en Q6_K, 9-10 GB en Q8_0 y 18-20 GB en f16 (estimaciones basadas en el tamano de los ficheros y reglas habituales de cuantizacion GGUF).
-- GPU recomendadas: RTX 4090 (24 GB) para f16 o Q8_0; RTX 3080/4070 o superiores para Q4/Q5; A100/H100 innecesarias para este tamano salvo para servir muchas peticiones en paralelo.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas usando Q4_K_S/Q4_K_M; modelos de 6 GB pueden ejecutar Q3 o Q2 con perdida de calidad.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles GGUF; vLLM y TGI requieren el modelo base en safetensors (nightmedia/Qwen3.5-9B-Brainwaves-X-SmolSwarm), no el GGUF.
-- Latencia y throughput: no disponible (no se publican mediciones).
-- Nota: el repo ocupa 85.3 GB porque incluye todas las cuantizaciones; descargar solo el fichero GGUF necesario.
+- VRAM estimada segun cuantizacion (pesos + overhead de contexto moderado): Q2_K ~4.1 GB, Q3_K_M ~4.9 GB, IQ4_XS ~5.5 GB, Q4_K_M ~5.9 GB, Q5_K_M ~6.8 GB, Q6_K ~7.6 GB, Q8_0 ~9.9 GB, f16 ~18.4 GB. Los archivos mmproj anaden ~0.7-1.0 GB si se usa la componente multimodal.
+- GPU recomendadas: RTX 4090 (24 GB) y RTX 3090 (24 GB) pueden ejecutar hasta Q8_0/f16 con margen; A100 40/80 GB y H100 para despliegue servidor o contextos muy largos.
+- Cabe en GPU de consumo: si, en GPUs con 8-12 GB usando Q4_K_S/Q4_K_M (recomendadas por el autor como "fast, recommended") y en GPUs con 16 GB o mas para Q6_K/Q8_0.
+- Opciones de despliegue: llama.cpp y Ollama (formato GGUF), LM Studio, y servidores compatibles con GGUF. Para el original bf16, transformers o vLLM/TGI si el repositorio base lo soporta.
+- Latencia y throughput: no disponibles; dependen de GPU, backend y longitud de contexto. El contexto declarado de 256k/1M consumiria grandes cantidades de VRAM por KV cache.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen3.5-9B-Brainwaves-X-SmolSwarm (GGUF) | 9.16B | 256k/1M segun etiquetas | Apache 2.0 | GGUF | Fusion via mergekit, enfasis en razonamiento y escritura |
-| Qwen3.5-9B base | 9B aprox. | no disponible | Apache 2.0 (presumible) | safetensors | Modelo origen de la familia Qwen3.5 |
-| nightmedia/Qwen3.5-9B-Brainwaves-X-SmolSwarm | 9.16B | no disponible | Apache 2.0 | safetensors | Modelo base sin cuantizar |
-| Modelos 9B comparables (p. ej. Llama 3.1 8B, Gemma 2 9B) | 8-9B | 128k / 8k | licencias especificas | safetensors/GGUF | Comparativa no disponible en los datos proporcionados |
+| Qwen3.5-9B-Brainwaves-X-SmolSwarm (GGUF, este repo) | ~9.16B | 256k/1M declarado | Apache 2.0 | GGUF (12 cuantizaciones) | Merge experimental, orientado a razonamiento + escritura creativa |
+| nightmedia/Qwen3.5-9B-Brainwaves-X-SmolSwarm | ~9.16B | igual | Apache 2.0 | safetensors/bf16 | Modelo base del que parte esta cuantizacion |
+| Modelos Qwen3.5 9B oficiales | ~9B | Segun configuracion oficial | Apache 2.0 (segun modelo base) | safetensors/GGUF | No disponible en la informacion proporcionada; no se comparan metricas |
+| Otros merges 7-9B comunitarios | ~7-9B | Variable | Variable | GGUF | No disponible; no se dispone de datos comparativos en la informacion |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+No se dispone de datos de rendimiento (benchmarks) para realizar comparaciones cuantitativas con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental y fusionado (etiqueta `experimental`, `merge`), sin evaluaciones publicadas; el comportamiento puede ser menos predecible que el de un modelo oficial.
-- Riesgo de alucinacion no cuantificado; la ausencia de benchmarks impide estimar su fiabilidad.
-- El contexto de 1M y 256k solo aparece en etiquetas; no hay verificacion tecnica ni pruebas de degradacion con contexto largo.
-- Las capacidades de vision (mmproj) no estan documentadas en cuanto a tarea y calidad.
-- Soporte de tool calling, agentes o function calling no confirmado.
-- Idiomas oficiales limitados a en, zh, ja y es; otros idiomas pueden degradarse.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las licencias del modelo base y de los componentes fusionados (no detalladas).
-- Es una cuantizacion estatica; no hay (por ahora) versiones imatrix/weighted que suelen ofrecer mejor calidad por bit, segun el propio autor.
-- El repositorio incluye ficheros de hasta 85.3 GB en total; descargar solo la cuantizacion deseada para evitar consumo excesivo de disco.
+- Es un merge experimental: el comportamiento puede ser menos predecible que un checkpoint oficial de entrenamiento, sin garantias de estabilidad en produccion.
+- No hay benchmarks publicados en la informacion disponible; no es posible validar de forma objetiva su rendimiento frente a otros modelos.
+- Riesgo de alucinacion: inherente a modelos de 9B; en tareas facticas conviene verificar las salidas.
+- El contexto declarado de 256k/1M tokens en etiquetas no esta verificado en la model card y su uso real en hardware de consumo es inviable por el coste en KV cache.
+- Soporte multilingue limitado a en, zh, ja y es segun metadatos; no se garantiza calidad equivalente en todos ellos.
+- Licencia Apache 2.0 permite uso comercial, pero el autor original (nightmedia) lo presenta como experimental; conviene revisar la model card del modelo base antes de desplegarlo.
+- Las cuantizaciones Q2_K/Q3_K degradan la calidad; el propio autor recomienda Q4_K_S/Q4_K_M para uso general.
+- Los archivos mmproj sugieren multimodalidad, pero la model card no detalla que tipos de entrada (imagen, audio) soporta realmente.
+- No se dispone de informacion sobre sesgos conocidos ni sobre datos de entrenamiento.
 
 ## Enlaces
 
-- Hugging Face (cuantizacion GGUF): https://huggingface.co/mradermacher/Qwen3.5-9B-Brainwaves-X-SmolSwarm-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Qwen3.5-9B-Brainwaves-X-SmolSwarm-GGUF
 - Modelo base: https://huggingface.co/nightmedia/Qwen3.5-9B-Brainwaves-X-SmolSwarm
-- Pagina de resumen de cuantizaciones: https://hf.tst.eu/model#Qwen3.5-9B-Brainwaves-X-SmolSwarm-GGUF
-- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Ejemplo de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- nethype GmbH: https://www.nethype.de/
+- Pagina de descargas / overview de cuantizaciones: https://hf.tst.eu/model#Qwen3.5-9B-Brainwaves-X-SmolSwarm-GGUF
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Referencia de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica de comparacion de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Empresa de mradermacher: https://www.nethype.de/

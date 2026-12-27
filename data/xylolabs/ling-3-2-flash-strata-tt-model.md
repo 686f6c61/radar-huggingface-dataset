@@ -2,103 +2,101 @@
 
 ## Resumen
 
-Ling-3.2-flash-Strata-tt-model es un paquete de despliegue optimizado para hardware Tenstorrent que ejecuta el modelo base inclusionAI/Ling-3.2-flash, un transformer de tipo MoE hibrido de 560.000 millones de parametros totales y 25.000 millones activos. Lo publica Xylolabs como proyecto comunitario independiente, con scripts y configuracion para servir el modelo sobre un QuietBox 2 con 4 chips Blackhole p300c (128 GB de GDDR6 en total) mediante las herramientas tt-strata, tensix-runner y tensix-kernels sobre ttnn 0.83.0.
+Ling-3.2-flash-Strata-tt-model es un paquete de pesos e inferencia de Xylolabs que permite ejecutar el modelo MoE Ling-3.2-flash (desarrollado por inclusionAI, 560B parametros totales y 25B activos) sobre aceleradores Tenstorrent Blackhole P300x2 con cuatro chips en configuracion TP4+EP4. No es un modelo nuevo, sino una adaptacion del modelo base al ecosistema tt-model de Tenstorrent: los pesos se empaquetan en el formato Strata y se sirven mediante tt-model-manager.
 
-El modelo base combina 63 capas KDA (atención de decodificacion lineal) con 9 capas Gated Absorbed MLA, y una capa MoE de 512 expertos enrutados con top-8 mas un experto compartido. El paquete incluye pesos Strata preempaquetados con cuantizacion mixta S2_K y S15_5TRIT, embeddings column-sharded TP4 y KDA fusionada en BFP4, distribuidos en EP4+TP4 (4 chips).
+Su relevancia es practica: demuestra que un MoE de 560B puede caber en 128 GB de GDDR6 de cuatro chips Blackhole y generar a 10,4 tok/s con un consumo de 153,7 W, lo que ofrece una alternativa de hardware no NVIDIA para inferencia de modelos fronterizos en local. Las limitaciones son notables: solo texto, un unico usuario (`max_num_seqs: 1`) y un contexto maximo de 4.224 tokens.
 
-Su relevancia reside en que demuestra la ejecucion de un modelo MoE de escala frontier en hardware no-GPU con un perfil de potencia medido de 151,5 W y 42,96 J/token, lo que abre una via de inferencia de bajo consumo para despliegues dedicados de un solo usuario.
+El proyecto es una iniciativa comunitaria independiente, no afiliada a Tenstorrent Inc., publicada bajo licencia MIT para los pesos y Apache-2.0 para los scripts. La version actual incorpora tool calling con formato propio y la posibilidad de activar el modo de razonamiento por peticion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido MoE: 63 capas KDA (atención de decodificacion lineal) + 9 capas Gated Absorbed MLA; MoE con 512 expertos enrutados (top-8) + 1 experto compartido |
-| Parametros totales | 560.000 millones (560B) |
-| Parametros activos | 25.000 millones (25B) |
-| Longitud de contexto | 4.224 tokens por defecto |
-| Tipos de cuantizacion | Strata mixta G=128: S2_K + S15_5TRIT; KDA TP4 en BFP4 |
+| Arquitectura | MoE basada en transformer con MLA (multi-head latent attention) y KDA (kernel/decoder attention segun la nomenclatura del autor) sobre Blackhole Tensix; empaquetado Strata |
+| Parametros totales | 560B |
+| Parametros activos | 25B |
+| Longitud de contexto | 4.224 tokens |
+| Tipos de cuantizacion | Pesos empaquetados en formato Strata (compatible con tensix-bfp-gptq); no se detallan otros esquemas |
 | Idiomas soportados | No disponible |
-| Licencia | MIT (pesos base); scripts y configuracion del bundle: Apache-2.0 |
-| Formato de pesos | Store Strata preempaquetado (G=128, EP4+TP4); pesos base originales via inclusionAI/Ling-3.2-flash |
+| Licencia | MIT (pesos); Apache-2.0 (scripts) |
+| Formato de pesos | Strata (bundle tt-model, 139 GB en disco) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base inclusionAI/Ling-3.2-flash emplea una arquitectura hibrida que alterna mecanismos de atención: 63 capas KDA, una forma de atención lineal con estado recurrente que reduce el coste de decodificacion respecto a la atención completa, y 9 capas Gated Absorbed MLA (Multi-head Latent Attention), que comprimen las representaciones KV para ahorrar memoria. La componente MoE dispone de 512 expertos enrutados con seleccion top-8 mas un experto compartido siempre activo, de modo que solo se activan 25B de los 560B de parametros por token.
+El modelo subyacente es Ling-3.2-flash de inclusionAI, un MoE de 560B parametros totales y 25B activos con mecanismos de atencion MLA y KDA, tal como indican las etiquetas de la model card (`bailing-moe`, `mla`, `kda`). Xylolabs no ha reentrenado el modelo: ha convertido y empaquetado los pesos al formato Strata para su ejecucion en Blackhole P300x2 con paralelismo tensorial (TP4) y de expertos (EP4) sobre cuatro chips.
 
-El paquete de Xylolabs no reentrena el modelo: reorganiza y cuantiza los pesos para su ejecucion en 4 chips Blackhole. La cuantizacion Strata usa dos esquemas combinados (S2_K y S15_5TRIT) con granularidad de grupo de 128, fusiona la atencion KDA en formato BFP4 a lo largo de TP4 y reparte los embeddings por columnas. No se ha detallado en la informacion disponible la composicion del dataset de entrenamiento, el numero de tokens vistos ni el uso de RLHF o DPO. Tambien se menciona el soporte de decodificacion especulativa con MTP, aunque el perfil medido se ejecuta con MTP desactivado.
+No se dispone de informacion en la model card sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si el modelo base utilizo RLHF, DPO u otras tecnicas de alineacion. Tampoco se detallan innovaciones de decodificacion especulativa ni de cuantizacion mas alla de la mencion al repositorio tensix-bfp-gptq. En la version del 27 de diciembre de 2026 se ha anadido soporte para tool calls en el formato nativo del modelo y activacion opcional del modo de razonamiento (etiquetas think) por peticion, ademas de actualizar la dependencia tt-strata a v0.1.5.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en modo texto (sin vision ni audio).
-- Razonamiento y generacion de codigo heredados del modelo base Ling-3.2-flash, sujetos al contexto efectivo de 4.224 tokens.
-- Ejecucion de un MoE de gran escala (560B/25B activos) sobre hardware Tenstorrent Blackhole.
-- Despliegue gestionado mediante tt-model (pull, serve, check, stop).
-- Inferencia en paradigma single-user (max_num_seqs: 1).
-- Integracion con el ecosistema tenstorrent: tt-strata, tensix-runner, tensix-kernels y ttnn 0.83.0.
-- Soporte de perfil cuantizado preempaquetado (Strata store, ~139 GB) descargable desde Hugging Face.
+- Generacion de texto en un unico turno o multi-turno, con un maximo de 4.224 tokens de contexto.
+- Tool calling / function calling en el formato propio del modelo (soporte incorporado el 27 de diciembre de 2026).
+- Modo de razonamiento (thinking) activable por peticion, con etiquetas think.
+- Capacidad multilingue: no disponible como dato explicito, aunque el modelo base Ling-3.2-flash esta orientado a texto generico.
+- Ejecucion en hardware Tenstorrent Blackhole P300x2 (2x p300c en anillo 1x4, 128 GB GDDR6).
+- Compatibilidad con el ecosistema tt-model: `tt-model pull`, `tt-model serve`, `tt-model check`, `tt-model stop`.
 
 ## Casos de uso
 
-- Investigacion de inferencia en aceleradores no-GPU: validar el comportamiento de un MoE de 560B en 4 chips Blackhole y comparar metricas energeticas (42,96 J/token, 151,5 W) frente a GPUs equivalentes.
-- Prototipos de asistencia tecnica en entornos de baja potencia: el perfil p300x2 consume 151,5 W por torre, adecuado para despliegues dedicados donde la energia por token es el criterio principal.
-- Demostracion y benchmarking de cuantizacion Strata: el store preempaquetado con S2_K + S15_5TRIT permite estudiar la perdida de calidad frente a la version en bfloat16 con checks de codicia (7/7 pass).
-- Generacion de codigo y documentacion para un unico usuario en entornos de laboratorio: las 4.224 entradas de contexto cubren funciones, scripts y consultas autocontenidas.
-- Evaluacion de pilas de software tt-mlir/ttnn: el bundle fija commits concretos de tt-strata, tensix-runner y tensix-kernels, lo que sirve como referencia reproducible para desarrolladores del ecosistema Tenstorrent.
-- Despliegue local de un asistente de chat interno en centros de investigacion con recursos hardware limitados y un único flujo de usuario.
-- Validacion de calidad de cuantizacion: comparar latencia (3,53 tok/s a d=0, 3,48 tok/s a d=4096) y salidas de codicia con la version no cuantizada para calibrar umbrales de enrutamiento de expertos.
+- Inferencia local de un modelo fronterizo en hardware alternativo a NVIDIA: permite desplegar un MoE de 560B en un TT-QuietBox 2 con cuatro chips Blackhole, util para laboratorios que quieren evaluar el stack de Tenstorrent con modelos de gran escala.
+- Asistentes de programacion de un solo usuario: con tool calling y modo thinking activable, el modelo puede usarse como copiloto en entornos de desarrollo monousuario donde no se requiere concurrencia.
+- Pruebas de portabilidad de modelos MoE: sirve para validar pipelines de empaquetado (Strata, tensix-bfp-gptq) y detectar cuellos de botella en TP4/EP4 antes de llevar un modelo a produccion.
+- Investigacion sobre cuantizacion a bajo bit (bfp): el repositorio tensix-bfp-gptq permite estudiar el comportamiento de pesos comprimidos en Blackhole frente a formatos tradicionales.
+- Evaluacion energetica de inferencia: los datos publicados (14,8 J/tok, 153,7 W en cuatro chips) hacen de este paquete un caso de estudio para comparar eficiencia energetica entre aceleradores.
+- Servicio de generacion de texto en un solo usuario para demostraciones internas: `tt-model serve` expone un servidor OpenAI-like en el puerto 20000, adecuado para demos controladas con un unico cliente.
+- Generacion de codigo asistida de baja concurrencia: en un entorno de desarrollador individual, el modelo puede responder completions y llamadas a herramientas sin competencia por el batch.
 
 ## Benchmarks y rendimiento
 
-| Perfil | ISL | OSL | Usuarios | TTFT | pp512 | tg128 (d=0) | tg128 (d=4096) | Potencia | J/tok |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| p300x2 | 512 | 128 | 1 | 13,22 s | 38,7 tok/s | 3,53 tok/s | 3,48 tok/s | 151,5 W | 42,96 |
+Datos publicados por el autor en el perfil p300x2 (batch 1, host Ryzen 9 9950X con boost desactivado a 4,3 GHz, prompt en prosa inglesa):
 
-Datos medidos en TT-QuietBox 2 (4x Blackhole p300c, anillo 1x4, 180 W/chip), batch 1, decodificacion simple (MTP desactivado), ttnn 0.83.0, sumatorio hwmon a 4 Hz. Comprobaciones de codicia: 7/7 pass. Memoria por chip: 31,73 GiB.
+| Perfil | ISL | OSL | Usuarios | TTFT | pp | tg | W | J/tok | Notas |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| p300x2 | 512 | 128 | 1 | 17,3 s | 29,5 tok/s | 10,40 tok/s | 153,7 W | 14,79 | 4 chips TP4+EP4, traced (d4096: 10,36 tok/s, 159,9 W; 31,57 GiB/chip) |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor remite a `BENCHMARKS.md` para longitudes de prompt y comprobaciones adicionales, pero no se han incluido en la card. La longitud de prompt por defecto es de 512 tokens de entrada y 128 de salida.
 
 ## Requisitos de hardware
 
-- Cuatro chips Blackhole en anillo 1x4 (2x p300c, 128 GB de GDDR6 en total) para servir en EP4+TP4; no es posible ejecutarlo en GPU consumer ni en configuraciones de menos de 4 chips.
-- Memoria de pesos por chip: ~31,73 GiB en el perfil p300x2.
-- Descarga inicial del store Strata cuantizado: ~139 GB desde Xylolabs/Ling-3.2-flash-Strata (salvo que se pase --store con una copia local).
-- Sistema operativo: Linux x86_64; TT-KMD >= 2.11; tt-model-manager; SFPI 7.96.0 (se instala en el venv si el toolchain del host difiere).
-- Flujo de ejecucion gestionado con tt-model (pull, serve, check, stop) sobre ttnn 0.83.0.
-- No compatible con vLLM, llama.cpp, Ollama ni TGI en la informacion disponible: solo se documenta el stack Tenstorrent.
-- Rendimiento medido: TTFT de 13,22 s con ISL 512 y OSL 128; 38,7 tok/s en prefill (pp512); 3,53 tok/s en generacion con 1 usuario; 151,5 W y 42,96 J/token.
+- VRAM equivalente: 31,57 GiB por chip en configuracion d4096, sobre un total de 128 GB GDDR6 repartidos entre los cuatro chips Blackhole P300x2 (2x p300c).
+- Almacenamiento: 139 GB en disco para los pesos empaquetados en Strata; el primer arranque los descarga salvo que se indique `--store`.
+- GPU/aceleradores recomendados: Tenstorrent Blackhole P300x2 (2x p300c, anillo 1x4) en TT-QuietBox 2 con 180 W por chip. No es compatible con NVIDIA ni AMD, ya que el bundle usa kernels Tensix.
+- Consumo en reposo del TT-QuietBox 2: 153,7 W para el conjunto de cuatro chips a 10,4 tok/s.
+- Requisitos de software: Linux x86_64, TT-KMD >= 2.11, tt-model-manager y tt-strata v0.1.5.
+- Tiempo de arranque: el primer arranque compila kernels para cada longitud de prompt antes de exponer el servidor; arranques posteriores tardan unos 3 minutos.
+- Despliegue: exclusivamente mediante `tt-model` (pull, serve, check, stop). No se contemplan vLLM, llama.cpp, Ollama ni TGI por incompatibilidad de formato.
+- Latencia y throughput: TTFT de 17,3 s para 512 tokens de entrada, prefill a 29,5 tok/s y decoding a 10,40 tok/s con un unico usuario.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Hardware objetivo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ling-3.2-flash-Strata-tt-model | 560B totales / 25B activos | 4.224 | 4x Blackhole (128 GB GDDR6) | MIT (pesos) / Apache-2.0 (bundle) | Hugging Face, requiere kit Tenstorrent |
-| inclusionAI/Ling-3.2-flash | 560B / 25B | No disponible | GPU de gran escala | MIT | Hugging Face |
-| Alternativas MoE frontier comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Ling-3.2-flash-Strata-tt-model | 560B / 25B activos | 4.224 | 10,4 tok/s (4x Blackhole) | MIT | tt-model, TT-QuietBox 2 |
+| inclusionAI/Ling-3.2-flash | 560B / 25B activos | No disponible | No disponible | MIT | Hugging Face (modelo base original) |
+| Xylolabs/Ling-3.2-flash-Strata | 560B / 25B activos | No disponible | Pesos empaquetados para Strata | MIT | Hugging Face |
 
-La comparativa directa con modelos como DeepSeek-V3 o Qwen3-MoE no se ha incluido porque la informacion proporcionada no ofrece datos verificables de estos modelos para esta ficha.
+El modelo base original y el bundle Strata comparten arquitectura y licencia; las diferencias son de formato y de soporte de ejecucion. No hay informacion en la card sobre modelos comparables de la misma categoria ejecutados en hardware Tenstorrent.
 
 ## Limitaciones y advertencias
 
-- Solo funciona sobre 4 chips Blackhole en anillo 1x4; no hay soporte CUDA ni ruta de ejecucion en GPU consumer.
-- La cuantizacion S2_K + S15_5TRIT y la fusion BFP4 de KDA pueden introducir degradacion de calidad frente al modelo en bfloat16; el autor solo reporta 7/7 comprobaciones de codicia, lo que es una evidencia muy limitada.
-- Contexto efectivo reducido a 4.224 tokens, muy por debajo de los modelos MoE frontier tipicos; cualquier flujo que requiera ventanas largas queda limitado.
-- Modalidad unicamente de texto; sin vision, audio ni tool calling documentado.
-- Maximo 1 usuario concurrente (max_num_seqs: 1); el throughput agregado es bajo (3,53 tok/s).
-- No se especifican los idiomas soportados, lo que dificulta evaluar su calidad en castellano.
-- El paquete consume ~139 GB de disco en la primera puesta en marcha si no se pasa --store.
-- Los scripts del bundle son Apache-2.0, pero los pesos heredan la licencia MIT de inclusionAI; el cumplimiento debe verificarse con el repositorio base.
-- La etiqueta MIT en Hugging Face cubre los pesos base, no necesariamente las dependencias de Tenstorrent, sujetas a sus propias licencias y marcas.
-- Proyecto comunitario independiente sin respaldo de Tenstorrent Inc.; las garantias de soporte y mantenimiento son limitadas.
-- Los commits de tt-strata, tensix-runner y tensix-kernels estan fijados en install.sh, lo que puede producir roturas al actualizar el software base.
+- Contexto maximo de 4.224 tokens: insuficiente para tareas de razonamiento largo, agentes multi-turno complejos o documentos extensos.
+- Monousuario (`max_num_seqs: 1`): no apto para servicio concurrente ni para cargas con varios clientes.
+- Solo texto: sin capacidad multimodal (vision, audio).
+- No se detallan los idiomas soportados; el modelo base esta orientado principalmente a texto generico y hay riesgo de degradacion en idiomas distintos del ingles y el chino.
+- Riesgo de alucinacion inherente a modelos de gran escala; no se documentan evaluaciones de fiabilidad factual.
+- No se publican benchmarks academicos en la card, por lo que la calidad frente a modelos de 560B no puede verificarse.
+- La compilacion de kernels en el primer arranque implica tiempos de inicializacion largos y dependencia del entorno de compilacion.
+- Es un proyecto comunitario independiente: no hay soporte oficial de Tenstorrent Inc. y las marcas Tensix, Blackhole y Wormhole pertenecen a esa empresa.
+- Requiere hardware especifico Blackhole P300x2: no hay portabilidad trivial a otras plataformas.
+- Licencia MIT para pesos y Apache-2.0 para scripts: permite uso comercial, pero conviene revisar el archivo `LICENSE-MODEL` del repositorio para confirmar condiciones.
+- El paquete no incluye garantias de actualizacion ni backwards compatibility; la version actual incluye cambios de formato en tool calls y thinking que pueden romper integraciones previas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Ling-3.2-flash-Strata-tt-model
+- Hugging Face del bundle: https://huggingface.co/Xylolabs/Ling-3.2-flash-Strata-tt-model
 - Modelo base: https://huggingface.co/inclusionAI/Ling-3.2-flash
-- Store Strata cuantizado: https://huggingface.co/Xylolabs/Ling-3.2-flash-Strata
-- Repositorio tt-strata: https://github.com/XylolabsInc/tt-strata/tree/346db6f12aab733b9db7a188467b9e42d904e3e0
-- Repositorio tensix-runner: https://github.com/XylolabsInc/tensix-runner
-- Repositorio tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
+- Pesos empaquetados Strata: https://huggingface.co/Xylolabs/Ling-3.2-flash-Strata
 - Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Gestion de modelos Tenstorrent: https://github.com/tenstorrent/tt-model-manager
-- Benchmarks del bundle: https://huggingface.co/Xylolabs/Ling-3.2-flash-Strata-tt-model/blob/main/BENCHMARKS.md
+- tt-model-manager: https://github.com/tenstorrent/tt-model-manager
+- BENCHMARKS.md: https://huggingface.co/Xylolabs/Ling-3.2-flash-Strata-tt-model/blob/main/BENCHMARKS.md
+- LICENSE-MODEL: https://huggingface.co/Xylolabs/Ling-3.2-flash-Strata-tt-model/blob/main/LICENSE-MODEL

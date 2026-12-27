@@ -2,48 +2,48 @@
 
 ## Resumen
 
-whisper-large-v3-turbo-nbx es una adaptación de openai/whisper-large-v3-turbo publicada por Neurobrix, orientada a la inferencia local de reconocimiento automático del habla (ASR) mediante su propio runtime basado en kernels Triton. El modelo deriva directamente del checkpoint de OpenAI y mantiene el pipeline `automatic-speech-recognition`, por lo que hereda la arquitectura encoder-decoder transformer del Whisper large-v3-turbo original. El repositorio ocupa 6,9 GB y se distribuye con licencia MIT, aunque el acceso está restringido (gated) y requiere aceptar las condiciones en Hugging Face.
+Whisper large-v3-turbo-nbx es un ajuste fino (*finetune*) del modelo de reconocimiento automático del habla (ASR) `openai/whisper-large-v3-turbo`, publicado por Neurobrix bajo el identificador `Neurobrix/whisper-large-v3-turbo-nbx`. La pieza diferencial no es tanto el modelo base como el *stack* de ejecución: el repositorio se distribuye con la librería propietaria `neurobrix` y los tags `nbx` y `triton`, lo que indica kernels optimizados para inferencia local en GPU (Triton) frente al despliegue estándar de Whisper.
 
-La etiqueta principal del proyecto es `triton` junto a `local-inference`, lo que indica que el objetivo de esta variante no es ofrecer un modelo nuevo entrenado desde cero, sino un formato optimizado para ejecutar Whisper en hardware local con el stack de Neurobrix. Es relevante ahora porque las implementaciones aceleradas de Whisper con kernels Triton permiten reducir la dependencia de PyTorch estándar y facilitar despliegues de transcripción en entornos con GPU consumer o servidores propios.
+El modelo resuelve transcripción de audio a texto y traducción de voz, con el pipeline `automatic-speech-recognition` de Hugging Face. Hereda la arquitectura encoder-decoder Transformer de la familia Whisper large-v3-turbo, pero sin datos publicados en esta ficha sobre el proceso de ajuste, el número de tokens o la composición del dataset utilizado por Neurobrix.
 
-Al ser un finetune/adaptación del modelo base, las capacidades funcionales (transcripción multilingüe, marcas de tiempo, detección de idioma) deben coincidir con las del Whisper large-v3-turbo original, si bien la información disponible no detalla los parámetros exactos ni los datos de entrenamiento adicionales, si los hubiera.
+Es relevante ahora porque propone una vía de inferencia local acelerada con Triton para un modelo de 1,8 GB de pesos, en una licencia MIT, y con acceso restringido (*gated*) en Hugging Face: el usuario debe aceptar las condiciones del repositorio antes de descargarlo. Con 688 descargas y 1 *like* a fecha de diciembre de 2026, el repositorio es reciente (creado el 13 de noviembre de 2026) y de adopción todavía baja.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder-decoder transformer (Whisper), adaptada a runtime Neurobrix con kernels Triton; detalle exacto no disponible |
+| Arquitectura | Encoder-decoder Transformer (heredada de openai/whisper-large-v3-turbo); no se detalla si el finetune modifica la arquitectura |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (ventana de audio de 30 s en Whisper large-v3-turbo, segun el modelo base) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible en la informacion proporcionada (el modelo base Whisper large-v3-turbo soporta transcripcion multilingue) |
+| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (el repo pesa 1,8 GB; no se especifican formatos) |
+| Idiomas soportados | no disponibles |
 | Licencia | MIT |
-| Formato de pesos | no disponible (repositorio de 6,9 GB; libreria `neurobrix`) |
+| Formato de pesos | no disponible (el repo usa la libreria `neurobrix`; no se confirma safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-La ficha de Hugging Face identifica el modelo como `base_model:openai/whisper-large-v3-turbo` y `base_model:finetune:openai/whisper-large-v3-turbo`. Esto implica que se parte del checkpoint de OpenAI, que es un transformer encoder-decoder para ASR con una variante "turbo" que reduce el número de capas del decoder respecto a large-v3 para acelerar la inferencia. La adaptación de Neurobrix se centra en la capa de ejecución: el tag `triton` y la librería `neurobrix` apuntan a kernels personalizados para inferencia local, no a un reentrenamiento desde cero.
+El modelo parte de `openai/whisper-large-v3-turbo`, un encoder-decoder Transformer de la familia Whisper en el que el decoder se reduce respecto a large-v3 para acelerar la decodificacion a costa de una ligera perdida de calidad. Sobre esa base, Neurobrix publica un *finetune* (tag `base_model:finetune:openai/whisper-large-v3-turbo`) que se distribuye con su propia libreria (`neurobrix`) y kernels Triton, orientados a inferencia local.
 
-No se han publicado en la información disponible datos sobre tokens de entrenamiento, composición del dataset, uso de RLHF/DPO ni innovaciones técnicas específicas de esta variante. Tampoco se detalla si hubo fine-tuning adicional sobre el checkpoint base o si el cambio se limita al formato de pesos y al runtime.
+No se ha publicado informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas concretas del ajuste. Tampoco se detalla si el finetune afecta a la tokenizacion, al vocabulario o a la ventana de 30 segundos tipica de Whisper. El unico dato tecnico diferencial verificable es la dependencia de Triton y de la libreria `neurobrix` para ejecutar los pesos.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) mediante el pipeline `automatic-speech-recognition`, heredado del modelo base.
-- Transcripción multilingüe según las capacidades del Whisper large-v3-turbo original (los idiomas concretos no se enumeran en la informacion disponible).
-- Inferencia local acelerada con Triton, segun las etiquetas `triton` y `local-inference`.
-- Compatibilidad con el ecosistema Neurobrix (libreria `neurobrix`).
-- Capacidades adicionales especificas de esta variante (tool calling, agentes, etc.): no disponibles.
-- No se menciona soporte de vision, audio aparte del ASR ni modo thinking.
+- Reconocimiento automatico del habla (transcripcion de audio a texto), segun el pipeline declarado `automatic-speech-recognition`.
+- Traduccion de voz: capacidad heredada del modelo base, no verificada en la informacion proporcionada.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles (el campo de idiomas del repositorio no esta cumplimentado; Whisper large-v3-turbo es multilingue, pero no se detalla el alcance del finetune).
+- Capacidades especiales (modo *thinking*, vision, audio adicional): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Transcripcion de reuniones y llamadas en local: el modelo se ejecuta con el runtime Neurobrix sobre GPU propia, evitando enviar audio a servicios externos y manteniendo la latencia controlada gracias a los kernels Triton.
-- Subtitulado automatizado de contenido audiovisual: el pipeline `automatic-speech-recognition` permite procesar pistas de audio y generar transcripciones para post-procesado de subtítulos, aprovechando el modo turbo del modelo base para reducir tiempos de inferencia.
-- Búsqueda sobre archivos de audio: transcripciones en lote de grabaciones archivadas que posteriormente se indexan para búsqueda textual, con el beneficio de que el repo de 6,9 GB contiene todos los pesos para despliegue offline.
-- Despliegue en infraestructura propia sin dependencia de servicios cloud: la licencia MIT y el formato local permiten integrar el modelo en entornos on-premise o edge con stack Triton, algo relevante en sectores con requisitos de privacidad.
-- Evaluación comparativa de runtimes: investigadores que comparan la aceleración de kernels Triton de Neurobrix frente a implementaciones estándar de Whisper pueden usar este checkpoint como referencia controlada.
-- Prototipado de pipelines de ASR en entornos de desarrollo: la libreria `neurobrix` permite cargar el modelo directamente desde Hugging Face (previa aceptación de la gate) y validar transcripciones antes de escalar a producción.
+- Transcripcion de reuniones y llamadas: el modelo procesa audio y devuelve texto; su tamano de repo (1,8 GB) permite ejecutarlo en una estacion de trabajo con GPU consumer, sin depender de una API externa.
+- Subtitulado de video y podcasts: al ser un modelo ASR con pipeline estandar de Hugging Face, se puede integrar en un pipeline de generacion de subtitulos por lotes, con la ventaja de la licencia MIT para uso comercial.
+- Dictado y entrada de voz en aplicaciones de escritorio: la orientacion a *local inference* (via la libreria `neurobrix` y Triton) lo hace adecuado para aplicaciones que requieren transcripcion sin envio de audio a la nube, por motivos de privacidad.
+- Preprocesado de datos de audio para entrenamiento de otros modelos: transcripcion masiva de corpus de audio para generar datasets etiquetados, aprovechando la inferencia local y la ausencia de coste por token.
+- Accesibilidad: generacion de transcripciones en tiempo real o diferido para contenido audiovisual, con la posibilidad de desplegar en hardware propio.
+- Analisis de llamadas de atencion al cliente: transcripcion de grabaciones para posterior busqueda y analisis de calidad, desplegando el modelo en un servidor con GPU dedicada.
 
 ## Benchmarks y rendimiento
 
@@ -51,33 +51,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la informacion proporcionada; el repo pesa 6,9 GB, lo que da una referencia del espacio en disco necesario para los pesos.
-- GPU recomendadas: no disponible. La mencion a Triton y `local-inference` sugiere GPU con soporte de kernels Triton (NVIDIA con CUDA), pero no se concretan modelos.
-- ¿Cabe en GPU consumer?: no disponible.
-- Opciones de despliegue: runtime Neurobrix (libreria `neurobrix`) con kernels Triton; no se mencionan vLLM, llama.cpp, Ollama ni TGI para esta variante.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia del tamano del repo (1,8 GB de pesos), se necesitaria al menos esa cantidad de VRAM mas el *overhead* de activaciones y del runtime de Triton; no se confirman cifras exactas.
+- GPU recomendadas: no disponible. El tag `triton` sugiere GPUs NVIDIA, pero no se especifican modelos concretos (A100, H100, RTX 4090, etc.).
+- Compatibilidad con GPU consumer: no disponible.
+- Opciones de despliegue: la libreria indicada es `neurobrix`; no se menciona soporte de vLLM, llama.cpp, Ollama ni TGI. El pipeline de Hugging Face es `automatic-speech-recognition`.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Neurobrix/whisper-large-v3-turbo-nbx | no disponible | no disponible | no disponible | MIT | Gated en Hugging Face |
-| openai/whisper-large-v3-turbo (modelo base) | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | MIT (segun repositorio base) | Publico en Hugging Face |
-| Otras variantes ASR (p. ej. family Whisper) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Neurobrix/whisper-large-v3-turbo-nbx | no disponible (repo 1,8 GB) | no disponible | MIT | Hugging Face, acceso restringido (gated) |
+| openai/whisper-large-v3-turbo (modelo base) | no disponible en esta ficha | no disponible | MIT | Hugging Face, publico |
+| openai/whisper-large-v3 | no disponible en esta ficha | no disponible | MIT | Hugging Face, publico |
 
-Nota: los datos comparativos del modelo base y de alternativas no se han proporcionado en la informacion disponible; la comparativa se limita a la relación indicada en los tags (`base_model`).
+Los datos de parametros y contexto de los modelos comparados no estan disponibles en la informacion proporcionada; la comparativa se limita a licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar el modelo, lo que puede bloquear pipelines automatizados de CI/CD.
-- Licencia MIT, que permite uso comercial; aun asi, conviene verificar las condiciones de la gate y la procedencia del checkpoint base.
-- Al derivar de Whisper large-v3-turbo, hereda las limitaciones tipicas del modelo base (sesgos de transcripcion, posible alucinacion en audio con ruido o silencios, idiomas no cubiertos), aunque no se detallan explicitamente en la informacion disponible.
-- No se documentan datos sobre cuantizacion, idiomas soportados ni benchmarks propres de esta variante, lo que dificulta estimar rendimiento y degradacion frente al original.
-- La dependencia de la libreria `neurobrix` y de kernels Triton puede complicar la portabilidad fuera del stack previsto.
-- Tamaño del repo (6,9 GB): limitacion practica para entornos con poco espacio en disco o anchos de banda reducidos.
-- No se especifican requisitos de VRAM ni latencias, por lo que la planificación de capacidad en producción requiere medir directamente.
+- Acceso restringido: el repositorio es *gated*; es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
+- Dependencia de la libreria propietaria `neurobrix`: aunque la licencia declarada es MIT, la ejecucion practica requiere el runtime de Neurobrix con soporte Triton, lo que puede limitar la portabilidad a otros *frameworks*.
+- Idiomas no documentados: el campo de idiomas no esta cumplimentado, por lo que no se puede garantizar el rendimiento multilingue del finetune sin evaluacion propia.
+- Sin benchmarks ni datos de entrenamiento: no hay evidencia publicada de la calidad del ajuste frente al modelo base; se recomienda evaluar con un conjunto propio antes de usar en produccion.
+- Riesgo de alucinacion: inherente a la familia Whisper en segmentos de silencio, ruido o audio de baja calidad; no se aportan datos especificos del finetune.
+- Redaccion del modelo: no se detalla el proceso de ajuste ni los datos utilizados, lo que impide auditar sesgos o posible contaminacion del dataset.
+- Adopcion baja (688 descargas, 1 *like*): el *ecosistema* de soporte, documentacion y casos de uso verificados es limitado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Neurobrix/whisper-large-v3-turbo-nbx
-- Modelo base: https://huggingface.co/openai/whisper-large-v3-turbo (segun los tags del repositorio)
+- Modelo base: https://huggingface.co/openai/whisper-large-v3-turbo

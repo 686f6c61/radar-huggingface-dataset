@@ -2,110 +2,111 @@
 
 ## Resumen
 
-KV1-1.2B-NVFP4 es una cuantizacion en formato NVFP4 (4 bits, pesos con escalas FP8 de bloque) del modelo klein-ml/KV1-1.2B, publicada por Xylolabs. El modelo original es un transformer de 1.2B de parametros de la familia de arquitecturas LFM2, orientado a generacion de texto conversacional. Esta version reduce el peso total del checkpoint a 0,85 GB en disco, lo que permite desplegarlo en GPUs con muy poca memoria.
+KV1-1.2B-NVFP4 es la version cuantizada en NVFP4 (4 bits en pesos, activaciones a 16 bits) del modelo klein-ml/KV1-1.2B, publicada por Xylolabs. El modelo base emplea la arquitectura LFM2, una familia de modelos compactos orientada a generacion de texto y uso conversacional, disenada para ejecutarse en hardware de consumo y entornos con recursos limitados. La cuantizacion reduce el repositorio a aproximadamente 0,85 GB de pesos, lo que facilita su despliegue en GPUs de gama media y plataformas como NVIDIA DGX Spark.
 
-La cuantizacion se ha realizado con OBS/GPTQ de NVIDIA ModelOpt en grupos de 16 pesos, con escalas FP4 globales compartidas entre las proyecciones que vLLM fusiona. El formato requiere kernels NVFP4, disponibles en vLLM 0.35.0 o superior sobre GPUs NVIDIA Blackwell (H200, DGX Spark). Es relevante porque demuestra que un modelo de 1.2B puede servirse con precision 4 bits manteniendo solo un 0,2 puntos de aumento de perplejidad en WikiText-2 frente a BF16.
+La relevancia de esta version radica en que conserva una fidelidad alta respecto al modelo en BF16: la divergencia KL media es de 0,03932 y la coincidencia top-1 con BF16 alcanza el 89,87 % en las ventanas evaluadas, con una perplexidad en WikiText-2 de 32,4 frente a 30,9 del BF16. Xylolabs documenta el proceso de cuantizacion con OBS/GPTQ por grupos de 16 pesos y lo valida con vLLM 0,35.0, lo que permite servirlo con el backend `modelopt_fp4`.
 
-La ficha describe esta variante cuantizada; el modelo base klein-ml/KV1-1.2B, su entrenamiento y su licencia se documentan en la model card upstream enlazada.
+La ficha se completa con los datos disponibles: el modelo base y sus caracteristicas no estan documentados en la informacion proporcionada, por lo que varios campos tecnicos aparecen como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia LFM2, segun los tags del repositorio) |
-| Parametros totales | 1.2B (segun el nombre del checkpoint; el recuento del Hub no es sobre el checkpoint cuantizado) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (W4A16, 4 bits con escalas FP8 de bloque de 16 pesos), generada con ModelOpt OBS/GPTQ |
-| Idiomas soportados | no disponible |
-| Licencia | other (heredada de la revision upstream fijada, 56695c436711) |
-| Formato de pesos | safetensors (transformers, custom_code, modelopt) |
+| Arquitectura | LFM2 (modelo transformer), segun etiqueta de la model card y el modelo base |
+| Parametros totales | No disponible (el recuento no esta verificado y no se debe inferir del tamano del repo) |
+| Parametros activos | No disponible (no es un modelo MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | NVFP4 (4 bits de pesos, activaciones FP16) generada con ModelOpt, OBS/GPTQ en grupos de 16 pesos |
+| Idiomas soportados | No disponible |
+| Licencia | LFM Open License v1.0 (licencia "other", nombre lfm1.0) |
+| Formato de pesos | safetensors, con codigo propio (`custom_code`); requiere transformers |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del modelo base: un transformer de 1.2B de parametros etiquetado como `lfm2`, preparado para generacion de texto conversacional. El entrenamiento, el dataset y los metodos de alineacion del modelo original no se detallan en la informacion disponible; estan documentados en la model card upstream de klein-ml/KV1-1.2B, fijada en la revision 56695c436711.
+El modelo pertenece a la familia LFM2, cuyo backbone es un transformador moderno orientado a eficiencia en inferencia. La version publicada por Xylolabs es una cuantizacion post-entrenamiento del checkpoint klein-ml/KV1-1.2B en la revision `56695c436711`. El proceso usa calibr mask y tecnicas OBS/GPTQ con grupos de 16 pesos y escalas FP4 globales compartidas entre proyecciones que vLLM fusiona, de modo que la carga en vLLM reproduzca exactamente las escalas usadas durante la evaluacion.
 
-La innovacion de esta variante es la cuantizacion. Se cuantizo a NVFP4 con OBS/GPTQ en grupos de 16 pesos, fusionando las proyecciones que vLLM combina para que compartan escalas FP4 globales. Los archivos solo cuantizan pesos (sin escalas de activacion), de modo que las activaciones permanecen en 16 bits (W4A16). Se ofrecen comparativas frente a la configuracion con activaciones de 4 bits, que empeora la perplejidad (34,3 frente a 32,4 en WikiText-2 en DGX Spark).
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO, porque la model card del modelo base no se incluye en la informacion proporcionada. La cuantizacion con activaciones FP16 (W4A16) se evaluo frente a una variante con activaciones de 4 bits, que empeora la perplexidad a 34,3 y 17,6 en DGX Spark, por lo que se recomienda la variante de pesos solos.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno (pipeline `text-generation`, tag `conversational`).
-- Ejecucion en vLLM mediante `--quantization modelopt_fp4` con kernels NVFP4.
-- Razonamiento y codigo: no se detallan capacidades especificas en la informacion disponible.
-- Tool calling / function calling: no disponible.
-- Agentes y razonamiento de multiples pasos: no disponible.
-- Capacidades multilingues: no disponibles (el Hub no indica idiomas).
-- Capacidades especiales (thinking mode, vision, audio): no disponibles.
+- Generacion de texto en modo conversacional y de un solo turno.
+- Razonamiento general y respuesta a instrucciones segun el modelo base, aunque no hay datos detallados disponibles.
+- Generacion de codigo y matematicas: no hay evidencia documentada en la informacion proporcionada.
+- Soporte de tool calling y function calling: no documentado.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles; solo se documenta generacion de texto.
+- Compatible con endpoints de inferencia (tag `endpoints_compatible`) y con el pipeline `text-generation` de transformers.
+- Compatible con el backend de cuantizacion `modelopt_fp4` de vLLM.
 
 ## Casos de uso
 
-- Despliegue en GPU de muy baja memoria: con 0,85 GB de pesos, el modelo puede servirse en GPUs workstation o consumer Blackwell o en nodos DGX Spark, lo que facilita entornos de desarrollo sin acceso a H100/H200.
-- Servicio conversacional de baja latencia: el formato W4A16 reduce el ancho de banda de memoria frente a BF16, adecuado para chat de bajo coste con carga baja o media.
-- Experimentacion e investigacion sobre cuantizacion NVFP4: el repo publica KL, perplejidad y acuerdos top-1 por tamano de archivo (BENCHMARKS.md, accuracy-by-size.csv), lo que sirve como referencia para validar pipelines de cuantizacion propios.
-- Evaluacion de despliegue con vLLM: el comando oficial `vllm serve Xylolabs/KV1-1.2B-NVFP4 --quantization modelopt_fp4` permite integrar el modelo en infraestructura vLLM ya existente (endpoint compatible).
-- Generacion de respuestas cortas y clasificacion ligera en entornos con presupuesto de VRAM minimo (menos de 2 GB), gracias a que el checkpoint pesa menos de 1 GB.
-- Comparativa de calidad de cuantizacion en produccion: la tabla de KL frente a BF16 (0,03932 de media, 89,87% de acuerdo top-1) permite fijar umbrales de aceptacion antes de sustituir un modelo BF16 por esta version.
+- Chat conversacional ligero en produccion: el modelo se sirve con `vllm serve Xylolabs/KV1-1.2B-NVFP4 --quantization modelopt_fp4` en una sola GPU, lo que permite desplegar un asistente conversacional con baja huella de memoria (0,85 GB de pesos).
+- Asistentes en edge y hardware de consumo: al ocupar menos de 1 GB en disco, puede ejecutarse en plataformas como NVIDIA DGX Spark y en GPUs de gama media, habilitando asistentes locales sin conexion.
+- Prototipado rapido con transformers: al mantener el formato safetensors y `custom_code`, se puede cargar con `AutoModelForCausalLM` y el codigo del modelo base para pruebas de generacion en notebooks.
+- Generacion de texto en pipelines de datos: su bajo coste de memoria y la compatibilidad con vLLM permiten usarlo como componente de etiquetado o reescritura de texto en lotes grandes.
+- Evaluacion comparativa de cuantizacion: el modelo incluye metricas de fidelidad frente a BF16 (KL media 0,03932, top-1 89,87 %), lo que lo hace util como caso de estudio de cuantizacion NVFP4 con ModelOpt.
+- Integracion en aplicaciones con requisitos estrictos de memoria: para entornos donde no es viable cargar un modelo de mayor volumen, la version NVFP4 ofrece un compromiso medido entre huella y calidad.
 
 ## Benchmarks y rendimiento
 
-Metricas publicadas en la model card: divergencia KL y acuerdo top-1 frente a BF16 sobre 80 ventanas de WikiText-2 de 512 tokens, 39 de chat y 40 held-out, con las escalas aplicadas por vLLM.
-
 | Metrica | Valor |
 |---|---|
-| Tamano del checkpoint | 0,85 GB |
-| WikiText-2 KL | 0,03725 |
-| Chat KL | 0,03810 |
-| Held-out KL | 0,04261 |
+| Divergencia KL en WikiText-2 (80 ventanas de 512 tokens) | 0,03725 |
+| Divergencia KL en chat (39 ventanas de 512 tokens) | 0,03810 |
+| Divergencia KL en held-out (40 ventanas de 512 tokens) | 0,04261 |
 | KL media | 0,03932 |
-| Acuerdo top-1 | 89,87% |
-| Respuestas correctas (test de 7) | 6/7 (BF16: 7/7) |
+| Coincidencia top-1 con BF16 | 89,87 % |
+| Respuestas correctas | 6/7 (BF16: 7/7) |
+| Perplexidad WikiText-2 (NVFP4, H200) | 32,4 |
+| Perplexidad WikiText-2 (BF16, H200) | 30,9 |
+| Perplexidad held-out (NVFP4, H200) | 16,6 |
+| Perplexidad held-out (BF16, H200) | 16,3 |
+| Perplexidad WikiText-2 (NVFP4, DGX Spark) | 32,4 |
+| Perplexidad held-out (NVFP4, DGX Spark) | 16,6 |
+| Perplexidad con activaciones de 4 bits (DGX Spark) | 34,3 / 17,6 |
 
-| Servido en vLLM | Redondeo | Perplejidad WikiText-2 | Perplejidad held-out |
-|---|---|---:|---:|
-| Xylolabs NVFP4, NVIDIA H200 | solo pesos | 32,4 | 16,6 |
-| BF16, NVIDIA H200 | - | 30,9 | 16,3 |
-| Xylolabs NVFP4, NVIDIA DGX Spark | solo pesos | 32,4 | 16,6 |
-| BF16, NVIDIA DGX Spark | - | 30,9 | 16,3 |
-
-Con activaciones de 4 bits adicionales, la perplejidad en DGX Spark sube a 34,3 y 17,6.
+No se han publicado resultados de benchmarks estandar como MMLU, HumanEval o GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Peso del checkpoint: 0,85 GB, por debajo de 1 GB en disco (repo de 0,9 GB).
-- VRAM estimada: aproximadamente 1-2 GB para los pesos cuantizados; no se disponen datos sobre memoria de KV cache ni contexto maximo para estimar el total en servicio.
-- GPUs recomendadas: NVIDIA H200 y NVIDIA DGX Spark, segun las pruebas publicadas, por requerir soporte de kernels NVFP4.
-- GPU consumer: no confirmado. El soporte NVFP4 en consumer depende de GPU Blackwell con kernels compatibles; no hay datos de pruebas en RTX 4090 (Ada Lovelace, sin NVFP4 nativo).
-- Opciones de despliegue: vLLM 0.35.0 o superior con `--quantization modelopt_fp4`; no se menciona soporte en llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada: los pesos ocupan aproximadamente 0,85 GB; con activaciones FP16 y KV cache el consumo adicional depende de la longitud de contexto, que no esta documentada.
+- GPU recomendadas: NVIDIA H200 (configuracion de referencia en la model card) y NVIDIA DGX Spark.
+- Cabe en GPU de consumo: si, al ser un modelo de 1,2B cuantizado a 4 bits de pesos, aunque no se especifican modelos concretos de consumo en la informacion disponible.
+- Opciones de despliegue: vLLM 0,35.0 con `--quantization modelopt_fp4`; transformers con `custom_code`. No se documenta compatibilidad con llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Nota importante: la cuantizacion NVFP4 puede requerir kernels especificos y versiones recientes de vLLM; no se garantiza su ejecucion en backends que no soporten `modelopt_fp4`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Estado |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/KV1-1.2B-NVFP4 | 1.2B | no disponible | NVFP4 (safetensors, ModelOpt) | other | Cuantizacion de KV1-1.2B |
-| klein-ml/KV1-1.2B | 1.2B | no disponible | BF16 (safetensors) | other | Modelo base upstream |
-| Quantizaciones alternativas del mismo base | 1.2B | no disponible | no disponible | other | Referenciadas en BENCHMARKS.md del repo |
+| Xylolabs/KV1-1.2B-NVFP4 | No verificado (1,2B nominal) | No disponible | KL media 0,03932, top-1 89,87 % vs BF16 | LFM Open License v1.0 | Hugging Face, vLLM |
+| klein-ml/KV1-1.2B (BF16) | No disponible | No disponible | Referencia: perplexidad 30,9 en WikiText-2 | LFM Open License v1.0 | Hugging Face |
+| Otros modelos LFM2 cuantizados | No disponible | No disponible | No disponible | Variable | Hugging Face |
 
-No se dispone de modelos comparables de terceros con datos de rendimiento verificables en la informacion proporcionada.
+No se dispone de datos de modelos comparables adicionales en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo funciona con kernels NVFP4 (vLLM 0.35.0 o superior), lo que restringe el despliegue a GPUs NVIDIA con soporte FP4 (H200, DGX Spark).
-- La cuantizacion introduce degradacion: perplejidad WikiText-2 de 32,4 frente a 30,9 en BF16 (un 4,8% superior) y acuerdo top-1 del 89,87%.
-- Con activaciones de 4 bits adicionales la degradacion es mayor: perplejidad de 34,3 frente a 32,4.
-- Los archivos no incluyen escalas de activacion; no serviran para configuraciones que requieran cuantizar activaciones en el mismo formato.
-- Las proyecciones fusionadas por vLLM comparten escalas FP4 globales; versiones de vLLM con fusion distinta pueden afectar a la calidad.
-- Licencia `other` heredada del modelo upstream: revisar las condiciones antes de uso comercial.
-- Idiomas soportados no declarados; riesgo de comportamiento deficiente fuera del idioma principal del modelo base.
-- Riesgo de alusionaciones y sesgos: no documentado en la informacion disponible.
-- Longitud de contexto no disponible, lo que impide planificar aplicaciones que requieran ventanas largas.
+- Sesgos conocidos: no documentados en la informacion disponible; al ser un modelo de 1,2B entrenado por terceros, puede reflejar sesgos de sus datos de entrenamiento.
+- Riesgo de alucinacion: presente como en cualquier modelo generativo de este tamano; no se han publicado evaluaciones de fidelidad factual.
+- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no estan disponibles, lo que impide garantizar su uso en idiomas distintos del principal del modelo base.
+- Restricciones de licencia: la LFM Open License v1.0 es una licencia "other" con condiciones propias; es necesario revisar el archivo LICENSE y NOTICE antes de cualquier uso comercial.
+- Caveat de cuantizacion: la version NVFP4 introduce una degradacion medible (perplexidad WikiText-2 32,4 frente a 30,9 en BF16) y falla 1 de 7 respuestas que el BF16 acierta; conviene validar en el dominio concreto antes de produccion.
+- Caveat de despliegue: requiere vLLM 0,35.0 o superior con soporte de `modelopt_fp4`; en hardware sin kernels NVFP4 puede no ejecutarse o hacerlo con un rendimiento inferior.
+- Advertencia sobre parametros: el recuento de parametros no esta verificado y no debe inferirse del tamano del repositorio.
+- Cambios recientes: el archivo `model.safetensors` se reemplazo el 2026-12-22 para unificar escalas entre capas fusionadas por vLLM; descargar de nuevo si se dispone de una copia anterior.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/KV1-1.2B-NVFP4
 - Modelo base: https://huggingface.co/klein-ml/KV1-1.2B
-- Revision upstream fijada: https://huggingface.co/klein-ml/KV1-1.2B/tree/56695c436711cd6af059b84aa9d63cf0cc80866c
-- Model card upstream: https://huggingface.co/klein-ml/KV1-1.2B/blob/56695c436711cd6af059b84aa9d63cf0cc80866c/README.md
-- Guia de ejecucion (Model Zoo): https://modelzoo.xylolabs.com/m/kv1-1.2b-nvfp4/
-- vLLM: https://github.com/vllm-project/vllm
-- Repositorio de utilidades de cuantizacion (imagenes de marca): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Revision del modelo base: https://huggingface.co/klein-ml/KV1-1.2B/tree/56695c436711cd6af059b84aa9d63cf0cc80866c
+- Guia del Model Zoo: https://modelzoo.xylolabs.com/m/kv1-1.2b-nvfp4/
+- Repositorio de vLLM: https://github.com/vllm-project/vllm
+- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Benchmarks del modelo: https://huggingface.co/Xylolabs/KV1-1.2B-NVFP4/blob/main/BENCHMARKS.md
+- CSV de precision por tamano: https://huggingface.co/Xylolabs/KV1-1.2B-NVFP4/blob/main/accuracy-by-size.csv
+- Licencia: https://huggingface.co/Xylolabs/KV1-1.2B-NVFP4/blob/main/LICENSE
+- Aviso legal: https://huggingface.co/Xylolabs/KV1-1.2B-NVFP4/blob/main/NOTICE

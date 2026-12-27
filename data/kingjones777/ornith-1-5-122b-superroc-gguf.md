@@ -2,52 +2,55 @@
 
 ## Resumen
 
-Ornith-1.5-122B-SuperRoc-GGUF es una cuantizacion GGUF en formato ROCm-FP4 del modelo base ornith-ai/Ornith-1.5-122B, publicada por el usuario kingjones777 y optimizada para el motor de inferencia local Super Roc sobre la plataforma Strix Halo de AMD (Ryzen AI Max+ 395, gfx1151). El modelo base es un modelo de 122.000 millones de parametros con capacidad multimodal (incluye un proyector mmproj en BF16), ventana de contexto de 131.072 tokens y modo de razonamiento opcional ("thinking") activable por peticion.
+Ornith-1.5-122B-SuperRoc-GGUF es una cuantización de 4 bits en formato GGUF del modelo ornith-ai/Ornith-1.5-122B, publicada por el usuario kingjones777 el 23 de noviembre de 2026. El artefacto está producido y optimizado específicamente para Super Roc, un motor de inferencia local propio para Strix Halo (Ryzen AI Max+ 395, gfx1151), mediante el formato ROCmFP4, un esquema de cuantización de 4 bits diseñado para GPU AMD.
 
-La relevancia de esta ficha radica en que demuestra que un modelo de 122B puede ejecutarse de forma local en hardware consumer de AMD con memoria unificada de 128 GB, alcanzando 38,41 tok/s de generacion y 633,9 tok/s de procesamiento de prompt en una sola peticion. El repo ocupa 69,1 GB repartidos en dos shards GGUF (39,64 GB y 28,56 GB) mas el proyector multimodal (0,91 GB), con licencia MIT.
+El modelo base es un modelo de 122.000 millones de parámetros (MoE, a tenor de la estructura de expertos, routers y capas recurrentes descrita en la model card), con soporte multimodal confirmado: se distribuye un proyector `mmproj` en BF16 y la card indica que la prueba de visión pasa. El repositorio ocupa 69,1 GB y emplea 4,38 bits por peso de media, y permite cargar una ventana de contexto de 131.072 tokens en memoria.
+
+Es relevante porque demuestra que un modelo de 122B puede ejecutarse localmente en un único SoC de consumo con 128 GB de memoria unificada, logrando 38,41 tok/s de generación y 633,9 tok/s de procesamiento de prompt, con decodificación especulativa MTP activada. Está pensado para desarrolladores que trabajan con hardware AMD de gama alta y quieren inferencia privada sin depender de la nube.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base transformer multimodal; detalles no publicados en la informacion disponible) |
-| Parametros totales | 122B (segun nombre del modelo; recuento sin verificar) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 131.072 tokens (cargados y verificados en la medicion) |
-| Tipos de cuantizacion | Q4_0 con ROCm-FP4, imatrix, head Q6K; proyector mmproj en BF16 |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible en detalle para el modelo base (estructura MoE implícita: expertos, routers, expertos compartidos y capas recurrentes, según la model card) |
+| Parametros totales | 122.000 millones (según nombre del modelo y base_model) |
+| Parametros activos | No disponible |
+| Longitud de contexto | 131.072 tokens (cargados y verificados en la medición) |
+| Tipos de cuantizacion | ROCmFP4 (4,25 y 4,5 bits por peso), Q8_0 (8,5 bpw), Q6_K (6,56 bpw), FP32 para routers y capas recurrentes; media 4,38 bpw |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (2 shards + mmproj GGUF) |
+| Formato de pesos | GGUF (2 particiones) + proyector mmproj BF16 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base ornith-ai/Ornith-1.5-122B en la documentacion proporcionada: no se especifica si es un transformer denso o MoE, ni el numero de tokens de entrenamiento, composicion del dataset o metodos de alineacion (RLHF, DPO). Lo que si se documenta es que el modelo es multimodal (requiere el archivo mmproj-Ornith-1.5-122B-BF16.gguf para vision) y que soporta un modo de razonamiento opcional controlado mediante chat_template_kwargs.enable_thinking, con etiquetas think.
+La model card no describe la arquitectura interna del modelo base, únicamente la composición de tensores de esta cuantización: los expertos, la atención, las capas recurrentes y los expertos compartidos se almacenan en ROCmFP4 (4,25 o 4,5 bpw), una parte adicional de expertos y atención en Q8_0 (8,5 bpw), la cabeza de salida y el embedding de entrada en Q6_K (6,56 bpw), y los routers y capas recurrentes en FP32 para preservar precisión en la selección de expertos. La presencia explícita de "routers", "expertos compartidos" y "capas recurrentes" indica una arquitectura híbrida de mezcla de expertos con componentes recurrentes, pero no se dispone de detalles oficiales sobre número de capas, dimensión oculta, número de expertos ni mecanismo de atención.
 
-La cuantizacion Super Roc aplica Q4_0 con formato ROCm-FP4, calibracion imatrix y cabezas en Q6K, disenada especificamente para las unidades matriciales FP4 de las GPU RDNA 3.5 (gfx1151). El motor Super Roc 0.20.0 emplea decodificacion especulativa con drafter MTP (multi-token prediction) y prompt lookup, lo que explica las velocidades reportadas. Existe una compilacion preview para RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), otras RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201), sin velocidades publicadas para esas chips.
+Tampoco hay datos públicos en la información proporcionada sobre el número de tokens de entrenamiento, la composición del dataset, ni si se empleó RLHF, DPO u otro método de alineamiento. La cuantización se generó con una matriz de importancia (`imatrix` aparece en el nombre del fichero) y con la cabeza de salida en Q6_K, una decisión común para minimizar degradación en modelos grandes. El fichero se ejecuta con decodificación especulativa MTP (multi-token prediction) usando un drafter interno.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento, con modo "thinking" activable por peticion (etiquetas think).
-- Capacidades multimodales de vision: el proyector mmproj BF16 supera la prueba de vision segun la model card.
-- Soporte de tool calling / function calling: 7/8 en modo requerido y 7/8 en modo automatico en las pruebas del autor.
-- Generacion de codigo: 47,3 tok/s de media en dos prompts de codigo.
-- Contexto largo de 131.072 tokens con cache de prompt (6.961 de 6.986 tokens cacheados en el segundo turno).
-- Decodificacion especulativa con drafter MTP y prompt lookup integrados en el motor Super Roc.
-- Idiomas soportados: no disponible.
+- Generación de texto y razonamiento en modo thinking opcional (se activa por petición con `chat_template_kwargs.enable_thinking`; por defecto el motor lo arranca en off).
+- Generación de código: la card reporta 47,3 tok/s de media en dos prompts de código, lo que indica un uso específico validado en programación.
+- Capacidad de visión: la card indica "Vision: pass" usando el proyector `mmproj-Ornith-1.5-122B-BF16.gguf`.
+- Tool calling / function calling: 7/8 en modo requerido y 7/8 en modo automático en las pruebas del autor.
+- Uso en agentes: la decodificación especulativa con drafter MTP permite interacciones multi-turno con baja latencia; el autor no documenta más detalles sobre planificación multi-paso.
+- Contexto largo: 131.072 tokens verificados con caché de prompt (6961 de 6986 tokens reutilizados en el segundo turno).
+- Multilingüe: no disponible; la card no lista idiomas.
+- Modo "thinking": sí, controlable por petición.
 
 ## Casos de uso
 
-- Asistente de codigo local en estacion de trabajo: con 47,3 tok/s en generacion de codigo y 131.072 tokens de contexto, el modelo puede mantener conversaciones largas sobre repositorios completos sin salir del equipo, usando el modo thinking para tareas de depuracion compleja.
-- Agentes con tool calling en local: la tasa de 7/8 en llamadas a herramientas permite integrar el modelo en flujos de automatizacion (consulta de APIs, ejecucion de comandos) en entornos donde no se puede enviar codigo a la nube.
-- Analisis de documentos e imagenes: el proyector mmproj BF16 habilita tareas de vision como extraccion de informacion de capturas, diagramas o PDF escaneados, combinado con el contexto de 131k para documentos extensos.
-- Procesamiento por lotes de prompts largos: los 633,9 tok/s de prompt processing a 1k y 593,5 tok/s a 8k lo hacen adecuado para resumir o clasificar documentos largos en pipelines offline.
-- Prototipado de investigacion en IA: al ser un GGUF MIT sobre un modelo de 122B ejecutable en 128 GB de memoria unificada, sirve para experimentar con tecnicas de razonamiento, decodificacion especulativa y cuantizacion FP4 sin infraestructura de datacenter.
-- Chat multiusuario con cache de prompt: la cache de prompt verificada (6.961/6.986 tokens en el turno 2) reduce la latencia en conversaciones multi-turno con contexto compartido, util en asistentes internos de equipo.
-- Evaluacion de cuantizaciones ROCm-FP4: el repo sirve como referencia para comparar calidad y velocidad de Q4_0 ROCm-FP4 frente a otras cuantizaciones del mismo modelo base en hardware AMD.
+- Asistente de código local: el modelo mantiene 131.072 tokens de contexto y una velocidad de generación de código de 47,3 tok/s en Strix Halo, adecuado para autocompletado y refactorización de repositorios medianos sin salir del equipo del desarrollador.
+- Atención al cliente con privacidad por diseño: al ejecutarse localmente con una ventana de 131K tokens, permite almacenar el historial completo de conversaciones multi-turno sin enviar datos a terceros, algo relevante para entornos regulados.
+- Análisis de documentos con imágenes: la capacidad de visión verificada permite extraer información de capturas, diagramas o PDF renderizado de forma íntegramente local, útil en flujos de auditoría o extracción de datos.
+- Agente con tool calling: la métrica 7/8 en tool calling indica que puede enlazar llamadas a funciones de forma fiable en integraciones con 7-8 herramientas; útil para orquestar consultas a APIs internas o bases de datos.
+- Programación asistida en pipelines de CI: al soportar `--served-model-name` y exponerse por HTTP (`superroc serve`), puede integrarse como servicio interno que revise diffs o genere tests en entornos con política de no enviar código a proveedores externos.
+- Inferencia privada en investigación: 122B parámetros en 4 bits caben en la memoria unificada de 128 GB de un Ryzen AI Max+ 395, lo que hace viable ejecutar experimentos con un modelo de gran tamaño sin GPU dedicada.
+- Aplicaciones en tiempo real de baja latencia: con prompt processing alrededor de 600 tok/s en contextos de 8K, encaja en prototipos de chat o resumen continuo donde el usuario espera respuestas en menos de dos segundos.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor en Ryzen AI Max+ 395, 128 GB, Super Roc 0.20.0, una peticion a la vez, 2026-11-23:
+La información disponible no incluye benchmarks académicos (MMLU, HumanEval, GSM8K ni similares). La model card solo reporta métricas de rendimiento del motor Super Roc 0.20.0 sobre Ryzen AI Max+ 395 con 128 GB:
 
 | Metrica | Valor |
 |---|---|
@@ -57,42 +60,48 @@ Datos medidos por el autor en Ryzen AI Max+ 395, 128 GB, Super Roc 0.20.0, una p
 | Generacion tok/s (p1k) | 38,41 |
 | Generacion tok/s (p8k) | 29,94 |
 | Generacion de codigo tok/s | 47,3 (media de 2 prompts) |
-| Tool calls (requerido / auto) | 7/8 / 7/8 |
-| Cache de prompt turno 2 (cacheado / total) | 6.961 / 6.986 tokens |
+| Tool calls (required / auto) | 7/8 / 7/8 |
+| Cache de prompt, turno 2 | 6961 / 6986 tokens |
 | Contexto cargado | 131.072 tokens |
 | Vision | pass |
 | Drafter | mtp |
 
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: los pesos suman 68,20 GB (39,64 GB + 28,56 GB) mas 0,91 GB del proyector mmproj; se recomienda un minimo de 80 GB de memoria accesible para el modelo y margen para KV cache de 131k tokens. El autor lo prueba en 128 GB de memoria unificada.
-- GPU recomendadas: Ryzen AI Max+ 395 (Strix Halo, gfx1151) es la plataforma objetivo y la unica con velocidades publicadas. Preview para RDNA 3 (gfx1100-1103), RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201), sin velocidades publicadas.
-- GPU consumer: no cabe en GPUs consumer con memoria dedicada convencional (24 GB o menos); si puede ejecutarse parcialmente con offload de capas a memoria de sistema, a menor velocidad.
-- Despliegue: motor Super Roc (superroc serve), con integracion documentada en Lemonade (lemonade pull Ornith-1.5-122B). No se documenta compatibilidad con vLLM, llama.cpp estandar, Ollama o TGI en la informacion disponible.
-- Latencia y throughput: 38,41 tok/s de generacion a p1k y 29,94 tok/s a p8k; 633,9 tok/s de prompt processing a p1k; carga en 74 s.
+- VRAM estimada: 68,19 GB de pesos cuantizados según la propia card, más 0,91 GB de proyector BF16, más overhead de runtime y caché KV para la ventana solicitada. Con 131.072 tokens cargados el consumo total puede superar los 70 GB, por lo que el sistema necesita al menos 80-96 GB de memoria unificada o VRAM.
+- GPU objetivo: Ryzen AI Max+ 395 (Strix Halo, gfx1151) con 128 GB de memoria unificada, plataforma para la que está optimizado. Funciona en modo vista previa en RDNA 3 (gfx1100, 1101, 1102, 1103), RDNA 3.5 (gfx1150, 1152) y RDNA 4 (gfx1200, 1201), aunque sin velocidades publicadas.
+- ¿Cabe en GPU de consumo? En ninguna GPU de consumo con 16-24 GB de VRAM, dado el tamaño. Solo es viable en el SoC Strix Halo de 128 GB (o sistemas equivalentes con memoria unificada grande). Si la GPU tiene menos memoria, el motor puede mantener capas en memoria del sistema, con menor velocidad.
+- Opciones de despliegue: Super Roc 0.20.0 (nativo), integración con Lemonade (`lemonade pull Ornith-1.5-122B`), o mediante el binario de llama.cpp con soporte ROCmFP4; también se puede consumir el GGUF con llama.cpp si el runtime enlaza la extensión ROCmFP4.
+- Latencia y throughput: con una sola petición simultánea, 38,41 tok/s de generación en 1K de contexto y 29,94 tok/s en 8K. Con prompt processing en 633,9 tok/s (1K) y 593,5 tok/s (8K). Los 74 segundos de carga inicial lo hacen apto para servicios persistentes, no para arranques efímeros.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de modelos comparables de la misma categoria (122B multimodal con cuantizacion ROCm-FP4 para Strix Halo).
+No se dispone de comparativas oficiales con otros GGUF de cuantización equivalente del mismo modelo base u otros de 122B; los datos disponibles son los del propio repositorio.
+
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Ornith-1.5-122B-SuperRoc-GGUF | 122B (MoE) | 131.072 | ROCmFP4 (4,38 bpw) | MIT | Hugging Face, motor Super Roc |
+| Ornith-1.5-122B (base, BF16) | 122B (MoE) | No disponible | BF16 (fuente) | MIT | Hugging Face (repo `ornith-ai/Ornith-1.5-122B`) |
+| Cuantizaciones GGUF estándar de 122B en 4-5 bits (terceros) | No disponible | No disponible | Q4_K_M / Q5_K (estimado) | MIT | No disponible |
 
 ## Limitaciones y advertencias
 
-- El recuento de parametros (122B) procede del nombre del modelo y esta sin verificar; no debe inferirse tamano de pesos ni VRAM a partir de el.
-- Las velocidades publicadas corresponden exclusivamente a Strix Halo (Ryzen AI Max+ 395) con Super Roc 0.20.0 y una sola peticion concurrente; no hay datos de rendimiento con concurrencia ni en otras GPU AMD.
-- La compilacion para RDNA 3, RDNA 3.5 y RDNA 4 es preview y el propio autor solicita reportes de que funciona y que falla.
-- El modo thinking viene desactivado por defecto en el comando de ejemplo; debe activarse por peticion con chat_template_kwargs.enable_thinking.
-- No se documentan sesgos conocidos, riesgo de alucinacion ni idiomas soportados del modelo base.
-- La licencia MIT del repo de cuantizacion no necesariamente cubre las condiciones del modelo base ornith-ai/Ornith-1.5-122B; conviene verificar la licencia del modelo original antes de uso comercial.
-- Dependencia de un motor de inferencia especifico (Super Roc) y de una plataforma de hardware concreta; la portabilidad a otros stacks no esta documentada.
+- Sesgos conocidos: la model card no los documenta; el modelo base no incluye información pública sobre sesgos o evaluación de seguridad.
+- Riesgo de alucinación: no se han publicado tasas de alucinación ni evaluaciones de veracidad; al tratarse de una cuantización de 4 bits, la degradación frente al modelo base es posible aunque no se haya medido aquí.
+- Limitaciones de contexto e idioma: el contexto máximo verificado es 131.072 tokens, pero no se especifica la ventana efectiva del modelo base; la card no enumera idiomas soportados.
+- Restricciones de licencia: la cuantización se publica bajo MIT y el modelo base también es MIT según la card, lo que permite uso comercial siempre que se respete la atribución y los términos del proyecto base; conviene verificar la licencia del repositorio original `ornith-ai/Ornith-1.5-122B` antes de redistribuirlo.
+- Advertencia de inferencia: las velocidades publicadas se midieron en Super Roc 0.20.0 sobre un Ryzen AI Max+ 395 concreto; en otras GPU AMD solo hay build de vista previa sin rendimiento validado. No está confirmado que funcione con llama.cpp estándar sin la extensión ROCmFP4.
+- Confusión entre cuantizaciones: Hugging Face no reconoce las etiquetas ROCmFP4 y puede mostrar un número de bits por peso distinto al real; los datos fiables son los de la tabla de precisión de la card.
+- Integración: la configuración de Lemonade (`lemonade config set llamacpp.rocm_bin=/opt/superroc/lemonade`) exige una instalación previa; sin ella, el GGUF no se carga de forma nativa.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/kingjones777/Ornith-1.5-122B-SuperRoc-GGUF
 - Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-122B
-- Motor Super Roc: https://github.com/kingjones30/superroc
-- Release AMD Preview 1: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
-- Issue de reportes de compatibilidad AMD: https://github.com/kingjones30/superroc/issues/4
-- Documentacion de Lemonade: https://github.com/kingjones30/superroc/blob/main/docs/LEMONADE.md
-- ROCmFPX: https://github.com/charlie12345/ROCmFPX
+- Motor Super Roc (repositorio GitHub): https://github.com/kingjones30/superroc
+- Build AMD Preview 1: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
+- Documentación de Lemonade: https://github.com/kingjones30/superroc/blob/main/docs/LEMONADE.md
+- Issue de reportes de hardware: https://github.com/kingjones30/superroc/issues/4
+- Proyecto ROCmFPX: https://github.com/charlie12345/ROCmFPX

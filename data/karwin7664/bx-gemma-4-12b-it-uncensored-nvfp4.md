@@ -2,92 +2,106 @@
 
 ## Resumen
 
-BX-Gemma-4-12B-it-Uncensored-NVFP4 es una distribucion de pesos cuantizados en NVFP4 del modelo huihui-ai/Huihui-gemma-4-12B-it-abliterated, una variante "abliterated" (censura eliminada mediante intervencion en las direcciones de rechazo) de Gemma 4 12B IT. La publica el usuario karwin7664 como parte del proyecto BlackwellXceed-Dense (bxd), una libreria de inferencia orientada a GPUs Blackwell con cuantizacion nativa FP4 y decodificacion especulativa. El repositorio se creo el 21 de diciembre de 2026 y acumula 899 descargas.
+BX-Gemma-4-12B-it-Uncensored-NVFP4 es una cuantización nativa en NVFP4 de huihui-ai/Huihui-gemma-4-12B-it-abliterated, una variante de Gemma 4 12B IT a la que se ha aplicado "abliteration" para eliminar de forma deliberada las capas de rechazo y censura del modelo original. El artefacto concreto publicado por karwin7664 se empaqueta en GGUF con precisión FP4 E2M1 y microescalas FP8 E4M3, más un borrador de decodificación especulativa DFlash de 5 capas y bloque 16 también en NVFP4.
 
-El modelo base es un transformer denso de 11.907.350.649 parametros (unos 11,9 mil millones). Esta conversion no cambia la arquitectura: adapta los pesos a un formato GGUF con precision nativa NVFP4 (FP4 E2M1 con micro-escalas FP8 E4M3), pensado para ejecutarse integramente en VRAM en GPUs de consumo Blackwell con 12-16 GB. Segun el autor, el contexto de inferencia documentado en el ejemplo de arranque es de 32.768 tokens.
+La relevancia práctica del repositorio es doble: por un lado ofrece un modelo de 11.907.350.649 parámetros (unos 11,91 mil millones) que cabe íntegro en VRAM de GPUs de consumo, y por otro incorpora un flujo de decodificación especulativa propio del ecosistema BlackwellXceed-Dense (bxd), con un borrador de 390 MiB que permite acelerar la generación sin pérdida de calidad según el autor. La ventana de contexto declarada en el ejemplo de arranque es de 32768 tokens.
 
-Su relevancia practica es doble: por un lado, permite ejecutar un modelo de casi 12B con calidad casi BF16 en tarjetas de gama consumer recientes (RTX 5060 Ti 16 GB, 5070 12 GB, 5080, 5090); por otro, incorpora un drafter especulativo DFlash de 5 capas y bloque 16, tambien en NVFP4, que el autor reporta con una aceptacion media E[tau] de 7,73 tokens en codigo y 10,20 en salidas estructuradas, verificado en V100.
+El repositorio tiene 7,1 GB de tamaño y 1279 descargas en el momento de la consulta, con 0 likes, y se publicó el 21 de diciembre de 2026 con actualizaciones hasta el 26 del mismo mes. No se incluyen idiomas declarados ni datos de pipeline en los metadatos del Hub.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (modelo base Gemma 4 12B IT, variante abliterated) |
-| Parametros totales | 11.907.350.649 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 32.768 tokens (segun el ejemplo de `bxd serve --ctx 32768`) |
-| Tipos de cuantizacion | NVFP4 nativo: FP4 E2M1 con micro-escalas FP8 E4M3 |
-| Idiomas soportados | No disponible en metadatos; el autor reporta generacion coherente en ingles y coreano |
-| Licencia | gemma (Gemma Terms of Use) |
-| Formato de pesos | GGUF (pesos principales de 6,25 GiB y drafter DFlash de 390 MiB) |
+| Arquitectura | Transformer denso (etiqueta `blackwellxceed-dense`); borrador especulativo DFlash de 5 capas, bloque 16 |
+| Parámetros totales | 11.907.350.649 (11,91 B) |
+| Parámetros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 32.768 tokens (valor usado en el comando de arranque del README) |
+| Tipos de cuantización | NVFP4 nativo: FP4 E2M1 con microescalas FP8 E4M3; formato GGUF |
+| Idiomas soportados | no disponible (el README menciona verificación de generación coherente en inglés y coreano) |
+| Licencia | gemma |
+| Formato de pesos | GGUF (`gemma4_12b_it_uncensored_nvfp4.gguf`, 6,25 GiB; `gemma4_12b_it_dflash_nvfp4.gguf`, 390 MiB) |
+| Modelo base | huihui-ai/Huihui-gemma-4-12B-it-abliterated |
+| Tamaño del repositorio | 7,1 GB |
+| Librería | `blackwellxceed-dense` (motor `bxd`) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna ni sobre el proceso de entrenamiento de Gemma 4 12B IT en la informacion proporcionada. Por los metadatos del Hub, el modelo es denso, con 11.907.350.649 parametros, y deriva de huihui-ai/Huihui-gemma-4-12B-it-abliterated, que a su vez parte del Gemma 4 12B IT oficial de Google. La variante abliterated aplica una tecnica de eliminacion de direcciones de rechazo sobre los pesos, orientada a reducir los bloqueos de contenido del modelo original.
+El modelo principal es una variante de Gemma 4 12B instruct en arquitectura transformer densa, destilada de la familia Gemma y posteriormente sometida a abliteration para retirar las direcciones de activación asociadas al comportamiento de rechazo. Sobre ese checkpoint, el autor del repositorio ha convertido los pesos a NVFP4 mediante la librería BlackwellXceed-Dense, generando un GGUF con cuantización FP4 E2M1 y microescalas FP8 E4M3 de 6,25 GiB.
 
-La innovacion tecnica de este repositorio no esta en el entrenamiento, sino en el despliegue. Por un lado, la cuantizacion a NVFP4 nativo reduce el peso de 6,25 GiB, algo imposible en BF16 con casi 12B de parametros. Por otro, se incluye un drafter especulativo z-lab/gemma4-12B-it-DFlash (DFlash de 5 capas, bloque 16, NVFP4) que permite decodificacion especulativa con verificacion sin perdida. El autor indica que todos los artefactos fueron verificados de extremo a extremo en GPU fisica, con sumas de comprobacion en SHA256SUMS.txt, incluida la generacion en ingles y coreano y la verificacion sin perdida de la decodificacion especulativa.
+El componente diferencial es el borrador de decodificación especulativa: `gemma4_12b_it_dflash_nvfp4.gguf`, un modelo DFlash de 5 capas con tamaño de bloque 16 y 390 MiB en NVFP4, que se ejecuta junto al modelo principal en el mismo motor `bxd`. El README indica verificación de extremo a extremo en hardware GPU real, con generación coherente en inglés y coreano, verificación sin pérdida de la decodificación especulativa y sumas de comprobación disponibles en `SHA256SUMS.txt`. No se especifican el número de tokens de entrenamiento, la composición del dataset original de Gemma ni las fases de ajuste fino (RLHF/DPO) del modelo base.
 
 ## Capacidades
 
-- Generacion de texto en ingles y coreano verificada por el autor; el soporte para otros idiomas no esta documentado.
-- Generacion de codigo: el autor reporta un E[tau] de 7,73 tokens en tareas de codigo.
-- Salidas estructuradas: E[tau] de 10,20 tokens en tareas de estructuracion, lo que sugiere buen comportamiento en formatos tipo JSON o similares.
-- Decodificacion especulativa integrada mediante el drafter DFlash incluido en el repositorio.
-- Modo "uncensored": la variante abliterated reduce los rechazos del modelo original ante peticiones sensibles.
-- Tool calling, razonamiento multi-paso, vision, audio y agentes: no disponible en la informacion proporcionada.
+- Generación de texto en inglés y coreano verificada de extremo a extremo;
+- Uso instructivo (`it`) heredado del modelo base Gemma 4 12B IT;
+- Salida sin las capas de rechazo del modelo original (abliterated), lo que amplía los temas que el modelo acepta conversar frente a la versión censurada;
+- Decodificación especulativa acelerada mediante el borrador DFlash incluido, con bloques de 16 tokens y longitud esperada de aceptación E[τ] de 7,73 en código y 10,20 en estructuras según los datos del autor;
+- Cuantización NVFP4 nativa pensada para Tensor Cores de Blackwell;
+- Tool calling, agentes o razonamiento multi-paso: no disponible en la documentación proporcionada (no se declara soporte explícito);
+- Capacidades de visión, audio o modo de razonamiento extenso: no disponible en la documentación proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en GPU Blackwell de consumo: el archivo principal de 6,25 GiB cabe integro en VRAM en una RTX 5060 Ti 16 GB, una 5070 12 GB, una 5080 o una 5090, lo que permite ejecutar un modelo de casi 12B en equipos de escritorio sin recurrir a servidores.
-- Generacion de codigo en local para desarrolladores con GPU consumer: el modelo reporta un E[tau] de 7,73 en tareas de codigo, de modo que la decodificacion especulativa con el drafter reduce la latencia por token en flujos de autocompletado o generacion de funciones.
-- Generacion de JSON y salidas estructuradas: el E[tau] de 10,20 en tareas de estructuracion indica que el modelo mantiene bien el formato en listas o esquemas, util para extraccion de datos y parseo automatizado.
-- Experimentos de investigacion sobre modelos sin censura: la variante abliterated permite estudiar el comportamiento del modelo ante contenido sensible sin que los guardarrailes del Gemma original interfieran, en entornos de investigacion controlados.
-- Servidor local HTTP: la herramienta bxd serve expone el modelo en un puerto HTTP (por ejemplo 8080) con contexto de 32.768 tokens, util para integrarlo en prototipos de aplicaciones o en copilotos locales de escritorio.
-- Evaluacion de tecnicas de cuantizacion FP4: el repositorio sirve como caso de referencia para comparar calidad y throughput entre NVFP4, BF16 y otras cuantizaciones en GPUs sm_120a.
-- Generacion de texto en ingles y coreano en aplicaciones multilingues ligeras, siempre que el caso de uso no requiera idiomas adicionales no documentados.
+- Generación de código local en estaciones de trabajo: el modelo de 11,91 B en NVFP4 ocupa 6,25 GiB, por lo que cabe completo en una RTX 5060 Ti de 16 GB o RTX 5080 y emplea el borrador DFlash con E[τ] de 7,73 en código para reducir la latencia frente a decodificación autoregresiva clásica.
+- Asistente conversacional sin filtros editoriales: el abliteration permite abordar preguntas sobre temas sensibles o bloqueadas por los filtros de seguridad del modelo Gemma original, útil en entornos de investigación editorial o redacción creativa adulta con revisión humana posterior.
+- Investigación sobre alineación y comercio de seguridad: comparar las respuestas de este modelo abliterated con las de Gemma 4 12B IT para medir la deriva de comportamiento, el rechazo residual y la calidad tras la eliminación de direcciones de seguridad.
+- Generación de estructuras y salida JSON: los datos del autor reportan E[τ] de 10,20 en tareas de estructura, lo que lo hace adecuado para pipelines locales de extracción de datos.
+
+- Servicio autohospedado de inferencia mediante el motor `bxd`: el README muestra el arranque con `bxd serve --model gemma4_12b_it_uncensored_nvfp4.gguf --drafter gemma4_12b_it_dflash_nvfp4.gguf --ctx 32768 --port 8080`, lo que permite exponer una API HTTP compatible con clientes de chat para entornos con requisitos de soberanía de datos.
+- Evaluación de cuantización NVFP4: sirve como referencia reproducible para medir degradación de calidad y latencia en FP4 E2M1 frente a cuantizaciones de menor precisión (FP8, INT8, Q4_K_M) sobre el mismo checkpoint base.
+- Prototipado de decodificación especulativa en Blackwell: los E[τ] publicados permiten validar configuraciones de bloque 16 y 5 capas en GPUs `sm_120a/121a` antes de trasladar la técnica a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La unica tabla de rendimiento publicada por el autor corresponde al throughput y a la aceptacion del drafter especulativo en su suite propia (sparkDash EN y sparkDash-KO, mejor de 3):
+Los únicos datos de rendimiento aportados por el autor son de decodificación especulativa y throughput en su propia configuración:
 
-| Configuracion | Suite | Temp | Throughput (tok/s) | Notas |
+| Configuración | Suite | Temp. | Throughput (tok/s) | Notas |
 |---|---|---|---|---|
-| Blackwell sm_120a (NVFP4 nativo + DFlash) | Full-VRAM 6.25 GiB + 391 MiB DFlash | 0.0 / 0.7 | No cuantificado numericamente en la model card | Compatible con RTX 5060 Ti 16G / 5070 12G / 5080 / 5090 |
-| DFlash drafter (verificacion en V100) | sparkDash EN + KO | No disponible | No disponible | E[tau] = 7,73 (codigo) / 10,20 (estructurado) |
+| Blackwell sm_120a, NVFP4 nativo + DFlash | Full-VRAM 6,25 GiB + DFlash 391 MiB | 0,0 / 0,7 | no disponible (el README indica "Full-VRAM" sin cifra numérica) | E[τ] = 7,73 (código) / 10,20 (estructuras), verificado en V100 |
+| Precisión base (huihui-ai/Huihui-gemma-4-12B-it-abliterated) | no disponible | no disponible | no disponible | Sin benchmarks MMLU, HumanEval ni GSM8K publicados en el repositorio |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K y similares) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: 6,25 GiB para el modelo principal en NVFP4, mas 390 MiB para el drafter DFlash; en total, unos 6,65 GiB, lo que deja margen para KV cache y contexto de 32.768 tokens en GPUs de 12 GB o mas.
-- GPUs recomendadas: RTX 5060 Ti 16 GB, RTX 5070 12 GB, RTX 5080 y RTX 5090 (todas Blackwell, sm_120a). El autor no documenta compatibilidad con Ampere, Ada, Hopper ni GPUs no NVIDIA salvo la verificacion del drafter en V100.
-- Cabe en GPU consumer: si, en Blackwell consumer con 12 GB o mas de VRAM, segun el autor.
-- Opciones de despliegue: servidor bxd (`bxd serve --model ... --drafter ... --ctx 32768 --port 8080`). El formato es GGUF, pero la cuantizacion NVFP4 nativa depende del runtime bxd; no se documenta compatibilidad con llama.cpp, Ollama, vLLM ni TGI.
-- Latencia y throughput: el autor no publica cifras de tok/s en la model card; solo la aceptacion del drafter (E[tau] de 7,73 en codigo y 10,20 en estructurado).
-- Verificacion: el autor reporta comprobacion de coherencia y de verificacion sin perdida de la decodificacion especulativa en GPU fisica, con sumas SHA256.
+- VRAM para inferencia: 6,25 GiB del modelo NVFP4 más 390 MiB del borrador DFlash, aproximadamente 6,5-7 GiB en total sin contar caché KV; con 32.768 tokens de contexto la memoria de KV crece de forma apreciable, pero no se ha publicado una medición concreta.
+- GPUs recomendadas por el autor: RTX 5060 Ti 16 GB, RTX 5070 12 GB, RTX 5080 y RTX 5090 para ajuste 100 % en VRAM con DFlash; RTX PRO 6000 y DGX Spark en el caso de Blackwell profesional (`sm_120a/121a`).
+- Compatibilidad con otras arquitecturas: los pesos NVFP4 pueden ejecutarse en Ada Lovelace (RTX 40, L40S, RTX 6000 Ada, `sm_89`) mediante una pasada de conversión NVFP4 → FP8 con QMMA ("NVFP4 -> FP8 QMMA bridge") en los repositorios AdaXceed / AdaXceed-Dense.
+- ¿Cabe en GPU de consumo? Sí: el modelo principal de 6,25 GiB y el borrador de 390 MiB permiten ejecutarlo en GPUs de 8-12 GB si se limita el contexto.
+- Opciones de despliegue: motor `bxd` (BlackwellXceed-Dense) con subcomando `bxd serve`, disponible en CUDAXceed como hub unificado y en los forks compatibles BlackwellXceed, AdaXceed y sus variantes Dense. No se documenta en la ficha el soporte de vLLM, llama.cpp, Ollama o TGI, aunque el formato de pesos es GGUF.
+- Latencia y throughput: no se publica un número de tokens por segundo; el autor denuncia latencia reducida por decodificación especulativa con E[τ] de 7,73 en código y 10,20 en estructuras, verificado además en un V100.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| BX-Gemma-4-12B-it-Uncensored-NVFP4 | 11,9B denso | 32.768 | NVFP4 nativo (GGUF) | gemma | Hub de Hugging Face (899 descargas) |
-| huihui-ai/Huihui-gemma-4-12B-it-abliterated | 11,9B denso (mismo base) | No disponible | No disponible | gemma | Hub de Hugging Face |
-| z-lab/gemma4-12B-it-DFlash | Drafter especulativo de 5 capas | No disponible | NVFP4 | No disponible | Hub de Hugging Face |
-| Gemma 4 12B IT original | 11,9B denso | No disponible | No disponible | gemma | Canal oficial de Google |
-
-La comparativa se limita a los modelos referenciados en la model card, porque no se dispone de datos de terceros con la misma combinacion de tamano, cuantizacion y caracteristicas.
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad | Notas |
+|---|---|---:|---|---|---|---|
+| BX-Gemma-4-12B-it-Uncensored-NVFP4 | 11,91 B | 32.768 (config. README) | NVFP4 nativo + GGUF, borrador DFlash incluido | gemma | Hugging Face (karwin7664), motor bxd; 1279 descargas | Versión abliterated y cuantizada en NVFP4 |
+| huihui-ai/Huihui-gemma-4-12B-it-abliterated | no disponible en la ficha | no disponible | pesos originales sin cuantizar | no disponible en la ficha | Hugging Face (huihui-ai) | Modelo base, sin cuantización NVFP4 ni DFlash |
+| Gemma 4 12B IT original | 12 B | no disponible en la ficha | bf16/fp16, quantizaciones de terceros | gemma | Google / Hugging Face | Versión censurada; rechaza contenido sensible |
+| z-lab/gemma4-12B-it-DFlash | no disponible | no disponible | borrador DFlash 5L bloque 16 NVFP4 | no disponible en la ficha | Hugging Face (z-lab) | Borrador de decodificación especulativa usado con este modelo |
+| llama.cpp / Ollama (motor alternativo) | aplica a modelos GGUF | según runtime | GGUF Q4/Q8 etc. | según modelo | Open source | Compatible con el formato GGUF, no se documenta en el README del autor |
 
 ## Limitaciones y advertencias
 
-- Licencia Gemma: el uso comercial y la redistribucion estan sujetos a los Gemma Terms of Use, que incluyen obligaciones de comparticion de condiciones; conviene revisarlos antes de integrar el modelo en produccion.
-- Modelo uncensored: la variante abliterated reduce los bloqueos de contenido, lo que incrementa el riesgo de generar respuestas inapropiadas, sesgadas o daninas. No es adecuado para aplicaciones orientadas al publico sin filtros adicionales.
-- Riesgo de alucinacion: no hay benchmarks oficiales publicados que cuantifiquen la fidelidad factual tras la cuantizacion NVFP4 ni tras la abliteracion.
-- Compatibilidad restringida: la cuantizacion NVFP4 nativa y el drafter DFlash estan disenados para Blackwell (sm_120a) y para el runtime bxd; no se documenta funcionamiento en otros backends ni en GPUs no Blackwell, salvo la verificacion del drafter en V100.
-- Idiomas: solo se ha verificado generacion coherente en ingles y coreano; el resto de idiomas no esta documentado.
-- Calidad de la cuantizacion: el autor afirma "lossless" en la decodificacion especulativa, pero no presenta evaluaciones de perplejidad ni comparativas contra BF16 que permitan medir la perdida real de calidad.
-- Repositorio reciente y de autor unico: apenas 48 horas de antiguedad y 0 likes en el momento de la consulta, lo que supone un riesgo de mantenimiento y trazabilidad no verificable de forma independiente.
+- Al ser un modelo "abliterated", se han eliminado capas de rechazo y filtros de seguridad: generará contenido sensible, ofensivo o peligroso que la versión Gemma original bloquearía, lo que exige controles posteriores en cualquier despliegue.
+- Riesgo de alucinación estándar de los modelos de 12 B; el abliteration no elimina ni reduce este problema y puede alterar ligeramente el estilo y la coherencia factual.
+- La verificación lingüística documentada del autor es solo inglés y coreano; no hay evaluación publicada en castellano ni en otros idiomas.
+- La licencia `gemma` impone las condiciones de uso de Google para la familia Gemma: no es una licencia permisiva tipo Apache y pueden existir restricciones de uso comercial, redistribución y atribución que deben revisarse antes de producción.
+- El repositorio no incluye datos de benchmarks estándar (MMLU, HumanEval, GSM8K) ni métricas de throughput numéricas, por lo que el rendimiento solo se conoce por datos del autor.
+- El motor `bxd` (BlackwellXceed-Dense) es un runtime pequeño y comunitario: la ruta de despliegue está fuera de los stacks habituales (vLLM, TGI, llama.cpp) y puede carecer de soporte a largo plazo.
+- El soporte de decodificación especulativa está verificado por el autor en Blackwell `sm_120a/121a`; en Ada Lovelace se requiere la pasada de conversión NVFP4 → FP8 con posibles diferencias de rendimiento.
+- La cuantización NVFP4 (FP4 E2M1) puede inducir degradación de calidad frente al checkpoint original en tareas numéricas o de razonamiento complejo; el autor no publica medidas de la merma.
+- El modelo tiene 0 likes y 1279 descargas: su uso en producción y su soporte comunitario son todavía muy reducidos.
 
 ## Enlaces
 
-- https://huggingface.co/karwin7664/BX-Gemma-4-12B-it-Uncensored-NVFP4
-- https://huggingface.co/huihui-ai/Huihui-gemma-4-12B-it-abliterated
-- https://huggingface.co/z-lab/gemma4-12B-it-DFlash
-- https://github.com/wjsghk7664/BlackwellXceed-Dense
+- Repositorio del modelo: https://huggingface.co/karwin7664/BX-Gemma-4-12B-it-Uncensored-NVFP4
+- Modelo base (abliterated): https://huggingface.co/huihui-ai/Huihui-gemma-4-12B-it-abliterated
+- Borrador especulativo DFlash: https://huggingface.co/z-lab/gemma4-12B-it-DFlash
+- Hub unificado del motor CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
+- Motor BlackwellXceed-Dense: https://github.com/wjsghk7664/BlackwellXceed-Dense
+- Forks compatibles: https://github.com/wjsghk7664/AdaXceed-Dense y https://github.com/wjsghk7664/BlackwellXceed y https://github.com/wjsghk7664/AdaXceed
+- Simulador y guía de instalación GPU: https://wjsghk7664.github.io/CUDAXceed/
+- Discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
+- Cuenta de X del autor: https://x.com/CudaXceed
+- Patrocinio del autor: https://github.com/sponsors/wjsghk7664

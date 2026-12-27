@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/INTELLECT-4-NVFP4",
   "created_at": "2026-12-20T11:24:15.000Z",
-  "updated_at": "2026-12-24T15:20:32.000Z",
+  "updated_at": "2026-12-27T04:29:02.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -20,6 +20,7 @@
     "modelopt",
     "quantized",
     "xylolabs",
+    "conversational",
     "base_model:PrimeIntellect/INTELLECT-4",
     "base_model:quantized:PrimeIntellect/INTELLECT-4",
     "license:mit",
@@ -39,7 +40,7 @@
   "formats": [
     "safetensors"
   ],
-  "is_conversational": false,
+  "is_conversational": true,
   "gated": false,
   "disabled": false,
   "removed": false,

@@ -2,98 +2,101 @@
 
 ## Resumen
 
-Xylolabs/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-MLX-4bit es una cuantizacion en 4 bits para el stack MLX de Apple del modelo NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16, publicado por el usuario Xylolabs (cuenta de terceros, no NVIDIA). El modelo original es un transformer de tipo MoE (`nemotron_h`) con 30B de parametros totales y 3B activos (nomenclatura 30B-A3B), disenado para generacion de texto y conversacion. La cuantizacion esta pensada para ejecutar el modelo en Apple Silicon (MacBook Pro, Mac Studio) mediante `mlx_lm` y `oMLX`, ocupando 20,29 GB en disco.
+NVIDIA-Nemotron-3.5-Lightning-30B-A3B-MLX-4bit es una cuantizacion en 4 bits para Apple MLX del modelo NVIDIA Nemotron 3.5 Lightning 30B-A3B en BF16, publicada por Xylolabs. El modelo original de NVIDIA emplea una arquitectura híbrida `nemotron_h` de tipo MoE (mixture of experts) con aproximadamente 30 mil millones de parámetros totales y del orden de 3 mil millones activos por token, disenada para generacion de texto y conversacion con un coste de inferencia bajo relativo a su tamano.
 
-El problema que resuelve esta variante es el de ejecutar un MoE de 30B en memoria unificada de equipos Mac de 36-64 GB, algo inviable con los pesos BF16 completos. Xylolabs aplica un esquema mixto (4-bit/6-bit/8-bit, affine g=64, con normas, escalas y sesgos en BF16) que mantiene una divergencia KL media de 0,019470 y un 94,25 % de acuerdo top-1 frente a la referencia BF16 en WikiText-2.
+La relevancia de esta variante concreta radica en que traslada un modelo de clase servidor a equipos Apple Silicon mediante cuantizacion mixta (4/6/8 bits con escalado afín y grupo de 64, con normas, escalas y sesgos en BF16), reduciendo el repo a 20,3 GB y permitiendo ejecutar el modelo con hasta 32K de contexto en Mac con 36 GB de memoria unificada. Incluye soporte para decodificacion especulativa MTP en `oMLX >= 0.8.6rc1`.
 
-Es relevante porque permite probar el modelo Nemotron 3.5 Lightning de NVIDIA en local en hardware Apple sin GPU NVIDIA, si bien hay que tener en cuenta que es una cuantizacion comunitaria, con 692 descargas y 1 like en el momento de la consulta, y una licencia "other" heredada del modelo base.
+Con 750 descargas y 1 like en el momento de la consulta, la ficha se dirige a desarrolladores interesados en inferencia local en macOS con protocolo MLX y licencia OpenMDW-1.1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `nemotron_h` (MoE, transformer) segun tags; detalles completos no disponibles |
-| Parametros totales | 30B (segun nomenclatura del modelo base, no verificado en la cuantizacion; el recuento de parametros del repo no esta verificado) |
-| Parametros activos | 3B (segun nomenclatura A3B; no verificado) |
-| Longitud de contexto | 32K (segun tabla de hardware de la model card para esta cuantizacion) |
-| Tipos de cuantizacion | 4-bit mix (4-bit/6-bit/8-bit, affine g=64, normas/escalas/sesgos en BF16); disponible tambien variante 8-bit de Xylolabs |
-| Idiomas soportados | No disponible |
-| Licencia | other (segun metadatos del repo; heredada del modelo base) |
-| Formato de pesos | MLX (safetensors, libreria `mlx`, compatible con `mlx_lm` y `oMLX`) |
+| Arquitectura | `nemotron_h` (hibrida, base MoE) |
+| Parametros totales | ~30B (segun nombre del modelo; recuento no verificado) |
+| Parametros activos | ~3B (segun nombre del modelo; recuento no verificado) |
+| Longitud de contexto | 32K (segun tabla de hardware del autor) |
+| Tipos de cuantizacion | MLX 4-bit OBS con mezcla 4-bit/6-bit/8-bit, afin g=64, normas/escalas/sesgos en BF16 |
+| Idiomas soportados | no disponible |
+| Licencia | OpenMDW-1.1 |
+| Formato de pesos | safetensors (MLX) |
+| Tamano del repo | 20,3 GB |
+| Libreria | mlx (`mlx-lm`) |
+| Modelo base | `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16` (`a9904d24`) |
+| Pipeline | text-generation |
+| Fecha de creacion | 2026-12-04 |
+| Ultima actualizacion | 2026-12-26 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer MoE con identificador `nemotron_h` en los tags de Hugging Face, con 30B de parametros totales y aproximadamente 3B activos por token. No se proporcionan en la informacion disponible detalles sobre el numero de expertos, top-k, atencion lineal, composicion del dataset de entrenamiento, tokens vistos ni si hubo RLHF/DPO; esos datos corresponderian al modelo base `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16`, cuya model card no esta incluida en esta consulta.
+La arquitectura declarada en los tags es `nemotron_h`, correspondiente al modelo base de NVIDIA Nemotron 3.5 Lightning 30B-A3B. El sufijo del nombre indica un modelo MoE con ~30B parametros totales y ~3B activos por token, lo que reduce el coste computacional por token frente a un denso del mismo tamano. La model card no aporta detalles adicionales sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF/DPO; estos datos no estan disponibles en la informacion proporcionada.
 
-En cuanto a la cuantizacion, Xylolabs aplica un esquema mixto de 4/6/8 bits con grupos affine de tamano 64 y mantiene normas, escalas y sesgos en BF16. La model card menciona soporte de decodificacion especulativa MTP en `oMLX >= 0.8.6rc1` activando `mtp_enabled = true` en los ajustes del modelo. El repo ocupa 20,3 GB (20,29 GB segun la tabla de precision), frente a los 34,98 GB de la variante MLX 8-bit del mismo autor.
+La publicacion de Xylolabs es una cuantizacion post-entrenamiento con OBS (obfuscated/optimized binary scaling en la nomenclatura del autor) sobre el checkpoint BF16, con precision mixta 4/6/8 bits y afin de grupo 64. La evaluacion de la fidelidad frente a BF16 reporta una divergencia KL media de 0,019470 en WikiText-2 y 0,019010 en prosa held-out, con una tasa de coincidencia top-1 del 94,25% y 94,65% respectivamente. Como comparacion interna, la variante 8-bit del mismo autor baja la KL a 0,004752 y 0,005568 con 97,17% y 97,06% de top-1, a cambio de 34,98 GB de repo.
+
+El autor menciona soporte de decodificacion especulativa MTP (multi-token prediction) en `oMLX >= 0.8.6rc1`, activable con `mtp_enabled = true`; no se publican cifras de aceleracion en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (pipeline `text-generation`, tag `conversational`).
-- Razonamiento y tareas generativas generales: no hay documentacion especifica en la model card, solo la categoria general del modelo base.
-- Capacidad de codigo, matematicas o vision: no disponible en la informacion proporcionada.
-- Tool calling y function calling: no documentado en la model card.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingues: no disponibles (el campo de idiomas del repo esta vacio).
-- Decodificacion especulativa MTP via `oMLX` (no soportada necesariamente en `mlx_lm` puro).
-- Ejecucion local en Apple Silicon con memoria unificada de 36 GB o mas.
+- Generacion de texto autoregresiva y modo conversacional (tags `text-generation` y `conversational`).
+- Razonamiento y respuesta a instrucciones, segun corresponde al modelo base de NVIDIA; no se detalla en la model card disponible.
+- Generacion de codigo: el autor propone explicitamente usarlo como modelo para agentes de programacion via `mlx-lm` (prompt de ejemplo para agentes).
+- Soporte de decodificacion especulativa MTP en `oMLX >= 0.8.6rc1`.
+- Capacidades multilingues: no disponibles; el campo de idiomas no está poblado en la ficha del repo.
+- Tool calling y uso multi-paso: no disponible como dato verificado; el tag `conversational` sugiere soporte de chat multi-turno.
+- Vision, audio: no disponibles.
 
 ## Casos de uso
 
-- Asistente local en portatil Mac: ejecutar el modelo con `mlx_lm.generate` o `oMLX` en un MacBook Pro de 36 GB de memoria unificada con ventana de 32K, sin conexion a red ni dependencia de NVIDIA, para chat y redaccion.
-- Prototipado offline para desarrolladores: usar la cuantizacion 4-bit (20,29 GB) para iterar prompts y flujos conversacionales en local antes de desplegar el BF16 en servidores con GPU.
-- Evaluacion de calidad de cuantizacion: reproducir la comparativa KL/top-1 frente a BF16 en WikiText-2 y texto held-out (0,019470 / 94,25 %) para decidir entre la variante 4-bit y la 8-bit (0,004752 / 97,17 %) segun memoria disponible.
-- Generacion y resumen de documentos con contexto largo: la ventana de 32K permite procesar articulos, informes y transcripciones largas en un Mac de 64 GB o un Mac Studio.
-- Investigacion sobre MoEs en Apple Silicon: analizar comportamiento de un MoE 30B-A3B cuantizado en distintos grados de precision y con decodificacion especulativa MTP en `oMLX`.
-- Integracion en flujos de trabajo con privacidad de datos: al ejecutarse 100 % en local en Mac, se evita el envio de prompts a infraestructura externa, adecuado para datos sensibles en entornos Apple.
+- Inferencia local en MacBook Pro con 36 GB de memoria unificada y ventana de 32K: el modelo cabe segun la tabla del autor y permite generar texto y mantener conversaciones largas completamente en local sin GPU dedicada.
+- Agentes de programacion en escritorio Apple Silicon: el autor incluye un prompt para que un agente de codigo ejecute el modelo en `mlx-lm`; el formato MoE con ~3B activos mantiene la latencia por token manejable para bucles de llamada a herramientas.
+- Chat conversacional de larga duracion: 32K de contexto permiten retener historial extenso en asistentes personales o tecnicos ejecutados en Mac Studio o MacBook Pro con 48-64 GB.
+- Servidor de desarrollo interno en Mac mini con 48 GB: la combinacion MLX + `oMLX serve` permite exponer el modelo como servicio local (`omlx serve --model-dir ./models`) para pruebas de integracion antes de llevar el modelo a produccion.
+- Prototipado con decodificacion especulativa MTP: permite medir en hardware de escritorio la ganancia de throughput de MTP frente a decodificacion estandar antes de adoptarla en entornos con GPU.
+- Evaluacion cualitativa y comparacion de cuantizaciones: el repo incluye cifras de KL y top-1 frente a BF16 y 8-bit, utiles para decidir si la perdida de 4-bit es aceptable en tareas sensibles antes de desplegar.
+- Investigacion aplicada sobre arquitecturas MoE hibridas en Apple Silicon: util para experimentar con `nemotron_h` sin acceso a cluster.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos cuantitativos son de fidelidad frente a la referencia BF16:
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Unicamente se reportan metricas de fidelidad de cuantizacion frente al BF16:
 
-| Cuantizacion | Tamano | KL WikiText-2 | Top-1 WikiText-2 | KL held-out | Top-1 held-out |
+| Cuantizacion | Tamano | WikiText-2 KL | WikiText-2 top-1 | Held-out KL | Held-out top-1 |
 |---|---:|---:|---:|---:|---:|
-| Xylolabs MLX 4-bit OBS (4/6/8-bit mixto, affine g=64) | 20,29 GB | 0,019470 | 94,25 % | 0,019010 | 94,65 % |
-| Xylolabs MLX 8-bit | 34,98 GB | 0,004752 | 97,17 % | 0,005568 | 97,06 % |
+| Xylolabs MLX 4-bit OBS (4/6/8 bits, g=64) | 20,29 GB | 0,019470 | 94,25% | 0,019010 | 94,65% |
+| Xylolabs MLX 8-bit (referencia) | 34,98 GB | 0,004752 | 97,17% | 0,005568 | 97,06% |
 
 ## Requisitos de hardware
 
-- Memoria unificada recomendada segun la model card: 36 GB, 48 GB, 64 GB, 128 GB o 256 GB segun el Mac (MacBook Pro, Mac mini, Mac Studio, Mac Studio Ultra). Con 36 GB la cuantizacion 4-bit cabe con contexto de 32K.
-- Tamano de pesos en disco: 20,29 GB (repo de 20,3 GB). La variante 8-bit requiere 34,98 GB.
-- No cabe en Mac con menos de 36 GB de memoria unificada si se quiere el contexto de 32K. En consumer NVIDIA GPU no aplica directamente: es un formato MLX, no GGUF; ejecutarlo en GPU NVIDIA requeriria reconvertir a safetensors estandar o GGUF, algo no documentado en la model card.
-- Despliegue: `mlx_lm` (`mlx_lm.generate`), `oMLX` (`omlx serve --model-dir ...`), y descarga con `hf download`. No se documenta vLLM, TGI, llama.cpp ni Ollama para esta variante.
-- Latencia y throughput estimados: no disponibles. Como referencia cualitativa, al ser un MoE 30B-A3B solo activa ~3B parametros por token, pero no hay cifras publicadas.
-- Decodificacion especulativa MTP soportada en `oMLX >= 0.8.6rc1`, que puede mejorar el rendimiento en Apple Silicon; sin datos numericos.
+- Repo cuantizado de 20,3 GB: memoria unificada minima recomendada 36 GB en Apple Silicon segun la tabla del autor.
+- Configuraciones verificadas por el autor: MacBook Pro 36 GB (32K contexto), MacBook Pro/Mac mini 48 GB, MacBook Pro/Mac Studio 64 GB, Mac Studio 128 GB, Mac Studio Ultra 256 GB, todas a 32K de contexto.
+- No cabe en GPUs consumer con 16-24 GB de VRAM en formato MLX; el formato MLX esta orientado a Apple Silicon con memoria unificada.
+- Despliegue: `mlx_lm.generate --model Xylolabs/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-MLX-4bit --prompt "Hello"` o `omlx serve --model-dir ./models` para servidor local con soporte MTP.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento frente a BF16 | Licencia | Formato |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-MLX-4bit | 30B totales / ~3B activos min. | 32K | KL 0,019470, top-1 94,25 % | other | MLX 4-bit |
-| Xylolabs/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-MLX-8bit | 30B / ~3B | no especificado (2026-12-23. Usar 32K como referencia) | KL 0,004752, top-1 97,17 % | other | MLX 8-bit, 34,98 GB |
-| nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 | 30B / ~3B | no disponible | referencia | no disponible | BF16 |
+| Xylolabs NVIDIA-Nemotron-3.5-Lightning-30B-A3B-MLX-4bit | ~30B totales / ~3B activos | 32K | 4-bit OBS MLX (20,29 GB) | OpenMDW-1.1 | Hugging Face (MLX) |
+| Xylolabs NVIDIA-Nemotron-3.5-Lightning-30B-A3B-MLX-8bit | ~30B totales / ~3B activos | 32K | 8-bit MLX (34,98 GB) | OpenMDW-1.1 | Hugging Face (MLX) |
+| nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16 | ~30B totales / ~3B activos | no disponible | BF16 | OpenMDW-1.1 (modelo base) | Hugging Face (BF16) |
 
-No hay en la informacion proporcionada otros modelos comparables fuera de la familia de cuantizaciones de Xylolabs del mismo base model.
+No se dispone de alternativas externas comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una cuantizacion comunitaria de Xylolabs, no oficial de NVIDIA. No hay garantia de mantenimiento, actualizacion ni republican objetivo del modelo.
-- La cuantizacion 4-bit introduce una divergencia medible: KL 0,019470 y ~5,75 % de desacuerdo top-1 frente a BF16. En tareas sensibles a precision (codigo, mates, razonamiento largo) puede degradar mas que en prosa.
-- La licencia es "other" heredada del modelo base. No esta detallada en esta pagina; antes de usarlo comercialmente hay que consultar la licencia del modelo base `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16`.
-- Idiomas soportados no documentados. No asumir buen rendimiento en castellano u otros idiomas sin pruebas propias.
-- Solo ejecutable con `mlx_lm`/`oMLX` en Apple Silicon; no hay conversion documentada a GGUF ni soporte en vLLM/TGI.
-- Contexto limitado a 32K en las configuraciones de hardware recomendadas; en memoria inferior a 36 GB no cabe con ese contexto.
-- Riesgo de alucionacion: no hay datos de evaluacion al respecto en la model card. Aplicar validacion en produccion.
-- El recuento de parametros del repo aparece sin verificar; el tamano 30B/3B proviene de la nomenclatura del modelo base, no de la cuantizacion.
-- MTP especulativo solo en `oMLX >= 0.8.6rc1`; no se documenta en `mlx_lm`.
-- Las imagenes y el archivo `BENCHMARKS.md` referenciados no se han podido inspeccionar en esta ficha; las cifras de KL/top-1 provienen de la tabla de la model card.
+- Al ser una cuantizacion 4-bit, la fidelidad top-1 frente a BF16 es del 94,25% en WikiText-2 y 94,65% en held-out; tareas sensibles a exponentes pequeños pueden degradarse.
+- El recuento de parametros esta sin verificar; los valores de 30B/3B provienen del nombre del modelo y no de una medicion del repo.
+- El tamaño del repo es de 20,3 GB, por lo que no es apto para equipos con menos de 36 GB de memoria unificada sin recortar contexto.
+- La cuantizacion esta orientada exclusivamente a MLX/Apple Silicon; no es directamente utilizable en vLLM, TGI o llama.cpp sin reconversion.
+- Licencia OpenMDW-1.1: es necesario revisar los terminos del modelo base NVIDIA y la nota de atribucion (`NOTICE`) para uso comercial; no se detallan restricciones especificas en la informacion disponible.
+- No se especifican idiomas soportados; el rendimiento en castellano u otras lenguas no está documentado.
+- No se detallan mitigaciones de sesgos ni tasas de alucinacion para esta variante.
 
 ## Enlaces
 
-- Repositorio HF: https://huggingface.co/Xylolabs/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-MLX-4bit
-- Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
+- Repo Hugging Face: https://huggingface.co/Xylolabs/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-MLX-4bit
+- Modelo base BF16: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
 - Variante 8-bit: https://huggingface.co/Xylolabs/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-MLX-8bit
-- Model Zoo de Xylolabs: https://modelzoo.xylolabs.com/m/nvidia-nemotron-3.5-lightning-30b-a3b-mlx-4bit/
-- ml-explore/mlx-lm: https://github.com/ml-explore/mlx-lm
-- Repositorio de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Archivo de benchmarks: https://huggingface.co/Xylolabs/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-MLX-4bit/blob/main/BENCHMARKS.md
+- Guia de ejecucion: https://modelzoo.xylolabs.com/m/nvidia-nemotron-3.5-lightning-30b-a3b-mlx-4bit/
+- Libreria MLX-LM: https://github.com/ml-explore/mlx-lm
+- Repositorio Xylolabs Tensix: https://github.com/XylolabsInc/tensix-bfp-gptq

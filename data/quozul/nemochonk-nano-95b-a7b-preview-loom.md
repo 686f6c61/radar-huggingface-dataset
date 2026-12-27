@@ -1,105 +1,102 @@
 # Quozul/NemoChonk-Nano-95B-A7B-Preview-loom
 
 ## Resumen
-NemoChonk-Nano-95B-A7B-Preview-loom es un paquete de inferencia optimizado para el motor Loom (ROCm/hrx-system) de los pesos GGUF de NemoChonk-Nano-95B-A7B-Preview, un modelo de mezcla de expertos (MoE) de 95.000 millones de parametros totales con 7.000 millones activos y capacidad de vision. Lo publica Quozul a partir del trabajo de unsloth (pesos cuantizados UD-Q4_K_XL) y del modelo base de mistralai, orientado especificamente al chip AMD Ryzen AI Max+ 395 «Strix Halo» (gfx1151).
+NemoChonk-Nano-95B-A7B-Preview-loom es una distribucion optimizada del modelo NemoChonk-Nano-95B-A7B-Preview de Mistral AI, empaquetada por Quozul para el runtime AMD Loom (loom-serve) sobre hardware Strix Halo. El paquete consta de programas `.loom` y un `model.json` que permiten ejecutar localmente una arquitectura MoE de 95B de parametros totales con 7B activos, derivada de los pesos GGUF `UD-Q4_K_XL` publicados por Unsloth.
 
-Resuelve un problema concreto: ejecutar un modelo MoE de gran escala con contexto nativo de 1.048.576 tokens y decodificacion especulativa MTP sobre hardware de memoria unificada, a velocidades muy superiores a las de llama.cpp en ROCm. El autor reporta hasta 159,5 tok/s en decodificacion greedy por flujo y 169,3 tok/s agregados con 4 flujos, frente a 52,97 y 93,5 tok/s en llama.cpp, con un consumo de GTT de 58,37 GiB hasta 32K y 60,68 GiB a 128K. Es relevante ahora porque demuestra que modelos de este tamano pueden servirse localmente en un equipo de escritorio con 128 GB de memoria unificada, y no solo en granjas de GPU.
+La relevancia de esta ficha radica en su enfoque en las optimizaciones de inferencia: cuantizacion Q4R con repacking en tiempo de carga, decodificacion especulativa adaptativa basada en MTP con profundidad de borrador 7, contexto nativo de 1.048.576 tokens y hasta cuatro filas concurrentes. El autor reporta 87,14 tok/s en decodificacion de flujo unico, 140,81 tok/s agregados con 4 flujos y 2.964 tok/s en prefill para 32K sobre AMD Strix Halo.
+
+El modelo soporta entrada de imagen y texto, vision Pixtral, llamadas a herramientas y niveles de esfuerzo de razonamiento (`low`, `high`, `max`). Requiere la version `hrx-loom 0.3.1.dev0` o posterior.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer con vision (Pixtral), decodificacion especulativa MTP, presuntamente activacion ReLU^2 en expertos |
-| Parametros totales | 95B |
-| Parametros activos | 7B (A7B) |
-| Longitud de contexto | 1.048.576 tokens (nativo, preset chat-1m) |
-| Tipos de cuantizacion | GGUF UD-Q4_K_XL; repack interno Q8_0 -> Q4R; cabezal Q4 |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible como especificacion formal; se describe como MoE con soporte de vision Pixtral y MTP para decodificacion especulativa |
+| Parametros totales | 95B (denominacion del modelo: NemoChonk-Nano-95B-A7B-Preview) |
+| Parametros activos | 7B (denominacion A7B del modelo) |
+| Longitud de contexto | 1.048.576 tokens (1M) nativos |
+| Tipos de cuantizacion | Q4R (repacking Q8_0 a Q4R en carga); pesos fuente `UD-Q4_K_XL`, MTP en `Q8_0`, `mmproj` en BF16 |
+| Idiomas soportados | No disponibles |
 | Licencia | MIT |
-| Formato de pesos | GGUF (y paquete .loom con model.json) |
-| Tamano del repo | 0,0 GB (no disponible el detalle de archivos) |
-| Pipeline | image-text-to-text |
-| Hardware objetivo | AMD Ryzen AI Max+ 395 "Strix Halo", gfx1151 |
+| Formato de pesos | GGUF (pesos fuente) y `.loom` (programas + `model.json`) para AMD Loom |
 
 ## Arquitectura y entrenamiento
-El modelo base es una mezcla de expertos (MoE) de tipo transformer con 95B parametros totales y 7B activos, con capacidad multimodal de vision mediante un proyector Pixtral (archivo mmproj-BF16.gguf). El paquete Loom anade decodificacion especulativa con Multi-Token Prediction (draft_depth configurable, por defecto 7), cuatro filas concurrentes y un contexto nativo de 1.048.576 tokens. La model card no detalla sobre el entrenamiento original del modelo base (numero de tokens, composicion del dataset, uso de RLHF/DPO), por lo que esos datos no estan disponibles.
+La informacion disponible no detalla el entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO o proceso de ajuste). La arquitectura subyacente se presenta como un Mixture of Experts (MoE) de 95B de parametros totales y 7B activos, con soporte de vision a traves de un codificador Pixtral y Multi-Token Prediction (MTP) integrado como mecanismo de decodificacion especulativa.
 
-Las optimizaciones de Loom se centran en el hardware integrado AMD: repack en tiempo de carga de proyecciones Q8_0 a Q4R con kernels de swizzle LDS (t4/t8/t16), planificacion de epocas mixtas con rafagas en el banco 1, proyecciones MoE de prefill al 50% de ocupacion, coalescencia de expertos W_up a 2 tokens para multistream, y un escaneo del cabezal Q4 con pipeline software al 100% de ocupacion. Incluye ademas un modulo pi y un escaner de llamadas a herramientas JSON consciente de comillas y escapes. El repack Q8_0 -> Q4R ahorra 906 MB de memoria GTT en carga.
+Las optimizaciones especificas del paquete Loom incluyen: repacking en tiempo de carga de `Q8_0` a `Q4R` para reducir el consumo de memoria; decodificacion especulativa adaptativa con profundidad de borrador 7; prompt-lookup speculation; una criba de `lm_head` con Q4_G32 y Cauchy-Schwarz; prefill Panel-A K=64; empaquetado de escalas de expertos en delta de 2 bits con UE8M0 (T6); arbol especulativo dinamico para 4 filas (T2); routing por lotes con `C=8`; y un escaner JSON de tool-call conawareness de comillas y escape (`@nc_scan_json_obj`). Tambien se referencia una idea de skipping de expertos en rutas ReLU^2 (ProSparse `arXiv:2402.13516`, Catanzaro et al. `arXiv:1401.7662`).
 
 ## Capacidades
-- Generacion de texto y razonamiento con niveles de esfuerzo configurables (none, low, high, max).
-- Vision: el pipeline es image-text-to-text, con proyector Pixtral; acepta imagenes y texto.
-- Codigo y matematicas: capacidad esperable en un modelo de este tamano, aunque no hay benchmarks publicados que lo confirmen.
-- Soporte de llamadas a herramientas (tool calling) con escaner JSON para extraer argumentos de forma robusta.
-- Capacidad multilingue: idiomas no disponibles en la informacion.
-- Decodificacion especulativa MTP (Multi-Token Prediction) con profundidad de borrador adaptable.
-- Contexto extendido nativo de hasta 1.048.576 tokens, con presets de 32k, 128k, 256k, 512k y 1M.
-- Multistream: hasta 4 filas concurrentes con agregacion de decodificacion.
-- Modo de razonamiento con esfuerzo configurable.
+- Generacion de texto y razonamiento con niveles configurables de esfuerzo (`low`, `high`, `max`).
+- Entrada multimodal imagen-texto: pipeline `image-text-to-text` con vision Pixtral.
+- Llamadas a herramientas (tool calling) con un escaner JSON dedicado para tool-calls.
+- Compatibilidad de historial de herramientas: los resultados deben seguir el orden de call-ID del asistente, con resultados sin emparejar al final; no se reordena historial no canonico.
+- Decodificacion especulativa adaptativa con MTP (profundidad de borrador 7).
+- Contexto largo nativo de 1.048.576 tokens.
+- Concurrencia de hasta 4 filas simultaneas en el preset `chat`.
+- Capacidad multilingue: no disponible en la informacion proporcionada.
 
 ## Casos de uso
-- Analisis de codebases completos: gracias al contexto nativo de 1M tokens y hasta 129.544 tokens en benchmarks, permite cargar repositorios completos sin chunking ni RAG, mejorando la coherencia de refactorizaciones.
-- Asistente de codigo en estacion de trabajo local: sobre un Framework Desktop con Strix Halo, sirve como copiloto con 78-94 tok/s en decodificacion, adecuado para bucles interactivos de programacion.
-- Document understanding con vision: el pipeline image-text-to-text permite extraer informacion de capturas, diagramas o PDFs renderizados e integrarla con el texto de contexto largo.
-- Procesamiento por lotes con 4 flujos simultaneos: 164-169 tok/s agregados en greedy permite atender varias solicitudes cortas en paralelo en un mismo equipo, valido para tareas internas de clasificacion o extraccion.
-- Agentes con llamadas a herramientas: el tool calling JSON-consciente y el modo de razonamiento de esfuerzo variable permiten construir agentes locales que deciden que funciones invocar en varios pasos.
-- Razonamiento sobre documentos extensos: 3.066 tok/s de prefill a 16K permiten indexar rapidamente informes largos y luego consultarlos con contexto de hasta 128K+.
-- Prototipado de investigacion sobre decodificacion especulativa: el paquete permite reproducir y comparar configuraciones MTP y reportar latencias reales en hardware AMD, util para experimentos de inferencia.
+- Razonamiento sobre documentos largos: el contexto nativo de 1.048.576 tokens permite procesar libros, expedientes o bases de codigo extensas en una sola ventana sin estrategias de chunking complejas.
+- Asistentes multimodales en local: tiene soporte de vision y entrada imagen-texto, lo que habilita transcripcion y Q&A sobre capturas o diagramas en equipos Strix Halo con GPU integrada.
+- Agentes de codigo con herramientas: el tool calling y el escaner JSON permiten integrar el modelo como backend de agentes que invocan APIs o ejecutan funciones, con la restriccion de orden canonico de call-ID.
+- Atencion al cliente multisesion: hasta cuatro filas concurrentes permiten atender varias conversaciones en paralelo con un unico servidor `loom-serve`.
+- Inferencia en hardware sin GPU discreta: al ejecutarse sobre AMD Strix Halo con `hrx-loom`, es adecuado para entornos donde no hay A100/H100 y se busca un MoE grande con 7B activos.
+- Evaluacion y desarrollo de decodificacion especulativa: el paquete incluye MTP con profundidad 7 y prompt-lookup speculation, siendo util como banco de pruebas de tecnicas de speculation y routing por lotes.
+- Despliegue con prefill rapido para contextos moderados: 2.964 tok/s en prefill de 32K segun el autor, adecuado para servidores de chat con prompts largos recurrentes.
 
 ## Benchmarks y rendimiento
-Benchmarks medidos en Framework Desktop Mainboard (AMD Ryzen AI Max+ 395, 128 GB, Radeon 8060S, gfx1151) el 2026-12-24, comparando Loom B5 (6f57acc) con llama.cpp ROCm (97bedac8f):
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K) en la informacion disponible. Los unicos datos de rendimiento son los publicados por el autor para AMD Strix Halo:
 
-| Metrica | Loom B5 | llama.cpp ROCm | Margen |
-|---|---:|---:|---:|
-| Decode, prompt corto (sampled) | 78,07 tok/s | 33,67 tok/s | +132% |
-| Decode, prompt corto (greedy) | 78,44 tok/s | 36,55 tok/s | +115% |
-| Decode, 2K contexto (sampled) | 84,19 tok/s | 36,37 tok/s | +131% |
-| Decode, 2K contexto (greedy) | 93,73 tok/s (pico 159,53) | 46,88 tok/s (pico 52,97) | +100% |
-| Decode, 8K contexto (greedy) | 94,36 tok/s | no disponible | — |
-| Decode, 32K contexto (sampled) | 91,69 tok/s | 41,74 tok/s | +120% |
-| Decode, 32K contexto (greedy) | 91,54 tok/s | 34,49 tok/s | +165% |
-| Decode, 128K contexto (greedy) | 84,59 tok/s | no disponible | — |
-| Prefill 1K / 2K | 2.201,5 / 2.782,2 tok/s | 756,2 / 785,5 tok/s | +191% / +254% |
-| Prefill 8K / 16K / 32K | 2.957,2 / 3.066,1 / 2.964,1 tok/s | 788,4 / 752,5 / 703,6 tok/s | +275% / +307% / +321% |
-| 4 flujos, agregado (sampled) | 146,9 tok/s | 90,1 tok/s | +63% |
-| 4 flujos, agregado (greedy) | 164,3 tok/s (pico 169,3) | 93,5 tok/s | +76% |
-
-Memoria: GTT medido 58,37 GiB hasta 32K y 60,68 GiB a 128K; la suite de estres ejecuto 56/56 PASS.
+| Metrica | Valor |
+|---|---|
+| Decodificacion, 1 flujo | hasta 87,14 tok/s |
+| Decodificacion, 4 flujos (agregado) | hasta 140,81 tok/s |
+| Prefill 32K | 2.964 tok/s |
+| Preset `chat`: contexto | 1.048.576 tokens |
+| Preset `chat`: filas concurrentes | 4 |
+| Preset `chat`: prefill cap | 5.632 |
+| Preset `chat`: draft depth | 7 |
 
 ## Requisitos de hardware
-- VRAM/GTT: 58,37 GiB (hasta 32K) y 60,68 GiB (128K) en el chip Strix Halo probado; no cabe en GPUs de consumo con menos de 64 GB de VRAM o memoria unificada.
-- Hardware objetivo: AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151), con 128 GB de memoria unificada; requiere drivers y stack ROCm/hrx-system.
-- GPU recomendadas: no disponible fuera de Strix Halo; el paquete .loom es especifico de Loom y de AMD.
-- Cabe en consumer GPU: no en GPUs convencionales de 24 GB (por ejemplo RTX 4090) a cuantizacion Q4; si en plataformas de memoria unificada de 128 GB como la probada.
-- Opciones de despliegue: loom-serve (con presets chat-1m, chat-512k, chat-256k, chat-128k, chat-32k, chat-4x8k); llama.cpp ROCm como referencia comparativa con `-md mtp-Q8_0 --spec-type draft-mtp --spec-draft-n-max 3 -fa on -ngl 999`; vLLM, Ollama ni TGI mencionados en la informacion.
-- Latencia/throughput: segun la tabla de benchmarks anterior (decodificacion 78-94 tok/s por flujo, agregado 146-169 tok/s; prefill 2.201-3.066 tok/s).
+- Entorno objetivo: AMD Strix Halo (GPU integrada con memoria unificada) ejecutando `hrx-loom 0.3.1.dev0` o posterior.
+- VRAM estimada: no disponible de forma explicita; el autor indica que el repacking `Q8_0 -> Q4R` en carga reduce el uso de memoria. Los pesos fuente son `UD-Q4_K_XL` y el MTP `Q8_0`, con `mmproj` BF16.
+- GPU recomendadas: Strix Halo segun el paquete; no se indica compatibilidad con A100, H100 ni RTX 4090.
+- GPU de consumo: no aplica en el sentido clasico; el despliegue es sobre iGPU/unified memory.
+- Opciones de despliegue: `loom-serve` con `loom-fetch` (comandos en la model card); el formato `.loom` no es compatible con vLLM, llama.cpp, Ollama o TGI segun la documentacion disponible.
+- Latencia y throughput: ver tabla de benchmarks (hasta 87,14 tok/s en 1 flujo, 140,81 tok/s agregados en 4 flujos, 2.964 tok/s en prefill 32K).
+- Preset unico: `chat` (default) con dos epocas de continuacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Rendimiento relevante | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Quozul/NemoChonk-Nano-95B-A7B-Preview-loom (B5) | 95B totales / 7B activos | 1.048.576 | MIT | Hasta 159,53 tok/s decode, 3.066 tok/s prefill en Strix Halo | Paquete Loom optimizado para AMD |
-| llama.cpp ROCm sobre los mismos pesos GGUF | 95B / 7B | no disponible en detalle | MIT (pesos) | Hasta 52,97 tok/s decode, 788,4 tok/s prefill | Referencia a 97bedac8f |
-| loom-fun/NemoChonk-Nano-95B-A7B-Preview-loom | 95B / 7B | 1.048.576 | no disponible | Base del paquete (sin optimizaciones B5) | Upstream del que deriva este |
-| unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF | 95B / 7B | no disponible | MIT | no disponible | Pesos UD-Q4_K_XL y mmproj |
+| Quozul/NemoChonk-Nano-95B-A7B-Preview-loom | 95B totales / 7B activos | 1.048.576 | `.loom` (AMD Loom) | MIT | Optimizado para Strix Halo; MTP draft depth 7; 4 filas |
+| loom-fun/NemoChonk-Nano-95B-A7B-Preview-loom | 95B / 7B activos | no disponible | `.loom` | no disponible | Paquete upstream del que deriva este; base de programas y presets |
+| unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF | 95B / 7B activos | no disponible | GGUF (`UD-Q4_K_XL`) | no disponible | Pesos fuente GGUF; MTP `Q8_0` y `mmproj-BF16` |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95B / 7B activos | no disponible | no disponible | no disponible | Modelo base original |
 
 ## Limitaciones y advertencias
-- Modelo de vista previa ("Preview" en el nombre): puede cambiar o retirarse sin garantias, y no hay benchmarks de calidad (MMLU, HumanEval, GSM8K) publicados.
-- Dependencia fuerte de hardware y stack: requiere AMD Strix Halo, ROCm/hrx-system y Loom; no es portable a NVIDIA ni CUDA con este paquete.
-- Memoria elevada: 58-60 GiB de GTT unicamente para pesos y KV cache hasta 128K; equipos de 64 GB pueden quedar justos.
-- Idiomas y sesgos: no se documentan idiomas soportados ni alineacion; riesgo de alucinacion inherente a modelos en fase previa sin evaluacion cualitativa publicada.
-- Restricciones de licencia: MIT en pesos, pero las cuadrculas de creditos (gufochonk MIT, crucible-strix-halo Apache-2.0, ProSparse) anaden obligaciones de atribucion; conservar CREDITS.md al redistribuir.
-- Riesgo de rendimiento no reproducible: las cifras proceden de un equipo concreto (Framework Desktop Mainboard) y revisiones determinadas del software; variaciones de drivers ROCm pueden cambiar los resultados.
-- Informacion de entrenamiento ausente: al no detallarse datos de preentrenamiento o alignment no es posible evaluar sesgos sistemicos.
+- Restriccion de compatibilidad de tool-calls: los resultados de herramientas deben seguir el orden de call-ID del asistente y los no emparejados ir al final; no se soporta reordenar historial no canonico.
+- Runtime especifico: requiere `hrx-loom 0.3.1.dev0` o posterior y no es desplegable en vLLM, llama.cpp, Ollama ni TGI segun la informacion disponible.
+- Hardware objetivo limitado: las optimizaciones y metricas estan orientadas a AMD Strix Halo; no hay datos de rendimiento en GPUs discretas.
+- Sesgos conocidos: no disponibles.
+- Riesgo de alucinacion: no disponible; se trata de un modelo de lenguaje con generacion abierta.
+- Idiomas soportados: no disponibles.
+- Licencia MIT en el paquete Loom, pero la licencia del modelo base y de los pesos fuente no se especifica en la informacion proporcionada; verificar antes de uso comercial.
+- Version Preview: el nombre indica caracter preliminar, por lo que pueden existir cambios o inestabilidad.
+- Repositorio con 77 descargas y 0 likes; adopcion y soporte comunitario limitados.
+- Tamano del repo reportado como 0.0 GB, lo que sugiere que los artefactos pueden no estar completos o se gestionan de forma externa.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/Quozul/NemoChonk-Nano-95B-A7B-Preview-loom
-- Modelo base (mistralai): https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Pesos GGUF (unsloth): https://huggingface.co/unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF
-- Paquete upstream Loom: https://huggingface.co/loom-fun/NemoChonk-Nano-95B-A7B-Preview-loom
-- Repositorio Loom (ROCm/hrx-system): https://github.com/ROCm/hrx-system
-- Repositorio crucible-strix-halo: https://github.com/jaedync/crucible-strix-halo
-- Repositorio gufochonk: https://github.com/boomskats/gufochonk
-- Paper ProSparse: arXiv:2402.13516 (https://arxiv.org/abs/2402.13516)
-- Paper Catanzaro et al.: arXiv:1401.7662 (https://arxiv.org/abs/1401.7662)
-- Patrocinio: https://github.com/sponsors/Quozul y https://ko-fi.com/Quozul
+- Repositorio Hugging Face: https://huggingface.co/Quozul/NemoChonk-Nano-95B-A7B-Preview-loom
+- Modelo base (Mistral AI): https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- Pesos GGUF de Unsloth: https://huggingface.co/unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF
+- Paquete Loom upstream: https://huggingface.co/loom-fun/NemoChonk-Nano-95B-A7B-Preview-loom
+- AMD Loom (ROCm): https://github.com/ROCm/hrx-system
+- crucible-strix-halo: https://github.com/jaedync/crucible-strix-halo
+- gufochonk: https://github.com/boomskats/gufochonk
+- Paper ProSparse: https://arxiv.org/abs/2402.13516
+- Paper Catanzaro et al.: https://arxiv.org/abs/1401.7662
+- GitHub Sponsors del autor: https://github.com/sponsors/Quozul
+- Ko-fi del autor: https://ko-fi.com/Quozul
+- Issues de ROCm/hrx-system: https://github.com/ROCm/hrx-system/issues/4099 , https://github.com/ROCm/hrx-system/issues/4101 , https://github.com/ROCm/hrx-system/issues/4116

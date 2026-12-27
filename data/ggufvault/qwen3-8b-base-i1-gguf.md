@@ -2,87 +2,85 @@
 
 ## Resumen
 
-`ggufvault/Qwen3-8B-Base-i1-GGUF` es una recopilación de pesos cuantizados en formato GGUF del modelo base `Qwen/Qwen3-8B-Base`, publicada por el usuario ggufvault. Se trata, por tanto, de una redistribución cuantizada y no de un modelo entrenado desde cero: el trabajo del autor consiste en aplicar cuantización IQ4_XS con matriz de importancia (imatrix) mediante llama.cpp para reducir el peso del modelo original (8.190.735.360 parámetros) a un repositorio de 5,1 GB.
+Qwen3-8B-Base-i1-GGUF es una cuantización en formato GGUF del modelo base Qwen3-8B-Base, publicada por el usuario ggufvault en Hugging Face el 24 de diciembre de 2026 y actualizada el 26 de diciembre del mismo año. Se trata de una conversión de pesos orientada a inferencia local y despliegue con motores compatibles con GGUF (llama.cpp, Ollama, entre otros), no de un modelo entrenado desde cero por el autor del repositorio.
 
-El modelo resuelve el problema de ejecutar un transformer de 8,19B parámetros en hardware de consumo o en servidores sin GPU de gran memoria, manteniendo una ventana de contexto de 32.768 tokens. Al estar construido sobre Qwen3-8B-Base, hereda la arquitectura Qwen3ForCausalLM y la licencia Apache 2.0 del original, lo que facilita su uso comercial sin restricciones adicionales.
+El modelo subyacente pertenece a la familia Qwen3 de Alibaba, con 8.190.735.360 parámetros totales (aproximadamente 8,19 mil millones) y licencia Apache 2.0. La model card del repositorio es mínima: solo declara la licencia y una marca de actualización, sin detallar método de cuantización, número de tokens de entrenamiento ni evaluación de rendimiento.
 
-Es relevante ahora porque permite desplegar localmente un modelo de 8B con contexto de 32K en herramientas como Ollama, llama.cpp, LM Studio, Jan o Open WebUI, con un peso en disco de aproximadamente 5 GB en la cuantización principal. La model card incluye la plantilla de chat ChatML de Qwen y el formato de llamada a herramientas, aunque conviene recordar que el modelo base no está ajustado específicamente para diálogo.
+Su relevancia práctica reside en que ofrece una variante cuantizada y ligera (el repositorio ocupa 5,1 GB frente al peso en precisión completa de un modelo de 8B) de un modelo base con licencia permisiva, lo que facilita su uso comercial y su ejecución en hardware de consumo. No obstante, al tratarse de un modelo *base* y no de una variante instruct o chat, requiere ajuste fino o prompting específico para tareas de conversación.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Qwen3ForCausalLM (transformer causal decoder-only) |
-| Parametros totales | 8.190.735.360 (8,19B) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 32.768 tokens |
-| Tipos de cuantizacion | IQ4_XS (edicion i1-GGUF con imatrix); los K-Quants estaticos Q8_0, Q6_K, Q5_K_M y Q4_K_M estan en el repo hermano ggufvault/Qwen3-8B-Base-GGUF |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (con tensor de salida y embeddings protegidos en Q8_0) |
+| Arquitectura | Transformer (familia Qwen3), según el modelo base; detalles concretos no disponibles |
+| Parámetros totales | 8.190.735.360 |
+| Parámetros activos | No aplica (no es un modelo MoE según los metadatos disponibles) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | GGUF (variante i1; niveles específicos de cuantización no disponibles) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (repositorio derivado de Qwen/Qwen3-8B-Base) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es `Qwen3ForCausalLM`, un transformer causal decoder-only denso de 8,19B parámetros con una ventana máxima de 32.768 tokens. El repositorio no entrena ni ajusta el modelo: parte de `Qwen/Qwen3-8B-Base` y aplica cuantización no lineal del tipo IQ (IQ4_XS) generada con llama.cpp, empleando una matriz de importancia (imatrix) para ponderar la precisión de cada tensor según su relevancia. Como salvaguarda, los tensores de salida y de embeddings se mantienen en Q8_0.
+La información disponible no detalla la arquitectura interna más allá de tratarse de un transformer de la familia Qwen3 con aproximadamente 8,19 mil millones de parámetros. El repositorio es una conversión a GGUF del modelo base Qwen/Qwen3-8B-Base, por lo que la arquitectura, el número de capas, la dimensionalidad de las cabezas de atención y el mecanismo de atención son los del modelo original, no documentados en la model card proporcionada.
 
-La model card no documenta detalles del entrenamiento original de Qwen3-8B-Base (número de tokens, composición del dataset, uso de RLHF o DPO), por lo que esos datos deben consultarse en la ficha del modelo base. Sí se incluye la plantilla de chat ChatML embebida en el GGUF (`tokenizer.chat_template`, 4.116 caracteres, copiada de Qwen/Qwen3-8B-Base) con soporte para llamadas a herramientas y para etiquetas think en el formato de razonamiento. Los tokens de parada son `<|im_end|>` y `<|im_start|>`.
+Tampoco se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF, DPO u otras técnicas de alineación, ni innovaciones técnicas como decodificación especulativa o atención lineal. El sufijo "i1" del nombre del repositorio sugiere una variante de cuantización concreta del publicador, pero su metodología no está documentada.
 
 ## Capacidades
 
-- Generación de texto en formato conversacional mediante ChatML, con soporte de roles system, user y assistant.
-- Llamada a herramientas y funciones: la plantilla incluye el bloque `<tools>` y el formato `<tool_call>` con argumentos en JSON.
-- Razonamiento en varios pasos mediante las etiquetas think integradas en la plantilla.
-- Relleno de contexto y continuación de texto propios de un modelo base (completado de documentos, summarización, generación condicionada).
-- Capacidades multilingües: la model card no declara la lista de idiomas soportados (no disponible).
-- Visión y audio: no disponible / no soportado según la información del repositorio.
-- Compatible con los endpoints de la API de Hugging Face (etiqueta `endpoints_compatible`).
+- Generación de texto autoregresiva (pipeline declarado: text-generation).
+- Modelo base: no incluye ajuste instruct ni modo conversacional nativo; el tag "conversational" aparece en los metadatos del Hub, pero el modelo base no está alineado para diálogo sin ajuste adicional.
+- Razonamiento, código y matemáticas: capacidades heredadas del modelo base Qwen3-8B-Base, sin datos de evaluación en la información disponible.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponibles (idiomas no especificados).
+- Capacidades especiales (modo thinking, visión, audio): no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue local de un asistente conversacional: con los 32.768 tokens de contexto y la plantilla ChatML embebida, el modelo puede ejecutarse en Ollama o llama.cpp para conversaciones multi-turno en el equipo del desarrollador sin depender de servicios externos.
-- Generación de código en pipelines internos: el soporte de tool calling permite integrar el modelo en flujos donde debe invocar funciones (búsqueda, ejecución de tests, consulta de repositorios) mediante el formato `<tool_call>`.
-- Resumen y extracción sobre documentos largos: la ventana de 32K token permite procesar contratos, informes o incidencias completos en una sola pasada, útil para tareas batch de extracción estructurada.
-- Prototipado de agentes en local: la combinación de etiquetas think y tool calling hace posible construir agentes de razonamiento multi-paso sobre un hardware moderado para experimentación en investigación.
-- Evaluación comparativa de cuantizaciones: al existir una edición i1-GGUF (imatrix) y un repositorio hermano con K-Quants, se pueden medir diferencias de perplejidad y latencia entre IQ4_XS y Q4_K_M sobre la misma tarea.
-- Servicio de autocompletado y generación condicionada: al derivar de un modelo base, encaja en escenarios de continuación de texto y reescritura masiva de documentación técnica dentro de una intranet.
-- RAG interno con indexación propia: el contexto de 32K permite incluir varios fragmentos recuperados en el prompt, reduciendo la necesidad de un modelo de mayor tamaño en entornos con recursos limitados.
+- Ajuste fino específico de dominio: al ser un modelo base con licencia Apache 2.0 y 8,19B parámetros, es adecuado como punto de partida para fine-tuning supervisado en tareas verticales (clasificación, extracción, generación técnica) sin restricciones comerciales.
+- Inferencia local en estaciones de trabajo: el formato GGUF permite ejecutar el modelo con llama.cpp u Ollama en equipos con GPU de consumo o incluso solo CPU, útil para prototipado y pruebas offline.
+- Generación de texto en pipelines de backend: integrable vía API compatible con endpoints (tag endpoints_compatible) para servicios de generación de contenido, resúmenes o completado de texto.
+- Experimentación académica y benchmarking: modelo de tamaño medio con licencia permisiva para reproducir experimentos de cuantización y comparar la degradación de calidad de GGUF frente a pesos completos.
+- Base para destilación o entrenamiento de adaptadores LoRA: los 8,19B parámetros permiten entrenar adaptadores de bajo rango en una sola GPU de 24 GB, usando el GGUF para despliegue final.
+- Evaluación de cuantizaciones "i1": útil para comparar la variante i1 de ggufvault frente a otras cuantizaciones GGUF del mismo modelo base (Q4_K_M, Q8_0, etc.) en calidad y velocidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. Ni la model card ni los metadatos del repositorio incluyen puntuaciones de MMLU, HumanEval, GSM8K u otras evaluaciones, tanto para la cuantización GGUF como para el modelo base Qwen3-8B-Base.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 5,1 GB, lo que corresponde a una cuantización IQ4_XS de un modelo de 8,19B parámetros; la VRAM estimada para inferencia ronda esa cifra más el cache KV para el contexto.
-- Con contexto corto cabe en GPU de consumo con 8 GB de VRAM; para contexto cercano a 32K conviene disponer de 12-16 GB.
-- GPUs recomendadas para uso cómodo: RTX 4090, RTX 3090, L40S o A10; en entornos de servidor, A100 o H100 para mayor throughput.
-- Despliegue compatible con llama.cpp, Ollama, LM Studio, Jan y Open WebUI; también es posible servir con vLLM o TGI si se dispone de los pesos en formato adecuado o se convierte.
-- Latencia y throughput exactos: no disponibles en la información proporcionada; dependerán de la GPU y del número de token de contexto.
+- VRAM estimada para inferencia: el repositorio ocupa 5,1 GB, por lo que una cuantización de ese tamaño requiere aproximadamente 6-8 GB de VRAM contando el contexto (estimación orientativa, no documentada).
+- GPU recomendadas: no documentadas. Por el tamaño de pesos, cabría en RTX 3060/4060 de 12 GB, RTX 3080/4070 de 12 GB, RTX 4090 (24 GB), A10G, A100 y H100, además de ejecución en CPU con llama.cpp.
+- Cabe en GPU de consumo: sí, en cualquier GPU con 8 GB o más de VRAM para el archivo de 5,1 GB, y en CPU con suficiente RAM.
+- Opciones de despliegue: llama.cpp y Ollama (formato GGUF), y endpoints compatibles con el Hub; vLLM y TGI no son los motores naturales para GGUF, aunque existen adaptadores.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Rendimiento |
 |---|---|---|---|---|---|
-| ggufvault/Qwen3-8B-Base-i1-GGUF (este) | 8,19B | 32.768 | IQ4_XS (iMatrix) | Apache 2.0 | Hub HF, 5,1 GB |
-| ggufvault/Qwen3-8B-Base-GGUF | 8,19B | 32.768 | Q8_0, Q6_K, Q5_K_M, Q4_K_M | Apache 2.0 | Hub HF (repo hermano) |
-| Qwen/Qwen3-8B-Base | 8,19B | 32.768 | safetensors sin cuantizar | Apache 2.0 | Hub HF |
+| ggufvault/Qwen3-8B-Base-i1-GGUF | 8,19B | No disponible | Apache 2.0 | GGUF | No disponible |
+| Qwen/Qwen3-8B-Base (original) | 8,19B | No disponible | Apache 2.0 | Safetensors (precisión completa) | No disponible |
+| Otras cuantizaciones GGUF de Qwen3-8B-Base (p. ej., Q4_K_M, Q8_0) | 8,19B | No disponible | Apache 2.0 | GGUF | No disponible |
 
-La comparativa se limita a la familia Qwen3-8B porque los modelos comparables (otros cuantizados del mismo base) no constan en la información disponible.
+No se dispone de datos de rendimiento ni de especificaciones detalladas de las alternativas en la información proporcionada, por lo que la comparativa se limita a parámetros, formato y licencia.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base cuantizado, no un modelo ajustado para instrucciones: pese a que la plantilla ChatML está embebida, el comportamiento conversacional puede ser irregular comparado con una versión instruct.
-- La cuantización IQ4_XS introduce pérdida de precisión frente a los pesos originales; la cuantización K-Quant Q8_0 del repositorio hermano es preferible para usos sensibles.
-- Riesgo de alucinación típico de un modelo de 8B en preguntas factuales y tareas de razonamiento complejo; no se han publicado benchmarks para esta cuantización concreta.
-- La model card no indica la lista de idiomas soportados; no se debe asumir cobertura multilingüe sin verificación empírica.
-- Aunque la licencia Apache 2.0 permite uso comercial, la cuantización proviene de un repositorio de terceros (ggufvault) y no de la publicación oficial de Qwen; conviene verificar la integridad de los archivos y su procedencia.
-- El repositorio no registra descargas ni likes, y no dispone de evaluaciones comunitarias publicadas: el soporte y la validación son mínimos.
-- La ventana declarada es de 32.768 tokens, pero el rendimiento más allá de ciertos umbrales no está documentado para esta cuantización.
+- Modelo base: no está ajustado para instrucciones ni conversación; usarlo directamente como chatbot produce salidas subóptimas.
+- Cuantización GGUF: introduce pérdida de precisión respecto a los pesos originales; la magnitud de la degradación no está documentada para esta variante i1.
+- Sesgos: no documentados, pero heredados del corpus de entrenamiento de Qwen3; se recomienda auditoría antes de uso en producción.
+- Riesgo de alucinación: presente como en cualquier modelo generativo de texto; sin evaluaciones publicadas en esta ficha.
+- Limitaciones de contexto e idioma: no se especifican la ventana de contexto ni los idiomas soportados, lo que impide garantizar cobertura multilingüe.
+- Licencia Apache 2.0: permite uso comercial con atribución y aviso de cambios; sin embargo, el autor del repositorio (ggufvault) no ofrece garantías y la model card es mínima.
+- Repositorio de terceros: no es una publicación oficial de Alibaba; la trazabilidad de la conversión a GGUF no está documentada.
+- Fecha futura de publicación (diciembre de 2026): los metadatos no pueden verificarse de forma independiente con la información disponible.
 
 ## Enlaces
 
-- [Repositorio en Hugging Face](https://huggingface.co/ggufvault/Qwen3-8B-Base-i1-GGUF)
-- [Modelo base Qwen/Qwen3-8B-Base](https://huggingface.co/Qwen/Qwen3-8B-Base)
-- [Repositorio hermano con K-Quants estáticos](https://huggingface.co/ggufvault/Qwen3-8B-Base-GGUF)
-- [Perfil de ggufvault](https://huggingface.co/ggufvault)
-- [llama.cpp](https://github.com/ggml-org/llama.cpp)
+- Hugging Face: https://huggingface.co/ggufvault/Qwen3-8B-Base-i1-GGUF
+- Modelo base Qwen3-8B-Base: https://huggingface.co/Qwen/Qwen3-8B-Base (referenciado en los metadatos; no verificado en la búsqueda)
+- Otros enlaces (papers, blogs, repositorios, demos): no disponibles en la información proporcionada.

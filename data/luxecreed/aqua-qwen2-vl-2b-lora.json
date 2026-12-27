@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "LuxeCreed/Aqua-Qwen2-VL-2B-LoRA",
+  "slug": "luxecreed-aqua-qwen2-vl-2b-lora",
+  "author": "LuxeCreed",
+  "url": "https://huggingface.co/LuxeCreed/Aqua-Qwen2-VL-2B-LoRA",
+  "created_at": "2026-12-27T08:14:03.000Z",
+  "updated_at": "2026-12-27T08:14:58.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "image-text-to-text",
+  "library": "peft",
+  "languages": [
+    "zh"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "qwen2_vl",
+    "visual-question-answering",
+    "remote-sensing",
+    "floating-waste",
+    "image-text-to-text",
+    "zh",
+    "base_model:Qwen/Qwen2-VL-2B-Instruct",
+    "base_model:adapter:Qwen/Qwen2-VL-2B-Instruct",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 4374520,
+  "storage_human": "4 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2-VL-2B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

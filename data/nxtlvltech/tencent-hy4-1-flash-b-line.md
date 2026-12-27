@@ -1,97 +1,114 @@
 # nxtlvltech/Tencent-Hy4.1-Flash-B-Line
 
 ## Resumen
+Tencent-Hy4.1-Flash-B-Line es un hub de distribucion y cuantizacion derivado de tencent/Hy4.1-flash-INT4, mantenido por el autor nxtlvltech. No es un modelo propio, sino un repositorio empaquetado como co-diseno de pila completa (motor, cuantizaciones y drafters) optimizado especificamente para la B-Line v1.5.7 sobre hardware Intel Arc (Battlemage y Panther Lake). El pipeline declarado es image-text-to-text, con arquitectura MoE y capacidades multimodales (vision), lo que lo convierte en un modelo conversacional de imagen-texto con mezcla de expertos.
 
-Tencent Hy4.1-flash es un modelo multimodal de tipo image-text-to-text con arquitectura MoE (mixture of experts), desarrollado por Tencent. La ficha corresponde a un repositorio de cuantizaciones publicado por el usuario nxtlvltech bajo el nombre Tencent-Hy4.1-Flash-B-Line, derivado del modelo base tencent/Hy4.1-flash-INT4 y orientado especificamente a GPUs Intel Arc Pro de la familia Battlemage (B70 y B60).
+El problema que resuelve es practico: permitir ejecutar un modelo MoE multimodal cuantizado en tarjetas consumer y profesionales de Intel Arc con un equilibrio verificado entre tamano, precision y velocidad. Los paquetes incluidos van desde un «INT4-Main» casi sin perdida (80,53 GiB, KL = 0,00000) hasta un pack IQ2-XXS de 45,97 GiB pensado para 1-2 tarjetas Arc y configuraciones de 12, 16, 48, 64 y 96 GB. Se acompanan de un drafter afinado (DBlaze V3, 1,19 GiB) y paquetes de vision (SigLIP2-So400m) y Engram.
 
-El repositorio agrupa varios packs de cuantizacion (INT4 sin perdida, IQ3_S, IQ2_S, IQ2_XXS, mas componentes opcionales de vision y decodificacion especulativa) con el objetivo de reducir el peso del modelo desde 80,53 GiB hasta 45,97 GiB y hacerlo ejecutable en configuraciones de 1 a 4 tarjetas Arc Pro B70 o 2 a 4 Arc Pro B60, manteniendo metricas de acuerdo con el modelo de referencia (KL y top-1) documentadas por el autor.
-
-Su relevancia actual es que permite desplegar un modelo MoE multimodal de gran tamano en hardware Intel Arc de consumo profesional, con soporte de contexto declarado de hasta 1M tokens (con KV en int4) y decodificacion especulativa opcional que eleva el rendimiento hasta 44,4 tok/s en 3x Arc Pro B70.
+Es relevante ahora porque el ecosistema Intel Arc no dispone habitualmente de pilas tan integradas para modelos MoE multimodales de este tamano: el autor publica cifras medidas de prefill, decodificacion y compresion de calidad (KL, Brier, NIAH) que sirven como referencia para validar despliegues en produccion. La informacion disponible no detalla el numero total de parametros ni el emisor original de nivel de arquitectura de Hy4.1-flash; esos datos se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE multimodal (componente de vision SigLIP2) |
+| Arquitectura | MoE (mixture of experts) multimodal con vision; componentes Engram de 4 capas y decoder SigLIP2-So400m |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | hasta 1M tokens (con KV en int4, segun el autor) |
-| Tipos de cuantizacion | INT4-g128 lossless, IQ3_S, IQ2_S, IQ2_XXS, FP8-E4M3 (engram), Q8-g128 (vision) |
+| Longitud de contexto | 1M tokens nativos (4,63 GiB de KV; NIAH PASS a 1M) |
+| Tipos de cuantizacion | INT4 (oficial sin perdida), IQ3-S, IQ2-S, IQ2-XXS; ademas FP8-E4M3 (Engram), NF4-G32 (Engram), Q8 (vision SigLIP2) |
 | Idiomas soportados | no disponible |
-| Licencia | tencent-hy-1.0 (licencia "other") |
-| Formato de pesos | safetensors, compressed-tensors |
+| Licencia | tencent-hy-1.0 (license: other) |
+| Formato de pesos | safetensors (compressed-tensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE multimodal de Tencent con un modulo de vision separado basado en SigLIP2 (27 capas, resolucion hasta 2048x2048). El repositorio incluye un componente denominado Engram en formato nativo FP8-E4M3 de 4 capas (L1, L11, L21, L31) que el autor marca como requerido para la calidad completa y que se ejecuta desde RAM del host o NVMe sin ocupar VRAM.
+El modelo base es tencent/Hy4.1-flash-INT4, referenciado como modelo origen sobre el que se aplica cuantizacion. La arquitectura declarada en tags es MoE con capacidades multimodales (vision) y un componente Engram de 4 capas en formato HY41ENG1 (FP8-E4M3 o NF4-G32). El repositorio no ofrece informacion sobre datos de entrenamiento, número de tokens, composicion del dataset ni procesos de RLHF o DPO; esos datos no estan disponibles.
 
-La cuantizacion se realiza por dominios con matrices de importancia (imatrix de 5 dominios) y ofrece distintos equilibrios entre tamano y fidelidad: el pack INT4-Main es lossless (KL 0.00000, 100% top-1), mientras que los packs IQ3_S, IQ2_S e IQ2_XXS degradan progresivamente (KL 0.02085, 0.06291 y 0.11192; 95,62%, 91,25% y 89,69% de acuerdo top-1). Se incluye ademas un borrador especulativo DFly2.1 de 5 capas con KV e indice compartidos que acelera la generacion sin perder exactitud (exact_match). No se dispone de informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni procesos de RLHF o DPO.
+Las innovaciones documentadas son de despliegue y cuantizacion, no de entrenamiento: cuantizaciones con imatrix en 5 dominios y RCO que mantienen alta precision en atencion, tronco denso, router y Engram; packs que empaquetan 12,4 GB menos que IQ2_CH con mayor precision (38/44 = 86,4 % frente a 35/44 = 79,5 %); y un drafter afinado DBlaze-FT-Hy4.1-Flash V3 que reduce un 40,7 % el error de Brier y un 41,8 % las propuestas desperdiciadas frente al DFly2.1 stock. El motor B-Line v1.5.7 implementa prefill de expertos en frio con streaming PCIe, cache dinamico de expertos en VRAM con W-TinyLFU, decodificacion Wave-2 IQ XMX y una implementacion de decodificacion especulativa de 0,45 GiB de VRAM.
 
 ## Capacidades
-
-- Generacion de texto conversacional multi-turno.
-- Comprension de imagenes (image-text-to-text) mediante la torre de vision SigLIP2 opcional.
-- Razonamiento y matematicas (el autor reporta metricas por dominio en los packs cuantizados).
-- Tool calling y function calling (dominio "tool" evaluado con 92-97% de acuerdo top-1 segun el pack).
-- Decodificacion especulativa para acelerar la inferencia con DFly2.1.
-- Contexto largo: hasta 1M tokens con KV en int4 y prueba NIAH exacta documentada por el autor.
-- Modo de razonamiento con etiquetas think (segun la model card).
-- Capacidades multilingues: no disponibles.
+- Generacion de texto conversacional multi-turno con contexto nativo de hasta 1M tokens.
+- Procesamiento multimodal de imagen y texto (pipeline image-text-to-text) mediante vision SigLIP2-So400m AnyRes, con encode en 6,8-14,6 ms en GPU o modo CPU sin VRAM.
+- Razonamiento y utilidades de largo contexto: prueba NIAH PASS a 1M con 4,63 GiB de KV.
+- Decodificacion especulativa acelerada con DBlaze V3 (mejora sobre 7/7 posiciones greedy y 6/7 en chat).
+- Soporte de cuantizacion agresiva (INT4, IQ3-S, IQ2-S, IQ2-XXS) con packs separados de Engram (FP8 y NF4-G32) para ajustar memoria.
+- Compatibilidad con todo el lineup Intel Arc Battlemage y Panther Lake: Arc Pro B70/B65/B60/B50, Arc B580 y la iGPU Arc B390 de 64 GB.
+- No se documentan en la informacion disponible funcionalidades de tool calling, function calling, agentes multi-paso, audio ni modo thinking explicito.
 
 ## Casos de uso
-
-- Asistente conversacional multimodal en local: el modelo acepta imagenes y texto y puede mantener conversaciones multi-turno con contexto de hasta 1M tokens, lo que permite adjuntar documentos extensos o multiples imagenes en una misma sesion.
-- Atencion al cliente automatizada: con soporte de tool calling y contexto largo, puede integrarse con sistemas de tickets, CRM y bases de conocimiento para resolver consultas que requieran consultar APIs externas.
-- Analisis de documentos e imagenes en entornos aislados: al ejecutarse en GPUs Intel Arc Pro en local, es adecuado para sectores con requisitos de privacidad donde no se permite enviar datos a la nube.
-- Generacion asistida de codigo y tareas de razonamiento: el dominio "tool" y "math" evaluado por el autor sugiere uso en pipelines de asistencia al desarrollo y resolucion de problemas numericos.
-- Investigacion con contexto masivo: el soporte de 1M tokens con KV en int4 permite tareas de recuperacion sobre corpus largos (NIAH exacto reportado) para investigacion academica o analisis de logs.
-- Prototipado y evaluacion de decodificacion especulativa: el pack DFly2.1 permite experimentar con tecnicas de aceleracion de inferencia en entornos de investigacion.
-- Despliegue de bajo presupuesto en hardware Intel: los packs IQ2 e IQ3 estan disenados para caber en 2x B60 (48 GB) o 3x B70 (96 GB), lo que facilita pruebas de concepto sin infraestructura NVIDIA.
+- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con hasta 1M tokens de contexto, lo que permite mantener historiales extensos o bases de conocimiento inyectadas sin truncar; las cuantizaciones IQ2-XXS de 45,97 GiB encajan en 2 tarjetas Arc o configuraciones de 48-64 GB.
+- Analisis de imagenes en escritorio con GPU Intel: con el paquete Vision-Hy41 (0,87 GiB, lossless BF16) sobre Arc B580 de 12 GB o B50 de 16 GB, el modelo puede describir imagenes, extraer texto de capturas o responder preguntas sobre documentos fotografiados sin GPU dedicada de NVIDIA.
+- Asistentes de codigo y documentos tecnicos de gran longitud: con el pack INT4-Main (80,53 GiB, KL = 0,00000), el modelo sirve para revisar repositorios o especificaciones extensas explotando la ventana de 1M y el prefill de 2.495-2.859 tok/s entre 4K y 120K tokens en 4x Arc Pro B70.
+- Investigacion en multimodalidad sobre hardware accesible: el co-diseno de cuantizaciones (imatrix de 5 dominios, RCO) y drafters permite reproducir experimentos de vision-lenguaje con cifras de calidad y velocidad medidas, utiles para comparar aproximaciones de cuantizacion.
+- Despliegue de inferencia de bajo presupuesto en servidor EPYC + 1 tarjeta Arc Pro B70: el pack IQ2-XXS alcanza 1.236-1.278 PP y 73,7 tok/s de media no vista (T=1.0) con un maximo de 117,5 tok/s, suficiente para cargas internas de chat o generacion asistida con una sola tarjeta.
+- Procesamiento por lotes de alto rendimiento en 4x Arc Pro B70: con INT4-Main se mide C=8 a 331,2 tok/s, util para pipelines de resumen, clasificacion o generacion masiva con concurrencia moderada.
+- Portatiles Panther Lake con 64 GB: el paquete Engram-NF4-G32 (33,19 GiB, cos 0,9962) junto con el drafter DBlaze V3 permite ejecutar el modelo en iGPU Arc B390 con 0 GiB de VRAM dedicada para vision y Engram.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks tipo MMLU, HumanEval o GSM8K en la informacion disponible. El autor proporciona metricas de fidelidad de cuantizacion y rendimiento de inferencia, que se resumen a continuacion:
-
-| Pack | Tamano | KL medio | Acuerdo top-1 | Hardware | Tokens/s (plain / DFly2.1) |
-|---|---:|---:|---:|---|---:|
-| INT4-Main | 80,53 GiB | 0,00000 | 100,00% | 4x B70 (128 GB) | 30,3 / 37,0 |
-| INT4-Main | 80,53 GiB | 0,00000 | 100,00% | 3x B70 (96 GB) | 30,7 / no disponible |
-| 3xB70-96GB-IQ3S-Flagship | 71,14 GiB | 0,02085 | 95,62% | 3x B70 (96 GB) | 34,8 / 44,1-44,4 |
-| 2xB70-64GB-IQ2S-Mix | 57,56 GiB | 0,06291 | 91,25% | 2x B70 (64 GB) | 32,3 / 40,6-42,6 |
-| 2xB60-48GB-IQ2XXS-Mix | 45,97 GiB | 0,11192 | 89,69% | 2x B60 (48 GB) | 32,4 / no disponible |
+| Metrica | Valor | Contexto |
+|---|---:|---|
+| KL (INT4-Main) | 0,00000 | "Official Lossless", 100,00 % top-1 |
+| KL (3xB70 IQ3S-Flagship) | 0,01240 | Reduccion KL de -40,5 % frente a RCO |
+| KL (2xB70 IQ2S-Mix) | 0,04781 | Reduccion KL de -24,0 % |
+| KL (2xB60 IQ2XXS-Mix) | 0,11192 | 45,97 GiB |
+| Calidad pack IQ2-XXS | 38/44 (86,4 %) | frente a 35/44 (79,5 %) del IQ2_CH, 12,4 GB menores |
+| Prefill (PP), 1x B70 IQ2XXS | 1.236-1.278 tok/s | 4K-128K; 1.240 PP a 128K; 710 PP a 1M |
+| Decodificacion 1x B70, IQ2XXS, plain | 40,6 tok/s | T=1.0, sin drafter |
+| Decodificacion 1x B70, IQ2XXS + DBlaze V3 | 73,7 tok/s media / 117,5 pico | T=1.0, no vista |
+| Decodificacion 2x B70, IQ2XXS + DBlaze V3 | 130,0 media / 190,6 pico | T=1.0 |
+| Decodificacion 4x B70, IQ2XXS + DBlaze V3 | 161,6 media / 228,9 pico | T=1.0 |
+| Decodificacion INT4-Main, 4x B70 | 102,0 tok/s plain; 139,0 (237,0 pico) con DBlaze V3 | C=8: 331,2 tok/s |
+| Prefill INT4-Main | 2.495-2.859 tok/s | 4K-120K, 5/5 NIAH |
+| NIAH 1M | PASS | 4,63 GiB KV |
+| Encode de vision | 6,8-14,6 ms GPU | cos 0,9996-0,9999 |
+| DBlaze V3 frente a DFly2.1 | -40,7 % Brier, -41,8 % propuestas desperdiciadas | 7/7 greedy, 6/7 chat |
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 20,60 GiB y 27,12 GiB por tarjeta segun pack y configuracion (INT4-Main en 3x o 4x B70); el pack IQ2XXS cabe en 22,74 GiB por tarjeta en 2x B60.
-- GPU recomendadas: Intel Arc Pro B70 (hasta 4x para 128 GB) e Intel Arc Pro B60 (2x o 4x para 48/96 GB).
-- Compatibilidad con consumer GPU: no se documenta soporte para GPUs NVIDIA o AMD; los requisitos apuntan exclusivamente a Intel Arc Pro Battlemage con el runtime B-Line v1.5.4+.
-- Opciones de despliegue: B-Line (runtime propio del autor), con soporte de mmap o pread para el componente Engram en RAM/NVMe y de decodificacion especulativa DFly2.1.
-- Latencia y throughput: prefill de 4K de 312 a 471,9 tok/s en 3x y 4x B70; generacion de 30,3 a 44,4 tok/s segun pack y modo; con concurrencia C=4 en 4x B70 se reportan 88,5 tok/s.
-- La torre de vision SigLIP2 (0,62 GiB) puede ejecutarse en GPU o en CPU sin coste de VRAM.
+| Hardware | Pack | Prestaciones destacadas |
+|---|---|---|
+| 1x Arc Pro B70 (32 GB) | 2xB60-48GB-IQ2XXS-Mix | 40,6 tok/s plain; 73,7 media / 117,5 pico con DBlaze V3 |
+| 1x Arc Pro B70 + CPU escritorio 16T | 2xB60-48GB-IQ2XXS-Mix | 55,5 media / 92,8 pico con DBlaze V3; 1.256 PP |
+| 2x Arc Pro B60 / 48 GB | 2xB60-48GB-IQ2XXS-Mix | VRAM puro |
+| 2x Arc Pro B70 | 2xB70-64GB-IQ2S-Mix | 57,56 GiB, 256/256 expertos en VRAM |
+| 3x Arc Pro B70 (96 GB) o 4x Arc Pro B60 | 3xB70-96GB-IQ3S-Flagship | 71,14 GiB, 73,4-75,5 tok/s plain, 114,4-139,7 con drafter |
+| 4x Arc Pro B70 | INT4-Main | 80,53 GiB, 102,0 tok/s plain; 331,2 tok/s a C=8 |
+| Arc B580 (12 GB) / B50 (16 GB) | 2xB60-48GB-IQ2XXS-Mix | auto-fit via streaming y cache en VRAM |
+| Panther Lake Arc B390 (64 GB) | IQ2XXS-Mix + Engram-NF4-G32 | ejecucion en iGPU |
+
+- VRAM estimada: el pack mas pequeno ocupa 45,97 GiB en disco; los paquetes de soporte (DBlaze 1,19 GiB, Vision 0,87 GiB, Engram-NF4-G32 33,19 GiB, Engram-FP8 61,47 GiB) pueden residir en RAM del sistema. El motor usa un minimo de 0,45 GiB de VRAM para el drafter y de 0 a 0,000 GiB para vision o Engram en modo CPU/streaming.
+- GPU recomendadas: Arc Pro B70 (32 GB) como pilar, Arc Pro B60 (24 GB), B65, B50 (16 GB) y B580 (12 GB); el autor documenta soporte explicito para 1x a 4x tarjetas.
+- Cabe en GPU consumer Intel: Arc B580 (12 GB) y B50 (16 GB) se validan con auto-fit en VRAM; no hay datos sobre tarjetas NVIDIA o AMD en la informacion proporcionada.
+- Opciones de despliegue: la pila propietaria B-Line v1.5.7 (repositorio en GitHub) sobre Intel Arc; no se documentan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: los valores tabulados en la seccion de benchmarks son las mediciones publicadas; la latencia por token no se reporta de forma directa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Tencent-Hy4.1-Flash-B-Line (esta ficha) | no disponible | hasta 1M (KV int4) | 30-44 tok/s en Intel Arc Pro | tencent-hy-1.0 | Hugging Face, runtime B-Line |
-| tencent/Hy4.1-flash-INT4 (base) | no disponible | no disponible | referencia lossless (KL 0) | tencent-hy-1.0 | Hugging Face |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Aspecto | Tencent-Hy4.1-Flash-B-Line | Tencent-Hy4.1-flash-INT4 (base) | Otros modelos comparables |
+|---|---|---|---|
+| Tipo | Co-diseno cuantizado y motor B-Line | Modelo base oficial en INT4 | no disponible |
+| Parametros | no disponible | no disponible | no disponible |
+| Contexto | 1M nativo | no disponible | no disponible |
+| Licencia | tencent-hy-1.0 | no disponible | no disponible |
+| Disponibilidad | Hugging Face, Intel Arc | Hugging Face | no disponible |
+| Rendimiento | cifras KL, NIAH, tok/s medidas | sin perdida (referencia) | no disponible |
 
-No se dispone de informacion suficiente para comparar con otros modelos de la misma categoria.
+No se dispone de modelos comparables identificados en la informacion proporcionada; la comparativa se limita al modelo base.
 
 ## Limitaciones y advertencias
-
-- La informacion disponible corresponde a un repositorio de cuantizaciones mantenido por un tercero (nxtlvltech), no a la model card oficial de Tencent; la fidelidad de las metricas depende de las pruebas del autor.
-- Los packs IQ2 e IQ3 introducen perdida de calidad medible (KL de 0,02 a 0,11; acuerdo top-1 de 89,69% a 95,62%), lo que puede afectar tareas sensibles como matematicas o tool calling.
-- El componente Engram en FP8 es obligatorio para la calidad completa; omitirlo degrada el modelo.
-- La ejecucion esta orientada al runtime B-Line v1.5.4+ y a GPUs Intel Arc Pro Battlemage; no se documenta compatibilidad con vLLM, llama.cpp ni Ollama.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones independientes de sesgos.
-- Idiomas soportados no disponibles; no se puede garantizar un rendimiento multilingue fuera del ingles.
-- Restricciones comerciales: la licencia tencent-hy-1.0 ("other") debe revisarse antes de uso comercial; no se detallan los terminos en la informacion proporcionada.
-- El contexto de 1M tokens requiere KV en int4 y configuraciones de 3x o 4x B70; en configuraciones menores puede no estar disponible.
+- Las cifras de calidad y velocidad publicadas corresponden al motor B-Line v1.5.7 y al hardware Intel Arc descrito; no son extrapolables a otros backends o GPUs sin revalidacion.
+- La licencia tencent-hy-1.0 puede imponer condiciones de uso comercial; debe revisarse el archivo LICENSE antes de desplegar en produccion.
+- El modelo es un derivado cuantizado; las cuantizaciones agresivas (IQ2-S, IQ2-XXS) implican degradacion medible (KL 0,04781 y 0,11192) y perdida de calidad frente a INT4.
+- Riesgo de alucinacion: no se documentan evaluaciones especificas de veracidad o tasa de alucinacion en la informacion proporcionada.
+- Idiomas soportados no disponibles; no se puede garantizar calidad multilingue.
+- Sesgos conocidos: no documentados en la model card.
+- El co-diseno depende de software propietario (B-Line) y de un drafter afinado; la ausencia del paquete Engram-FP8 o de Engram-NF4-G32 puede impedir alcanzar la calidad completa segun el propio autor.
+- El contexto de 1M requiere 4,63 GiB de KV adicionales, lo que puede agotar VRAM en tarjetas de 12-16 GB.
+- El repositorio ocupa 508,6 GB, por lo que el almacenamiento y la anchura de banda de descarga son restrictivos.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/nxtlvltech/Tencent-Hy4.1-Flash-B-Line
 - Modelo base: https://huggingface.co/tencent/Hy4.1-flash-INT4
-- Repositorio del runtime B-Line: https://github.com/nxtlvlyt/b-line
+- Motor B-Line v1.5.7: https://github.com/nxtlvlyt/b-line/releases/tag/v1.5.7
+- Drafter DBlaze-FT-Hy4.1-Flash: https://huggingface.co/nxtlvltech/DBlaze-FT-Hy4.1-Flash

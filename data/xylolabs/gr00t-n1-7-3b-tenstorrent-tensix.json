@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/GR00T-N1.7-3B-Tenstorrent-Tensix",
   "created_at": "2026-12-04T22:33:48.000Z",
-  "updated_at": "2026-12-20T04:14:28.000Z",
+  "updated_at": "2026-12-26T21:05:26.000Z",
   "license": "nvidia-open-model-license",
   "license_family": "oss",
   "pipeline_tag": "robotics",

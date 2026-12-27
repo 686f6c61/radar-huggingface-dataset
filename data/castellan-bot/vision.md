@@ -2,92 +2,84 @@
 
 ## Resumen
 
-Castellan-bot/vision es un repositorio de modelos ONNX de detección de objetos publicados por el proyecto Castellan, un bot de Clash of Clans que juega a partir de la captura de pantalla. El repositorio agrupa tres detectores: `home.onnx` y `builder.onnx`, derivados de RF-DETR Small de Roboflow y reentrenados para localizar edificios en la aldea principal y en la Base del Constructor, y `units.onnx`, una red propia de menor tamano (3 MB) que procesa tres fotogramas consecutivos para detectar unidades en batalla junto con su bando.
+El repositorio `castellan-bot/vision` agrupa los modelos de deteccion de objetos que utiliza Castellan, un bot de codigo abierto para Clash of Clans que juega capturando la pantalla. El paquete incluye cuatro ficheros ONNX: `home.onnx` (30 MB) y `builder.onnx` (30 MB) son instancias de RF-DETR Small, un detector de objetos de Roboflow basado en DETR, afinadas a partir de los pesos publicados; `units.onnx` y `builder_units.onnx` (3 MB cada uno) son redes pequenas propias entrenadas sobre secuencias de tres imagenes consecutivas para localizar unidades y su bando durante una batalla.
 
-El modelo resuelve el problema de percepcion visual de un agente que debe interpretar la interfaz del juego en tiempo real sin acceso a la API ni a la memoria del proceso. Su relevancia practica radica en que los tres detectores caben en el repositorio (0,1 GB) y estan exportados a ONNX para ejecutarse en CPU, lo que permite desplegar el pipeline de vision en equipos sin GPU dedicada.
-
-La ficha se centra en el pipeline como conjunto; los pesos derivados de RF-DETR Small parten de un transformer de deteccion con arquitectura DETR, mientras que `units.onnx` es una red convolucional o hibrida propia del autor cuyo detalle arquitectonico no se publica.
+La relevancia practica del repositorio es limitada fuera del proyecto: esta especializado en un unico videojuego, no publica idiomas soportados, no incluye datos de benchmarks y no expone el dataset de entrenamiento (las imagenes pertenecen a Supercell y no se distribuyen). El proyecto constituye un ejemplo aplicable de pipeline de vision por computador sobre ONNX que puede ejecutarse en CPU, con cuatro modelos que el bot descarga automaticamente en el primer arranque. El repo ocupa 0,1 GB, usa licencia Apache 2.0 y se actualizo por ultima vez el 26 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RF-DETR Small (transformer de deteccion tipo DETR) para `home.onnx` y `builder.onnx`; red propia de tres fotogramas para `units.onnx` |
+| Arquitectura | RF-DETR Small (home.onnx y builder.onnx) y redes propias de tres fotogramas (units.onnx y builder_units.onnx) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica: modelo de vision) |
-| Tipos de cuantizacion | no disponible; exportado a ONNX (tamano 30 MB por detector de edificios y 3 MB para `units.onnx`) |
-| Idiomas soportados | no disponible; la model card indica que los modelos solo conocen el juego tal como era en diciembre de 2026, en ingles |
-| Licencia | Apache-2.0 |
-| Formato de pesos | ONNX |
-| Modelo base | roboflow/rf-detr-small |
-| Pipeline | object-detection |
-| Tamano del repositorio | 0,1 GB |
-| Ubicacion de clases | Los nombres de clase estan embebidos en los ficheros ONNX |
+| Longitud de contexto | no disponible (modelos de vision, no texto) |
+| Tipos de cuantizacion | no disponible; los pesos se distribuyen ya exportados a ONNX |
+| Idiomas soportados | no disponible; la model card indica que solo reconocen el juego tal y como era en diciembre de 2026, en ingles |
+| Licencia | apache-2.0 |
+| Formato de pesos | ONNX (`home.onnx`, `builder.onnx`, `units.onnx`, `builder_units.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-Los detectores `home.onnx` y `builder.onnx` se obtienen reentrenando RF-DETR Small a partir de los pesos publicados por Roboflow. RF-DETR es una familia de detectores basados en transformer con decoder tipo DETR, orientada a deteccion de objetos en tiempo real y con entrenamiento por transferencia desde checkpoints previos. `units.onnx` es una red disenada por el autor que toma tres imagenes consecutivas como entrada, lo que introduce informacion temporal para distinguir unidades y su bando en secuencias de batalla.
+`home.onnx` y `builder.onnx` parten de `roboflow/rf-detr-small`, un detector de objetos de la familia DETR (Transformer de deteccion con consultas aprendidas y asignacion bipartita) desarrollado por Roboflow, y fueron reentrenados a partir de los pesos publicados. Detectan edificios en la aldea principal y en la Base del Constructor respectivamente, con nombres de clase incrustados en el propio fichero ONNX. `units.onnx` y `builder_units.onnx` son redes mas ligeras (3 MB) disenadas por el autor que reciben tres fotogramas consecutivos como entrada y devuelven las unidades en batalla junto con su bando.
 
-El entrenamiento se realizo con imagenes generadas de aldeas y batallas y se evaluo sobre imagenes reales. El autor documenta el procedimiento en una guia de entrenamiento dentro del repositorio Castellan. Las imagenes de entrenamiento no se publican porque los graficos pertenecen a Supercell. No se especifican el numero de imagenes, el numero de clases, la resolucion de entrada ni si se aplicaron tecnicas de aumento adicionales.
+El entrenamiento se realizo sobre imagenes generadas de aldeas y batallas, con evaluacion posterior sobre imagenes reales; el procedimiento se documenta en la guia de entrenamiento del repositorio. El dataset original no se publica por derechos de Supercell sobre el arte del juego. No se indican numero de tokens, composicion detallada del dataset, uso de RLHF o DPO ni innovaciones de decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes de pantalla del juego: edificios en la aldea principal (`home.onnx`), edificios en la Base del Constructor (`builder.onnx`) y unidades en batalla con identificacion del bando (`units.onnx`).
-- Inferencia en CPU sin GPU dedicada, segun la model card.
-- Deteccion con informacion temporal acotada a tres fotogramas en el caso de `units.onnx`.
-- Correspondencia con un unico dominio visual: la apariencia del juego en diciembre de 2026.
-- No se anuncian capacidades de generacion de texto, razonamiento, codigo, matematicas, tool calling, agentes, audio ni multimodalidad general.
-- Idiomas: no disponibles; la model card solo menciona el ingles como idioma en que se presenta el juego.
+- Deteccion de objetos de tipo edificio sobre capturas de la aldea principal (`home.onnx`) y de la Base del Constructor (`builder.onnx`).
+- Deteccion de unidades en batalla con identificacion del bando, empleando contexto temporal de tres imagenes consecutivas (`units.onnx`, `builder_units.onnx`).
+- Inferencia en CPU, sin necesidad de GPU, gracias al formato ONNX y al tamano reducido de los modelos.
+- Nombres de clase disponibles dentro de los propios ficheros ONNX, lo que permite consumir las predicciones sin un mapeo externo.
+- No soporta generacion de texto, razonamiento, codigo, matematicas, tool calling, agentes, vision generalista ni capacidades multilingues fuera del reconocimiento visual de elementos del juego en ingles.
 
 ## Casos de uso
 
-- Bot de juego automatizado sobre captura de pantalla: los detectores traducen la imagen a una lista de objetos con clase y caja, y el planificador del bot decide la siguiente accion tipo toque o desplazamiento. `home.onnx` y `builder.onnx` cubren la gestion de la aldea y `units.onnx` el reparto de amenazas en batalla.
-- Analisis automatizado de bases: detectar la posicion de cada edificio permite comparar diseños de aldeas o generar estadisticas de distribucion defensiva a partir de capturas.
-- Control de calidad de un pipeline de bot: contar unidades y edificios detectados por fotograma sirve para detectar perdidas de reconocimiento tras actualizaciones de la interfaz.
-- Prototipado de agentes visuales: como ejemplo de pipeline ONNX ligero para agentes que interpretan interfaces desde pixeles, sin necesitar GPU.
-- Seguimiento temporal de partidas: `units.onnx` sobre tres fotogramas puede alimentar un registro de unidades visibles y su bando a lo largo de una batalla.
-- Evaluacion comparativa de detectores: RF-DETR Small reentrenado frente a los pesos originales de Roboflow sirve como caso de estudio de ajuste fino de un detector DETR a un dominio muy concreto.
-- Despliegue en equipos modestos: al ser ONNX y de entre 3 y 30 MB por modelo, se puede ejecutar con `onnxruntime` en CPU en cualquier maquina que corra el bot.
+- Automatizacion de bots de juego: Castellan descarga los cuatro ONNX al arrancar y ejecuta inferencia sobre cada captura de pantalla para identificar edificios y unidades antes de decidir la siguiente accion.
+- Desarrollo de bots de Clash of Clans similares: el repositorio ofrece modelos RF-DETR ya afinados sobre aldeas y batallas que pueden reutilizarse como punto de partida o compararse con detectores propios.
+- Clasificacion y localizacion de unidades en tiempo real: `units.onnx` y `builder_units.onnx` usan tres fotogramas para distinguir el bando de cada unidad, una tarea dificil de resolver con un unico frame.
+- Analisis offline de grabaciones: los modelos pueden procesarse sobre frames extraidos de videos de partidas para construir estadisticas de composicion de aldeas o unidades desplegadas.
+- Despliegue en entornos sin GPU: los ficheros ONNX se ejecutan en CPU con un runtime ligero, adecuado para contenedores de bajo coste o dispositivos embebidos.
+- Referencia de pipeline de datos sinteticos: la guia de entrenamiento del repositorio describe como generar imagenes de aldeas y batallas para entrenar detectores cuando no se dispone de capturas etiquetadas.
+- Punto de partida para fine-tuning con RF-DETR: `home.onnx` y `builder.onnx` parten de pesos RF-DETR Small y pueden adaptarse a otros dominios visuales que requieran deteccion sobre imagenes generadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que los modelos se probaron sobre imagenes reales tras entrenarse con imagenes generadas, pero no aporta metricas (mAP, precision, recall, latencia).
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU, segun la model card ("They run on a normal processor"); no se indican cifras de latencia ni de throughput.
-- VRAM estimada en GPU: no disponible; por tamano de los ficheros (30 MB por detector de edificios y 3 MB para `units.onnx`) el uso de memoria deberia medirse en cientos de MB contando el entorno de ejecucion, pero no se ofrece el dato.
-- GPU recomendadas: no disponibles; al ser modelos ONNX ejecutables en CPU, no requieren una GPU concreta.
-- Compatibilidad con GPU de consumo: previsiblemente si, dado el tamano reducido, aunque no se publica ninguna medicion.
-- Opciones de despliegue: `onnxruntime` (CPU o GPU) y cualquier runtime compatible con ONNX; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un detector de vision.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible en la informacion proporcionada; al tratarse de ficheros ONNX y de modelos de 3 MB y 30 MB, la ejecucion en memoria es muy reducida.
+- GPU recomendadas: no se indica ninguna; la model card afirma que los modelos corren "en un procesador normal".
+- Cabe en GPU de consumo: si, en cualquier GPU con soporte de ejecucion ONNX (CUDA o DirectML), aunque no se proporciona lista concreta.
+- Opciones de despliegue: el repositorio distribuye los pesos en formato ONNX, por lo que se pueden cargar con cualquier runtime compatible con ONNX. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano del repo / pesos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| castellan-bot/vision | Detector de objetos ONNX (RF-DETR Small + red propia) | 0,1 GB (30 MB + 30 MB + 3 MB) | no aplica | Apache-2.0 | Hugging Face, 0 descargas, 0 likes |
-| roboflow/rf-detr-small | Detector DETR base del que derivan `home.onnx` y `builder.onnx` | no disponible en la informacion proporcionada | no aplica | no disponible en la informacion proporcionada | Hugging Face (modelo base citado) |
-| Otros detectores de objetos generales (YOLO, DETR) | Deteccion de objetos | no disponible en la informacion proporcionada | no aplica | no disponible | no disponible |
+| `castellan-bot/vision` (RF-DETR Small afinado + redes propias) | no disponible | no disponible | sin benchmarks publicados | Apache 2.0 | Hugging Face, 0 descargas |
+| `roboflow/rf-detr-small` (modelo base) | no disponible | no disponible | benchmarks de RF-DETR publicados en el repositorio de Roboflow | no disponible en la informacion | Hugging Face |
+| Detector DETR generalista (p. ej. DETR original de Facebook) | no disponible | no disponible | no disponible en la informacion | no disponible | Hugging Face |
+| YOLO (variant pequeña) | no disponible | no disponible | no disponible en la informacion | no disponible | disponibilidad publica general |
 
-La comparacion con modelos generales no puede cuantificarse porque no se han aportado resultados de benchmarks ni parametros de los modelos alternativos. La diferencia principal frente al modelo base es el dominio: castellan-bot/vision esta especializado en capturas de Clash of Clans en su estado de diciembre de 2026.
+La comparativa se limita al modelo base `roboflow/rf-detr-small` y a dos familias de detectores genericas; no se dispone de datos de rendimiento para ninguno de los competidores en la informacion proporcionada, por lo que la superioridad o inferioridad de `castellan-bot/vision` no se puede afirmar.
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: los tres detectores solo reconocen el juego tal como era en diciembre de 2026 y en ingles; cualquier cambio de arte, interfaz o idioma puede degradar o invalidar la deteccion.
-- Sesgo de datos sinteticos: el entrenamiento usa imagenes generadas y la validacion se hizo sobre imagenes reales sin metricas publicadas, por lo que la brecha entre dominio sintetico y real no esta cuantificada.
-- Riesgo de alucinacion de detecciones: como todo detector de objetos, puede producir falsos positivos en capturas fuera de distribucion (por ejemplo, pantallas de carga o menus) no presentes en el entrenamiento.
-- Datos de entrenamiento no publicados: las imagenes pertenecen a Supercell y no se liberan, lo que impide reproducir el entrenamiento.
-- Licencia: los pesos se publican bajo Apache-2.0, pero los graficos del juego sobre los que operan estan sujetos a los derechos de Supercell. El proyecto es fan-made, no afiliado ni patrocinado por Supercell.
-- Uso en produccion: el repositorio tiene 0 descargas y 0 likes y se creo el 23 de diciembre de 2026, por lo que no existe evidencia publica de uso ni de mantenimiento.
-- No se documentan parametros, resolucion de entrada, numero de clases ni requisitos de version de `onnxruntime`, lo que complica la integracion reproducible.
-- Uso del bot: automatizar el juego puede contravenir los terminos de servicio del desarrollador; el modelo es solo el componente de percepcion del bot.
+- Dominio muy restringido: los modelos solo reconocen elementos de Clash of Clans tal y como aparecian en diciembre de 2026 y en ingles; cualquier cambio de arte, interfaz o idioma puede degradar su precision.
+- Riesgo de alucinacion: como todo detector de objetos, puede generar falsos positivos y falsos negativos, especialmente con capturas reales frente a las imagenes sinteticas de entrenamiento.
+- Sesgos conocidos: dependen del arte de Supercell y de la distribucion de las imagenes sinteticas generadas para entrenar; no hay analisis de sesgos publicado.
+- Restricciones de licencia: el codigo y los pesos se publican bajo Apache 2.0, pero las imagenes de entrenamiento no se distribuyen precisamente por pertenecer a Supercell. El proyecto es un fan project sin afiliacion, respaldo ni patrocinio de Supercell, lo que conviene revisar antes de un uso comercial del bot.
+- No apto para tareas generales de vision: no es un detector de proposito general ni un modelo multimodal, por lo que no debe emplearse fuera de su dominio.
+- Sin datos de benchmarks ni de hardware recomendado; cualquier evaluacion en produccion debe hacerla el usuario con sus propias imagenes.
+- Modelo con 0 descargas y 0 likes en Hugging Face, lo que significa que no cuenta con validacion de la comunidad ni soporte mantenido fuera del repositorio del autor.
 
 ## Enlaces
 
-- Repositorio del modelo en Hugging Face: https://huggingface.co/castellan-bot/vision
-- Repositorio Castellan: https://github.com/ZerNico/castellan
-- Guia de entrenamiento del autor: https://github.com/ZerNico/castellan/blob/main/docs/training.md
-- Proyecto RF-DETR de Roboflow: https://github.com/roboflow/rf-detr
+- Repositorio en Hugging Face: https://huggingface.co/castellan-bot/vision
 - Modelo base: https://huggingface.co/roboflow/rf-detr-small
+- Repositorio de Castellan: https://github.com/ZerNico/castellan
+- Guia de entrenamiento: https://github.com/ZerNico/castellan/blob/main/docs/training.md
+- Repositorio de RF-DETR: https://github.com/roboflow/rf-detr

@@ -2,120 +2,130 @@
 
 ## Resumen
 
-Parakeet TDT-CTC 0.6B (ja) en formato LiteRT es una conversión del modelo de reconocimiento automático del habla `nvidia/parakeet-tdt_ctc-0.6b-ja` de NVIDIA, orientada a la inferencia completamente local en dispositivos móviles y edge. Desarrollada por la comunidad `litert-community`, empaqueta la arquitectura FastConformer híbrida TDT-CTC (0.6B parámetros) en archivos `.tflite` para la API `CompiledModel` de LiteRT, lo que permite transcribir audio japonés con puntuación en Android, Raspberry Pi o navegador sin depender de la nube.
+litert-community/parakeet-tdt_ctc-0.6b-ja es una conversión a LiteRT (`.tflite`) del modelo de reconocimiento automático de voz en japonés nvidia/parakeet-tdt_ctc-0.6b-ja, orientada a inferencia totalmente en dispositivo (GPU móvil, NPU o CPU) mediante la API `CompiledModel` de LiteRT. El modelo original es un FastConformer híbrido con cabeceras TDT y CTC de 0,6B parámetros, desarrollado por NVIDIA dentro de la familia Parakeet, que transcribe audio en japonés con puntuación.
 
-El modelo resuelve el problema del ASR de baja latencia y privacidad en japonés: procesa ventanas de 5 segundos (log-mel `[1, 80, 500]`) a través de un encoder FastConformer que produce estados `[1, 1024, 63]` y un decoder TDT con LSTM y red conjunta sobre un vocabulario de 3072 tokens más blank y 5 duraciones. Se distribuyen cuatro variantes (float32 e int8, cada una en modo stateless y stateful), con la rama TDT separada en firmas `encode` y `decode` compatibles con el sample oficial de LiteRT, de modo que el `TdtDecoder` del repositorio `litert-samples` funciona sin cambios.
+La relevancia de esta ficha radica en que permite ejecutar ASR en japonés sin conexión en teléfonos Android y placas embebidas, con latencias medidas de decenas de milisegundos por ventana de 5 segundos en un Galaxy S26 (NPU) y de 6,89 ms en una Raspberry Pi 5 con la variante int8 stateful. El paquete incluye cuatro variantes de pesos (float32 e int8, estáticas y con estado) más un `tokenizer.json` convertido desde el modelo SentencePiece de NeMo, con paridad de decodificación verificada.
 
-Su relevancia actual radica en las mediciones en dispositivo: en un Galaxy S26 con LiteRT 2.2.0, la variante f32 alcanza 63.6 ms p50 en GPU (ML Drift) y 30.3 ms p50 en NPU (QNN/HTP) para la ventana de 5 s, y la variante i8 stateful corre en una Raspberry Pi 5 a 6.89 ms p50 en CPU con XNNPACK a 4 hilos. La licencia CC-BY-4.0 y el requisito de atribución lo hacen aprovechable en productos comerciales, aunque existen limitaciones conocidas de compilación en GPUs Mali y Adreno para la variante cuantizada.
+La ventana de audio procesada es fija de 5 segundos (features log-mel `[1, 80, 500]`), por lo que el uso típico implica trocear el audio en ventanas de esa duración. El modelo es de solo japonés y se distribuye bajo licencia CC BY 4.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | FastConformer híbrida TDT-CTC (Token-and-Duration Transducer + CTC), encoder FastConformer + decoder LSTM + joint network |
-| Parametros totales | 0.6B (según nombre y model card del modelo base) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (procesa ventanas de 5 s; log-mel `[1, 80, 500]` → estados `[1, 1024, 63]`) |
-| Tipos de cuantizacion | float32 exacto y int8 dynamic-range quantization (DRQ) |
-| Idiomas soportados | Japonés (`ja`) con puntuación |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | LiteRT `.tflite` (`parakeet_tdt_ctc_0.6b_ja_5s_f32.tflite`, `_i8.tflite`, `_f32_stateful.tflite`, `_i8_stateful.tflite`) + `tokenizer.json` |
-
-Detalles adicionales del paquete: tamaño del repo 6.0 GB; tamaños de archivo 2.4 GB (f32) y 608 MB (i8) por variante; vocabulario de 3078 salidas (3072 tokens + blank id 3072 + 5 duraciones `[0, 1, 2, 3, 4]`); preprocessing NeMo idéntico (16 kHz mono, preemphasis 0.97, n_fft 512, ventana 25 ms, hop 10 ms, 80 bins mel, normalización media/var por característica).
+| Arquitectura | FastConformer híbrido Transducer (TDT + CTC) |
+| Parámetros totales | 0,6B (0,6b según el identificador del modelo) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica; ventana fija de audio de 5 s (`[1, 80, 500]` log-mel) |
+| Tipos de cuantización | float32 y int8 dynamic-range (DRQ) |
+| Idiomas soportados | japonés (ja) |
+| Licencia | cc-by-4.0 |
+| Formato de pesos | LiteRT `.tflite` (encode/decode); `tokenizer.json` |
+| Librería | litert |
+| Tamaño del repositorio | 6,0 GB |
+| Firma `encode` | entrada log-mel `[1, 80, 500]` f32; salida estados `[1, 1024, 63]` f32 |
+| Firma `decode` | estados `[1, 1024, 63]`, tokens `[1, 64]` i32, LSTM h/c `[2, 1, 640]`; salida logits `[1, 63, 64, 3078]`, nuevas h/c |
+| Vocabulario | 3072 tokens + blank (id 3072) + 5 duraciones TDT `[0, 1, 2, 3, 4]` |
+| Preprocesado | 16 kHz mono, preemphasis 0.97, n_fft 512, win 25 ms, hop 10 ms, 80 bins mel, normalización media/var por feature |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es NVIDIA Parakeet TDT-CTC 0.6B en japonés, una arquitectura híbrida que combina un encoder FastConformer (variante eficiente de Conformer con downsampling) con dos cabezas de decodificación: TDT (Token-and-Duration Transducer), que predice simultáneamente tokens y duraciones, y CTC. La conversión a LiteRT separa la rama TDT en dos firmas: `encode`, que recibe log-mel `[1, 80, 500]` float32 y devuelve estados `[1, 1024, 63]` float32, y `decode`, que recibe los estados, ids de token `[1, 64]` int32 y dos estados LSTM `[2, 1, 640]`, y devuelve logits `[1, 63, 64, 3078]` junto con los nuevos estados. En las variantes stateful se expone además una firma `decode_1` de paso único y un `decode` de 4 tokens, lo que reduce drásticamente el número de llamadas frente al bucle stateless de 64 tokens.
+El modelo base es un FastConformer con cabeceras de Token-and-Duration Transducer (TDT) y CTC. La conversión a LiteRT expone la rama TDT en dos firmas: `encode` (el encoder FastConformer, que transforma features log-mel de 5 s en 63 estados de 1024 dimensiones) y `decode` (red de predicción LSTM más la red conjunta, que produce logits de 3078 dimensiones: 3072 tokens, blank y 5 duraciones). Este diseño coincide con el del ejemplo oficial de reconocimiento de voz de LiteRT para `parakeet-tdt-0.6b-v3`, de modo que el `TdtDecoder` del sample funciona sin cambios.
 
-No se proporcionan en la información disponible datos sobre el corpus de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO). La conversión LiteRT no reentrena: mide fidelidad frente a NeMo sobre una lectura de prueba en japonés de 137 s (preámbulo de la Constitución de Japón, Wikimedia Commons, CC0) procesada como 28 ventanas de 5 s. La variante f32 reproduce exactamente las 28/28 ventanas con CER 0.0000 frente a la salida de `transcribe()` de NeMo; la variante i8 (DRQ) coincide en 14/28 ventanas con CER 0.0610. En dispositivo (Pixel 8a GPU, f32), los ids TDT greedy reproducen exactamente el decode de escritorio/NeMo, con correlación de salida del encoder de 0.9999 (diferencia absoluta máxima 0.07).
+Existen dos variantes de grafo: una sin estado, con decodificación de 64 tokens por paso, y otra con estado, con `decode` de 4 tokens más una firma `decode_1` de un solo paso, que acelera notablemente la decodificación. Los datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO) no se detallan en la información proporcionada. La conversión sí documenta fidelidad: en un test de lectura en japonés de 137 s procesado como 28 ventanas de 5 s, la variante f32 coincide exactamente con `transcribe()` de NeMo en 28/28 ventanas (CER 0,0000), mientras que la int8 coincide en 14/28 con CER 0,0610. En escritorio, la correlación de la salida de `encode` frente a NeMo fp32 es 1,000 (diferencia máxima absoluta 1,6e-05); en GPU del Pixel 8a con f32, la correlación es 0,9999 (diferencia máxima 0,07).
 
 ## Capacidades
 
-- Reconocimiento automático del habla en japonés con puntuación, a partir de audio de 16 kHz mono procesado en ventanas de 5 segundos.
-- Decodificación híbrida TDT (token y duración) y CTC, con blank id 3072 y duraciones `[0, 1, 2, 3, 4]`.
-- Inferencia totalmente local en dispositivo (on-device), sin servicios en la nube.
-- Ejecución en GPU móvil (ML Drift / OpenCL, `LITERT_CL`) y NPU Hexagon (QNN/HTP) mediante compilación ahead-of-time, además de CPU con XNNPACK.
-- Ejecución en navegador mediante LiteRT.js y WebGPU (soportado por la librería, aunque las pruebas registradas no llegaron a ejecutarse).
-- Compatibilidad directa con el `TdtDecoder` del sample oficial de LiteRT para `parakeet-tdt-0.6b-v3`.
-- Tokenizador en formato HF-tokenizers (`tokenizer.json`) con paridad de decodificación verificada frente al SentencePiece de NeMo.
-- No se documentan capacidades de tool calling, agentes, visión ni audio más allá de ASR.
+- Reconocimiento automático de voz en japonés con puntuación, en modo offline y en dispositivo.
+- Transducción TDT con modelado explícito de duraciones `[0, 1, 2, 3, 4]`, lo que reduce emisiones de blank y pasos de decodificación.
+- Cabecera CTC disponible en el modelo base (la conversión expone la rama TDT).
+- Procesamiento por ventanas fijas de 5 segundos con features log-mel.
+- Ejecución en GPU móvil (ML Drift/OpenCL), NPU Hexagon (QNN/HTP mediante compilación ahead-of-time) y CPU (XNNPACK), con LiteRT y LiteRT.js.
+- Compatibilidad directa con el `TdtDecoder` del sample oficial de LiteRT.
+- Decodificación greedy verificada con paridad exacta frente a NeMo en la variante f32.
+- No dispone de capacidades de visión, tool calling, agentes ni razonamiento multi-paso: es un modelo exclusivamente de ASR.
 
 ## Casos de uso
 
-- Transcripción local en aplicaciones Android: integrar los `.tflite` mediante `CompiledModel` y la GPU/NPU del terminal para dictado o subtitulado sin enviar audio a servidores; en un Galaxy S26 la ventana de 5 s se procesa en 30.3 ms p50 en NPU y 63.6 ms p50 en GPU, lo que permite transcripción prácticamente en tiempo real.
-- Subtitulado y actas de reuniones en japonés: procesar el audio en ventanas de 5 s con la variante stateful (decode de 4 tokens + `decode_1`) para reducir llamadas de decodificación y mantener latencia baja en streaming.
-- Asistentes de voz embebidos en kioscos o electrodomésticos: la variante i8 de 608 MB corre en CPU en una Raspberry Pi 5 a 6.89 ms p50 (stateful, 4 hilos, XNNPACK), adecuada para dispositivos sin GPU.
-- Investigación y archivística de audio japonés: transcripción por lotes en hardware de bajo coste con la variante i8, aceptando un CER de 0.0610 frente a NeMo a cambio de 608 MB de huella de memoria.
-- Aplicaciones de privacidad y cumplimiento normativo: al ejecutarse íntegramente en el dispositivo, el audio no sale del terminal, lo que encaja en escenarios sanitarios, legales o corporativos con requisitos de confidencialidad.
-- Prototipado web: emplear LiteRT.js 2.5.3 con WebGPU para demos en navegador, teniendo en cuenta que las pruebas registradas en Chromium 151 sobre M4 Max no llegaron a ejecutarse.
-- Validación de pipelines de ASR: usar la variante f32 como referencia exacta (CER 0.0000 frente a NeMo en las 28 ventanas de prueba) para verificar implementaciones propias de preprocesado y decodificación.
+- Dictado y transcripción en aplicaciones Android sin conexión: el modelo cabe en el dispositivo y, con la variante f32 en la GPU del Pixel 8a, transcribe más rápido que en tiempo real por ventana de 5 s; la variante i8 en CPU de Raspberry Pi 5 logra 6,89 ms p50 por ventana stateful, adecuado para asistentes de voz locales.
+- Subtitulado y actas de reuniones en japonés: troceando el audio en ventanas de 5 s y encadenando el decodificador TDT se obtiene texto con puntuación, útil en herramientas de notas que no pueden enviar audio a la nube por privacidad.
+- Atención al cliente telefónica en japonés: la ejecución en NPU (30,3 ms p50 en Galaxy S26 con QNN/HTP) permite reconocimiento de baja latencia en centros de llamadas con requisitos de soberanía de datos.
+- Dispositivos IoT y robótica con Raspberry Pi: la variante i8 stateful sobre CPU/XNNPACK con 4 hilos (6,89 ms p50 por ventana) habilita comandos de voz locales en placas de bajo coste.
+- Transcripción de archivos históricos o de archivo en japonés: el modelo base reporta CER 6,4 en JSUT basic5000, 7,1 en Common Voice 8 y 9,0 en TEDxJP-10K, cifras razonables para archivado masivo en local.
+- Evaluación y prototipado en navegador: existe soporte de LiteRT.js con WebGPU, aunque las pruebas registradas con Chromium 151 en M4 Max no llegaron a ejecutarse; sirve como vía de integración para demos web una vez resuelto el despliegue.
+- Integración en pipelines de accesibilidad: transcripción en tiempo real de voz a texto en aplicaciones de ayuda a personas con discapacidad auditiva, con procesamiento local y sin dependencia de red.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de precisión (WER/CER sobre datasets estándar, MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos de rendimiento son mediciones en dispositivo y de fidelidad de conversión:
+Calidad del modelo base (NeMo, según la model card de `nvidia/parakeet-tdt_ctc-0.6b-ja`):
 
-| Variante | Plataforma | Runtime | Resultado (5 s) |
-|---|---|---|---|
-| f32 | Galaxy S26 | LiteRT 2.2.0, GPU (ML Drift) | 63.6 ms p50 |
-| f32 | Galaxy S26 | LiteRT 2.2.0, NPU (QNN/HTP) | 30.3 ms p50 |
-| f32 stateful | Galaxy S26 | LiteRT 2.2.0, GPU (ML Drift) | 63.0 ms p50 |
-| f32 stateful | Galaxy S26 | LiteRT 2.2.0, NPU (QNN/HTP) | 30.3 ms p50 |
-| i8 | Galaxy S26 | LiteRT 2.2.0, GPU / NPU | No ejecutado: `compile_failed` / `aot_compile_failed` |
-| i8 | Raspberry Pi 5 | LiteRT 2.2.0.dev20260804, CPU/XNNPACK 4 hilos | 110 ms p50 |
-| i8 stateful | Raspberry Pi 5 | LiteRT 2.2.0.dev20260804, CPU/XNNPACK 4 hilos | 6.89 ms p50 |
-| f32 | Pixel 8a (Tensor G3 / Mali-G715) | LiteRT 2.1.5, GPU | encode 239 ms, decode 95 ms por llamada; ~2.1 s por ventana de 5 s |
-| i8 | Pixel 8a | LiteRT 2.1.5, CPU | encode 1157 ms, decode 380 ms por llamada |
-| Cualquiera | Chromium 151 en M4 Max | LiteRT.js 2.5.3, WebGPU | No ejecutado |
+| Conjunto | CER |
+|---|---|
+| JSUT basic5000 | 6,4 |
+| Common Voice 8 | 7,1 |
+| TEDxJP-10K | 9,0 |
 
-Fidelidad de conversión (lectura japonesa de 137 s, 28 ventanas de 5 s):
+Fidelidad de la conversión LiteRT frente a NeMo (test de 137 s, 28 ventanas de 5 s):
 
-| Variante | Ventanas idénticas a NeMo `transcribe()` | CER frente a NeMo |
+| Variante | Ventanas idénticas a NeMo | CER frente a NeMo |
 |---|---|---|
-| f32 | 28 / 28 | 0.0000 |
-| i8 (DRQ) | 14 / 28 | 0.0610 |
+| f32 | 28/28 | 0,0000 |
+| i8 (DRQ) | 14/28 | 0,0610 |
+
+Rendimiento medido en dispositivo (edge-compat, ventana de 5 s):
+
+| Variante | Dispositivo / runtime | Latencia p50 | Estado |
+|---|---|---|---|
+| f32 | Galaxy S26, LiteRT 2.2.0, GPU (ML Drift) | 63,6 ms | OK (2026-08-27) |
+| f32 | Galaxy S26, LiteRT 2.2.0, NPU (QNN/HTP) | 30,3 ms | OK (2026-08-27) |
+| f32 | Chromium 151 en M4 Max, LiteRT.js 2.5.3, WebGPU | no ejecutado | No ejecutado (2026-08-13) |
+| f32 stateful | Galaxy S26, GPU (ML Drift) | 63,0 ms | OK (2026-08-27) |
+| f32 stateful | Galaxy S26, NPU (QNN/HTP) | 30,3 ms | OK (2026-08-27) |
+| i8 | Galaxy S26, GPU (ML Drift) | no ejecutado | `compile_failed` (2026-08-27) |
+| i8 | Galaxy S26, NPU (QNN/HTP) | no ejecutado | `aot_compile_failed` (2026-08-27) |
+| i8 | Raspberry Pi 5, LiteRT 2.2.0.dev20260804, CPU/XNNPACK 4 hilos | 110 ms | OK (2026-08-31) |
+| i8 stateful | Raspberry Pi 5, CPU/XNNPACK 4 hilos | 6,89 ms | OK (2026-08-31) |
+| i8 stateful | Galaxy S26, GPU / NPU | no ejecutado | fallo de compilación (2026-08-27) |
 
 ## Requisitos de hardware
 
-- Huella de pesos: 2.4 GB para las variantes float32 y 608 MB para las int8; el repositorio completo ocupa 6.0 GB.
-- GPU móviles compatibles: se ha verificado la ejecución f32 en Pixel 8a (Mali-G715) y Galaxy S26 (Snapdragon 8 Elite Gen 5) mediante `LITERT_CL` (delegación completa: 1862/1862 y 2083/2083 nodos). La variante i8 falla al compilar en GPU Mali (error `Unable to parse bc coord for BATCH axis` en ML Drift OpenCL, reproducido en LiteRT 2.1.3 y 2.1.5) y también en la GPU del Galaxy S26.
-- NPU: la variante f32 funciona en la NPU Hexagon (QNN/HTP) del Galaxy S26 tras compilación ahead-of-time; la i8 falla con `aot_compile_failed`.
-- CPU: la variante i8 funciona en Raspberry Pi 5 con LiteRT 2.2.0.dev20260804 y XNNPACK a 4 hilos; en Pixel 8a la i8 se ejecuta en CPU con tiempos de encode 1157 ms y decode 380 ms.
-- Tiempos de compilación en Pixel 8a: 25–37 s para f32 en GPU y 5.2 s para i8 en CPU.
-- No cabe en GPUs de consumo de gama alta con 24 GB de VRAM en formato LiteRT únicamente; para servidores y escritorio el modelo base se distribuye en formato NeMo, no documentado en esta información.
-- Opciones de despliegue documentadas: LiteRT `CompiledModel` (Android, Linux), LiteRT.js (navegador, WebGPU) y el sample oficial de reconocimiento de voz de `litert-samples`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia estimada: 30.3 ms p50 por ventana de 5 s en NPU del Galaxy S26; ~2.1 s end-to-end por ventana en Pixel 8a con f32 en GPU usando el bucle stateless; 6.89 ms p50 en Raspberry Pi 5 con la i8 stateful. El throughput no se reporta de forma explícita.
+- Tamaño de pesos: 2,4 GB por variante float32 y 608 MB por variante int8 (más 0,5 MB de tokenizer).
+- Memoria: la variante int8 (608 MB) es la única realista para móviles de gama media y Raspberry Pi; la f32 requiere al menos ~2,4 GB de memoria disponible para los pesos, más buffers de activación.
+- GPU recomendadas: GPU móviles compatibles con ML Drift/OpenCL (Mali-G715 en Pixel 8a, Adreno en Galaxy S26 con Snapdragon 8 Elite Gen 5). En Pixel 8a la f32 delega completamente (1862/1862 y 2083/2083 nodos en `LITERT_CL`).
+- NPU: Hexagon (QNN/HTP) en Galaxy S26 mediante compilación ahead-of-time, con 30,3 ms p50 en f32.
+- CPU: XNNPACK en Raspberry Pi 5 con 4 hilos; la i8 stateful alcanza 6,89 ms p50.
+- Limitación conocida: la variante i8 falla al compilar en GPU Mali (`Unable to parse bc coord for BATCH axis` en el codegen OpenCL de ML Drift; reproducido en LiteRT 2.1.3 y 2.1.5) y también en la GPU Adreno del Galaxy S26; en Pixel 8a la i8 se ejecuta correctamente en CPU.
+- Despliegue: LiteRT `CompiledModel` (Android), LiteRT.js con WebGPU (navegador, sin ejecución verificada en Chromium 151 sobre M4 Max), y CPU/XNNPACK en Linux embebido. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, dado que es un modelo de ASR en `.tflite`.
+- Latencia: entre 6,89 ms y 110 ms p50 por ventana de 5 s según variante y dispositivo; con la variante f32 en GPU del Pixel 8a la transcripción es más rápida que el tiempo real.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato / despliegue | Idiomas | Precisión medida | Licencia |
+| Modelo | Tipo | Parámetros | Contexto / ventana | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| litert-community/parakeet-tdt_ctc-0.6b-ja | 0.6B | LiteRT `.tflite`, on-device | japonés | CER 0.0000 (f32) y 0.0610 (i8) frente a NeMo en 28 ventanas | CC-BY-4.0 |
-| nvidia/parakeet-tdt_ctc-0.6b-ja (modelo base) | 0.6B | NeMo (no LiteRT) | japonés | Referencia de la conversión; métricas de benchmark no disponibles aquí | No disponible en esta información |
-| parakeet-tdt-0.6b-v3 (usado en el sample de LiteRT) | 0.6B | LiteRT, mismo layout de grafo | No disponible en esta información | No disponible | No disponible en esta información |
+| litert-community/parakeet-tdt_ctc-0.6b-ja | ASR japonés, LiteRT `.tflite` | 0,6B | Ventana fija de 5 s | CC BY 4.0 | Hugging Face (213 descargas) |
+| nvidia/parakeet-tdt_ctc-0.6b-ja (base) | ASR japonés, NeMo/PyTorch | 0,6B | no disponible en la información | no disponible en la información | Hugging Face (modelo base) |
+| nvidia/parakeet-tdt-0.6b-v3 | ASR, LiteRT, multilingüe | 0,6B | igual layout encode/decode | no disponible en la información | Hugging Face; usado en el sample oficial de LiteRT |
 
-No se dispone de datos suficientes en la información proporcionada para comparar con otros motores ASR on-device (por ejemplo Whisper en LiteRT) en precisión, tamaño y latencia.
+No se han publicado resultados de benchmarks de otros modelos comparables en la información disponible. La única comparación cuantitativa documentada es la fidelidad frente a NeMo (CER 0,0000 en f32 y 0,0610 en i8 sobre el test de 137 s).
 
 ## Limitaciones y advertencias
 
-- Solo japonés: la model card indica `language: ja`; no hay soporte multilingüe.
-- Ventana fija de 5 segundos: el audio debe trocearse en ventanas `[1, 80, 500]`; las transcripciones se recomponen por ventanas, lo que puede afectar a la coherencia entre segmentos.
-- La variante i8 pierde fidelidad: solo 14/28 ventanas coinciden con NeMo y el CER sube a 0.0610 frente a 0.0000 en f32.
-- La variante i8 no compila en GPU Mali ni en la GPU del Galaxy S26 (`compile_failed`), y falla en la NPU Hexagon (`aot_compile_failed`); en esos dispositivos debe usarse la f32 o ejecutar la i8 en CPU.
-- La ejecución en navegador con LiteRT.js 2.5.3 y WebGPU no llegó a ejecutarse en las pruebas registradas (Chromium 151, M4 Max).
-- No se han probado dispositivos Tensor G5 en esta conversión; la compatibilidad con Adreno se infiere del layout del grafo del sample oficial `parakeet-tdt-0.6b-v3`.
-- El tamaño de 2.4 GB de las variantes f32 limita su uso a dispositivos con suficiente almacenamiento y memoria.
-- Licencia CC-BY-4.0: permite uso comercial, pero exige atribución. Debe verificarse la licencia del modelo base de NVIDIA antes de producción.
-- Riesgo de alucinación y errores propios de ASR en audio ruidoso, con acentos marcados o vocabulario técnico; no se documentan métricas de WER en condiciones reales.
-- No es un modelo de lenguaje general: no genera texto libre, no razona ni soporta tool calling.
-- Etiquetas de razonamiento (`think`) no aplicables: el modelo no es de razonamiento conversacional.
+- El modelo es exclusivamente japonés; no cubre otros idiomas.
+- Ventana fija de 5 segundos: el audio más largo debe trocearse en ventanas, con riesgo de cortes en palabras si no se solapan.
+- La variante int8 pierde fidelidad frente a NeMo (CER 0,0610, 14/28 ventanas idénticas), mientras que la f32 es exacta.
+- La variante i8 no compila en GPU Mali ni en la GPU Adreno medida; requiere CPU o revisión del codegen.
+- La variante f32 no se ha ejecutado en navegador con WebGPU (`did not run`).
+- Tensor G5 no fue probado en esta conversión.
+- Riesgo de alucinación inherente a los modelos ASR en audio ruidoso o con acentos no representados; no se han publicado análisis de sesgo lingüístico en la información disponible.
+- Licencia CC BY 4.0: permite uso comercial con atribución; es necesario conservar la referencia a litert-community y a NVIDIA como origen del modelo base.
+- El repositorio ocupa 6,0 GB por incluir las cuatro variantes; en producción conviene descargar solo el archivo `.tflite` necesario.
+- El modelo base (NeMo) y el convertido difieren en formato y runtime; no es sustituible directamente en pipelines de PyTorch sin adaptar la carga.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/litert-community/parakeet-tdt_ctc-0.6b-ja
-- Modelo base: https://huggingface.co/nvidia/parakeet-tdt_ctc-0.6b-ja
-- Sample oficial de LiteRT: https://github.com/google-ai-edge/litert-samples/tree/main/samples/litert/speech_recognition
-- Ficha de compatibilidad f32: https://github.com/john-rocky/edge-compat/blob/main/cards/parakeet-tdt_ctc-0.6b-ja__parakeet_tdt_ctc_0.6b_ja_5s_f32/CARD.md
-- Ficha de compatibilidad f32 stateful: https://github.com/john-rocky/edge-compat/blob/main/cards/parakeet-tdt_ctc-0.6b-ja__parakeet_tdt_ctc_0.6b_ja_5s_f32_stateful/CARD.md
-- Ficha de compatibilidad i8: https://github.com/john-rocky/edge-compat/blob/main/cards/parakeet-tdt_ctc-0.6b-ja__parakeet_tdt_ctc_0.6b_ja_5s_i8/CARD.md
-- Ficha de compatibilidad i8 stateful: https://github.com/john-rocky/edge-compat/blob/main/cards/parakeet-tdt_ctc-0.6b-ja__parakeet_tdt_ctc_0.6b_ja_5s_i8_stateful/CARD.md
-- Repositorio edge-compat: https://github.com/john-rocky/edge-compat
+- https://huggingface.co/litert-community/parakeet-tdt_ctc-0.6b-ja
+- https://huggingface.co/nvidia/parakeet-tdt_ctc-0.6b-ja
+- https://github.com/google-ai-edge/litert-samples/tree/main/samples/litert/speech_recognition
+- https://github.com/john-rocky/edge-compat/blob/main/cards/parakeet-tdt_ctc-0.6b-ja__parakeet_tdt_ctc_0.6b_ja_5s_f32/CARD.md
+- https://github.com/john-rocky/edge-compat/blob/main/cards/parakeet-tdt_ctc-0.6b-ja__parakeet_tdt_ctc_0.6b_ja_5s_f32_stateful/CARD.md
+- https://github.com/john-rocky/edge-compat/blob/main/cards/parakeet-tdt_ctc-0.6b-ja__parakeet_tdt_ctc_0.6b_ja_5s_i8/CARD.md
+- https://github.com/john-rocky/edge-compat/blob/main/cards/parakeet-tdt_ctc-0.6b-ja__parakeet_tdt_ctc_0.6b_ja_5s_i8_stateful/CARD.md

@@ -2,93 +2,93 @@
 
 ## Resumen
 
-MicroDuck sock-pick es una política de aprendizaje por refuerzo para el robot bípedo MicroDuck de Pollen Robotics, entrenada por el usuario cagataydev. Su tarea es concreta: el robot se agacha, agarra con el pico un calcetín suelto en el suelo y vuelve a incorporarse. Una única política controla simultáneamente las patas, la cabeza y el pico, lo que evita diseñar controladores separados por articulación.
+MicroDuck Sock Pick es una política de control robótico (no un modelo de lenguaje) publicada por el usuario cagataydev en Hugging Face, consistente en un ajuste fino del modelo base pollen-robotics/microduck-object-grasp-v3. El modelo controla el robot bípedo de bajo coste MicroDuck de Pollen Robotics para que se agache, muerda un calcetín y se levante con él; si el pico sube vacío, detecta el fallo y reintenta. Resuelve el problema de la manipulación de tejidos deformables (cloth manipulation) en robótica de bajo coste mediante una política entrenada en simulación y transferida a hardware real.
 
-El modelo parte del checkpoint `pollen-robotics/microduck-object-grasp-v3` y se ha afinado con RL en MuJoCo Warp, lo que permite entrenar miles de robots simulados en paralelo. Es relevante porque demuestra que una política entrenada íntegramente en simulación puede resolver una tarea de manipulación con deformables (tela) y, además, se distribuye en ONNX con la normalización integrada para ejecutarse a 50 Hz en el propio robot.
+Técnicamente es una política de aprendizaje por refuerzo exportada a ONNX, con observación de 65 dimensiones y salida de 15 acciones (desplazamientos articulares en radianes) a 50 Hz. Se entrenó con PPO sobre 4.096 robots simulados en MuJoCo Warp y se validó en MuJoCo estándar. Es relevante porque demuestra sim-to-real para una tarea de agarre de tejidos sin percepción visual: la política no ve el calcetín y muerde siempre en el mismo punto, a unos 5,5 cm delante de los dedos.
 
-No obstante, conviene subrayar que es un checkpoint intermedio (el 400 de un entrenamiento en curso) y que nunca se ha probado en un robot físico. El repositorio, no obstante, aparece con un tamaño de 0.0 GB y cero descargas en el momento de la consulta.
+El repositorio ocupa 0,0 GB y registra 122 descargas y 1 like en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Política de control entrenada por RL (MLP de política, red de observaciones/acciones típica de la familia MicroDuck); no es un transformer ni un modelo de lenguaje |
+| Arquitectura | Política de aprendizaje por refuerzo (PPO) exportada a ONNX; arquitectura de red no detallada en la información disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (no aplica: control reactivo con 65 observaciones por paso a 50 Hz) |
-| Tipos de cuantizacion | ONNX cuantizado; el modelo base es `pollen-robotics/microduck-object-grasp-v3` (tag `base_model:quantized`) |
-| Idiomas soportados | no disponible (modelo de robótica, sin entrada/salida textual) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (no aplica; política de control con observación de 65 dimensiones y salida de 15 acciones a 50 Hz) |
+| Tipos de cuantizacion | no disponible (pesos en ONNX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | en (etiqueta de la model card; no aplica como modelo de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | ONNX (`policy.onnx`) |
+| Formato de pesos | ONNX (policy.onnx) |
 
 ## Arquitectura y entrenamiento
 
-La política recibe los 65 valores de observación de la familia de políticas de MicroDuck y emite 15 objetivos articulares a 50 Hz. La normalización se aplica dentro del modelo exportado, por lo que el consumidor debe pasar el vector de observaciones sin preprocesar. La arquitectura concreta (número de capas y neuronas) no está detallada en la model card.
+Se trata de una política de control entrenada mediante aprendizaje por refuerzo con el algoritmo PPO sobre 4.096 instancias del robot MicroDuck simuladas en MuJoCo Warp, y evaluada posteriormente en MuJoCo estándar. La política consume un vector de observación de 65 componentes: velocidad angular del cuerpo (índices 0-2), dirección de la gravedad en el marco del cuerpo (3-5), posiciones articulares relativas a la pose de pie (6-20), velocidades articulares (21-35), la salida anterior (36-50), la posición objetivo de mordida (51-53, fijada en 0,09 m delante del centro del cuerpo), diez componentes sin uso (54-63) y un comando de boca sin uso con valor de cerrado (-0,0873) en el índice 64. La salida son 15 desplazamientos articulares en radianes respecto a la pose de pie, ejecutados a 50 Hz. La pose de pie y el orden de las articulaciones están incluidos en los metadatos del archivo ONNX.
 
-El entrenamiento se realizó mediante aprendizaje por refuerzo en MuJoCo Warp con 4096 robots y calcetines de tela simulados, usando el código de entrenamiento de Pollen Robotics (`microduck_rl`) y partiendo de `microduck-object-grasp-v3`. El checkpoint publicado es el número 400 de una ejecución que continúa. Se incorporan en simulación el modelo de servomotor, el retardo de comandos y el filtro de objetivos propio del robot. El pico simulado usa una fricción de 1.0; por debajo de ~0.8 el calcetín se satisface que resbale, y la fricción real del pico no se ha medido.
+La política se ajustó a partir de pollen-robotics/microduck-object-grasp-v3 y no depende de percepción visual: siempre muerde en el mismo punto, aproximadamente 5,5 cm delante de los dedos. Las versiones anteriores están etiquetadas de v1 a v5; esta es la v6, preparada para la próxima validación en el robot físico. El código de entrenamiento y los modelos 3D del robot son de Pollen Robotics, con los modelos 3D del vídeo bajo CC BY-NC-SA 4.0.
 
 ## Capacidades
 
-- Tarea principal: agacharse, sujetar un calcetín y levantarse, con una sola política para patas, cabeza y pico.
-- Pico cerrado tras la tarea (se mantiene cerrado al terminar).
-- Ejecución abierta a 50 Hz con 15 objetivos articulares.
-- Objetivo fijo por defecto: 9 cm por delante del centro del cuerpo y 2 cm por detrás del borde cercano del calcetín; configurable entre 0.065 y 0.12 m por delante y hasta ±0.04 m lateralmente.
-- No es un modelo de lenguaje ni de visión: no tiene capacidades de texto, código, matemáticas ni visión semántica.
-- No soporta tool calling, agentes multi-paso ni razonamiento lingüístico; su "razonamiento" es puramente reactivo en espacio de observaciones.
+- Manipulación de tejidos deformables: agacharse, morder un calcetín y levantarse sosteniéndolo.
+- Detección implícita de fallo: si el pico sube vacío, la política reintenta la maniobra.
+- Generalización en simulación: 92% de éxito sobre 5.120 intentos con un calcetín no visto durante el entrenamiento.
+- Control en bucle cerrado a 50 Hz con observaciones de estado propio (velocidades, gravedad, articulaciones) sin visión.
+- Exportación a ONNX para inferencia con onnxruntime.
+- Integración con el ecosistema Quack (Find moves → Hub search → cargar la política → ejecutar sock-pick).
+- Capacidades de lenguaje, tool calling, agentes, visión o audio: no disponibles (no es un modelo de lenguaje).
 
 ## Casos de uso
 
-- Demostración de manipulación de deformables en robots bípedos de bajo coste: el robot ejecuta una tarea de recogida de tela con una sola política, útil para validar entornos de RL con objetos deformables.
-- Investigación en transferencia sim-to-real: el checkpoint sirve como línea base para medir la brecha entre simulación y hardware real (fricción, latencia, servo real).
-- Benchmark de comparación de checkpoints: al ser el checkpoint 400 de una serie, permite comparar versiones sucesivas del mismo entrenamiento y verificar mejoras en tasa de agarre.
-- Educación y robótica DIY: adecuado para que estudiantes carguen `policy.onnx` y observen la ejecución de una política entrenada por RL en un robot de escritorio.
-- Pruebas de fricción y materiales: con el pico modificado se pueden repetir los ensayos de agarre con fricción variable, ya que la model card documenta que el agarre se deteriora bajo 0.8.
-- Evaluación de robustez frente a variación de la posición del objetivo: la capacidad de reconfigurar el objetivo (±4 cm lateral, 6.5–12 cm frontal) permite testear generalización espacial.
-- Validación de pipelines de RL escalables: sirve como referencia de configuración de MuJoCo Warp con 4096 entornos paralelos para el entrenamiento de otras tareas.
+- Demostración de sim-to-real en robótica de bajo coste: validar en hardware MicroDuck real una política entrenada íntegramente en MuJoCo Warp, comparando el 92% simulado con el resultado físico (2 de 9 en versiones anteriores).
+- Investigación en manipulación de tejidos deformables: usar sock-pick como política base o de referencia para experimentos de agarre de tela sin percepción visual.
+- Aprendizaje por refuerzo y currículum de entrenamiento: reutilizar el código de entrenamiento y el entorno de simulación de Pollen Robotics para entrenar políticas con PPO sobre 4.096 robots paralelos.
+- Pipeline de evaluación automática: insertar policy.onnx en un banco de pruebas en MuJoCo para medir tasas de éxito y caídas de forma reproducible (5.120 intentos en simulación).
+- Educación y divulgación en robótica: el flujo en Quack (cargar la política desde el Hub y ejecutar sock-pick en 8 segundos) permite mostrar refuerzo y sim-to-real con un robot de escritorio.
+- Prototipado de tareas domésticas concretas: recogida de calcetines u otras prendas pequeñas como paso inicial hacia tareas de orden en el hogar con robots asequibles.
+- Integración como política de referencia en pipelines de onnxruntime: la API de una sola llamada (observación de 65 valores float32 → 15 acciones) facilita su uso en bucle de control a 50 Hz.
 
 ## Benchmarks y rendimiento
 
-Resultados en simulación (MuJoCo con modelo de servomotor, retardo de comandos y filtro de objetivos), sobre 48 calcetines no vistos en entrenamiento:
+| Metrica | Resultado |
+|---|---|
+| Simulacion (MuJoCo) | Calcetin sostenido en el 92% de 5.120 intentos, sin caidas |
+| Robot real | Versiones anteriores: 2 de 9 intentos; la v6 esta pendiente de evaluacion |
+| Generalizacion | Calcetin no visto en entrenamiento, evaluado en simulacion |
 
-| Categoría | Calcetines | Sujetados |
-|---|---|---|
-| Planos, < 15 mm de altura | 7 | 4 |
-| 15–30 mm de altura | 15 | 4 |
-| Arrugados, > 30 mm | 26 | 17 |
-| **Total** | **48** | **25** |
-
-Todos los 48 calcetines fueron mordidos y el robot no cayó. "Sujetado" significa mantener el calcetín entre ambas mitades del pico y a al menos 3 cm del suelo durante un segundo. No se han publicado resultados de benchmarks en la información disponible para comparar con otros modelos; no se dispone de MMLU, HumanEval ni métricas análogas (no aplican a este tipo de modelo).
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible; no aplican a una politica de control robótico.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el fichero ONNX es pequeño (el repositorio ocupa 0.0 GB) y no requiere GPU para inferencia.
-- GPU recomendadas: ninguna; puede ejecutarse en CPU.
-- Cabe en cualquier GPU consumer (RTX 4090, RTX 3060, etc.) o incluso en dispositivo embebido junto al robot.
-- Opciones de despliegue: ONNX Runtime (método recomendado), ejecución directa en el robot con la librería `microduck`, y cualquier runtime con soporte ONNX.
-- Latencia y throughput: 50 Hz nominales por diseño (periodo de 20 ms); no se han publicado mediciones reales de latencia, solo el diseño de la familia. La ejecución completa de la tarea dura 4 segundos.
-- Requiere control de seguridad en hardware: mantener al robot supervisado y listo para sujetarlo durante las pruebas.
+- VRAM estimada: no disponible. El repo ocupa 0,0 GB y la política se exporta a ONNX de pequeño tamaño, pero no se publican el número de parámetros ni el tamaño del archivo.
+- GPU recomendadas: no se especifican; al ser una política de control de baja dimensión (observación 65, salida 15) puede ejecutarse en CPU con onnxruntime, según el ejemplo de la model card.
+- GPU de consumo: no disponible de forma explícita; por el tamaño del repositorio y la arquitectura de la tarea, es compatible con hardware modesto, incluido el propio robot MicroDuck.
+- Opciones de despliegue: onnxruntime (ejemplo oficial con huggingface_hub), flujo de Quack (Find moves → Hub search → learn → run sock-pick) y simulación en MuJoCo o MuJoCo Warp.
+- Latencia y throughput: inferencia a 50 Hz (50 veces por segundo), ejecución de sock-pick en 8 segundos según la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| cagataydev/microduck-sock-pick | Política RL (ONNX) | Agarre de calcetín con MicroDuck | no disponible | Hugging Face |
-| pollen-robotics/microduck-object-grasp-v3 | Política RL (base) | Agarre genérico de objetos | no disponible | Hugging Face |
-| MicroDuck other policies (familia Pollen) | Políticas RL | Otras tareas en MicroDuck | no disponible | Hugging Face / GitHub |
+| Modelo | Tipo | Relacion | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| cagataydev/microduck-sock-pick | Politica RL para MicroDuck, ONNX | Finetune de microduck-object-grasp-v3 | 92% en 5.120 intentos en simulacion | no disponible | Hugging Face |
+| pollen-robotics/microduck-object-grasp-v3 | Politica RL para MicroDuck | Modelo base | no disponible | no disponible | Hugging Face |
+| Versiones v1 a v5 de sock-pick | Versiones anteriores | Predecesoras | Robot real: 2 de 9 intentos (en versiones anteriores) | no disponible | Tags v1-v5 en el repo |
+
+No se han identificado en la información disponible otros modelos comparables de manipulación de tejidos para robots bípedos de bajo coste.
 
 ## Limitaciones y advertencias
 
-- Nunca se ha ejecutado en un robot físico: solo entrenamiento y validación en simulación. La model card pide explícitamente supervisión y estar listo para sujetar al robot.
-- La fricción del pico simulado es 1.0; por debajo de ~0.8 el calcetín resbala. La fricción real del pico con tela no está medida, por lo que el rendimiento real puede ser peor.
-- Es el checkpoint 400 de una ejecución en curso: se esperan versiones posteriores y posibles cambios en el rendimiento.
-- Tasa de éxito en simulación moderada: 25 de 48 calcetines (52 %); los calcetines planos (< 15 mm) tienen un éxito de 4/7 y los de 15–30 mm de 4/15.
-- Licencia no declarada: restricciones de uso comercial no disponibles; debe consultarse al autor antes de uso comercial.
-- No es un modelo de lenguaje: no admite texto, idiomas, visión ni razonamiento simbólico.
-- Depende de una colocación concreta del calcetín (borde cercano a 3–4 cm de la punta de los dedos); desviaciones grandes fuera del rango configurable probablemente fallen.
+- La política no ve el calcetín: muerde siempre en el mismo punto (0,09 m delante del centro del cuerpo, unos 5,5 cm delante de los dedos). Cualquier variación de posición fuera de la ventana prevista (2 a 5 cm delante de los dedos, con 10 cm de espacio libre alrededor) puede hacer fallar la tarea.
+- Riesgo de caída en el robot real: la model card advierte explícitamente de que puede caerse y recomienda cargar la batería y permanecer junto al robot durante la ejecución.
+- Desfase sim-to-real: el 92% en simulación no se ha confirmado aún en hardware; las versiones previas consiguieron el calcetín en 2 de 9 intentos en el robot físico y la v6 está pendiente de evaluar.
+- Licencia del modelo no disponible: la model card no indica la licencia, por lo que no se puede confirmar el uso comercial. Los modelos 3D del vídeo son CC BY-NC-SA 4.0 (no comercial).
+- Idioma: la etiqueta del repositorio es en; no aplica como modelo multilingüe.
+- Alto riesgo de alucinación, sesgos de lenguaje y contexto: no aplican, al no ser un modelo de lenguaje.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/cagataydev/microduck-sock-pick
 - Modelo base: https://huggingface.co/pollen-robotics/microduck-object-grasp-v3
-- Repositorio MicroDuck: https://github.com/pollen-robotics/microduck
-- Código de entrenamiento RL: https://github.com/pollen-robotics/microduck_rl
+- Repositorio MicroDuck (Pollen Robotics): https://github.com/pollen-robotics/microduck
+- Quack (cliente del ecosistema): https://github.com/cagataycali/quack-the-microduck
+- Licencia CC BY-NC-SA 4.0: https://creativecommons.org/licenses/by-nc-sa/4.0/
+- Vídeo de demostración: https://huggingface.co/cagataydev/microduck-sock-pick/resolve/main/media/sock-pick.mp4

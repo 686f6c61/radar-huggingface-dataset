@@ -1,91 +1,98 @@
 # Younicorn/mT5_multilingual_XLSum-ONNX
 
 ## Resumen
+Younicorn/mT5_multilingual_XLSum-ONNX es una conversión a ONNX Runtime del modelo csebuetnlp/mT5_multilingual_XLSum, un modelo mT5 de la familia T5 entrenado para resumen automático multilingüe. El repositorio reúne en un mismo espacio diferentes precisiones cuantizadas (fp16, fp8, int16, q4f16, yd-q4sf16 y mxfp4) organizadas como grafos ONNX con pesos externos, de modo que cualquier programa ONNX Runtime (Python, C++, C#, transformers.js) pueda cargarlas directamente.
 
-`Younicorn/mT5_multilingual_XLSum-ONNX` es una conversión a ONNX del modelo `csebuetnlp/mT5_multilingual_XLSum`, un modelo de resumen automático multilingüe basado en la arquitectura mT5 (encoder-decoder transformer). Lo publica el usuario Younicorn como una colección de grafos ONNX en múltiples precisiones (fp16, fp8, int16, yd-q4sf16, q4f16 y mxfp4) dentro de un único repositorio, con pesos externos adyacentes. El objetivo es facilitar el despliegue en entornos de inferencia variados: Python, C++, C#, transformers.js, navegador (WebGPU/WASM), TensorRT o NPU.
+La relevancia del proyecto es práctico: elimina la necesidad de convertir o cuantizar el modelo uno mismo, y ofrece variantes de 874 MB a 2.993 MB con métricas de fidelidad y calidad medidas por el autor. Es útil para despliegues ligeros de resumen de noticias o documentos en GPU, CPU, NPU y navegador (WebGPU/WASM).
 
-El modelo resuelve la tarea de summarization (generación de resúmenes de texto) en más de 40 idiomas, incluyendo español, inglés, chino, árabe, hindi, ruso, portugués y muchos otros. Su relevancia actual radica en que ofrece versiones cuantizadas (4 y 8 bits) con métricas de fidelidad y rendimiento medidas, lo que permite ejecutar el modelo en GPU de consumo, CPU o navegador sin perder calidad apreciable frente a float32. El repositorio ocupa 15,0 GB e incluye todas las precisiones en un solo lugar, lo que simplifica la selección del formato según el hardware objetivo.
+El modelo base mT5_multilingual_XLSum trabaja sobre 45 idiomas y hereda la arquitectura encoder-decoder de mT5. La información disponible no detalla el número de parámetros en esta ficha, pero el tamaño de los grafos ONNX (de 874 MB a 2.993 MB según precisión) corresponde a un modelo de escala de cientos de millones de parámetros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | mT5 (encoder-decoder transformer) |
-| Parametros totales | no disponible (modelo base mT5; el repo ONNX ocupa 15,0 GB con todas las precisiones) |
+| Arquitectura | Encoder-decoder tipo T5 (mT5) convertida a grafos ONNX |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp16, fp8 (E4M3 W8A8), int16 (A16W8), yd-q4sf16 (4,5 bits dinámico), q4f16 (4 bits), mxfp4 (4 bits float, bloques de 32) |
-| Idiomas soportados | 41 idiomas: am, ar, az, bn, my, zh, en, fr, gu, ha, hi, ig, id, ja, rn, ko, ky, mr, ne, om, ps, fa, pcm, pt, pa, ru, gd, sr, si, so, es, sw, ta, te, th, ti, tr, uk, ur, uz, vi, cy, yo |
-| Licencia | other (base-model-licence, heredada de csebuetnlp/mT5_multilingual_XLSum) |
-| Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
+| Tipos de cuantizacion | fp16, fp8 (E4M3, W8A8), int16 (A16W8), yd-q4sf16 (4,5 bits promedio), q4f16 (4 bits), mxfp4 (4-bit float, bloques de 32) |
+| Idiomas soportados | 45 idiomas: am, ar, az, bn, my, zh, en, fr, gu, ha, hi, ig, id, ja, rn, ko, ky, mr, ne, om, ps, fa, pcm, pt, pa, ru, gd, sr, si, so, es, sw, ta, te, th, ti, tr, uk, ur, uz, vi, cy, yo |
+| Licencia | other ("base-model-licence"), remite a csebuetnlp/mT5_multilingual_XLSum |
+| Formato de pesos | ONNX con pesos externos (archivos `*.onnx_data`) |
+| Tamano del repositorio | 16,1 GB |
+| Libreria | onnx (ONNX Runtime 1.29; onnxruntime-web 1.30+ para WebGPU) |
+| Pipeline | summarization |
 
 ## Arquitectura y entrenamiento
+El modelo base es mT5_multilingual_XLSum, un modelo de la familia mT5 (encoder-decoder transformer) entrenado para resumir textos en 45 idiomas. Esta ficha no incluye durante la conversión a ONNX información sobre el número exacto de parámetros del modelo base, la composición del corpus de entrenamiento ni si hubo técnicas de ajuste fino con RLHF o DPO. No obstante, la model card indica que los grafos en float32 son la referencia a partir de la cual se generaron todas las precisiones y que estos no se publican.
 
-El modelo base `csebuetnlp/mT5_multilingual_XLSum` emplea la arquitectura mT5, un transformer encoder-decoder preentrenado de forma multilingüe. La conversión a ONNX mantiene la estructura del modelo original y genera grafos separados por componente y precisión (`onnx/{component}_{precision}.onnx`), con los pesos externos en archivos `*.onnx_data` adyacentes. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base dentro de la información proporcionada.
-
-La innovación técnica destacable de esta publicación es la oferta de múltiples precisiones cuantizadas con métricas medidas en un entorno concreto (NVIDIA RTX 4070 Ti de 12 GB e Intel i7-8700K, ONNX Runtime 1.29). Se incluye una precisión propietaria denominada `yd-q4sf16` (Youni Dynamic) que promedia 4,5 bits con cómputo en float16, y una versión `mxfp4` con pesos en float de 4 bits en bloques de 32 con escala compartida (OCP Microscaling). Las variantes que perdían calidad o no aportaban ganancia fueron eliminadas. Los grafos float32 de referencia no se publican.
+Las precisiones publicadas se produjeron con el objetivo de balancear tamaño, fidelidad y velocidad de ejecución. Para la variante `yd-q4sf16` se emplea un esquema "Youni Dynamic" de 4,5 bits promedio con cómputo en float16; `q4f16` aplica cuantización de 4 bits con cómputo float16; `mxfp4` usa pesos en formato FP4 con bloques de 32 y una escala compartida (OCP Microscaling); `int16` usa activaciones int16 y pesos int8 (A16W8); y `fp8` usa pesos y activaciones FP8 E4M3 (W8A8). La lista de variantes se depuró descartando las que perdían calidad o no aportaban ventaja.
 
 ## Capacidades
-
-- Generación de resúmenes de texto (pipeline `summarization`) en 41 idiomas.
-- Generación de texto text2text (pipeline `text2text-generation`).
-- Soporte multilingüe amplio: español, inglés, chino, árabe, hindi, ruso, portugués, japonés, coreano, turco, vietnamita, entre otros.
-- Ejecución en múltiples entornos: Python, C++, C#, transformers.js, navegador (WebGPU y WASM con onnxruntime-web 1.30 o superior), TensorRT, CUDA, NPU, WebNN.
-- No se ha documentado soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de razonamiento explícito.
+- Generación de resúmenes de texto en 45 idiomas, incluidos español, inglés, francés, alemán, árabe, hindi, chino, japonés, coreano, ruso, portugués y yoruba, entre otros.
+- Resumen de longitudes variables: la model card reporta evaluación sobre cnn-dailymail y orangesum, con resultados ROUGE-L superiores al 17 %.
+- Ejecución en múltiples backends: ONNX Runtime (GPU con CUDA, CPU), TensorRT, WebNN y navegador mediante WebGPU y WASM.
+- Compatible con múltiples lenguajes anfitriones: Python, C++, C# y transformers.js.
+- Soporte de cuantización dinámica (yd-q4sf16) y de baja precisión para entornos con memoria limitada.
+- Capacidades de resumen multilingüe sin necesidad de prompts específicos; no se menciona en la información proporcionada soporte de tool calling, agentes multi-step, visión, audio o modo "thinking".
+- Soporte de etiquetas think: no se menciona en la información disponible.
 
 ## Casos de uso
-
-- Resumen automático de noticias y artículos periodísticos: el modelo puede generar resúmenes concisos de artículos largos en cualquiera de los 41 idiomas soportados, integrándose en un pipeline de procesamiento de contenido editorial.
-- Resumen de documentación técnica multilingüe: útil para condensar manuales, informes o documentación de producto en varios idiomas antes de su publicación o traducción.
-- Procesamiento de resúmenes en el navegador: gracias a las versiones WebGPU y WASM, se puede ejecutar la summarización en el cliente sin enviar datos a un servidor, útil para aplicaciones de privacidad o extensiones de navegador.
-- Resumen de correos electrónicos o hilos de conversación: integrable en clientes de correo o asistentes de productividad para generar vistas previas de mensajes largos en múltiples idiomas.
-- Generación de resúmenes para accesibilidad: condensar contenido extenso en versiones más cortas para lectores con dificultades de lectura o para síntesis de voz.
-- Despliegue en entornos con recursos limitados: las versiones cuantizadas (q4f16, yd-q4sf16, mxfp4) permiten ejecutar el modelo en GPU de consumo, CPU o dispositivos con NPU, reduciendo el consumo de memoria a partir de 874 MB en yd-q4sf16.
-- Resumen de documentos legales o administrativos en varios idiomas: siempre que se valide la calidad del resumen en el dominio específico, el modelo puede condensar contratos o informes multilingües.
+- Resumen automático de noticias multilingües: permite generar resúmenes de artículos en 45 idiomas con un único modelo, lo cual es útil para agregadores de prensa o boletines internacionales; la variante fp16 ofrece un ROUGE-L de 21,07 % en cnn-dailymail.
+- Resumen de documentos en producción con GPU de gama media: con q4f16 (993 MB) o yd-q4sf16 (874 MB) el modelo cabe en GPUs de 12 GB como la RTX 4070 Ti y ofrece alrededor de 0,71 a 0,72 artículos por segundo según el autor.
+- Resumen de documentos en navegador: las variantes fp16, yd-q4sf16 y q4f16 son compatibles con WebGPU y WASM (onnxruntime-web 1.30 o superior), lo que permite resumir textos del lado del cliente sin enviar datos a servidores.
+- Resumen de noticias en aplicaciones offline: la variante int16 (A16W8) puede ejecutarse en CPU, NPU o WebNN, con fidelidad 1.000 respecto al grafo float32, por lo que es adecuada para dispositivos embebidos o sin GPU.
+- Resumen en pipelines de análisis de datos: se puede integrar en procesos batch de Python o C++ que consuman los grafos ONNX a través de ONNX Runtime, aprovechando los archivos `*.onnx_data` adjuntos.
+- Despliegue con TensorRT y FP8: en GPUs con aceleración FP8, la variante fp8 permite reducir memoria (1.525 MB estimados) con fidelidad 0.998 a float32, útil para entornos empresariales con NVIDIA H100 o GPUs compatibles con FP8.
+- Resumen multilingüe para atención al cliente: el modelo admite 45 idiomas, por lo que puede resumir tickets o hilos de conversación (en los idiomas soportados) antes de pasarlos a agentes humanos.
 
 ## Benchmarks y rendimiento
+Los datos publicados en la model card corresponden a evaluaciones de resumen (ROUGE-L) y fidelidad frente al grafo float32. No se han publicado resultados de benchmarks estándar tipo MMLU, HumanEval o GSM8K en la información disponible.
 
-Los datos de calidad y rendimiento publicados en la model card se midieron en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29. La fidelidad es la similitud coseno de las salidas frente al grafo float32 en entradas reales (1 = idéntico). La memoria es la que consume el proceso en carga ligera. El tamaño es lo que carga un programa (un decoder fusionado o su par dividido, no ambos).
+| Precision | Tamaño | Calidad (ROUGE-L cnn-dailymail / orangesum) | Velocidad (RTX 4070 Ti) | Memoria |
+|---|---|---|---|---|
+| fp16 | 1.701 MB | 21,07 % / 17,21 % | 0,62 artículos/s (GPU) | 2.087 MB |
+| fp8 | 1.278 MB | fidelidad float32: 0,998 | 0,60 artículos/s | 1.525 MB |
+| int16 | 2.993 MB | fidelidad float32: 1,000 | no disponible | no disponible |
+| yd-q4sf16 | 874 MB | 21,58 % / 17,74 % | 0,72 artículos/s (GPU) | 1.213 MB |
+| q4f16 | 993 MB | 21,09 % / 18,22 % | 0,71 artículos/s (GPU) | 1.317 MB |
+| mxfp4 | 977 MB | 19,78 % / 17,40 % | no disponible | no disponible |
 
-| Precisión | Tamaño | Ejecuta en | Calidad | Velocidad | Memoria |
-|---|---|---|---|---|---|
-| fp16 | 1.701 MB | GPU, CPU, WebGPU, WASM | cnn-dailymail: rougeL 21,07 % · orangesum: rougeL 17,21 % | 0,62 artículos/s (GPU) | 2.087 MB |
-| fp8 | 1.278 MB | TensorRT, CUDA | fidelidad a float32: 0,998 | 0,6 artículos/s | 1.525 MB |
-| int16 | 2.993 MB | NPU, CPU, WebNN, WASM | fidelidad a float32: 1,000 | no disponible | no disponible |
-| yd-q4sf16 | 874 MB | GPU, CPU, WebGPU, WASM | cnn-dailymail: rougeL 21,58 % · orangesum: rougeL 17,74 % | 0,72 artículos/s (GPU) | 1.213 MB |
-| q4f16 | 993 MB | GPU, CPU, WebGPU, WASM | cnn-dailymail: rougeL 21,09 % · orangesum: rougeL 18,22 % | 0,71 artículos/s (GPU) | 1.317 MB |
-| mxfp4 | 977 MB | TensorRT, CPU | cnn-dailymail: rougeL 19,78 % · orangesum: rougeL 17,40 % | no disponible | no disponible |
-
-Notas: la velocidad y memoria de `fp8` son su ganancia sobre `fp16` en TensorRT aplicada a la fila de `fp16`. La calidad de `mxfp4` se midió decodificando los mismos pesos a float16, ya que ONNX Runtime 1.29 no dispone de kernel para cómputo de float de 4 bits en la máquina de pruebas.
+Notas: las mediciones se hicieron en una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29, usando CUDA en GPU y CPU en las precisiones destinadas a ella. La memoria es la que consume el proceso en carga ligera. Para mxfp4, la calidad se midió decodificando los pesos a float16, ya que ONNX Runtime 1.29 no dispone de kernel para cómputo FP4; no se ofrecen datos de velocidad ni memoria.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: entre 874 MB (yd-q4sf16) y 2.993 MB (int16) de tamaño de modelo; memoria de proceso medida entre 1.213 MB (yd-q4sf16) y 2.087 MB (fp16) en carga ligera.
-- GPU recomendadas: NVIDIA RTX 4070 Ti (12 GB) fue la GPU de pruebas; fp8 requiere TensorRT o CUDA; mxfp4 está pensado para GPU que computen FP4.
-- Cabe en GPU de consumo: sí, todas las precisiones caben en GPU de consumo con 12 GB o menos; las versiones cuantizadas (yd-q4sf16, q4f16, mxfp4) caben incluso en GPU con 2-4 GB de VRAM.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#), transformers.js, onnxruntime-web (WebGPU y WASM, versión 1.30 o superior para WebGPU), TensorRT, CUDA, NPU, WebNN.
-- Latencia y throughput estimados: 0,62 artículos/s en fp16 (GPU), 0,6 artículos/s en fp8, 0,72 artículos/s en yd-q4sf16, 0,71 artículos/s en q4f16. No se proporcionan latencias en milisegundos ni throughput para int16 ni mxfp4.
+- VRAM estimada: entre aproximadamente 1,2 GB (yd-q4sf16) y 2,1 GB (fp16) de memoria de proceso en carga ligera según el autor.
+- GPU recomendadas: RTX 4070 Ti (12 GB) como referencia del autor; GPUs con soporte CUDA para fp16 y fp8; GPUs con cómputo FP4 para mxfp4; TensorRT está soportado para las variantes fp8 y mxfp4.
+- Cabe en GPU de consumo: sí. La model card mide el modelo en una RTX 4070 Ti (12 GB), lo que sugiere compatibilidad con GPUs de 8-12 GB o superiores, aunque no se publican mediciones específicas en GPUs de 8 GB.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#), TensorRT, onnxruntime-web (WebGPU 1.30+ y WASM), WebNN.
+- Latencia y throughput: 0,62 artículos/s en fp16, 0,60 en fp8, 0,71 en q4f16 y 0,72 en yd-q4sf16, todo en una RTX 4070 Ti con CUDA. Las variantes int16 y mxfp4 no tienen velocidad publicada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Calidad resumen | Licencia | Disponibilidad |
+| Modelo | Tipo | Tamaño / formato | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| Younicorn/mT5_multilingual_XLSum-ONNX | no disponible (base mT5) | no disponible | rougeL 21,07-21,58 % (cnn-dailymail, según precisión) | other (base-model-licence) | ONNX, 6 precisiones, 41 idiomas |
-| csebuetnlp/mT5_multilingual_XLSum (base) | no disponible (mT5) | no disponible | referencia float32 | other (base-model-licence) | PyTorch/HF, 41 idiomas |
-| no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Younicorn/mT5_multilingual_XLSum-ONNX | Resumen ONNX (varias precisiones) | 874 MB - 2.993 MB (ONNX) | 45 | Base-model-licence | Fidelidad y throughput medidos por el autor; uso en WebGPU/WASM |
+| csebuetnlp/mT5_multilingual_XLSum | Resumen mT5 (modelo base) | no disponible (pesos originales) | 45 | Base-model-licence | Requiere conversión/cuantización propia; referencia del modelo ONNX |
+| Google mT5 (google/mt5-base, mt5-small) | Modelo mT5 genérico | 580M (base) | 101 | Apache 2.0 | No especializado en resumen, requiere ajuste fino |
+| Facebook BART (facebook/bart-large-cnn) | Resumen (inglés) | 400M | inglés | MIT | Solo inglés; no multilingüe |
 
-No se dispone de información sobre otros modelos comparables en la información proporcionada. La única comparación directa posible es frente al modelo base `csebuetnlp/mT5_multilingual_XLSum`, del cual esta publicación es una conversión cuantizada a ONNX.
+No se dispone de resultados de benchmarks del base mT5_multilingual_XLSum en esta información; la comparativa se basa en características conocidas y en los datos de calidad publicados para las variantes ONNX.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no se documentan sesgos específicos en la información proporcionada; al ser un modelo multilingüe entrenado con datos web, es previsible que herede sesgos del corpus de entrenamiento del modelo base.
-- Riesgo de alucinación: no se cuantifica en la información disponible; como modelo generativo de resúmenes, puede producir contenido no fiel al texto original, especialmente en dominios especializados.
-- Limitaciones de contexto o idioma: la longitud de contexto no está documentada; aunque se listan 41 idiomas, no se garantiza la misma calidad en todos ellos.
-- Restricciones de licencia para uso comercial: la licencia es "other" con nombre "base-model-licence", heredada de `csebuetnlp/mT5_multilingual_XLSum`; es necesario consultar los términos de la licencia del modelo base antes de un uso comercial.
-- Caveats para producción: los grafos float32 de referencia no se publican; la precisión `mxfp4` no tiene kernel de cómputo FP4 en ONNX Runtime 1.29 en la máquina de pruebas (su calidad se midió decodificando a float16, sin datos de velocidad ni memoria); en navegador, la versión antigua del proveedor WebGPU de onnxruntime-web no carga las capas de 8 bits (`yd-q4sf16`) y algunos grafos `fp16` dan salidas incorrectas, por lo que se requiere onnxruntime-web 1.30 o superior; las métricas de memoria corresponden a carga ligera y aumentan con lotes mayores o con el pool de memoria por defecto de ONNX Runtime; las variantes que perdían calidad o no aportaban ganancia fueron eliminadas y no están disponibles.
+- Sesgos: no se documentan sesgos conocidos en la información disponible; al ser un modelo entrenado con datos web multilingües, es esperable que herede sesgos de esos datos, pero no se aportan evidencias en la ficha.
+- Riesgo de alucinación: no se cuantifica; como cualquier modelo generativo de resumen, puede producir contenidos no presentes en la fuente.
+- Limitaciones de contexto: no se especifica la longitud máxima de entrada en la información proporcionada; los benchmarks se hicieron en cnn-dailymail y orangesum, lo que sugiere documentos de longitud periodística.
+- Idiomas: 45 idiomas soportados, mayoritariamente de cobertura variable; la calidad puede diferir entre idiomas.
+- Licencia: "other" con nombre base-model-licence; es necesario consultar la licencia del modelo base csebuetnlp/mT5_multilingual_XLSum antes de uso comercial, ya que la información disponible no concreta las condiciones.
+- mxfp4: la calidad se midió con pesos decodificados a float16; para aprovechar el formato se necesita hardware con cómputo FP4 y TensorRT.
+- int16: no se han medido velocidad ni memoria.
+- WebGPU: con la importación "onnxruntime-web" clásica no cargan las capas de 8 bits (yd-q4sf16) y algunos grafos fp16 dan salidas incorrectas; se requiere onnxruntime-web 1.30 o superior con "onnxruntime-web/webgpu".
+- Los grafos float32 no se publican, por lo que no se puede reproducir la fidelidad 1.000 directamente.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/Younicorn/mT5_multilingual_XLSum-ONNX
-- Modelo base: https://huggingface.co/csebuetnlp/mT5_multilingual_XLSum
-- Licencia del modelo base: https://huggingface.co/csebuetnlp/mT5_multilingual_XLSum
+- https://huggingface.co/Younicorn/mT5_multilingual_XLSum-ONNX
+- https://huggingface.co/csebuetnlp/mT5_multilingual_XLSum
+- Model card del autor: https://huggingface.co/Younicorn/mT5_multilingual_XLSum-ONNX (README con la descripción de precisiones y mediciones)
+- ONNX Runtime: https://onnxruntime.ai
+- onnxruntime-web (WebGPU y WASM): https://www.npmjs.com/package/onnxruntime-web
+- TensorRT: https://developer.nvidia.com/tensorrt

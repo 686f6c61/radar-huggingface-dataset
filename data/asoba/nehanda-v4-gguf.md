@@ -2,90 +2,100 @@
 
 ## Resumen
 
-Nehanda v4 27B GGUF es la distribucion cuantizada en formato GGUF de Nehanda v4, un ajuste fino mediante LoRA del modelo base Qwen/Qwen3.6-27B. El autor, asoba, publica este repositorio como paso final de una cadena de trabajo que parte de los pesos BF16 de Nehanda v3, fusiona el adaptador LoRA de Nehanda v4 (entrenado con Unsloth y TRL sobre datos de SFT y DPO orientados a "epistemic alignment" y RAG) y exporta el resultado a GGUF usando el llama.cpp incluido en Unsloth.
+Nehanda v4 27B — GGUF es la distribucion cuantizada en formato GGUF del modelo Nehanda v4 27B, desarrollado por Asoba sobre la base Qwen/Qwen3.6-27B y afinado mediante un adaptador LoRA PEFT (OpenResearcher) entrenado con SFT y DPO y orientado a "epistemic alignment". El resultado es un checkpoint multimodal (texto e imagen) de 27.000 millones de parametros en BF16, con torre de vision heredada de v3, que Asoba publica ahora en dos niveles de cuantizacion (Q4_K_M y Q3_K_L) mas un proyector de vision `mmproj` listo para llama.cpp.
 
-El modelo conserva la torre de vision del base (se distribuye un proyector `mmproj` de arquitectura CLIP con 27 bloques de vision), por lo que admite entradas de imagen ademas de texto. El checkpoint fusionado en BF16 ocupa 54,7 GB en 12 shards y mantiene exactamente el mismo conjunto de 1.184 claves que la base v3. La metadata GGUF declara arquitectura `qwen35` con 64 bloques y etiqueta de tamano "27B".
+El interes inmediato de esta ficha es que el repositorio GGUF permite ejecutar el modelo en equipos con 12 GB de VRAM (nivel Q4_K_M con offload parcial) o incluso en portatiles de 16 GiB de memoria unificada (Q3_K_L), sin renunciar a la torre de vision cuando se necesita. El proyecto se posiciona en la interseccion de tres tendencias: modelos de 27B con vision utilizable en local, adaptadores LoRA faciles de mezclar y publicar, y tecnicas de "epistemic alignment" orientadas a reducir respuestas seguras en premisas falsas.
 
-Su relevancia practica radica en que ofrece dos niveles de cuantizacion (Q4_K_M y Q3_K_L) que permiten ejecutar un modelo de 27B en GPU de consumo con unos 12 GB de VRAM o en portatiles con 16 GiB de memoria unificada, manteniendo el comportamiento conversacional, el modo de razonamiento y la capacidad multimodal del modelo original.
+Conviene senalar que el autor documenta un pipeline muy cuidado de procedencia (hashes SHA-256, versiones fijadas de Unsloth 2026.8.18, transformers 5.5.0, torch 2.10.0 y llama.cpp b13171) y que el modelo declara compatibilidad con endpoints conversacionales. La licencia Apache 2.0 permite uso comercial sin restricciones adicionales significativas, aunque el modelo base Qwen/Qwen3.6-27B tiene su propia licencia que debe verificarse.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (metadata GGUF: `qwen35`, 64 bloques) con torre de vision CLIP y proyector `qwen3vl_merger` |
-| Parametros totales | 27B (etiqueta de tamano del GGUF; recuento exacto no disponible) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada; el ejemplo de uso emplea `-c 4096` |
-| Tipos de cuantizacion | Q4_K_M (16,74 GB), Q3_K_L (14,73 GB) y proyector mmproj (0,93 GB); BF16 completo disponible en el repo fuente (54,71 GB) |
-| Idiomas soportados | Ingles (`en` en la model card) |
+| Arquitectura | Transformer denso (metadato GGUF `general.architecture=qwen35`, 64 bloques) con torre de vision CLIP y proyector `qwen3vl_merger` (27 bloques de vision) |
+| Parametros totales | 27B (etiqueta de tamano del GGUF; recuento sin verificar) |
+| Parametros activos | no disponible (no es MoE segun los metadatos) |
+| Longitud de contexto | no disponible en la informacion proporcionada; la plantilla de chat va incrustada y el ejemplo de uso emplea `-c 4096` |
+| Tipos de cuantizacion | Q4_K_M (16,74 GB), Q3_K_L (14,73 GB); el checkpoint BF16 fusionado completo (54,71 GB, 12 shards) esta disponible como fuente |
+| Idiomas soportados | ingles (segun `language: [en]` de la model card); no disponible dato adicional |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) y safetensors (adaptador LoRA y checkpoint fusionado BF16 en el repo fuente) |
+| Formato de pesos | GGUF (llama.cpp) + `mmproj` GGUF para vision; el adaptador fuente esta en safetensors PEFT y el checkpoint fusionado en BF16 safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen/Qwen3.6-27B: un transformer denso de 64 bloques con torre de vision CLIP integrada y un proyector multimodal `qwen3vl_merger` de 27 bloques de vision. El pipeline de ajuste parte de los pesos BF16 de Nehanda v3, sobre los que se fusiona un adaptador LoRA entrenado con Unsloth 2026.8.18, transformers 5.5.0 y torch 2.10.0+cu128. Los tags del repositorio indican que el entrenamiento combino SFT y DPO, con enfasis en "epistemic alignment" (manejo de premisas falsas y calibracion epistemica) y casos de uso de RAG e investigacion.
+El modelo es un transformer denso de 27B derivado de Qwen/Qwen3.6-27B, con 64 bloques y una torre de vision CLIP con proyector `qwen3vl_merger` (27 bloques de vision) heredada del checkpoint v3. La cadena de construccion es: base v3 BF16 (`asoba/nehanda-v3-27b`) -> fusion del adaptador LoRA PEFT (`asoba/nehanda-v4-27B`) -> checkpoint BF16 fusionado de 54,7 GB en 12 shards con coincidencia exacta del conjunto de claves frente a v3 (1.184 claves) y torre de vision retenida -> exportacion a GGUF con llama.cpp b13171 incluido en Unsloth, cuantizando a `q4_k_m` y `q3_k_l`.
 
-La validacion publicada por el autor en el host de compilacion con llama.cpp b13171 (CPU) confirma tres extremos: respuestas correctas ante prompts con fundamento en ambos niveles de cuantizacion, manejo verificado de premisas falsas en la traza de razonamiento muestreada, y diferenciacion de la salida de v4 respecto al GGUF genuino de v3 (es decir, la fusion del adaptador se aplico efectivamente). El checkpoint fusionado conserva el conjunto exacto de 1.184 claves de la base v3 y la torre de vision. No se dispone de datos sobre numero de tokens de entrenamiento, composicion del dataset ni hiperparametros del ajuste.
+El entrenamiento del adaptador se realizo con Unsloth 2026.8.18, transformers 5.5.0 y torch 2.10.0+cu128, combinando SFT y DPO y con una componente etiquetada como "epistemic-alignment". La model card tambien menciona tags `rag`, `research` y `vision-language`, lo que sugiere que el ajuste se orienta a tareas de investigacion con recuperacion y a robustez ante premisas falsas; el autor indica que se verifico el comportamiento ante premisas falsas en la traza de razonamiento muestreada. No se publican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni la receta exacta de RLHF/DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles con plantilla de chat embebida en el GGUF.
-- Modo de razonamiento con etiquetas think, verificado en la traza de pensamiento muestreada durante la validacion.
-- Manejo de premisas falsas y calibracion epistemica, objetivo declarado del ajuste ("epistemic alignment").
-- Capacidad multimodal de entrada: acepta imagenes si se carga el proyector `nehanda-v4-27B.mmproj.gguf` junto con el modelo principal.
-- Orientado a flujos de RAG e investigacion, segun los tags del repositorio.
-- Compatible con endpoints de inferencia estandar (tag `endpoints_compatible`).
-- No se documenta soporte explicito de tool calling, function calling ni agentes multi-paso en la informacion disponible.
-- Soporte multilingue limitado al ingles segun la model card.
+- Generacion de texto conversacional en ingles con plantilla de chat incrustada en el GGUF.
+- Comprension de imagenes mediante el proyector `mmproj` (CLIP), activable solo cuando se envian imagenes.
+- Razonamiento con modo de pensamiento: la model card menciona trazas de razonamiento y el ejemplo desactiva el modo thinking con `-st`.
+- Manejo de premisas falsas: se documenta como caracteristica entrenada ("epistemic alignment") y verificada en la traza de muestreo.
+- Aplicaciones de investigacion asistida y RAG, segun los tags `rag` y `research`.
+- Compatibilidad con endpoints conversacionales (tag `endpoints_compatible`).
+- No consta soporte explicito de tool calling ni de function calling en la informacion disponible.
+- No consta modo de agente multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente de investigacion con RAG: el modelo fue ajustado con tags de `rag` y `research`, y su manejo de premisas falsas permite construir asistentes que citan fuentes y rechazan afirmaciones no respaldadas por el contexto recuperado.
-- Analisis de documentos con imagenes: cargando el proyector `mmproj`, el modelo puede procesar capturas, diagramas o paginas escaneadas junto con texto, util para extraccion de informacion en pipelines documentales.
-- Despliegue en portatiles de 16 GiB: la cuantizacion Q3_K_L (14,73 GB) esta pensada para hosts con memoria unificada limitada, lo que permite ejecutar un 27B localmente con contexto moderado.
-- Servicio de chat en GPU de consumo: Q4_K_M (16,74 GB) esta orientado a hosts con offload a GPU de unos 12 GB de VRAM, adecuado para prototipos y demos de un modelo de 27B sin infraestructura de datacenter.
-- Evaluacion de robustez epistemica: investigadores pueden usar el modelo para estudiar como un LLM ajustado con DPO responde a preguntas con premisas falsas, comparando trazas de razonamiento frente al base sin ajustar.
-- Generacion de texto en ingles con trazabilidad de razonamiento: el modo think embebido permite auditar el proceso de respuesta en aplicaciones donde se requiere justificacion intermedia, aunque el idioma queda restringido al ingles.
-- Inferencia en CPU: el autor valido el modelo con llama.cpp en CPU, por lo que es viable para entornos sin GPU en tareas de baja concurrencia.
+- Investigacion asistida con RAG en ingles: el modelo etiqueta `rag` y `research` junto con la capacidad de modo thinking permiten montar un pipeline de preguntas y respuestas sobre corpus tecnicos con citas, usando el `mmproj` cuando el corpus incluye figuras o capturas.
+- Analisis de documentos con imagenes en entornos con GPU de gama media: gracias a Q4_K_M (~16,7 GB) y al proyector opcional, se pueden procesar facturas, pantallazos o graficos en un host con 12 GB de VRAM y offload parcial.
+- Deteccion de premisas falsas en atencion tecnica: la componente de epistemic alignment y el modo thinking facilitan que el modelo corrija supuestos erroneos del usuario antes de responder, reduciendo respuestas plausibles pero incorrectas.
+- Despliegue local en portatiles de 16 GiB de memoria unificada: la variante Q3_K_L (14,7 GB) esta pensada por el autor para equipos de esa clase, lo que permite ejecutar un 27B en local sin GPU dedicada de gama alta.
+- Evaluacion de alineacion y estudios academicos: la procedencia detallada (hashes, versiones fijadas, coincidencia de 1.184 claves con v3) proporciona una base reproducible para comparar SFT frente a DPO frente a epistemic alignment, siempre con el fin de justificar decisiones de entrenamiento.
+- Prototipado de asistentes conversacionales en ingles con `llama.cpp` o Whisper-style wrappers: la plantilla de chat incrustada y la compatibilidad con endpoints simplifican integrar el modelo en backends compatibles con OpenAI en un servidor modesto.
+- Generacion de respuestas visuales accesibles: el proyector CLIP permite describir imagenes y responder preguntas visuales sin depender de un modelo de vision externo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta validacion cualitativa (respuestas correctas en prompt con grounding en ambas cuantizaciones, manejo de premisa falsa en la traza de razonamiento, y salida distinta de la cuantizacion v3 genuina, lo que confirma la aplicacion del adaptador).
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 12 GB de VRAM con offload para Q4_K_M (16,74 GB de pesos); Q3_K_L (14,73 GB) para hosts con 16 GiB de memoria unificada; el BF16 completo (54,71 GB) requiere mas de 48 GB de memoria.
-- Proyector de vision: 0,93 GB adicionales solo si se envian imagenes; no es necesario mantenerlo residente en inferencia solo texto.
-- GPU recomendadas: no se especifican modelos concretos; por tamano de pesos, Q4_K_M encaja en GPUs de consumo de gama alta con offload y en GPUs de datacenter (A100, H100) sin problema.
-- Cabe en GPU de consumo: si, con Q4_K_M y offload parcial en GPUs de ~12 GB, y con Q3_K_L en equipos de memoria unificada de 16 GiB.
-- Opciones de despliegue: llama.cpp (validado con b13171, incluye `llama-cli` con `-st`, `-c` y `--temp`), y por formato GGUF es compatible con el ecosistema llama.cpp (Ollama, servidores GGUF); el repo fuente en safetensors permite vLLM o TGI sobre el BF16.
-- Latencia y throughput: no disponibles; la validacion se realizo en CPU sin cifras publicadas.
+- VRAM estimada para inferencia en Q4_K_M: ~16,7 GB de pesos; con 12 GB de VRAM el modelo requiere offload de capas a RAM/CPU, segun la propia model card (ejemplo "GPU-offloaded hosts with ~12 GB VRAM").
+- VRAM estimada en Q3_K_L: ~14,7 GB de pesos; el autor lo recomienda para portatiles de 16 GiB de memoria unificada con contexto modesto.
+- Proyector `mmproj` adicional de ~931 MB solo cuando se usan imagenes; no necesita estar residente en inferencia texto.
+- Checkpoint BF16 completo (54,7 GB): requiere hosts con mas de 48 GB de memoria.
+- GPU recomendadas: no disponibles de forma explicita en la informacion proporcionada; por tamano, encaja en GPUs de 24 GB o mas (A5000, L40S, RTX 4090 con Q4_K_M) y en H100/A100 sin cuantizar.
+- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) y en GPUs de 16 GB con cuantizacion Q3_K_L y contexto reducido; no en GPUs de 8-12 GB sin offload.
+- Opciones de despliegue: llama.cpp (probado con b13171; ejemplo `llama-cli -m ... -st -c 4096 --temp 0` y `--mmproj` para imagenes), y cualquier backend compatible con GGUF (Ollama, llama-cpp-python, LM Studio). Compatible con endpoints conversacionales segun el tag.
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Nehanda v4 27B GGUF (este) | 27B | No disponible | Apache 2.0 | GGUF, safetensors | Ajuste LoRA (SFT+DPO) sobre Qwen3.6-27B, multimodal, solo ingles |
-| Qwen/Qwen3.6-27B (base) | 27B | No disponible | No disponible | safetensors | Modelo base sin ajuste; referencia directa de comparacion |
-| asoba/nehanda-v3-27b | 27B | No disponible | No disponible | safetensors | Version anterior sin el adaptador v4; el autor confirma salidas distintas |
-| asoba/nehanda-v4-27B | 27B | No disponible | No disponible | safetensors (LoRA) | Repo fuente del adaptador antes de fusionar y cuantizar |
+| Modelo | Parametros | Contexto | Vision | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|---|
+| asoba/nehanda-v4-GGUF | 27B | no disponible | Si (mmproj CLIP) | Apache 2.0 | GGUF + fuente PEFT | Version cuantizada del v4, derivada de Qwen/Qwen3.6-27B |
+| asoba/nehanda-v4-27B | 27B | no disponible | Si (torre heredada) | Apache 2.0 | LoRA PEFT sobre v3 | Repositorio fuente del adaptador |
+| asoba/nehanda-v3-27b | 27B | no disponible | Si | Apache 2.0 | BF16 12 shards | Base sobre la que se fusiona el adaptador v4 |
+| Qwen/Qwen3.6-27B | 27B (sin verificar) | no disponible | no disponible | propia del autor (no detallada) | safetensors | Modelo base declarado |
 
-No se dispone de datos de rendimiento comparado con alternativas de otros autores; la comparativa se limita a los modelos de la misma familia publicados por el autor.
+Los modelos comparables dentro de la propia familia son los unicos documentados en la informacion proporcionada; no hay datos de benchmarks ni tamaño de contexto de los modelos Qwen de la misma gama con los que comparar objetivamente.
 
 ## Limitaciones y advertencias
 
-- Idioma: la model card declara unicamente ingles; el rendimiento en castellano no esta verificado.
-- Longitud de contexto: no documentada en el repositorio; el ejemplo de uso fija 4096 tokens, por lo que contextos mayores deben validarse empiricamente.
-- Riesgo de alucinacion: aunque el ajuste persigue "epistemic alignment" y el autor verifico manejo de premisas falsas en una muestra, no hay benchmarks publicados que cuantifiquen la tasa de alucinacion.
-- Recuento de parametros: la plataforma advierte que el recuento no esta verificado; el tamano "27B" procede de la etiqueta del GGUF, no de un conteo confirmado.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3.6-27B y de los datos de entrenamiento del adaptador, no detalladas en la informacion disponible.
-- Madurez: repositorio con 187 descargas y 0 likes, creado y actualizado en diciembre de 2026; validacion limitada a pruebas en CPU con llama.cpp, sin evaluacion en produccion ni en GPU.
-- Capacidades no confirmadas: no hay evidencia de soporte de tool calling, function calling ni flujos de agentes; no asumirlos sin pruebas propias.
-- Vision: requiere cargar el `mmproj`; el comportamiento multimodal no esta cuantificado en la documentacion.
+- Solo se declara ingles como idioma soportado (`language: [en]`); no hay garantia de calidad multilingue.
+- No se publican benchmarks cuantitativos, por lo que las afirmaciones de rendimiento son cualitativas y limitadas a la validacion del autor.
+- Riesgo de alucinacion: aunque el modelo entrena "epistemic alignment" para premisas falsas, no hay datos cuantitativos de tasa de alucinacion en la informacion disponible.
+- La cuantizacion Q3_K_L introduce perdida de calidad adicional; el autor la recomienda solo para equipos con memoria limitada y contexto modesto.
+- El modelo hereda la licencia y posibles restricciones del base Qwen/Qwen3.6-27B, que deben verificarse antes de uso comercial a pesar de que el repositorio GGUF figura como Apache 2.0.
+- El recuento de parametros esta "sin verificar" segun la propia plataforma y los 27B son una etiqueta de tamano; no inferir VRAM a partir de ese dato sin medir.
+- El modo thinking implica trazas de razonamiento mas largas que consumen contexto y latencia; en modelos con contexto corto conviene desactivarlo (`-st`).
+- El proyector de vision (`mmproj`) es necesario para entrada de imagenes y ocupa VRAM adicional; no cargarlo si solo se usa texto.
+- No consta soporte de tool calling, function calling ni agentes multi-paso; si el caso de uso los requiere, habra que implementarlos en la capa de aplicacion.
+- La plantilla de chat esta incrustada en el GGUF; versiones antiguas del backend podrian no interpretarla correctamente (se recomienda llama.cpp b13171 o posterior).
+- El repositorio GGUF no incluye la version BF16 como fichero individual: para hosts con mas de 48 GB hay que acudir a `asoba/nehanda-v4-27B`.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/asoba/nehanda-v4-GGUF
-- Repo fuente del adaptador LoRA: https://huggingface.co/asoba/nehanda-v4-27B
-- Pesos base v3: https://huggingface.co/asoba/nehanda-v3-27b
-- Modelo base original: https://huggingface.co/Qwen/Qwen3.6-27B
+- Repositorio fuente del adaptador (v4 27B): https://huggingface.co/asoba/nehanda-v4-27B
+- Modelo base v3 (BF16): https://huggingface.co/asoba/nehanda-v3-27b
+- Modelo base declarado: https://huggingface.co/Qwen/Qwen3.6-27B
+- Homepage: https://asoba.co
+- Substack: https://asobapowerbrief.substack.com/
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Unsloth (herramienta de exportacion GGUF): https://github.com/unslothai/unsloth
+- llama.cpp (backend de inferencia): https://github.com/ggml-org/llama.cpp

@@ -2,100 +2,104 @@
 
 ## Resumen
 
-SuperLogic/Qwen4-35B-A3B-abliterated-Dflash2-GGUF es un empaquetado de integración para motor de inferencia del modelo abliterado Qwen4-35B-A3B de SC117 (a su vez derivado de la familia Qwen4 de Alibaba). No añade pesos nuevos ni modifica el modelo: redistribuye el mismo archivo IQ3_XXS abliterado en una disposición "trunk-40" que el motor Flash2 carga de forma nativa, junto con un cabezal borrador (drafter) para decodificación especulativa DFlash2.
+Qwen4-35B-A3B-abliterated-Dflash2-GGUF es un empaquetado de integración de inferencia, publicado por SuperLogic, sobre el modelo abliterado de SC117 (Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF). No aporta pesos nuevos ni modifica el modelo: reempaqueta el mismo archivo IQ3_XXS en una disposición "trunk-40" que carga de forma nativa el motor Flash2, junto con un cabezal de borrador (draft head) para decodificación especulativa DFlash2.
 
-El modelo subyacente es un transformer MoE (mixture of experts) de 35.037.607.040 parámetros totales con aproximadamente 3B activos por token (denominación A3B), cuantizado a IQ3_XXS con calibración imatrix y con una ventana de contexto habilitada de 262K tokens en este build. Su relevancia radica en demostrar que la aceleración por decodificación especulativa con coincidencia de sufijos es agnóstica al modelo: el mismo pipeline que acelera otros modelos funciona sobre un build abliterado sin cambios en los pesos.
+Se trata de un modelo de arquitectura MoE (mezcla de expertos) de 35.037.607.040 parámetros totales, con aproximadamente 3.000 millones de parámetros activos según la nomenclatura A3B, y una ventana de contexto ampliada a 262K tokens en esta build. El modelo está ablacionado: la alineación de seguridad se ha reducido sustancialmente respecto al Qwen4-35B-A3B original.
 
-El autor reporta velocidades de ~110 tok/s en chat y ~200 tok/s en edición de código sobre una RTX 4060 Laptop de 8 GB, pero únicamente con el motor Flash2 y un conjunto específico de flags; en llama.cpp, Ollama u otros runtimes GGUF genéricos se obtiene velocidad ordinaria.
+Su relevancia radica en la combinación de tamaño MoE, cuantización agresiva IQ3_XXS y aceleración por decodificación especulativa, que permite ejecutar un modelo de 35B en una GPU de portátil con 8 GB de VRAM (RTX 4060 Laptop, sm_89) a velocidades declaradas de ~110 tok/s en chat y ~200 tok/s en edición de código, siempre que se use el motor propietario del autor y no un runtime GGUF genérico.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture of experts); detalles internos no disponibles |
-| Parámetros totales | 35.037.607.040 |
-| Parámetros activos | ~3B (denominación A3B; cifra exacta no disponible) |
-| Longitud de contexto | 262K tokens (habilitada en este build) |
-| Tipos de cuantización | IQ3_XXS (pesos principales), IQ4_NL (tabla PLE / n-gram), q4_0 (cabezal drafter DFlash2), BF16 (proyector de visión) |
-| Idiomas soportados | Inglés (en), chino (zh) |
+| Arquitectura | Transformer MoE (mezcla de expertos), variante Qwen4, con layout trunk-40 en esta build |
+| Parametros totales | 35.037.607.040 (~35B) |
+| Parametros activos | ~3B (denominacion A3B) |
+| Longitud de contexto | 262K tokens (habilitada en esta build) |
+| Tipos de cuantizacion | IQ3_XXS (pesos, formato GSQ-RCO), IQ4_NL (tabla PLE / n-gram), q4_0 (borrador DFlash2), BF16 (proyector de visión) |
+| Idiomas soportados | en, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (trunk-40 para Flash2; shards estándar en `standard/`) |
+| Formato de pesos | GGUF (archivo trunk-40 nativo del motor Flash2, shards estándar GGUF e indexación de packs) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con arquitectura de mezcla de expertos (MoE) de 35B parámetros totales y ~3B activos por token. El build redistribuido por SuperLogic no modifica los pesos: reparte el archivo IQ3_XXS abliterado de SC117 en una disposición trunk-40 que el motor Flash2 lee de forma nativa, añade un pack de motor (índice, tensores densos, tokenizador y plantilla de chat), un cabezal borrador DFlash2 cuantizado a q4_0 y un perfil de enrutamiento de expertos (40x256) para la caché por capas.
+El modelo subyacente es un MoE de la familia Qwen4 con 35B parámetros totales y ~3B activos, lo que reduce el coste computacional por token al activar solo una fracción de los expertos en cada paso. La cuantización aplicada (IQ3_XXS con esquema GSQ-RCO) comprime los pesos hasta un tamaño de repositorio de 27,7 GB, incluyendo el proyector de visión BF16, la tabla n-gram en IQ4_NL y el head de borrador DFlash2 en q4_0.
 
-La innovación técnica destacable es la integración de decodificación especulativa DFlash2 con coincidencia de sufijos de 24 gramos, ventana de verificación de 16 tokens, búsqueda amplia (`--lookup-max-t 16 --lookup-sizes 4,8,12,16`), K/V en fp16 con 4096 celdas residentes, slots de expertos por capa y todos los expertos en RAM (`--ram-experts-gb 12`). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo original. El proceso de abliteración (reducción de alineamiento de seguridad) fue realizado por SC117, no por SuperLogic.
+La build no documenta detalles de preentrenamiento (número de tokens, composición del dataset, RLHF/DPO): esa información correspondería al modelo base de Qwen y no se reproduce en la información disponible. La ablación (eliminación de vectores de rechazo) se realizó en el modelo base de SC117 y esta build no la modifica. La innovación técnica destacable es la integración de decodificación especulativa DFlash2 con una ventana de verificación de 16 tokens, búsqueda amplia (`--lookup-max-t 16 --lookup-sizes 4,8,12,16`), coincidencia de sufijos de 24 gramos, caché de expertos por capa (perfil 40x256), K/V en fp16 con 4096 celdas residentes y todos los expertos en RAM (`--ram-experts-gb 12`), lo que permite ejecutar el modelo con una VRAM de ~3 GiB tras el primer arranque.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y chino.
-- Razonamiento y modo de razonamiento (etiquetas think según los tags del repositorio).
-- Edición de código con aceleración específica reportada (~200 tok/s con el motor Flash2).
-- Capacidad de visión mediante el proyector `mmproj-BF16.gguf` heredado del modelo base.
-- Compatibilidad con endpoints estilo OpenAI (`/v1`) a través del servidor del motor Flash2.
-- Comportamiento "uncensored": el modelo abliterado cumple con solicitudes que el Qwen4 original rechazaría.
-- No se documenta soporte de tool calling ni de agentes multi-paso en la información disponible.
+- Generación de texto conversacional y de prosa en inglés y chino.
+- Razonamiento y modo de pensamiento (etiquetas think) según los tags del repositorio, aunque los números de rendimiento se midieron en modo no-thinking.
+- Generación y edición de código, con aceleración específica en ediciones copy-paste (~200 tok/s declarados).
+- Visión: el repositorio incluye `mmproj-BF16.gguf`, un proyector de visión heredado del modelo base.
+- Soporte de cuantización con imatrix para preservar calidad en IQ3_XXS.
+- Compatibilidad con servidor OpenAI-compatible (`/v1`) mediante el motor Flash2.
+- Modelo "uncensored": responde a solicitudes que el Qwen4-35B-A3B original rechazaría (ver limitaciones).
+- Sin soporte documentado de tool calling ni function calling en la información disponible.
 
 ## Casos de uso
 
-- Investigación de interpretabilidad y mecanismos de rechazo: el build abliterado permite estudiar cómo se comporta un modelo sin alineamiento de seguridad, comparándolo con el Qwen4-35B-A3B original en tareas controladas de elicitación de respuestas.
-- Red teaming y evaluación de robustez: sirve para generar ataques y prompts adversarios que prueben la eficacia de filtros y moderadores propios antes de desplegarlos en producción.
-- Edición de código asistida de baja latencia en portátiles: con el motor Flash2 y una GPU de 8 GB, el modo de edición copy-paste alcanza ~200 tok/s, adecuado para asistentes de refactorización interactivos en máquinas con recursos limitados.
-- Chat local en GPU de consumo: ~110 tok/s en RTX 4060 Laptop con 8 GB de VRAM y 32 GB de RAM recomendados permiten un asistente conversacional fluido sin depender de la nube.
-- Procesamiento de documentos largos: la ventana de 262K tokens habilitada en este build permite resumir o analizar contratos, informes o bases de código extensas en una sola pasada.
-- Análisis de imágenes con texto: el proyector de visión BF16 permite describir o extraer información de capturas y diagramas en flujos locales.
-- Demostración de decodificación especulativa agnóstica al modelo: el repositorio sirve como caso de referencia para integrar DFlash2 sobre builds cuantizados y abliterados sin reentrenar.
+- Asistente de chat local en portátil con GPU de 8 GB: el motor Flash2 permite conversaciones multi-turno a ~110 tok/s sobre una ventana de 262K tokens, útil para resúmenes de documentos extensos sin enviar datos a la nube.
+- Edición de código asistida de bajo coste: con ~200 tok/s en contextos ya vistos y un head de borrador DFlash2, encaja en flujos tipo copiloto que reescriben fragmentos repetidos de un archivo abierto.
+- Revisión y traducción en/fr entre inglés y chino: los dos idiomas declarados cubren tareas de traducción, adaptación de documentación y resúmenes bilingües.
+- Investigación sobre inferencia especulativa: el repositorio sirve como banco de pruebas reproducible para evaluar DFlash2, el perfil de enrutamiento de expertos (40x256) y la caché por capa.
+- Prototipado de modelos MoE en entornos sin H100: permite validar pipelines MoE de 35B con 32 GB de RAM y una GPU consumer, midiendo cuellos de botella de enrutamiento de expertos.
+- Evaluación de modelos ablacionados para estudios de seguridad: útil para comparar tasas de rechazo antes y después de la ablación en tareas controladas, con la advertencia correspondiente.
+- Inferencia con visión ligera en local: el proyector BF16 permite tareas de descripción de imagen o extracción de texto si el runtime carga `strata-vision.exe`, aunque no se detalla su calidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor únicamente reporta métricas de velocidad medidas con el motor Flash2 en una RTX 4060 Laptop (8 GB, sm_89):
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos cuantitativos son de rendimiento de inferencia, medidos en una RTX 4060 Laptop de 8 GB (sm_89) con el motor Flash2:
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| Velocidad en chat / prosa | ~110 tok/s |
-| Velocidad en edición de código (copy-paste) | ~200 tok/s |
-| Contexto habilitado | 262K tokens |
-| Runtime | Flash2 engine con flags específicos |
+| Velocidad media (modo no-thinking, sesion real) | 153,1 tok/s |
+| Pico en ventana de 3 s | 217,7 tok/s |
+| Tasa de aciertos de cache de expertos | 94,8 % |
+| Edicion de codigo sobre contexto ya visto | ~300 tok/s |
+| Chat / prosa (tabla del autor) | ~110 tok/s |
+| Edicion de codigo (tabla del autor) | ~200 tok/s |
+| Contexto habilitado en esta build | 262K |
 
-Estas cifras corresponden al envelope del motor y no se re-benchmarkearon por cuantización; en runtimes GGUF genéricos la velocidad es ordinaria.
+El propio autor advierte que estos números dependen del motor Flash2 y de una configuración específica; en llama.cpp, Ollama, LM Studio, Unsloth o Strata con los shards estándar se obtiene "velocidad ordinaria", sin cuantificar.
 
 ## Requisitos de hardware
 
-- VRAM: 8 GB o más en GPU NVIDIA (sm_89+ probado); el arranque inicial llena la caché de expertos usando ~3 GiB de VRAM durante unos minutos.
+- VRAM estimada: ~3 GiB en la caché de expertos tras el primer arranque (el repositorio indica un mínimo de 8 GB de VRAM para la build completa).
+- GPU soportadas: NVIDIA con 8 GB de VRAM o más, sm_89 o superior probado (RTX 4060 Laptop 8 GB). No hay datos sobre A100, H100 ni RTX 4090.
 - RAM: 32 GB recomendados (los expertos se cargan en RAM con `--ram-experts-gb 12`).
-- Disco: ~30 GB para el repositorio completo (tamaño del repo: 27,7 GB).
-- GPU recomendadas: RTX 4060 Laptop (8 GB) verificada por el autor; cualquier NVIDIA con 8 GB o más y sm_89+ debería funcionar con el motor Flash2.
-- Cabe en GPU de consumo: sí, en tarjetas de 8 GB o más con el motor Flash2; en runtimes genéricos el requisito de VRAM depende de la cuantización IQ3_XXS y del offload de expertos.
-- Opciones de despliegue: motor Flash2 (repositorio GitHub del autor, servidor con API `/v1` en el puerto 18080); los shards de `standard/` funcionan en llama.cpp, Ollama, LM Studio, Unsloth, Strata o cualquier runtime compatible con Qwen4, pero sin la aceleración reportada.
-- Latencia y throughput: ~110 tok/s en chat y ~200 tok/s en edición de código con Flash2; en runtimes genéricos no se reportan cifras.
+- Sistema operativo: Windows 10/11 o Linux; Python 3.12 o superior.
+- Disco: ~30 GB.
+- Despliegue con aceleración: exclusivamente el motor Flash2 (binarios `strata.exe`, `strata-vision.exe`, CUDA DLLs); servidor en `http://127.0.0.1:18080` con API OpenAI-compatible en `/v1`.
+- Despliegue estándar: los archivos en `standard/` son GGUF normales, compatibles con llama.cpp, Ollama, LM Studio, Unsloth, Strata y cualquier runtime con soporte Qwen4, pero sin las velocidades declaradas.
+- Latencia y throughput: ~110 tok/s en chat y ~200 tok/s en edición de código con Flash2; el primer arranque tarda varios minutos en llenar la caché de expertos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-abliterated-Dflash2-GGUF (este) | 35B totales, ~3B activos (MoE) | 262K | Apache 2.0 | GGUF + motor Flash2 | Build abliterado con decodificación especulativa DFlash2 |
-| SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF | 35B totales, ~3B activos (MoE) | no disponible | Apache 2.0 | GGUF estándar | Modelo base de este build; mismos pesos abliterados sin integración de motor |
-| Qwen4-35B-A3B original | 35B totales, ~3B activos (MoE) | no disponible | Apache 2.0 | Pesos originales | Modelo con alineamiento de seguridad intacto; rechaza solicitudes dañinas |
+| SuperLogic/Qwen4-35B-A3B-abliterated-Dflash2-GGUF | ~35B totales, ~3B activos, IQ3_XXS | 262K | 153 tok/s medio (RTX 4060 Laptop, motor Flash2) | Apache 2.0 | Hugging Face, motor Flash2 en GitHub |
+| SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF | ~35B, ~3B activos | No disponible | No disponible | Apache 2.0 (según base) | Hugging Face (modelo base) |
+| Qwen4-35B-A3B (original, no ablacionado) | ~35B, ~3B activos | No disponible en la información | No disponible | Apache 2.0 | Disponible por el autor original |
 
-No se dispone de datos de rendimiento comparativo en benchmarks entre estas variantes.
+La comparativa se limita al mismo linaje de modelo; no se dispone de datos de benchmarks cruzados con alternativas de igual tamaño o tarea.
 
 ## Limitaciones y advertencias
 
-- Los pesos están abliterados: el alineamiento de seguridad está sustancialmente reducido y el modelo cumplirá con muchas solicitudes dañinas, poco éticas, ofensivas o ilegales que el Qwen4 original rechazaría.
-- Riesgo elevado de alucinación y de contenido inapropiado; es obligatorio añadir capas propias de seguridad, moderación y prevención de abuso antes de cualquier despliegue.
-- Uso declarado estrictamente para investigación legítima: interpretabilidad, seguridad de IA, estudio de mecanismos de rechazo, red teaming y evaluación de robustez.
-- Las velocidades de ~110 y ~200 tok/s solo se obtienen con el motor Flash2 y flags específicos; en llama.cpp, Ollama o LM Studio la velocidad es ordinaria.
-- Los archivos de la raíz (trunk40, packs/, dflash2/, expert-profile) no son intercambiables con los shards de `standard/`; mezclarlos provoca fallos de carga.
-- El soporte de idiomas se limita a inglés y chino; el rendimiento en castellano no está documentado.
-- La licencia Apache 2.0 se hereda del modelo base; el uso debe cumplirla y respetar la legislación aplicable.
-- Los uploaders no aceptan responsabilidad por el mal uso y los pesos pertenecen a SC117 y al equipo Qwen.
-- El arranque inicial requiere varios minutos y ~3 GiB de VRAM para llenar la caché de expertos.
-- No hay información sobre sesgos específicos, calidad en tareas de razonamiento o matemáticas, ni sobre el proceso de entrenamiento del modelo original.
+- Modelo ablacionado: el autor advierte explícitamente de que cumple solicitudes dañinas, no éticas, ofensivas o ilegales que el Qwen4-35B-A3B original rechazaría. No debe usarse en producción orientada al público sin filtros externos.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad; la cuantización IQ3_XXS degrada calidad frente a pesos de mayor precisión.
+- Idiomas: solo inglés y chino, sin soporte declarado de castellano.
+- Licencia Apache 2.0: la licencia del modelo base es Apache 2.0, pero el motor Flash2 que aporta las velocidades declaradas tiene su propia distribución (release en Windows) sin licencia detallada en la información disponible.
+- Los archivos raíz (trunk40, packs/, dflash2/, expert-profile) no son intercambiables con los shards estándar; mezclarlos impide la carga.
+- Speedups dependientes de flags específicos (`--lookup-max-t 16 --lookup-sizes 4,8,12,16`, 24-gram suffix match, 4096 celdas K/V, `--ram-experts-gb 12`) prueba de sm_89; no verificado en otras arquitecturas.
+- El autor indica que la build se verificó a nivel de aplicación (tres rutas de API) y no se re-benchmarkeó por cuantización.
+- Sin datos de tool calling, function calling ni agentes; no asumir soporte.
+- Hardware muy limitante: 8 GB de VRAM mínimo, 32 GB de RAM recomendados y ~30 GB de disco.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/SuperLogic/Qwen4-35B-A3B-abliterated-Dflash2-GGUF
-- Modelo base (SC117): https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF
+- Hugging Face: https://huggingface.co/SuperLogic/Qwen4-35B-A3B-abliterated-Dflash2-GGUF
+- Modelo base: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-GSQ-RCO-GGUF
 - Motor Flash2: https://github.com/zgsndzq/qwen4-35b-flash2
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Imagen de benchmark: https://raw.githubusercontent.com/zgsndzq/qwen4-35b-flash2/main/docs/copydrafter/nonthink-153toks-peak218.png

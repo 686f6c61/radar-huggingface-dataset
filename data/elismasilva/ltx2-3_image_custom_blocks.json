@@ -19,13 +19,13 @@
     "diffusion",
     "ltx",
     "ltx2-image",
-    "base_model:elismasilva/ltx2.3-image-base",
-    "base_model:finetune:elismasilva/ltx2.3-image-base",
+    "base_model:infersome/ltx2.3-image-base",
+    "base_model:finetune:infersome/ltx2.3-image-base",
     "license:apache-2.0",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 8,
+  "downloads_30d": 7,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -42,8 +42,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "infersome/ltx2.3_image_custom_blocks",
+  "renamed_at": "2026-12-27T08:30:16.098Z",
   "benchmarks": [],
   "sources": []
 }

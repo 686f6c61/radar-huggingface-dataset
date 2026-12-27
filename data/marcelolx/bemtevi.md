@@ -2,98 +2,107 @@
 
 ## Resumen
 
-Bem-te-vi (`marcelolx/bemtevi`) es un modelo de reconocimiento automático del habla (ASR) para portugués de Brasil, desarrollado por el usuario marcelolx desde cero. Se trata de un modelo de 81,1 millones de parámetros con arquitectura híbrida FastConformer RNN-T + CTC, pensado para inferencia en dispositivo (on-device) y en CPU sin necesidad de PyTorch. El modelo fue entrenado con 600 horas de audio en portugués con licencias seguras para uso comercial, utilizando una única GPU NVIDIA GTX 1650 de 4 GB.
+Bem-te-vi v2.0 (`marcelolx/bemtevi`) es un modelo de reconocimiento automático del habla (ASR) en portugués brasileño (`pt-BR`) disenado para inferencia en dispositivo (*on-device*), con 97,9 millones de parámetros. Lo desarrolla el usuario marcelolx y se construye desde cero sobre una arquitectura G6-Gated FastConformer acoplada a una cabeza RNN-T y CTC, con mayúsculas, puntuación (`. , ? !`) y dígitos generados de forma nativa, sin postprocesado externo.
 
-Su relevancia radica en la combinación de un tamaño muy reducido (exportación ONNX Runtime W4A8 de 46,11 MiB más un modelo de lenguaje de 4-gramas de 3,23 MiB, total 49,34 MiB) con una precisión competitiva en portugués de Brasil: 12,10 % de WER en FLEURS pt_br y 13,01 % en Common Voice 17 pt usando Beam4 con LM e ILM. En CPU (Intel i7-7700K, 4 hilos) alcanza 29,5× tiempo real con Beam4+LM y 39,1× con decodificación greedy, lo que lo hace adecuado para aplicaciones de borde y despliegues con recursos limitados.
+Su relevancia radica en la combinación de tamano reducido, licencia Apache-2.0 y artefactos cuantizados listos para ONNX Runtime: el paquete campeón `mckp75` ocupa 43,35 MiB (48,48 MiB con el modelo de lenguaje de 4-gramas opcional) y el variante uniforme W4A8 ocupa 55,23 MiB (60,36 MiB con LM). El modelo fue entrenado con 8.236,88 horas limpias (4,87 millones de clips) de voz en portugués estrictamente compatible con uso comercial (`CC0`, `CC-BY`, `Apache-2.0`), lo que lo hace apto para despliegue en producción sin restricciones de datos.
 
-## Especificaciones técnicas
+La velocidad declarada en CPU x86-64 (Windows, 6 hilos, ONNX Runtime 1.32.0) es de 17,2–22,5× tiempo real con Beam4+LM y de 24,3–36,2× con decodificación greedy, lo que permite transcripción local en equipos sin GPU.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | FastConformer híbrido RNN-T + CTC (encoder con RoPE dinámico, k=63 plegado) |
-| Parámetros totales | 81,1 M |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (procesamiento por segmentos de 8-16 s con alineación por pausas) |
-| Tipos de cuantización | W4A8 (MatMulNBits, block_size=128, accuracy_level=4), FP16 en embeddings, checkpoint FP32/QAT |
-| Idiomas soportados | Portugués (pt, pt-BR) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (encoder_w4a8.onnx, decoder_step_w4a8.onnx, joint_out_w4a8.onnx), checkpoint PyTorch (.pt), tokenizer SentencePiece Unigram (.model), LM binario comprimido (.bin.gz) |
+| Arquitectura | FastConformer G6-Gated (16 capas en v2.0) con cabeza RNN-T + CTC, STU plegado `k=63` |
+| Parametros totales | 97,9 M (v2.0); 81,1 M en la version legacy v1.0 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | ONNX Runtime `MatMulNBits`: Exact DP MCKP `{2,4,8}`-bit (93/106/11 capas, sin 3-bit) y uniforme W4A8 con QAT |
+| Idiomas soportados | Portugues (`pt`, `pt-BR`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | ONNX (encoder, decoder_step, joint_out), checkpoint PyTorch `.pt`, tokenizador SentencePiece Unigram, LM binario gzip |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura híbrida FastConformer con decodificación RNN-T y CTC. El encoder es un FastConformer plegado con k=63 y RoPE dinámico, exportado a ONNX con cuantización W4A8 mediante MatMulNBits (block_size=128, accuracy_level=4). La red de predicción RNN-T es un LSTM de un paso desplegado (`decoder_step`) y la proyección conjunta (`joint_out`) también está cuantizada en W4A8. El tokenizador es un SentencePiece Unigram de 1.024 tokens para portugués de Brasil con `<blk>=0`.
+El modelo emplea un encoder FastConformer con *gating* G6 y 16 capas en la version v2.0 (13 capas en v1.0), con *strided subsampling* y unidades STU plegadas con kernel `k=63`. Sobre el encoder se anaden dos cabezas de decodificacion: una red de prediccion LSTM RNN-T de 384 dimensiones, desplegada como `decoder_step_w4a8.onnx` unrolled de un solo paso, y una proyeccion conjunta `384d → 1.536` (`joint_out_w4a8.onnx`). Ambas cabezas se cuantizan en W4A8 con embeddings FP16. El vocabulario es un tokenizador SentencePiece Unigram de 1.536 tokens con distincion de mayusculas, signos de puntuacion y digitos (`<blk>=0`), lo que elimina la necesidad de un paso separado de `true-casing` o restauracion de puntuacion.
 
-El entrenamiento se realizó sobre 600,35 horas de audio en portugués (conjunto `train_v5_clean`) procedente de FLEURS, YODAS-Granary, BRSpeech, Common Voice 17 y 22, Multilingual LibriSpeech y CETUC. Aproximadamente 220.000 clips de YODAS fueron reetiquetados mediante destilación de secuencias con `faster-whisper large-v3-turbo`. Se aplicó cuantización consciente del entrenamiento (QAT) con EMA en la etapa 2. El modelo se entrenó con una única semilla en una GTX 1650 de 4 GB. La verificación de fugas de datos reporta 0 solapamiento de rutas y 0 duplicados MD5 de audio entre entrenamiento y evaluación; en texto hay 3 frases conversacionales genéricas de `cv_test` presentes una vez en entrenamiento.
+El entrenamiento se realizo sobre 8.236,88 horas limpias (4,87M de clips) de fuentes con licencias permisivas (`google/fleurs`, `espnet/yodas-granary`, `nvidia/Granary`, `freds0/BRSpeech`, `fsicoli/common_voice_17_0`, `fsicoli/common_voice_22_0`, `facebook/multilingual_librispeech`, `ylacombe/cml-tts`). La cuantizacion se aplica mediante Quantization-Aware Training (QAT) en una fase Stage 2B con asignacion exacta por programacion dinamica MCKP (`{2: 93, 4: 106, 8: 11}` bits por capa). Se incluye un modelo de lenguaje de 4-gramas interpolado con Kneser-Ney (5,13 MiB, vocabulario 1.536, sin solapamiento con conjuntos de validacion) para decodificacion con haz, junto con un mecanismo ILM para combinacion con la salida de la cabeza RNN-T.
 
 ## Capacidades
 
-- Transcripción de voz a texto en portugués de Brasil (pt-BR) en modo offline.
-- Decodificación greedy (W4A8) y Beam4 con modelo de lenguaje de 4-gramas subword e ILM (interpolated language model).
-- Segmentación automática de audio largo en fragmentos de 8-16 s alineados por pausas.
-- Inferencia en CPU sin PyTorch (solo ONNX Runtime).
-- Ejecución en dispositivo (edge AI) con huella compacta de 49,34 MiB.
-- Salida en texto en minúsculas y sin puntuación (entrenado con `BasicTextNormalizer`).
-- No soporta streaming en tiempo real (arquitectura offline/chunked).
-- No dispone de tool calling, agentes, visión, audio de salida ni modo de razonamiento.
+- Transcripcion de voz a texto en portugues brasileno con mayusculas, puntuacion (`. , ? !`) y digitos de forma nativa.
+- Decodificacion con haz (Beam4) combinada con modelo de lenguaje de 4-gramas e ILM, o decodificacion greedy sin LM en modo de minima latencia.
+- Reconocimiento robusto a variacion de hablante (evaluaciones FLEURS-Spk y CV17-Spk con WER ligeramente superior al conjunto limpio).
+- Inferencia puramente en CPU mediante ONNX Runtime, sin dependencias de PyTorch en despliegue.
+- Ejecucion en dispositivo (*on-device*) con huella de memoria inferior a 61 MiB con LM.
+- Compatibilidad hacia atras con los artefactos v1.0 (tokenizador en minusculas, LM de 3,23 MiB).
+- No dispone de soporte de *tool calling*, agentes, vision, audio de entrada distinto al ASR ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Transcripción de notas de voz en aplicaciones móviles: el modelo cabe en 49,34 MiB y funciona en CPU, por lo que puede integrarse en apps Android/iOS sin conexión a la nube para convertir grabaciones de voz en texto en portugués de Brasil.
-- Subtitulado offline de contenido en portugués: con 29,5× tiempo real en CPU, permite generar subtítulos de vídeos o pódcasts en lotes sin GPU, segmentando automáticamente audios largos en fragmentos alineados por pausas.
-- Atención al cliente con reconocimiento de voz local: en centralitas o dispositivos de borde, el modelo transcribe llamadas en pt-BR sin enviar audio a servidores externos, reduciendo latencia y cumpliendo requisitos de privacidad.
-- Sistemas de dictado para entornos con recursos limitados: su tamaño reducido y la ausencia de dependencia de PyTorch facilitan el despliegue en equipos industriales, kioscos o dispositivos embebidos x86-64 con AVX2.
-- Procesamiento de archivos de audio en pipelines de datos: la API `BemTeVi().transcribe()` permite transcribir corpus en portugués para minería de datos, indexación de archivos o generación de datasets etiquetados.
-- Prototipado rápido de ASR en portugués: la instalación vía `pip install git+https://github.com/marcelolx/bemtevi.git` y la descarga automática del bundle permiten evaluar el modelo en minutos sin configurar infraestructura de GPU.
+- Asistentes de voz locales en dispositivos Android o Windows: el modelo transcribe en CPU a 17–36× tiempo real con menos de 61 MiB de memoria, lo que permite dictado en continuo sin GPU y sin enviar audio a la nube.
+- Subtitulado y transcripcion de reuniones en portugues: la salida nativa con puntuacion y mayusculas evita un postprocesado; con Beam4+LM el WER normalizado en FLEURS `pt_br` es 8,83, util para actas y resumenes posteriores.
+- *Edge AI* en cajas set-top o Raspberry Pi: los 43,35 MiB del paquete `mckp75` caben en memoria L3 y permiten transcripcion de comandos o notas en dispositivos con 512 MB de RAM.
+- Integracion en aplicaciones web con demo de microfono: el repositorio GitHub del autor incluye una demo web con microfono y CLI para probar el pipeline de extremo a extremo en ONNX Runtime.
+- Atencion al cliente en portugues brasileno: la licencia Apache-2.0 y el entrenamiento sobre datos comercialmente seguros (`CC0`/`CC-BY`/`Apache-2.0`) habilitan su uso en productos comerciales sin obligaciones de atribucion onerosas.
+- Fine-tuning y exportacion personalizada: el checkpoint PyTorch completo (`bemtevi_v2_98m_qat_mckp75.pt`, 373,45 MiB) permite reentrenar sobre dominios especificos (medico, legal, call center) y reexportar a ONNX con el esquema de cuantizacion MCKP.
+- Analisis de audio de baja latencia en tiempo real: con decodificacion greedy y sin LM, el modelo mantiene 9,32 de WER en FLEURS `pt_br` y 11,40 en CV17, suficiente para comandos, alarmas y transcripcion interactiva.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados de forma independiente):
+Resultados declarados por el autor en el `model-index` (no verificados externamente; WER y CER normalizados):
 
-| Decodificador | Tamaño (MiB) | FLEURS Clean (909) | CV17 Clean (300) | FLEURS-Spk (909) | CV17-Spk (300) | Media 4 benchmarks |
-|---|---:|---:|---:|---:|---:|---:|
-| `faster-whisper-base-int8` | 138,5 | 18,30 % | 24,80 % | 25,80 % | 36,34 % | 26,31 % |
-| `whistle-ptbr v10.0` (55 M) | 28,1 | 16,26 % | 20,67 % | 20,92 % | 27,64 % | 21,37 % |
-| Bem-te-vi Greedy W4A8 | 46,1 | 12,78 % (5,87 % CER) | 14,68 % (5,36 % CER) | 16,02 % | 20,35 % | 15,96 % |
-| Bem-te-vi Beam4 (sin LM) | 46,1 | 12,28 % (5,69 % CER) | 14,21 % (5,31 % CER) | 15,38 % | 18,95 % | 15,21 % |
-| Bem-te-vi Beam4 + LM + ILM | 49,3 | 12,10 % (5,81 % CER) | 13,01 % (5,00 % CER) | 14,92 % | 17,75 % | 14,45 % |
+| Variante / sistema | Tamano (MiB) | Decodificacion | FLEURS `pt_br` test (909 clips) WER | FLEURS CER | Common Voice 17 `pt` test (300 clips) WER | CV17 CER |
+|---|---:|---|---:|---:|---:|---:|
+| `bemtevi-v2-mckp75` | 48,48 (con LM) | Beam4 + True-Case LM + ILM | 8,83 | 4,56 | 10,15 | 4,13 |
+| `bemtevi-v2-mckp75` | 43,35 (sin LM) | Greedy, Zero LM | 9,32 | no disponible | 11,40 | no disponible |
+| `bemtevi-v2-w4a8` | 60,36 (con LM) | Beam4 + True-Case LM + ILM | 8,77 | 4,48 | 10,83 | 4,23 |
+| `bemtevi-v2-w4a8` | 55,23 (sin LM) | Greedy, Zero LM | 9,22 | no disponible | 11,71 | no disponible |
 
-Métricas declaradas en el model-index para FLEURS pt_br (test, 909 clips): WER 12,1 % y CER 5,81 % con Beam4 + LM 4-gramas pt-BR + ILM; WER 12,78 % con Greedy W4A8. Para Common Voice 17 pt (test, 300 clips): WER 13,01 %, CER 5,00 % con Beam4 + LM + ILM; WER 14,68 % con Greedy W4A8.
+La model card menciona tambien una tabla de 2.418 clips con FLEURS Clean, FLEURS-Spk, CV17 Clean, CV17-Spk, WER normalizado medio, WER con `true-case`, F1 de puntuacion y precision de mayusculas, pero los valores de esas columnas no aparecen en la informacion disponible.
 
-El autor reporta que las 12 comparaciones emparejadas con bootstrap contra `v10.0` alcanzan p < 2e-4, reproducidas de forma bit-exacta en 2.418/2.418 clips. La ganancia del LM de 3,23 MiB sobre Beam4 sin LM es significativa en CV17 (-1,20 pp) y FLEURS-Spk (-0,46 pp), y estadísticamente neutra en FLEURS Clean (-0,19 pp). La comparación con `v10.0` no está emparejada por tamaño ni cómputo (55 M / 28,1 MiB, 1 época).
+Velocidad declarada en CPU (Windows x86-64, 6 hilos, ONNX Runtime 1.32.0): 17,2–22,5× tiempo real en modo Beam4+LM y 24,3–36,2× en modo Greedy.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible explícitamente; el modelo está diseñado para ejecución en CPU sin GPU (entrenado en una GTX 1650 de 4 GB).
-- GPU recomendadas: no disponible; el foco es inferencia en CPU x86-64 con AVX2.
-- Cabe en GPU de consumo: sí, por tamaño (49,34 MiB de pesos), aunque no se publican requisitos de VRAM específicos.
-- Opciones de despliegue: ONNX Runtime (encoder + decoder_step + joint_out), paquete Python `bemtevi` (instalación desde GitHub), checkpoint PyTorch para fine-tuning o exportación personalizada.
-- Latencia y throughput: 29,5× tiempo real con Beam4+LM y 39,1× con Greedy en Intel i7-7700K con 4 hilos (CPU nativa).
-- Portabilidad: verificado en x86-64 AVX2; el autor advierte de verificar los kernels `accuracy_level=4` en ARM64 antes de desplegar en móvil.
+- VRAM: el modelo no esta disenado para GPU. En CPU requiere aproximadamente 43–61 MiB de peso en memoria, mas el espacio de activaciones y el modelo de lenguaje de 4-gramas (5,13 MiB).
+- GPU recomendadas: no disponibles; el despliegue documentado es ONNX Runtime en CPU.
+- Cabe en hardware de consumo: si, en CPUs x86-64 convencionales (Windows de escritorio, portatiles, minipc) y en placas ARM siempre que se disponga de build de ONNX Runtime para esa arquitectura.
+- Opciones de despliegue: ONNX Runtime (`onnxruntime`), con soporte de `MatMulNBits` para los formatos cuantizados MCKP y W4A8. No se documentan despliegues con vLLM, llama.cpp, Ollama o TGI, que no aplican a un modelo ASR ONNX.
+- Latencia y throughput: 24,3–36,2× tiempo real en modo Greedy y 17,2–22,5× tiempo real en Beam4+LM sobre CPU Windows x86-64 con 6 hilos (ORT 1.32.0). No hay datos publicados para GPU ni para ARM.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Tamaño desplegado | FLEURS pt_br WER | CV17 pt WER | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Bem-te-vi (Beam4+LM) | 81,1 M | 49,3 MiB | 12,10 % | 13,01 % | Apache 2.0 | Hugging Face + GitHub |
-| `faster-whisper-base-int8` | No disponible | 138,5 MiB | 18,30 % | 24,80 % | No disponible en la información | No disponible en la información |
-| `whistle-ptbr v10.0` | 55 M | 28,1 MiB | 16,26 % | 20,67 % | No disponible en la información | No disponible en la información |
+No se han facilitado datos comparativos con otros modelos ASR en la informacion disponible. A efectos de referencia interna, se comparan las dos variantes del propio modelo:
 
-La comparación con `v10.0` no está emparejada por tamaño ni cómputo, según indica el propio autor.
+| Variante | Parametros | Tamano con LM (MiB) | Cuantizacion | WER FLEURS `pt_br` (Beam4+LM) | Licencia | Disponibilidad |
+|---|---:|---:|---|---:|---|---|
+| bemtevi v2.0 mckp75 | 97,9 M | 48,48 | Exact DP MCKP `{2,4,8}`-bit | 8,83 | Apache-2.0 | ONNX en HF |
+| bemtevi v2.0 w4a8 | 97,9 M | 60,36 | W4A8 uniforme | 8,77 | Apache-2.0 | ONNX en HF |
+| bemtevi v1.0 (legacy) | 81,1 M | 46,11 + 3,23 | W4A8 | no disponible | Apache-2.0 | ONNX + checkpoint |
+
+Modelos de terceros comparables (por ejemplo, variantes de Whisper o Conformer ASR en portugues): no disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Salida en minúsculas y sin puntuación: entrenado con `BasicTextNormalizer`, no genera mayúsculas ni signos de puntuación.
-- Sin streaming: arquitectura offline/chunked; el modelo segmenta audios largos en fragmentos de 8-16 s alineados por pausas, lo que añade latencia en tiempo real.
-- Solo portugués de Brasil: no soporta otros idiomas ni variantes del portugués.
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible.
-- Riesgo de alucinación: no se documenta; al ser un modelo ASR, los errores se manifiestan como sustituciones, inserciones o borrados en la transcripción.
-- Fugas de datos: 3 frases conversacionales genéricas de `cv_test` aparecen una vez en entrenamiento; el resto de evaluaciones reporta 0 solapamiento de audio y texto.
-- Entrenado con una única semilla: la variabilidad entre semillas no está caracterizada.
-- Portabilidad: RTF y paridad verificados solo en x86-64 AVX2; los kernels `accuracy_level=4` deben validarse en ARM64 antes de desplegar en móvil.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las licencias de los datasets de origen (FLEURS, YODAS, Common Voice, etc.) si se redistribuyen datos derivados.
-- Benchmark no verificado: los resultados del model-index están marcados como `verified: false` y son declarados por el autor.
+- Cobertura linguistica reducida a portugues brasileno: no se espera buen rendimiento en portugues europeo, otros idiomas ni dialectos no representados en los datasets de entrenamiento.
+- Riesgo de alucinacion: como todo modelo RNN-T, puede emitir texto plausible en segmentos de silencio o ruido fuerte, especialmente en modo Beam4 con LM.
+- Los resultados de benchmarks estan declarados por el autor y marcados como `verified: false`; no existe verificacion independiente en la informacion disponible.
+- El model-index del README cita una tabla comparativa de 2.418 clips (FLEURS-Spk, CV17-Spk, F1 de puntuacion, precision de mayusculas) cuyos valores no se incluyen en la informacion disponible; no se pueden usar como referencia de calidad.
+- Despliegue ligado a ONNX Runtime con soporte de `MatMulNBits`; versiones antiguas de ORT o backends alternativos pueden no soportar los formatos MCKP/W4A8 y requerir reexportado.
+- El repositorio ocupa 0,9 GB por la inclusion de los checkpoints PyTorch (373,45 MiB en v2.0 y 309,46 MiB en v1.0); el despliegue debe seleccionar solo los artefactos ONNX necesarios.
+- No se documentan longitudes de contexto de audio, tasas de muestreo esperadas, ni el comportamiento con audio de mas de unos minutos; no disponible en la informacion proporcionada.
+- Uso comercial permitido por Apache-2.0, pero los datasets empleados imponen condiciones propias (CC0, CC-BY, Apache-2.0); el autor declara que el entrenamiento es compatible con uso comercial, aunque no debe obviarse la revision de las licencias de los datos de origen.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/marcelolx/bemtevi
-- GitHub (código, CLI, demo web y scripts de entrenamiento): https://github.com/marcelolx/bemtevi
+- Codigo, CLI, demo web y reportes auditados: https://github.com/marcelolx/bemtevi
+- Datasets citados:
+  - https://huggingface.co/datasets/google/fleurs
+  - https://huggingface.co/datasets/espnet/yodas-granary
+  - https://huggingface.co/datasets/nvidia/Granary
+  - https://huggingface.co/datasets/freds0/BRSpeech
+  - https://huggingface.co/datasets/fsicoli/common_voice_17_0
+  - https://huggingface.co/datasets/fsicoli/common_voice_22_0
+  - https://huggingface.co/datasets/facebook/multilingual_librispeech
+  - https://huggingface.co/datasets/ylacombe/cml-tts

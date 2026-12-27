@@ -2,110 +2,118 @@
 
 ## Resumen
 
-Este repositorio de Renesas no contiene pesos, sino la ficha de referencia para ejecutar `mistralai/Mistral-7B-Instruct-v0.3` sobre la NPU NPX6 del SoC Renesas R-Car X5H mediante NPX_Toolkit, un SDK basado en llama.cpp con backend de NPU (llama-cli, llama-server con API compatible con OpenAI, llama-bench). El modelo es un transformer denso de 7.000 millones de parametros de Mistral AI, en su version instruct v0.3, con ventana de contexto de 32.768 tokens y licencia Apache 2.0.
+Renesas/Mistral-7B-Instruct-v0.3-GGUF es una distribucion cuantizada de Mistral-7B-Instruct-v0.3 preparada por Renesas para ejecutar el modelo en la NPU NPX6 del SoC R-Car X5H. El repositorio aloja un archivo GGUF en precision W8A8 (cuantizacion Q8_0 con escala por fila, manteniendo `ffn_down` en FP16), generado a partir del GGUF FP16 publicado por `second-state` y verificado contra los mismos pesos con los que se midieron las cifras de rendimiento. El modelo base es un transformer denso de 7.248.023.552 parametros con ventana de contexto de 32.000 tokens.
 
-Su relevancia es de despliegue: demuestra la inferencia de un LLM de 7B en un SoC de automocion y embebido con un unico acelerador NPX6 (12 nucleos a 1066 MHz), con cifras medidas de 4,57 tok/s en decodificacion FP16 y 6,66 tok/s en W8A8, y prefill de 247-264 tok/s para prompts de 512 tokens. Es un punto de referencia para integrar LLMs en plataformas R-Car X5H sin GPU dedicada.
+La relevancia de esta ficha no esta en el modelo en si, sino en la via de despliegue: Renesas publica junto al peso un SDK propietario (NPX_Toolkit 1.0-rc5) que ofrece llama.cpp con backend de NPU (llama-cli, llama-server con API compatible con OpenAI, llama-bench). Las cifras medidas en una instancia NPX6 (12 nucleos, 1066 MHz, batch 1) son de 4,57 tok/s en decodificacion con FP16 y 6,66 tok/s con W8A8, con prefill de 247 y 264 tok/s respectivamente para un prompt de 512 tokens. Es, por tanto, un artefacto de interes para integradores de automocion y sistemas embebidos Renesas, no para servidores GPU convencionales.
 
-El repositorio no aloja el archivo de pesos: enlaza el GGUF FP16 publicado por `second-state` en un commit concreto, verificado por SHA-256, y la cuantizacion W8A8 se aplica en tiempo de carga con la variable `NPX_W8A8=1`.
+El repositorio es pequeno en adopcion (69 descargas, 0 likes, creado el 24 de diciembre de 2026) y su utilizacion practica exige acceso al portal seguro de Renesas con login de myRenesas para descargar el SDK.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (modelo base Mistral-7B-Instruct-v0.3) |
-| Parametros totales | 7.000 millones (7B) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 32.768 tokens en el modelo base; 4096 configurados en los comandos de ejemplo (`-c 4096`) |
-| Tipos de cuantizacion | FP16 (GGUF F16) y W8A8 (cuantizacion en carga con `NPX_W8A8=1`) |
-| Idiomas soportados | no disponible en la informacion proporcionada |
+| Arquitectura | Transformer denso (decoder-only), segun el modelo base Mistral-7B-Instruct-v0.3 |
+| Parametros totales | 7.248.023.552 |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 32.000 tokens en el modelo base; en las pruebas de NPX_Toolkit se ejecuta con `-c 4096` |
+| Tipos de cuantizacion | W8A8 (Q8_0 con escala por fila, `ffn_down` en FP16); el FP16 GGUF de referencia no se aloja en este repo |
+| Idiomas soportados | no disponible en los metadatos del repositorio (heredados del modelo base) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (FP16); W8A8 generado al cargar, sin archivo propio |
+| Formato de pesos | GGUF (`w8a8/Mistral-7B-Instruct-v0.3-Q8_0-rowscale.gguf`) |
+
+Otros datos del repositorio: tamano del repo 9,5 GB, pipeline `text-generation`, tags `gguf`, `llama.cpp`, `renesas`, `x5h`, `NPX_Toolkit`, `endpoints_compatible`, `conversational`.
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Mistral-7B-Instruct-v0.3, un transformer denso de 7B parametros con atencion de ventana deslizante y ventana de contexto extendida a 32.768 tokens respecto a versiones anteriores. La version instruct incorpora ajuste por instrucciones y soporte de tool calling en el formato de chat. Los detalles de composicion del dataset de entrenamiento, numero de tokens y uso de RLHF/DPO no estan disponibles en la informacion proporcionada.
+El modelo subyacente es `mistralai/Mistral-7B-Instruct-v0.3`, un transformer decoder-only denso de 7.248.023.552 parametros afinado para instrucciones y con soporte de tool calling en la version 0.3. Renesas no reentrena ni modifica los pesos: su aportacion es la cuantizacion W8A8 y la integracion con el runtime de NPU. La cuantizacion se realizo con la herramienta del SDK:
 
-La aportacion tecnica de este repositorio es el stack de ejecucion: NPX_Toolkit 1.0-rc5, derivado de llama.cpp con backend para la NPU NPX6 del R-Car X5H, con soporte de atencion flash (`-fa on`), memoria NPU configurable (`NPX_MEMORY_MB=18432`), y cuantizacion W8A8 aplicada en tiempo de carga. Se reporta fidelidad numerica frente a CPU en F32: divergencia KL de 0,00074 en FP16 con 99,1% de coincidencia en el token top-1, y 0,0082 en W8A8 con 97,1%.
+```text
+llama-quantize --q8-0-row-scale --tensor-type ffn_down=f16
+```
+
+es decir, pesos en enteros de 8 bits con una escala por fila y la proyeccion `ffn_down` de las capas feed-forward mantenida en FP16 para limitar la perdida de calidad. El GGUF FP16 de partida es `Mistral-7B-Instruct-v0.3-f16.gguf` de `second-state`, fijado al commit `1b61eae` y verificado por SHA-256 (`afd9070b...e9be30`); el archivo W8A8 tiene SHA-256 `e9bf51f2...e4e60d3`.
+
+La validacion de precision se hizo con `llama-perplexity --kl-divergence` frente a CPU en F32 sobre 6 x 256 tokens: divergencia KL de 0,00074 para FP16 y 0,0082 para W8A8, con coincidencia del token top-1 del 99,1% y del 97,1% respectivamente. Renesas indica que la perplexidad del archivo W8A8 pre-cuantizado queda dentro del 2% o por debajo respecto a la ejecucion con cuantizacion en carga (`NPX_W8A8=1`). No se documentan en la informacion disponible datos sobre corpus de entrenamiento, tokens vistos ni fases de RLHF/DPO del modelo original.
 
 ## Capacidades
 
-- Generacion de texto en modo chat instruct, con plantilla de conversacion de Mistral v0.3.
-- Razonamiento y respuesta a instrucciones de proposito general.
-- Generacion de codigo y matematicas basicas (capacidades heredadas del modelo base; sin benchmarks en la informacion disponible).
-- Soporte de tool calling / function calling en el formato de chat v0.3 del modelo base.
-- Capacidad de agentes y razonamiento multi-paso limitada por el tamano de 7B y la latencia medida.
-- Multilingue: la model card no detalla idiomas; no disponible en la informacion proporcionada.
-- No se mencionan capacidades de vision, audio ni modo de razonamiento explicito (etiquetas think) en la informacion disponible.
-- Ejecucion en NPU con API compatible con OpenAI mediante `llama-server`.
+- Generacion de texto conversacional multi-turno (etiqueta `conversational` en el repo).
+- Razonamiento, codigo y matematicas heredados de Mistral-7B-Instruct-v0.3.
+- Soporte de tool calling / function calling, caracteristico de la version v0.3 del modelo base.
+- Ejecucion de agentes con razonamiento multi-paso, limitada en la practica por el contexto efectivo configurado (4096 tokens en los ejemplos del SDK).
+- Capacidades multilingues: no disponibles en los metadatos del repositorio; dependen del modelo base.
+- Servidor con API compatible con OpenAI mediante `llama-server` del NPX_Toolkit.
+- Modo de cuantizacion en carga (`NPX_W8A8=1`) para obtener W8A8 a partir del FP16 sin archivo pre-cuantizado.
+- No se documentan capacidades de vision, audio ni modo de razonamiento explicito con etiquetas think.
 
 ## Casos de uso
 
-- Asistente embebido en vehiculo (R-Car X5H): atender consultas de conductor y pasajero en local con contexto de hasta 4096 tokens, sin depender de la nube, aprovechando que el modelo cabe en 18 GB de memoria NPU configurada y corre a 4,57-6,66 tok/s.
-- Generacion de resumenes y extraccion de informacion en el edge: procesar documentos o registros de a bordo con prefill de 247-264 tok/s para prompts de 512 tokens, reduciendo el tiempo de primera respuesta en tareas de lectura larga.
-- Automatizacion de soporte tecnico en kioscos o terminales industriales: conversaciones multi-turno con tool calling para consultar bases de datos o sistemas internos via la API compatible con OpenAI de `llama-server`.
-- Prototipado de agentes en plataformas Renesas: validar flujos de function calling y razonamiento multi-paso antes de portar a produccion, usando `llama-cli` y `llama-bench` para medir latencia real.
-- Evaluacion comparativa de precision en NPU: usar `llama-perplexity --kl-divergence` frente a CPU F32 para decidir entre FP16 (mayor fidelidad, 4,57 tok/s) y W8A8 (mayor velocidad, 6,66 tok/s, KL 0,0082) segun tolerancia de calidad.
-- Generacion de codigo asistida en entornos de desarrollo embebido: autocompletado y explicacion de fragmentos con el modelo instruct, siempre que la latencia de decodificacion de ~5 tok/s sea aceptable para uso interactivo no critico.
-- Benchmarking de hardware: emplear las cifras publicadas (pp512, tg64, con y sin 2048 tokens en cache) como linea base para comparar otras configuraciones de NPU o SDK en el R-Car X5H.
+- Asistentes conversacionales a bordo en la plataforma R-Car X5H: el modelo corre sobre la NPU NPX6 con 18 GB de memoria reservada (`NPX_MEMORY_MB=18432`) y expone una API compatible con OpenAI via `llama-server`, lo que permite integrar un asistente de voz o chat dentro de la cabina sin GPU externa.
+- Prototipado de funciones de lenguaje en vehiculo: con 247-264 tok/s de prefill para prompts de 512 tokens, la respuesta inicial es subsegundo, adecuada para comandos de voz con prompts cortos.
+- Analisis de documentos tecnicos en el borde: con contexto de hasta 4096 tokens en la configuracion probada (y 32.000 en el modelo base si la memoria lo permite), se pueden resumir manuales de servicio o informes de diagnostico en local.
+- Automatizacion de pruebas en banco: `llama-bench` del SDK permite medir pp512/tg64 y validar regresiones de rendimiento tras cambios de firmware o de cuantizacion, comparando FP16 frente a W8A8.
+- Evaluacion comparativa de modelos sobre hardware Renesas: el Renesas AI Dashboard y este artefacto permiten contrastar modelos de 7B en la misma NPU con metricas de tok/s y divergencia KL.
+- Generacion de codigo asistida en entornos de desarrollo embebido: el modelo mantiene la capacidad de codigo de Mistral-7B-Instruct-v0.3 y puede integrarse en herramientas CLI locales via `llama-cli`, aunque el throughput de decodificacion (4,57-6,66 tok/s) limita la productividad en tareas largas.
+- Despliegue offline con requisitos de confidencialidad: al ejecutarse integramente en el SoC, los datos no salen del dispositivo, util en entornos industriales o automocion con restricciones de conectividad.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en una instancia NPX6 (12 nucleos, 1066 MHz), batch 1, con `llama-bench`:
+Rendimiento medido en una instancia NPX6 NPU (12 nucleos, 1066 MHz), batch 1, con NPX_Toolkit 1.0-rc5 y `llama-bench`:
 
-| SDK | Precision | Decode (tok/s) | Prefill 512 tokens (tok/s) | KL vs CPU F32 | Coincidencia top-1 |
+| SDK | Precision | Decode (tok/s) | Prefill 512 tokens (tok/s) | KL vs CPU F32 | Mismo token top-1 |
 |---|---|---:|---:|---:|---:|
 | NPX_Toolkit 1.0-rc5 | FP16 | 4,57 | 247 | 0,00074 | 99,1% |
 | NPX_Toolkit 1.0-rc5 | W8A8 | 6,66 | 264 | 0,0082 | 97,1% |
 
 Con 2048 tokens ya en cache:
 
-| SDK | Precision | Decode (tok/s) | Prefill (tok/s) |
-|---|---|---:|---:|
-| NPX_Toolkit 1.0-rc5 | FP16 | 3,56 | 190 |
-| NPX_Toolkit 1.0-rc5 | W8A8 | 4,69 | 210 |
+| Precision | Prefill (tok/s) | Decode (tok/s) |
+|---|---:|---:|
+| FP16 | 190 | 3,56 |
+| W8A8 | 210 | 4,69 |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Metodo: `llama-bench` pp512 (prefill) y tg64 (decode), `-at f16 -fa on -t 4 -mmp 0`. La precision se midio con `llama-perplexity --kl-divergence` contra CPU en F32 sobre 6 x 256 tokens.
+
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: SoC Renesas R-Car X5H con NPU NPX6 (12 nucleos, 1066 MHz), xOS v4.32 y driver de NPU cargado.
-- Memoria NPU configurada en los ejemplos: `NPX_MEMORY_MB=18432` (18 GB) para el GGUF FP16; la variante W8A8 se genera al cargar y reduce el peso efectivo.
-- No cabe en GPU consumer: el stack es especifico de la NPU NPX6 y no se documenta ejecucion en RTX 4090 u otras GPU en la informacion disponible.
-- Despliegue: NPX_Toolkit 1.0-rc5 (`npx-llm-b001-1.0-rc5.tgz`, disponible en el portal seguro de Renesas con login myRenesas), con `start-llama-cli.sh`, `start-llama-server.sh` (API compatible con OpenAI) y `start-llama-bench.sh`.
-- Latencia y throughput: 4,57 tok/s decode en FP16 y 6,66 tok/s en W8A8 con cache vacia; 3,56 y 4,69 tok/s respectivamente con 2048 tokens en cache. Prefill de 247-264 tok/s (512 tokens) y 190-210 tok/s con cache previa.
-- Opciones de despliegue adicionales (vLLM, Ollama, TGI): no documentadas para este repositorio; el GGUF FP16 es compatible con llama.cpp estandar en CPU/GPU, pero las cifras publicadas corresponden solo a la NPU.
+- Hardware objetivo: NPU NPX6 del SoC Renesas R-Car X5H. Las pruebas indican 18.432 MB de memoria reservada (`NPX_MEMORY_MB=18432`), con lo que un archivo FP16 de 7,2B parametros (~14,5 GB en pesos) y el W8A8 (~7,5-9,5 GB segun el repo) entran en el presupuesto de memoria.
+- No es un artefacto pensado para GPU de consumo; Renesas lo ejecuta con el backend NPU de su fork de llama.cpp. En una RTX 4090 (24 GB) un GGUF Q8_0 equivalente de 7B cabria, pero no es el escenario soportado.
+- Software obligatorio: NPX_Toolkit 1.0-rc5 (`npx-llm-b001-1.0-rc5.tgz`, SHA-256 `f098788c...96d7d3c`), descargado desde el portal seguro de Renesas con login myRenesas, construido y probado sobre xOS v4.32 con el driver de NPU cargado.
+- Herramientas incluidas en el SDK: `start-llama-cli.sh`, `start-llama-server.sh` (API OpenAI-compatible), `start-llama-bench.sh`, `llama-quantize`.
+- Throughput: 4,57 tok/s (FP16) y 6,66 tok/s (W8A8) en decodificacion; el W8A8 supone un 45,7% mas de velocidad de decodificacion a costa de mayor divergencia KL (0,0082 frente a 0,00074).
+- No se dispone de datos de latencia para batch mayor que 1 ni para configuraciones multi-instancia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento en NPX6 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mistral-7B-Instruct-v0.3 (este, via Renesas NPX_Toolkit) | 7B denso | 32.768 (4096 en ejemplos) | Apache 2.0 | GGUF FP16 en `second-state`, SDK en portal Renesas | Optimizado para NPU NPX6 del R-Car X5H |
-| Mistral-7B-Instruct-v0.3 (upstream) | 7B denso | 32.768 | Apache 2.0 | Hugging Face `mistralai` | Pesos originales en safetensors; sin backend NPU |
-| Mistral-7B-Instruct-v0.2 | 7B denso | 32.768 | Apache 2.0 | Hugging Face `mistralai` | Version anterior; sin soporte de tool calling v0.3 |
-| Modelos 7B comparables (p. ej. Llama 3 8B) | 8B denso | 8192 | Licencia propia de Meta | Hugging Face | Contexto menor y licencia distinta; no evaluado en NPX6 en la informacion disponible |
+| Renesas/Mistral-7B-Instruct-v0.3-GGUF (W8A8) | 7,25B denso | 32.000 (modelo base); 4096 en pruebas | 6,66 tok/s decode, 264 tok/s prefill | Apache 2.0 | Publico en HF; SDK con login myRenesas |
+| mistralai/Mistral-7B-Instruct-v0.3 (FP16) | 7,25B denso | 32.000 | No medido en esta NPU con pesos originales | Apache 2.0 | Publico en HF |
+| second-state/Mistral-7B-Instruct-v0.3-GGUF (F16) | 7,25B denso | 32.000 | 4,57 tok/s decode, 247 tok/s prefill (en NPX6) | Apache 2.0 | Publico en HF, commit `1b61eae` |
 
-No se dispone de comparativas de rendimiento en la misma NPU para otros modelos en la informacion proporcionada; el autor remite al Renesas AI Dashboard para comparaciones.
+La comparativa relevante es entre las precisiones del mismo modelo sobre la misma NPU. No se han publicado en la informacion disponible resultados frente a otros modelos de 7B en el mismo hardware; Renesas remite al Renesas AI Dashboard para comparaciones entre modelos.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: hay que descargar el GGUF FP16 de `second-state` en el commit `1b61eae` y verificar el SHA-256 `afd9070b42b8788becde8959d2924489cc1226e3104272f93ae8403e98e9be30`.
-- El SDK NPX_Toolkit 1.0-rc5 es una release candidate y se distribuye tras login en el portal seguro de Renesas; no es de acceso publico directo.
-- Dependencia fuerte de hardware: solo se documenta y mide en R-Car X5H con xOS v4.32 y driver NPU; no hay garantia de funcionamiento en otras plataformas.
-- Throughput bajo para uso interactivo: 4,57-6,66 tok/s en decodificacion implica respuestas de varios cientos de tokens en decenas de segundos.
-- W8A8 introduce degradacion medible (KL 0,0082 frente a 0,00074 en FP16; 97,1% de coincidencia top-1), a valorar en tareas sensibles a precision.
-- Riesgo de alucinacion propio de un modelo de 7B; no se han publicado evaluaciones de calidad en la informacion disponible.
-- Idiomas soportados no documentados en la ficha; el rendimiento en castellano no esta verificado.
-- Licencia Apache 2.0 del modelo base: permite uso comercial con atribucion y aviso de cambios; revisar tambien los terminos del SDK de Renesas, que no se detallan.
-- La cache de contexto reduce el throughput (de 4,57 a 3,56 tok/s en FP16 con 2048 tokens), por lo que contextos largos penalizan la latencia.
+- Sesgos conocidos: no documentados en el repositorio; hereda los del modelo base Mistral-7B-Instruct-v0.3.
+- Riesgo de alucinacion: inherente a un modelo de 7B; la cuantizacion W8A8 incrementa la divergencia KL frente a F32 (0,0082 frente a 0,00074) y reduce la coincidencia del token top-1 al 97,1%, por lo que puede degradar tareas sensibles a la precision numerica.
+- Rendimiento bajo: 4,57-6,66 tok/s de decodificacion en batch 1 con una instancia NPX6. Con 2048 tokens en cache la decodificacion cae a 3,56 tok/s (FP16) y 4,69 tok/s (W8A8). No sirve para generacion larga interactiva a velocidad humana sin optimizaciones adicionales.
+- Contexto efectivo: aunque el modelo base admite 32.000 tokens, los comandos documentados usan `-c 4096`; las cifras de rendimiento con cache de 2048 tokens muestran una caida notable, asi que el contexto largo no debe darse por gratuito.
+- Dependencia de SDK propietario: el uso en NPU exige descargar NPX_Toolkit desde el portal seguro de Renesas con cuenta myRenesas; no es un flujo totalmente abierto pese a la licencia Apache 2.0 de los pesos.
+- Verificacion de integridad: es necesario comprobar los SHA-256 publicados (`afd9070b...e9be30` para FP16, `e9bf51f2...e4e60d3` para W8A8) y fijar las revisiones de los repositorios (`1b61eae` en second-state, `3e4b584` en Renesas), ya que las ramas principales pueden cambiar.
+- Adopcion muy baja: 69 descargas y 0 likes; no hay evidencia comunitaria de despliegues en produccion ni de incidencias reportadas.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar el archivo `LICENSE` del repo y las condiciones del SDK de Renesas, que se rige por sus propios terminos.
+- Idiomas: no hay lista publicada en el repositorio; la cobertura multilingue depende del modelo base y no se garantiza para castellano u otros idiomas distintos del ingles.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Renesas/Mistral-7B-Instruct-v0.3-GGUF
 - Modelo base: https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.3
-- GGUF FP16 (second-state, commit medido): https://huggingface.co/second-state/Mistral-7B-Instruct-v0.3-GGUF/blob/1b61eaebc05628c996532ffb676c6f209824216a/Mistral-7B-Instruct-v0.3-f16.gguf
+- GGUF FP16 de referencia: https://huggingface.co/second-state/Mistral-7B-Instruct-v0.3-GGUF/blob/1b61eaebc05628c996532ffb676c6f209824216a/Mistral-7B-Instruct-v0.3-f16.gguf
+- NPX_Toolkit (Space): https://huggingface.co/spaces/Renesas/NPX_Toolkit
+- Guia de inicio de NPX_Toolkit: https://renesas-npx-toolkit.static.hf.space/getting-started.html
 - Renesas AI Dashboard: https://huggingface.co/spaces/Renesas/AI-Dashboard
-- Portal seguro Gen5 R-Car X5x SW AI (SDK NPX_Toolkit): https://www.renesas.com/en/myrenesas/secure-portals/gen5-r-car-x5x-sw-ai
+- Portal seguro Gen5 R-Car X5x SW AI: https://www.renesas.com/en/myrenesas/secure-portals/gen5-r-car-x5x-sw-ai
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Web de Renesas: https://www.renesas.com/en
-- Productos de Renesas: https://www.renesas.com/en/products
-- Microcontroladores y microprocesadores de Renesas: https://www.renesas.com/en/products/microcontrollers-microprocessors

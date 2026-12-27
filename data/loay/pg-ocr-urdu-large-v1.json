@@ -5,7 +5,7 @@
   "author": "loay",
   "url": "https://huggingface.co/loay/pg-ocr-urdu-large-v1",
   "created_at": "2026-12-26T19:27:17.000Z",
-  "updated_at": "2026-12-26T19:27:24.000Z",
+  "updated_at": "2026-12-26T21:10:46.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-to-text",

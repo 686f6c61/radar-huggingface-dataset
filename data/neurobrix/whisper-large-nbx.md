@@ -2,49 +2,49 @@
 
 ## Resumen
 
-`Neurobrix/whisper-large-nbx` es un ajuste fino (finetune) del modelo `openai/whisper-large` de OpenAI, publicado por Neurobrix y orientado a reconocimiento automático del habla (ASR) con inferencia local. Se distribuye dentro del ecosistema propietario de Neurobrix (librería `neurobrix`, formato de pesos `nbx`) con kernels Triton, lo que lo posiciona como una alternativa de despliegue on-premise frente a las implementaciones estándar de Whisper en PyTorch o CTranslate2.
+`Neurobrix/whisper-large-nbx` es un ajuste fino del modelo de reconocimiento automático del habla `openai/whisper-large`, publicado por Neurobrix y distribuido a través de la librería `neurobrix`. Se trata de un modelo especializado en transcripción de audio (pipeline `automatic-speech-recognition`) que hereda la arquitectura encoder-decoder Transformer de la familia Whisper de OpenAI y la reempaqueta para inferencia local acelerada con kernels Triton.
 
-El modelo hereda la arquitectura encoder-decoder transformer de Whisper large, pensada para transcripción multilingüe y traducción de voz. Su interés práctico radica en la combinación de una base ampliamente validada (Whisper large) con un runtime optimizado para ejecución local, lo que reduce la dependencia de infraestructura cloud en pipelines de transcripción.
+El modelo se posiciona en el ecosistema de inferencia local: sus etiquetas (`triton`, `local-inference`, `stt`) indican que el objetivo del ajuste es ejecutar transcripción de voz en hardware propio sin depender de servicios en la nube. El repositorio ocupa 6,4 GB, lo que es coherente con los pesos en precisión completa de un Whisper de la gama *large* (unos 1.550 millones de parámetros).
 
-El repositorio ocupa 25,5 GB, coherente con pesos en precisión alta del modelo base, y requiere aceptar condiciones de acceso (gated) en Hugging Face antes de la descarga. La información pública disponible es limitada: no se detallan idiomas soportados, datos de entrenamiento ni resultados de benchmarks.
+Es relevante ahora porque combina una licencia permisiva (Apache 2.0) con una librería de inferencia propia, y porque el acceso está restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar los pesos. El modelo se actualizó por última vez el 25 de diciembre de 2026 y acumula 692 descargas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder-decoder transformer (heredada de openai/whisper-large) |
-| Parametros totales | no disponible (el modelo base Whisper large tiene aproximadamente 1.550 millones, dato no confirmado en la ficha) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (Whisper large trabaja con ventanas de audio de 30 segundos) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer encoder-decoder (herencia de `openai/whisper-large`) |
+| Parametros totales | Aproximadamente 1.550 millones (deducido del modelo base `openai/whisper-large`; no confirmado en la ficha) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (Whisper opera sobre ventanas de audio de 30 segundos; no confirmado para este ajuste) |
+| Tipos de cuantizacion | No disponible (empaquetado para Triton; no se detallan precisiones) |
+| Idiomas soportados | No disponible en la informacion proporcionada |
 | Licencia | Apache 2.0 |
-| Formato de pesos | formato propietario `nbx` (librería `neurobrix`) |
+| Formato de pesos | No disponible (repositorio de 6,4 GB; libreria `neurobrix`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un finetune de `openai/whisper-large`, que emplea una arquitectura encoder-decoder basada en transformer: el encoder procesa espectrogramas log-Mel de audio y el decoder genera tokens de texto de forma autorregresiva. Whisper large está diseñado para transcripción multilingüe, identificación de idioma y traducción de voz a texto.
+El modelo parte de `openai/whisper-large` (etiquetado como `base_model:finetune:openai/whisper-large`), un encoder-decoder Transformer diseñado para transcripción y traducción de voz. Whisper procesa el audio como espectrograma log-Mel y genera tokens de texto de forma autoregresiva, con soporte nativo para marcas de tiempo y tareas de transcripción/traducción.
 
-Neurobrix añade sobre esta base un stack de inferencia propio con kernels Triton y el formato `nbx`, orientado a ejecución local. No se ha publicado información sobre el dataset de ajuste fino, el número de tokens de entrenamiento, la composición de los datos ni si se aplicaron técnicas de RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas del finetune más allá del runtime y el formato de pesos.
+El ajuste de Neurobrix añade compatibilidad con la librería `neurobrix` y kernels Triton para inferencia local. No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset de ajuste ni si se aplicaron técnicas de RLHF o DPO. Tampoco se documentan innovaciones técnicas concretas más allá del empaquetado Triton y la orientación a inferencia local.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR): transcripción de audio a texto, pipeline declarado en Hugging Face.
-- Herencia de las capacidades de Whisper large: detección de idioma y traducción de voz, sujetas a verificación en este finetune concreto.
-- Inferencia local mediante kernels Triton y el runtime `neurobrix`.
+- Reconocimiento automático del habla (transcripción de audio a texto) como tarea principal del pipeline.
+- Inferencia local acelerada mediante Triton, orientada a ejecución sin servicios en la nube.
+- Herencia de las capacidades de Whisper-large: marcas de tiempo, segmentación de audio y, presumiblemente, detección de idioma y traducción (no confirmado en la información disponible).
 - Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no aplica (modelo de ASR).
-- Capacidades multilingües: no disponibles en la ficha, aunque el modelo base las soporta.
-- Capacidades especiales (modo thinking, visión, audio adicional): no disponibles.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Capacidades especiales (modo thinking, visión, audio adicional): no disponible.
 
 ## Casos de uso
 
-- Transcripcion de reuniones y actas: el modelo convierte grabaciones de audio en texto para generar resúmenes posteriores; su naturaleza encoder-decoder y la ventana de 30 segundos de Whisper permiten procesar reuniones largas por segmentos.
-- Subtitulado de video: generación de subtítulos automáticos en pipelines de postproducción, ejecutando la inferencia en local para evitar el envío de material confidencial a servicios en la nube.
-- Dictado médico o legal: transcripción de notas de voz en entornos con requisitos de privacidad, aprovechando el despliegue on-premise que habilita el runtime `neurobrix`.
-- Atencion al cliente con analisis de llamadas: transcripción masiva de grabaciones de call center para control de calidad y analítica, con coste marginal reducido al ejecutarse en hardware propio.
-- Indexacion y busqueda de audio: convertir archivos de audio en texto para alimentar motores de búsqueda o sistemas RAG sobre contenido hablado.
-- Accesibilidad: generación de transcripciones en tiempo casi real para personas con discapacidad auditiva en entornos controlados con GPU local.
+- Transcripción de reuniones y llamadas: el modelo convierte audio en texto con marcas de tiempo, adecuado para generar actas automáticas en entornos con requisitos de privacidad donde no se puede enviar audio a la nube.
+- Subtitulado de vídeo: la salida con timestamps permite generar subtítulos sincronizados para contenido grabado, ejecutándose en local con Triton.
+- Dictado y accesibilidad: integración en aplicaciones de escritorio para dictado por voz o subtitulado en tiempo real en herramientas de accesibilidad.
+- Archivado de audio histórico: transcripción por lotes de grabaciones (podcasts, entrevistas, archivos) para hacerlas buscables, aprovechando la inferencia local y la licencia Apache 2.0.
+- Pipelines de análisis de audio en investigación: extracción de transcripciones para estudios lingüísticos o de ciencias sociales con control total sobre los datos.
+- Integración en entornos con GPU propia: al usar kernels Triton, encaja en servidores con GPU NVIDIA donde se quiera evitar dependencias de API externas y controlar la latencia.
 
 ## Benchmarks y rendimiento
 
@@ -52,34 +52,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la ficha; el repo ocupa 25,5 GB, por lo que la inferencia en precisión alta probablemente requiera GPUs con al menos 24-40 GB de VRAM, aunque no se confirma.
-- GPU recomendadas: no disponible; por el tamano del repositorio, cabria esperar A100, H100 o GPUs de gama alta con suficiente memoria.
-- Cabe en consumer GPU: no confirmado; una RTX 4090 (24 GB) podria ser insuficiente en precisión alta si los pesos superan esa cifra.
-- Opciones de despliegue: runtime `neurobrix` con kernels Triton (opción nativa); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada: el repositorio de 6,4 GB sugiere pesos en precisión completa (fp16/fp32), por lo que la inferencia en fp16 requeriría aproximadamente 3-4 GB de VRAM más memoria de activaciones; no confirmado.
+- GPU recomendadas: no disponible en la información proporcionada. Triton es compatible con GPUs NVIDIA; se desconoce si el modelo está validado en modelos concretos.
+- Cabe en GPU de consumo: probablemente sí en GPUs NVIDIA con 6-8 GB o más de VRAM (no confirmado).
+- Opciones de despliegue: librería `neurobrix` (nativa) con kernels Triton; compatibilidad con vLLM, llama.cpp, Ollama o TGI no disponible.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Despliegue | Disponibilidad |
+| Modelo | Parametros | Contexto audio | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Neurobrix/whisper-large-nbx | no disponible (base ~1.550 M) | no disponible (ventanas de 30 s) | Apache 2.0 | runtime `neurobrix` (Triton), local | gated en Hugging Face |
-| openai/whisper-large | ~1.550 M | ventanas de 30 s | Apache 2.0 (en la version original de OpenAI) | PyTorch, Transformers, CTranslate2 | publico |
-| openai/whisper-large-v3 | ~1.550 M | ventanas de 30 s | Apache 2.0 | PyTorch, Transformers, CTranslate2 | publico |
+| Neurobrix/whisper-large-nbx | ~1.550 M (heredado) | No disponible | Apache 2.0 | Gated en Hugging Face, libreria `neurobrix` | Ajuste de whisper-large con Triton local |
+| openai/whisper-large | ~1.550 M | Ventanas de 30 s | Apache 2.0 (modelo base) | Abierto en Hugging Face | Modelo base original |
+| openai/whisper-large-v3 | ~1.550 M | Ventanas de 30 s | Apache 2.0 | Abierto en Hugging Face | Versión posterior de la familia; no relacionada directamente con este ajuste |
 
-La ventaja diferencial del modelo de Neurobrix es el runtime local con Triton y el formato `nbx`, frente a la disponibilidad universal y el ecosistema de herramientas de las versiones oficiales de Whisper. No hay datos de rendimiento para comparar calidad de transcripcion.
+Los datos de comparativa de rendimiento no están disponibles.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de la descarga, lo que puede complicar la automatizacion de pipelines.
-- Ecosistema propietario: el formato `nbx` y la librería `neurobrix` limitan la portabilidad; no se documenta compatibilidad con Transformers, CTranslate2, vLLM o llama.cpp.
-- Idiomas no documentados: aunque el modelo base es multilingüe, no se confirma el comportamiento del finetune en idiomas distintos del ingles.
-- Riesgo de alucinacion: como todos los modelos de ASR basados en Whisper, puede generar texto plausible en segmentos de silencio o audio degradado.
-- Sesgos: no se han documentado evaluaciones de sesgo del finetune; hereda los sesgos del modelo base.
-- Datos de entrenamiento desconocidos: sin información sobre el dataset de ajuste, no es posible evaluar deriva respecto al modelo original.
-- Licencia Apache 2.0: permite uso comercial, pero debe verificarse qué condiciones adicionales impone el acceso gated y el uso del runtime `neurobrix`.
-- Para produccion: al no haber benchmarks publicados ni latencias documentadas, es necesaria una evaluacion propia antes de desplegar.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos, lo que puede complicar pipelines automatizados.
+- Licencia Apache 2.0: permite uso comercial, pero debe conservarse la atribución y los avisos correspondientes.
+- Dependencia de la librería `neurobrix`: el uso de kernels Triton puede atar el despliegue a esa librería y a hardware NVIDIA compatible.
+- Idiomas soportados: no especificados en la ficha; no se puede asumir cobertura multilingüe completa sin verificarlo.
+- Riesgo de alucinación: inherente a los modelos Whisper en audio con ruido, silencios o música; puede producir transcripciones repetitivas o inventadas en segmentos ambiguos.
+- Sesgos: heredados del modelo base; no se documenta el dataset de ajuste ni su composición.
+- Sin datos de benchmarks: no hay evidencia publicada en la ficha sobre la calidad de la transcripción frente al modelo base.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Neurobrix/whisper-large-nbx
 - Modelo base: https://huggingface.co/openai/whisper-large
+- Papel original de Whisper: no disponible en la información proporcionada
+- Repositorio o documentación de la librería `neurobrix`: no disponible en la información proporcionada

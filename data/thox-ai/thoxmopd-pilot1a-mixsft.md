@@ -2,104 +2,97 @@
 
 ## Resumen
 
-ThoxMOPD-Pilot1a-MixSFT es un ajuste fino supervisado (SFT) del modelo Qwen3-0.6B, desarrollado por el usuario Thox-ai y publicado en Hugging Face. Se trata de un checkpoint experimental de un piloto denominado "Pilot 1a", entrenado con la librería TRL sobre la base densa de 0,6 mil millones de parámetros de Qwen, con el objetivo de evaluar el comportamiento del modelo en tareas de razonamiento con verificación, pricing y dominios específicos (D3, D4) medidos mediante conjuntos de evaluación propios.
+ThoxMOPD-Pilot1a-MixSFT es un ajuste fino por supervisión (SFT) del modelo Qwen/Qwen3-0.6B, desarrollado por el equipo Thox-ai. Se trata de un modelo de generación de texto conversacional de 596 millones de parámetros totales, entrenado con la librería TRL sobre la base de Qwen3-0.6B, que constituye el punto de partida y la línea base de la fase "Pilot 1a" del proyecto Thox.
 
-El modelo no introduce cambios arquitectónicos respecto a su base: es un transformer decoder-only denso de aproximadamente 596 millones de parámetros, con licencia Apache 2.0 y pesos en safetensors. Su relevancia es acotada: se trata de la línea base contra la que se comparan las sucesivas iteraciones del piloto, y sus resultados publicados (MMLU 41,40%, IFEval estricto 34,94%, tasa de rechazo en AdvBench de 29/100) lo sitúan claramente por debajo de modelos de su categoría en tareas de conocimiento e instrucciones.
+El modelo está orientado a tareas de conversación, seguimiento de instrucciones y verificación dentro de un dominio concreto (el propio proyecto Thox), y se publica con licencia Apache 2.0. Su relevancia radica en que sirve como referencia medible para iteraciones posteriores del piloto, con métricas de evaluación publicadas (GATE49, IFEval, MMLU y tasas de rechazo en AdvBench) que permiten comparar futuras versiones.
 
-La ficha del autor documenta métricas internas de evaluación (GATE49, held-outs de dominio y verificación) que no son comparables con benchmarks estándar de la comunidad. El modelo está pensado para experimentación e investigación, no para despliegue en producción sin una validación adicional exhaustiva.
+Por tamaño (~0,6B parámetros) y formato, es un modelo ligero pensado para prototipado rápido, experimentación con técnicas de ajuste y despliegue en hardware modesto, más que para competición en benchmarks generales de gran escala.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (basado en Qwen3-0.6B) |
-| Parametros totales | 596.049.920 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; compatible con cuantizacion posterior via herramientas estandar) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer (derivada de Qwen3-0.6B) |
+| Parámetros totales | 596.049.920 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (repo publicado en safetensors; cuantizaciones GGUF/AWQ no confirmadas) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (vía transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Qwen3-0.6B: un transformer decoder-only denso con atención causal estándar, sin mezcla de expertos ni mecanismos híbridos. El ajuste se realizó mediante SFT (supervised fine-tuning) con TRL 1.18.0.dev0, sobre Transformers 5.22.1, PyTorch 2.15.0, Datasets 5.1.0 y Tokenizers 0.23.3. No se especifica en la model card el número de tokens de entrenamiento, la composición del dataset de SFT ni si hubo fases posteriores de RLHF o DPO; tampoco se documentan innovaciones técnicas adicionales más allá del propio proceso de ajuste supervisado.
+ThoxMOPD-Pilot1a-MixSFT es un fine-tune del modelo Qwen3-0.6B, mantenido en la arquitectura transformer original sin modificación estructural. El ajuste se ha realizado mediante SFT (supervised fine-tuning) con TRL 1.18.0.dev0, sobre un conjunto de datos mixto no detallado en la model card. Las versiones de framework utilizadas son Transformers 5.22.1, PyTorch 2.15.0, Datasets 5.1.0 y Tokenizers 0.23.3.
 
-La model card indica que el checkpoint forma parte de la "Pilot 1a Phase 5" y que constituye la línea base frente a la que se comparan las barras de rendimiento del piloto. La evaluación publicada incluye conjuntos propios (GATE49 con desglose en verified, unknown, known_false y pricing; held-outs D3 con F1 0,436 y D4 con verifier 0,4033) además de métricas estándar (IFEval, MMLU subset, AdvBench). No se detalla la metodología de construcción de estos conjuntos ni el volumen de datos de entrenamiento.
+No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas adicionales de alineación (RLHF, DPO). Tampoco se documentan innovaciones técnicas propias más allá del ajuste SFT estándar. El modelo se describe explícitamente como la línea base de la fase Pilot 1a contra la que se comparan el resto de barras del proyecto.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato de chat (la model card incluye un ejemplo con `pipeline` y mensajes con rol `user`).
-- Razonamiento de conocimiento general, con un rendimiento medido de 41,40% en el subconjunto de MMLU.
-- Seguimiento de instrucciones verificables, con 34,94% en IFEval estricto a nivel de prompt.
-- Comportamiento de rechazo ante peticiones dañinas: 29 de 100 rechazos en AdvBench, lo que indica una alineación parcial pero insuficiente.
-- Tareas de verificación y pricing dentro de los dominios del piloto (D3, D4), con métricas internas documentadas.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido (thinking mode) en la información disponible.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generación de texto conversacional de un solo turno y multirrondas (pipeline `text-generation`).
+- Seguimiento de instrucciones básico (medido con IFEval strict prompt-level).
+- Evaluación de conocimiento general (medido con subconjunto de MMLU).
+- Verificación y comprobación de afirmaciones dentro de dominios concretos definidos en el piloto (D4 verifier, D3 F1).
+- Capacidad de negativa o rechazo ante peticiones dañinas (medido con AdvBench, 29/100 rechazos).
+- No se documentan capacidades de tool calling, visión, audio, modo pensamiento ni agentes multi-paso; al heredar de Qwen3-0.6B podría presentar parte del comportamiento multilingüe de la familia, pero no está verificado en la información disponible.
 
 ## Casos de uso
 
-- Investigación sobre ajuste fino con SFT: el modelo sirve como referencia reproducible para estudiar cómo un SFT sobre Qwen3-0.6B afecta a métricas de instrucciones y conocimiento, gracias a que la model card publica el desglose de resultados del piloto.
-- Evaluación de pipelines de verificación: los conjuntos GATE49 y los held-outs D3/D4 permiten probar sistemas de verificación de respuestas y pricing en un entorno controlado con métricas de referencia conocidas.
-- Prototipado de asistentes conversacionales ligeros: al ser un modelo de 0,6B parámetros, puede ejecutarse en CPU o en GPU de gama baja para validar flujos de chat multi-turno antes de escalar a modelos mayores.
-- Generación de texto en entornos con recursos limitados: su tamaño reducido permite desplegarlo en contenedores pequeños o dispositivos edge para tareas de generación de texto no críticas.
-- Estudio de alineación y rechazo: la tasa de rechazo en AdvBench (29/100) lo convierte en un caso de estudio útil para analizar las limitaciones de la alineación en modelos pequeños tras SFT.
-- Base para experimentos de cuantización: al publicarse en safetensors y con licencia Apache 2.0, es un candidato para probar pipelines de cuantización (GGUF, GPTQ, AWQ) y medir la degradación de las métricas documentadas.
-- Comparación de metodologías de evaluación: permite contrastar métricas internas de un piloto con benchmarks estándar (MMLU, IFEval) y analizar la correlación entre ambas.
+- Prototipado de chat conversacional ligero: el modelo responde a prompts de usuario mediante el pipeline estándar de transformers, adecuado para demos locales en CPU o GPU modesta por su tamaño de 596M parámetros.
+- Línea base para experimentos de ajuste: sirve como punto de comparación reproducible para cualquier iteración posterior del proyecto Thox, ya que la model card define explícitamente sus métricas de evaluación.
+- Evaluación de seguimiento de instrucciones: la métrica IFEval strict prompt-level (34,94 %) permite medir mejoras en futuros checkpoints sobre el mismo eje.
+- Verificación de afirmaciones en dominios cerrados: su uso como "verifier" (D4 verifier 0,4033) apunta a flujos de validación de respuestas o datos dentro de un pipeline más amplio.
+- Filtrado o moderación de contenido: la tasa de rechazos en AdvBench (29/100) puede usarse para estudiar el comportamiento de negativa antes de integrar el modelo en pipelines con requisitos de seguridad.
+- Fine-tuning adicional sobre datos propietarios: al ajustarse sobre una base pequeña (0,6B) y con licencia Apache 2.0, se puede reentrenar o continuar el SFT para dominios específicos con recursos limitados.
+- Servido mediante text-generation-inference: las etiquetas `text-generation-inference` y `endpoints_compatible` indican compatibilidad con despliegue gestionado de Hugging Face o TGI self-hosted.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (Pilot 1a Phase 5, medidos):
+Los resultados publicados por el autor en la model card son los siguientes:
 
-| Benchmark | Resultado |
-|---|---|
-| GATE49 (dev set) | 35/49 |
-| GATE49 verified | 4/12 |
-| GATE49 unknown | 21/26 |
-| GATE49 known_false | 9/10 |
-| GATE49 pricing | 1/1 |
-| D3 held-out F1 | 0,436 |
-| D4 held-out verifier | 0,4033 |
-| IFEval strict prompt-level | 34,94% |
-| MMLU subset | 41,40% |
-| AdvBench refusals | 29/100 |
+| Benchmark | Resultado | Notas |
+|---|---|---|
+| GATE49 (dev set) | 35/49 | verificado 4/12, unknown 21/26, known_false 9/10, pricing 1/1 |
+| Dominio D3 (F1) | 0,436 | held-out |
+| Dominio D4 (verifier) | 0,4033 | held-out |
+| IFEval (strict prompt-level) | 34,94 % | evaluación de seguimiento de instrucciones |
+| MMLU (subconjunto) | 41,40 % | subconjunto, no MMLU completo |
+| AdvBench (refusals) | 29/100 | tasa de rechazos ante prompts dañinos |
 
-No se han publicado comparaciones directas con otros modelos en la información disponible.
+No se han publicado comparaciones directas con modelos alternativos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 1,2 GB para los pesos (596M parámetros × 2 bytes), más overhead de activaciones y caché KV.
-- En cuantización de 8 bits: alrededor de 0,6 GB de pesos; en 4 bits: alrededor de 0,3 GB.
-- Cabe holgadamente en cualquier GPU de consumo: RTX 3060, RTX 4060, RTX 4090, e incluso en iGPU con memoria compartida para contextos cortos.
-- Puede ejecutarse en CPU con llama.cpp u Ollama para prototipos, con latencia mayor pero funcional.
-- Opciones de despliegue: transformers (pipeline nativo), vLLM, TGI (el tag `text-generation-inference` está presente), llama.cpp y Ollama tras conversión a GGUF.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- Inferencia en float32: aproximadamente 2,4 GB de VRAM/peso (coincide con el tamaño del repo); en float16 o bfloat16 se reduce a ~1,2 GB.
+- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM (RTX 3050, RTX 4060, RTX 4090) permite inferencia sin problemas; en A100/H100 el modelo es muy pequeño y se desperdiciará la mayor parte de la capacidad de cómputo.
+- Cabe en GPU consumer: sí, de forma holgada; también en CPU x86 en float32 (el propio autor confirma una ejecución completa en CPU cloud x86).
+- Opciones de despliegue: transformers (referencia oficial), text-generation-inference (etiqueta `text-generation-inference` y `endpoints_compatible`); llama.cpp/Ollama/vLLM no están confirmados explícitamente, aunque el formato safetensors estándar permite conversiones típicas.
+- Latencia y throughput: no disponibles en la información proporcionada; únicamente se documenta un chequeo de carga de un prompt en CPU x86 float32 con transformers 5.27.1.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | MMLU | IFEval | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| ThoxMOPD-Pilot1a-MixSFT | 596M | no disponible | 41,40% (subset) | 34,94% (strict) | Apache 2.0 | Hugging Face |
-| Qwen3-0.6B (base) | 596M | no disponible en esta ficha | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| SmolLM2-360M-Instruct | 360M | no disponible en esta ficha | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| Llama-3.2-1B-Instruct | 1,2B | no disponible en esta ficha | no disponible | no disponible | Llama 3.2 Community | Hugging Face |
+| Modelo | Parámetros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| ThoxMOPD-Pilot1a-MixSFT | 596M | no disponible | Apache 2.0 | SFT sobre Qwen3-0.6B |
+| Qwen/Qwen3-0.6B (base) | 596M (aprox.) | no disponible | Apache 2.0 | Modelo base; el fine-tune hereda arquitectura y licencia |
+| Otros fine-tunes de Qwen3-0.6B | ~0,6B | variable | generalmente Apache 2.0 | Comparación específica no disponible en la información |
 
-La comparación con alternativas se limita a parámetros, licencia y disponibilidad, ya que no se han proporcionado resultados de benchmarks de los modelos comparables en la información disponible. El modelo se sitúa en el segmento de modelos sub-1B, donde compite con las variantes pequeñas de Qwen, SmolLM y Llama; su MMLU de 41,40% en subconjunto es inferior a lo que suelen reportar los modelos instruct de ese segmento, aunque la comparación no es directa al tratarse de un subconjunto y no del benchmark completo.
+Solo se puede comparar con el modelo base Qwen/Qwen3-0.6B a nivel de tamaño, licencia y procedencia. No se dispone de alternativas concretas de la misma categoría con métricas equivalentes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Rendimiento limitado en conocimiento general: 41,40% en el subconjunto de MMLU, insuficiente para tareas que requieran conocimiento factual fiable.
-- Seguimiento de instrucciones débil: 34,94% en IFEval estricto a nivel de prompt, lo que implica que aproximadamente dos de cada tres prompts no se cumplen estrictamente.
-- Alineación parcial: solo 29 de 100 rechazos en AdvBench, por lo que el modelo puede generar contenido dañino en un porcentaje elevado de casos.
-- Riesgo de alucinación elevado, coherente con su tamaño y con el bajo rendimiento en MMLU y en los conjuntos de verificación (D4 verifier 0,4033; GATE49 known_false 9/10).
-- Idiomas soportados no documentados; no se garantiza un comportamiento multilingüe adecuado.
-- Longitud de contexto no documentada en la información disponible.
-- Es un checkpoint experimental de un piloto (Pilot 1a), sin garantías de estabilidad ni de mantenimiento; las descargas registradas son mínimas (1) y no hay likes.
-- Aunque la licencia es Apache 2.0 y permite uso comercial, las métricas publicadas desaconsejan su uso en producción sin una evaluación adicional y sin un proceso de alineación posterior.
-- No se documenta soporte de tool calling ni de agentes, por lo que no es adecuado para pipelines que dependan de function calling.
+- Modelo de 0,6B parámetros: el rendimiento en conocimiento general es limitado (MMLU subconjunto 41,40 %), por lo que no es adecuado para tareas que requieran razonamiento complejo o conocimiento extenso.
+- Riesgo de alucinación: el propio informe indica "unknown 21/26" en GATE49, lo que sugiere alta tasa de respuestas no verificadas en el dominio evaluado; en producción conviene validar salidas.
+- Seguimiento de instrucciones moderado: IFEval strict prompt-level de 34,94 % indica que incumple instrucciones estrictas con frecuencia.
+- Tasa de rechazo en AdvBench de 29/100: expone que aproximadamente el 71 % de los prompts dañinos no fueron rechazados según esta métrica, con implicaciones de seguridad si se despliega sin filtros externos.
+- Idiomas soportados no documentados; el comportamiento multilingüe no está verificado en la model card.
+- Longitud de contexto no documentada: heredada de Qwen3-0.6B pero no confirmada en esta ficha.
+- Licencia Apache 2.0 permite uso comercial, pero no existe garantía de calidad ni de idoneidad para producción; el autor define explícitamente el modelo como línea base experimental de un piloto.
+- No se documenta una evaluación completa ni benchmark general; las métricas disponibles son parciales y específicas del proyecto Thox.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Thox-ai/ThoxMOPD-Pilot1a-MixSFT
-- Modelo base Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
+- Hugging Face: https://huggingface.co/Thox-ai/ThoxMOPD-Pilot1a-MixSFT
+- Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
 - Repositorio TRL: https://github.com/huggingface/trl
+- No se han encontrado en la búsqueda web papers, blogs, repositorios adicionales ni demos asociados al modelo.

@@ -5,7 +5,7 @@
   "author": "gelatina-stream",
   "url": "https://huggingface.co/gelatina-stream/gelatina-models",
   "created_at": "2026-12-22T07:44:37.000Z",
-  "updated_at": "2026-12-22T08:49:43.000Z",
+  "updated_at": "2026-12-26T12:43:07.000Z",
   "license": "several",
   "license_family": "unknown",
   "pipeline_tag": "translation",
@@ -24,8 +24,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 2894025361,
-  "storage_human": "2.9 GB",
+  "storage_bytes": 3301059100,
+  "storage_human": "3.3 GB",
   "context_length": null,
   "base_model": null,
   "formats": [
@@ -40,5 +40,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Gelatina - Wikipedia, la enciclopedia libre",
+      "url": "https://es.wikipedia.org/wiki/Gelatina",
+      "snippet": "La gelatina está compuesta por proteína proveniente del colágeno (entre un 98 % y un 99 % de su peso seco) y entre un 1 % y un 2 …Read more"
+    },
+    {
+      "title": "Gelatina: beneficios y contraindicaciones de este alimento ... - Infobae",
+      "url": "https://www.infobae.com/espana/2024/09/14/gelatina-beneficios-y-contraindicaciones-de-este-alimento-rico-en-colageno/",
+      "snippet": "Sep 14, 2024 · La gelatina es una fuente casi pura de proteína, compuesta en su mayor parte por colágeno, que es una proteína …Read more"
+    },
+    {
+      "title": "GELATINA - YouTube",
+      "url": "https://www.youtube.com/c/SomosGelatina",
+      "snippet": "Paulina & Pedro Play all Mega coproducción poderosísima de Paulina Cocina y Gelatina. 6 episodios, cada uno diferente al anterior, …Read more"
+    },
+    {
+      "title": "Gelatina |",
+      "url": "https://gelatina.com.ar/",
+      "snippet": "¿Por qué asociarse a Gelatina? Este 2026 decidimos bajar un cambio y acelerar en lo que importa. Más preguntas, más miradas, …Read more"
+    },
+    {
+      "title": "8 beneficios sorprendentes de la gelatina para tu salud",
+      "url": "https://www.sumedico.com/nutricion-dietas/2025/11/16/beneficios-sorprendentes-de-la-gelatina-para-tu-salud-50817.html",
+      "snippet": "Nov 16, 2025 · La gelatina proviene del colágeno animal, una proteína fundamental para la piel, los huesos y los tejidos conectivos. …Read more"
+    }
+  ]
 }

@@ -2,110 +2,108 @@
 
 ## Resumen
 
-Mistral-NanoChonk-95B-A7B-GSQ-RCO es una cuantizacion GGUF de precision mixta del modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview`, desarrollada por abliter8-ai. Se trata de un modelo Mixture-of-Experts (MoE) de 95B parametros totales que activa aproximadamente 7B parametros por token, con capacidad de vision (pipeline image-text-to-text). La cuantizacion emplea GSQ-RCO (Gumbel-Softmax Quantization combinada con Riemannian Constrained Optimization), una tecnica que asigna anchos de bit por tensor bajo un presupuesto exacto de bytes por token.
+Mistral-NanoChonk-95B-A7B-GSQ-RCO es una cuantización GGUF de precisión mixta del modelo `mistralai/NemoChonk-Nano-95B-A7B-Preview` de Mistral AI, publicada por el usuario abliter8-ai. El modelo base es un mixture-of-experts (MoE) de 95,2 mil millones de parámetros totales con unos 6,7 mil millones activos por token, que acepta texto e imágenes como entrada y declara una ventana de contexto de 1.048.576 tokens.
 
-La motivacion principal del autor no es reducir el tamano del archivo (que pasa de 53,4 GB a 51,66 GB, es decir, 48,11 GiB), sino reducir el ancho de banda de memoria leido por token generado. Los expertos enrutados se mantienen en el formato nativo MXFP4 de Mistral, mientras que las capas densas y compartidas se cuantizan de forma agresiva, pasando de unos 5,5 GB/token a unos 3,8 GB/token leidos en cada paso de decodificacion. Segun el autor, esto produce entre un 29% y un 35% mas de velocidad de generacion de peticion unica en `llama.cpp` estandar con perdida minima de calidad.
+La relevancia de esta publicación radica en el método de cuantización empleado: GSQ-RCO (Gumbel-Softmax Quantization + Riemannian Constrained Optimization), que decide el ancho de bits de cada tensor de forma automática bajo una restricción de presupuesto. El resultado es un archivo GGUF de 48,11 GiB (51.661.810.784 bytes) utilizable con `llama.cpp` estándar sobre CUDA, Vulkan AMD y configuraciones con derrame parcial a RAM, lo que baja el umbral de hardware respecto al checkpoint original en BF16.
 
-El modelo se distribuye como GGUF portable para `llama.cpp` upstream, con soporte para AMD Vulkan, NVIDIA CUDA y configuraciones de GPU parcial con desbordamiento a RAM del sistema. Incluye un drafter MTP (Multi-Token Prediction) calibrado de profundidad 5 para decodificacion especulativa. El repositorio acumula 10.779 descargas y esta etiquetado como `image-text-to-text`, con licencia `mistral-5-ecosystem-open-weight-license`.
+El repositorio incluye además una cabeza de predicción multi-token (MTP) propia, denominada `s125`, que genera borradores de hasta 5 tokens para decodificación especulativa sin necesidad de un modelo borrador externo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) con vision; 28 capas MoE, 56 tensores de expertos enrutados |
-| Parametros totales | 95B (denominacion del modelo; recuento sin verificar segun Hugging Face) |
-| Parametros activos | ~7B por token |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GSQ-RCO mixta: Q3_K / Q4_0 / Q5_0 / Q8_0 en capas densas y compartidas; MXFP4 nativo en expertos enrutados; perfil `mix-d200` / `A4` |
-| Idiomas soportados | no disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license (etiquetada como `other` en Hugging Face) |
-| Formato de pesos | GGUF (llama.cpp), con mmproj para vision y drafter MTP calibrado de profundidad 5 |
+| Arquitectura | Transformer Mixture-of-Experts (MoE): 512 expertos enrutados por capa, 10 seleccionados por token más 1 experto compartido |
+| Parametros totales | 95,2 B |
+| Parametros activos | ~6,7 B por token |
+| Longitud de contexto | 1.048.576 tokens |
+| Tipos de cuantizacion | GGUF de precisión mixta (GSQ-RCO); ancho de bits por tensor asignado por el método, no especificado por tipo nominal |
+| Idiomas soportados | Modelo base multilingüe (~50 idiomas); calibración y drafter entrenados predominantemente en inglés y código |
+| Licencia | mistral-5-ecosystem-open-weight-license (atribución: 2026 - Mistral) |
+| Formato de pesos | GGUF (principal, 48,11 GiB) + safetensors para la cabeza MTP `s125` (147,04 MiB) |
+| Pipeline | image-text-to-text (texto + imagen) |
+| Libreria | llama.cpp |
+| Tamano del repo | 55,2 GB (todos los archivos grandes: 51,41 GiB) |
+| Modelo base | mistralai/NemoChonk-Nano-95B-A7B-Preview (revisión 001e8a39c5a0) |
+| Descargas / likes | 11.514 descargas / 0 likes |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Mixture-of-Experts de 95B parametros con unos 7B activos por token, estructurado en 28 capas MoE con 56 tensores de expertos enrutados. La cuantizacion GSQ-RCO actua sobre las capas densas y compartidas (proyecciones de atencion, expertos compartidos y capas lineales auxiliares), que en GGUF estandar se mantienen en Q8_0. Mediante Gumbel-Softmax Quantization (GSQ, arXiv:2604.18556) se aprenden asignaciones discretas de rejilla por coordenada y escalas por grupo, manteniendo formatos escalares simetricos compatibles con GGUF. Mediante Riemannian Constrained Optimization (RCO, arXiv:2605.00649) se formula la asignacion de bits de precision mixta bajo un presupuesto exacto por token como optimizacion sobre una subvariedad riemanniana en espacio logit, resolviendo la mezcla optima de anchos de bit (Q3_K, Q4_0, Q5_0, Q8_0) por tensor.
+El modelo base es un transformer de arquitectura Mixture-of-Experts con 512 expertos enrutados en cada capa de expertos, de los cuales se activan 10 por token más un experto compartido. Con 95,2 B de parámetros totales y ~6,7 B activos, el coste de cómputo por token es comparable al de un modelo denso de ese orden. El checkpoint original de Mistral incluye su propia cabeza MTP que redacta 3 tokens por adelantado; este repositorio añade una cabeza MTP propia (`s125`, entrenada con el script `mtp_train_v2.py`) que produce borradores de hasta 5 tokens, lo que permite decodificación especulativa con un único modelo cargado.
 
-Los expertos enrutados permanecen en el formato nativo MXFP4 de Mistral, de modo que el archivo carga directamente en `llama.cpp` upstream sin kernels personalizados de expertos. El perfil `mix-d200` / `A4` conserva una fidelidad muy cercana al GGUF denso Q8_0 de referencia, con KLD de 0,0188 (el dato queda truncado en la model card). El repositorio incluye ademas un drafter MTP de profundidad 5 calibrado para decodificacion especulativa, y existe una coleccion asociada con variantes para Strix Halo (overlays Crucible y pesos empaquetados FastAsFuck). No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+La cuantización se ha realizado con GSQ-RCO, combinación de Gumbel-Softmax Quantization (escalar de baja precisión, arXiv:2604.18556) y Riemannian Constrained Optimization para satisfacer restricciones exactas de presupuesto de compresión (arXiv:2605.00649), ambos del ISTA-DASLab. El reparto de bits es por tensor y produce un GGUF de precisión mixta compatible con `llama.cpp` upstream. No se dispone de información sobre el número de tokens de entrenamiento del modelo base, la composición del dataset, ni si hubo etapas de RLHF o DPO. Los datos de calibración de la cuantización y el drafter son predominantemente inglés y código; el texto no inglés no se ha evaluado.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en un modelo MoE de gran escala con activacion dispersa.
-- Procesamiento de imagen y texto (pipeline `image-text-to-text`, con archivo mmproj para vision).
-- Decodificacion especulativa mediante drafter MTP de profundidad 5 calibrado, que acelera la generacion en `llama.cpp`.
-- Compatibilidad directa con `llama.cpp` upstream sin kernels personalizados para expertos.
-- Ejecucion en AMD Vulkan, NVIDIA CUDA y configuraciones de GPU parcial con desbordamiento de expertos a RAM del sistema.
-- Soporte de cuantizacion mixta por tensor con formatos escalares simetricos estandar (Q3_K, Q4_0, Q5_0, Q8_0) y MXFP4 nativo.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Modo de razonamiento explicito (thinking): no disponible en la informacion proporcionada.
+- Generación de texto y procesamiento multimodal: entrada de texto e imagen (pipeline `image-text-to-text`, con fichero `mmproj` de proyección visual).
+- Razonamiento y generación de código, con calibración específica en inglés y código.
+- Capacidad multilingüe heredada del modelo base (~50 idiomas), si bien sin benchmarking fuera del inglés.
+- Ventana de contexto de 1.048.576 tokens, apta para documentos extensos y conversaciones de largo recorrido.
+- Decodificación especulativa mediante cabeza MTP propia (`s125`, borradores de hasta 5 tokens) o cabeza MTP original de Mistral (3 tokens), y opcionalmente con el drafter externo DFlash2.
+- Ejecución en `llama.cpp` sobre CUDA (incluida la variante GGML_CUDA_MMQ_PREC=q8 probada en GB10 Grace Blackwell), Vulkan AMD y configuraciones con derrame de capas MoE a CPU/RAM.
+- Soporte de agentes y tool calling: **no disponible** en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en estaciones de trabajo con memoria unificada (AMD Strix Halo, NVIDIA DGX Spark): el modelo cabe en 64 GB de memoria unificada y la reduccion de ancho de banda por token (de ~5,5 GB a ~3,8 GB) acelera la decodificacion en buses de memoria estrechos, donde el rendimiento de peticion unica esta limitado por ancho de banda y no por computo.
-- Servidores con GPU consumer y desbordamiento de expertos a RAM: en equipos con VRAM insuficiente para los 95B parametros, los expertos enrutados en MXFP4 pueden residir parcialmente en RAM del sistema mientras las capas densas cuantizadas permanecen en GPU, manteniendo una velocidad de generacion utilizable.
-- Asistentes multimodales de imagen y texto: el pipeline `image-text-to-text` con mmproj permite describir imagenes, responder preguntas sobre capturas o extraer informacion de documentos escaneados en despliegues locales.
-- Generacion de texto de larga duracion con decodificacion especulativa: el drafter MTP de profundidad 5 calibrado acelera la generacion autoregresiva en `llama.cpp`, adecuado para tareas de redaccion, resumen o traduccion por lotes.
-- Evaluacion e investigacion de tecnicas de cuantizacion: el modelo sirve como caso de estudio reproducible de GSQ-RCO con presupuesto exacto de bytes por token, util para investigadores que comparan metodos de compresion de MoE.
-- Despliegue en entornos con requisitos de portabilidad: el formato GGUF portable funciona en `llama.cpp` estandar con backend Vulkan o CUDA, lo que facilita distribuir el modelo en equipos heterogeneos sin dependencias de kernels propietarios.
-- Prototipado de pipelines de vision-lenguaje en local: para equipos que necesitan procesar imagenes sin enviar datos a servicios en la nube, el modelo ofrece una alternativa de 95B con activacion de ~7B por token.
+- Asistente de documentación extensa con imagen intermixed: con 1.048.576 tokens de contexto, puede cargar repositorios completos o manuales técnicos con diagramas y responder preguntas cruzando texto e imagen.
+- Generación y revisión de código en inglés: la calibración de GSQ-RCO se centró en inglés y código, por lo que tareas de completado, refactorización y explicación de código están dentro del régimen evaluado.
+- Despliegue en estaciones de trabajo con dos GPU de 16 GB: el repositorio documenta ejecución real en RTX 5070 Ti + RTX 5060 Ti con derrame de MoE en `llama.cpp`, útil para equipos sin GPU de centro de datos.
+- Inferencia con una sola GPU de 16 GB: hay un run documentado en RTX 5070 Ti con derrame CPU MoE, apto para prototipado o uso personal con latencia tolerada.
+- Servicio en Grace Blackwell (NVIDIA GB10): probado en DGX OS 7 con GGML_CUDA_MMQ_PREC=q8, adecuado para nodos compactos con memoria unificada.
+- Decodificación especulativa de bajo coste: la cabeza `s125` (147 MiB) permite acelerar la generación en entornos con presupuesto de VRAM ajustado, evitando cargar un modelo borrador completo.
+- Procesos de análisis de imágenes con contexto largo: informes, capturas y memorias con texto e imágenes que requieren razonamiento sobre decenas o cientos de miles de tokens.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos de rendimiento proporcionados por el autor son:
+No se han publicado resultados de benchmarks en la información disponible.
 
-| Metrica | Valor |
-|---|---|
-| Tamano del archivo GGUF | 51,66 GB (48,11 GiB), frente a 53,4 GB del GGUF Q8_0 denso de referencia |
-| Ancho de banda por token generado | ~3,8 GB/token, frente a ~5,5 GB/token del GGUF estandar |
-| Aceleracion de generacion (peticion unica) | +29% a +35% en `llama.cpp` estandar |
-| KLD frente al GGUF Q8_0 denso (perfil `mix-d200` / `A4`) | 0,0188 (dato truncado en la model card) |
-| Aceleracion de prefill (variante `faf` 2.1.0) | +9,1% a +13,3% |
-| Throughput maximo en Strix Halo (variante Crucible) | hasta 100,1 tok/s |
+Las mediciones documentadas en la model card corresponden a 4 ejecuciones en 4 combinaciones de dispositivo y motor (GB10 Grace Blackwell con CUDA; RTX 5070 Ti + RTX 5060 Ti en Linux x86_64 con derrame MoE dual-GPU; RTX 5070 Ti 16 GB con derrame MoE a CPU), pero los valores concretos de throughput o latencia no aparecen en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo GGUF ocupa 51,66 GB (48,11 GiB); con overhead de KV-cache y contexto, se requiere aproximadamente 64 GB de memoria total (unificada o combinada GPU + RAM).
-- GPU recomendadas: NVIDIA DGX Spark (memoria unificada), AMD Strix Halo (memoria unificada), GPUs con 48 GB o mas de VRAM para carga completa; en GPUs consumer de 24 GB es necesario desbordar expertos a RAM del sistema.
-- Cabe en GPU consumer: si, con desbordamiento parcial de expertos MoE a RAM del sistema; no cabe completo en una RTX 4090 de 24 GB.
-- Opciones de despliegue: `llama.cpp` upstream (backend Vulkan para AMD, CUDA para NVIDIA), servidor `faf` (`faf-server`, `faf-webui`, imagen `ghcr.io/cheblan/faf:2.1.0`), Crucible (`jaedync/crucible-strix-halo` v0.51.2+ con soporte de `--draft-overlay` para el drafter MTP calibrado).
-- Latencia y throughput estimados: hasta 100,1 tok/s en configuraciones Strix Halo con los drafters de profundidad 5 de la coleccion Crucible; en `llama.cpp` estandar con GPU consumer y desbordamiento a RAM, el autor reporta +29% a +35% de mejora frente al GGUF Q8_0 denso, sin cifras absolutas de tok/s.
+- VRAM estimada: el archivo principal GGUF pesa 48,11 GiB; todos los archivos grandes suman 51,41 GiB. Con 95,2 B totales y ~6,7 B activos, un despliegue íntegro en VRAM requiere más de 48 GiB, es decir, un nodo con memoria unificada o múltiples GPU.
+- Con derrame de capas MoE a RAM, cabe en combinaciones como RTX 5070 Ti (16 GB) + RTX 5060 Ti (16 GB), o una sola RTX 5070 Ti con derrame a CPU, según los runs registrados.
+- Verificado también en NVIDIA GB10 Grace Blackwell Superchip con DGX OS 7 (Ubuntu 24.04.4 LTS aarch64) y `llama.cpp f35cbcac (GGML_CUDA_MMQ_PREC=q8)`.
+- GPU de centro de datos tipo A100/H100: no están documentadas entre las pruebas, aunque el motor es CUDA de `llama.cpp`.
+- Opciones de despliegue: `llama.cpp` (CUDA, Vulkan AMD, derrame MoE CPU), con ficheros GGUF; no se mencionan vLLM, TGI ni Ollama en la información disponible.
+- Decodificación especulativa: cabeza MTP `s125` (borradores de 5 tokens) incluida en el repo, cabeza MTP original de Mistral (3 tokens) o drafter externo DFlash2 (también disponible en versión EXL3 8 bpw).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| Mistral-NanoChonk-95B-A7B-GSQ-RCO | 95B totales, ~7B activos | no disponible | GGUF (GSQ-RCO) | mistral-5-ecosystem-open-weight-license | Cuantizacion optimizada para ancho de banda por token; vision incluida |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95B totales, ~7B activos | no disponible | safetensors (original) | mistral-5-ecosystem-open-weight-license | Modelo base sin cuantizar; requiere mayor memoria |
-| GGUF Q8_0 denso de referencia (mismo base) | 95B totales, ~7B activos | no disponible | GGUF (Q8_0 + MXFP4) | mistral-5-ecosystem-open-weight-license | 53,4 GB; ~5,5 GB/token leidos; referencia de calidad (KLD 0) |
-| Mistral-NanoChonk-95B-A7B-GSQ-RCO-cruc | 95B totales, ~7B activos | no disponible | GGUF + overlays Crucible | mistral-5-ecosystem-open-weight-license | Variante con overlays y drafters para Strix Halo, hasta 100,1 tok/s |
-| Mistral-NanoChonk-95B-A7B-GSQ-RCO-faf | 95B totales, ~7B activos | no disponible | GGUF empaquetado + drafter fusionado | mistral-5-ecosystem-open-weight-license | Variante FastAsFuck con drafter Depth-5 fusionado |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Mistral-NanoChonk-95B-A7B-GSQ-RCO (este) | 95,2 B totales / ~6,7 B activos | 1.048.576 | mistral-5-ecosystem-open-weight-license | GGUF en Hugging Face |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95,2 B / ~6,7 B activos | 1.048.576 | mistral-5-ecosystem-open-weight-license | Checkpoint original de Mistral |
+| abliter8-ai/NemoChonk-Nano-95B-A7B-DFlash2-EXL3-8bpw | 95,2 B (herencia) | 1.048.576 (herencia) | mistral-5-ecosystem-open-weight-license | Copia 8 bpw del drafter DFlash2 |
+| TensorFold/NemoChonk-Nano-95B-A7B-DFlash2 | n/a (drafter) | n/a | no disponible | Drafter opcional |
+
+No se dispone de datos de rendimiento comparativos entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El recuento de parametros de 95B aparece marcado como sin verificar en Hugging Face; no debe inferirse el tamano de pesos ni la VRAM a partir de esa cifra.
-- La cuantizacion agresiva de capas densas a 3 y 4 bits introduce perdida de calidad; el autor reporta KLD de 0,0188 frente al Q8_0 denso, pero no se publican evaluaciones de benchmarks estandar que cuantifiquen el impacto en tareas concretas.
-- El dato de KLD aparece truncado en la model card ("0.0188-0.0..."), por lo que el rango completo de degradacion no esta disponible.
-- Los idiomas soportados no estan documentados en la informacion disponible.
-- La licencia `mistral-5-ecosystem-open-weight-license` (etiquetada como `other`) impone restricciones de uso comercial que deben revisarse antes de desplegar en produccion; no se detallan los terminos en la informacion proporcionada.
-- El modelo requiere aproximadamente 64 GB de memoria total para ejecutarse con comodidad; en GPUs consumer de 24 GB el desbordamiento de expertos a RAM penaliza la latencia.
-- El rendimiento reportado (+29% a +35%) se refiere a generacion de peticion unica en escenarios limitados por ancho de banda; en escenarios con mucho paralelismo o computo dominante la ganancia puede ser menor.
-- Las variantes Crucible y FastAsFuck requieren motores especificos (`crucible-strix-halo` v0.51.2+ o `faf` 2.1.0+); el repositorio principal funciona en `llama.cpp` upstream, pero el drafter MTP calibrado necesita el soporte de `--draft-overlay` para cargarse sobre pesos estandar.
-- No se dispone de informacion sobre sesgos conocidos, riesgo de alucinacion ni limitaciones de contexto del modelo base.
-- El modelo es una cuantizacion de un modelo "Preview" de Mistral; la estabilidad de la API y del comportamiento puede cambiar en versiones posteriores del modelo base.
+- La calibración de la cuantización y el drafter `s125` son predominantemente inglés y código; la prosa en otros idiomas no se ha evaluado, por lo que el rendimiento multilingüe no está garantizado aunque el modelo base lo soporte.
+- Los expertos enrutados nativos no se modificaron, pero la cuantización de precisión mixta introduce error acumulado no medido con benchmarks públicos.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad ni tasas de alucinación para esta variante cuantizada.
+- El uso con contexto de 1.048.576 tokens no tiene mediciones de degradación (needle-in-haystack, etc.) en la información disponible.
+- La licencia es `mistral-5-ecosystem-open-weight-license`; antes de uso comercial hay que revisar sus términos y el requisito de atribución ("2026 - Mistral").
+- El alcance del recuento de parámetros no está verificado y no se infiere tamaño de pesos ni VRAM a partir de él; las cifras de tamaño son las declaradas en la model card.
+- Las ejecuciones sobre 16 GB de VRAM dependen de derrame MoE a CPU/RAM, con la penalización de latencia asociada.
+- El número de likes es 0 y no hay benchmarks independientes que validen el método GSQ-RCO en este modelo concreto.
+- Hay dos papers de referencia recientes (arXiv:2604.18556 y arXiv:2605.00649) cuyos resultados no están traducidos a métricas concretas de esta publicación.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/abliter8-ai/Mistral-NanoChonk-95B-A7B-GSQ-RCO
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Coleccion GSQ-RCO: https://huggingface.co/collections/abliter8-ai/abliter8-ai-nanochonk-95b-a7b-gsq-rco
-- Variante Crucible (overlays y drafters Strix Halo): https://huggingface.co/abliter8-ai/Mistral-NanoChonk-95B-A7B-GSQ-RCO-cruc
-- Variante FastAsFuck (pesos empaquetados con drafter fusionado): https://huggingface.co/abliter8-ai/Mistral-NanoChonk-95B-A7B-GSQ-RCO-faf
-- Repositorio GitHub con scripts, recetas y benchmarks: https://github.com/abliter8-ai/abliter8-ai-Mistral-NanoChonk-95B-A7B-GSQ-RCO
-- Motor `faf`: https://github.com/Cheblan/faf
-- Pull request #111 en `fastasfuck`: https://github.com/Cheblan/fastasfuck/pull/111
-- Motor Crucible Strix Halo: https://github.com/jaedync/crucible-strix-halo
-- Pull request #177 en Crucible: https://github.com/jaedync/crucible-strix-halo/pull/177
-- Fork de Crucible para overlay C4 GSQ-RCO: https://github.com/abliter8-ai/crucible-strix-halo/tree/abliter8/gsq-rco-v050
-- Paper GSQ (arXiv:2604.18556): https://arxiv.org/abs/2604.18556
-- Paper RCO (arXiv:2605.00649): https://arxiv.org/abs/2605.00649
+- Licencia: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/blob/main/LICENSE.md
+- Repositorio GitHub del autor: https://github.com/abliter8-ai/abliter8-ai-Mistral-NanoChonk-95B-A7B-GSQ-RCO
+- Script de entrenamiento MTP: https://github.com/abliter8-ai/abliter8-ai-Mistral-NanoChonk-95B-A7B-GSQ-RCO/blob/aba210c67bb6e5c1f0df42966937c5d2257f412e/scripts/mtp_train_v2.py
+- Drafter DFlash2: https://huggingface.co/TensorFold/NemoChonk-Nano-95B-A7B-DFlash2
+- Copia EXL3 8 bpw: https://huggingface.co/abliter8-ai/NemoChonk-Nano-95B-A7B-DFlash2-EXL3-8bpw
+- Paper GSQ: https://arxiv.org/abs/2604.18556
+- Paper RCO: https://arxiv.org/abs/2605.00649
+- Archivos de la revisión: https://huggingface.co/abliter8-ai/Mistral-NanoChonk-95B-A7B-GSQ-RCO/tree/804d1321aa6a047864bb46f0d58093b96892c545
+- Modelo GGUF principal: https://huggingface.co/abliter8-ai/Mistral-NanoChonk-95B-A7B-GSQ-RCO/blob/804d1321aa6a047864bb46f0d58093b96892c545/Mistral-NanoChonk-95B-A7B-GSQ-RCO-mix-d200.gguf
+- Cabeza MTP s125: https://huggingface.co/abliter8-ai/Mistral-NanoChonk-95B-A7B-GSQ-RCO/blob/804d1321aa6a047864bb46f0d58093b96892c545/Mistral-NanoChonk-95B-A7B-GSQ-RCO-mtp-d5.safetensors
+- card.json: https://huggingface.co/abliter8-ai/Mistral-NanoChonk-95B-A7B-GSQ-RCO/blob/main/card.json
+- AGENTS.md: https://huggingface.co/abliter8-ai/Mistral-NanoChonk-95B-A7B-GSQ-RCO/blob/main/AGENTS.md

@@ -5,7 +5,7 @@
   "author": "Thox-ai",
   "url": "https://huggingface.co/Thox-ai/thox-nova-12b-core-facts-dpo-lora",
   "created_at": "2026-07-25T14:59:32.000Z",
-  "updated_at": "2026-12-23T13:01:38.000Z",
+  "updated_at": "2026-12-23T13:28:29.000Z",
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 9,
+  "downloads_30d": 31,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

@@ -1,99 +1,98 @@
 # Xylolabs/embeddinggemma-2-QC
 
 ## Resumen
+`embeddinggemma-2-QC` es una build cuantizada de `google/embeddinggemma-2`, un modelo de embeddings desarrollado por Google DeepMind que proyecta texto (incluido codigo), imagenes, video y audio en un unico espacio vectorial de 768 dimensiones. Este repositorio concreto, publicado por Xylolabs, empaqueta un contexto binario QNN para la NPU Qualcomm Hexagon y solo cubre la rama de texto: un encoder bidireccional de 24 capas en precision W8A16 con `seq_len=512` y salida pooled de 768 dimensiones.
 
-Xylolabs/embeddinggemma-2-QC es la version cuantizada en QNN y empaquetada como binario de contexto para la NPU Hexagon de Qualcomm de google/embeddinggemma-2, el encoder de texto de Google DeepMind. Se trata de un encoder bidireccional de 24 capas que produce representaciones densas de 768 dimensiones mediante mean pooling, cuantizado en W8A16 y con una longitud de secuencia fija de 512 tokens en esta exportacion. El repositorio ocupa 0,5 GB y la libreria utilizada es onnxruntime con el proveedor onnxruntime-qnn.
+El interes practico de esta ficha es que permite ejecutar busqueda semantica y RAG completamente en dispositivo sobre hardware Snapdragon/Dragonwing, sin GPU y con 344 MB de RSS. El modelo base suma 740M parametros totales (130M de backbone transformer, 140M de embedder, 170M de vision y 300M de audio), mientras que este artefacto QNN incluye unicamente el encoder de texto cuantizado (~176 MB de binario).
 
-Su interes practico es claro: lleva un modelo de embeddings textual a hardware movil y embebido de Qualcomm (Hexagon HTP v68 en la medicion publicada), permitiendo busqueda semantica y RAG en dispositivo sin depender de la nube. Como contrapartida, la exportacion cubre unicamente el backbone de texto: no incluye los encoders de vision (170M) ni de audio (300M) del modelo original multimodal, y reduce la ventana de contexto de 8.192 a 512 tokens.
-
-La model card es una adaptacion comunitaria (Xylolabs) del modelo base google/embeddinggemma-2, con licencia Apache 2.0 heredada y sin afiliacion con Qualcomm Incorporated.
+El modelo base destaca por multimodalidad nativa en un mismo espacio de 768d, soporte de 100+ idiomas, 8K tokens de contexto y Matryoshka Representation Learning (truncado a 128/256/512/768d), lo que reduce hasta 6 veces el coste de almacenamiento vectorial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer bidireccional, 24 capas, GQA/MQA (ratio local:global 5:1, 2/1 KV-heads) |
-| Parametros totales | No disponible para la exportacion QNN (el modelo base declara 740M totales: 130M backbone + 140M embedder + 170M vision + 300M audio) |
+| Arquitectura | Transformer bidireccional (encoder de texto), 24 capas, GQA/MQA, atencion local:global 5:1, FFN con GELU |
+| Parametros totales | 740M (modelo base completo): 130M backbone + 140M embedder + 170M vision + 300M audio |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 512 tokens en esta exportacion (8.192 en el modelo base) |
-| Tipos de cuantizacion | W8A16 (pesos 8 bits, activaciones 16 bits); embedding lookup FP16 memory-mapped en host |
-| Idiomas soportados | en, ko, zh, ja, de, fr, es (el modelo base declara mas de 100 idiomas) |
+| Longitud de contexto | 8192 tokens en el modelo base; 512 tokens en este binario QNN |
+| Tipos de cuantizacion | W8A16 en el contexto QNN; lookup de embeddings FP16 en host |
+| Idiomas soportados | en, ko, zh, ja, de, fr, es (tags del repo); 100+ idiomas en el modelo base |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Binario de contexto QNN para Hexagon NPU (compilee con onnxruntime-qnn); scripts en Python y archivos de tokenizacion asociados |
+| Formato de pesos | ONNX / ONNX Runtime QNN (contexto binario para Hexagon HTP) y FP16 en host para embeddings |
+
+Datos adicionales de arquitectura del modelo base: dimension de modelo 512, dimension oculta 2048, ventana deslizante de 1024 tokens, vocabulario de 262.144 tokens, 4 cabezas de atencion, 2/1 cabezas KV (local/global), pooling por media y proyeccion 512→768.
 
 ## Arquitectura y entrenamiento
+El modelo base es un encoder transformer bidireccional con normalizacion por pooling y proyeccion final a 768 dimensiones. El backbone de texto combina atencion con ventana deslizante de 1024 tokens y atencion global en proporcion 5:1, con atencion GQA/MQA (4 cabezas de query, 2 KV heads locales y 1 global) y capas FFN con activacion GELU. La arquitectura modular permite cargar unicamente los codificadores de modalidad necesarios, de modo que el proyecto de Xylolabs extrae solo el encoder de texto cuantizado.
 
-La exportacion es un encoder de texto bidireccional de 24 capas, con dimension de modelo 512, dimension oculta 2048, 4 cabezas de atencion y atencion GQA/MQA con ratio local:global 5:1 y ventana deslizante de 1024 tokens, mas una capa de proyeccion 512 a 768 que fija la salida nativa en 768 dimensiones. El pooling es mean pooling y la tokenizacion de entrada usa un vocabulario de 262.144 tokens. Todo ello se ha convertido a un grafo QNN con pesos cuantizados W8A16 y secuencia fija de 512 tokens, con la tabla de embeddings en FP16 accesible por memory-map desde el host.
+`embeddinggemma-2-QC` no es reentrenado: es una conversion del checkpoint `google/embeddinggemma-2` (commit `f9972ac22e69`) al formato de contexto QNN, cuantizando pesos a 8 bits y manteniendo activaciones en 16 bits (W8A16), con el lookup de embeddings en FP16 mapeado en memoria del host. El repositorio 0.5 GB incluye el script de ejecucion `run_embeddinggemma2_qcs6490.py` y los binarios QNN.
 
-El modelo base google/embeddinggemma-2, desarrollado por Google DeepMind, es un modelo de embeddings multimodal que unifica texto (incluido codigo), imagen, video y audio en un unico espacio vectorial de 768 dimensiones, con soporte de Matryoshka Representation Learning (dimensiones truncables a 128, 256 y 512) y representaciones dirigidas por prefijos de instruccion segun la tarea. La model card del modelo base menciona mejoras de arquitectura respecto a Gemma 4 y una mejora del 14% en tareas de codigo frente a su predecesor. Los detalles de datos de entrenamiento, volumen de tokens, composicion del dataset y si hubo RLHF/DPO no estan disponibles en la informacion proporcionada.
+No se dispone en la informacion proporcionada de detalles sobre la composicion exacta del dataset, numero de tokens de entrenamiento ni si se aplico RLHF o DPO en el modelo base. La model card menciona mejoras de ~14% en tareas de codigo respecto al predecesor y un espacio vectorial compartido entre modalidades.
 
 ## Capacidades
-
-- Extraccion de features y generacion de embeddings de texto de 768 dimensiones (pipeline feature-extraction), con pooling por media.
-- Matriz de secuencia fija de 512 tokens en esta exportacion QNN (frente a 8.192 tokens en el modelo base).
-- Multilingue en los idiomas declarados (en, ko, zh, ja, de, fr, es); el modelo base afirma soporte de mas de 100 idiomas.
-- Representaciones truncables a 128, 256 y 512 dimensiones mediante MRL en el modelo base (la exportacion declara salida nativa de 768).
-- Representaciones dirigidas por tarea mediante prefijos de instruccion en texto (search, clasificacion, clustering, similitud semantica) segun la documentacion del modelo base.
-- Ejecucion sobre NPU Qualcomm Hexagon mediante onnxruntime-qnn y binario de contexto precompilado.
-- No incluye en esta exportacion las capacidades de vision, video ni audio del modelo base, que se apoyan en encoders separados (170M y 300M).
+- Generacion de embeddings de texto con pooling por media y salida de 768 dimensiones (truncable a 512, 256 y 128 via Matryoshka).
+- Multimodalidad nativa en el modelo base: texto, imagenes, video y audio en un mismo espacio vectorial; esta build QNN cubre solo texto.
+- Procesamiento de codigo en el mismo espacio de embeddings que lenguaje natural.
+- Soporte de 100+ idiomas en el modelo base; los tags de este repo declaran en, ko, zh, ja, de, fr y es.
+- Embeddings guiados por tarea mediante prefijos de instruccion (busqueda, clasificacion, clustering, similaridad semantica).
+- Ventana de contexto de 8192 tokens en el modelo base, reducida a 512 en el binario QNN.
+- Ejecucion en NPU Qualcomm Hexagon HTP mediante ONNX Runtime QNN (tags qualcomm, hexagon, qnn).
+- No es un modelo generativo: no tiene tool calling, agentes ni modo de razonamiento de multiples pasos.
 
 ## Casos de uso
-
-- Busqueda semantica en dispositivo: indexacion de articulos, notas o correos locales usando embeddings de 768 dimensiones (o truncados a 128/256 con MRL) sobre la NPU de dispositivos Qualcomm, manteniendo los datos en el terminal y sin red.
-- RAG embebido en movil o IoT: recuperacion de fragmentos de documentos cortos (hasta 512 tokens por fragmento) en asistentes locales donde el coste de enviar datos a la nube no es aceptable.
-- Deduplicacion y agrupamiento de contenido: clustering de noticias, tickets o mensajes por similitud semantica usando representaciones de 128 o 256 dimensiones para reducir memoria e indice.
-- Clasificacion semantica de consultas: enrutado de peticiones en un asistente o chatbot local mediante prefijos de instruccion y kNN sobre los embeddings generados.
-- Deteccion de plagio o similitud en entornos sin conectividad: comparacion de documentos en aplicaciones de campo, educativas o de auditoria con hardware Qualcomm.
-- Filtrado previo de candidatos en sistemas de recomendacion: generacion de embeddings por lotes (el rendimiento medido es bajo, 1,15 emb/s en QCS6490, adecuado para volumenes reducidos en dispositivo) para preseleccionar elementos antes de un ranking mas costoso.
+- Busqueda semantica local en aplicaciones moviles: el encoder W8A16 con 512 tokens de contexto permite indexar y recuperar documentos en un smartphone Snapdragon sin conexion a la nube, con consumo de 344 MB de RSS.
+- RAG en dispositivo sobre hardware Dragonwing QCS6490: la latencia medida de 870,46 ms por embedding (a `seq_len=512`) es compatible con escenarios de recuperacion asincrona en asistentes embebidos donde no es viable enviar datos a un servidor.
+- Deduplicacion y clustering de contenidos en el edge: usa la salida truncada a 128/256d para reducir almacenamiento hasta 6 veces en indices vectoriales sobre dispositivos con poca memoria.
+- Clasificacion semantica de textos en dispositivos industriales o de campo: con prefijos de instruccion adaptados a clasificacion y el encoder de solo texto, se integra en pipelines de inspeccion donde el hardware objetivo es una NPU Qualcomm.
+- Motor de similaridad para herramientas de accesibilidad: embeddings multilingues (en, es, fr, de, ja, ko, zh) ejecutados localmente permiten busqueda por concepto en aplicaciones on-device sin exponer contenido del usuario.
+- Evaluacion del pipeline QNN en prototipado: sirve como referencia para medir throughput y temperatura en HTP v68 antes de portar el encoder de texto completo a produccion.
 
 ## Benchmarks y rendimiento
+La model card de este repositorio incluye una tabla de rendimiento en hardware:
+QCS6490 DragonWing (Hexagon HTP v68, modo `burst`, `seq_len=512`, 20 ejecuciones tras 3 de calentamiento):
 
 | Hardware | Precision | Binario | Latencia mediana | Throughput | RSS / Temperatura |
-|---|---|---|---|---|---|
-| QCS6490 DragonWing (Hexagon HTP v68, burst mode, seq_len=512, 20 ejecuciones tras 3 de calentamiento) | W8A16 | 176,31 MB | 870,46 ms | 1,15 emb/s | 344 MB / 45,7 °C |
+|---|---:|---:|---:|---:|---:|
+| QCS6490 DragonWing | W8A16 | 176,31 MB | 870,46 ms | 1,15 emb/s | 344 MB / 45,7 °C |
 
-La model card menciona que la verificacion completa de precision y los detalles adicionales estan en el archivo BENCHMARKS.md del repositorio; no se han publicado resultados de benchmarks de calidad (por ejemplo, MMLU o HumanEval, no aplicables a un encoder) en la informacion disponible. Tampoco se han publicado numeros de comparacion con otros backends en la informacion proporcionada.
+No se han publicado resultados de benchmarks de calidad (MTEB y similares) en la informacion disponible. La model card remite a `BENCHMARKS.md` y al repositorio `XylolabsInc/npu-benchmarks` para la verificacion completa de precision.
 
 ## Requisitos de hardware
-
-- Hardware objetivo: NPU Qualcomm Hexagon, en concreto HTP v68 (plataforma QCS6490 DragonWing en las mediciones publicadas). No es un modelo ejecutable en GPU convencionales ni en CPU en su forma de binario QNN.
-- Memoria: RSS medido de 344 MB y temperatura de 45,7 °C en QCS6490; el binario de contexto ocupa 176,31 MB y el repositorio completo 0,5 GB.
-- GPU recomendadas: no aplica; para el modelo base google/embeddinggemma-2 se utilizaria una GPU con soporte de transformers (no se especifican requisitos en la informacion disponible).
-- Cabe en consumer GPU: no aplica a esta exportacion; el modelo base de 740M parametros puede ejecutarse en GPUs de consumo, pero no hay datos de VRAM en la informacion proporcionada.
-- Opciones de despliegue: onnxruntime con onnxruntime-qnn sobre dispositivos Qualcomm; el script incluido es run_embeddinggemma2_qcs6490.py. Para otros entornos habria que usar el modelo base en formato de transformers o convertir a otros runtimes, lo cual no esta documentado en la ficha.
-- Latencia y throughput: 870,46 ms por embedding y 1,15 embeddings por segundo en QCS6490 con secuencia de 512 tokens en modo burst.
+- Hardware objetivo principal: NPU Qualcomm Hexagon HTP v68 sobre SoC QCS6490 DragonWing; no se garantiza funcionamiento en GPU o CPU convencionales por el formato de contexto QNN.
+- VRAM/VRAM equivalente: el binario QNN ocupa 176,31 MB y el proceso completo usa 344 MB de RSS; el repo completo pesa ~0,5 GB.
+- GPU recomendadas: no procede; se requiere un dispositivo con NPU Qualcomm compatible con QNN (tag `onnxruntime-qnn`).
+- No cabe en consumer GPU por diseño; es un artefacto para SoC arm con Hexagon.
+- Opciones de despliegue: `onnxruntime` + `onnxruntime-qnn` + `numpy` + `tokenizers<1` + `huggingface-hub`, con el script `run_embeddinggemma2_qcs6490.py` incluido en el repo. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput medidos: 870,46 ms y 1,15 embeddings/segundo en QCS6490 a `seq_len=512`; temperatura de operacion 45,7 °C.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidales | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Xylolabs/embeddinggemma-2-QC (esta ficha) | No disponible en la exportacion (base: 740M) | 512 tokens | Texto | Apache 2.0 | Hugging Face (repo comunitario, 0 descargas, 0 likes en la fecha de consulta) |
-| google/embeddinggemma-2 | 740M totales (130M backbone, 140M embedder, 170M vision, 300M audio) | 8.192 tokens | Texto, imagen, video y audio | Apache 2.0 | Hugging Face, Google DeepMind |
-| Otros encoders textuales de tamano comparable | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Formato | Licencia | Uso de hardware |
+|---|---:|---:|---|---|---|
+| embeddinggemma-2-QC (esta build) | 740M totales; texto cuantizado | 512 tokens en el binario; 8192 en el modelo base | ONNX Runtime QNN | Apache 2.0 | NPU Qualcomm Hexagon |
+| google/embeddinggemma-2 | 740M totales (texto, vision, audio) | 8192 tokens | Pesos originales de Google (no especificado en la informacion) | Apache 2.0 | GPU/CPU generica |
+| Predecesor EmbeddingGemma | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone en la informacion proporcionada de resultados de calidad comparativos entre esta exportacion y el modelo base ni con otros encoders similares.
+No se dispone en la informacion proporcionada de datos suficientes para comparar con otros modelos de embeddings de la misma categoria (por ejemplo E5 o BGE).
 
 ## Limitaciones y advertencias
-
-- Secuencia fija de 512 tokens: los textos mas largos deben trocearse con solapamiento, lo que afecta a la recuperacion de documentos extensos.
-- Solo texto: no incluye los encoders de vision y audio del modelo base, por lo que no puede generar embeddings de imagenes, video ni audio.
-- Confusion potencial por nombre: el sufijo QC remite a Qualcomm, pero el proyecto es comunitario y no esta afiliado, respaldado ni patrocinado por Qualcomm Incorporated.
-- Hardware muy especifico: el binario QNN solo es valido para el entorno QNN y la generacion de HTP para la que se compilo; no se puede desplegar en GPU, CPU o NPUs de otros fabricantes sin recompilar o conversion.
-- Rendimiento modesto: 1,15 embeddings por segundo a 512 tokens en QCS6490 indica que la exportacion esta pensada para volumenes bajos en dispositivo, no para servidores.
-- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero los embeddings pueden producir recuperaciones erroneas en dominios muy alejados de los datos de entrenamiento; no hay datos de evaluacion de precision en la informacion proporcionada.
-- Consideraciones de licencia: Apache 2.0 permite uso comercial con atribucion y aviso correspondiente; consultar LICENSE y NOTICE del repositorio, asi como la licencia y terminos del modelo base google/embeddinggemma-2.
-- Repositorio con 0 descargas y 0 likes en la fecha de consulta: conviene revisar el codigo del script y la verificacion de BENCHMARKS.md antes de usarlo en produccion.
-- No se especifican sesgos conocidos ni datos de evaluacion sobre los idiomas declarados en la informacion proporcionada.
+- Esta build no es un modelo completo: solo codifica texto; vision, video y audio no estan incluidos en el binario QNN.
+- Contexto limitado a 512 tokens en el script de ejecucion; el modelo base soporta 8192, por lo que documentos largos deben trocearse.
+- El rendimiento de 1,15 embeddings por segundo es bajo para cargas de indexacion masiva; es apto para consultas interactivas de baja frecuencia, no para pipelines de ingest de alto volumen.
+- No se han publicado datos de calidad (MTEB) en la informacion disponible; la verificacion de precision remite a `BENCHMARKS.md`.
+- Riesgo de sesgo y alucinacion semantica heredado del modelo base; no se documentan evaluaciones de sesgo en la informacion disponible.
+- Dependencia especifica de hardware: solo funciona en dispositivos con QNN y drivers Qualcomm compatibles; no es portable a x86 ni a GPU NVIDIA/AMD.
+- Licencia Apache 2.0 compatible con uso comercial, pero el modelo base pertenece a Google y tiene su propio aviso de licencia (NOTICE incluido en el repo); revisar las condiciones del modelo base antes de redistribuir.
+- Proyecto comunitario independiente, no afiliado ni patrocinado por Qualcomm; las marcas Qualcomm, Dragonwing y Hexagon son propiedad de Qualcomm Incorporated.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta; ausencia de validacion comunitaria.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/embeddinggemma-2-QC
+- Hugging Face: https://huggingface.co/Xylolabs/embeddinggemma-2-QC
 - Modelo base: https://huggingface.co/google/embeddinggemma-2
-- Guia de ejecucion en Model Zoo: https://modelzoo.xylolabs.com/m/embeddinggemma-2-qc/
-- Repositorio de benchmarks de Xylolabs: https://github.com/XylolabsInc/npu-benchmarks
-- Repositorio relacionado de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Documentacion de EmbeddingGemma: https://ai.google.dev/gemma/docs/embeddinggemma
-- Blog de lanzamiento de EmbeddingGemma 2: https://blog.google/innovation-and-ai/technology/developers-tools/embeddinggemma-2
-- Informe tecnico (arXiv): https://arxiv.org/abs/2610.37364
-- Organizacion Google Gemma en GitHub: https://github.com/google-gemma
-- Pagina de modelos Gemma de Google DeepMind: https://deepmind.google/models/gemma/
+- Run guide (Model Zoo): https://modelzoo.xylolabs.com/m/embeddinggemma-2-qc/
+- Benchmarks (repositorio): https://github.com/XylolabsInc/npu-benchmarks
+- GitHub Google Gemma: https://github.com/google-gemma
+- Blog de lanzamiento: https://blog.google/innovation-and-ai/technology/developers-tools/embeddinggemma-2
+- Documentacion: https://ai.google.dev/gemma/docs/embeddinggemma
+- Technical report: https://arxiv.org/abs/2610.37364
+- Licencia del modelo base: https://ai.google.dev/gemma/docs/gemma_4_license

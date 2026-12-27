@@ -1,76 +1,95 @@
 # srinath-j/Qwen3-1.7B-Wordle-SFT-GRPO-v2
 
 ## Resumen
-Qwen3-1.7B-Wordle-SFT-GRPO-v2 es un ajuste fino del modelo srinath-j/Qwen3-1.7B-Wordle-SFT-GRPO, publicado por el usuario srinath-j en Hugging Face. Deriva de la familia Qwen3 y se ha entrenado con TRL aplicando GRPO (Group Relative Policy Optimization), el metodo de aprendizaje por refuerzo introducido en DeepSeekMath, cementado para mejorar el razonamiento sobre la tarea especifica de Wordle heredada del modelo padre.
 
-Con 1.720.574.976 parametros, es un modelo de texto conversacional pensado para generacion de texto mediante la libreria transformers. Su relevancia radica en documentar experimentalmente un pipeline de ajuste fino supervisado (SFT) seguido de RL con GRPO sobre un modelo de 1,7B, un tamano accesible para GPUs de consumo y para investigacion sobre razonamiento y juegos de palabras.
+Qwen3-1.7B-Wordle-SFT-GRPO-v2 es un ajuste fino del modelo Qwen3 de 1,7 mil millones de parametros, publicado por el usuario srinath-j en Hugging Face. Se trata de un experimento de post-entrenamiento en dos fases: primero un ajuste supervisado (SFT) y despues un entrenamiento con GRPO (Group Relative Policy Optimization) sobre el modelo base srinath-j/Qwen3-1.7B-Wordle-SFT-GRPO. El objetivo declarado por los metadatos y el espacio asociado (openenv-wordle-static) es especializar el modelo en la resolucion del juego de palabras Wordle mediante razonamiento interactivo.
 
-A fecha de la ficha el repositorio presenta 0 descargas y 0 me gusta, no declara licencia ni idiomas, y la model card es una plantilla generada automaticamente por TRL sin detalles del dataset ni resultados de evaluacion. Es, por tanto, un modelo de investigacion temprano que conviene validar antes de cualquier uso en produccion.
+El modelo es relevante como caso practico de aplicacion de tecnicas de aprendizaje por refuerzo (GRPO, popularizada por DeepSeekMath) a un modelo pequeno de la familia Qwen3, con todas las herramientas del ecosistema TRL de Hugging Face. Su tamano reducido (1,72 mil millones de parametros) permite ejecutarlo en GPU de consumo, lo que lo convierte en un ejemplo accesible para investigar el efecto de RL sobre tareas de razonamiento estructurado y juego de adivinanza de palabras.
+
+Al estar publicado como experimento personal con pocas descargas (131) y sin metricas de evaluacion en la model card, debe considerarse una ficha de caracter exploratorio y de investigacion, no un modelo listo para produccion.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3 (transformer denso, segun la familia del modelo base) |
-| Parametros totales | 1.720.574.976 (metadatos del Hub) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible (la model card incluye el marcador `licence: license` sin identificar) |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer decoder-only (familia Qwen3) |
+| Parametros totales | 1.720.574.976 (~1,72 B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (hereda la de Qwen3-1.7B, no especificada en la card) |
+| Tipos de cuantizacion | No disponible (solo se ofrecen pesoss en safetensors; no hay GGUF ni cuantizaciones publicadas en la informacion disponible) |
+| Idiomas soportados | No disponibles |
+| Licencia | No disponible (la card indica "licence: license" sin identificar la licencia concreta) |
+| Formato de pesos | safetensors (repo de 37,9 GB) |
+| Libreria | transformers |
+| Etiquetas | text-generation-inference, endpoints_compatible, conversational |
+| Modelo base | srinath-j/Qwen3-1.7B-Wordle-SFT-GRPO |
 
 ## Arquitectura y entrenamiento
-El modelo hereda la arquitectura Qwen3 del modelo base srinath-j/Qwen3-1.7B-Wordle-SFT-GRPO, que a su vez parte de Qwen3-1.7B y fue ajustado con SFT sobre la tarea de Wordle. Sobre ese punto de partida, esta version v2 aplica un entrenamiento adicional con GRPO, un metodo de RL sin modelo critico que compara respuestas dentro de un grupo para estimar la ventaja, descrito en DeepSeekMath (arXiv:2402.03300). El objetivo de este segundo ajuste es reforzar las trayectorias de razonamiento que conducen a respuestas correctas en Wordle.
 
-La model card no aporta detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, el reward utilizado, ni el numero de pasos o prompts de GRPO. Las versiones de framework documentadas son TRL 1.16.0, Transformers 5.27.1, PyTorch 2.11.0, Datasets 5.2.0 y Tokenizers 0.23.3, y el entrenamiento se ejecuto en infraestructura de Hugging Face Jobs (`hf_jobs`).
+La arquitectura subyacente es la de Qwen3-1.7B, un transformer decoder-only con atencion causal estandar de la familia Qwen3 de Alibaba. Sobre esa base, el autor ha aplicado un pipeline de post-entrenamiento en dos etapas: un SFT (supervised fine-tuning) sobre el modelo base y, a continuacion, un refinamiento con GRPO, una variante de aprendizaje por refuerzo sin modelo critico que evalua grupos de respuestas generadas y estima ventajas relativas dentro de cada grupo. La combinacion "SFT-GRPO" aparece explicitamente en el nombre del modelo y en las etiquetas (grpo, trl).
+
+No se publican en la model card detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF o DPO adicionales. La informacion disponible indica que el entrenamiento se realizo con TRL 1.16.0, Transformers 5.27.1, PyTorch 2.11.0, Datasets 5.2.0 y Tokenizers 0.23.3, y que el experimento esta vinculado a un espacio de Trackio (openenv-wordle-static) para el registro del entrenamiento. La referencia tecnica citada para GRPO es el articulo DeepSeekMath (arXiv:2402.03300).
 
 ## Capacidades
-- Generacion de texto conversacional en formato de chat, segun el ejemplo de `pipeline` con lista de mensajes `role/content`.
-- Razonamiento orientado a la resolucion de Wordle, adquirido mediante SFT previo y refinado con GRPO.
-- Capacidad de razonamiento general y multilingue heredada de Qwen3, aunque la model card no documenta ni cuantifica su estado tras el ajuste fino.
+
+- Generacion de texto conversacional: la model card incluye un ejemplo de uso con `pipeline("text-generation")` y formato de mensajes de chat.
+- Razonamiento interactivo orientado a Wordle: el nombre, el espacio asociado y las etiquetas indican que el ajuste persigue mejorar la resolucion del juego de adivinanza de palabras con restricciones de retroalimentacion.
+- Formato de chat: etiquetas "conversational" y ejemplo con lista de diccionarios `{"role": "user", "content": ...}`.
 - Compatible con text-generation-inference y endpoints de Hugging Face (`endpoints_compatible`).
-- Soporte de tool calling, agentes, vision o modos think: no disponible en la informacion proporcionada.
+- Entrenado con tecnicas de RL (GRPO) que suelen favorecer razonamiento paso a paso y cadenas de pensamiento; no obstante, no hay confirmacion explicita en la informacion proporcionada sobre el uso de modo "thinking" ni etiquetas think.
+- Capacidades multilingues: no disponibles (idiomas no especificados).
+- Soporte de tool calling, vision, audio o agentes: no disponible en la informacion proporcionada.
 
 ## Casos de uso
-- Investigacion en RL para LLM: usar este checkpoint como referencia reproducible de un pipeline SFT + GRPO sobre un modelo de 1,7B para comparar curvas de recompensa y tasas de exito frente al modelo SFT base.
-- Evaluacion de jugabilidad en Wordle: desplegar el modelo como agente que propone palabras candidatas a partir del historial de pistas, midiendo aciertos en partidas simuladas.
-- Prototipado de asistentes conversacionales ligeros: el ejemplo oficial de la model card muestra un chat de una sola pregunta, util para validar integraciones con transformers y text-generation-inference en entornos de prueba.
-- Ablaciones de prompting y formato de chat: al ser un modelo ajustado con datos conversacionales, sirve para estudiar como afectan las plantillas de chat y el numero de tokens generados a la coherencia de las respuestas.
-- Base para ajustes posteriores: su tamano de 1,7B cabe en una GPU de 24 GB y permite reutilizarlo como punto de partida en nuevos experimentos de SFT o DPO sin reentrenar desde Qwen3.
-- Demostracion docente de GRPO: ilustrar el efecto del aprendizaje por refuerzo en un dominio acotado y con recompensa verificable (aciertos en Wordle).
+
+- Investigacion sobre GRPO en modelos pequenos: sirve como referencia reproducible para estudiar como el aprendizaje por refuerzo con recompensas de tarea mejora el razonamiento en modelos de 1,7 B, usando TRL y el espacio de Trackio como registro.
+- Prototipado de juegos de palabras o puzzles de texto: integracion en un bucle de interaccion tipo Wordle donde el modelo propone palabras y recibe retroalimentacion de aciertos y posiciones; el ajuste especifico en la tarea es el motivo por el que se eligiria este modelo frente al Qwen3 base.
+- Generacion de datos sinteticos de partidas de Wordle: uso del modelo para producir trazas de razonamiento paso a paso que puedan emplearse como datos de entrenamiento para modelos mas grandes o para sistemas de evaluacion.
+- Evaluacion de tecnicas de RL aplicadas a tareas con reglas estrictas: comparar trayectorias de respuestas antes y despues de GRPO en un entorno controlado, un caso clasico de investigacion en "open environment" (como sugiere el espacio openenv).
+- Demostraciones educativas de post-entrenamiento: ejemplo practico de un pipeline completo (SFT + GRPO) con comandos de transformers y TRL, adecuado para talleres o cursos sobre fine-tuning.
+- Inferencia en entornos con recursos limitados: al ocupar ~1,72 B de parametros, puede ejecutarse en GPUs de consumo para experimentos de generacion conversacional sin infraestructura de datacenter.
+- (Opcional) Despliegue experimental via text-generation-inference o endpoints de Hugging Face para pruebas rapidas de chat.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni metricas especificas de Wordle (como tasa de exito o numero medio de intentos).
 
 ## Requisitos de hardware
-- VRAM estimada en bf16: alrededor de 3,5 GB de pesos (1,72B x 2 bytes) mas cache KV y activaciones; se recomienda contar con 8 GB o mas para inferencia comoda.
-- VRAM estimada en cuantizacion 8 bits: en torno a 2-2,5 GB; en 4 bits, aproximadamente 1-1,5 GB, aunque la model card no documenta cuantizaciones probadas.
-- GPU de servidor recomendadas: A100 40/80 GB, H100 o L40S para cargas concurrentes y contexto extenso.
-- GPU de consumo: cabe en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090 y tarjetas con 8 GB en bf16/8 bits.
-- Opciones de despliegue: transformers (`device_map="auto"`), text-generation-inference (el modelo esta marcado como `endpoints_compatible`), vLLM y llama.cpp/Ollama previa conversion a GGUF.
-- Latencia y throughput estimados: no disponible.
+
+- VRAM estimada para inferencia en FP16: ~3,4 GB solo de pesos mas overhead de activaciones y caché KV; en la practica, 4-6 GB en GPU de consumo.
+- Cuantizaciones disponibles: no publicadas en la informacion; si se generaran mediante llama.cpp o bitsandbytes podrian reducirse a ~1-2 GB en 4 bits, pero no es un artefacto oficial del repo.
+- GPU recomendadas: RTX 3060/4060 (8-12 GB), RTX 4090, A100, H100 para despliegues con TGI o vLLM.
+- Cabe en GPU de consumo: si, en tarjetas con 6 GB o mas en FP16 y en 4 GB o mas con cuantizacion.
+- Opciones de despliegue: `transformers` con `pipeline("text-generation")` (ejemplo oficial), text-generation-inference (etiqueta TGI), endpoints de Hugging Face; vLLM, llama.cpp y Ollama son compatibles teoricamente con el formato pero no se documentan en la informacion disponible.
+- Latencia y throughput: no disponibles (no se publican mediciones).
 
 ## Comparativa con modelos similares
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| srinath-j/Qwen3-1.7B-Wordle-SFT-GRPO-v2 | 1,72B | no disponible | no disponible | Hub de HF, 0 descargas | Ajuste SFT + GRPO para Wordle |
-| srinath-j/Qwen3-1.7B-Wordle-SFT-GRPO | 1,72B (base de este modelo) | no disponible | no disponible | Hub de HF | Version SFT previa sin la fase GRPO v2 |
-| Qwen3-1.7B | 1,7B | no disponible | no disponible | Hub de HF | Modelo original de la familia Qwen3; referencia generalista |
 
-No hay datos publicados de rendimiento comparado para estos checkpoints en la informacion disponible.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| srinath-j/Qwen3-1.7B-Wordle-SFT-GRPO-v2 | 1,72 B | no disponible | no disponible | Hugging Face, 131 descargas |
+| srinath-j/Qwen3-1.7B-Wordle-SFT-GRPO (base del ajuste) | ~1,7 B | no disponible | no disponible | Hugging Face |
+| Qwen3-1.7B (modelo original de Alibaba) | 1,7 B | no disponible en esta ficha | Licencia de Qwen3 (no verificada aqui) | Hugging Face, ampliamente descargado |
+| DeepSeekMath 7B (referencia de GRPO) | 7 B | no disponible | no disponible | Hugging Face |
+
+Notas: la comparativa se limita a nombres y familias porque no se dispone de datos de benchmarks ni de contexto para ninguno en la informacion proporcionada. El modelo de este ficha esta especializado en Wordle, mientras que Qwen3-1.7B es de proposito general; la eleccion dependera de si se busca el comportamiento especifico de tarea o la polivalencia.
 
 ## Limitaciones y advertencias
-- La model card es una plantilla de TRL: no documenta dataset, reward, hiperparametros ni evaluacion, por lo que el comportamiento real del modelo no esta caracterizado.
-- Ausencia de licencia declarada: no se puede asumir uso comercial libre; debe verificarse antes de cualquier despliegue.
-- Idiomas no declarados: aunque Qwen3 es multilingue, el ajuste fino sobre Wordle puede degradar capacidades generales y el multilingue.
-- Riesgo de sobreajuste a la tarea Wordle y de responder con formato de juego fuera de contexto.
-- Riesgo de alucinacion propio de un modelo de 1,7B sin datos de evaluacion publicados.
-- Longitud de contexto no disponible en los metadatos.
-- Repositorio sin descargas ni reacciones: practicamente sin validacion por parte de la comunidad.
-- El ejemplo de la model card usa una pregunta generica que no demuestra el rendimiento en Wordle.
+
+- Licencia no identificada: la card indica "licence: license" sin especificar terminos; no puede asumirse uso comercial sin verificar con el autor.
+- Modelo de investigacion con muy pocas descargas (131) y sin evaluaciones publicadas: no hay evidencia objetiva de su calidad ni de su robustez fuera de la tarea de Wordle.
+- Especializacion potencial: el ajuste en Wordle puede degradar capacidades generales del Qwen3 base (olvido catastrofico), aunque no hay datos que lo confirmen.
+- Riesgo de alucinacion y de respuestas incoherentes en tareas ajenas al dominio de entrenamiento, especialmente en un modelo de 1,7 B con RL.
+- Idiomas no especificados: no hay garantia de buen rendimiento en castellano ni en otros idiomas distintos del ingles (probable idioma de los datos de Wordle).
+- Contexto no documentado: no se indica la longitud maxima soportada en esta ficha; hereda la de Qwen3-1.7B, que el lector debe consultar en la ficha original.
+- Repo de 37,9 GB para un modelo de 1,72 B: el tamano sugiere la presencia de multiples checkpoints o artefactos de entrenamiento; conviene revisar los archivos antes de descargar para no consumir almacenamiento innecesario.
+- Sin soporte documentado de tool calling, agentes o multimodalidad; no asumir estas capacidades.
+- Uso en produccion: no recomendado sin evaluacion propia y sin aclarar la licencia.
 
 ## Enlaces
-- Repositorio en Hugging Face: https://huggingface.co/srinath-j/Qwen3-1.7B-Wordle-SFT-GRPO-v2
-- Modelo base inmediato: https://huggingface.co/srinath-j/Qwen3-1.7B-Wordle-SFT-GRPO
-- Paper de DeepSeekMath (GRPO): https://huggingface.co/papers/2402.03300
-- Repositorio de TRL: https://github.com/huggingface/trl
+
+- Modelo en Hugging Face: https://huggingface.co/srinath-j/Qwen3-1.7B-Wordle-SFT-GRPO-v2
+- Modelo base del ajuste: https://huggingface.co/srinath-j/Qwen3-1.7B-Wordle-SFT-GRPO
+- Espacio de Trackio asociado: https://huggingface.co/spaces/srinath-j/openenv-wordle-static-c76f82
+- Paper de GRPO (DeepSeekMath): https://huggingface.co/papers/2402.03300 (arXiv:2402.03300)
+- Repositorio TRL: https://github.com/huggingface/trl

@@ -2,99 +2,101 @@
 
 ## Resumen
 
-NEXI Juice v4r4 (4B) es un modelo de lenguaje especializado en generacion de diseno web, desarrollado por nexiloopofficial como parte de la linea abierta NEXI de modelos orientados a diseno. Se trata de un fine-tune LoRA de rango 16 sobre Qwen3-4B-Instruct-2507, una arquitectura transformer densa decoder-only de 4.022 millones de parametros, entrenado sobre datos de diseno validados en navegador y fusionado en cuatro rondas de refinamiento.
+NEXI Juice v4 es un modelo de 4022 millones de parámetros derivado de Qwen3-4B-Instruct-2507, publicado por el usuario nexiloopofficial en diciembre de 2026. Se distribuye únicamente en formato GGUF cuantizado en Q4_K_M (un archivo de aproximadamente 2,4 GB) y está especializado en un nicho muy concreto: generar páginas HTML completas, autocontenidas y con diseño visual a partir de una descripción breve en una línea.
 
-El modelo resuelve un problema concreto: generar paginas HTML completas, autocontenidas y con diseno profesional a partir de un brief de una linea, ejecutandose integramente en CPU y de forma offline. Su relevancia radica en que, segun las mediciones del autor, iguala en calidad media (rubrica 89,1) al flagship v5 de 8B con la mitad de tamano (2,4 GB frente a 5,0 GB), lo que lo convierte en una opcion practica para entornos con RAM o disco limitados.
-
-Se distribuye unicamente como GGUF cuantizado Q4_K_M, con un contexto de 8192 tokens configurado en el ejemplo de uso, licencia Apache-2.0 heredada del modelo base y compatibilidad con llama.cpp y endpoints de tipo OpenAI.
+El autor lo posiciona como el miembro de 4B de su línea de modelos de diseño, con la mitad de tamaño que su referente de 8B y, según sus propias mediciones, una calidad media estadísticamente equivalente en una rúbrica de evaluación. La especialización se obtuvo mediante un ajuste LoRA de rango 16 sobre datos de diseño validados en navegador, con cuatro rondas de refinamiento. Su relevancia práctica radica en que la inferencia se puede ejecutar completamente en CPU, sin conexión a red, en equipos de 8 núcleos x86 con entre 3,5 y 4,5 GB de RAM, lo que lo hace viable en portátiles y entornos sin GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso decoder-only (Qwen3-4B-Instruct-2507) |
-| Parametros totales | 4.022.468.096 (~4B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 8192 tokens (segun ejemplo de uso; contexto nativo de Qwen3-4B no disponible en la informacion) |
-| Tipos de cuantizacion | Q4_K_M (GGUF) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer decoder-only denso (Qwen3-4B-Instruct-2507) |
+| Parametros totales | 4.022.468.096 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible de forma oficial; el ejemplo de uso configura `n_ctx=8192` |
+| Tipos de cuantizacion | Q4_K_M GGUF (único archivo publicado: `juice_v4r4_ck300_q4km.gguf`) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (compatible con llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-4B-Instruct-2507, un transformer denso decoder-only de 4.022 millones de parametros. Sobre esa base se aplico un fine-tune LoRA de rango 16 entrenado con datos de diseno validados en navegador, posteriormente fusionado en los pesos y sometido a cuatro rondas de refinamiento. La seleccion del checkpoint final (ck300) es empirica: el autor documenta un "acantilado de sobreajuste" medido, de modo que checkpoints posteriores no necesariamente rinden mejor.
+El modelo parte de Qwen3-4B-Instruct-2507, un transformer decoder-only denso de 4B parámetros. Sobre esa base se aplicó un ajuste LoRA de rango 16 entrenado con datos de diseño validados en navegador; posteriormente el adaptador se fusionó en los pesos y se sometieron a cuatro rondas de refinamiento. El autor indica que la selección del punto de control se hizo de forma empírica, eligiendo el checkpoint 300 de la ronda 4 porque en esta línea se observó un punto de sobreajuste medible, de modo que checkpoints posteriores no rendían mejor.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO. La innovacion destacable no es arquitectonica sino de producto: el modelo produce como salida una especificacion de diseno en JSON seguida de un documento HTML completo y autocontenido (CSS inline, sin recursos externos), con secciones multiples, diseno responsive y copy real. El flujo de inferencia esta pensado para CPU (8 hilos, ~11,9 tok/s de decodificacion y 66 tok/s de ingesta de prompt medidos en un x86 de 8 nucleos).
+No se indica el número de tokens de entrenamiento, la composición del conjunto de datos ni si se emplearon técnicas de alineación como RLHF o DPO. El formato de salida entrenado es un especificación de diseño en JSON seguida de un documento HTML completo, con CSS embebido, sin recursos externos y con texto real en lugar de marcadores de posición.
 
 ## Capacidades
 
-- Generacion de paginas HTML completas y autocontenidas a partir de un brief de una linea.
-- Produccion de una especificacion de diseno en JSON antes del HTML, como paso intermedio estructurado.
-- Diseno responsive con CSS inline y multiples secciones, sin dependencias externas.
-- Generacion de copy real integrado en la pagina.
-- Inferencia en CPU y completamente offline mediante llama.cpp.
-- Compatibilidad con endpoints de tipo OpenAI (tag `endpoints_compatible`).
-- Generacion conversacional basica (tag `conversational`), aunque el modelo esta orientado a diseno y no a chat general.
-- No disponible: tool calling, function calling, agentes, razonamiento multi-paso, vision, audio, modo thinking o capacidades multilingues documentadas.
+- Generación de páginas HTML completas y autocontenidas (CSS inline, sin assets externos) a partir de un brief de una línea.
+- Generación de una especificación de dirección de diseño en JSON antes del HTML, lo que el propio autor propone como primer paso del prompt.
+- Diseño responsive y con múltiples secciones, con texto de relleno real.
+- Ejecución completamente local y offline en CPU mediante llama.cpp.
+- Orientado a flujos de web design y prototipado visual rápido.
+- No es un modelo de propósito general: el autor indica explícitamente que sirve para generación de diseño y no como modelo de chat general.
 
 ## Casos de uso
 
-- Prototipado rapido de landing pages: a partir de un brief de una linea, el modelo devuelve una especificacion JSON y un HTML completo que puede previsualizarse directamente en el navegador, ideal para validar direcciones de diseno antes de invertir en desarrollo.
-- Generacion de plantillas para estudios creativos y pequenos negocios: el modelo produce paginas con copy real y secciones multiples, adecuado para entregar borradores funcionales a clientes sin infraestructura de servidor.
-- Herramientas de diseno offline para entornos sin conectividad: al ejecutarse en CPU con llama.cpp, puede integrarse en aplicaciones de escritorio o portatiles que generen paginas sin depender de APIs externas.
-- Automatizacion de variantes de diseno: ejecutando el modelo con distintas semillas y briefs se pueden generar multiples propuestas de una misma pagina para comparacion A/B o seleccion editorial.
-- Educacion y formacion en desarrollo web: el modelo sirve para ilustrar estructuras HTML, sistemas de diseno en JSON y tecnicas de CSS inline en un entorno local y reproducible.
-- Pipelines de generacion de documentacion o paginas estaticas: el HTML autocontenido puede volcarse directamente a un directorio de build o a un generador de sitios estaticos sin pasos de ensamblaje adicionales.
-- Evaluacion comparativa de modelos de diseno: al compartir linea con el flagship v5 de 8B, permite reproducir las pruebas del autor (rubrica, contraste WCAG, bucles de copy) en hardware modesto.
+- Prototipado visual inmediato en local: a partir de un brief de una línea se obtiene un documento HTML funcional que se puede abrir directamente en el navegador, sin depender de servicios en la nube ni de GPU.
+- Generación de borradores de landing pages por agencias o freelancers: el modelo produce una estructura multi-sección con texto real que sirve como base editable antes del desarrollo final.
+- Creación de plantillas para páginas de comercio local (tiendas, estudios, editoriales): el autor muestra ejemplos de una tienda de aceite de oliva y un reportaje editorial de vinicultura como salidas reales generadas en CPU.
+- Uso en entornos sin GPU o con GPU limitada: con 3,5-4,5 GB de RAM y un procesador x86 de 8 núcleos, se puede desplegar en portátiles, servidores modestos o máquinas de oficina.
+- Automatización offline de documentos HTML en pipelines internos: el formato de salida en JSON más HTML facilita un postprocesado determinista sin llamadas externas.
+- Generación de páginas de demostración o bocetos para documentación técnica, donde el coste por consulta debe ser cero y no se requiere calidad de producción.
+- Evaluación comparativa de modelos de diseño en investigación: el repositorio incluye un informe con telemetría de entrenamiento, puntuaciones por brief y tests estadísticos que sirven como metodología reproducible.
 
 ## Benchmarks y rendimiento
 
-El autor publica resultados propios (no benchmarks estandar como MMLU o HumanEval) en una comparativa head-to-head frente al flagship v5 de 8B, con 2 semillas x 10 briefs retenidos por modelo, replicada en dos maquinas:
+El autor publica resultados propios de evaluación por rúbrica (no son benchmarks estándar como MMLU o HumanEval). Comparativa frente al modelo v5 ck225 de 8B de la misma línea, con 2 semillas y 10 briefs retenidos por modelo, replicado en dos máquinas:
 
-| Metrica | NEXI Juice v4r4 (4B) | v5 ck225 (8B) |
+| Eje | Este modelo (v4r4, 4B) | NEXI v5 ck225 (8B) |
 |---|---|---|
-| Media de rubrica | 89,1 | 89,1 (empate) |
-| Tasa de aprobado de contraste (WCAG renderizado) | 85,5 % | 90,6 % |
-| Peor contraste por pagina | 29 % | 60 % |
-| Paginas con violaciones de bucle de copy | 8/20 | 4/20 |
+| Media de rúbrica | 89,1 | 89,1 (empate) |
+| Tasa de aprobación media de contraste WCAG | 85,5 % | 90,6 % |
+| Peor página en contraste | 29 % | 60 % |
+| Páginas con violaciones de copy-loop | 8 de 20 | 4 de 20 |
 
-Frente a su base sin entrenar (Qwen3-4B): rubrica 88-89 frente a 60,1; suelo (floor) 79,8 frente a 0,6; cero colapsos degenerados frente a colapsos frecuentes.
+Comparación frente a la base sin ajustar (Qwen3-4B):
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+| Eje | Este modelo | Base sin ajustar (Qwen3-4B) |
+|---|---|---|
+| Rúbrica | 88-89 | 60,1 |
+| Suelo (floor) | 79,8 | 0,6 |
+| Colapsos degenerados | 0 | frecuentes |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: ~3,5-4,5 GB en Q4_K_M (tamano de fichero ~2,4 GB).
-- GPU recomendadas: no disponible; el modelo esta optimizado para CPU y no se documentan requisitos de GPU.
-- Cabe en GPU consumer: no disponible (no se especifica); por tamano, cualquier GPU con 6 GB o mas de VRAM podria alojar la cuantizacion Q4_K_M, pero el autor no lo confirma.
-- Opciones de despliegue: llama.cpp (ejemplo oficial con `llama_cpp.Llama`, `n_ctx=8192`, `n_threads=8`); compatible con endpoints de tipo OpenAI segun los tags del Hub. No se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput medidos: ~11,9 tok/s de decodificacion y 66 tok/s de ingesta de prompt en CPU x86 de 8 nucleos.
+- VRAM/RAM estimada para inferencia: aproximadamente 3,5-4,5 GB en la cuantización Q4_K_M publicada (~2,4 GB en disco).
+- GPU recomendadas: no se especifican en la documentación; al ser un GGUF, puede ejecutarse en cualquier GPU compatible con llama.cpp, pero el diseño del modelo está optimizado para CPU.
+- Cabe en GPU de consumo: no hay datos publicados sobre rendimiento en RTX 4060, 4090 u otras concreto; por tamaño de pesos (unos 2,4 GB en Q4_K_M) cabe en cualquier GPU con al menos 4 GB de VRAM, aunque no hay mediciones confirmadas.
+- Opciones de despliegue: llama.cpp (compatible con llama-cpp-python), Ollama y cualquier runtime que consuma GGUF. La model card incluye un ejemplo con `llama_cpp.Llama` con `n_ctx=8192` y `n_threads=8`.
+- Latencia y throughput estimados: ~11,9 tokens/s en decodificación y 66 tokens/s en ingesta de prompt, medido en una CPU x86 de 8 núcleos. No hay datos de rendimiento en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad (rubrica del autor) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Especialidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NEXI Juice v4r4 (4B) | 4B | 8192 (configurado) | 89,1 | Apache-2.0 | GGUF Q4_K_M en Hugging Face |
-| NEXI v5 ck225 (8B) | 8B | No disponible | 89,1 | No disponible | No disponible en la informacion |
-| Qwen3-4B-Instruct-2507 (base) | 4B | No disponible | 60,1 | Apache-2.0 | Disponible en Hugging Face |
+| NEXI Juice v4 (4B) | 4.022 M | no disponible (ejemplo con 8192) | Diseño web y generación HTML | Apache-2.0 | GGUF Q4_K_M en HF |
+| NEXI v5 ck225 | no disponible (referido como 8B) | no disponible | Diseño web y generación HTML | no disponible | no disponible en la información consultada |
+| Qwen3-4B-Instruct-2507 (base) | ~4.000 M | no disponible | Chat e instrucciones generales | Apache-2.0 | Sí, referencia del modelo base |
+| Qwen3-8B | no disponible | no disponible | Chat e instrucciones generales | Apache-2.0 | no disponible en la información consultada |
 
-El v4r4 iguala la calidad media del v5 de 8B con la mitad de tamano, aunque el 8B es mas robusto (menos paginas catastroficas y menos bucles de copy). Frente a su base Qwen3-4B, el fine-tune supone una mejora medida muy amplia en la tarea de diseno, pero el modelo pierde proposito generalista.
+La única comparativa con datos medidos disponible es la que publica el autor frente a su propio modelo 8B y frente a la base sin ajustar.
 
 ## Limitaciones y advertencias
 
-- Repeticion de copy dentro de las paginas: es la principal debilidad segun el autor (8 de 20 paginas con violaciones de bucle de copy).
-- Paginas oscuras con contraste catastrofico ocasional: el peor caso medido baja al 29 % de aprobado WCAG.
-- Modelo especializado en diseno: no es un modelo de chat general y su uso fuera de generacion de paginas no esta validado.
-- Idiomas soportados no documentados: el autor no publica la lista de idiomas; el ejemplo de uso esta en ingles.
-- Riesgo de alucinacion en copy y contenido: al generar texto real para paginas, puede inventar datos, nombres o afirmaciones sin base.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero se hereda del modelo base Qwen3-4B; conviene revisar los terminos del modelo base.
-- Seleccion de checkpoint sensible: el autor advierte de un acantilado de sobreajuste, por lo que versiones posteriores del checkpoint pueden degradar el rendimiento.
-- Sin datos de benchmarks estandar ni evaluaciones independientes: todas las metricas provienen del autor del modelo.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema y soporte comunitario inexistentes.
+- La repetición de texto dentro de las páginas (copy-loop) es el principal punto débil segun el autor: se detectaron violaciones en 8 de 20 páginas; el modelo de 8B las reduce a la mitad pero no las elimina.
+- Se producen ocasionalmente páginas con tema oscuro y contraste catastrófico (peor caso medido: 29 % de aprobación WCAG en contraste).
+- Es un modelo especializado en generación de diseño, no un asistente general; usarlo como chat o para razonamiento general no es su propósito.
+- Sin datos publicados de idiomas soportados, composición de datos de entrenamiento ni benchmarking estándar.
+- La ficha de Hugging Face no indica pipeline ni idiomas en sus metadatos; las descargas registradas (452) son muy bajas, lo que implica poco historial de validación por la comunidad.
+- Aunque la licencia es Apache-2.0, conviene verificar los términos heredados del modelo base Qwen3-4B-Instruct-2507 antes de uso comercial a gran escala.
+- No hay repositorio de código de inferencia específico en la información proporcionada; solo se enlaza un informe en un repositorio de GitHub.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/nexiloopofficial/nexi-juice-v4-GGUF
-- Informe tecnico V4 (repositorio del autor): https://github.com/PupppyLoverr/NEXI-Models-Drivers/blob/main/docs/design-lab/V4_REPORT.md
-- Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+- Modelo en Hugging Face: https://huggingface.co/nexiloopofficial/nexi-juice-v4-GGUF
+- Galería de diseño (Space): https://huggingface.co/spaces/nexiloopofficial/nexi-design-gallery
+- Informe técnico V4_REPORT.md: https://github.com/PupppyLoverr/NEXI-Models-Drivers/blob/main/docs/design-lab/V4_REPORT.md
+- Modelo base: Qwen/Qwen3-4B-Instruct-2507 (referenciado en los metadatos del modelo)

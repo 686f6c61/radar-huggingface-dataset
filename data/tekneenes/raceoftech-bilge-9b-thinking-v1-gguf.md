@@ -1,84 +1,88 @@
 # tekneenes/RaceOfTech-Bilge-9B-Thinking-v1-GGUF
 
 ## Resumen
-RaceOfTech-Bilge-9B-Thinking-v1-GGUF es la version cuantizada en formato GGUF del modelo RaceOfTech-Bilge-9B-Thinking-v1, publicado por el usuario tekneenes y desarrollado en el marco de la iniciativa Bilge (bilge.gov.tr). Se trata de un modelo de 9.031.693.312 parametros orientado a razonamiento y con modo de pensamiento (etiquetas think), con soporte declarado para turco (tr) e ingles (en). Su proposito principal es ofrecer una version lista para ejecucion local y conversacional en llama.cpp, Ollama y LM Studio.
+RaceOfTech-Bilge-9B-Thinking-v1-GGUF es la version cuantizada en formato GGUF del modelo de razonamiento RaceOfTech-Bilge-9B-Thinking-v1, desarrollado por el usuario tekneenes en el marco del proyecto Bilge (iniciativa turca vinculada a bilge.gov.tr). El modelo esta orientado a tareas de razonamiento y generacion de texto en turco e ingles, con un modo de razonamiento explicito mediante etiquetas think antes de emitir la respuesta final.
 
-La relevancia de esta ficha radica en que el repositorio proporciona pesos GGUF especificamente optimizados para inferencia local, incluyendo variantes Q5_K_M (con capas de embedding y salida preservadas en Q8_0) y Q8_0, ademas de un Modelfile listo para Ollama. Esto lo convierte en la via practica para desplegar el modelo base en hardware de consumo, aunque la informacion publica disponible sobre arquitectura, datos de entrenamiento y resultados de evaluacion es muy limitada.
+Con 9.031.693.312 parametros en pesos completos (aproximadamente 9B), el modelo se distribuye en cuantizaciones Q5_K_M y Q8_0 con las capas de embedding y salida preservadas en Q8_0 para mantener calidad en turco. El repositorio ocupa 16,4 GB e incluye un Modelfile listo para Ollama. Es relevante porque ofrece una alternativa open source especializada en turco con modo razonamiento, pensada para ejecucion local en llama.cpp, Ollama y LM Studio.
 
-El modelo se publica bajo licencia `bilge-community-1.0` (etiquetada como `license: other` en el Hub), lo que condiciona su uso comercial y requiere revision directa del texto de la licencia. El codigo del dia de su creacion (2026-12-24) y actualizacion el mismo dia indica un lanzamiento reciente y con escaso historial de validacion por la comunidad.
+La informacion disponible no detalla la arquitectura interna ni la longitud de contexto, por lo que esos datos figuran como no disponibles en la ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no declarada en la model card) |
-| Parametros totales | 9.031.693.312 (segun metadatos del Hub) |
-| Parametros activos | no disponible (no se declara como MoE) |
+| Arquitectura | no disponible |
+| Parametros totales | 9.031.693.312 (aproximadamente 9B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q5_K_M (embeddings y output en Q8_0) y Q8_0 |
-| Idiomas soportados | Turco (tr) e ingles (en) |
-| Licencia | bilge-community-1.0 (etiquetada como "other") |
-| Formato de pesos | GGUF (repositorio base no disponible en GGUF) |
-
-Datos adicionales del repositorio: tamano total del repo 16,4 GB; archivos incluidos `RaceOfTech-Bilge-9B-Thinking-v1-Q5_K_M.gguf`, `RaceOfTech-Bilge-9B-Thinking-v1-Q8_0.gguf` y `Modelfile` para Ollama.
+| Tipos de cuantizacion | GGUF: Q5_K_M y Q8_0 (embedding y salida en Q8_0) |
+| Idiomas soportados | turco (tr), ingles (en) |
+| Licencia | bilge-community-1.0 (etiqueta other) |
+| Formato de pesos | GGUF (con archivo Modelfile para Ollama) |
 
 ## Arquitectura y entrenamiento
-La model card no detalla la arquitectura interna del modelo base. Se conoce unicamente que la version publicada aqui es una conversion a GGUF realizada sobre RaceOfTech-Bilge-9B-Thinking-v1, con la particularidad tecnica de que las capas `token_embedding` y `output` se mantienen en Q8_0 incluso en la cuantizacion Q5_K_M, una decision habitual para conservar calidad en la proyeccion de vocabulario y evitar degradaciones notables en la generacion.
+No se ha publicado informacion sobre la arquitectura del modelo en la documentacion disponible: no se especifica si es un transformer denso, MoE u otra variante. Los metadatos del Hub indican 9.031.693.312 parametros en pesos completos, coherente con un modelo de aproximadamente 9B.
 
-No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset, la posible aplicacion de RLHF o DPO, ni sobre innovaciones tecnicas adicionales mas alla del modo de razonamiento declarado ("thinking"). El ajuste recomendado en el Modelfile (`repeat_penalty 1.0`, `temperature 0.6`, `num_predict 2048`) sugiere que el modelo requiere ventanas de generacion amplias para completar su razonamiento interno antes de emitir la respuesta final.
+Tampoco se detallan los datos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO). La model card si menciona que el modelo emplea un modo de razonamiento con etiquetas think: genera trazas de pensamiento antes de la respuesta final, con una tasa del 89,3% de cierre correcto de esas etiquetas en GSM8K-TR segun los datos del autor. La version GGUF conserva las capas token_embedding y output en Q8_0 para preservar la calidad del turco.
 
 ## Capacidades
-- Razonamiento y modo de pensamiento: el sufijo "Thinking" y las etiquetas del Hub indican soporte de razonamiento encadenado previo a la respuesta final (etiquetas think en la salida).
-- Generacion de texto conversacional: el pipeline y los tags incluyen "conversational", orientado a dialogos multi-turno.
-- Multilingue limitado: declarado para turco (tr) e ingles (en).
-- Ejecucion local: preparado para llama.cpp, Ollama y LM Studio, con Modelfile incluido.
-- Compatibilidad con endpoints: el tag `endpoints_compatible` indica que puede servirse mediante endpoints tipo API.
-- Funciones de codigo, matematicas, vision, audio, tool calling o capacidades de agente: no disponible en la informacion publicada.
+- Generacion de texto conversacional en turco e ingles.
+- Razonamiento con modo explicito de pensamiento (etiquetas think) previo a la respuesta.
+- Resolucion de problemas matematicos y de razonamiento de sentido comun (evaluado en GSM8K-TR, ARC-Challenge-TR, PIQA-TR y Hellaswag-TR).
+- Ejecucion local mediante llama.cpp, Ollama y LM Studio.
+- Compatibilidad con endpoints (tag endpoints_compatible).
+- No se documenta soporte de tool calling, function calling, vision, audio ni capacidades de agente en la informacion disponible.
 
 ## Casos de uso
-- Asistente local en turco: el modelo puede desplegarse con Ollama en una estacion de trabajo para responder preguntas en turco sin enviar datos a la nube, gracias a la licencia comunitaria y al formato GGUF.
-- Prototipado de agentes con razonamiento extenso: al disponer de modo thinking y de `num_predict 2048` en el Modelfile, es adecuado para tareas que requieren planificacion paso a paso antes de responder.
-- Desarrollo de asistentes bilingues turco-ingles: el soporte declarado de ambos idiomas permite construir chatbots que alternen entre los dos idiomas en el mismo hilo.
-- Inferencia en equipos con GPU de consumo: las variantes Q5_K_M y Q8_0 permiten ejecutar un modelo de 9.000 millones de parametros en GPU de gama alta de consumo o en CPU con llama.cpp.
-- Evaluacion comparativa de modelos comunitarios: sirve como base para experimentos de benchmarking interno frente a otros modelos GGUF de tamano similar.
-- Integracion en pipelines de procesamiento de lenguaje natural: mediante la compatibilidad con endpoints, puede conectarse a un servicio HTTP que encapsule llama.cpp u Ollama.
-- Investigacion sobre cuantizacion selectiva: el caso de embeddings y output preservados en Q8_0 dentro de una cuantizacion Q5_K_M es un ejemplo reproducible para estudiar el impacto en calidad.
+- Razonamiento matematico en turco: el modelo puede resolver problemas de aritmetica de varios pasos mostrando su cadena de pensamiento antes de la respuesta, con un rendimiento reportado del 73,54% en GSM8K-TR.
+- Asistente conversacional local en turco: se puede desplegar con Ollama usando el Modelfile incluido para atencion al cliente o asistencia en el puesto de trabajo sin enviar datos a la nube.
+- Educacion y tutoria: el modo de razonamiento con etiquetas think permite mostrar el proceso de resolucion a estudiantes, util para explicar problemas paso a paso.
+- Generacion de texto en entornos sin conexion: las cuantizaciones Q5_K_M y Q8_0 permiten ejecutar el modelo en portatiles con GPU de consumo o solo CPU mediante llama.cpp.
+- Procesamiento de documentos y preguntas de sentido comun en turco: los resultados en PIQA-TR (73,12%) y ARC-Challenge-TR (74,57%) lo hacen adecuado para tareas de comprension y respuesta sobre conocimiento general.
+- Evaluacion comparativa de modelos turcos: el conjunto de resultados BILGEM-AI publicado por el autor sirve como referencia para benchmarking de modelos de 9B en turco.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados publicados por el autor en la model card (BILGEM-AI, BF16, 5.883 preguntas):
+
+| Test (BILGEM-AI) | Preguntas | Thinking-v1 (ON) | Bilge-9B-base |
+|---|---:|---:|---:|
+| ARC-Challenge-TR | 1.172 | 74,57% | 54,35% |
+| GSM8K-TR | 1.319 | 73,54% (cierre de etiqueta think: 89,3%) | 51,48% |
+| PIQA-TR | 1.838 | 73,12% | 72,91% |
+| Hellaswag-TR | 1.554 | 56,44% | 58,40% |
+| Media macro | 5.883 | 69,42% | 59,29% |
+
+Nota: estos datos corresponden a la version BF16 del modelo base; no se han publicado resultados especificos para las cuantizaciones GGUF.
 
 ## Requisitos de hardware
-- VRAM estimada: Q5_K_M aproximadamente 6-7 GB de pesos; Q8_0 en torno a 9-10 GB de pesos, mas el overhead de la cache KV segun el contexto, que no se ha declarado.
-- GPU recomendadas: para Q5_K_M, tarjetas con 8 GB de VRAM o mas (RTX 3060 Ti, RTX 4060 Ti, RTX 4070); para Q8_0, tarjetas con 12 GB o mas (RTX 4070 Ti, RTX 4080, RTX 4090) o GPUs de centro de datos como A100 o H100 si se busca mayor concurrencia.
-- Ejecucion en CPU: viable con llama.cpp y un buen numero de nucleos, aunque la latencia sera mayor que en GPU.
-- Opciones de despliegue: Ollama (Modelfile incluido), llama.cpp, LM Studio y endpoints compatibles.
-- Ajustes recomendados: `repeat_penalty 1.0`, `temperature 0.6`, `num_predict >= 2048` (configurados en el Modelfile provisto).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: para el archivo Q5_K_M, aproximadamente 6-7 GB en inferencia; para Q8_0, aproximadamente 9-10 GB (estimaciones a partir del tamano del modelo; el autor no publica cifras).
+- GPU recomendadas: RTX 3090, RTX 4090, A10G, A100 o H100; tambien funciona en CPU con llama.cpp.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas para Q5_K_M (por ejemplo RTX 4060 Ti 16 GB, RTX 3070 con offloading parcial) y en tarjetas con 12 GB o mas para Q8_0.
+- Opciones de despliegue: Ollama (con el Modelfile incluido, ajustes repeat_penalty 1.0, temperature 0.6, num_predict 2048), llama.cpp, LM Studio. No se documenta soporte de vLLM ni TGI.
+- Latencia y throughput: no disponibles. El autor recomienda max_tokens >= 2048 para el modo razonamiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Idioma principal | Benchmarks publicados | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RaceOfTech-Bilge-9B-Thinking-v1-GGUF | 9,03 B | no disponible | bilge-community-1.0 | GGUF | Enfoque turco/ingles, modo thinking |
-| RaceOfTech-Bilge-9B-Thinking-v1 (base) | 9,03 B | no disponible | bilge-community-1.0 | no disponible | Version de referencia sin cuantizar |
-| Otros modelos GGUF de 9B (alternativas) | no disponible | no disponible | no disponible | GGUF | No se ha aportado informacion de comparables concretos |
+| RaceOfTech-Bilge-9B-Thinking-v1-GGUF | 9B | Turco / Ingles | BILGEM-AI media macro 69,42% | bilge-community-1.0 | GGUF en Hugging Face, Ollama |
+| Bilge-9B-base | 9B (no disponible el detalle) | Turco / Ingles | BILGEM-AI media macro 59,29% | bilge-community-1.0 | Version base del mismo proyecto |
+| Otros modelos abiertos de 9B | no disponible | Ingles principalmente | no disponible | variable | no disponible |
 
-No se dispone de datos suficientes para una comparativa cuantitativa con modelos equivalentes; los datos de contexto, rendimiento y licencias de alternativas concretas no figuran en la informacion proporcionada.
+No se dispone de datos comparables de otros modelos turcos de 9B en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- Sesgos conocidos: no disponible; no hay documentacion sobre sesgos del modelo.
-- Riesgo de alucinacion: sin benchmarks ni evaluaciones publicadas, no es posible cuantificar el riesgo de alucinacion; conviene validar en dominio antes de produccion.
-- Cobertura linguistica limitada: solo turco e ingles; no se declara soporte de castellano ni de otros idiomas.
-- Espacio de contexto desconocido: no se documenta la longitud de contexto, lo que complica dimensionar la cache KV y el uso en tareas de contexto largo.
-- Licencia restrictiva y atipica: `bilge-community-1.0` bajo `license: other`; es obligatorio revisar el texto de la licencia antes de cualquier uso comercial o redistribucion.
-- Ausencia de validacion comunitaria: 0 descargas y 0 "likes" en el momento de la consulta, lanzamiento del mismo dia, sin evaluaciones independientes.
-- Configuracion critica: el propio autor advierte de mantener `repeat_penalty = 1.0` y `max_tokens >= 2048`; ignorarlo puede degradar la calidad de las respuestas con modo thinking.
-- Advertencia de cuantizacion: los pesos Q5_K_M priorizan tamano frente a precision maxima; para casos sensibles a errores, usar Q8_0.
-- La model card esta mayoritariamente en turco, lo que puede dificultar su interpretacion a desarrolladores que no dominen el idioma.
+- La licencia bilge-community-1.0 (etiqueta other) impone condiciones propias; revisar el archivo LICENSE antes de uso comercial.
+- Riesgo de alucinacion inherente a modelos de 9B, especialmente en tareas de conocimiento fuera del dominio evaluado.
+- El soporte linguistico se limita a turco e ingles; el rendimiento en castellano u otros idiomas no esta documentado.
+- La longitud de contexto no esta publicada; no se garantiza el manejo de contextos largos.
+- En inferencia con llama.cpp o LM Studio es critico mantener repeat_penalty = 1.0 y max_tokens >= 2048; valores distintos pueden degradar el modo razonamiento.
+- En Hellaswag-TR la version Thinking-v1 empeora ligeramente respecto a la base (56,44% frente a 58,40%), segun los datos del autor.
+- Los benchmarks publicados son del autor y no han sido verificados de forma independiente.
 
 ## Enlaces
-- Hugging Face (version GGUF): https://huggingface.co/tekneenes/RaceOfTech-Bilge-9B-Thinking-v1-GGUF
+- Repositorio GGUF: https://huggingface.co/tekneenes/RaceOfTech-Bilge-9B-Thinking-v1-GGUF
 - Modelo base: https://huggingface.co/tekneenes/RaceOfTech-Bilge-9B-Thinking-v1
 - Licencia Bilge: https://bilge.gov.tr/license
-- Banner del modelo: https://huggingface.co/tekneenes/RaceOfTech-Bilge-9B-Thinking-v1-GGUF/resolve/main/banner.jpg
-- Archivo Modelfile: https://huggingface.co/tekneenes/RaceOfTech-Bilge-9B-Thinking-v1-GGUF/blob/main/Modelfile
+- Archivo LICENSE: https://huggingface.co/tekneenes/RaceOfTech-Bilge-9B-Thinking-v1-GGUF/blob/main/LICENSE
+- Banner: https://huggingface.co/tekneenes/RaceOfTech-Bilge-9B-Thinking-v1-GGUF/resolve/main/banner.jpg

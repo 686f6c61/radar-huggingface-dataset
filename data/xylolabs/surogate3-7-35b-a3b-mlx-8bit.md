@@ -2,103 +2,103 @@
 
 ## Resumen
 
-Surogate3.7-35B-A3B-MLX-8bit es una cuantización de 8 bits para Apple Silicon (framework MLX) del modelo multimodal surogate/Surogate3.7-35B-A3B, publicada por Xylolabs. El modelo base es un Mixture-of-Experts (MoE) identificado con la arquitectura `qwen3_5_moe`, con pipeline `image-text-to-text`, lo que indica capacidad de entrada conjunta de imagen y texto y salida textual. El nombre indica 35B de parámetros totales y aproximadamente 3B activos por token, aunque el recuento oficial de parámetros no está verificado.
+Surogate3.7-35B-A3B-MLX-8bit es una cuantizacion en 8 bits, en formato MLX, del modelo multimodal Surogate3.7-35B-A3B (identificador `29246e71`) publicado por Xylolabs. El modelo original emplea una arquitectura MoE de tipo `qwen3_5_moe`, con un total de 35.000 millones de parametros nominales y 3.000 millones de parametros activos por token segun el sufijo del identificador (35B-A3B). El pipeline declarado es `image-text-to-text`, lo que indica soporte de entrada de imagen y texto para generar texto.
 
-La relevancia de esta ficha radica en que permite ejecutar en local un modelo multimodal MoE de gran tamaño en Macs con memoria unificada de 64 GB o superior, con una ventana de contexto indicada de 32K tokens según el autor. La cuantización 8-bit con cuantización afín de grupo 64 y normas/escalas/sesgos en BF16 degrada poco respecto al modelo original: la divergencia KL media en WikiText-2 es de 0,012688 con un 95,15 % de acuerdo top-1 frente al BF16 de referencia.
+La ficha corresponde especificamente a la variante MLX de 8 bits, orientada a ejecucion en Apple Silicon (familia de chips M) mediante la libreria `mlx-lm`. La cuantizacion aplica cuantizacion afin de 8 bits con grupo g=64 y normas, escalas y sesgos en BF16, con un tamano de repositorio de 36,83 GB. Frente a la variante de 4 bits del mismo autor (21,39 GB), esta reduce la divergencia KL media respecto al modelo de referencia BF16 de 0,0267 a 0,0127 en WikiText-2.
 
-La licencia Apache 2.0 permite uso comercial sin restricciones significativas, y el modelo está empaquetado en safetensors con la librería MLX. Se publica junto a una variante de 4 bits (OBS) de 21,39 GB para equipos con menos memoria, y el repositorio pesa 36,8 GB.
+Es relevante para desarrolladores que quieran ejecutar localmente un MoE multimodal de 35B en Mac con 64 GB o mas de memoria unificada, con una perdida de calidad medida y baja respecto al modelo base. El repo registra 279 descargas y 0 likes en el momento de la consulta, y se actualizo por ultima vez el 26 de diciembre de 2026.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts, etiqueta `qwen3_5_moe` |
-| Parámetros totales | ~35B según la nomenclatura del modelo (no verificado) |
-| Parámetros activos | ~3B según la nomenclatura del modelo (no verificado) |
-| Longitud de contexto | 32.768 tokens según la guía de hardware del autor |
-| Tipos de cuantización | 8 bits (cuantización afín, grupo 64, normas/escalas/sesgos en BF16); variante 4 bits OBS disponible |
-| Idiomas soportados | No disponible |
+| Arquitectura | MoE de tipo `qwen3_5_moe` (familia Qwen3.5 MoE); detalles de capas, dimensiones y numero de expertos no disponibles |
+| Parametros totales | 35B (segun la denominacion del identificador, 35B) |
+| Parametros activos | 3B (segun la denominacion del identificador, A3B) |
+| Longitud de contexto | 32K (contexto de ejecucion indicado para el despliegue en hardware Apple; contexto nativo del modelo base no disponible) |
+| Tipos de cuantizacion | 8 bits afin con grupo g=64 y normas/escalas/sesgos en BF16 (esta variante); existe una variante de 4 bits del mismo autor |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato MLX) |
+| Formato de pesos | safetensors en formato MLX (libreria `mlx`) |
+| Tamano del repositorio | 36,83 GB |
+| Modalidad | image-text-to-text (entrada de imagen y texto) |
+| Libreria | mlx |
+| Modelo base | surogate/Surogate3.7-35B-A3B (revision `29246e71`) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que el modelo subyacente es un Mixture-of-Experts con arquitectura etiquetada como `qwen3_5_moe`, es decir, un transformer con capas MoE de mezcla fina. El identificador 35B-A3B indica 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, lo que reduce el coste computacional de la inferencia a un tercio del de un modelo denso de papámetros equivalentes. El pipeline `image-text-to-text` confirma que el modelo acepta imágenes y texto como entrada y genera texto, lo que implica un codificador visual y una proyección hacia el espacio de tokens del LLM.
+El modelo es una cuantizacion post-entrenamiento del MoE Surogate3.7-35B-A3B, identificado por los tags como `qwen3_5_moe`. La arquitectura emplea mezcla de expertos, con 35B de parametros nominales totales y 3B activos por token, lo que reduce el coste de computo por token frente a un modelo denso de 35B. El pipeline `image-text-to-text` implica soporte multimodal de entrada de imagen, aunque no se dispone de detalles sobre el codificador visual, la proyeccion a espacio de lenguaje ni el esquema de fusion.
 
-Sobre el entrenamiento del modelo base (número de tokens, composición del dataset, si hubo RLHF o DPO, y cualquier innovación de atención) no hay información en la documentación proporcionada. La cuantización de Xylolabs aplica cuantización afín de 8 bits con grupos de tamaño 64, manteniendo normas, escalas y sesgos en BF16 para preservar la precisión de las capas sensibles. Según los datos del autor, la fidelidad respecto al BF16 es alta: KL media de 0,0127 en WikiText-2 y 0,0146 en prosa retenida, con acuerdos top-1 del 95,15 % y 95,72 %, respectivamente.
+En cuanto a la cuantizacion, Xylolabs aplica cuantizacion afin de 8 bits con tamano de grupo g=64, manteniendo normas, escalas y sesgos en BF16. El autor publica tambien una variante de 4 bits con un metodo de compresion OBS (Optimal Brain Surgeon), que sirve como referencia de compromiso tamano-calidad. No se dispone de informacion sobre numero de tokens de entrenamiento, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones de decodificacion del modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, según el tag `conversational`.
-- Comprensión de imágenes combinada con texto (pipeline `image-text-to-text`).
-- Razonamiento y respuesta a instrucciones de contexto largo hasta 32K tokens.
-- Capacidades multilingües no documentadas en la información disponible.
-- Soporte de tool calling y function calling: no disponible.
+- Generacion de texto conversacional y multimodal de entrada imagen-texto a texto.
+- Razonamiento y generacion de codigo: no se documenta de forma especifica en la informacion disponible.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Modo de pensamiento explícito u otras capacidades especiales: no disponible.
+- Capacidades multilingues: no disponible (el campo de idiomas del repo no esta informado; el modelo base es de linaje Qwen3.5, que historicamente cubre varios idiomas, pero esto no se confirma en los datos).
+- Modo de razonamiento tipo think: no disponible.
+- Capadidad conversacional: si, segun el tag `conversational`.
+- Entrada de imagen: si, segun `pipeline_tag: image-text-to-text`.
 
 ## Casos de uso
 
-- Asistente multimodal local en macOS: el modelo puede procesar capturas de pantalla, tickets o diagramas junto a preguntas en lenguaje natural en un MacBook Pro con 64 GB de memoria unificada, sin enviar datos a la nube, gracias a su formato MLX nativo y su cuantización de 8 bits.
-- Análisis documental con contexto largo: con 32K tokens de ventana, es adecuado para resumir contratos, actas o informes extensos junto a imágenes escaneadas, manteniendo la conversación en un solo contexto.
-- Atención al cliente automatizada en entornos de escritorio: el formato conversacional y la ventana de 32K permiten gestionar hilos multi-turno con historial extenso, desplegado localmente con `mlx_lm` en estaciones Mac.
-- Prototipado de aplicaciones de visión por computador asistida por lenguaje: el pipeline image-text-to-text permite describir, etiquetar o responder preguntas sobre imágenes dentro de herramientas de escritorio desarrolladas en Swift o Python con MLX.
-- Evaluación académica de cuantización: el modelo sirve como referencia práctica para medir el impacto de la cuantización 8-bit frente a 4-bit en una arquitectura MoE multimodal, comparando divergencia KL y acuerdo top-1 publicados.
-- Generación de código asistida con contexto visual: para desarrolladores que necesitan explicar una captura de error, un diagrama de arquitectura o un fragmento de interfaz y obtener código o explicaciones técnicas en un entorno local con Mac Studio de 128 GB o más.
-- Inferencia de bajo consumo en servidores de escritorio Mac: el autor indica que cabe en Mac Studio Ultra de 256 GB con contexto de 32K, útil como servicio local para equipos pequeños con políticas estrictas de privacidad.
+- Ejecucion local en escritorio Apple Silicon: con un Mac Studio o MacBook Pro de 64 GB de memoria unificada, el modelo cabe con hasta 32K de contexto, lo que permite un asistente multimodal privado sin envio de datos a la nube.
+- Asistente de analisis de documentos con imagenes: al aceptar entrada image-text-to-text, puede responder preguntas sobre capturas, diagramas o paginas escaneadas en contextos de hasta 32K tokens.
+- Prototipado de aplicaciones conversacionales: la instalacion con `mlx_lm.generate --model Xylolabs/Surogate3.7-35B-A3B-MLX-8bit` permite integrar el modelo en scripts de Python o CLI para pruebas de producto.
+- Inferencia offline en portatiles de desarrollo: la variante de 8 bits prioriza fidelidad al modelo BF16 (KL 0,0127), adecuada para evaluaciones cualitativas de modelos o para generar datasets sinteticos de referencia en local.
+- Servicio de chat interno de baja latencia en hardware dedicado: al ser un MoE con 3B parametros activos, el coste por token es inferior al de modelos densos de tamano equivalente, util para pipelines de resumen o clasificacion multimodal en lotes pequenos.
+- Comparativa de cuantizaciones en investigacion: la pareja de repositorios 4-bit y 8-bit del mismo autor permite medir el impacto de la cuantizacion en tareas reales con un mismo modelo base.
 
 ## Benchmarks y rendimiento
 
-El autor publica métricas de fidelidad de cuantización frente al modelo BF16 de referencia, no benchmarks de capacidades (MMLU, HumanEval, GSM8K, etc.):
+Solo se publican metricas de fidelidad de cuantizacion respecto a la referencia BF16 (divergencia KL media y acuerdo top-1), no benchmarks de tarea estandar como MMLU o HumanEval.
 
-| Métrica | MLX 8-bit | MLX 4-bit (OBS) |
-|---|---:|---:|
-| Tamaño | 36,83 GB | 21,39 GB |
+| Metrica | Xylolabs MLX 8-bit | Xylolabs MLX 4-bit (OBS) |
+|---|---|---|
+| Tamano | 36,83 GB | 21,39 GB |
 | WikiText-2 KL | 0,012688 | 0,026673 |
 | WikiText-2 top-1 | 95,15 % | 93,07 % |
 | Held-out KL | 0,014562 | 0,041799 |
 | Held-out top-1 | 95,72 % | 92,94 % |
 
-No se han publicado resultados de benchmarks de capacidades (conocimiento, razonamiento, código) en la información disponible.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria unificada: el autor indica que la versión 8-bit cabe en MacBook Pro o Mac Studio con 64 GB, Mac Studio con 128 GB y Mac Studio Ultra con 256 GB, en todos los casos con contexto de 32K.
-- El repositorio ocupa 36,8 GB en disco; la inferencia requiere al menos esa cantidad más el espacio de caché KV para 32K tokens.
-- GPU recomendadas: no aplica a GPUs NVIDIA/AMD, ya que el formato MLX está diseñado para Apple Silicon (M1/M2/M3/M4). El autor no lista GPUs concretas.
-- Cabe en equipos de consumo Apple con 64 GB de memoria unificada o superior; no cabe en Macs de 16, 32 o 48 GB para cargar los pesos completos en 8-bit, aunque la variante de 4 bits (21,39 GB) podría ajustarse en configuraciones más compactas.
-- Opciones de despliegue: `mlx_lm.generate` según el autor, con `ml-explore/mlx-lm` como librería de referencia. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ya que el formato safetensors MLX es específico de Apple.
-- Latencia y throughput estimados: no disponible.
+- Memoria unificada: 64 GB en MacBook Pro o Mac Studio permiten ejecutar la variante de 8 bits con 32K de contexto; Mac Studio de 128 GB y Mac Studio Ultra de 256 GB tambien estan soportados.
+- GPU dedicadas NVIDIA, AMD u otras: no disponibles en la informacion proporcionada; el modelo se distribuye en formato MLX, especifico de Apple Silicon.
+- Opciones de despliegue: `mlx-lm` (libreria oficial de MLX) mediante `mlx_lm.generate`; el autor enlaza una guia en su Model Zoo (`modelzoo.xylolabs.com`) y el repositorio `ml-explore/mlx-lm`. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI al ser un formato MLX cuantizado.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- En consumer GPU NVIDIA: no aplica con el formato distribuido; requeriria conversion a otro formato, no documentada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato | Cuantización | Tamaño | Contexto | Licencia | Notas |
-|---|---|---|---:|---:|---|---|
-| Xylolabs/Surogate3.7-35B-A3B-MLX-8bit | MLX safetensors | 8 bits afín g=64 | 36,83 GB | 32K | Apache 2.0 | Este modelo; KL 0,0127 en WikiText-2 |
-| Xylolabs/Surogate3.7-35B-A3B-MLX-4bit | MLX safetensors | 4 bits OBS | 21,39 GB | 32K | Apache 2.0 | Misma familia; KL 0,0267 en WikiText-2 |
-| surogate/Surogate3.7-35B-A3B (BF16) | safetensors | BF16 | no disponible | no disponible | no disponible | Referencia de fidelidad |
-| Otros modelos MoE de 35B de la familia Qwen 3.5 | safetensors | varias | no disponible | no disponible | no disponible | No disponible en la información proporcionada |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Xylolabs/Surogate3.7-35B-A3B-MLX-8bit | 35B totales / 3B activos | 32K (entorno Apple) | 8 bits MLX | Apache 2.0 | Hugging Face, MLX |
+| Xylolabs/Surogate3.7-35B-A3B-MLX-4bit | 35B / 3B | 32K (entorno Apple) | 4 bits MLX (OBS) | Apache 2.0 | Hugging Face, MLX |
+| surogate/Surogate3.7-35B-A3B (base BF16) | 35B / 3B | no disponible | BF16 | no disponible en esta ficha | Hugging Face, MLX |
 
-No hay comparativas de rendimiento frente a modelos de la misma categoría en los datos disponibles. Los modelos MoE densos con etiqueta `qwen3_5_moe` podrían servir como referencia estructural, pero no se dispone de datos verificados para comparar.
+No se dispone en la informacion proporcionada de modelos externos directamente comparables con datos de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Sesgos: no disponibles; el modelo base no documenta análisis de sesgos en la información proporcionada.
-- Riesgo de alucinación: inherente a los LLM; no se ha evaluado específicamente en este modelo.
-- Limitación de idiomas: los idiomas soportados no están documentados; la model card no incluye información de cobertura multilingüe.
-- Restricción de hardware: el formato MLX solo se ejecuta en Apple Silicon; no es portable a GPUs NVIDIA/AMD ni a servidores x86 convencionales sin conversión previa.
-- Contexto máximo anunciado de 32K en la guía de hardware; no se confirma si el modelo base soporta ventanas mayores.
-- La cuantización de 8 bits introduce una divergencia KL media de 0,0127 frente al BF16; puede degradar tareas sensibles a precisión numérica, como razonamiento matemático complejo o código con dependencias exactas.
-- Recuento de parámetros no verificado: el identificador "35B-A3B" no está respaldado por el recuento oficial de Hugging Face, que marca los parámetros como no verificados.
-- Licencia Apache 2.0: permite uso comercial, redistribución y modificación sin obligación de compartir mejores prácticas; se recomienda revisar las condiciones del modelo base (surogate/Surogate3.7-35B-A3B) por si añade cláusulas adicionales.
-- El repositorio pesa 36,8 GB pero el autor lista 36,83 GB para el archivo de cuantización, sin desglose del tamaño de la caché KV para 32K tokens; conviene prever un margen de memoria adicional.
+- Es una cuantizacion post-entrenamiento: introduce divergencia respecto al modelo BF16 (KL 0,0127 en WikiText-2 y 0,0146 en held-out). No es equivalente exacto al modelo base.
+- El repositorio no declara idiomas soportados; no se puede asegurar cobertura multilingue sin validacion propia.
+- No hay informacion sobre alineacion (RLHF, DPO), por lo que el riesgo de alucinacion, sesgos y respuestas inapropiadas no esta caracterizado.
+- Licencia Apache 2.0 permite uso comercial y modificacion, pero el modelo base `surogate/Surogate3.7-35B-A3B` deberia verificarse tambien; los tags del repo indican licencia Apache 2.0 tanto en el modelo derivado como en la etiqueta heredada.
+- El contexto de 32K es el documentado para el despliegue en hardware Apple con esta cuantizacion; el contexto nativo del modelo base no se especifica.
+- Formato MLX: no es directamente portable a entornos CUDA sin conversion no documentada.
+- No se documentan requisitos de longitud minima de prompt, plantillas de chat ni formato de entrada de imagen, lo que exige consultar el modelo base o la guia del Model Zoo antes de integrarlo en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Surogate3.7-35B-A3B-MLX-8bit
-- Guía del Model Zoo: https://modelzoo.xylolabs.com/m/surogate3.7-35b-a3b-mlx-8bit/
-- Librería ml-explore/mlx-lm: https://github.com/ml-explore/mlx-lm
-- Modelo base: https://huggingface.co/surogate/Surogate3.7-35B-A3B
+- Hugging Face (esta cuantizacion): https://huggingface.co/Xylolabs/Surogate3.7-35B-A3B-MLX-8bit
 - Variante 4 bits: https://huggingface.co/Xylolabs/Surogate3.7-35B-A3B-MLX-4bit
-- Fichero BENCHMARKS.md referenciado en la model card: no disponible (no se ha facilitado la URL completa)
-- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Modelo base: https://huggingface.co/surogate/Surogate3.7-35B-A3B
+- Guia de ejecucion en Model Zoo de Xylolabs: https://modelzoo.xylolabs.com/m/surogate3.7-35b-a3b-mlx-8bit/
+- Repositorio mlx-lm: https://github.com/ml-explore/mlx-lm
+- Repositorio del metodo de cuantizacion de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- BENCHMARKS.md: disponible en el propio repositorio de Hugging Face (enlace relativo `./BENCHMARKS.md`)

@@ -2,69 +2,68 @@
 
 ## Resumen
 
-moconnor/qwen3.8-27b-QB2 es un paquete de despliegue (bundle) autocontenido para servir el modelo Qwen/Qwen3.8-27B sobre hardware Tenstorrent, concretamente en una QuietBox 2 con dos placas p300c y cuatro chips Blackhole en malla 1x4. No se trata de un modelo nuevo entrenado por el autor, sino de una distribucion optimizada del modelo base de Qwen con decodificacion especulativa DFlash2 y una pila de optimizaciones propietarias del autor empaquetada como bundle fino v6 de `tt-model-manager`.
+`moconnor/qwen3.8-27b-QB2` es un paquete (bundle) de despliegue optimizado para servir el modelo `Qwen/Qwen3.8-27B` sobre hardware Tenstorrent, concretamente una QuietBox 2 con dos placas p300c y cuatro chips Blackhole. Lo desarrolla el usuario de Hugging Face `moconnor` y no es un modelo nuevo: es una capa de empaquetado, kernels y configuración de inferencia que se apoya en el modelo base Qwen y en un drafter especulativo `incoai/Qwen3.8-27B-DFlash2`.
 
-El interes practico esta en el rendimiento: segun la model card, el bundle alcanza 156,2 tok/s por usuario en contexto de 8K con batch 1, lo que supone una mejora de 2,01x frente al baseline original de QuietBox 2. En contextos largos mantiene interactividad util (41,9 tok/s por usuario a 128K con batch 1) gracias a la decodificacion especulativa, que acelera la fase de decodificacion mientras el TTFT crece de forma aproximadamente lineal con la longitud de secuencia.
+Su interés radica en que incorpora el stack de "superoptimización" `DEFAULT` sobre TTNN 0.81.1, con decodificación especulativa DFlash2 y kernels `generic_op` propios, y se distribuye como bundle "thin" auto-contenido gestionado por `tt-model`. Según el autor, esto multiplica por entre 1,67 y 2,05 la velocidad del baseline original de QuietBox 2 para Qwen3.8-27B en el benchmark SPEED-Bench, alcanzando hasta 156,2 tok/s por usuario en batch 1 y 476,2 tok/s agregados en batch 8 con contexto de 8K.
 
-El modelo base Qwen3.8-27B es un transformer denso de 27 mil millones de parametros con capacidad multimodal (hasta 64 imagenes por peticion), soporte de tool calling y modo de razonamiento. La licencia del bundle es Apache 2.0. El repositorio tiene 0 descargas y 1 like en el momento de la consulta, y un tamano de 0,0 GB, lo que confirma que se distribuye como codigo y scripts de instalacion, no como pesos: los pesos del modelo objetivo y del drafter se descargan en el primer uso.
+La relevancia es de nicho: sirve para evaluar el estado del soporte de inferencia de LLM grandes en aceleradores Tenstorrent, y no como alternativa a modelos servidos sobre GPU. El repositorio tiene un tamaño de 0,0 GB porque el bundle no incluye los pesos, que se descargan en el primer uso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (modelo base Qwen3.8-27B) con decodificacion especulativa DFlash2 (target + drafter) |
-| Parametros totales | 27 mil millones (modelo base) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 262.144 tokens por usuario |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Pesos descargados en primer uso desde Qwen/Qwen3.8-27B e incoai/Qwen3.8-27B-DFlash2; bundle de codigo y kernels, no pesos preempaquetados |
+| Arquitectura | Modelo base Qwen3.8-27B (arquitectura exacta no disponible); inferencia con decodificacion especulativa DFlash2 |
+| Parametros totales | 27B (segun el nombre y el modelo base `Qwen/Qwen3.8-27B`) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | Hasta 262.144 tokens por usuario (bloques KV de 4.096 tokens, ~2,1M de tokens KV totales) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponibles |
+| Licencia | apache-2.0 |
+| Formato de pesos | Bundle thin `tt-model`; los pesos se descargan en el primer uso desde `Qwen/Qwen3.8-27B` e `incoai/Qwen3.8-27B-DFlash2` (formato concreto no disponible) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de 27B parametros. El bundle anade decodificacion especulativa DFlash2: un modelo drafter (incoai/Qwen3.8-27B-DFlash2) propone tokens que el modelo objetivo verifica en paralelo, con buckets de verificacion `1x8`, `2x8`, `4x8` y `8x4`. La pila de optimizacion `DEFAULT` incluye proyecciones VProj en streaming, fronteras de decodificacion fusionadas, SDPA empaquetada para verificacion y prefill, kernels GDN fusionados (`nmx` con filas vivas `UROWS` sobre SFPU) y glue entero con `AR_GLUEB2` y `AR_VPROJ_LMHEAD=5`. Tambien incorpora trazas de prefill para prompts cortos y colas de prompts largos, y omision de taps muertos del drafter en prefills largos.
+El bundle no aporta datos de entrenamiento propios: es un paquete de despliegue sobre el modelo base `Qwen/Qwen3.8-27B`, cuyo detalle de arquitectura, corpus, número de tokens y fases de alineación (RLHF/DPO) no se recoge en la información disponible. La innovación del paquete está en la capa de inferencia: decodificación especulativa DFlash2 con un drafter dedicado (`incoai/Qwen3.8-27B-DFlash2`), verificación por buckets (`1x8, 2x8, 4x8, 8x4`, más un bucket `2x8` con reparto de valor GDN `P=4`), proyecciones VProj en streaming, fusión de fronteras de decode, SDPA empaquetado para verify y prefill, kernels GDN fusionados con SFPU para filas en vivo (`nmx` + `UROWS`) e integer Glue A/B/C con `AR_GLUEB2` y `AR_VPROJ_LMHEAD=5`.
 
-El paquete corre sobre TTNN 0.81.1 sin parches y requiere SFPI 7.89.0 (build 1050) y firmware de placa 19.15.0. La instalacion usa `uv 0.12.11`. No se dispone de informacion sobre el dataset de entrenamiento del modelo base, el numero de tokens, ni si hubo RLHF o DPO; esos datos corresponden a la model card de Qwen y no se incluyen en la informacion proporcionada. El bundle habilita cache de prefijos por defecto, reanudando desde el ultimo bloque cacheado de 4.096 tokens, y gestiona 4.096 tokens de bloque KV con aproximadamente 2,1 millones de tokens KV totales para 8 usuarios concurrentes.
+También se describe trazado de prefill para prompts cortos y para la cola de prompts largos (`QWEN36_SPEC_BUCKET_TRACE=1`), omisión de taps muertos del anillo circular del drafter en prefills largos (`QWEN36_SPEC_PREFILL_SKIP_DEAD_TAPS=1`), `idle-reset` y reducción rápida de bucket, y soporte en tarjeta de `presence_penalty` para el carril DFlash. El servidor es compatible con la API de OpenAI y habilita prefix caching por defecto, reanudando desde el último bloque cacheado de 4.096 tokens.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo thinking, con `reasoning_effort` configurable (por defecto `medium`).
-- Procesamiento de imagenes: hasta 64 imagenes por peticion.
-- Tool calling y function calling, con parser de herramientas `qwen3_coder`.
-- Razonamiento multi-paso mediante el parser de razonamiento `qwen3`.
-- Soporte de agentes a traves de la API compatible con OpenAI (`/v1/chat/completions`, `/v1/completions`).
-- Cache de prefijos activada por defecto para reutilizar contexto entre peticiones.
-- Soporte de `presence_penalty` en el carril DFlash, aplicado en el dispositivo.
-- Correccion del tipado de argumentos en tool calls con `$ref` y `$defs` anidados (referencia a vllm-project/vllm#46924).
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generación de texto con modo razonamiento (`reasoning_effort`, valor por defecto `medium`) y parser `qwen3`.
+- Tool calling y function calling con parser `qwen3_coder`, incluida la corrección de tipado de argumentos con `$ref` / `$defs` anidados (referencia a `vllm-project/vllm#46924`).
+- Soporte de agentes y razonamiento multi-paso, apoyado en el modo de razonamiento y en el uso de herramientas.
+- Entrada de imágenes: hasta 64 imágenes por petición.
+- Conversaciones multi-turno con contexto muy largo: hasta 262.144 tokens por usuario y 8 usuarios concurrentes.
+- Decodificación especulativa DFlash2 con verificación en buckets para acelerar la generación.
+- Muestreo configurable: `temperature`, `top_k`, `top_p`, `presence_penalty` y `seed` se pueden sobrescribir por petición.
+- Endpoints OpenAI-compatibles `/v1/chat/completions` y `/v1/completions`.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: con 262.144 tokens de contexto por usuario y 8 usuarios concurrentes, el modelo puede mantener conversaciones multi-turno con historial extenso y documentacion adjunta sin truncar.
-- Procesamiento de documentos largos con imagenes: la ventana de contexto y el limite de 64 imagenes por peticion permiten analizar informes, facturas o contratos escaneados junto con su texto asociado en una sola llamada.
-- Asistentes de codigo en produccion: el parser `qwen3_coder` y el soporte de tool calling permiten integrar el modelo en pipelines que invocan herramientas externas, ejecutan tests o consultan repositorios.
-- Despliegue en hardware no GPU: organizaciones con infraestructura Tenstorrent pueden servir un modelo de 27B sin depender de NVIDIA, con un consumo de placa de 866 a 998 W segun el batch.
-- Razonamiento agentico multi-paso: el modo thinking con `reasoning_effort` ajustable y la decodificacion especulativa permiten cadenas de razonamiento largas manteniendo interactividad (156 tok/s por usuario a 8K).
-- Analisis de codigo base extenso: con contexto de 128K el modelo mantiene 41,9 tok/s por usuario en batch 1, suficiente para revisiones de repositorios grandes en modo interactivo.
-- Servicio de inferencia compatible con OpenAI: al exponer endpoints estandar, se puede integrar como backend en aplicaciones existentes sin adaptar el cliente.
+- Servicio de chat con contexto largo sobre aceleradores Tenstorrent: el bundle admite 262.144 tokens por usuario y prefix caching en bloques de 4.096 tokens, por lo que es adecuado para asistencia sobre documentos extensos o historiales largos sin reenviar prefijos ya procesados.
+- Atención al cliente con múltiples usuarios concurrentes: el autor mide 476,2 tok/s agregados con 8 peticiones simultáneas y 64,4 tok/s por usuario, dato suficiente para dimensionar un servicio interno de 8 sesiones activas por QuietBox 2.
+- Asistentes de programación con tool calling: el parser `qwen3_coder` y la corrección de esquemas JSON anidados permiten invocar funciones con argumentos tipados desde un servicio compatible con OpenAI.
+- Procesamiento de documentos con imágenes: con hasta 64 imágenes por petición, se pueden analizar conjuntos de capturas, páginas escaneadas o figuras dentro de una misma solicitud.
+- Evaluación de rendimiento de infraestructura Tenstorrent: los datos de SPEED-Bench, consumo de placa (866-997,8 W) y coste por mil tokens/s (hasta 47,63 tok/s por cada 1K USD) sirven para comparar frente a GPU o frente al baseline `mando2222/qwen3.8-27b-QB2`.
+- Despliegue de agentes con razonamiento intermedio: `reasoning_effort: medium` y el parser `qwen3` permiten separar el razonamiento del contenido visible en pipelines de agente.
+- Experimentación con decodificación especulativa: al integrar el drafter DFlash2 y un bucket de verificación dedicado, es una base para investigar configuraciones de verificación y latencia en contexto largo (1K-128K).
 
 ## Benchmarks y rendimiento
 
-Resultados de SPEED-Bench `low_entropy` en modo thinking, medidos de extremo a extremo por la API OpenAI en una QuietBox 2 (2x p300c), cache de prefijos desactivada, frente al baseline `mando2222/qwen3.8-27b-QB2`.
+Datos de SPEED-Bench `low_entropy` en modo razonamiento, servidor OpenAI, prefix caching desactivado (`cached_tokens == 0`), `temperature=1.0`, `top_p=0.95`, `top_k=20`, `presence_penalty=0`, `reasoning_effort=medium`, `max_tokens=1024`, una QuietBox 2 (2x p300c, precio indicado 9.999 USD), comparado con el baseline `mando2222/qwen3.8-27b-QB2`.
 
-Throughput e interactividad a 8K de contexto:
+### Contexto 8K, throughput e interactividad (batch 1-8)
 
-| Batch | E2E tok/s/usuario | Solo decodificacion tok/s/usuario | TTFT p50 (s) | Agregado tok/s | Mejora vs baseline | tok/s por 1K USD | Potencia de placa (W) |
+| Batch | E2E tok/s/u (incl. TTFT) | Solo decode tok/s/u | TTFT p50 (s) | Agregado tok/s | vs baseline | tok/s por 1K USD | Potencia placa (W) |
 |---:|---:|---:|---:|---:|---:|---:|---:|
 | 1 | 156,2 | 185,5 | 0,95 | 153,6 | 2,01x | 15,36 | 866,2 |
 | 2 | 126,4 | 150,7 | 1,02 | 226,3 | 2,05x | 22,63 | 879,3 |
 | 4 | 98,9 | 116,5 | 1,04 | 359,2 | 1,85x | 35,92 | 956,4 |
 | 8 | 64,4 | 78,7 | 1,19 | 476,2 | 1,67x | 47,63 | 997,8 |
 
-Interactividad en batch 1 con contexto largo:
+### Contexto largo, batch 1 (1K-128K)
 
-| Longitud | E2E tok/s/usuario | Solo decodificacion tok/s/usuario | TTFT p50 (s) | Mejora vs baseline |
+| Longitud | E2E tok/s/u (incl. TTFT) | Solo decode tok/s/u | TTFT p50 (s) | vs baseline |
 |---:|---:|---:|---:|---:|
 | 1K | 208,5 | 220,5 | 0,27 | 1,91x |
 | 2K | 188,2 | 202,3 | 0,31 | 2,18x |
@@ -74,50 +73,48 @@ Interactividad en batch 1 con contexto largo:
 | 64K | 75,5 | 187,4 | 8,12 | 1,82x |
 | 128K | 41,9 | 175,6 | 18,86 | 1,83x |
 
-Las cifras de 64K y 128K se extienden desde `throughput_32k_low_entropy` con contenido intermedio no solapado. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Las filas de 64K y 128K se extienden desde los `throughput_32k_low_entropy` de SPEED-Bench con contenido intermedio no solapado del mismo tipo, sin relleno repetitivo, según el autor. No hay resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: QuietBox 2 con dos placas p300c y cuatro chips Blackhole en malla 1x4 con `FABRIC_1D`. No es un modelo para GPU convencional.
-- VRAM estimada: no aplica; el modelo se ejecuta sobre memoria de los chips Blackhole, no sobre VRAM de GPU.
-- GPU recomendadas: no disponible; el bundle esta atado a TTNN y al runtime de Tenstorrent.
-- Compatibilidad con GPU de consumo: no.
-- Software requerido: SFPI 7.89.0 (build 1050), firmware de placa 19.15.0, TTNN 0.81.1 y `uv 0.12.11`. `install.sh` aborta si la version de SFPI no coincide.
-- Despliegue: `tt-model pull` y `tt-model serve`, o `install.sh` y `run.sh --port 20000` si se instala manualmente con una copia propia de SFPI.
-- Arranque: la primera ejecucion convierte pesos y compila kernels en cache (unos 10 minutos en dos placas p300c tras descargar los pesos); los arranques en caliente tardan unos 2 minutos.
-- Potencia: entre 866 y 998 W de placa segun el batch.
-- Coste de referencia: 9.999 USD por una QuietBox 2.
-- Throughput agregado: hasta 476,2 tok/s con batch 8 a 8K de contexto.
+- Hardware obligatorio: Tenstorrent QuietBox 2 con dos placas p300c y cuatro chips Blackhole en malla 1x4 (`FABRIC_1D`). No se documenta ejecución sobre GPU.
+- Requisitos de host: SFPI 7.89.0 (build 1050), declarado por TTNN 0.81.1; el script `install.sh` aborta con otra versión porque falla la compilación de kernels. Firmware de placa probado: 19.15.0. El instalador usa `uv 0.12.11` y lo instala dentro del bundle si el host tiene otra versión.
+- Memoria: el bundle declara capacidad para 8 usuarios con 262.144 tokens cada uno y ~2,1M de tokens KV totales; no se indica VRAM ni tamaño de memoria por chip.
+- Despliegue: `tt-model pull` + `tt-model serve`; si el host tiene otro SFPI, descarga con `hf download`, ejecución única de `install.sh`, desempaquetado de SFPI 7.89.0 en `venv/lib/python3.12/site-packages/ttnn/runtime` y arranque con `run.sh --port 20000`. Los bundles instalados por esa vía se sirven con `run.sh`, no con `tt-model serve`.
+- Opciones de servidor: vLLM con DFlash2 y parser `qwen3_coder` / `qwen3`. No se mencionan llama.cpp, Ollama ni TGI.
+- Tiempos de arranque: primera conversión de pesos y compilación de kernels unos 10 minutos tras la descarga (dos placas p300c); arranques en caliente unos 2 minutos.
+- Consumo: 866,2-997,8 W de placa según batch en las pruebas publicadas.
+- Latencia y throughput: los de las tablas de benchmarks anteriores (TTFT p50 de 0,95 s en 8K batch 1 y 18,86 s en 128K).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Hardware | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| moconnor/qwen3.8-27b-QB2 | 27B denso | 262.144 | Apache 2.0 | QuietBox 2 (4 Blackhole) | Bundle optimizado con DFlash2; 156,2 tok/s/usuario a 8K batch 1 |
-| mando2222/qwen3.8-27b-QB2 (baseline) | 27B denso | No disponible | No disponible | QuietBox 2 | Referencia de comparacion; el bundle nuevo lo supera entre 1,67x y 2,18x |
-| Qwen/Qwen3.8-27B (modelo base) | 27B denso | No disponible | Apache 2.0 | GPU convencional | Pesos originales sin optimizacion para Tenstorrent |
+| `moconnor/qwen3.8-27b-QB2` | 27B (base Qwen3.8-27B) | Hasta 262.144 tokens por usuario, 8 usuarios | 156,2 tok/s/u en 8K batch 1; 476,2 tok/s agregados en batch 8; 1,67x-2,05x sobre baseline | apache-2.0 | Bundle Tenstorrent para QuietBox 2, 0 descargas |
+| `mando2222/qwen3.8-27b-QB2` (baseline) | 27B (mismo base) | no disponible | Referencia 1x; este bundle lo supera entre 1,67x y 2,05x en SPEED-Bench 8K | no disponible | Bundle para QuietBox 2 |
+| `Qwen/Qwen3.8-27B` (modelo base) | 27B | no disponible | No disponible en la información recogida | no disponible | Hugging Face, pesos para GPU/CPU |
+| `incoai/Qwen3.8-27B-DFlash2` (drafter) | no disponible | no disponible | No disponible; se usa como drafter especulativo | no disponible | Hugging Face |
 
-No se dispone de datos de benchmarks de calidad para comparar con otros modelos de 27B en la informacion proporcionada.
+No hay benchmarks de calidad publicados para comparar frente a otros modelos de 27B; la comparación disponible es únicamente de rendimiento de inferencia sobre QuietBox 2.
 
 ## Limitaciones y advertencias
 
-- El bundle esta fuertemente acoplado a una version concreta de SFPI (7.89.0 build 1050) y de firmware (19.15.0); cualquier desviacion rompe la compilacion de kernels.
-- No es portable a GPU: requiere hardware Tenstorrent Blackhole y el runtime TTNN.
-- La instalacion manual con SFPI propio es un procedimiento delicado; `tt-model pull` elimina el bundle si la instalacion falla.
-- Los bundles instalados manualmente deben servirse con `run.sh`, no con `tt-model serve`.
-- El repositorio no incluye pesos: la disponibilidad depende de que Qwen/Qwen3.8-27B e incoai/Qwen3.8-27B-DFlash2 sigan accesibles.
-- El modelo base puede presentar sesgos y alucinaciones; no se documentan evaluaciones de seguridad en la informacion disponible.
-- No se especifican los idiomas soportados ni restricciones de uso comercial mas alla de la licencia Apache 2.0.
-- El consumo energetico por placa es alto (hasta 997,8 W en batch 8), lo que condiciona el coste operativo.
-- Las metricas de 64K y 128K son extrapolaciones con contenido sintetico no repetitivo, no medidas directas de SPEED-Bench.
-- El rendimiento en calidad (razonamiento, codigo, matematicas) no esta cuantificado en la informacion proporcionada.
+- Dependencia estricta de hardware y software: solo funciona en Tenstorrent QuietBox 2 (2x p300c, 4 Blackhole) y exige SFPI 7.89.0 y TTNN 0.81.1; cualquier otra versión de SFPI rompe la compilación de kernels.
+- El repositorio no contiene pesos (0,0 GB): la primera puesta en marcha requiere descargar `Qwen/Qwen3.8-27B` e `incoai/Qwen3.8-27B-DFlash2` y compilar kernels, con unos 10 minutos de espera inicial.
+- El proceso de instalación alternativo con SFPI propio es manual y frágil: `tt-model pull` elimina el bundle si la instalación falla, y `tt-model serve` no sirve bundles instalados manualmente.
+- La model card se corta en la sección sobre qué peticiones usan DFlash; la lista de condiciones para decodificación especulativa no está completa en la información disponible.
+- No se publican capacidades lingüísticas, idiomas soportados, esquemas de cuantización ni datos de calidad (MMLU, HumanEval, GSM8K), por lo que no se puede evaluar precisión frente a otros modelos.
+- Riesgo de alucinación y sesgos: no disponibles para el modelo base en la información recogida; deben evaluarse con el modelo `Qwen/Qwen3.8-27B` y su model card.
+- Licencia: apache-2.0 según las etiquetas del repositorio; las condiciones de la licencia del modelo base y del drafter no se detallan y conviene verificarlas antes de uso comercial.
+- El soporte de `presence_penalty` se aplica en el carril DFlash en la tarjeta; no se documenta cómo se comporta fuera de ese carril.
+- Consumo eléctrico elevado (hasta ~1 kW de placa) y coste de hardware de 9.999 USD para la configuración medida.
+- Despliegue de nicho: el servidor es OpenAI-compatible, pero no se documentan integraciones con llama.cpp, Ollama, TGI ni vLLM estándar sobre GPU.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/moconnor/qwen3.8-27b-QB2
+- Repositorio del bundle: https://huggingface.co/moconnor/qwen3.8-27b-QB2
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
 - Drafter DFlash2: https://huggingface.co/incoai/Qwen3.8-27B-DFlash2
-- Repositorio del bundle: https://github.com/tenstorrent/qwen3.8-27b-qb2
-- Baseline de comparacion: https://huggingface.co/mando2222/qwen3.8-27b-QB2
-- Release de SFPI 7.89.0: https://github.com/tenstorrent/sfpi/releases/download/7.89.0/sfpi_7.89.0_x86_64_debian.txz
+- Baseline QuietBox 2: https://huggingface.co/mando2222/qwen3.8-27b-QB2
+- Descarga de SFPI 7.89.0: https://github.com/tenstorrent/sfpi/releases/download/7.89.0/sfpi_7.89.0_x86_64_debian.txz
 - Issue de vLLM sobre tipado de argumentos en tool calls: https://github.com/vllm-project/vllm/issues/46924

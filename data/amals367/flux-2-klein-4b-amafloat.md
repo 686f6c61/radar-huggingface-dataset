@@ -2,95 +2,99 @@
 
 ## Resumen
 
-FLUX.2-klein-4B-AmaFloat es un repack sin perdida (lossless) del transformer de difusion del modelo FLUX.2-klein-4B de Black Forest Labs, publicado por AmaLS367. El modelo original es un modelo de texto a imagen de arquitectura de transformer de difusion con 4.000 millones de parametros; este repositorio no modifica los pesos, sino solo su formato de almacenamiento, pasando de un archivo de 7,751 GB en BF16 a un archivo `.amaf` de 5,225 GB (un 32,59 % menos). Se trata de un unico archivo de pesos que contiene 169 tensores verificados bit a bit frente al lanzamiento original.
+FLUX.2-klein-4B-AmaFloat es un reempaquetado del transformer BF16 del modelo de difusion text-to-image black-forest-labs/FLUX.2-klein-4B, publicado por el usuario AmaLS367 bajo el formato propio AmaFloat. No es un modelo nuevo ni un fine-tune con pesos distintos: es el mismo transformer de FLUX.2-klein-4B (aproximadamente 4.000 millones de parametros, segun la nomenclatura del modelo base) almacenado con compresion sin perdida en archivos `.amaf` en lugar de safetensors, con una reduccion declarada del 32,59 % en disco (de 7,751 GB a 5,225 GB) y 169 tensores verificados por SHA-256 contra el release original.
 
-El problema que resuelve es el coste de almacenamiento y descarga de los pesos del transformer de difusion: ahorra 2,526 GB por copia, manteniendo exactitud bit a bit respecto a la fuente BF16 y sin aplicar cuantizacion de menor precision. La relevancia es practica para entornos con ancho de banda o almacenamiento limitados, y para reducir el uso de VRAM en inferencia si se usa junto con la herramienta `amafloat-torch`. El repositorio tiene 0 descargas y 1 like en el momento de la consulta, con fecha de actualizacion del 23 de diciembre de 2026.
+Su relevancia es de infraestructura, no de calidad: permite reducir el peso en disco del transformer y, con el runtime amafloat-torch, decodificar pesos en la GPU capa a capa durante la inferencia, lo que segun las mediciones del autor rebaja el pico de VRAM de 7,90 GiB a 6,00 GiB a 512x512 en una Tesla T4 (24,1 %) a cambio de un 5,6 %-16,3 % de tiempo extra por forward pass. El modelo base es un modelo de difusion para generacion de imagenes a partir de texto, con licencia Apache 2.0 y pipeline `text-to-image`.
+
+El repo tiene 32 descargas y 1 like, con 5,2 GB de tamano total y actualizacion del 24 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusion (diffusion transformer), base FLUX.2-klein-4B |
-| Parametros totales | 4B (segun el identificador del modelo base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el benchmark usa 512 tokens de texto) |
-| Tipos de cuantizacion | Precision nativa BF16 sin cuantizacion; el archivo estan almacenado con compresion sin perdida en formato `.amaf` |
-| Idiomas soportados | no disponible (prompts de texto a imagen; no se detalla cobertura de idiomas) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Archivo `.amaf` (archivo de CLI de AmaFloat); al restaurar se obtienen `.safetensors` en BF16 |
+| Arquitectura | Transformer de difusion (modelo base: FLUX.2-klein-4B); formato de almacenamiento propietario AmaFloat (`.amaf`) con decodificacion en runtime |
+| Parametros totales | Aproximadamente 4.000 millones (segun la denominacion "4B" del modelo base; no se detalla el desglose en la informacion disponible) |
+| Parametros activos | No es MoE; no aplica |
+| Longitud de contexto | No disponible (modelo de difusion; el benchmark usa 512 tokens de texto de entrada) |
+| Tipos de cuantizacion | No es cuantizacion: compresion sin perdida de pesos BF16; el ejemplo de inferencia usa computo FP16 |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.amaf` (archivos de archivo AmaFloat, no cargables directamente por Diffusers ni ComfyUI); tras decompresion, safetensors BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, `black-forest-labs/FLUX.2-klein-4B`, es un transformer de difusion para generacion de imagenes a partir de texto. Este repositorio no aporta informacion sobre el entrenamiento del modelo original: no se detallan numero de tokens, composicion del dataset ni si se empleo RLHF, DPO o refinamiento posterior. El modelo base es de 4.000 millones de parametros y la inferencia de referencia se ejecuta en BF16/FP16.
+El transformer subyacente corresponde a FLUX.2-klein-4B de Black Forest Labs, un modelo de difusion text-to-image. La aportacion de este repo no es arquitectonica sobre el modelo, sino de representacion: los pesos BF16 originales se comprimen sin perdida en archivos `.amaf`, verificados tensor a tensor (169 tensores) con SHA-256 frente a los shards upstream. En inferencia, el runtime decodifica cada capa en la GPU a medida que se ejecuta, de modo que el ahorro se produce en disco y, con `amafloat-torch`, tambien en VRAM.
 
-La innovacion de este repositorio es exclusivamente de almacenamiento: AmaFloat comprime los 169 tensores de pesos verificados sin perdida y los empaqueta en un archivo `.amaf`. La descompresion requiere la CLI `amafloat` compilada desde una revision concreta del repositorio (cargo build --locked --release -p amafloat-cli). Los archivos `.amaf` no son checkpoints `.amaf.safetensors` de ComfyUI ni pesos directamente cargables por Diffusers; una vez restaurados a `.safetensors`, se usan en lugar del directorio original `transformer` del modelo base. El ahorro de VRAM documentado (26,4 % en el transformer residente) requiere `amafloat-torch`, que decodifica en GPU; solo restaurar el archivo `.amaf` no proporciona ese ahorro.
+No se dispone de informacion sobre el dataset de entrenamiento, numero de tokens, composicion de datos ni si el modelo base empleo RLHF o DPO, ya que la model card se centra exclusivamente en el formato de compresion y las mediciones de rendimiento. El scheduler empleado en los ejemplos es FlowMatchEulerDiscreteScheduler, con 4 pasos de muestreo y guidance 1.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de texto (pipeline `text-to-image`), con el transformer de difusion de FLUX.2-klein-4B.
-- No se documentan capacidades de generacion de texto, codigo, matematicas ni vision por parte de este modelo.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento de multiples pasos.
-- Capacidades multilingues: no disponible.
-- Capacidad especial: compresion sin perdida de pesos con verificacion bit a bit de 169 tensores frente al lanzamiento original BF16.
+- Generacion de imagenes a partir de texto (text-to-image) mediante el pipeline de Diffusers y el transformer restaurado o cargado con el runtime AmaFloat.
+- Resolucion de trabajo de 1024x1024 con 4 pasos de muestreo y guidance 1 en los ejemplos publicados.
+- Compresion sin perdida de pesos BF16: la restauracion reproduce bit a bit los tensores originales, y las pruebas de precision indican coincidencia bit a bit con la linea base en ambas resoluciones probadas.
+- Decodificacion de pesos en GPU capa a capa mediante `amafloat-torch` para reducir el pico de VRAM.
+- No se declaran capacidades de tool calling, agentes, vision de entrada, audio ni modo de razonamiento; es un modelo de generacion de imagenes.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Reduccion del almacenamiento en registries y copias de modelos: permite guardar el transformer de FLUX.2-klein-4B en 5,225 GB en lugar de 7,751 GB, ahorrando 2,526 GB por copia, con restauracion exacta bit a bit antes de inferir.
-- Descarga en entornos con ancho de banda limitado: el archivo `.amaf` reduce la transferencia en un 32,59 % respecto al BF16 original, manteniendo la misma calidad de pesos tras la descompresion.
-- Generacion de imagenes de 1024×1024 con requisitos de VRAM reducidos: con `amafloat-torch`, el transformer residente en T4 pasa de 7,22 GiB a 5,32 GiB (un 26,4 % menos), lo que facilita usarlo en GPUs con menos memoria.
-- Verificacion de integridad de artefactos: el repositorio incluye `SHA256SUMS` y `manifest.json` con hashes y tamanos por shard, util en pipelines de distribucion de modelos que requieren trazabilidad.
-- Investigacion de formatos de compresion de pesos: sirve de referencia para comparar tiempos de decodificacion frente a ahorros de memoria (en T4, +5,6 % de tiempo a 1024×1024 y +16,3 % a 512×512 en FP16).
-- Reproduccion de resultados de benchmark: incluye scripts y mediciones brutas (`benchmarks/klein-T4.json` y `benchmarks/klein-T4-FP16.json`) para validar el rendimiento en Tesla T4 con PyTorch 2.14.1+cu130 y Diffusers 0.43.0.
-- Uso en entornos de produccion de imagen donde no se permite degradar precision: al mantener BF16 bit a bit, se puede sustituir el transformer original sin cambiar el pipeline de generacion una vez restaurado.
+- Despliegue de generacion de imagenes en GPU de gama media: el ahorro de VRAM con `amafloat-torch` (pico de 6,00 GiB frente a 7,90 GiB a 512x512 en T4) permite cargar el transformer en GPUs con menos memoria efectiva disponible, siempre que se asuma el sobrecoste de tiempo del 5,6 %-16,3 %.
+- Distribucion de modelos con ancho de banda limitado: la reduccion de 2,526 GB en disco (32,59 %) acelera la descarga en entornos con conexiones lentas o cuotas de almacenamiento restringidas.
+- Archivo y trazabilidad de checkpoints: los 169 tensores verificados con SHA-256 y el archivo `SHA256SUMS` facilitan la integridad reproducible de pesos en pipelines de MLOps.
+- Prototipado en notebooks gratuitos (Kaggle con Tesla T4): los ejemplos de la model card demuestran generacion a 1024x1024 en 4 pasos sobre T4, un escenario tipico de experimentacion con presupuesto de VRAM ajustado.
+- Investigacion sobre compresion sin perdida de modelos de difusion: sirve como caso reproducible para comparar formatos de almacenamiento y estrategias de decodificacion en runtime frente a cuantizacion.
+- Evaluacion comparativa de precisión: al preservar BF16 exacto, es adecuado para ejecutar evaluaciones de calidad de imagen donde no se admite perdida por cuantizacion, contrastando con variantes GGUF o FP8.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados se refieren exclusivamente al transformer de difusion en una NVIDIA Tesla T4 (Google Colab), batch 1, entradas sinteticas fijas, 512 tokens de texto y sin offload a CPU. No son tiempos de generacion end-to-end ni evaluaciones de calidad de imagen.
+Mediciones publicadas por el autor sobre el transformer exclusivamente (batch 1, entradas sinteticas, 512 tokens de texto, sin CPU offload, Tesla T4, PyTorch 2.14.1+cu130 y Diffusers 0.43.0):
 
-| Prueba | Denso (baseline) | AmaFloat | Diferencia |
+| Metrica | Dense (linea base) | AmaFloat | Diferencia |
 |---|---:|---:|---:|
-| FP16, 512×512, tiempo por forward | 585,1 ms | 680,5 ms | +16,3 % |
-| FP16, 1024×1024, tiempo por forward | 2.360,5 ms | 2.492,2 ms | +5,6 % |
-| VRAM BF16 residente antes de entradas | 7,22 GiB | 5,32 GiB | -26,4 % |
-| VRAM BF16 pico, 512×512 | 7,90 GiB | 6,00 GiB | -24,1 % |
-| VRAM BF16 pico, 1024×1024 | 12,07 GiB | 10,17 GiB | -15,8 % |
+| Tiempo FP16, 512x512 | 585,1 ms | 680,5 ms | +16,3 % |
+| Tiempo FP16, 1024x1024 | 2.360,5 ms | 2.492,2 ms | +5,6 % |
+| VRAM residente BF16 antes de entradas | 7,22 GiB | 5,32 GiB | -26,4 % |
+| Pico BF16, 512x512 | 7,90 GiB | 6,00 GiB | -24,1 % |
 
-Los tensores de salida coincidieron bit a bit con el baseline en ambas resoluciones y dentro de cada precision evaluada. Las mediciones se realizaron alternando variantes en orden ABBA, con 4 calentamientos y 20 pasadas cronometradas por variante y resolucion. No hay datos de benchmarks de calidad de imagen (FID, CLIP score) ni de tareas estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad de imagen (FID, CLIP score u otros) en la informacion disponible. Las pruebas de tiempo usan entradas sinteticas, no las imagenes de la galeria, y no incluyen el coste end-to-end de generacion de imagen.
 
 ## Requisitos de hardware
 
-- VRAM del transformer en BF16: 7,22 GiB residente con el baseline y 5,32 GiB con AmaFloat (medido en T4, batch 1, 512 tokens de texto, sin offload).
-- VRAM pico del transformer en BF16: 7,90 GiB (512×512) y 12,07 GiB (1024×1024) con el baseline; 6,00 GiB y 10,17 GiB con AmaFloat. No incluye el contexto CUDA ni la cache del allocator, y corresponde solo al transformer, no al pipeline completo (VAE, text encoder y scheduler aparte).
-- GPU probada: NVIDIA Tesla T4 (Google Colab). No hay datos publicados para A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo siempre que se disponga de memoria suficiente para el transformer y el resto del pipeline; no se proporcionan cifras concretas para modelos de consumo.
-- Opciones de despliegue: la unica ruta documentada es restaurar con la CLI `amafloat` a `.safetensors` y usar esos pesos en Diffusers 0.43.0 (o en el pipeline del modelo base). No se documenta compatibilidad directa con vLLM, llama.cpp, Ollama ni TGI; los archivos `.amaf` no son cargables directamente por Diffusers ni por ComfyUI. `amafloat-torch` es necesario para el ahorro de VRAM en GPU.
-- Latencia medida en T4: 680,5 ms por forward en FP16 a 512×512 y 2.492,2 ms a 1024×1024 (AmaFloat). No se publica throughput.
+- VRAM estimada: el transformer BF16 ocupa 7,22 GiB residentes en linea base y 5,32 GiB con AmaFloat; el pico a 512x512 baja de 7,90 GiB a 6,00 GiB. Esto excluye VAE, text encoder y contextos adicionales de CUDA.
+- GPU recomendadas: Tesla T4 (validada por el autor); cualquier GPU con al menos 8 GB para BF16 sin compresion o alrededor de 6-7 GB en modo AmaFloat.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas de VRAM, siempre que se sumen los requisitos de los componentes adicionales del pipeline.
+- Opciones de despliegue: Diffusers (guia oficial de AmaFloat para inferencia comprimida), `amafloat-torch` para decodificacion en GPU y CLI `amafloat` (Rust, `cargo build --locked --release -p amafloat-cli`) para restaurar a safetensors. No es compatible directamente con ComfyUI ni con carga directa en Diffusers sin restaurar.
+- Latencia y throughput: por forward pass del transformer, 585-2.360 ms en FP16 denso y 680-2.492 ms con AmaFloat en T4, segun resolucion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Formato de pesos | Compresion | Licencia | VRAM transformer (BF16) |
 |---|---|---|---|---|---|
-| FLUX.2-klein-4B-AmaFloat (este repo) | 4B | no disponible | Torres FP16 en T4 y reduccion del 26,4 % de VRAM residente en BF16 frente al base | Apache-2.0 | Hugging Face, requiere compilar la CLI AmaFloat |
-| black-forest-labs/FLUX.2-klein-4B (original) | 4B | no disponible | Baseline de referencia del repositorio (7,22 GiB residente BF16, 2.360,5 ms a 1024×1024) | Apache-2.0 | Hugging Face, carga directa en Diffusers |
-| Otras alternativas de texto a imagen de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| FLUX.2-klein-4B-AmaFloat | ~4B | `.amaf` (restaurable a safetensors) | 32,59 % en disco, 24,1 % pico VRAM | Apache 2.0 | 5,32 GiB residente / 6,00 GiB pico a 512x512 |
+| black-forest-labs/FLUX.2-klein-4B | ~4B | safetensors BF16 | Ninguna | Apache 2.0 | 7,22 GiB residente / 7,90 GiB pico a 512x512 |
+| Variantes GGUF/FP8 de FLUX.2-klein-4B | ~4B | GGUF / FP8 | Cuantizacion con perdida | Apache 2.0 (heredada) | Menor, pero con perdida de precision |
 
-No se dispone de datos comparativos de calidad de imagen ni de otros modelos de texto a imagen en la informacion proporcionada.
+La comparativa se limita al propio modelo base y a formatos de cuantizacion alternativos; no hay datos de otros modelos de difusion de 4B en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio solo contiene el transformer de difusion. Es obligatorio obtener el scheduler, VAE, text encoder(s), tokenizers y configuracion del pipeline desde el lanzamiento upstream del modelo base.
-- Los archivos `.amaf` no son pesos cargables directamente por Diffusers ni por ComfyUI. Se requiere la CLI `amafloat` compilada desde la revision concreta indicada en la model card para descomprimirlos a `.safetensors`.
-- El ahorro de VRAM del 26,4 % solo se obtiene con `amafloat-torch`. Restaurar el archivo `.amaf` en disco no reduce la memoria en GPU.
-- El proceso de decodificacion anade tiempo: +5,6 % a 1024×1024 y +16,3 % a 512×512 en FP16 en T4. No hay datos de latencia en otras GPU.
-- Los benchmarks publicados cubren solo el transformer en T4 con entradas sinteticas y 512 tokens de texto; no miden calidad de imagen ni rendimiento end-to-end.
-- Las limitaciones y sesgos propios del modelo generativo de imagenes deben consultarse en la model card upstream de FLUX.2-klein-4B; en la informacion disponible no se detallan.
-- Licencia Apache-2.0 declarada en este repositorio; los pesos originales pertenecen a Black Forest Labs y solo se ha cambiado el formato de almacenamiento.
-- Repositorio con 0 descargas y 1 like, actualizado el 23 de diciembre de 2026; puede carecer de validacion de la comunidad.
+- El formato `.amaf` no es cargable directamente por Diffusers ni ComfyUI; requiere la CLI `amafloat` o `amafloat-torch`. Los archivos `.amaf` no son checkpoints `.amaf.safetensors`.
+- La restauracion a safetensors no reduce la VRAM: el ahorro en memoria solo se obtiene con inferencia comprimida mediante `amafloat-torch`.
+- El modelo no incluye VAE, text encoder, tokenizers ni configuracion del pipeline; deben obtenerse del release upstream.
+- El autor advierte que los tiempos publicados son solo del transformer, con entradas sinteticas, y no representan tiempos end-to-end de generacion ni calidad de imagen.
+- Se desconoce el impacto en calidad de imagen frente al modelo base en entrenamiento adicional o fine-tunes, ya que no se publican metricas de calidad.
+- Riesgo de alucinacion y sesgos: no evaluado en la informacion disponible; aplican los del modelo base FLUX.2-klein-4B, no documentados aqui.
+- Licencia Apache 2.0 declarada, pero el uso comercial deberia verificarse contra la licencia del modelo base upstream.
+- Proyecto con muy baja adopcion (32 descargas, 1 like); el runtime y la CLI se distribuyen desde un repositorio de GitHub personal y revisiones de commit concretas, lo que implica riesgo de mantenimiento.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AmaLS367/FLUX.2-klein-4B-AmaFloat
+- Modelo en Hugging Face: https://huggingface.co/AmaLS367/FLUX.2-klein-4B-AmaFloat
 - Modelo base: https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
-- Revision del transformer upstream referida en la model card: https://huggingface.co/black-forest-labs/FLUX.2-klein-4B/tree/e7b7dc27f91deacad38e78976d1f2b499d76a294
-- Repositorio GitHub de AmaFloat (CLI): https://github.com/AmaLS367/AmaFloat/tree/f047fce191ed0249bb2e16947fcce000d09f635f
-- `amafloat-torch`: https://github.com/AmaLS367/AmaFloat/tree/de3ff7e2ba8fb3ee31f016352aaff637d1fc44cf/crates/amafloat-torch
+- Release upstream de referencia: https://huggingface.co/black-forest-labs/FLUX.2-klein-4B/tree/e7b7dc27f91deacad38e78976d1f2b499d76a294
+- Repositorio AmaFloat: https://github.com/AmaLS367/AmaFloat
+- CLI AmaFloat (revision fijada): https://github.com/AmaLS367/AmaFloat/tree/f047fce191ed0249bb2e16947fcce000d09f635f
+- Guia de inferencia con Diffusers: https://github.com/AmaLS367/AmaFloat/blob/master/docs/diffusion.md
+- Crate amafloat-torch: https://github.com/AmaLS367/AmaFloat/tree/de3ff7e2ba8fb3ee31f016352aaff637d1fc44cf/crates/amafloat-torch
+- Manifest: https://huggingface.co/AmaLS367/FLUX.2-klein-4B-AmaFloat/blob/main/manifest.json
+- Directorio del transformer: https://huggingface.co/AmaLS367/FLUX.2-klein-4B-AmaFloat/tree/main/transformer

@@ -2,108 +2,109 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-MTPLX-Bare-Speed es una cuantización de 4 bits del modelo Qwen3.8-Flash-Next (125B-A6B) de Alibaba Qwen, publicada por el usuario Youssofal y empaquetada específicamente para el runtime MTPLX 3.0 sobre Apple Silicon. Se trata de un modelo híbrido de mezcla de expertos (MoE) con 126.192.584.851 parámetros totales y aproximadamente 6.000 millones de parámetros activos por token, previsualización de la arquitectura Qwen 4. El paquete incluye el cuerpo del modelo cuantizado, la torre de visión completa en BF16 y una tabla n-gram de 51.000 millones de parámetros como sidecar independiente.
+Qwen3.8-Flash-Next-MTPLX-Bare-Speed es un pack cuantizado en 4 bits del modelo Qwen3.8-Flash-Next de Alibaba Qwen, preparado por el autor Youssofal para ejecutarse localmente en Macs con Apple Silicon mediante el runtime MTPLX. El modelo original es un Mixture-of-Experts de 125.000 millones de parametros totales con 6.000 millones activos por token, ventana de contexto de 262.144 tokens y capacidad de vision, orientado a programacion, agentes y tareas multimodales imagen-texto.
 
-La relevancia de esta ficha es doble: por un lado documenta un modelo frontera de Qwen con ventana de contexto de 262.144 tokens, atención lineal Gated DeltaNet, Qwen Sparse Attention y un cabezal nativo de predicción multi-token (MTP) para decodificación especulativa; por otro, muestra una estrategia de despliegue local muy concreta orientada a Macs de 96 GB a 512 GB de memoria unificada, con streaming de la tabla n-gram desde SSD en configuraciones de 96 GB y 128 GB.
+El pack ocupa 106,34 GB en disco y es la variante mas compacta de la familia Flash-Next para Mac. El cuerpo del modelo (expertos, atencion, tabla de palabras y salida) esta cuantizado a 4 bits en grupos de 64, mientras que la torre de vision conserva los pesos BF16 originales. Incluye el cabezal de borrador del modelo para decodificacion especulativa nativa acelerada por Metal, con verificacion exacta mediante la regla de rechazo del modelo completo.
 
-El resultado es un artefacto de inferencia local, no un modelo base entrenado desde cero: la licencia es qwen-community-1.0 (etiquetada como `other` en Hugging Face) y el formato de pesos es safetensors con cuantización afín de 4 bits en el cuerpo y 16 bits en los pesos estructurales.
+Su relevancia estriba en que permite ejecutar un MoE de 125.000 millones de parametros con vision y contexto de 262.144 tokens en hardware de consumo Apple (M3, M4 y M5) con 128 GB o mas, o con 96 GB como ajuste justo, sin necesidad de GPUs de datacenter.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido MoE con Gated DeltaNet (atención lineal), Qwen Sparse Attention y cabezal nativo de predicción multi-token (MTP); torre de visión incluida |
-| Parametros totales | 126.192.584.851 (126,2 B) |
-| Parametros activos | Aproximadamente 6 B por token (denominación 125B-A6B) |
-| Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | Cuerpo en 4 bits afín con grupos de 64 pesos; pesos estructurales, normas, indexador de atención dispersa y cabezal MTP en 16 bits; torre de visión en BF16; tabla n-gram de 51 B parámetros en sidecar de 32,0 GB |
-| Idiomas soportados | no disponible |
-| Licencia | qwen-community-1.0 (etiqueta `license: other` en Hugging Face) |
-| Formato de pesos | safetensors (librería `mtplx`); tabla n-gram en `ngram-table.safetensors` |
-| Tamano del repo | 106,3 GB (74,3 GB de pesos + 32,0 GB de tabla n-gram) |
-| Pipeline | image-text-to-text |
-| Modelo base | Qwen/Qwen3.8-Flash-Next (relación: quantized) |
-| Descargas / likes | 1.506 descargas, 18 likes (en el momento de la consulta) |
-| Fecha de creación / actualización | 2026-08-27 / 2026-12-10 |
+| Arquitectura | Mixture-of-Experts (transformer) con tabla de n-gramas de 51.000 millones de parametros, atencion lineal y cabezal de borrador para multi-token prediction |
+| Parametros totales | 125.000 millones (modelo base) |
+| Parametros activos | 6.000 millones por token |
+| Longitud de contexto | 262.144 tokens (maximo del modelo base); 251.536 tokens medidos en chat con MTPLX 3.2.0 |
+| Tipos de cuantizacion | 4 bits en grupos de 64 para expertos, atencion, tabla de palabras y salida; 8 bits para routers e indice de atencion dispersa; 16 bits para normas, hiperconexiones y convoluciones de atencion lineal; BF16 para la torre de vision |
+| Idiomas soportados | No disponible |
+| Licencia | qwen-community-1.0 (etiquetada como "other" en Hugging Face) |
+| Formato de pesos | safetensors (libreria mtplx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente, Qwen3.8-Flash-Next, es una previsualización de la arquitectura Qwen 4 con un diseño híbrido: combina capas de atención lineal Gated DeltaNet con Qwen Sparse Attention, lo que reduce el coste computacional del contexto largo frente a atención densa clásica. Sobre esa columna vertebral se monta una mezcla de expertos con 126,2 B de parámetros totales y unos 6 B activos por token, además de una tabla de memoria n-gram de 51 B parámetros que actúa como componente de recuperación léxica y se distribuye como fichero aparte de 32,0 GB. El modelo incorpora un cabezal nativo de predicción multi-token (1,67 GB) que sirve como borrador especulativo.
+El modelo base Qwen3.8-Flash-Next es un Mixture-of-Experts de 125.000 millones de parametros con 6.000 millones activos por token. Segun la model card, esta construido "como Qwen 4" e incorpora una tabla de n-gramas de 51.000 millones de parametros para secuencias de palabras, un cabezal de borrador propio (draft head) y una ventana de contexto de 262.144 tokens. Usa atencion lineal en parte de la arquitectura, con convoluciones y hiperconexiones que en este pack se mantienen en 16 bits.
 
-Esta publicación concreta no entrena el modelo: lo cuantiza y lo empaqueta. El cuerpo se convierte a 4 bits afín con grupos de 64 pesos, mientras que los parámetros de recurrencia y convolución de la atención lineal, las normas, el indexador de atención dispersa y el cabezal MTP se mantienen en 16 bits para preservar la estabilidad numérica. La torre de visión (0,90 GB) queda intacta en BF16. El runtime MTPLX 3.0 ejecuta las rondas de borrador, verificación y confirmación de la decodificación especulativa de forma nativa en Metal, con aceptación por ratio de probabilidad exacto a cualquier temperatura y una profundidad adaptativa con techo de 3. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni las etapas de RLHF o DPO del modelo base.
+La cuantizacion del pack aplica 4 bits en grupos de 64 a todos los expertos, la atencion, la tabla de palabras y la capa de salida; los routers y el indice de la atencion dispersa quedan en 8 bits. La torre de vision (333 tensores) conserva los valores BF16 originales. El pack no emplea rotacion de Hadamard ni GPTQ, y la model card indica que no se ha medido aun la distancia respecto al modelo original (no hay cifra KL). La decodificacion especulativa borra hasta tres tokens por adelantado con el cabezal de borrador del propio modelo y verifica cada palabra con la regla de rechazo exacta del modelo completo, de modo que un borrador erroneo no compromete la salida.
+
+No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con ventana de 262.144 tokens.
-- Razonamiento y resolución de problemas de varios pasos, con soporte de decodificación especulativa MTP para acelerar la generación.
-- Generación y edición de código, con integración declarada en Claude Code, Codex, OpenCode, Pi, Hermes y DeepSeek Harness.
-- Comprensión de imágenes: pipeline image-text-to-text con torre de visión completa en BF16, apta para capturas de pantalla, diagramas y fotografías.
-- Predicción multi-token nativa con profundidad adaptativa (techo de 3) y aceptación por ratio de probabilidad exacto.
-- Memoria n-gram de 51 B parámetros para recuperación léxica y soporte de contexto largo.
-- Servidor compatible con API de OpenAI y Anthropic en `http://127.0.0.1:8000` mediante `mtplx serve`.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Soporte explícito de tool calling y function calling: no disponible en la información proporcionada.
+- Generacion de texto y conversacion multiturno con contexto de hasta 262.144 tokens.
+- Razonamiento y resolucion de problemas complejos (etiquetas think heredadas del modelo base, segun los tags de la familia).
+- Programacion y generacion de codigo, con integracion directa en herramientas de agente como Claude Code, Codex, OpenCode, Pi y Hermes.
+- Vision: pipeline image-text-to-text con torre de vision en BF16.
+- Soporte de tool calling y function calling.
+- Soporte para agentes y razonamiento de varios pasos.
+- Decodificacion especulativa nativa con multi-token prediction.
+- Exposicion de APIs compatibles con OpenAI y Anthropic mediante `mtplx serve` en `127.0.0.1:8000`.
+- Capacidades multilingues: no disponible (los idiomas no se detallan en la informacion proporcionada).
 
 ## Casos de uso
 
-- Asistencia de programación en local sobre Mac: el modelo se lanza con `mtplx start claude-code` o `codex` y sirve como backend de agentes de código sin salir del equipo, aprovechando los 262.144 tokens de contexto para mantener varios ficheros y el historial de la sesión en memoria.
-- Análisis de repositorios completos: con una ventana de 262.144 tokens y atención lineal Gated DeltaNet, es viable cargar árboles de proyecto extensos, parches y documentación en una sola pasada para tareas de revisión o refactorización.
-- Procesamiento de documentación técnica con imágenes: la torre de visión en BF16 permite introducir diagramas de arquitectura, capturas de paneles y tablas escaneadas junto al texto para generar resúmenes o extraer especificaciones.
-- Sustitución local de API en flujos de agentes: al exponer un endpoint compatible con OpenAI y Anthropic, se puede apuntar un cliente existente a `127.0.0.1:8000` y ejecutar pipelines de agentes multi-paso sin coste por token ni salida de datos.
-- Prototipado de asistentes conversacionales de contexto largo: útil para construir chatbots internos que deban recordar conversaciones extensas o manuales corporativos completos, con la tabla n-gram transmitiendo desde SSD en Macs de 96 GB y 128 GB.
-- Investigación en decodificación especulativa: el paquete incorpora el cabezal MTP y métricas de aceptación, lo que permite medir empíricamente la ganancia de tok/s y el consumo energético (J/tok) de distintas configuraciones de borrador sobre Metal.
-- Evaluación comparativa de cuantizaciones: al existir variantes hermanas (Optimized Speed con atención de 8 bits, Optimized Quality con pesos de 8 bits), sirve para estudiar el compromiso entre precisión, memoria y velocidad en un mismo modelo base.
+- Asistente de programacion local en Mac: mediante `mtplx start claude-code --model Youssofal/Qwen3.8-Flash-Next-MTPLX-Bare-Speed`, el modelo se integra directamente en Claude Code y ofrece generacion de codigo y tool calling sin salida a la nube, con 4.000 tokens de codigo de contexto procesados a 84,0 tokens/s en un M5 Max de 128 GB.
+- Agentes autonomos en local: los runtimes compatibles (Codex, OpenCode, Pi, Hermes) usan el modelo como cerebro para planificar y ejecutar pasos con llamadas a herramientas, aprovechando su ventana de 262.144 tokens para mantener el historial completo de la tarea.
+- Analisis de imagenes y documentos con texto: la torre de vision en BF16 permite tareas image-text-to-text (capturas, diagramas, documentos escaneados) con la misma calidad visual que el modelo original.
+- Procesamiento de repositorios completos: con 251.536 tokens medidos en chat con MTPLX 3.2.0, el modelo puede analizar bases de codigo de gran tamano en una sola sesion, algo inviable en modelos de contexto corto.
+- Asistencia en entornos con requisitos de privacidad: al ejecutarse completamente en local con APIs en `127.0.0.1`, es adecuado para equipos que no pueden enviar codigo o datos a servicios externos.
+- SERVICIO interno de chat para desarrolladores: `mtplx serve` expone la API compatible con OpenAI y Anthropic, lo que permite apuntar herramientas existentes (IDEs, CLIs, scripts) a un endpoint local sin reescribir clientes.
+- Prototipado rapido de aplicaciones con tool calling: un Mac con 128 GB actua como entorno de desarrollo completo para agentes y pipelines multimodales sin coste de GPU en la nube.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados corresponden a métricas de velocidad y consumo energético del runtime MTPLX 3.0, no a benchmarks de calidad tipo MMLU o HumanEval.
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card unicamente reporta cifras de rendimiento de inferencia:
 
-| Entorno | Modo | Decodificación de código sin límite | 4K multi-turno de código | Prefill 4K / 16K (TTFT) | Energía por token |
-|---|---|---:|---:|---|---:|
-| Apple M5 Ultra (80 núcleos GPU, 512 GB) | MTP sin pérdida, `T=1.0` | 149,3 tok/s (1,34x) | 128,8 tok/s (1,42x) | 5.346 tok/s (0,90 s) / 5.545 tok/s (3,00 s) | 0,440 J/tok |
-| Apple M5 Ultra | MTP sin pérdida, `T=0.0` | 155,6 tok/s | no disponible | 737 tok/s en prompt corto (0,24 s) | 0,421 J/tok |
-| Apple M5 Ultra | S-Mode, `T=1.0` | 155,5 tok/s (1,40x) | 137,3 tok/s (1,52x) | 5.323 tok/s (0,92 s) | 0,415 J/tok |
-| Apple M5 Max (40 núcleos GPU, 128 GB) | MTP sin pérdida, `T=1.0` | no disponible | no disponible | no disponible | no disponible |
+| Test | MTPLX 3.1.0 | MTPLX 3.2.0 |
+|---|---:|---:|
+| Escritura en chats de 9.000 a 64.000 tokens (tokens/s, M5 Max 128 GB) | 33-35 | 42-50 |
+| Primera palabra del siguiente turno (s, M5 Max 128 GB) | 1,3-1,6 | 0,8-0,9 |
+| Chat mas largo que cabe (tokens) | 102.280 | 251.536 |
 
-En M5 Ultra, MTPLX 3.0 reduce los lanzamientos de verificación un 41 % (936 frente a 1.579) y ejecuta prefill de 16K en un solo bloque sobre doble die. Las comparaciones porcentuales se refieren a MTPLX 2.13.3. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+| Equipo | Tras 4.000 tokens de codigo (tokens/s) | Respuesta larga de codigo sin limite (tokens/s) |
+|---|---:|---:|
+| M5 Max, 128 GB | 84,0 | 79,6 |
+| M5 Ultra, 80 nucleos GPU, 512 GB | 128,8 | 149,3 |
+
+En 64 GB, con parte de los expertos en SSD, un M5 Max limitado a esa memoria escribio 30-70 tokens/s en chats ordinarios y 25-40 tokens/s tras 32.000 tokens, con conversaciones de unos 130.000 tokens (aproximadamente el 40% de la velocidad completa).
 
 ## Requisitos de hardware
 
-- Memoria: recomendado Mac con 128 GB a 512 GB de memoria unificada; cabe ajustadamente en 96 GB. La huella pico medida en un Mac de 128 GB es de 80,0 GiB sin errores de memoria.
-- Pesos en memoria: aproximadamente 74,3 GB (71,74 GB de cuerpo + 0,90 GB de visión + 1,67 GB de cabezal MTP) cuando la tabla n-gram se transmite desde SSD.
-- Tabla n-gram: 32,0 GB en sidecar; en Macs de 96 GB y 128 GB se transmite desde SSD con una caché caliente de 256 MB por defecto; en Macs de 192 GB a 512 GB se fija automáticamente en memoria de GPU.
-- GPU: el runtime está compilado para Metal y Apple Silicon; no se contemplan GPU NVIDIA (A100, H100, RTX 4090) en la información disponible.
-- Hardware de referencia probado: Apple M5 Ultra (80 núcleos GPU, 512 GB) y Apple M5 Max (40 núcleos GPU, 128 GB). Las etiquetas mencionan también M4, M3, MacBook Pro y Mac Studio, sin cifras publicadas para esas configuraciones.
-- Despliegue: exclusivamente mediante MTPLX 3.0 (`brew install youssofal/mtplx/mtplx` o `pip install mtplx`), con los comandos `mtplx pull`, `mtplx start` y `mtplx serve`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: hasta 155,6 tok/s en decodificación de código y 5.545 tok/s en prefill de 16K sobre M5 Ultra; consumo de 0,415 a 0,440 J/tok según modo.
+- VRAM/memoria unificada: 78 GiB como maximo segun la tabla del pack; el autor recomienda 128 GB o mas en M3, M4 o M5. Con 96 GB se ejecuta como "ajuste justo". Con 64 GB funciona desde MTPLX 3.2 leyendo parte de los expertos desde el SSD.
+- GPU recomendadas: Apple Silicon M3, M4 o M5. No hay pack para M1 ni M2. El modelo no esta pensado para GPUs NVIDIA, aunque existe el modelo base Qwen3.8-Flash-Next para otros entornos.
+- Cabe en GPU de consumo: si, en Macs de gama alta (MacBook Pro con M5 Max, Mac Studio con M5 Ultra).
+- Opciones de despliegue: aplicacion MTPLX, CLI (`brew install youssofal/mtplx/mtplx` y `mtplx start`), `pip install mtplx` o `mtplx serve` para exponer API OpenAI/Anthropic en `127.0.0.1:8000`. Requiere macOS 14 o posterior y MTPLX 3.0 o superior (3.2 para 64 GB).
+- Latencia y throughput: 84,0 tokens/s tras 4.000 tokens de codigo en M5 Max de 128 GB; 128,8-149,3 tokens/s en M5 Ultra de 512 GB; primera palabra en 0,8-0,9 s con MTPLX 3.2 en chats largos.
+- Almacenamiento: 106,34 GB de descarga. La tabla de n-gramas ocupa 32 GB y permanece en el SSD en Macs de hasta 128 GB de memoria.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Despliegue |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-MTPLX-Bare-Speed (esta ficha) | 126,2 B totales / ~6 B activos | 262.144 | 4 bits en cuerpo, 16 bits estructural, BF16 en visión | qwen-community-1.0 | MTPLX 3.0 sobre Apple Silicon |
-| Qwen3.8-Flash-Next-MTPLX-Optimized-Speed | mismo modelo base | 262.144 | atención de 8 bits, recomendado para 128 GB o más | qwen-community-1.0 | MTPLX 3.0 |
-| Qwen3.8-Flash-Next-MTPLX-Optimized-Quality | mismo modelo base | 262.144 | pesos de 8 bits, recomendado para 256 GB o 512 GB | qwen-community-1.0 | MTPLX 3.0 |
-| Qwen/Qwen3.8-Flash-Next (modelo base) | 126,2 B totales / ~6 B activos | 262.144 | BF16 sin cuantizar | qwen-community-1.0 | no disponible |
+| Qwen3.8-Flash-Next-MTPLX-Bare-Speed (este pack) | 125B totales / 6B activos | 262.144 | 4 bits, grupos de 64 | qwen-community-1.0 | Hugging Face, 106,34 GB |
+| Qwen3.8-Flash-Next-MTPLX-Optimized-Speed | 125B totales / 6B activos | 262.144 | 4 bits, grupos de 32, partes sensibles 8 bits | qwen-community-1.0 | Hugging Face, 115,06 GB, 87 GiB de memoria |
+| Qwen3.8-Flash-Next-MTPLX-Optimized-Quality | 125B totales / 6B activos | 262.144 | 8 bits completos | qwen-community-1.0 | Hugging Face, 169,96 GB, 136 GiB de memoria |
+| Qwen3.8-Flash-Next (modelo base) | 125B totales / 6B activos | 262.144 | BF16 original | qwen-community-1.0 | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo frente a modelos de otros fabricantes en la información proporcionada.
+Las tres variantes MTPLX comparten arquitectura y licencia; la diferencia radica en el nivel de cuantizacion, el peso de descarga y la memoria requerida. No se dispone de datos de calidad comparativos entre packs (la model card indica que la distancia respecto al original no se ha medido).
 
 ## Limitaciones y advertencias
 
-- Dependencia total de MTPLX 3.0 y de Apple Silicon: no hay soporte documentado para CUDA, ROCm ni runtimes alternativos, lo que limita el despliegue a hardware Mac.
-- Requisito de memoria elevado: 96 GB de memoria unificada es el mínimo práctico, y en esa configuración la tabla n-gram se transmite desde SSD, lo que puede afectar a la latencia en el primer acceso.
-- La cuantización de 4 bits en el cuerpo introduce degradación de precisión respecto al modelo base en BF16; el autor ofrece variantes de 8 bits para quienes prioricen calidad.
-- La licencia qwen-community-1.0 impone condiciones específicas de uso comercial que deben revisarse en el fichero LICENSE antes de cualquier despliegue en producción.
-- Idiomas soportados no documentados: no se puede garantizar el comportamiento multilingüe sin evaluación propia.
-- Soporte de tool calling y function calling no documentado explícitamente en la información disponible, pese a la integración con herramientas de código.
-- No se han publicado benchmarks de calidad (MMLU, HumanEval, GSM8K), por lo que no es posible verificar el rendimiento cognitivo frente a alternativas.
-- Riesgo de alucinación y sesgos: no disponible en la información proporcionada; debe asumirse el comportamiento del modelo base, no evaluado aquí.
-- El paquete es una publicación de terceros (usuario Youssofal), no oficial de Qwen; conviene verificar la integridad de los pesos antes de usarlos en entornos sensibles.
+- No hay datos publicados de sesgos del modelo en la informacion disponible.
+- Riesgo de alucinacion: presente como en cualquier LLM; no se ha medido la degradacion introducida por la cuantizacion de 4 bits (no hay cifra KL publicada).
+- Idiomas soportados: no disponibles; no se confirma el rendimiento en castellano.
+- Exclusivo para Apple Silicon M3, M4 y M5: no hay pack para M1 ni M2, y no se ejecuta en GPUs NVIDIA.
+- Requiere macOS 14 o superior y MTPLX 3.0 (3.2 en Macs de 64 GB).
+- En 64 GB, el rendimiento cae aproximadamente al 40% y los expertos se leen desde el SSD; el autor indica que no se ha medido ningun Mac real de 64 GB.
+- En 96 GB es un "ajuste justo"; en 128 GB la variante Optimized-Speed tampoco encaja con holgura.
+- Licencia qwen-community-1.0: es una licencia comunitaria con condiciones especificas; conviene revisar el archivo LICENSE antes de usar el modelo en produccion comercial.
+- La decodificacion especulativa borra hasta tres tokens por adelantado; un borrador incorrecto consume computo de verificacion (la model card describe este coste, aunque el texto se corta en el extracto disponible).
+- La cuantizacion no usa rotacion de Hadamard ni GPTQ, y no se ha evaluado la perdida de calidad frente al modelo original.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Youssofal/Qwen3.8-Flash-Next-MTPLX-Bare-Speed
+- Hugging Face: https://huggingface.co/Youssofal/Qwen3.8-Flash-Next-MTPLX-Bare-Speed
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Variante Optimized Speed: https://huggingface.co/Youssofal/Qwen3.8-Flash-Next-MTPLX-Optimized-Speed
-- Variante Optimized Quality: https://huggingface.co/Youssofal/Qwen3.8-Flash-Next-MTPLX-Optimized-Quality
-- Sitio del runtime MTPLX: https://mtplx.com
+- Variante Optimized-Speed: https://huggingface.co/Youssofal/Qwen3.8-Flash-Next-MTPLX-Optimized-Speed
+- Variante Optimized-Quality: https://huggingface.co/Youssofal/Qwen3.8-Flash-Next-MTPLX-Optimized-Quality
+- MTPLX: https://mtplx.com

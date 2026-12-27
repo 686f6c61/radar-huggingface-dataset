@@ -2,119 +2,126 @@
 
 ## Resumen
 
-`luluw/Gemma-4-26B-A4B-NVFP4-en-ne-latin_ne-80k-trim` es una variante de `nvidia/Gemma-4-26B-A4B-NVFP4` (a su vez derivada de `google/gemma-4-26B-A4B-it`) en la que se ha recortado el vocabulario del tokenizador de 262.144 a 81.920 tokens, eliminando 507.510.784 parametros del embedding y de la cabeza de salida. El modelo base es un Gemma 4 de 26.000 millones de parametros totales y 4.000 millones activos (arquitectura MoE, segun la nomenclatura A4B) cuantizado en NVFP4 con NVIDIA ModelOpt.
+Gemma-4-26B-A4B-NVFP4-en-ne-latin_ne-80k-trim es una variante optimizada de `nvidia/Gemma-4-26B-A4B-NVFP4`, que a su vez deriva de `google/gemma-4-26B-A4B-it` (Google DeepMind). El cambio principal introducido por el autor (luluw) es un recorte de vocabulario de 262.144 a 81.920 tokens, especializado en ingles, nepalí (devanagari y nepalí romanizado), codigo fuente y matematicas, manteniendo intactos los pesos cuantizados en NVFP4.
 
-El autor (luluw) no reentrena los pesos: copia las filas de embedding supervivientes y mantiene bit a bit identicos los expertos NVFP4, las escalas, el router, la atencion y la torre de vision. El objetivo es reducir el checkpoint de 18,78 GB a 17,77 GB y recortar el coste de la capa de embedding, manteniendo cobertura completa de ingles, nepali (devanagari y romanizado), codigo, matematicas y emoji, a costa de descartar CJK, cirilico, arabe y otros sistemas de escritura.
+El modelo conserva la arquitectura original de Gemma 4 (26B totales con 4B activos, formato MoE) y el checkpoint cuantizado en NVFP4 para GPUs NVIDIA Blackwell. La reducción de vocabulario elimina 507.510.784 parametros del embedding y de la cabeza de salida, disminuyendo el tamano del checkpoint de 18,78 GB a 17,77 GB sin reentrenar los embeddings (las filas supervivientes se copian literalmente).
 
-Es relevante porque demuestra una tecnica de optimizacion de inferencia poco habitual: el recorte de vocabulario aplicado sobre un modelo ya cuantizado en FP4, con verificacion de fertilidad (tokens por cada 1.000 caracteres) y de preservacion de tokens especiales, de plantilla de chat y de etiquetas think.
+Es relevante para desarrolladores que despliegan Gemma 4 en entornos donde el vocabulario completo supone un coste innecesario en memoria (embeddings ligados y head de salida) y donde el trafico real se concentra en ingles, nepalí, codigo o matematicas, con una perdida de fertilidad (tokens por cada 1.000 caracteres) inferior al 3 % en la mayoria de fuentes evaluadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Gemma 4, variante A4B) con torre de vision; cuantizacion NVFP4 via NVIDIA ModelOpt |
-| Parametros totales | 26B (segun denominacion del modelo base; recuento no verificado) |
-| Parametros activos | 4B (segun denominacion A4B) |
+| Arquitectura | Transformer MoE (heredada de Gemma 4); pesos cuantizados NVFP4 |
+| Parametros totales | 26B (modelo base `gemma-4-26B-A4B-it`); se eliminan 507.510.784 param. de embedding/head con el recorte |
+| Parametros activos | 4B (A4B, segun el nombre del base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (4 bits de punto flotante, formato NVIDIA); el repo se etiqueta tambien como 8-bit |
-| Idiomas soportados | Ingles y nepali (devanagari y romanizado); codigo y matematicas como dominios adicionales |
-| Licencia | Apache 2.0 (license_link: ai.google.dev/gemma/apache_2) |
-| Formato de pesos | safetensors (libreria Model Optimizer; config de cuantizacion `hf_quant_config.json`) |
-| Tamano del repositorio | 17,8 GB (checkpoint recortado: 17,77 GB frente a 18,78 GB del original) |
-| Vocabulario | 81.920 tokens (original: 262.144); embedding atado `[81920, 2816]` |
-| Tokenizador | BPE estilo SentencePiece con byte fallback, sin `<unk>`; vocabulario y merges podados |
+| Tipos de cuantizacion | NVFP4 (expertos, escaleras, router, atencion y vision tower bit-a-bit identicos al checkpoint de NVIDIA) |
+| Idiomas soportados | Ingles y nepalí (devanagari y romanizado); codigo multi-lenguaje, matematicas y emoji preservados; el resto de scripts solo via byte fallback |
+| Licencia | Apache 2.0 (enlace oficial de Google: `https://ai.google.dev/gemma/apache_2`) |
+| Formato de pesos | safetensors, libreria Model Optimizer, configuracion `hf_quant_config.json` |
+| Tamano del vocabulario | 81.920 tokens (original: 262.144) |
+| Tamano del checkpoint | 17,77 GB (original: 18,78 GB) |
+| Embedding / head | `[81920, 2816]` (ligado) |
+| Tamano del repo | 17,8 GB |
+| Descargas / likes | 84 / 1 (a fecha de la ficha) |
+| Creado / actualizado | 2026-12-24 / 2026-12-26 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos (MoE) de Google DeepMind, con 26B de parametros totales y 4B activos por token, e incluye torre de vision (se conservan los tokens de imagen y audio en el vocabulario). La cuantizacion NVFP4 la realiza NVIDIA con ModelOpt sobre la variante instruct (`google/gemma-4-26B-A4B-it`); el autor de esta ficha no aporta datos sobre el entrenamiento original (tokens, composicion del dataset, RLHF/DPO), por lo que esos detalles deben consultarse en el informe tecnico de Gemma 4.
+El modelo hereda la arquitectura de `google/gemma-4-26B-A4B-it`: un transformer MoE con 26B parametros totales y 4B activos por token, con torre de vision y soporte de razonamiento (thinking mode), tool calling y chat template. Sobre esa base, NVIDIA produjo el checkpoint NVFP4 (`nvidia/Gemma-4-26B-A4B-NVFP4`), en el que expertos, escaleras de cuantizacion, router, capas de atencion y vision tower se mantienen en cuantizacion de 4 bits (NVFP4).
 
-La innovacion de esta variante es el recorte de vocabulario. Se seleccionan primero de forma forzada los tokens especiales, los identificadores referenciados en las configuraciones, los 256 tokens de byte, ASCII corto, runs de espacios y operadores, una lista semilla de palabras clave de codigo/SQL/shell/LaTeX, todos los emoji (1.691 tokens, incluidos ZWJ, tonos de piel, banderas, keycaps y piezas de tag) y todos los tokens vistos en renders de la plantilla de chat. El resto se rellena por frecuencia ponderada (cierre de merges) con un filtro que solo admite ASCII, Latin-1, griego, devanagari, puntuacion, simbolos matematicos y emoji.
-
-Las fuentes y pesos usados para el recuento son: ingles 0,25 (FineWeb-2 trimming), nepali 0,20 (FineWeb-2) y 0,15 (archivo propio), Python 0,10 (codeparrot-clean), codigo multilenguaje 0,10 (Magicoder-OSS-Instruct-75K), instrucciones de codigo 0,05 (CodeFeedback-Filtered-Instruction), razonamiento de codigo 0,10 (OpenCodeReasoning), stack 0,05 (markdown), codigo local 0,07, matematicas 0,04 (MetaMathQA) y 0,06 (OpenR1-Math-220k), y chat 0,05. Los identificadores de tokens especiales, chat, think, tool-call, imagen y audio se conservan todos y se reasignan en `config.json` y `generation_config.json`; la plantilla de chat no cambia.
+El autor (luluw) aplica un recorte de vocabulario sin reentrenamiento: se conservan las filas del embedding y de la cabeza de salida para los tokens que sobreviven (copiadas literalmente) y se descartan las demas, reduciendo la matriz ligada de `[262144, 2816]` a `[81920, 2816]`. La seleccion de tokens es mayoritariamente forzada (tokens especiales, 256 tokens de byte, ASCII corto, operadores, palabras clave de Python/SQL/shell/LaTeX, todos los emoji y todo lo que aparece en renders de chat template); el resto se elige por frecuencia ponderada con cierre de merges, con unas ponderaciones por fuente que van de 0,25 (ingles), 0,20 (nepalí devanagari), 0,15 (archivo nepalí propio) hasta 0,04-0,06 (matematicas) y 0,05 (render de chat). El tokenizador es BPE estilo SentencePiece con byte fallback: el vocabulario y los merges se podan, el byte fallback se mantiene y no hay `<unk>`. Los IDs de tokens especiales, chat, thinking, tool-call, imagen y audio se conservan y se reasignan en `config.json` y `generation_config.json`.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y nepali (devanagari y romanizado).
-- Razonamiento y matematicas: se preservan tokens de LaTeX, operadores ASCII, griego y simbolos matematicos, flechas y dibujo de cajas.
-- Generacion y razonamiento sobre codigo en Python, JS/TS, C/C++, Java, Go, Rust, shell, SQL, HTML/CSS, JSON/YAML y Markdown.
-- Soporte de tool calling / function calling: se conservan todos los tokens de tool-call del modelo base.
-- Modo de razonamiento con etiquetas think, preservadas integramente.
-- Capacidades multimodales heredadas del base: se mantienen los tokens de imagen y audio (torre de vision intacta bit a bit).
-- Soporte de emoji completo (1.691 tokens) para conversacion informal.
-- Byte fallback activo: cualquier texto fuera del vocabulario recortado (CJK, cirilico, arabe, tailandes, hebreo, otros indicos, acentos mas alla de Latin-1) sigue siendo codificable, pero con muchos mas tokens.
+- Generacion de texto en ingles y nepalí (devanagari y romanizado) con fertilidad casi identica a la del modelo original (ratio 1,001-1,030 en fuentes de ingles, nepalí, Python, codigo multi-lenguaje, instrucciones y razonamiento de codigo).
+- Generacion de codigo en Python, JS/TS, C/C++, Java, Go, Rust, shell, SQL, HTML/CSS, JSON, YAML y Markdown.
+- Razonamiento matematico y LaTeX (simbolos de matematicas, flechas, box-drawing y griego preservados).
+- Tool calling y function calling (tokens especiales originales conservados y remapeados).
+- Razonamiento multi-paso y capacidades de agente (heredadas del base con thinking mode).
+- Emoji completo (1.691 tokens, incluidos ZWJ, tonos de piel, banderas, keycap y tags).
+- Capacidades multimodales heredadas del base (torre de vision intacta en cuantizacion NVFP4), aunque la model card no detalla el uso multimodal tras el recorte.
+- Renders de chat-template identicos al modelo original (129/129 comprobados).
+- Decodificacion round-trip identica al original en todos los conjuntos evaluados.
 
 ## Casos de uso
 
-- Atencion al cliente bilingue ingles-nepali: el modelo conserva el 98,17 % de las ocurrencias de tokens en ingles y el 99,47 % en nepali devanagari, de modo que las conversaciones multi-turno no degradan su eficiencia de tokenizacion (ratio de fertilidad 1,030 en ingles y 1,001 en nepali).
-- Asistentes de codigo en produccion: con tool calling y tokens de codigo preservados (99,44 % en Python, 99,48 % en codigo multilenguaje), puede integrarse en pipelines de CI/CD para revision, generacion de tests o explicacion de errores.
-- Razonamiento matematico asistido: la preservacion de LaTeX y simbolos (99,81 % en MetaMath, 99,76 % en OpenR1) permite resolver problemas paso a paso con etiquetas think y salida verificable.
-- Despliegue en GPU Blackwell con VRAM limitada: el checkpoint de 17,77 GB en NVFP4 y los 4B de parametros activos lo hacen apto para servidores con una sola GPU de nueva generacion, reduciendo el coste de la capa de embedding al recortar 507,5 M de parametros.
-- Analisis de documentos con imagenes: la torre de vision y los tokens de imagen se conservan bit a bit, por lo que se puede usar para OCR, extraccion de tablas o descripcion de capturas en ingles y nepali.
-- Agentes multi-paso con herramientas: los tokens de tool-call y de plantilla de chat son identicos al original (129/129 renders de plantilla verificados), lo que permite reutilizar los mismos prompts y parsers del modelo base.
-- Traduccion y normalizacion de nepali romanizado a devanagari: el vocabulario cubre ambos registros (99,57 % de ocurrencias en el archivo propio de nepali).
+- Atencion al cliente en ingles y nepalí: el modelo conserva el 98,17 % de ocurrencias de ingles y el 99,47 % de nepalí devanagari, por lo que las conversaciones multi-turno con contexto largo mantienen la calidad de tokenizacion del base.
+- Generacion de codigo en produccion: soporta tool calling y una fertilidad de 1,015-1,017 en Python y codigo multi-lenguaje, adecuado para integrar en pipelines de CI/CD que generen tests, parches o revisiones de PR.
+- Copiloto de codigo especializado en shell, JSON, YAML y Markdown: aunque la fertilidad aumenta aqui (ratio 1,245), sigue siendo un caso viable porque se preservan todas las palabras clave y operadores.
+- Asistentes de razonamiento matematico y LaTeX: ratios 1,010-1,013 en MetaMath y OpenR1, con simbolos matematicos completos, lo que permite resolver problemas paso a paso con thinking mode.
+- Traduccion y procesamiento de texto nepalí (devanagari y romanizado), incluido tratamiento de nombres y transcripciones en alfabeto latino, un nicho raramente cubierto por modelos grandes.
+- Despliegue en produccion sobre GPUs NVIDIA Blackwell con cuantizacion NVFP4: 17,77 GB de checkpoint permiten tener varias instancias por nodo B200 o RTX Blackwell, con la ventaja de que el vocabulario reducido elimina 507M parametros de embedding/head que no aportan al trafico real.
+- Uso como modelo de vision-lenguaje ligero en entornos ingleses/nepalíes: la torre de vision se conserva bit-a-bit, por lo que OCR o descripcion de imagenes en ingles funcionan sin cambios respecto al base.
+- Agentes con tool calling en escenarios de codigo o analisis de datos: el chat template y los tokens de tool-call son identicos a los originales, lo que facilita migrar prompts y evaluaciones existentes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks tipicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card solo reporta metricas del propio proceso de recorte de vocabulario (fertilidad, porcentaje de ocurrencias preservadas, integridad de chat template).
 
-Los unicos datos cuantitativos aportados son de eficiencia de tokenizacion y preservacion de vocabulario:
+| Metrica (recorte de vocabulario) | Original | Recortado | Ratio |
+|---|---|---|---|
+| Tokens/1.000 car. - ingles | 229,5 | 236,4 | 1,030 |
+| Tokens/1.000 car. - nepalí FineWeb-2 | 344,6 | 344,8 | 1,001 |
+| Tokens/1.000 car. - nepalí archivo propio | 291,9 | 294,3 | 1,008 |
+| Tokens/1.000 car. - Python | 291,4 | 296,3 | 1,017 |
+| Tokens/1.000 car. - codigo multi-lenguaje | 246,4 | 250,1 | 1,015 |
+| Tokens/1.000 car. - instrucciones codigo | 256,5 | 259,0 | 1,010 |
+| Tokens/1.000 car. - razonamiento codigo | 265,6 | 267,3 | 1,006 |
+| Tokens/1.000 car. - shell/JSON/YAML/Markdown | 308,4 | 384,0 | 1,245 |
+| Tokens/1.000 car. - matematicas MetaMath | 334,2 | 338,6 | 1,013 |
+| Tokens/1.000 car. - matematicas OpenR1 | 363,2 | 366,7 | 1,010 |
+| Tokens/1.000 car. - chat template | 257,0 | 257,4 | 1,001 |
 
-| Fuente | Ocurrencias conservadas | Tokens unicos conservados | Tokens/1.000 car. (original -> recortado) | Ratio |
-|---|---|---|---|---|
-| Ingles (FineWeb) | 98,17 % | 58.612 / 93.203 | 229,5 -> 236,4 | 1,030 |
-| Nepali devanagari (FineWeb-2) | 99,47 % | 24.832 / 37.088 | 344,6 -> 344,8 | 1,001 |
-| Nepali archivo propio | 99,57 % | 38.889 / 45.335 | 291,9 -> 294,3 | 1,008 |
-| Python | 99,44 % | 43.381 / 57.794 | 291,4 -> 296,3 | 1,017 |
-| Codigo multilenguaje | 99,48 % | 33.728 / 41.444 | 246,4 -> 250,1 | 1,015 |
-| Instrucciones de codigo | 99,76 % | 23.545 / 26.663 | 256,5 -> 259,0 | 1,010 |
-| Razonamiento de codigo | 99,94 % | 13.378 / 14.244 | 265,6 -> 267,3 | 1,006 |
-| Shell / JSON / YAML / Markdown | 93,54 % | 35.579 / 58.460 | 308,4 -> 384,0 | 1,245 |
-| Codigo local | 99,64 % | 29.496 / 33.748 | 309,3 -> 312,0 | 1,009 |
-| Matematicas (MetaMath) | 99,81 % | 12.489 / 13.573 | 334,2 -> 338,6 | 1,013 |
-| Matematicas (OpenR1) | 99,76 % | 11.291 / 12.730 | 363,2 -> 366,7 | 1,010 |
-| Renders de plantilla de chat | 100,00 % | 228 / 228 | 257,0 -> 257,4 | 1,001 |
-
-Verificaciones declaradas: 24/24 tokens anadidos/especiales preservados, 129/129 renders de plantilla identicos al original, round-trip de decodificacion identico en todas las fuentes, y todas las fuentes por debajo del limite de fertilidad 1,15 excepto shell/JSON/YAML/Markdown (donde se descartan a proposito los comentarios no ingleses).
+| Check | Resultado |
+|---|---|
+| Tokens especiales preservados | 24 / 24 |
+| Renders de chat template identicos | 129 / 129 |
+| Round-trip de codificacion | identico en todas las fuentes |
+| Fuentes bajo el limite 1,15 | todas salvo shell/JSON/YAML/Markdown |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 17,8 GB solo para pesos (el checkpoint ocupa 17,77 GB), mas overhead de activaciones y cache KV; no se especifica la longitud de contexto, por lo que el margen adicional depende de la ventana usada.
-- GPU recomendadas: NVIDIA Blackwell, requisito explicito del modelo base NVFP4 (los kernels NVFP4 de ModelOpt solo estan disponibles en esa generacion). En GPUs anteriores (Hopper, Ada, Ampere) no hay soporte nativo NVFP4 y seria necesario de-cuantizar o usar otro checkpoint.
-- No cabe en GPUs de consumo convencionales (RTX 4090, 24 GB) por el requisito de arquitectura Blackwell, aunque el tamano de pesos encajaria teoricamente en 24 GB.
-- Opciones de despliegue: la model card solo indica "Same as the base model (NVIDIA Blackwell...)", sin detallar frameworks. No se confirma soporte de vLLM, llama.cpp, Ollama ni TGI.
+- El checkpoint ocupa 17,77 GB en NVFP4; la VRAM de inferencia depende del contexto y del runtime, pero se recomienda un minimo de 24 GB para uso holgado.
+- La model card indica explicitamente el uso en GPUs NVIDIA Blackwell (el formato NVFP4 requiere soporte hardware de cuantizacion de 4 bits con escalas de bloque).
+- Opciones de GPU: NVIDIA B200, RTX 5090 / Blackwell consumer (con soporte NVFP4 en los kernels de vLLM/TensorRT-LLM); en GPUs no Blackwell la ejecucion de NVFP4 nativo no esta garantizada.
+- No cabe en GPUs consumer Ampere/Ada en formato NVFP4 nativo; para RTX 3090/4090 habria que recurrir a conversiones a otros formatos de cuantizacion (no proporcionadas en este repo).
+- Opciones de despliegue: el repo usa la libreria Model Optimizer de NVIDIA; se infiere compatibilidad con vLLM / TensorRT-LLM para NVFP4, aunque no se documenta explicitamente en la model card.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vocabulario | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Vocabulario | Cuantizacion | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|---|
-| luluw/Gemma-4-26B-A4B-NVFP4-en-ne-latin_ne-80k-trim | 26B totales / 4B activos | no disponible | 81.920 | NVFP4 | Apache 2.0 | Hugging Face (0 descargas, 1 like) |
-| nvidia/Gemma-4-26B-A4B-NVFP4 | 26B totales / 4B activos | no disponible | 262.144 | NVFP4 | Apache 2.0 | Hugging Face (NVIDIA) |
-| google/gemma-4-26B-A4B-it | 26B totales / 4B activos | no disponible | 262.144 | BF16 (presumible, no confirmado) | Apache 2.0 | Hugging Face (Google) |
+| Gemma-4-26B-A4B-NVFP4-en-ne-latin_ne-80k-trim (este) | 26B total / 4B activos | 81.920 | NVFP4 | Apache 2.0 | safetensors (Model Optimizer) | HF, 84 descargas |
+| nvidia/Gemma-4-26B-A4B-NVFP4 (original) | 26B total / 4B activos | 262.144 | NVFP4 | Apache 2.0 | safetensors | HF, checkpoint 18,78 GB |
+| google/gemma-4-26B-A4B-it (base) | 26B total / 4B activos | 262.144 | bf16 (base) | Gemma/Apache 2.0 | safetensors | HF, Google DeepMind |
 
-La variante recortada reduce el checkpoint en unos 1,01 GB y elimina 507,5 M de parametros de embedding respecto a la version de NVIDIA, manteniendo identicos los expertos cuantizados. Frente al modelo original de Google, el ahorro de memoria es mayor al estar en NVFP4, a cambio de perder cobertura de escrituras no latinas. No se dispone de datos de rendimiento comparativo entre las tres versiones.
+La ventaja principal del recortado es el ahorro de 1 GB de checkpoint y 507M parametros de embedding/head con una perdida de fertilidad minima en los idiomas y dominios objetivo. El principal coste es la perdida de cobertura nativa para CJK, cirilico, arabe, otros idiomas indicos, tailandes y hebreo, que pasan a tokenizarse via byte fallback con muchos mas tokens.
 
 ## Limitaciones y advertencias
 
-- Perdida de cobertura de escrituras: CJK, cirilico, arabe, tailandes, hebreo, otros sistemas indicos y acentos mas alla de Latin-1 quedan fuera del vocabulario; siguen siendo codificables por byte fallback, pero con un aumento notable del numero de tokens y, previsiblemente, de coste y latencia.
-- Degradacion en shell/JSON/YAML/Markdown: el ratio de fertilidad sube a 1,245 (por encima del limite objetivo de 1,15) porque se descartan comentarios no ingleses.
-- Segmentacion distinta: cuando todos los tokens sobreviven, el split no siempre coincide con el original (aproximadamente un 1 % mas de tokens, sin perdida de texto).
-- Sin reentrenamiento: las filas de embedding se copian, no se reajustan; el impacto en calidad tras el recorte no se ha medido con benchmarks.
-- Requisito de hardware restrictivo: NVFP4 solo es eficiente en NVIDIA Blackwell; en otras GPUs el modelo no es directamente desplegable.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; heredados del modelo base de Google.
-- Longitud de contexto no disponible, lo que impide planificar el uso en tareas de contexto largo.
-- Licencia Apache 2.0 con enlace a los terminos de Gemma de Google; conviene revisar las condiciones de uso comercial del modelo base antes de produccion.
-- Repositorio con 0 descargas y 1 like: sin validacion de la comunidad ni evidencia de uso en produccion.
+- El vocabulario recortado degrada significativamente la tokenizacion de idiomas no incluidos (CJK, cirilico, arabe, tailandes, hebreo, otros indicos, acentos mas alla de Latin-1): el texto sigue siendo codificable gracias al byte fallback, pero consume muchos mas tokens y, por tanto, mas contexto y latencia.
+- En shell, JSON, YAML y Markdown la fertilidad empeora un 24,5 % (ratio 1,245); el autor lo atribuye a la eliminacion intencionada de comentarios no ingleses.
+- Al no haber reentrenamiento, las filas de embedding de los tokens conservados son identicas al original y las descartadas se pierden: no hay adaptacion al corpus especifico mas alla de la seleccion de tokens.
+- La configuracion de cuantizacion (NVFP4) es la misma que la del checkpoint de NVIDIA; no se ha verificado en la informacion disponible que el remapeo de IDs de tokens especiales en `config.json` y `generation_config.json` sea compatible con todos los runtimes (vLLM, TensorRT-LLM, etc.).
+- Algunos splits de texto originales cambian ligeramente (en torno al 1 % mas de tokens, sin perdida de texto) cuando todos los tokens sobreviven al recorte.
+- El modelo solo soporta oficialmente ingles y nepali (devanagari y romanizado); el resto de idiomas debe tratarse como no soportado en produccion.
+- Riesgos de alucinacion y sesgos: heredados del modelo base Gemma 4, no evaluados por el autor del recorte.
+- Restricciones de licencia: Apache 2.0, con enlace oficial a la licencia de Google (`https://ai.google.dev/gemma/docs/gemma_4_license`); no se han identificado clausulas adicionales en la model card, pero conviene revisar la licencia del base.
+- El modelo esta orientado a GPUs NVIDIA Blackwell; en otra hardware el uso no esta soportado de forma nativa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/luluw/Gemma-4-26B-A4B-NVFP4-en-ne-latin_ne-80k-trim
-- Modelo base cuantizado: https://huggingface.co/nvidia/Gemma-4-26B-A4B-NVFP4
+- Hugging Face (este modelo): https://huggingface.co/luluw/Gemma-4-26B-A4B-NVFP4-en-ne-latin_ne-80k-trim
+- Modelo base NVFP4 de NVIDIA: https://huggingface.co/nvidia/Gemma-4-26B-A4B-NVFP4
 - Modelo base original: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Coleccion Gemma 4: https://huggingface.co/collections/google/gemma-4
-- GitHub de Google Gemma: https://github.com/google-gemma
-- Blog de lanzamiento: https://blog.google/innovation-and-ai/technology/developers-tools/gemma-4/
-- Documentacion: https://ai.google.dev/gemma/docs/core
-- Informe tecnico: https://arxiv.org/abs/2607.02770
-- Licencia: https://ai.google.dev/gemma/docs/gemma_4_license y https://ai.google.dev/gemma/apache_2
+- Coleccion Gemma 4 en Hugging Face: https://huggingface.co/collections/google/gemma-4
+- Repositorio GitHub de Google Gemma: https://github.com/google-gemma
+- Blog de lanzamiento de Gemma 4: https://blog.google/innovation-and-ai/technology/developers-tools/gemma-4/
+- Documentacion de Gemma: https://ai.google.dev/gemma/docs/core
+- Technical Report (arXiv:2607.02770): https://arxiv.org/abs/2607.02770
+- Licencia Apache 2.0 de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
 - Pagina de Gemma en Google DeepMind: https://deepmind.google/models/gemma/
+- Dataset de recorte de vocabulario: https://huggingface.co/datasets/lbourdois/fineweb-2-trimming, https://huggingface.co/datasets/codeparrot/codeparrot-clean, https://huggingface.co/datasets/ise-uiuc/Magicoder-OSS-Instruct-75K, https://huggingface.co/datasets/m-a-p/CodeFeedback-Filtered-Instruction, https://huggingface.co/datasets/nvidia/OpenCodeReasoning, https://huggingface.co/datasets/meta-math/MetaMathQA, https://huggingface.co/datasets/open-r1/OpenR1-Math-220k

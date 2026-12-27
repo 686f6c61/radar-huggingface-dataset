@@ -5,7 +5,7 @@
   "author": "lavendercomputing",
   "url": "https://huggingface.co/lavendercomputing/SenseNova-Loop-9B-Preview-GSQ-RCO-GGUF",
   "created_at": "2026-11-02T09:42:48.000Z",
-  "updated_at": "2026-11-02T14:05:18.000Z",
+  "updated_at": "2026-12-27T08:46:44.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -19,6 +19,8 @@
     "mtp",
     "long-context",
     "looped-transformer",
+    "arxiv:2604.18556",
+    "arxiv:2605.00649",
     "base_model:sensenova/SenseNova-Loop-9B-Preview",
     "base_model:quantized:sensenova/SenseNova-Loop-9B-Preview",
     "license:apache-2.0",
@@ -28,7 +30,7 @@
     "conversational"
   ],
   "likes": 11,
-  "downloads_30d": 1444,
+  "downloads_30d": 1445,
   "trending_score": 0,
   "parameters": 9200240000,
   "parameters_human": "9.20B",
@@ -48,21 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Quantized Models for sensenova/SenseNova-Loop-9B-Preview",
-      "url": "https://huggingface.co/models?other=base_model%3Aquantized%3Asensenova%2FSenseNova-Loop-9B-Preview",
-      "snippet": "Models · AtomicChat/SenseNova-Loop-9B-Preview-GGUF · guideboardlabs/SenseNova-Loop-9B-Preview-GGUF · notfakerv/SenseNova-Loop-9B-Preview-GGUF · annelo/SenseNova- ..."
-    },
-    {
-      "title": "Models - Hugging Face",
-      "url": "https://huggingface.co/models?other=looped-transformer",
-      "snippet": "lavendercomputing/SenseNova-Loop-9B-Preview-GSQ-RCO-GGUF. Image-Text-to-Text ... YG3-ai/dragonling-gate-adapter. Updated Jul 11. yingfanbot/gsm-lotus ..."
-    },
-    {
-      "title": "SenseNova-Loop-9B-Preview-GSQ-RCO-GGUF - Hugging Face",
-      "url": "https://huggingface.co/lavendercomputing/SenseNova-Loop-9B-Preview-GSQ-RCO-GGUF",
-      "snippet": "SenseNova-Loop-9B-Preview is an Apache-2.0 multimodal, long-context model with 32 distinct decoder layers and a shared block executed twice (56 decoder-layer computations per forward pass)."
-    }
-  ]
+  "sources": []
 }

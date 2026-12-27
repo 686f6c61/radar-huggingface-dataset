@@ -2,113 +2,104 @@
 
 ## Resumen
 
-Phi-4-mini-reasoning-DEEPX es un empaquetado cuantizado a 8 bits del modelo microsoft/Phi-4-mini-reasoning, publicado por Xylolabs para ejecutarse en la NPU DEEPX DX-M1 mediante el runtime dx-open-runtime. No es un modelo nuevo: reproduce los pesos del modelo base de Microsoft (revision 0e3b1e2d02ee) en 115 grafos DXNN de 8 bits que permanecen residentes en 3,60 GiB de DRAM de la NPU, destinados a entornos de borde (edge) con restricciones de memoria y latencia.
+Phi-4-mini-reasoning-DEEPX es un paquete de grafos cuantizados a 8 bits del modelo microsoft/Phi-4-mini-reasoning, preparado por Xylolabs para su ejecución en la NPU DEEPX DX-M1 mediante el runtime dx-open-runtime (librería dxrt). No es un modelo entrenado desde cero: es una reempaquetado de inferencia que traduce los pesos del modelo original a 115 grafos DXNN residentes en la DRAM de la NPU.
 
-El modelo base es un transformer ligero de la familia Phi-4, ajustado con datos sinteticos densos en razonamiento y especializado en matematicas de varios pasos. Su relevancia para desarrolladores radica en que demuestra un despliegue real de un modelo de razonamiento sobre accelerador dedicado en formato M.2, con metricas de fidelidad frente a FP32 (KL de 0,0513 en WikiText-2 y top-1 del 90,1 %), a cambio de limitar la ventana efectiva a 4.096 tokens, muy por debajo de los 128K del modelo original.
+El modelo base, Phi-4-mini-reasoning, es un transformer ligero de la familia Phi-4 de Microsoft, afinado sobre datos sintéticos densos en razonamiento y especializado en matemáticas de varios pasos, con soporte declarado de hasta 128K tokens de contexto. Esta variante DEEPX conserva la licencia MIT del original y está pensada para despliegues en el borde (edge) con NPUs de bajo consumo.
 
-El packing es altamente especifico: el host (CPU) calcula embeddings, normalizaciones, atencion, muestreo y, en las capas 1 y 3, las 8 entradas mas grandes de `down` por token; la NPU ejecuta el resto de las operaciones. El proyecto es comunitario e independiente, no afiliado a DEEPX Co., Ltd.
+Su relevancia radica en que demuestra una ruta de despliegue de un modelo de razonamiento en hardware dedicado con 3.60 GiB de memoria de NPU, a costa de delegar en la CPU parte de la computación (embeddings, normalizaciones, atención, muestreo y, en las capas 1 y 3, los 8 mayores inputs de `down` por token). El rendimiento medido es de 9.8 tok/s en decodificación, adecuado para escenarios con restricciones de latencia y memoria más que para servicios de alto throughput.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer del modelo base Phi-4-mini-reasoning, empaquetado como 115 grafos DXNN de 8 bits para NPU DX-M1 |
+| Arquitectura | Transformer (modelo base Phi-4-mini-reasoning); inferencia empaquetada como 115 grafos DXNN de 8 bits para NPU DX-M1 |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 4.096 tokens en este empaquetado (el modelo base soporta 128K) |
-| Tipos de cuantizacion | 8 bits (DXNN graphs); el repo declara relacion base_model_relation: quantized |
-| Idiomas soportados | no disponibles (la model card indica problemas en coreano, que a menudo produce respuestas en chino o mixtas incluso en FP32) |
+| Longitud de contexto | 128K tokens en el modelo base; la configuración de ejemplo del paquete usa `--ctx 2176` |
+| Tipos de cuantizacion | 8 bits (grafos DXNN); pack del host en formato propio |
+| Idiomas soportados | no disponibles (la model card del paquete menciona pruebas en inglés y coreano; el coreano produce respuestas en chino o mixtas) |
 | Licencia | MIT (heredada de microsoft/Phi-4-mini-reasoning) |
-| Formato de pesos | Grafos DXNN y carpeta `pack/` (tokenizer y artefactos de host), libreria dxrt |
-| Tamano del repositorio | 11,4 GB en Hugging Face; 6,7 GB de descarga efectiva, de los cuales 2,9 GB son `pack/` |
-| Memoria en NPU | 3,60 GiB (115 grafos, carga en 2,3 s) |
-| Pipeline | text-generation |
-| Libreria | dxrt |
+| Formato de pesos | Grafos DXNN + pack del host (`pack/tokenizer.json`, `graphs/`); no se distribuye en safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El paquete reproduce el modelo base de Microsoft, que se construye sobre datos sinteticos densos en razonamiento y se ajusta para tareas de razonamiento matematico avanzado. Xylolabs lo cuantiza a 8 bits y lo descompone en 115 grafos DXNN que se ejecutan en la NPU DX-M1 con el runtime dx-open-runtime (version 0.5.0 de `dx_open_llm`, driver dxm1-open 3.2.3). La particion es hibrida: el host ejecuta embeddings, normalizaciones, atencion, muestreo y, en las capas 1 y 3, las 8 entradas mas grandes de cada proyeccion `down` por token; la NPU ejecuta el resto. Los pesos y el tokenizer se distribuyen en una carpeta `pack/` que debe descargarse junto a `graphs/`, ya que ambas partes solo funcionan conjuntamente y el modelo debe descargarse en una carpeta vacia.
+El paquete no incluye información sobre el entrenamiento del modelo base más allá de lo que indica la model card heredada: Phi-4-mini-reasoning se construyó sobre datos sintéticos de alta calidad con foco en razonamiento denso y se afinó para matemáticas avanzadas. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO.
 
-No se documenta en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base. El ajuste de cuantizacion de Xylolabs mantiene la fidelidad frente a PyTorch FP32 con una KL de 0,0513 y un top-1 del 90,1 % en 4.088 filas de WikiText-2, y KL de 0,1061 y top-1 del 92,8 % en 373 filas de chat; el autor indica que la KL es mayor que en otros packs de 8 bits suyos porque las salidas afiladas de este modelo amplifican el error de cuantizacion.
+La innovación de esta variante es de despliegue, no de arquitectura: Xylolabs compila el modelo en 115 grafos DXNN de 8 bits que permanecen residentes en 3.60 GiB de DRAM de la NPU DX-M1 (con 2.3 s de carga). La NPU ejecuta las capas del transformer, mientras que el host (x86-64 con AVX2/FMA) calcula embeddings, normalizaciones, atención, muestreo y, de forma selectiva en las capas 1 y 3, los 8 mayores inputs de `down` de cada token. El proyecto emplea BFP/GPTQ según el repositorio tensix-bfp-gptq referenciado. El changelog del 2026-12-24 indica una mejora de KL de 0.2174 a 0.0513 a cambio de una decodificación algo más lenta (91.2 a 102.4 ms/token).
 
 ## Capacidades
 
-- Generacion de texto con enfasis en razonamiento matematico de varios pasos: problemas de palabras avanzados, calculo simbolico y generacion de demostraciones formales.
-- Modo de razonamiento con etiquetas think, que se evalua en la model card en el "answer check" (puntuacion 4/7 con el pack, frente a 3/7 en FP32, sin perdidas).
-- Razonamiento multi-paso con mantenimiento de contexto entre pasos, limitado a la ventana efectiva de 4.096 tokens de este empaquetado.
-- Generacion autoregresiva con decodificacion greedy documentada en los benchmarks y muestreo en el host.
-- Capacidad multilingue no evaluada; la model card advierte de respuestas en chino o idioma mixto ante preguntas en coreano, tambien en FP32.
-- No se documenta soporte de tool calling, function calling, vision ni audio en la informacion disponible.
+- Generación de texto con razonamiento de varios pasos, orientada a matemáticas, problemas verbales, cálculo simbólico y generación de pruebas formales.
+- Modo de razonamiento con etiquetas think, activable o desactivable en la generación.
+- Mantenimiento de contexto a lo largo de múltiples pasos analíticos.
+- Inferencia en NPU de borde mediante dx-open-runtime, con soporte de `--fast`, `--fast-math`, control de hilos y spin.
+- Conformidad KL/top-1 medida frente al modelo FP32 en WikiText-2 (0.0513 / 90.1 %) y en un conjunto de chat (0.1061 / 92.8 %).
+- No se documentan en la información disponible capacidades de visión, audio, tool calling ni uso de agentes.
 
 ## Casos de uso
 
-- Resolucion de problemas matematicos en dispositivos de borde: el modelo cabe completo en una NPU DX-M1 de 4 GiB y ejecuta a 9,8 tok/s, adecuado para asistentes locales de calculo en equipos sin GPU.
-- Tutoria de algebra y calculo en aulas o kioscos: con 4.096 tokens de contexto se cubren enunciados extensos y cadenas de razonamiento moderadas sin depender de la nube.
-- Verificacion y generacion de demostraciones formales: el modelo base se diseno para generacion de pruebas formales y calculo simbolico, y el pack mantiene fidelidad frente a FP32 (top-1 del 90,1 % en WikiText-2).
-- Prototipado de inferencia en NPU para equipos de ingenieria: el repositorio incluye instrucciones de compilacion (`dx_open_llm` con Rust) y una linea de codigo Python con el tokenizer para construir prompts en IDs, util para validar pipelines edge.
-- Evaluacion de cuantizacion y fidelidad de despliegue: el autor publica KL y top-1 frente a FP32, util como referencia para comparar tecnicas de cuantizacion en NPU.
-- Despliegue aislado en infraestructura sin GPU: el runtime es Linux con driver dxm1-open y el modelo consume 3,60 GiB de DRAM de la NPU, dejando el escenario de 4 GiB sin espacio para un segundo modelo.
+- Resolución de problemas matemáticos de varios pasos en dispositivos de borde: el modelo está afinado específicamente para razonamiento matemático y puede ejecutarse en una NPU DX-M1 de 4 GiB, lo que permite integrarlo en equipos embebidos sin GPU.
+- Asistencia en pruebas formales y cálculo simbólico: la ventana de contexto del modelo base (hasta 128K tokens) permite mantener el enunciado, las definiciones y los pasos intermedios en una misma conversación, aunque la configuración de ejemplo limita el contexto a 2176 tokens.
+- Tutores o asistentes de matemáticas en entornos con presupuesto de memoria muy ajustado: el paquete ocupa 3.60 GiB de NPU, por lo que encaja en tarjetas de 4 GiB y deja el resto del cómputo al host x86-64.
+- Prototipado de pipelines de razonamiento en edge con latencia tolerada: con 9.8 tok/s de decodificación y 11.1 s hasta el primer token con un prompt de 128 tokens, es adecuado para consultas interactivas no críticas en tiempo real.
+- Evaluación de cuantización a 8 bits en NPU: los datos de KL/top-1 publicados permiten comparar la fidelidad de la cuantización frente al modelo FP32 antes de adoptar el hardware.
+- Despliegue en entornos educativos o de investigación sin acceso a GPU: el quickstart con uv y curl permite levantar el runtime en Ubuntu 26.04 x86-64 con AVX2/FMA en pocos pasos.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor para DX-M1 M.2 (PCIe 3.0 x4, firmware 2.8.1), Ryzen 5 9600X, `dxm1-open 3.2.3`, `dx_open_llm` v0.5.0, prompt de 128 tokens de WikiText-2 y 128 tokens greedy, `--ctx 512`, mediana de 6 ejecuciones iniciadas a 59-60 grados centigrados. KL y top-1 se comparan frente a PyTorch FP32.
+Datos publicados en la model card del paquete (DX-M1 M.2):
 
 | Metrica | Valor |
 |---|---:|
-| Decodificacion | 9,8 tok/s (102,4 ms/token) |
-| Primer token con prompt de 128 tokens | 11,1 s |
-| WikiText-2 KL / top-1 (4.088 filas) | 0,0513 / 90,1 % |
-| Chat KL / top-1 (373 filas) | 0,1061 / 92,8 % |
-| Answer check con razonamiento activo (7 items, EN/KO) | 4/7 (FP32: 3/7, sin perdidas) |
-| Memoria de NPU | 3,60 GiB (115 grafos, carga en 2,3 s) |
-| Tamano de descarga | 6,7 GB, de los cuales 2,9 GB para el host (`pack/`) |
+| Decodificacion | 9.8 tok/s (102.4 ms/tok) |
+| Primer token, prompt de 128 tokens | 11.1 s |
+| WikiText-2 KL / top-1 (4,088 filas) | 0.0513 / 90.1% |
+| Chat KL / top-1 (373 filas) | 0.1061 / 92.8% |
+| Comprobacion de respuestas, thinking on (7 items, EN/KO) | 4/7 (FP32: 3/7) |
+| Memoria de NPU | 3.60 GiB (115 grafos, 2.3 s de carga) |
+| Descarga | 6.7 GB (2.9 GB para el host, `pack/`) |
 
-No se han publicado resultados de benchmarks de referencia (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado en la información disponible resultados de benchmarks estándar del modelo base (MMLU, HumanEval, GSM8K) para esta variante.
 
 ## Requisitos de hardware
 
-- NPU: DEEPX DX-M1 en formato M.2 (PCIe 3.0 x4), con 3,60 GiB de DRAM de NPU ocupados por los 115 grafos; el autor indica que en una tarjeta de 4 GiB no cabe un segundo modelo al lado.
-- Host: se documentan pruebas con Ryzen 5 9600X, 6 hilos (`--threads 6`) y `--spin-us 2000`; el host calcula embeddings, normas, atencion, muestreo y operaciones parciales de las capas 1 y 3.
-- Software: Linux con driver dxm1-open (firmware 2.8.1), runtime dx-open-runtime v0.5.0 compilado con Rust, binario `dx_open_llm`, y Python con `tokenizers<1` para el encoder del tokenizer.
-- Opciones de despliegue: exclusivamente la ruta DXNN/dx-open-runtime; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para este empaquetado.
-- Latencia y rendimiento: 9,8 tok/s en decodificacion (102,4 ms/token) y 11,1 s hasta el primer token con prompt de 128 tokens; los prompts se leen token a token, por lo que los largos arrancan tarde.
-- Almacenamiento: descarga de 6,7 GB; el repositorio ocupa 11,4 GB en Hugging Face.
+- NPU DEEPX DX-M1 con 4 GiB de DRAM como mínimo: los 115 grafos ocupan 3.60 GiB residentes, sin espacio para un segundo modelo en una tarjeta de 4 GiB.
+- Host x86-64 con Ubuntu 26.04, AVX2/FMA y curl; en la configuración de ejemplo se usan 6 hilos (`--threads 6`).
+- No es ejecutable en GPU consumer (RTX 4090, etc.) ni en CPU convencional sin adaptar los pesos: los artefactos son grafos DXNN propietarios del runtime dxrt.
+- Despliegue mediante dx-open-runtime v0.7.2 (instalación con script `install.sh`), utilidades `hf` de huggingface-hub y el binario `dx_open_llm`.
+- Latencia y throughput medidos: 102.4 ms por token en decodificación y 11.1 s hasta el primer token con un prompt de 128 tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Xylolabs/Phi-4-mini-reasoning-DEEPX | no disponible (base Phi-4-mini-reasoning) | 4.096 tokens en este pack | 9,8 tok/s en DX-M1; KL 0,0513 / top-1 90,1 % en WikiText-2 | MIT | Hugging Face + dx-open-runtime |
-| microsoft/Phi-4-mini-reasoning | no disponible | 128K tokens | FP32 de referencia en las metricas del pack (answer check 3/7) | MIT | Hugging Face, Azure, ONNX segun enlaces del modelo base |
-| microsoft/Phi-4-mini-instruct | no disponible | no disponible en la informacion facilitada | no disponible | MIT | Hugging Face y ONNX segun enlaces del modelo base |
-| microsoft/Phi-4-reasoning | no disponible | no disponible en la informacion facilitada | no disponible | MIT | Hugging Face segun enlaces del modelo base |
+| Modelo | Parametros | Contexto | Licencia | Formato / destino |
+|---|---|---|---|---|
+| Phi-4-mini-reasoning-DEEPX | no disponible (base mini) | 128K en base; 2176 en ejemplo | MIT | Grafos DXNN 8 bits para NPU DX-M1 |
+| microsoft/Phi-4-mini-reasoning | no disponible en la información | 128K | MIT | Pesos originales (FP32/BF16, no confirmado en la información) |
+| microsoft/Phi-4-mini-instruct | no disponible en la información | no disponible | no disponible en la información | Pesos y ONNX |
 
-La comparativa se limita a modelos de la familia Phi-4 referenciados en la model card; no se dispone de datos numericos de los alternativos en la informacion proporcionada.
+No se dispone en la información proporcionada de comparativas con otros packs cuantizados para NPU de modelos de razonamiento de tamaño similar.
 
 ## Limitaciones y advertencias
 
-- La ventana efectiva es de 4.096 tokens como maximo, aunque el modelo base soporta 128K; cualquier caso que requiera contexto largo queda descartado en este empaquetado.
-- La KL es mayor que en otros packs de 8 bits del mismo autor por las salidas afiladas del modelo; el autor lo advierte explicitamente.
-- El idioma coreano produce principalmente respuestas en chino o mixtas, incluso en FP32; no hay evaluacion multilingue publicada.
-- La model card del modelo base indica que fue disenado y probado solo para razonamiento matematico, no para todos los propositos downstream.
-- Prompts largos arrancan tarde porque se leen token a token; el primer token con 128 tokens tarda 11,1 s.
-- El pack ocupa 3,60 GiB de DRAM de NPU: en tarjetas DX-M1 de 4 GiB no queda espacio para otro modelo.
-- `pack/` y `graphs/` solo funcionan juntos; hay que descargar en una carpeta vacia.
-- La linea de Python requiere `pip install 'tokenizers<1'`.
-- Proyecto comunitario independiente, no afiliado a DEEPX Co., Ltd.; DEEPX y DX-M1 son marcas de DEEPX Co., Ltd.
-- Riesgo de alucinacion tipico de modelos de lenguaje; no se documenta mitigacion con RLHF observada en la informacion disponible.
-- Licencia MIT heredada de microsoft/Phi-4-mini-reasoning; revisar NOTICE y NOTICE.md del repositorio.
+- El modelo base está diseñado y probado solo para razonamiento matemático; no se ha evaluado para otros usos downstream.
+- El KL de cuantización es superior al de otros packs de 8 bits de Xylolabs porque las salidas del modelo son muy agudas y amplifican el error.
+- Las preguntas en coreano suelen producir respuestas en chino o en idioma mixto, también en FP32; los idiomas soportados no están documentados.
+- El contexto efectivo de la configuración de ejemplo es de 2176 tokens, muy inferior a los 128K del modelo base.
+- La decodificación es lenta (9.8 tok/s) y el primer token tarda 11.1 s con 128 tokens de prompt; no es apta para aplicaciones en tiempo real estricto.
+- Requiere hardware DEEPX DX-M1 y el runtime dxrt; no hay soporte para vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- El paquete fue reemplazado el 2026-12-24; si se había descargado antes, hay que volver a descargarlo en una carpeta vacía.
+- Proyecto comunitario independiente: no está afiliado, respaldado ni patrocinado por DEEPX Co., Ltd.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/Phi-4-mini-reasoning-DEEPX
 - Modelo base: https://huggingface.co/microsoft/Phi-4-mini-reasoning/tree/0e3b1e2d02ee478a3743abe3f629e9c0cb722e0a
 - Runtime: https://github.com/XylolabsInc/dx-open-runtime
-- Driver: https://github.com/XylolabsInc/dx-open-driver
-- Paper: https://huggingface.co/papers/2504.21233
-- Blog del modelo base: https://aka.ms/phi4-mini-reasoning/blog
-- Informe tecnico: https://aka.ms/phi4-mini-reasoning/techreport
-- Articulo para desarrolladores: https://techcommunity.microsoft.com/blog/azuredevcommunityblog/make-phi-4-mini-reasoning-more-powerful-with-industry-reasoning-on-edge-devices/4409764
-- Cookbook: https://github.com/microsoft/PhiCookBook
-- Portal Phi: https://azure.microsoft.com/en-us/products/phi
-- Demo Azure: https://aka.ms/phi4-mini-reasoning/azure
+- Repositorio bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Paper (Phi-4-mini-reasoning): https://arxiv.org/abs/2504.21233
+- Blog de Microsoft: https://aka.ms/phi4-mini-reasoning/blog
+- Artículo para desarrolladores: https://techcommunity.microsoft.com/blog/azuredevcommunityblog/make-phi-4-mini-reasoning-more-powerful-with-industry-reasoning-on-edge-devices/4409764
+- Informe técnico: https://aka.ms/phi4-mini-reasoning/techreport
+- Phi Cookbook: https://github.com/microsoft/PhiCookBook
+- Phi Portal: https://azure.microsoft.com/en-us/products/phi
+- Demo en Azure: https://aka.ms/phi4-mini-reasoning/azure

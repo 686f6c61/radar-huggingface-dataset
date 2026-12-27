@@ -5,7 +5,7 @@
   "author": "ldd19",
   "url": "https://huggingface.co/ldd19/Qwen4-35B-A3B-AWQ-W4A16-FP8PLE",
   "created_at": "2026-12-19T20:18:33.000Z",
-  "updated_at": "2026-12-19T20:48:20.000Z",
+  "updated_at": "2026-12-26T18:14:01.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

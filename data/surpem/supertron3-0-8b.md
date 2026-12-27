@@ -2,92 +2,95 @@
 
 ## Resumen
 
-Supertron3-0.8B es un modelo de lenguaje y visión (VLM) compacto desarrollado por Suprem Org, diseñado específicamente para agentes de interfaz gráfica (GUI agents) y llamadas a herramientas (tool calling) en entornos de borde (edge). Con un tamaño de 0,8 mil millones de parámetros y un peso de 1,7 GB, está pensado para despliegue en dispositivos con recursos limitados, ofreciendo baja latencia y ejecución local.
+Supertron3-0.8B es un modelo de lenguaje y visión (VLM) compacto desarrollado por Suprem Org, obtenido mediante fine-tuning de Qwen/Qwen3.5-0.8B. Está diseñado específicamente para dos tareas: agentes de uso de computador (GUI agents) y llamada de herramientas (tool calling) en entornos web, escritorio y CLI. El modelo interpreta interfaces visuales, razona sobre el contenido y emite acciones ejecutables al estilo pyautogui o llamadas a funciones en JSON válido.
 
-El modelo se basa en Qwen/Qwen3.5-0.8B y ha sido ajustado para interpretar interfaces visuales (web, escritorio y CLI), razonar sobre su contenido y emitir acciones ejecutables (estilo pyautogui) o llamadas a funciones JSON válidas. Su arquitectura híbrida combina Gated DeltaNet con atención, con 24 capas y 1024 unidades ocultas, y soporta un contexto nativo de 262K tokens. Su relevancia actual radica en que cubre el nicho de agentes de computer use y tool calling en dispositivos de gama baja, donde los modelos más grandes no son viables.
+Con 852.985.920 parámetros y un repositorio de 1,7 GB, Supertron3-0.8B apunta a despliegue en el borde (edge) con baja latencia. Su arquitectura híbrida combina Gated DeltaNet y atención, con 24 capas, 1024 dimensiones ocultas, un codificador de visión y una ventana de contexto nativa de 262K tokens. La licencia es Apache 2.0 y el único idioma declarado es inglés.
+
+Su relevancia actual radica en que demuestra que un modelo de menos de mil millones de parámetros puede superar a modelos de mayor tamaño en benchmarks de tool calling (BFCL) y ser el único de la comparativa capaz de operar de forma fiable en un escritorio, una capacidad ausente en el modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida Gated DeltaNet + Attention (24 capas, 1024 hidden) con vision encoder |
+| Arquitectura | Hybrid Gated DeltaNet + Attention (24 capas, 1024 hidden), codificador de vision |
 | Parametros totales | 852.985.920 (0,8B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 262K tokens nativos |
-| Tipos de cuantizacion | no disponible (se menciona bfloat16 para inferencia) |
-| Idiomas soportados | Inglés (según model card) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; el ejemplo usa bfloat16) |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 1,7 GB) |
+| Formato de pesos | safetensors (libreria transformers, pytorch) |
 
 ## Arquitectura y entrenamiento
 
-Supertron3-0.8B es un modelo de visión-lenguaje (VLM) con arquitectura híbrida que combina Gated DeltaNet y atención estándar, con 24 capas y una dimensión oculta de 1024. Incluye un vision encoder para procesar imágenes de interfaces gráficas. El modelo parte de Qwen/Qwen3.5-0.8B como base y ha sido ajustado mediante fine-tuning para tareas de navegación, computer use y tool calling. No se detallan los datos de entrenamiento (número de tokens, composición del dataset ni técnicas como RLHF o DPO) en la información disponible. La innovación principal es su capacidad de emitir acciones ejecutables sobre interfaces gráficas (estilo pyautogui) además de llamadas a funciones JSON, algo que el modelo base no puede hacer.
+Supertron3-0.8B parte de Qwen/Qwen3.5-0.8B y emplea una arquitectura híbrida que combina capas Gated DeltaNet con atención, organizada en 24 capas con 1024 dimensiones ocultas. Incorpora un codificador de visión que permite el procesamiento de entradas image-text-to-text, y soporta una ventana de contexto nativa de 262K tokens. El ejemplo de uso incluido en la model card carga el modelo con `AutoModelForImageTextToText` y `trust_remote_code=True` en bfloat16, y muestra una plantilla de chat propia (“You are Supertron3, precise tool caller”).
+
+El fine-tuning se orientó a convertir un modelo base conversacional en un agente capaz de emitir llamadas a herramientas en JSON y acciones de uso de computador. La model card indica explícitamente que el fine-tuning “enseñó al base a actuar, no solo a conversar”, y que la localización de elementos de interfaz y la emisión de acciones ejecutables está ausente en el modelo base. No se detallan el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento sobre contenido visual (interfaces web, escritorio y CLI).
-- Tool calling / function calling: emite llamadas a funciones JSON válidas, con soporte para single-call, multi-tool y argumentos anidados.
-- Computer use: localiza elementos de interfaz y emite acciones ejecutables (estilo pyautogui) para operar sobre el escritorio.
-- Agentes GUI: navegación web y operación de aplicaciones de escritorio mediante interpretación visual.
-- Multimodal: procesa imágenes y texto (pipeline image-text-to-text).
-- Contexto largo: 262K tokens nativos, adecuado para conversaciones multi-turno y documentos extensos.
-- Despliegue en borde: tamaño compacto (1,7 GB) para ejecución en dispositivos con recursos limitados.
+- Generación de texto e interpretación de entradas visuales (image-text-to-text).
+- Llamada de herramientas y funciones en formato JSON válido (tool calling / function calling), incluyendo llamadas múltiples y argumentos anidados.
+- Uso de computador al estilo pyautogui (computer use) en entornos web, escritorio y CLI.
+- Agentes de GUI con localización de elementos de interfaz y emisión de acciones ejecutables.
+- Razonamiento sobre contenido visual y textual complejo.
+- Contexto nativo de 262K tokens para conversaciones y documentos largos.
+- Capacidad de despliegue en el borde (edge) con baja latencia.
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Idiomas: únicamente inglés según los metadatos.
 
 ## Casos de uso
 
-- Automatización de tareas de escritorio: el modelo puede interpretar capturas de pantalla y emitir acciones de ratón y teclado (estilo pyautogui) para automatizar flujos de trabajo repetitivos en aplicaciones de escritorio, gracias a su capacidad de computer use.
-- Agentes de navegación web: puede operar navegadores interpretando el contenido visual de las páginas y ejecutando acciones como clics, relleno de formularios y navegación entre pestañas, útil para testing automatizado o scraping guiado.
-- Asistentes de atención al cliente con tool calling: integrado en un sistema de chat, puede invocar herramientas externas (consultas de clima, bases de datos, APIs) mediante llamadas JSON, como se muestra en el ejemplo de la model card.
-- Automatización de CLI: puede interpretar terminales y emitir comandos, facilitando la operación remota de sistemas sin intervención humana.
-- Despliegue en dispositivos de borde: su tamaño reducido (1,7 GB) permite ejecutarlo en hardware modesto (Raspberry Pi, mini-PCs, portátiles antiguos) para asistentes locales sin conexión a la nube.
-- Integración en pipelines de CI/CD: su capacidad de tool calling permite usarlo como agente que ejecuta tareas de build, test o despliegue invocando herramientas de línea de comandos, con baja latencia para entornos de integración continua.
+- Automatización de agentes de escritorio: el modelo localiza botones y campos de la interfaz a partir de capturas de pantalla y emite acciones al estilo pyautogui, lo que permite automatizar flujos repetitivos en aplicaciones nativas.
+- Navegación web guiada: con un 77% de precisión de paso en Mind2Web, se puede integrar en pipelines que rellenan formularios, navegan catálogos o extraen datos de páginas multiplataforma.
+- Enrutado de llamadas a herramientas en asistentes: su 82% en BFCL lo hace adecuado para seleccionar y validar funciones JSON en asistentes de empresa con múltiples herramientas disponibles, manteniendo el coste de inferencia bajo.
+- Agentes de CLI y DevOps: interpreta salidas de terminal y emite comandos estructurados para tareas de mantenimiento, diagnóstico o automatización de infraestructura en entornos sin interfaz gráfica.
+- Asistentes en dispositivos con recursos limitados: con 0,8B parámetros y 1,7 GB de repo, cabe en portátiles o equipos de borde para agentes de productividad offline con contexto de 262K tokens.
+- Control de flujos de trabajo en escritorio remoto: combinado con RPA, gestiona secuencias cortas de clics y tecleo en aplicaciones heredadas donde no existen APIs.
+- Enrutado multimodal en aplicaciones de accesibilidad: lee la pantalla y sugiere acciones concretas para usuarios que necesitan asistencia operativa.
 
 ## Benchmarks y rendimiento
 
-La model card del autor reporta los siguientes resultados en benchmarks de tool calling, navegación web y computer use:
+| Modelo | Params | BFCL ↑ | Mind2Web (step acc) ↑ | Computer Use ↑ | FailureSensorIQ single-true ↑ | FailureSensorIQ multi-true ↑ |
+|---|---|---|---|---|---|---|
+| Supertron3-0.8B (ours) | 0.8B | 82% | 77% | 100% | 7,05% | 0,98% |
+| Qwen3.5-0.8B (base) | 0.8B | 56% | 80% | 0% | — | — |
+| North Micro Vision Instruct | ~2B | 61% | — | — | — | — |
+| Qwen3.5-4B | 4B | 69% | — | — | — | — |
 
-| Modelo | Params | BFCL ↑ | Mind2Web (step acc) ↑ | Computer Use ↑ |
-|---|---|---|---|---|
-| Supertron3-0.8B (ours) | 0,8B | 82% | 77% | 100% |
-| Qwen3.5-0.8B (base) | 0,8B | 56% | 80% | 0% |
-| North Micro Vision Instruct | ~2B | 61% | — | — |
-| Qwen3.5-4B | 4B | 69% | — | — |
-
-Según el autor, Supertron3-0.8B es el único modelo de la comparativa que puede actuar de forma fiable sobre un escritorio, mientras que los modelos base obtienen mejores puntuaciones en priors genéricos de tool calling pero fallan completamente en computer use. No se han publicado resultados en benchmarks generales como MMLU, HumanEval o GSM8K en la información disponible.
+Notas de protocolo: FailureSensorIQ se evaluó en formato texto, zero-shot, decodificación greedy, salida JSON de tool-call; las puntuaciones son coincidencia exacta y las líneas base aleatorias corresponden a 27,5% (single-true) y 10,0% (multi-true). El micro-F1 de opción multi-true es 23,94%. DiagnosticIQ no se evaluó.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la información proporcionada. Con 852M parámetros en bfloat16, el peso del modelo es de aproximadamente 1,7 GB, por lo que cabría en GPUs con 4 GB de VRAM o menos en cuantización ligera.
-- GPU recomendadas: no se especifican modelos concretos. Por su tamaño, sería viable en GPUs de consumo como RTX 3060, RTX 4060 o incluso en iGPUs con suficiente memoria compartida.
-- Compatibilidad con consumer GPU: sí, dado su tamaño compacto, es adecuado para GPUs de gama media y baja.
-- Opciones de despliegue: transformers (con trust_remote_code), vLLM y SGLang (según la model card). También podría usarse con llama.cpp u Ollama si se generan pesos GGUF, aunque no se menciona explícitamente.
-- Latencia y throughput: no disponibles. Se espera baja latencia por su tamaño reducido, pero no hay datos concretos.
+- VRAM estimada: no disponible en la información proporcionada. Como referencia orientativa, un modelo de 0,8B en bfloat16 ocupa aproximadamente 1,7 GB de pesos, más el codificador de visión y la memoria de activación; la model card no publica cifras de VRAM.
+- GPU recomendadas: no disponible. El ejemplo de la model card usa `device_map="auto"` en bfloat16, compatible con cualquier GPU que soporte PyTorch y bfloat16.
+- Cabe en GPU de consumo: no se indica explícitamente, pero con 0,8B parámetros es esperable que quepa en tarjetas de consumo actuales; la documentación no aporta confirmación.
+- Opciones de despliegue: transformers (`AutoModelForImageTextToText` con `trust_remote_code=True`), vLLM y SGLang. La model card incluye `vllm serve Surpem/Supertron3-0.8B --dtype bfloat16 --max-model-len 8192`.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Params | Contexto | BFCL | Computer Use | Licencia |
-|---|---|---|---|---|---|
-| Supertron3-0.8B | 0,8B | 262K | 82% | 100% | Apache 2.0 |
-| Qwen3.5-0.8B (base) | 0,8B | no disponible | 56% | 0% | no disponible |
-| North Micro Vision Instruct | ~2B | no disponible | 61% | — | no disponible |
-| Qwen3.5-4B | 4B | no disponible | 69% | — | no disponible |
-
-Supertron3-0.8B destaca frente a su modelo base y a alternativas de mayor tamaño en tool calling (BFCL) y computer use, aunque el modelo base obtiene mejor precisión en navegación web (Mind2Web). No se dispone de información sobre licencias de los modelos comparados.
+| Modelo | Params | BFCL ↑ | Mind2Web ↑ | Computer Use ↑ | Licencia | Contexto |
+|---|---|---|---|---|---|---|
+| Supertron3-0.8B | 0.8B | 82% | 77% | 100% | Apache 2.0 | 262K |
+| Qwen3.5-0.8B (base) | 0.8B | 56% | 80% | 0% | Apache 2.0 | 262K (según base) |
+| North Micro Vision Instruct | ~2B | 61% | no disponible | no disponible | no disponible | no disponible |
+| Qwen3.5-4B | 4B | 69% | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Capacidad limitada por su tamaño: el autor indica que es fuerte en tool routing de un solo turno y computer use de horizonte corto, pero los flujos de trabajo de horizonte largo siguen siendo un reto.
-- Limitación de grounding: la precisión a nivel de ScreenSpot-Pro requiere vision encoders más grandes, por lo que puede fallar en localización de elementos UI muy pequeños o complejos.
-- Idioma: la model card solo lista inglés como idioma soportado, lo que limita su uso en entornos multilingües.
-- Riesgo de alucinación: no se menciona explícitamente, pero como todo modelo pequeño, puede generar llamadas a herramientas incorrectas o acciones no deseadas si no se valida la salida.
-- Sesgos: no se documentan sesgos específicos en la información disponible.
-- Restricciones de licencia: Apache 2.0 permite uso comercial sin restricciones significativas, pero se recomienda revisar los términos completos.
-- Para producción: se recomienda validar las acciones emitidas (especialmente computer use) con mecanismos de seguridad, ya que el modelo puede ejecutar acciones sobre el sistema.
+- Capacidad de 0,8B: el modelo está optimizado para enrutado de herramientas de un solo turno y uso de computador a corto plazo; los flujos de trabajo de horizonte largo quedan fuera de su alcance.
+- Techo de grounding: alcanzar la precisión de clase ScreenSpot-Pro requiere codificadores de visión más grandes.
+- Riesgo de alucinación en manos de un modelo de 0,8B: no se documentan tasas de alucinación ni evaluaciones de robustez fuera de los benchmarks mostrados.
+- Idioma: únicamente inglés; el uso en castellano no está soportado oficialmente.
+- FailureSensorIQ muestra resultados muy bajos (7,05% y 0,98% frente a líneas base aleatorias de 27,5% y 10,0%), lo que indica que no debe usarse para razonamiento de detección de fallos ni tareas de opción múltiple sin verificación.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con obligaciones de atribución y aviso de cambios; no se documentan términos adicionales.
+- Requiere `trust_remote_code=True`, lo que implica revisar el código remoto antes de su despliegue en producción.
+- La versión evaluada corresponde al checkpoint `111e099721453f66c55f7ce38717c00f3e698d1a` y a la revisión de dataset `5f9a736201916597345285bb6e712e3b8f4f0cfe`; los resultados pueden variar con otras revisiones.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Surpem/Supertron3-0.8B
-- Perfil de la organización Surpem: https://huggingface.co/Surpem
-- Colección Supertron3: https://huggingface.co/collections/Surpem/supertron3
-- Sitio de Suprem Org: https://surpem.qzz.io
-- Referencia a Qwen3.5 Technical Report (citado en la model card, sin URL directa)
+- Hugging Face: https://huggingface.co/Surpem/Supertron3-0.8B
+- Organización desarrolladora: https://surpem.qzz.io
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
+- Referencia técnica del modelo base: Qwen3.5 Technical Report (2026), citado en la model card sin URL explícita (no disponible).

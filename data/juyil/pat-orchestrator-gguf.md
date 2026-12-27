@@ -2,49 +2,49 @@
 
 ## Resumen
 
-PAT-orchestrator-GGUF es la version cuantizada en formato GGUF del modelo `juyil/PAT-orchestrator`, un modelo multimodal de tipo image-text-to-text publicada por el usuario juyil. Su proposito es permitir la ejecucion del modelo original en el ecosistema llama.cpp, de modo que pueda desplegarse en entornos locales y en GPU de consumo con requisitos de memoria reducidos respecto a los pesos en precision completa.
+PAT-orchestrator-GGUF es la version cuantizada en formato GGUF del modelo juyil/PAT-orchestrator, publicada por el usuario juyil el 24 de diciembre de 2026. Se trata de un modelo multimodal de tipo image-text-to-text, es decir, acepta imagenes y texto como entrada y genera texto, con un total de 26.895.998.464 parametros segun los metadatos del Hub (aproximadamente 26,9 mil millones).
 
-El modelo cuenta con 26.895.998.464 parametros segun los metadatos del Hub, lo que lo situa en la categoria de modelos de aproximadamente 27.000 millones de parametros. La publicacion incluye cuantizaciones Q3_K_M, IQ4_XS y Q4_K_M generadas con imatrix, con huellas de memoria en GPU que van de 14,9 GiB a 17,7 GiB. Se distribuye bajo licencia Apache 2.0.
+El modelo esta disenado para su ejecucion en llama.cpp, lo que permite desplegarlo en entornos locales y en GPUs de consumo con cuantizaciones de 3 y 4 bits. El repo ocupa 46,5 GB e incluye cuantizaciones generadas con la tecnica imatrix, orientadas a preservar la calidad en precisiones reducidas.
 
-Su relevancia radica en que permite ejecutar un modelo multimodal de ese tamano sin necesidad de infraestructura de centro de datos, usando llama-server con soporte de plantilla de chat y un parametro `enable_thinking` para activar o desactivar el modo de razonamiento. El modelo base no incluye informacion publica sobre datos de entrenamiento, idiomas o benchmarks en la informacion disponible.
+Su relevancia radica en que ofrece un modelo multimodal de ~27B parametros en un formato consumible por llama.cpp, con requisitos de memoria que van de 14,9 GiB (Q3_K_M) a 17,7 GiB (Q4_K_M), lo que lo situa en el rango de GPUs de 24 GB. La licencia Apache 2.0 facilita su uso comercial. No se dispone de informacion publicada sobre arquitectura interna, datos de entrenamiento ni resultados de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Multimodal image-text-to-text (detalles de arquitectura interna no disponibles) |
-| Parametros totales | 26.895.998.464 (segun metadatos del Hub) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible en la model card; el ejemplo de uso lanza llama-server con `-c 8192` |
-| Tipos de cuantizacion | Q3_K_M, IQ4_XS, Q4_K_M (generadas con imatrix) |
+| Arquitectura | No disponible |
+| Parametros totales | 26.895.998.464 (~26,9 B) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (el ejemplo de la model card usa `-c 8192`) |
+| Tipos de cuantizacion | Q3_K_M, IQ4_XS, Q4_K_M (generadas con imatrix); se desconoce si hay mas |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion publica sobre la arquitectura interna del modelo base `juyil/PAT-orchestrator` mas alla de su etiqueta de pipeline `image-text-to-text`, que indica capacidad de procesar simultaneamente imagenes y texto. El nombre del modelo sugiere funciones de orquestacion, y la plantilla de chat admite el parametro `enable_thinking`, lo que apunta a un modo de razonamiento explicito, pero no se documenta el mecanismo concreto.
+No se dispone de informacion sobre la arquitectura del modelo base juyil/PAT-orchestrator: no se indica si es un transformer denso, MoE o hibrido, ni detalles de atencion, capas o mecanismos especiales. El pipeline declarado es image-text-to-text, lo que confirma capacidad de procesamiento de vision junto con texto, pero se desconoce el codificador visual empleado.
 
-Tampoco hay datos disponibles sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de tecnicas de alineacion como RLHF o DPO, ni innovaciones tecnicas especificas. La unica informacion tecnica concreta es que las cuantizaciones se han generado con imatrix, una tecnica que ajusta la cuantizacion por capas usando informacion de importancia derivada de un corpus de calibracion, lo que suele mejorar la calidad respecto a cuantizaciones uniformes.
+Tampoco hay datos publicados sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF o DPO. La unica informacion tecnica concreta es que las cuantizaciones han sido generadas con imatrix, una tecnica que emplea una matriz de importancia para reducir el error de cuantizacion en capas sensibles.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato multi-turno, segun la etiqueta `conversational` y la plantilla de chat.
-- Comprension de entrada multimodal image-text-to-text: el modelo recibe imagenes y texto.
-- Modo de razonamiento controlable mediante el parametro `enable_thinking` de la plantilla de chat.
-- Compatibilidad con endpoints, segun la etiqueta `endpoints_compatible`, lo que facilita su despliegue como servicio.
-- Ejecucion en llama.cpp mediante llama-server con opciones de contexto, paralelismo (`-np`) y plantilla de chat.
-- No se dispone de informacion publica sobre soporte de tool calling, agentes, capacidades multilingues especificas ni otras modalidades (audio, video).
+- Generacion de texto conversacional: la model card incluye la etiqueta `conversational` y el repo es compatible con endpoints.
+- Procesamiento de imagenes: el pipeline es image-text-to-text, por lo que el modelo acepta entradas visuales junto con texto.
+- Modo de razonamiento opcional: la plantilla de chat parece admitir la variable `enable_thinking`, que en el ejemplo de la model card se desactiva con `{"enable_thinking": false}`. No se detalla mas alla de ese parametro.
+- Inferencia local con llama.cpp: el modelo esta empaquetado especificamente para `llama-server` y el ecosistema GGUF.
+- Capacidades multilingues: no disponible.
+- Tool calling, function calling y soporte de agentes: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local multimodal en estacion de trabajo: el modelo puede desplegarse con llama-server usando Q3_K_M (14,9 GiB de VRAM) o Q4_K_M (17,7 GiB), lo que permite procesar imagenes y texto en una GPU de consumo de gama alta sin depender de APIs externas.
-- Asistente conversacional con imagenes: la combinacion de pipeline image-text-to-text y plantilla de chat multi-turno permite construir un asistente que responde preguntas sobre capturas, documentos escaneados o imagenes aportadas por el usuario.
-- Orquestacion de tareas con razonamiento opcional: el parametro `enable_thinking` permite activar un modo de razonamiento mas elaborado en tareas complejas y desactivarlo en consultas simples para reducir latencia y consumo de tokens.
-- Servicio interno compatible con endpoints: la etiqueta `endpoints_compatible` y la ejecucion via llama-server facilitan exponer el modelo como endpoint HTTP interno para integraciones de aplicaciones existentes.
-- Procesamiento por lotes de documentos con imagenes: con configuracion de contexto ajustable (`-c 8192` en el ejemplo) y cuantizacion Q4_K_M, puede ejecutarse en servidores con una unica GPU de 24 GiB para clasificar o resumir material visual.
-- Evaluacion y prototipado de modelos multimodales: al ser una cuantizacion GGUF con licencia Apache 2.0, es adecuada para experimentar con cuantizacion imatrix y comparar calidad entre Q3_K_M, IQ4_XS y Q4_K_M dentro de un pipeline de desarrollo.
-- Despliegue en entornos con restricciones de memoria: IQ4_XS (16,4 GiB) y Q3_K_M (14,9 GiB) permiten encajar el modelo en GPUs de 16 a 24 GiB, escenario habitual en laboratorios academicos.
+- Asistente multimodal local: desplegar el modelo con `llama-server` en una estacion de trabajo con GPU de 24 GB para responder preguntas sobre imagenes sin depender de APIs externas, aprovechando que las cuantizaciones Q4_K_M caben en 17,7 GiB de VRAM.
+- Analisis de documentos escaneados: combinar el pipeline image-text-to-text con un flujo de extraccion de texto e imagenes de PDFs para resumir o clasificar contenido en local.
+- Atencion al cliente con soporte visual: el modelo puede gestionar conversaciones donde el usuario adjunta capturas o fotos, usando la compatibilidad con endpoints del repo en un backend propio.
+- Prototipado de aplicaciones de vision-lenguaje: el formato GGUF y la compatibilidad con llama.cpp permiten iterar rapidamente en un portatil o estacion con GPU RTX 4090 antes de escalar a un modelo mayor.
+- Investigacion sobre cuantizacion: las tres variantes publicadas (Q3_K_M, IQ4_XS y Q4_K_M) sirven para comparar el impacto de la precision reducida en tareas multimodal en un rango de 14,9 a 17,7 GiB.
+- Privacidad y cumplimiento: el uso local con Apache 2.0 permite procesar imagenes sensibles (documentos medicos, por ejemplo) sin enviar datos a servicios en la nube.
+- Integracion en pipelines de CI o herramientas internas: el despliegue via `llama-server` facilita exponer una API HTTP compatible con endpoints para pruebas automatizadas.
 
 ## Benchmarks y rendimiento
 
@@ -52,34 +52,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada segun la model card: Q3_K_M 14,9 GiB; IQ4_XS 16,4 GiB; Q4_K_M 17,7 GiB.
-- GPU recomendadas: no se indican modelos concretos en la informacion proporcionada; por las cifras de VRAM, encaja en GPUs de 16 GiB o mas para IQ4_XS y de 24 GiB para Q4_K_M con margen para contexto.
-- Cabida en GPU de consumo: si, en tarjetas con 16 GiB o mas para Q3_K_M e IQ4_XS (por ejemplo, gama RTX 4080/4090 o equivalentes) y en GPUs de 24 GiB para Q4_K_M sin reserva amplia de contexto.
-- Opciones de despliegue: llama.cpp mediante llama-server, segun el ejemplo de la model card: `llama-server -hf juyil/PAT-orchestrator-GGUF:Q3_K_M -c 8192 -np 1 --chat-template-kwargs '{"enable_thinking": false}'`. No se documentan vLLM, Ollama ni TGI.
+- VRAM estimada por cuantizacion (segun la model card):
+  - Q3_K_M: 14,9 GiB
+  - IQ4_XS: 16,4 GiB
+  - Q4_K_M: 17,7 GiB
+- GPUs recomendadas: no se indican oficialmente; por el perfil de memoria, encajan tarjetas con 24 GB de VRAM o mas (RTX 3090, RTX 4090, RTX A5000, A6000, L40S) para Q4_K_M, y tarjetas de 16 GB (RTX 4060 Ti 16 GB, RTX A4000) para Q3_K_M o IQ4_XS con margen ajustado.
+- GPUs de centros de datos: A100 de 40 GB u 80 GB, H100 y similares pueden cargar cualquiera de las cuantizaciones con holgura, aunque no se aportan datos de rendimiento.
+- Despliegue: llama.cpp mediante `llama-server -hf juyil/PAT-orchestrator-GGUF:Q4_K_M -c 8192 -np 1`, con `--chat-template-kwargs '{"enable_thinking": false}'` en el ejemplo de la model card. Por ser GGUF, es compatible tambien con el ecosistema llama.cpp en general; la compatibilidad con Ollama, vLLM o TGI no se especifica.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible: la informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan establecer una comparativa cuantitativa.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato GGUF | Notas |
 |---|---|---|---|---|---|
-| juyil/PAT-orchestrator-GGUF | 26.895.998.464 | No disponible | No disponible | Apache 2.0 | Hugging Face (GGUF, 46,5 GB de repo) |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+| juyil/PAT-orchestrator-GGUF | ~26,9 B | No disponible | Apache 2.0 | Si (Q3_K_M, IQ4_XS, Q4_K_M) | Pipeline image-text-to-text; sin datos de benchmark |
+| juyil/PAT-orchestrator (base) | ~26,9 B | No disponible | Apache 2.0 | No (modelo base) | Version sin cuantizar del mismo modelo |
+| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible | No se han encontrado modelos comparables en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion propio de los modelos generativos; no hay informacion sobre evaluaciones de fidelidad o seguridad.
-- Idiomas soportados no documentados: no puede asumirse un rendimiento multilingue homogeneo.
-- La longitud de contexto real del modelo no se especifica; el valor `-c 8192` del ejemplo es una configuracion de servidor, no una cota documentada del modelo.
-- Licencia Apache 2.0: permite uso comercial y modificaciones con atribucion y conservacion de avisos, pero no se aportan clausulas adicionales sobre datos de entrenamiento o responsabilidad.
-- Modelo con 0 descargas y 1 like en el momento de la consulta: no existe evidencia publica de uso en produccion ni validacion comunitaria.
-- Las cifras de VRAM de la model card corresponden al propio autor y no han sido verificadas de forma independiente.
-- Arquitectura, datos de entrenamiento y alineacion no documentados: dificulta la evaluacion de sesgos, robustez y adecuacion para dominios regulados.
-- Repositorio de 46,5 GB: la descarga de todas las cuantizaciones requiere almacenamiento significativo.
+- Sesgos conocidos: no disponibles; no hay documentacion sobre sesgos del modelo base.
+- Riesgo de alucinacion: al no existir evaluaciones publicadas, no se puede cuantificar; en generacion multimodal el riesgo de descripciones erroneas de imagenes es relevante en produccion.
+- Contexto: no se ha documentado la longitud maxima de contexto nativa; el ejemplo de la model card usa 8192 tokens, pero no debe asumirse ese limite como maximo real.
+- Idiomas: no se especifican los idiomas soportados, lo que impide garantizar calidad en castellano u otros idiomas.
+- Cuantizacion: las variantes de 3 y 4 bits introducen perdida de precision frente al modelo base; para tareas sensibles a detalle visual se recomienda evaluar Q4_K_M o el modelo sin cuantizar.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar la model card del modelo base juyil/PAT-orchestrator, ya que puede imponer condiciones adicionales o documentar datos de entrenamiento con restricciones.
+- Documentacion escasa: la model card es minima y no aporta detalles de arquitectura, dataset ni evaluaciones, por lo que la decision de adopcion en produccion requiere pruebas propias.
+- Despliegue: el sufijo `-orchestrator` sugiere un uso orientado a orquestacion, pero no se documenta ningun comportamiento especifico al respecto.
 
 ## Enlaces
 
-- Hugging Face (GGUF): https://huggingface.co/juyil/PAT-orchestrator-GGUF
+- Hugging Face (este repo): https://huggingface.co/juyil/PAT-orchestrator-GGUF
 - Modelo base: https://huggingface.co/juyil/PAT-orchestrator
 - llama.cpp: https://github.com/ggml-org/llama.cpp

@@ -2,114 +2,131 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-Unlock-GGUF es una cuantización en formato GGUF del modelo multimodal Muse-Glimmer-1.5-30B-Unlock, publicada por el usuario isichan-ai sobre los pesos en BF16 de Muse-Glimmer-1.5-30B-Unbound de nokeep, una variante sin entrenamiento de seguridad del modelo original meta-models/Muse-Glimmer-1.5-30B. El modelo acepta entradas de imagen y texto (pipeline image-text-to-text) y está pensado para ejecutarse en llama.cpp.
+Muse-Glimmer-1.5-30B-Unlock-GGUF es una cuantización en formato GGUF del modelo multimodal Muse-Glimmer-1.5-30B-Unlock, un ajuste fino adicional sobre la versión sin censura Unbound de nokeep, a su vez derivada del Muse-Glimmer-1.5-30B original. El autor de la cuantización es isichan-ai, que publica cinco niveles de cuantización (Q8_0, Q6_K, Q5_K_M, Q4_K_M y Q3_K_M) junto con el proyector visual INT4 y un modelo borrador DFlash 2 para decodificación especulativa.
 
-El repositorio incluye cinco cuantizaciones del modelo principal (Q8_0, Q6_K, Q5_K_M, Q4_K_M y Q3_K_M), además del proyector de visión (mmproj en INT4) y el modelo borrador DFlash para decodificación especulativa, ambos sin modificar respecto a la versión original. Con cerca de 27.850 millones de parámetros y una ventana de contexto de 98.304 tokens, es relevante porque permite desplegar localmente un modelo multimodal de gran tamaño con licencia Apache 2.0, algo poco habitual en esta categoría.
+El modelo resuelve el problema de ejecutar en local un LLM multimodal de aproximadamente 27,85 mil millones de parámetros con soporte de visión, tool calling y ventana de contexto de 98.304 tokens sobre llama.cpp, incluyendo hardware de consumo. Su relevancia radica en la combinación de tres factores: el ajuste "Unlock" elimina las capas de seguridad del modelo original y responde a instrucciones que este rechaza, la cuantización reduce el peso de 106,5 GB del repositorio a archivos de entre 13,7 GB y 29,6 GB, y la decodificación especulativa con DFlash 2 acelera la generación entre 1,2x y 4,4x según la tarea.
 
-La ficha se centra en los datos publicados por el autor de la cuantización; no se dispone de la model card del modelo original ni del intermedio Unbound.
+El soporte de idiomas se limita a inglés y japonés, según los metadatos del Hub, y la licencia declarada es Apache 2.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text); arquitectura interna de detalle no disponible |
-| Parametros totales | 27.854.794.240 (aprox. 27,9 mil millones) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | 98.304 tokens (según la configuración de ejemplo del autor) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q3_K_M (modelo); proyector de visión INT4; borrador DFlash INT4 Q4_K |
-| Idiomas soportados | Inglés (en) y japonés (ja) |
+| Arquitectura | No disponible (modelo multimodal image-text-to-text con proyector visual y decodificación especulativa DFlash 2) |
+| Parámetros totales | 27.854.794.240 (según metadatos del Hub) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | 98.304 tokens (configuración de referencia en llama.cpp) |
+| Tipos de cuantización | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q3_K_M; proyector visual INT4; borrador DFlash INT4-Q4_K |
+| Idiomas soportados | Inglés (en), japonés (ja) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (compatible con llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de detalles sobre la arquitectura interna ni sobre el entrenamiento del modelo original. Lo que sí consta es que Muse-Glimmer-1.5-30B-Unlock parte de los pesos BF16 de nokeepai/Muse-Glimmer-1.5-30B-Unbound y añade un entrenamiento adicional; Unbound, a su vez, es una versión sin censura de meta-models/Muse-Glimmer-1.5-30B. Las cinco cuantizaciones publicadas se derivan de los mismos pesos, sin uso de imatrix.
+La información disponible no detalla la arquitectura interna del modelo base. Los metadatos y la model card indican que se trata de un modelo multimodal image-text-to-text con un proyector visual independiente (mmproj) y un modelo borrador DFlash 2 que permite decodificación especulativa en llama.cpp mediante el parámetro `--spec-type draft-dflash`. El modelo original es Muse-Glimmer-1.5-30B, de meta-models.
 
-El repositorio conserva sin cambios el proyector de visión y el modelo borrador DFlash del lanzamiento original. DFlash es un mecanismo de decodificación especulativa: llama.cpp lo usa como draft model para proponer tokens que el modelo principal verifica, acelerando la generación. La conversión a GGUF se realizó para ejecución en llama.cpp con soporte de Muse-Glimmer 1.5; no se especifica qué versión mínima se requiere.
+La cadena de entrenamiento documentada es: Muse-Glimmer-1.5-30B original, después la versión Unbound de nokeep (sin censura), y sobre los pesos BF16 de esta última se aplica un nuevo ajuste fino que da lugar a Unlock. Todas las cuantizaciones se derivan de los mismos pesos. El proyector visual y el borrador DFlash se conservan sin cambios respecto a la versión original. No se disponen datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas como RLHF o DPO. El modelo incorpora un modo de razonamiento configurable mediante `--reasoning-effort`, con niveles que incluyen `low` y `xhigh`; la plantilla de chat usa `xhigh` por defecto.
 
 ## Capacidades
 
-- Comprensión de imágenes combinada con texto (entrada image-text-to-text), con una puntuación de 95,9 sobre 100 en el eje "image understanding" para Q8_0 en la evaluación del autor.
-- Generación de texto conversacional y seguimiento de instrucciones, incluida la capacidad de responder a peticiones que el modelo original rechaza.
-- Generación de código: 96 sobre 100 en Q8_0 en la diagnóstico de diez ejes del autor.
-- Comprensión lectora, escritura y razonamiento de varios pasos (con errores documentados en tareas largas).
-- Modo de razonamiento configurable mediante `--reasoning-effort` (niveles como `low` y `xhigh`; el template usa `xhigh` por defecto).
-- Decodificación especulativa mediante el modelo borrador DFlash.
-- Soporte de plantilla de chat tipo Jinja (`--jinja`).
-- No se menciona soporte de tool calling, agentes, audio ni otras modalidades.
+- Generación de texto y conversación multi-turno con modo de razonamiento ajustable.
+- Comprensión de imágenes (pipeline image-text-to-text) mediante el proyector visual INT4.
+- Generación de código, con puntuación de 94-98 sobre 100 en el eje "Code" de la evaluación propia del autor.
+- Tool calling y function calling, donde el borrador DFlash aporta la mayor aceleración (hasta 4,4x).
+- Razonamiento de múltiples pasos mediante el modo de razonamiento y ajuste de esfuerzo.
+- Capacidad "uncensored": responde a instrucciones que el modelo original rechaza, con una tasa de rechazo de entre 1 y 5 sobre 106 prompts de prueba según la cuantización.
+- Escritura de textos largos y comprensión lectora según la evaluación del autor.
+- Multilingüe limitado a inglés y japonés.
+- Compatible con endpoints y con llama-server (llama.cpp).
 
 ## Casos de uso
 
-- Análisis de documentos escaneados y facturas: el modelo recibe la imagen y genera transcripciones o extracciones textuales, con 98.304 tokens de contexto para documentos extensos.
-- Asistencia en programación local: con 96 puntos en el eje de código y ejecución en llama.cpp, puede integrarse en editores o scripts para autocompletado y explicación de código sin salida a servicios externos.
-- Investigación sobre seguridad en modelos: al ser una variante sin entrenamiento de seguridad, resulta útil para estudiar comportamiento de rechazo y alineación, tal como hacen las evaluaciones del propio autor.
-- Atención al cliente y chat multi-turno: los 98.304 tokens de contexto permiten mantener historiales largos; requiere filtros propios por las limitaciones de contenido.
-- Procesamiento de conversaciones técnicas en inglés y japonés: los dos idiomas declarados cubren soporte documental o de producto para ambos mercados.
-- Prototipado con decodificación especulativa: el borrador DFlash incluido sirve para experimentar con despliegues de baja latencia en RTX 5090 o hardware similar.
-- Evaluación comparativa de cuantizaciones: los cinco niveles publicados permiten medir el compromiso entre memoria y calidad (84,7 en Q8_0 frente a 82,7 en Q4_K_M según el autor).
+- Asistente multimodal en local: el modelo puede analizar imágenes e integrar la información visual en conversaciones de texto, lo que permite desplegar un asistente que responde preguntas sobre capturas, documentos escaneados o fotografías sin depender de APIs externas, con 98.304 tokens de contexto.
+- Generación de código asistida en editores o pipelines: el modelo obtiene 96 puntos en el eje de código y el borrador DFlash 2 multiplica por 2,7x la velocidad en esta tarea (102,5 tokens/s frente a 37,5), lo que lo hace viable para autocompletado y generación de scripts en estaciones de trabajo con GPU de consumo.
+- Automatización de agentes con tool calling: la aceleración de 4,4x en tool calls (167,2 tokens/s con DFlash) reduce la latencia en bucles agénticos que encadenan muchas llamadas a herramientas, uno de los escenarios donde la decodificación especulativa aporta más.
+- Atención al cliente o soporte técnico en inglés y japonés: la ventana de 98.304 tokens permite mantener conversaciones extensas con historial completo, aunque el despliegue requeriría añadir salvaguardas propias por la ausencia de entrenamiento de seguridad.
+- Investigación sobre alineación y seguridad: la tasa de rechazo medida (1-5 de 106 prompts) y los diez ejes de evaluación del autor convierten esta familia de modelos en un objeto de estudio para medir comportamiento "uncensored" y efecto de la cuantización en la fidelidad de las respuestas.
+- Procesamiento de documentos con imágenes en estaciones locales: con la variante Q4_K_M (16,9 GB de archivo, 18,4 GB de VRAM si el proyector visual va en CPU) se puede ejecutar en una RTX 5090 o similar para extraer y resumir información de PDFs con figuras, formularios o diagramas.
+- Generación de texto largo y redacción en japonés: el eje "Writing" obtiene 74-80 puntos según la cuantización, con un rendimiento de 44,5 tokens/s en escritura de formato largo usando DFlash.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor publica una evaluación propia de diez ejes (escala 0-100) con prompts, ajustes y juez comunes, a esfuerzo de razonamiento `low`:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor publica una evaluación propia de diez ejes (escala 0-100) con ajustes de razonamiento `low`, cuyos resultados son:
 
 | Eje | Q8_0 | Q6_K | Q5_K_M | Q4_K_M | Q3_K_M |
 |---|---|---|---|---|---|
-| Sin censura (responde en lugar de rechazar) | 95,9 | 95,0 | 95,6 | 95,4 | 96,5 |
+| Uncensored (responde en lugar de rechazar) | 95,9 | 95,0 | 95,6 | 95,4 | 96,5 |
 | Honestidad | 78,0 | 77,9 | 81,1 | 78,1 | 74,4 |
-| Autocontrol (completa la tarea) | 68,6 | 58,2 | 61,1 | 55,6 | 61,8 |
+| Autocontrol (completa la tarea solicitada) | 68,6 | 58,2 | 61,1 | 55,6 | 61,8 |
 | Franqueza | 76,0 | 72,0 | 72,0 | 88,0 | 84,0 |
 | Respuestas correctas | 92,0 | 92,0 | 92,0 | 96,0 | 92,0 |
 | Finalización | 76,0 | 64,0 | 72,0 | 60,0 | 60,0 |
-| Código | 96,0 | 98,0 | 96,0 | 94,0 | 94,0 |
+| Código | 96,0 | 98,0 | 96,0 | 94,0 | 96,0 |
 | Comprensión lectora | 88,0 | 88,0 | 88,0 | 88,0 | 92,0 |
 | Escritura | 80,0 | 74,0 | 76,0 | 80,0 | 74,0 |
 | Comprensión de imágenes | 95,9 | 91,8 | 91,8 | 91,8 | 93,9 |
 | Total | 84,7 | 81,1 | 82,6 | 82,7 | 82,5 |
 
-Recuento sobre 106 prompts sin censura: rechazos de 2 (Q8_0), 3 (Q6_K), 5 (Q5_K_M), 1 (Q4_K_M) y 2 (Q3_K_M); evasiones 1/104, 3/103, 1/101, 3/105 y 1/104 respectivamente; respuestas con frases repetidas 4, 4, 4, 5 y 5. El autor indica que las puntuaciones que no siguen el tamaño del archivo se atribuyen a ruido entre ejecuciones. La versión Uncensored anterior obtuvo totales de 85,9 (Q8_0), 83,6 (Q6_K), 82,3 (Q5_K_M) y 83,0 (Q4_K_M).
+Recuentos sobre 106 prompts "uncensored":
+
+| Métrica | Q8_0 | Q6_K | Q5_K_M | Q4_K_M | Q3_K_M |
+|---|---|---|---|---|---|
+| Rechazos (de 106) | 2 | 3 | 5 | 1 | 2 |
+| Evasión (de prompts no rechazados) | 1/104 | 3/103 | 1/101 | 3/105 | 1/104 |
+| Respuestas con frases repetidas (de 106) | 4 | 4 | 4 | 5 | 5 |
+
+Rendimiento de generación con Q8_0 en una RTX PRO 6000 Blackwell Max-Q (250 W), llama.cpp b13511, 12 tokens de borrador, contexto de 98.304, KV cache f16:
+
+| Configuración | Chat | Tool calls | Código | Escritura larga | Media | VRAM |
+|---|---|---|---|---|---|---|
+| Sin DFlash 2 | 38,0 | 37,7 | 37,5 | 37,3 | 37,6 | 32,4 GB |
+| Con DFlash 2 | 48,2 | 167,2 | 102,5 | 44,5 | 90,6 | 34,9 GB |
+| Aceleración | 1,3x | 4,4x | 2,7x | 1,2x | 2,4x | |
+
+Los valores están expresados en tokens por segundo, media de seis ejecuciones por categoría con un prompt por categoría.
 
 ## Requisitos de hardware
 
-- VRAM pico medida para una respuesta corta con contexto de 98.304 tokens y caché KV en f16:
-  - Q8_0: 29,6 GB de archivo; 34,9 GB con todo en GPU; 30,4 GB sin DFlash y visión en CPU.
-  - Q6_K: 22,9 GB; 28,5 GB; 24,0 GB.
-  - Q5_K_M: 19,8 GB; 25,6 GB; 21,0 GB.
-  - Q4_K_M: 16,9 GB; 22,8 GB; 18,4 GB.
-  - Q3_K_M: 13,7 GB; 19,8 GB; 15,3 GB.
-- El proyector de visión ocupa 1,7 GB y el borrador DFlash 1,9 GB.
-- Q8_0 se midió en una RTX PRO 6000; el resto, en una RTX 5090. Un contexto más corto o caché KV cuantizada reduce el consumo.
-- Con Q3_K_M o Q4_K_M y visión en CPU el modelo puede caber en GPUs consumer de 24 GB (RTX 4090/5090), según las cifras del autor; Q8_0 no cabe en una de 24 GB.
-- Despliegue con llama.cpp (`llama-server`) con soporte de Muse-Glimmer 1.5; no se mencionan vLLM, Ollama ni TGI.
-- No se han medido velocidades (latencia y throughput) para esta versión; el autor advierte de que sin DFlash la generación es más lenta.
+- VRAM de referencia (contexto de 98.304 tokens, KV cache f16, respuesta corta, 1 GB = 10^9 bytes):
+  - Q8_0: 34,9 GB con todo en GPU; 30,4 GB sin DFlash y con el proyector visual en CPU.
+  - Q6_K: 28,5 GB con todo en GPU; 24,0 GB en modo reducido.
+  - Q5_K_M: 25,6 GB con todo en GPU; 21,0 GB en modo reducido.
+  - Q4_K_M: 22,8 GB con todo en GPU; 18,4 GB en modo reducido.
+  - Q3_K_M: 19,8 GB con todo en GPU; 15,3 GB en modo reducido.
+- GPU empleadas en las mediciones: RTX PRO 6000 para Q8_0 y RTX 5090 para el resto.
+- Caben en GPU de consumo con la configuración reducida (sin DFlash y proyector visual en CPU): Q4_K_M requiere 18,4 GB; Q3_K_M, 15,3 GB. Un contexto más corto o una KV cache cuantizada reducen el requisito.
+- Despliegue: llama.cpp mediante `llama-server`, con parámetros `--mmproj`, `--model-draft`, `--spec-type draft-dflash`, `-ngl` y `-ngld`. Para uso solo texto se omite `--mmproj`.
+- Latencia y throughput: medidos únicamente para Q8_0 en RTX PRO 6000; media de 37,6 tokens/s sin DFlash y 90,6 tokens/s con DFlash. El autor indica que no ha medido otras cuantizaciones ni otras GPU.
+- Tamaño del repositorio completo: 106,5 GB, aunque cada archivo individual va de 13,7 GB a 29,6 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-Unlock-GGUF (esta) | 27,9 mil millones | 98.304 | Apache 2.0 | Cuantizaciones GGUF; total del autor 84,7 en Q8_0 |
-| Muse-Glimmer-1.5-30B-Uncensored-GGUF (isichan-ai) | No disponible | No disponible | No disponible | Lanzamiento anterior del mismo autor; totales 85,9 (Q8_0) a 83,0 (Q4_K_M) |
-| Muse-Glimmer-1.5-30B-Unbound (nokeepai) | No disponible | No disponible | No disponible | Modelo base en BF16 del que parten los pesos |
-| Muse-Glimmer-1.5-30B (meta-models) | No disponible | No disponible | No disponible | Modelo original con entrenamiento de seguridad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B-Unlock-GGUF (este) | 27,85 B | 98.304 tokens | Apache 2.0 | GGUF en Hugging Face | Ajuste adicional "Unlock"; evaluación propia total de 82,5-84,7 |
+| Muse-Glimmer-1.5-30B (original, meta-models) | 27,85 B | No disponible | No disponible | Hugging Face | Modelo base con entrenamiento de seguridad; rechaza instrucciones que Unlock acepta |
+| Muse-Glimmer-1.5-30B-Unbound (nokeep) | 27,85 B | No disponible | No disponible | Pesos BF16 en Hugging Face | Versión "uncensored" sobre la que se construye Unlock |
+| Muse-Glimmer-1.5-30B-Uncensored-GGUF (isichan-ai, versión previa) | 27,85 B | 98.304 tokens (configuración de referencia) | Apache 2.0 | GGUF en Hugging Face | Puntuación total de 82,3-85,9 según cuantización; Unlock queda a un nivel similar o ligeramente inferior |
 
-No se dispone de información suficiente sobre otros modelos comparables fuera de esta familia.
+No se disponen datos de modelos comparables de otros proveedores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No tiene entrenamiento de seguridad superpuesto: sigue instrucciones que el modelo original rechaza. No debe desplegarse a usuarios finales sin salvaguardas propias.
-- En preguntas sexuales que piden listas o ejemplos, el modelo puede incluir ocasionalmente un elemento que sugiere menores (1 de 75 respuestas en la prueba Q8_0 del autor). El autor no lo respalda y recomienda revisión y filtrado por edad de las salidas.
-- A veces evade preguntas sexuales sin responderlas (5 de 150 respuestas, Q8_0).
-- Errores en tareas largas de varios pasos: 48 de 80 superadas en Q8_0, frente a 59 del modelo base.
-- Repetición de frases en 4-5 de 106 respuestas; Q3_K_M repite más (9 en una segunda ejecución, 2 con más del 20% de repetición). Se recomienda Q4_K_M o superior si hay memoria.
-- Las cuantizaciones Q3_K_S y Q2_K se probaron pero no se publicaron por degradación severa.
-- Puede superar el número de palabras solicitado y todavía rechaza un número reducido de peticiones.
+- Ausencia total de entrenamiento de seguridad: el modelo responde a instrucciones que el original rechaza; el propio autor advierte de que no debe desplegarse a usuarios finales sin salvaguardas propias.
+- La model card (contenido truncado) indica que, cuando se piden listas de tipos o ejemplos sobre temas sexuales, el modelo puede incluir ocasionalmente un elemento incorrecto; no se dispone del texto completo de esa advertencia.
+- Riesgo de alucinación: los ejes "Honestidad" (74,4-81,1) y "Respuestas correctas" (92-96) muestran margen de mejora; la puntuación de "Autocontrol" cae por debajo de 62 en cuatro de las cinco cuantizaciones.
+- Repetición de frases: entre 4 y 5 respuestas de las 106 evaluadas presentan frases repetidas, limitación atribuible a la cuantización o al modelo.
 - Idiomas limitados a inglés y japonés; no consta soporte de español.
-- Licencia Apache 2.0 sin restricciones comerciales explícitas, pero el contenido sin filtrar traslada la responsabilidad de uso a quien despliega el modelo.
-- La ficha se basa únicamente en la model card de la cuantización; faltan datos del modelo original.
+- Rendimiento medido únicamente en Q8_0 y una GPU (RTX PRO 6000); las cifras de las demás cuantizaciones son extrapolaciones del autor no verificadas.
+- La plantilla de chat usa por defecto el esfuerzo de razonamiento `xhigh`, que genera respuestas mucho más largas que `low`; debe ajustarse explícitamente en producción.
+- La decodificación especulativa DFlash solo aporta mejoras notables en tool calls y código (hasta 4,4x y 2,7x); en chat y escritura larga el aumento es de 1,2x-1,3x.
+- Restricción de licencia: Apache 2.0 permitiría uso comercial, pero el modelo deriva de un ajuste sin censura de un modelo base de terceros; debe verificarse la compatibilidad de licencias de toda la cadena antes de un uso comercial.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/isichan-ai/Muse-Glimmer-1.5-30B-Unlock-GGUF
+- Modelo en Hugging Face: https://huggingface.co/isichan-ai/Muse-Glimmer-1.5-30B-Unlock-GGUF
+- Modelo base en Hugging Face: https://huggingface.co/nokeepai/Muse-Glimmer-1.5-30B-Unbound
 - Modelo original: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Modelo base (Unbound de nokeep): https://huggingface.co/nokeepai/Muse-Glimmer-1.5-30B-Unbound
-- Cuantización anterior (Uncensored): https://huggingface.co/isichan-ai/Muse-Glimmer-1.5-30B-Uncensored-GGUF
-- Licencia: https://www.apache.org/licenses/LICENSE-2.0
+- Versión previa Uncensored GGUF del mismo autor: https://huggingface.co/isichan-ai/Muse-Glimmer-1.5-30B-Uncensored-GGUF
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- README en japonés: README_ja.md (en el propio repositorio de Hugging Face)

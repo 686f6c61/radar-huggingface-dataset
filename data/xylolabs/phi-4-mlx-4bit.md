@@ -2,90 +2,92 @@
 
 ## Resumen
 
-phi-4-MLX-4bit es una cuantizacion a 4 bits del modelo microsoft/phi-4, publicada por Xylolabs para su uso con el framework MLX de Apple en chips Apple Silicon. Se distribuye en formato safetensors compatible con la libreria mlx y la herramienta ml-explore/mlx-lm, con un tamano de repositorio de 8,6 GB. El modelo base phi-4 es un transformer denso de la familia phi-3 orientado a generacion de texto, conversacion y razonamiento.
+phi-4-MLX-4bit es una cuantización a 4 bits en formato MLX del modelo microsoft/phi-4, publicada por Xylolabs para su ejecución en Apple Silicon mediante la librería `mlx-lm`. El modelo resuelve el problema de desplegar un modelo de ~14 000 millones de parámetros en equipos Mac con memoria unificada limitada (desde 16 GB en un MacBook Air o Mac mini), manteniendo una fidelidad respecto a la referencia BF16 medida en divergencia KL y acuerdo top-1.
 
-La relevancia de esta distribucion radica en que permite ejecutar phi-4 en equipos de consumo de Apple con memoria unificada desde 16 GB, reduciendo el peso de los pesos de aproximadamente 15,6 GB (en su variante MLX de 8 bits) a unos 8,57 GB, a cambio de una perdida medible de fidelidad frente a la referencia BF16: divergencia KL media de 0,022090 en WikiText-2 y una tasa de acuerdo top-1 del 92,37 %. La model card documenta explicitamente esa relacion entre compresion y degradacion, lo que facilita decisiones de despliegue.
+La cuantización emplea OBS (Optimal Brain Surgeon) con precisión mixta: capas de 4, 6 y 8 bits con grupos afines de tamaño 64, y normas, escalas y sesgos en BF16. El repositorio ocupa 8,6 GB y se publica bajo licencia MIT, lo que permite uso comercial sin restricciones adicionales. La ventana de contexto soportada varía según el hardware: 8K en equipos de 16 GB y 32K en configuraciones de 24 GB o superiores.
 
-El modelo se publica bajo licencia MIT, lo que simplifica su uso en productos y pipelines, y esta acompanado por una variante MLX de 8 bits del mismo autor para escenarios donde la fidelidad numerica prioriza sobre el ahorro de memoria.
+Su relevancia actual radica en que demuestra que un modelo de 14B con buena precisión numérica (92,37 % de acuerdo top-1 en WikiText-2) cabe en un portátil Apple de 16 GB, abriendo la puerta a despliegues locales sin GPU dedicada ni servicios en la nube.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia phi-3, segun etiquetas del repo); detalles internos no disponibles |
-| Parametros totales | no disponible (el recuento del repo no esta verificado) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 8K en equipos de 16 GB de memoria unificada; 32K desde 24 GB (segun la model card) |
-| Tipos de cuantizacion | 4 bits con cuantizacion mixta 4/6/8 bits, affine g=64, OBS; normas, escalas y sesgos en BF16 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer denso, familia phi3 (según tags del repositorio) |
+| Parametros totales | No especificado en la información disponible (basado en microsoft/phi-4) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 8K con 16 GB de memoria unificada; 32K con 24 GB o más (según tabla de hardware del autor) |
+| Tipos de cuantizacion | 4 bits OBS con precisión mixta (4/6/8 bits), grupos afines g=64, normas/escalas/sesgos en BF16 |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (formato MLX) |
+| Formato de pesos | safetensors (MLX, librería `mlx`) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo base: solo indica que deriva de microsoft/phi-4 (tag phi3) y que es un modelo de generacion de texto conversacional. Tampoco se documentan los datos de entrenamiento del modelo original (numero de tokens, composicion del dataset ni fases de RLHF o DPO), por lo que esos datos deben consultarse en la ficha de microsoft/phi-4.
+El modelo hereda la arquitectura transformer densa de microsoft/phi-4 (referencia `²2db69c1c`), presentado en los tags del repositorio como familia phi3. Xylolabs aplica una cuantización de posentrenamiento con OBS (Optimal Brain Surgeon) y precisión mixta, asignando 4, 6 u 8 bits según la sensibilidad de cada capa, con grupos afines de 64 elementos. Las normas, escalas y sesgos se mantienen en BF16 para reducir la degradación.numérica.
 
-La innovacion tecnica de esta distribucion esta en el proceso de cuantizacion: se aplica una cuantizacion mixta con precisiones de 4, 6 y 8 bits asignadas con criterio OBS (Optimal Brain Surgeon, correccion de errores por importancia de pesos), con grupos affine de 64 elementos y manteniendo las normas, escalas y sesgos en BF16. El resultado son 8,57 GB de pesos que, segun la medicion del autor frente a la referencia BF16, conservan una divergencia KL de 0,011095 y un acuerdo top-1 del 95,12 % en prosa reservada (held-out), y 0,022090 y 92,37 % respectivamente en WikiText-2. La variante de 8 bits del mismo autor alcanza una divergencia KL de 0,000678 en WikiText-2 y 97,91 % de acuerdo top-1 con 15,58 GB de pesos.
+El autor no documenta el proceso de entrenamiento original de phi-4 (composición del dataset, número de tokens, si hubo RLHF o DPO), por lo que esa información figura como no disponible. La innovación técnica destacable de esta release es la estrategia de cuantización mixta con OBS: frente a la referencia BF16, reporta una KL media de 0,022090 y 92,37 % de acuerdo top-1 en WikiText-2, y KL de 0,011095 con 95,12 % top-1 en prosa reservada. Además se publica una variante de 8 bits (Xylolabs/phi-4-MLX-8bit, 15,58 GB) con KL de 0,000678 y 97,91 % top-1 en WikiText-2.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en pipeline text-generation.
-- Razonamiento y resolucion de problemas por la herencia de phi-4 como modelo base (sin datos especificos publicados por el cuantizador).
-- Ejecucion local en Apple Silicon mediante MLX y mlx-lm, con ventana de contexto de 8K a 32K segun la memoria disponible.
-- Muestreo e inferencia con la CLI mlx_lm.generate y la API de ml-explore/mlx-lm.
-- Cualquier capacidad adicional del modelo base (codigo, matematicas, tool calling, agentes) no esta documentada en la informacion disponible para esta cuantizacion.
+- Generación de texto conversacional, tal como indica el pipeline `text-generation` y el tag `conversational`.
+- Razonamiento y matemáticas: capacidades heredadas de microsoft/phi-4 (no verificadas en esta cuantización con benchmarks propios).
+- Generación de código: capacidad heredada de microsoft/phi-4 (no verificada con benchmarks propios).
+- Soporte de tool calling / function calling: no disponible explícitamente en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no documentado en la model card más allá de la mención del prompt de inicio rápido para agentes de programación.
+- Capacidades multilingües: no disponible (el campo de idiomas figura como no disponible).
+- Modo de pensamiento o etiquetas think: no se menciona en la información disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local en MacBook Air o Mac mini de 16 GB: el modelo cabe en 8,57 GB de pesos y permite conversaciones multi-turno con hasta 8K tokens de contexto sin depender de servicios en la nube.
-- Procesamiento de documentos medios en MacBook Pro de 24 GB o mas: con 32K tokens de contexto se pueden resumir o extraer informacion de contratos, informes o articulos sin salir del equipo, lo que es util en entornos con requisitos de privacidad.
-- Prototipado y evaluacion de aplicaciones de IA en desarrollo: la licencia MIT y la disponibilidad de una variante de 8 bits permiten integrar el modelo en pruebas unitarias y comparar fidelidad frente a memoria consumida.
-- Generacion de texto offline en entornos sin conectividad o con restricciones de red, como trabajo de campo, auditorias o entornos aislados, usando la CLI de mlx-lm.
-- Investigacion sobre cuantizacion: las cifras de KL y acuerdo top-1 frente a BF16 en WikiText-2 y prosa reservada sirven de referencia reproducida para comparar esquemas de cuantizacion mixta OBS con otras tecnicas.
-- Automatizacion de tareas de redaccion y clasificacion de textos en lotes sobre macOS: el formato MLX aprovecha la memoria unificada del chip y evita la gestion manual de VRAM, lo que simplifica scripts de procesamiento por lotes.
+- Asistente de código local en Mac: el modelo puede invocarse con `mlx_lm.generate` desde la terminal o integrarse en editores y agentes de programación locales, aprovechando que cabe en un MacBook Air de 16 GB sin GPU dedicada.
+- Atención al cliente automatizada: con hasta 32K de contexto en equipos de 24 GB o más, el modelo puede gestionar conversaciones multi-turno con historial extendido y documentación de referencia dentro del mismo contexto.
+- Generación y revisión de documentación técnica: el modelo puede producir borradores de documentación y reescribir secciones largas usando la ventana de 32K, con la ventaja de ejecución 100 % local que elimina la exposición de datos internos a terceros.
+- Prototipado y evaluación de modelos en investigación: investigadores pueden ejecutar comparativas locales frente a la referencia BF16 midiendo KL y acuerdo top-1, tal como documenta el autor en su tabla de precisión.
+- Educación y experimentación offline: en entornos sin acceso a internet o sin presupuesto de API, el modelo sirve como base para demostraciones de prompting, fine-tuning ligero y análisis de cuantización en Apple Silicon.
+- Preprocesado y resumen de contenido en pipelines locales: con 8K de contexto en equipos de 16 GB, se puede usar para resumir artículos, extraer entidades o clasificar textos dentro de un flujo automatizado en un Mac mini de escritorio.
+- Despliegue embebido en aplicaciones macOS: al usar MLX y safetensors, puede integrarse en apps nativas de Apple Silicon mediante el framework de MLX, evitando dependencias de CUDA o servicios externos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tarea (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card unicamente reporta metricas de fidelidad de cuantizacion frente a la referencia BF16:
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor sí publica métricas de fidelidad de cuantización frente a la referencia BF16:
 
-| Variante | Tamano | WikiText-2 KL | WikiText-2 top-1 | Held-out KL | Held-out top-1 |
+| Variante | Tamaño | WikiText-2 KL | WikiText-2 top-1 | Held-out KL | Held-out top-1 |
 |---|---:|---:|---:|---:|---:|
-| Xylolabs MLX 4-bit OBS (esta) | 8,57 GB | 0,022090 | 92,37 % | 0,011095 | 95,12 % |
+| Xylolabs MLX 4-bit OBS (esta release) | 8,57 GB | 0,022090 | 92,37 % | 0,011095 | 95,12 % |
 | Xylolabs MLX 8-bit | 15,58 GB | 0,000678 | 97,91 % | 0,000487 | 98,37 % |
 
 ## Requisitos de hardware
 
-- Memoria unificada para inferencia: los pesos ocupan 8,57 GB; con 16 GB el modelo entra con contexto de 8K, y desde 24 GB admite 32K.
-- Equipos documentados por el autor: MacBook Air y Mac mini (16 GB), MacBook Pro y Mac mini (24, 36, 48 y 64 GB), Mac Studio (64 y 128 GB) y Mac Studio Ultra (256 GB).
-- No se documenta soporte de GPU NVIDIA ni AMD: el formato MLX esta orientado a Apple Silicon.
-- Opciones de despliegue: MLX y ml-explore/mlx-lm (CLI mlx_lm.generate y API). No se mencionan vLLM, llama.cpp, Ollama ni TGI para este repositorio.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Memoria unificada estimada: 16 GB para contexto de 8K; 24, 36, 48, 64, 128 y 256 GB para contexto de 32K, según la tabla oficial del autor.
+- Equipos compatibles listados por el autor: MacBook Air, Mac mini, MacBook Pro, Mac Studio y Mac Studio Ultra (todos con Apple Silicon, requisito de MLX).
+- Cabe en GPU de consumidor de Apple Silicon (16 GB de memoria unificada), lo que equivale en práctica a un MacBook Air base.
+- Despliegue: `mlx_lm.generate --model Xylolabs/phi-4-MLX-4bit --prompt "Hello"`. Opciones alternativas como vLLM, llama.cpp, Ollama o TGI no están soportadas en la información disponible, ya que el formato es MLX y la librería indicada es `mlx`.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato / precision | Tamano | Contexto | Licencia |
-|---|---|---|---|---|---|
-| Xylolabs/phi-4-MLX-4bit | no disponible | MLX, cuantizacion mixta 4/6/8 bits | 8,57 GB | 8K-32K | MIT |
-| Xylolabs/phi-4-MLX-8bit | no disponible | MLX, 8 bits | 15,58 GB | 8K-32K | MIT (segun el repositorio hermano) |
-| microsoft/phi-4 | no disponible en esta informacion | BF16 (referencia) | no disponible | no disponible | MIT (segun la ficha del modelo base) |
-
-No hay datos disponibles para comparar el rendimiento de estas variantes con alternativas de otros formatos de cuantizacion, como GGUF o AWQ, ya que la model card solo compara contra la variante MLX de 8 bits del mismo autor y contra la referencia BF16 en metricas de KL y acuerdo top-1.
+| Modelo | Tamaño | Precisión | Contexto | Licencia | Plataforma |
+|---|---:|---|---:|---|---|
+| phi-4-MLX-4bit (esta release) | 8,57 GB | 4-bit OBS mixto (4/6/8) | 8K/32K según RAM | MIT | Apple Silicon (MLX) |
+| Xylolabs/phi-4-MLX-8bit | 15,58 GB | 8-bit (ver BENCHMARKS.md del autor) | no disponible | MIT | Apple Silicon (MLX) |
+| microsoft/phi-4 (referencia BF16) | no disponible en la información | BF16 | no disponible | MIT | multiplataforma |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 4 bits introduce una degradacion medible frente a BF16: divergencia KL de 0,022090 en WikiText-2 y acuerdo top-1 del 92,37 %, por lo que se espera un aumento de errores en tareas sensibles a la precision numerica.
-- El formato MLX solo es ejecutable en Apple Silicon; no sirve directamente en GPU NVIDIA, CPU Linux o GPUs de escritorio.
-- La ventana de contexto efectiva depende de la memoria del equipo: queda limitada a 8K en configuraciones de 16 GB de memoria unificada.
-- El recuento de parametros no esta verificado y no debe inferirse el tamano real del modelo a partir del metadata del repositorio.
-- No se documentan sesgos, idiomas soportados ni restricciones de uso especificas; la licencia MIT no impone restricciones comerciales, pero conviene revisar las condiciones del modelo base microsoft/phi-4.
-- El repositorio tiene 262 descargas y 0 likes, y una unica version publicada por un autor tercero; no existe validacion independiente de las metricas reportadas ni un conjunto de pruebas de calidad de tarea publico.
-- Riesgo de alucinacion no evaluado en esta distribucion; al provenir de phi-4, hereda las limitaciones del modelo base, no documentadas aqui.
+- Al ser una cuantización de 4 bits, existe degradación medible frente a BF16: 92,37 % de acuerdo top-1 en WikiText-2 implica aproximadamente un 7,6 % de tokens en los que el modelo 4-bit difiere de la referencia en la predicción más probable.
+- La model card no documenta sesgos conocidos; al heredar la base de microsoft/phi-4, arrastra los sesgos de su dataset de entrenamiento, que no se detalla en la información proporcionada.
+- Riesgo de alucinación: no se han publicado métricas de tareas que permitan cuantificarlo en esta cuantización.
+- No se especifican los idiomas soportados; no se recomienda asumir cobertura multilingüe sin verificación.
+- Restricción de hardware: MLX solo funciona en Apple Silicon; no es desplegable en GPU NVIDIA o AMD sin reconversión del formato de pesos.
+- La restricción de contexto (8K en 16 GB, 32K en 24 GB o más) está marcada por el autor como límite práctico según memoria unificada, no necesariamente como límite del modelo original.
+- Licencia MIT: permite uso comercial y modificación sin restricciones adicionales documentadas en la información proporcionada.
+- El campo de recuento de parámetros del repositorio no está verificado; no debe usarse para inferir el tamaño efectivo de la cuantización.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/phi-4-MLX-4bit
-- Modelo base: https://huggingface.co/microsoft/phi-4
-- Variante 8 bits del mismo autor: https://huggingface.co/Xylolabs/phi-4-MLX-8bit
-- Guia de ejecucion: https://modelzoo.xylolabs.com/m/phi-4-mlx-4bit/
-- Repositorio ml-explore/mlx-lm: https://github.com/ml-explore/mlx-lm
-- Repositorio del autor: https://github.com/XylolabsInc/tensix-bfp-gptq
+- [Hugging Face: Xylolabs/phi-4-MLX-4bit](https://huggingface.co/Xylolabs/phi-4-MLX-4bit)
+- [Model Zoo run guide](https://modelzoo.xylolabs.com/m/phi-4-mlx-4bit/)
+- [ml-explore/mlx-lm (GitHub)](https://github.com/ml-explore/mlx-lm)
+- [microsoft/phi-4 (Hugging Face)](https://huggingface.co/microsoft/phi-4)
+- [Xylolabs/phi-4-MLX-8bit (Hugging Face)](https://huggingface.co/Xylolabs/phi-4-MLX-8bit)
+- [BENCHMARKS.md (repositorio del modelo)](./BENCHMARKS.md)

@@ -2,137 +2,106 @@
 
 ## Resumen
 
-Keystone AEC 35B es un modelo de lenguaje de pesos abiertos especializado en el sector AEC (arquitectura, ingeniería y construcción), desarrollado por Constructelligence. Se distribuye como cuantización GGUF de Qwen/Qwen3.6-35B-A3B, un modelo base Mixture of Experts de ~35B parámetros totales (34.660.610.688 según metadatos del Hub) con unos 3B parámetros activos, y está afinado para tareas de presupuestación, planificación, contratos, control de costes y cálculos civiles.
+Keystone-AEC-35B es un modelo de lenguaje de pesos abiertos especializado en arquitectura, ingeniería y construcción (AEC, por sus siglas en inglés), publicado por constructelligence bajo licencia Apache 2.0. Se distribuye en formato GGUF y deriva de Qwen/Qwen3.6-35B-A3B, un modelo MoE de 35B de parámetros totales y aproximadamente 3B activos, con capacidad de procesamiento multimodal imagen-texto. El objetivo del modelo es cubrir tareas de presupuestación, planificación de obra, control de costes, contratos, cálculos civiles y lectura de archivos técnicos (PDF, Excel, IFC y DXF) en entornos locales.
 
-Su rasgo diferencial es que combina el modelo con un runtime abierto que le permite ejecutar Python para hacer la aritmética en lugar de estimarla, y leer ficheros PDF, Excel, IFC y DXF. Según la model card, alcanza 80/84 (95%) en 84 tareas expertas de construcción con el runtime y 68/84 (81%) con un bucle de herramientas estándar, y 45/48 (94%) en tareas de lectura de ficheros. Todo el material de evaluación (semillas, transcripciones, comparativas) es público.
+La propuesta diferencial es ejecutar todo en una sola máquina con aproximadamente 20 GB de VRAM o memoria unificada, sin depender de APIs en la nube, y con soporte para tool calling y MCP que permite al modelo escribir código Python para realizar los cálculos en lugar de estimarlos. Se distribuye en cuantizaciones GGUF para llama.cpp y Ollama, y añade un runtime específico ("Keystone runtime") que mejora el acceso a archivos.
 
-Con licencia Apache 2.0 y un peso de repositorio de 18,6 GB, está pensado para ejecutarse en local con unos 20 GB de VRAM o memoria unificada, lo que lo sitúa en el rango de una estación de trabajo con GPU de gama alta para consumo o una GPU de centro de datos pequeña.
+El modelo se encuentra en estado de vista previa (v0.1) y su relevancia actual reside en que ofrece una alternativa local y auditable a modelos propietarios para flujos de trabajo AEC que manejan información sensible de proyectos (planos, mediciones, presupuestos y contratos) y requieren trazabilidad.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) derivada de Qwen/Qwen3.6-35B-A3B; detalles internos del base no disponibles en la informacion proporcionada |
-| Parametros totales | 34.660.610.688 (~35B) |
-| Parametros activos | ~3B segun la denominacion "35B-A3B" del modelo base (cifra exacta no disponible) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | GGUF cuantizado con imatrix (tag `imatrix`); niveles concretos de cuantizacion no disponibles |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | Transformer Mixture of Experts (MoE), modelo base Qwen/Qwen3.6-35B-A3B |
+| Parámetros totales | 34.660.610.688 (aproximadamente 34,7B) |
+| Parámetros activos | No disponible de forma explícita; el modelo base Qwen3.6-35B-A3B indica aproximadamente 3B activos en su nomenclatura |
+| Longitud de contexto | No disponible de forma explícita; el ejemplo de lanzamiento con llama-server usa `-c 32768` |
+| Tipos de cuantización | GGUF, con variantes mencionadas en la documentación como IQ4_XS y cuantizaciones generadas con imatrix |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (libreria `gguf`, compatible con llama.cpp) |
+| Formato de pesos | GGUF (safetensors no disponible en este repositorio) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.6-35B-A3B, una arquitectura Mixture of Experts de ~35B parámetros totales y ~3B activos. Sobre esa base, Constructelligence aplica un ajuste específico para el dominio de construcción, con soporte de tool calling, ejecución de código Python y lectura de ficheros técnicos. La model card no detalla el volumen de tokens de entrenamiento, la composición del dataset de ajuste ni si se emplearon técnicas de RLHF o DPO; esos datos figuran como no disponibles.
+El modelo es una cuantización especializada del modelo base Qwen/Qwen3.6-35B-A3B, que emplea una arquitectura Mixture of Experts con 34,66B de parámetros totales. La variante `-A3B` del nombre base indica que solo se activan aproximadamente 3B de parámetros por token, lo que reduce el coste computacional comparado con un modelo denso de tamaño similar. La model card declara `pipeline_tag: image-text-to-text`, por lo que el modelo conserva la capacidad multimodal de entrada imagen-texto del base, útil para leer planos e imágenes de obra.
 
-La innovación técnica destacable no está en la arquitectura del transformer, sino en el ecosistema que lo acompaña: un runtime proxy (carpeta `runtime/` del repositorio) que reintenta respuestas cortadas a mitad de una llamada a herramienta, repara imports fallidos y evita bucles de error, además de un servidor MCP (`keystone-aec-mcp`) que expone herramientas de manejo de ficheros a clientes como Claude Desktop o Cursor. El autor advierte explícitamente de que la puntuación de 95% corresponde al modelo ejecutado a través de ese runtime; los pesos por sí solos, en un cliente propio, se comportan como la columna de bucle de herramientas estándar (81%).
+No se han publicado en la información disponible detalles sobre el número de tokens de entrenamiento, la composición del dataset de ajuste fino ni si se emplearon técnicas de RLHF o DPO. La documentación tampoco detalla si la cuantización se realizó con un proceso imatrix específico (aunque la etiqueta `imatrix` aparece entre las tags del repositorio). La principal innovación técnica declarada es el "Keystone runtime", un entorno de ejecución abierto que facilita el acceso a archivos PDF, Excel, IFC y DXF y que mejora los resultados frente a un bucle de herramientas estándar (95% frente a 81% en el conjunto de 84 tareas expertas declarado por el autor).
 
 ## Capacidades
 
-- Generación de texto conversacional orientada a gestión de obra y oficina técnica.
-- Presupuestación, estimación de costes, control de costes y elaboración de libros de costes (cost ledgers).
-- Certificaciones de obra (pay applications), nivelación de ofertas (bid leveling) y análisis de retrasos.
-- Planificación y calendarios de obra, incluido movimiento de tierras (earthwork mass haul).
-- Análisis de WIP y costes de proyecto.
-- Cálculos civiles y aritmética fiable mediante ejecución de Python (`run_python`) hasta 12 turnos por tarea.
-- Lectura de ficheros PDF, Excel, IFC (BIM) y DXF (planos).
-- Soporte de tool calling / function calling y de agentes con razonamiento de varios pasos.
-- Integración con MCP para clientes de escritorio.
-- Idioma: ingles únicamente.
+- Generación de texto técnico especializado en construcción, arquitectura e ingeniería (estimación de costes, planificación, control de costes, análisis de retrasos).
+- Procesamiento multimodal de imágenes y planos de planta (`image-text-to-text`).
+- Lectura y análisis de archivos PDF, Excel, IFC y DXF mediante el runtime Keystone o las herramientas MCP.
+- Soporte de tool calling y function calling, con integración MCP (Model Context Protocol) para clientes como Claude Desktop y Cursor.
+- Capacidad de generar código Python para ejecutar cálculos de ingeniería (dimensionamiento de vigas, movimiento de tierras, ruta crítica de planificación) en lugar de estimarlos de forma textual.
+- Razonamiento multi-paso y uso de agentes para tareas de consultoría técnica sobre documentos.
+- Soporte monolingüe en inglés (no se declara soporte multilingüe).
+- Capacidad conversacional (etiqueta `conversational`).
+- Cálculos estructurales, mecánicos, eléctricos y civiles según la documentación del autor.
 
 ## Casos de uso
 
-- Presupuestación automatizada: el modelo genera y ejecuta scripts de Python para calcular partidas y totales a partir de un pliego en PDF o de un libro de estimación en Excel, evitando errores de aritmética manual.
-- Auditoría de estimaciones: carga un workbook de Excel y comprueba totales, partidas y coherencias; en las pruebas del autor resolvió 12/12 tareas de auditoría.
-- Control de costes y WIP: procesa libros de costes y certificaciones de obra para cuadrar importes y detectar desviaciones, un caso donde el runtime aporta la mayor mejora (de 0/12 a 12/12 según la model card).
-- QA de modelos BIM (IFC): inspecciona un modelo IFC y responde consultas de cambios, conteos y comprobaciones; obtuvo 11/12 en tareas de este tipo.
-- Lectura de planos DXF: extrae superficies, longitudes y conteos (por ejemplo, clasificaciones de resistencia al fuego) desde dibujos de planta; 10/12 en las pruebas del autor.
-- Análisis de retrasos y nivelación de ofertas: compara calendarios y ofertas de contratistas mediante tool calling, con capacidad de razonamiento en varios pasos.
-- Asistente privado en entorno MCP: desplegado sobre Claude Desktop o Cursor con `keystone-aec-mcp`, permite consultar los ficheros de proyecto sin que salgan de la máquina, un requisito habitual en expedientes contractuales.
+- **Auditoría de modelos BIM**: el modelo puede recibir un archivo IFC y responder consultas del tipo "¿qué puertas cortafuegos de la planta 2 no tienen clasificación de resistencia al fuego?". El proceso se beneficia del soporte nativo de lectura de IFC y de tool calling para filtrar elementos.
+- **Mediciones (quantity takeoff) a partir de planos DXF**: a partir de un DXF, el modelo puede totalizar áreas de habitaciones por capa y nombre de estancia, una tarea repetitiva que el modelo resuelve leyendo atributos del archivo mediante herramientas.
+- **Auditoría de presupuestos en Excel**: el modelo puede detectar líneas en las que el producto de cantidad por precio unitario no coincide con el total, lo que permite validar presupuestos antes de su aprobación.
+- **Revisión de especificaciones y contratos en PDF**: identificación de cláusulas (por ejemplo, retenciones) y extracción del texto y número de página para citación, aprovechando la capacidad de lectura de PDF y de generación de respuestas con referencias.
+- **Planificación y análisis de retrasos**: el modelo puede calcular la ruta crítica y el margen total (float) de actividades a partir de una tabla de programación, escribiendo el código Python que ejecuta el cálculo.
+- **Control de costes y certificaciones de pago**: el modelo compara una certificación de subcontratista con el cuadro de precios, aplicando retenciones y validando importes.
+- **Asistente técnico local para despachos de ingeniería**: al ejecutarse en local con GGUF (llama.cpp u Ollama), permite usar documentación sensible de proyectos sin enviarla a servicios en la nube, cumpliendo requisitos de confidencialidad.
+- **Generación de scripts Python para cálculos de ingeniería civil**: por ejemplo, cálculo de volúmenes de desmonte y terraplén a partir de una malla de cotas puntuales, o dimensionamiento de viguetas de madera con comprobaciones normativas.
 
 ## Benchmarks y rendimiento
 
-Tareas expertas de ConstructBench (84 tareas frescas, semilla 20261216, temperatura 0, hasta 12 turnos):
-
-| Tipo de tarea | Bucle de herramientas estandar | Con runtime de Keystone |
-|---|---|---|
-| Libros de costes (cost ledgers) | 0 / 12 | 12 / 12 |
-| Certificaciones de obra | 12 / 12 | 12 / 12 |
-| Movimiento de tierras | 12 / 12 | 12 / 12 |
-| Calendarios de planificacion | 11 / 12 | 11 / 12 |
-| Nivelacion de ofertas | 11 / 12 | 11 / 12 |
-| Analisis de retrasos | 10 / 12 | 11 / 12 |
-| WIP / coste de proyecto | 12 / 12 | 11 / 12 |
-| **Total** | **68 / 84 (81%)** | **80 / 84 (95%)** |
-
-Comparativa con otro modelo abierto de construccion (mismas 84 tareas, ambos con el runtime de Keystone):
-
-| Modelo | Correctas | Sin respuesta enviada |
-|---|---|---|
-| Keystone AEC 35B | 80 / 84 | 3 |
-| Flywheel construction 35B (fichero Q4_K_M) | 69 / 84 | 16 |
-
-Segun el autor, Keystone resolvió en solitario 14 tareas que Flywheel no resolvió, y Flywheel resolvió 3 que Keystone no resolvió (McNemar p = 0,013). El autor advierte de que el runtime se ajustó sobre fallos de Keystone, los ficheros tienen cuantizaciones distintas y las tareas son sintéticas y propias.
-
-Comparativa con modelos alojados (conjunto antiguo de 84 tareas, semilla 20261015):
-
-| Modelo | Correctas |
-|---|---|
-| Claude Haiku 5.5 | 100% |
-| DeepSeek Flash | 98% |
-| Keystone AEC 35B | 93% (78 / 84) |
-
-El autor indica que estos modelos alojados eran de gama baja y que no se volvieron a ejecutar sobre la semilla nueva; además, el runtime se ajustó con fallos de este conjunto, por lo que el 78 debe tratarse como cota superior.
-
-Tareas de ficheros (PDF, Excel, IFC, DXF; 48 tareas frescas):
-
-| Tipo de fichero | Keystone + runtime (frescas) | Tareas anteriores antes del arreglo | Modelo 4B, tareas anteriores |
+| Tarea | Conjunto de evaluación | Métrica | Resultado |
 |---|---|---|---|
-| PDF | 12 / 12 | 12 / 12 | 0 / 12 |
-| Excel | 12 / 12 | 10 / 12 | 4 / 12 |
-| IFC | 11 / 12 | 8 / 12 | 1 / 12 |
-| DXF | 10 / 12 | 4 / 12 | 2 / 12 |
-| **Total** | **45 / 48 (94%, IC 95% 83-98%)** | **34 / 48** | **7 / 48** |
+| Tareas expertas de construcción | ConstructBench expert, 84 tareas nuevas, con runtime Keystone | Accuracy (tareas resueltas) | 95,2% (80 de 84) |
+| Tareas con archivos PDF, Excel, IFC y DXF | ConstructBench files, 48 tareas nuevas, con runtime Keystone | Accuracy (tareas resueltas) | 93,8% (45 de 48) |
+
+Datos adicionales declarados en la model card (no verificados):
+
+- 81% con un bucle de herramientas estándar (frente al 95% con runtime Keystone) sobre las 84 tareas expertas.
+- 80 de 84 frente a 69 de 84 frente a Flywheel, otro modelo abierto de construcción construido sobre la misma base, ambos con el runtime Keystone.
+- 78 de 84 (93%) sobre un conjunto antiguo de 84 tareas, frente a 98% de DeepSeek Flash y 100% de Claude Haiku 5.5 en las mismas tareas.
+- En tareas de archivo, 45 de 48 en tareas nuevas; 34 de 48 en tareas anteriores antes de la corrección de acceso a archivos del runtime; 7 de 48 para un modelo de 4B en esas mismas tareas.
 
 ## Requisitos de hardware
 
-- El autor indica que el modelo funciona en una sola maquina con unos 20 GB de GPU o memoria unificada.
-- El repositorio GGUF ocupa 18,6 GB, por lo que la cuantizacion publicada cabe en GPUs de 24 GB (RTX 4090, RTX 3090, L4 de 24 GB) y en sistemas con memoria unificada de 24 GB o mas (Apple Silicon de gama alta).
-- GPU de centro de datos: cabe holgadamente en A100 40/80 GB y H100; tambien en A10G/L40S de 24 GB.
-- Opciones de despliegue: llama.cpp (libreria nativa del repositorio) y servidores compatibles con GGUF; la etiqueta `endpoints_compatible` del Hub indica compatibilidad con inference endpoints. El autor proporciona ademas un runtime proxy y un servidor MCP.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Para el modelo base de 35B en precision completa (no esta versión GGUF) haria falta mucho mas VRAM; la distribucion publicada es exclusivamente cuantizada.
+- **VRAM o memoria unificada estimada**: aproximadamente 20 GB según el propio autor, en cuantizaciones de 4 bits (por ejemplo, IQ4_XS). El repositorio completo ocupa 18,6 GB en disco, repartido entre las distintas cuantizaciones GGUF.
+- **GPU recomendadas**: no se han publicado GPU específicas probadas por el autor. Por tamaño, una GPU con 24 GB de VRAM (RTX 4090, RTX A5000) o superior (A6000, A100 40/80 GB, H100) permite la ejecución completa con contexto extendido.
+- **¿Cabe en GPU de consumo?** Sí, en tarjetas de 24 GB (RTX 3090, RTX 4090) si se emplea una cuantización de 4 bits y un contexto moderado. En tarjetas con menos VRAM requeriría reducir contexto o descargar parcialmente capas a CPU mediante llama.cpp.
+- **Memoria unificada**: equipos Apple Silicon con 32 GB o más de memoria unificada podrían ejecutarlo, según la referencia del autor a "unified memory".
+- **Opciones de despliegue**: llama.cpp (`llama-server -hf constructelligence/Keystone-AEC-35B-GGUF:IQ4_XS --jinja -c 32768`) y Ollama (`ollama run hf.co/constructelligence/Keystone-AEC-35B-GGUF:IQ4_XS`). Ollama ejecuta el modelo sin el runtime Keystone, por lo que se pierden las mejoras de acceso a archivos.
+- **Latencia y throughput**: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (tareas propias) | Licencia | Disponibilidad |
+| Modelo | Parámetros totales | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Keystone AEC 35B (GGUF) | ~35B totales, ~3B activos | No disponible | 80/84 (95%) con runtime; 68/84 sin el | Apache 2.0 | Hugging Face (GGUF) |
-| Flywheel construction 35B | ~35B (misma base Qwen3.6-35B-A3B) | No disponible | 69/84 (82%) con runtime de Keystone; 16 sin respuesta | No disponible | Hugging Face (Q4_K_M) |
-| Qwen3.6-35B-A3B (base) | ~35B totales, ~3B activos | No disponible | No medido en tareas de construccion | Segun modelo base (no disponible) | Hugging Face |
-| Modelo 4B de referencia del autor | ~4B | No disponible | 7/48 en tareas de ficheros (tareas anteriores) | No disponible | No disponible |
-
-Advertencia del autor sobre la comparativa con Flywheel: los modelos usan cuantizaciones diferentes, Flywheel se ejecuto con el tokenizador base de Qwen y las tareas son sinteticas de Constructelligence; el autor afirma no conocer otros modelos abiertos de construccion comparados.
+| Keystone-AEC-35B-GGUF | 34,66B (MoE) | No disponible (ejemplo con 32.768) | 80/84 en ConstructBench expert con runtime Keystone | Apache 2.0 | Hugging Face (GGUF) |
+| Flywheel | No disponible | No disponible | 69/84 en ConstructBench expert con runtime Keystone | No disponible | Modelo abierto según la model card |
+| DeepSeek Flash | No disponible | No disponible | 98% en un conjunto antiguo de 84 tareas | No disponible (cerrado) | Servicio en la nube |
+| Claude Haiku 5.5 | No disponible | No disponible | 100% en un conjunto antiguo de 84 tareas | No disponible (cerrado) | Servicio en la nube |
 
 ## Limitaciones y advertencias
 
-- Version v0.1 preview: cambios de comportamiento y de resultados esperables en futuras iteraciones.
-- El 95% reportado depende del runtime incluido; sin el, en un cliente propio, el rendimiento equivale al 81%. No presentar la cifra de 95% como resultado de los pesos en solitario.
-- Las tareas de benchmark son sinteticas y generadas por Constructelligence; la comparativa con Flywheel favorece a Keystone porque el runtime se ajusto sobre sus propios fallos.
-- Idiomas: solo ingles. No se documenta soporte de castellano.
-- No se documenta la longitud de contexto; no asumir ventanas largas sin verificar en el fichero GGUF.
-- Riesgo de alucinacion: la mitigacion del autor es delegar el calculo a Python, pero las respuestas de conteo o interpretacion de planos DXF fallaron en 2 de 12 tareas; conviene validar extracciones de area, longitud y conteos.
-- Los fallos en tareas de ficheros del conjunto nuevo fueron respuestas incorrectas (sumas de areas y longitudes, un conteo de resistencia al fuego), no ausencias.
-- Los resultados con modelos alojados corresponden a gamas bajas y conjuntos antiguos; no extrapolar a modelos frontera actuales.
-- Licencia Apache 2.0: sin restricciones conocidas para uso comercial, pero conviene revisar las condiciones del modelo base Qwen.
-- Al leer ficheros de empresa con datos sensibles, el modelo es local y privado por diseno; el envio de ficheros a clientes MCP externos (Claude Desktop, Cursor) reintroduce exposicion externa.
+- **Estado v0.1 preview**: el propio autor califica la versión como vista previa, por lo que pueden existir cambios de comportamiento o de formato entre versiones.
+- **Solo inglés**: el modelo declara únicamente el idioma inglés; no hay soporte declarado para castellano ni otros idiomas.
+- **Sin verificación independiente**: los resultados de benchmarks están declarados por el autor con el campo `verified: false`.
+- **Dependencia del runtime**: los resultados de acceso a archivos (PDF, Excel, IFC, DXF) requieren el runtime Keystone o las herramientas MCP. Con Ollama u otros clientes sin esse soporte, el rendimiento en tareas de archivo puede caer significativamente.
+- **Riesgo de alucinación**: aunque el modelo genera código Python para realizar cálculos, en modo conversacional sin herramienta puede producir cifras o citas de normativa incorrectas, especialmente en contextos técnicos con normativas específicas.
+- **Limitaciones de ámbito**: el autor declara que la calidad de diseño arquitectónico y el cumplimiento de códigos de construcción no se han probado; solo se han probado tareas de archivo IFC y DXF en arquitectura.
+- **Cuestiones de licencia**: Apache 2.0 permite uso comercial, pero el usuario debe revisar si el modelo base Qwen/Qwen3.6-35B-A3B impone condiciones adicionales (no detalladas en la información disponible).
+- **Hardware**: la ejecución requiere aproximadamente 20 GB de VRAM o memoria unificada, lo que excluye GPU de consumo con menos de 24 GB si se desea el contexto completo.
+- **Multimodalidad**: la model card declara `image-text-to-text`, pero no se documentan los benchmarks de visión ni el formato de imagen soportado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/constructelligence/Keystone-AEC-35B-GGUF
-- Pagina de resultados y transcripciones: https://huggingface.co/constructelligence/Keystone-AEC-35B-GGUF/blob/main/results/README.md
-- Dataset de evaluacion ConstructBench: https://huggingface.co/datasets/constructelligence/ConstructBench
-- Servidor MCP keystone-aec-mcp: https://github.com/constructelligence-lab/keystone-aec-mcp
-- Documentacion del runtime y arranque rapido MCP: https://huggingface.co/constructelligence/Keystone-AEC-35B-GGUF/blob/main/runtime/README.md
-- Modelo comparado Flywheel construction 35B: https://huggingface.co/flywheel-ai/construction
-- Modelo base Qwen/Qwen3.6-35B-A3B: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
+- Hugging Face (modelo): https://huggingface.co/constructelligence/Keystone-AEC-35B-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
+- Resultados públicos y transcripciones: https://huggingface.co/constructelligence/Keystone-AEC-35B-GGUF/blob/main/results/README.md
+- Herramientas MCP para archivos: https://github.com/constructelligence-lab/keystone-aec-mcp
+- Conjunto de evaluación ConstructBench: https://huggingface.co/datasets/constructelligence/ConstructBench
+- Sitio web del autor: https://constructelligence.co/keystone/?utm_source=huggingface&utm_medium=model_card&utm_campaign=keystone
+- Modelo relacionado Keystone AEC 27B: https://huggingface.co/constructelligence/Keystone-AEC-27B-GGUF
+- Documentación del runtime Keystone: https://huggingface.co/constructelligence/Keystone-AEC-35B-GGUF/blob/main/runtime/README.md
+- Imagen social del modelo: https://huggingface.co/constructelligence/Keystone-AEC-35B-GGUF/resolve/main/assets/social.png

@@ -1,89 +1,96 @@
 # issoufzousko07/Universal_IA_svg
 
 ## Resumen
+Universal_IA_svg (v5) es un modelo multimodal de conversion imagen a SVG desarrollado por Zousko Nicanor (Universal AI) y publicado en Hugging Face con licencia MIT. Combina un codificador visual de alta resolucion (SAM ViT-B a 2048 px nativos con chunked attention para GPU de 15 GB, mas CLIP-L/14 y un proyector lineal) con un decodificador de lenguaje tipo DeepSeek-V2 MoE de 12 capas (hidden_size 1280, vocab_size 129280). El objetivo es generar codigo SVG limpio y estructurado en capas semanticas `<g id="...">`, apto para diseno vectorial, motion design y parallax 2.5D.
 
-Universal IA SVG es un modelo vision-lenguaje especializado en vectorizacion de imagenes raster a codigo SVG, desarrollado por el usuario issoufzousko07 como proyecto de investigacion open source nacido en Costa de Marfil. Se construye como una destilacion de Baidu Unlimited-SVG sobre la arquitectura InternVL3.5-4B, un modelo de 4.732 millones de parametros con pipeline image-text-to-text.
+El modelo tiene 3.336.106.240 parametros totales segun metadatos del Hub y un repositorio de 35,3 GB. Declara 113 descargas y 1 like desde su creacion el 23 de diciembre de 2026. Se distribuye con `custom_code` y soporte de etiquetas think para modo de razonamiento.
 
-El objetivo del modelo es convertir fotos, ilustraciones, logos, iconos y esquemas en codigo SVG estructurado, limpio y editable con `viewBox="0 0 1024 1024"`. La propuesta busca democratizar la generacion vectorial de alta precision acercandola a GPU de consumo mediante un modelo compacto de 4B, frente a modelos de referencia mas pesados como Baidu Unlimited-SVG.
-
-El modelo se publica bajo licencia Apache 2.0, con pesos en safetensors y compatibilidad con la libreria transformers. Su relevancia actual radica en ofrecer una alternativa ligera y abierta para tareas de image-to-SVG, un nicho habitualmente cubierto por modelos propietarios o de mayor tamano.
+Su relevancia actual radica en que cubre una tarea poco congestionada (imagen a SVG editable con capas semanticas) con una arquitectura MoE hibrida de vision y lenguaje, y con resultados publicados de validez XML y similitud estructural (SSIM) sobre lotes de prueba.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-lenguaje basada en InternVL3.5-4B (transformers, vision encoder + LLM) |
-| Parametros totales | 4.732.489.216 (4,73B) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Multimodal vision-lenguaje: encoder SAM ViT-B + CLIP-L/14 + proyector lineal; decoder DeepSeek-V2 MoE de 12 capas |
+| Parametros totales | 3.336.106.240 |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Frances (fr), ingles (en) |
-| Licencia | Apache 2.0 |
+| Tipos de cuantizacion | bfloat16 (nativo); no se documentan otras |
+| Idiomas soportados | frances, ingles |
+| Licencia | MIT |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
+El modelo usa una arquitectura multimodal personalizada denominada `UniversalIASVGForCausalLM`. La rama visual combina SAM ViT-B con resolucion nativa de 2048 px y chunked attention para encajar en GPUs de 15 GB de VRAM, junto con CLIP-L/14 y un proyector lineal hacia el espacio de lenguaje. El decodificador es un MoE de DeepSeek-V2 con 12 capas, `hidden_size=1280` y `vocab_size=129280`, con atencion MHA autonoma, RoPE calculado dinamicamente y buffers `position_ids` dinamicos, compatible con transformers 4.x y 5.x.
 
-El modelo parte de `OpenGVLab/InternVL3_5-4B-HF`, un modelo vision-lenguaje de 4B parametros que combina un codificador visual con un modelo de lenguaje. Sobre esta base se ha realizado un full fine-tuning (SFT directo) como destilacion del modelo docente `baidu/Unlimited-SVG`, entrenando al modelo para generar directamente salidas SVG estructuradas a partir de imagenes raster.
-
-El dataset de entrenamiento es `issoufzousko07/dataset-images-15k`, que segun la model card contiene 1.640 pares validos imagen a SVG. El entrenamiento se realizo en una AMD Instinct MI300X (192 GB HBM3) en `bfloat16` con atencion SDPA. Un detalle tecnico relevante es que el modelo requiere un preprocesamiento especifico: padding cuadrado sobre fondo gris neutro `(127, 127, 127)` a 512x512 para alinear las coordenadas de salida `0..1024`. La salida esperada es un bloque `...` autonomo y valido en XML.
+El modelo parte de `baidu/Unlimited-SVG` y `deepseek-ai/DeepSeek-OCR`, y el autor lo presenta como un finetune de esos pesos base con arquitectura propia de salida. En la informacion disponible no se detallan el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO. La salida estructurada incluye calificadores semanticos generados automaticamente (por ejemplo `background`, `distant-city`, `main-subject`, `hologram-front`, `foreground-palms`), disenados para animacion en capas y parallax 2.5D.
 
 ## Capacidades
-
-- Vectorizacion de imagenes raster (fotos, ilustraciones, logos, iconos, esquemas) a codigo SVG estructurado y editable.
-- Generacion de SVG con `viewBox` fijo de `0 0 1024 1024` y salida XML valida y autocontenida.
-- Comprension imagen-texto propia del modelo base InternVL3.5-4B (descripcion de imagenes, dialogo multimodal).
-- Conversacion multimodal en frances e ingles.
-- Generacion de codigo XML/SVG con control de parametros de decodificacion (temperatura, repetition penalty, max_new_tokens).
-- No se documenta soporte explicito de tool calling, function calling ni modo thinking en la informacion disponible.
+- Generacion de codigo SVG vectorial a partir de imagenes de alta resolucion (hasta 2048 px nativos).
+- Salida estructurada en capas semanticas `<g id="...">` para composicion y animacion.
+- Modo de razonamiento mediante etiquetas think.
+- Procesamiento multimodal imagen-texto (pipeline `image-text-to-text`).
+- Generacion de XML valido de forma consistente en los lotes publicados (100 % de validez XML en los benchmarks del autor).
+- Soporte de prompts en frances e ingles.
+- Capacidad de generar escenas completas con decenas de miles de tokens SVG (se reportan hasta 10 807 tokens y 199 primitivas en una pieza 16:9).
+- No se documenta soporte de tool calling, function calling ni agentes multi-paso.
 
 ## Casos de uso
-
-- Conversion de logos e iconos a SVG: el modelo puede recibir un logo raster y devolver un SVG vectorial editable, util para equipos de diseno que necesitan redibujar marcas a escala sin perdida de calidad. La recomendacion de temperatura baja (0,1-0,3) favorece geometrias limpias.
-- Digitalizacion de esquemas y diagramas tecnicos: a partir de capturas o escaneos de diagramas, el modelo genera representaciones vectoriales que pueden editarse y reutilizarse en documentacion tecnica.
-- Generacion de activos vectoriales para web: vectorizar ilustraciones para reducir peso y mejorar la escalabilidad en interfaces, integrerandose en pipelines de produccion que piden SVG directamente.
-- Automatizacion de conversion de assets graficos: procesar lotes de imagenes (con el preprocesamiento de padding gris 512x512) para producir SVG normalizados con viewBox 1024, integrables en flujos de CI/CD de diseno.
-- Prototipado de interfaces y wireframes: convertir bocetos o mockups en SVG editables que luego se refinan manualmente en herramientas de diseno vectorial.
-- Investigacion en destilacion multimodal: como ejemplo reproducible de destilacion de un modelo docente de vectorizacion (Baidu Unlimited-SVG) sobre una base compacta de 4B, sirve de referencia para experimentos academicos en vision-lenguaje.
-- Aplicaciones educativas y de accesibilidad: convertir figuras e ilustraciones a SVG para su uso en materiales didacticos escalables o en lectores que aprovechan formatos vectoriales.
+- Vectorizacion de ilustraciones y logotipos: convertir imagenes raster en SVG editable con capas, util para diseno grafico y produccion editorial.
+- Motion design y animacion 2.5D: los calificadores `<g>` generados permiten animar planos en parallax sin retrabajo manual, como en el corto "Abidjan 2050".
+- Prototipado de escenas para videojuegos o fondos de interfaz: generar fondos vectoriales escalables a partir de referencias visuales.
+- Automatizacion de assets para web: producir SVG ligeros y escalables para iconos, banners y escenas, reduciendo peso frente a capturas raster.
+- Flujos de estudio hibridos: vectorizar decorados cartoon y combinarlos con personajes riggidos en herramientas como Remotion.
+- Documentacion tecnica y educativo: generar diagramas y dibujos vectoriales a partir de bocetos o imagenes de referencia.
+- Conversion por lotes en pipelines de diseno: el autor reporta 6 de 6 planos con XML valido y 1 598 primitivas en un lote 16:9.
 
 ## Benchmarks y rendimiento
+Benchmark 1: 4 obras en AMD MI300X, bfloat16, 2048 px.
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Imagen | XML valido | Tokens SVG | SSIM (mayor mejor) | LPIPS (menor mejor) |
+|---|---|---|---|---|
+| Didier Drogba | True | 4 614 | 0,753 | 0,160 |
+| Catedral Saint-Paul | True | 5 371 | 0,588 | 0,320 |
+| Basilica de Yamoussoukro | True | 7 136 | 0,521 | 0,264 |
+| Laurent Gbagbo | True | 4 838 | 0,489 | 0,395 |
+| Media (4/4) | 100 % | 5 490 | 0,588 | 0,285 |
+
+Benchmark 2: lote de produccion en Google Colab T4 (15 GB, bfloat16).
+
+| Lote | Planos | XML valido | Primitivas SVG | SSIM medio |
+|---|---|---|---|---|
+| Abidjan 2050 (6 planos 16:9) | 6 / 6 | 100 % | 1 598 | 0,5315 |
+
+Otros datos declarados: una pieza GTA VI 16:9 en bfloat16 sobre T4 genero 10 807 tokens, 199 primitivas y XML valido; en el estudio hibrido "Didier Drogba 2005", 4 de 4 decorados con XML valido, 1 035 vectores y SSIM de hasta 0,6543.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia en `bfloat16`: aproximadamente 9,5 GB solo de pesos (4,73B parametros), mas overhead de activaciones y KV cache; en la practica se recomienda al menos 16 GB para comodidad.
-- En cuantizacion de 8 bits el peso ronda los 4,7 GB; en 4 bits, unos 2,4 GB, aunque la model card no documenta cuantizaciones probadas.
-- GPU recomendadas: AMD Instinct MI300X (usada en entrenamiento), NVIDIA A100/H100 para despliegue de servidor; en consumo, tarjetas con 16-24 GB como RTX 4090 o RTX 3090 pueden ejecutar el modelo en bfloat16 o con cuantizacion.
-- Cabe en GPU de consumo de gama alta (RTX 4090, 3090) y, con cuantizacion, en tarjetas de 8-12 GB.
-- Opciones de despliegue: transformers (libreria declarada), vLLM, TGI y llama.cpp/Ollama si se dispone de versiones GGUF (no confirmadas en la informacion disponible).
-- Latencia y throughput: no disponibles. Para imagenes complejas la model card sugiere `max_new_tokens=6144` o mas para completar la etiqueta de cierre SVG, lo que implica generaciones largas y coste computacional elevado.
+- VRAM: inferencia en bfloat16 ejecutada por el autor en Google Colab T4 con 15 GB de VRAM; soporte de chunked attention para encajar en ese limite.
+- GPU recomendadas: el autor reporta pruebas en AMD MI300X y T4. Para el peso total de 3,33 mil millones de parametros se recomienda GPU con al menos 15 GB en bfloat16; no se documentan requisitos para cuantizaciones menores.
+- Consumer GPU: si cabe, segun el autor, en una T4 de 15 GB (consumidor/cloud gratuita). No hay datos para RTX 4090 u otras.
+- Despliegue: libreria transformers 4.x y 5.x con `custom_code`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles de forma numerica; se menciona la generacion de hasta 10 807 tokens SVG y 199 primitivas en una ejecucion sobre T4, sin tiempo medido.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Universal IA SVG | 4,73B | no disponible | image-to-SVG / image-text-to-text | Apache 2.0 | Hugging Face (transformers, safetensors) |
-| Baidu Unlimited-SVG (docente) | no disponible | no disponible | image-to-SVG | no disponible | referenciado como modelo docente |
-| InternVL3.5-4B (base) | ~4B | no disponible | vision-lenguaje general | no disponible | Hugging Face (OpenGVLab) |
+| Universal_IA_svg v5 | 3,33 B | no disponible | Imagen a SVG multimodal | MIT | Hugging Face |
+| baidu/Unlimited-SVG | no disponible | no disponible | Imagen a SVG | no disponible | Hugging Face (modelo base) |
+| deepseek-ai/DeepSeek-OCR | no disponible | no disponible | OCR multimodal | no disponible | Hugging Face (modelo base) |
 
-El modelo se posiciona como una version especializada y destilada de InternVL3.5-4B orientada a vectorizacion, frente al modelo docente Baidu Unlimited-SVG del que hereda la capacidad de generacion SVG. No se dispone de datos comparativos de rendimiento entre ellos.
+No se disponen de otros modelos comparables documentados en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Riesgo de alucinacion en la reconstruccion vectorial: el modelo puede generar trayectorias o formas que no corresponden exactamente a la imagen de entrada.
-- El dataset de entrenamiento es pequeno (1.640 pares validos imagen-SVG), lo que puede limitar la generalizacion a dominios no representados.
-- Requiere un preprocesamiento especifico (padding cuadrado gris 127,127,127 a 512x512); no aplicarlo degrada la calidad de las coordenadas de salida.
-- Idiomas limitados a frances e ingles; no se documenta soporte de castellano ni de otros idiomas.
-- Generaciones largas: imagenes complejas pueden necesitar 6.144 tokens o mas, con coste de latencia y riesgo de truncar el SVG antes de la etiqueta de cierre.
-- Sin benchmarks publicados ni validacion externa; el modelo tiene 0 descargas y 0 likes en el Hub en el momento de la consulta, lo que indica ausencia de adopcion verificable.
-- Aunque la licencia es Apache 2.0, la procedencia del modelo docente (Baidu Unlimited-SVG) y sus terminos no se detallan en la informacion disponible; conviene revisar las condiciones del modelo base y del docente antes de uso comercial.
-- No se documentan capacidades de tool calling, agentes ni modo thinking, por lo que no debe asumirse su disponibilidad en produccion.
+- Riesgo de alucinacion visual: el SVG generado puede no corresponderse fielmente con la imagen de entrada; los SSIM publicados (0,489 a 0,753) evidencian variabilidad.
+- Sesgos conocidos: no se documentan; el entrenamiento y los ejemplos publicados estan centrados en contenido cultural y geografico de Costa de Marfil, lo que puede sesgar la fidelidad en otros dominios.
+- Idiomas: solo se declaran frances e ingles; no hay soporte documentado de espanol.
+- Contexto: longitud de contexto no disponible, lo que limita planificar prompts extensos o multiples imagenes.
+- Produccion: el repositorio de 35,3 GB y el uso de `custom_code` implican descarga y dependencias no estandar; la licencia MIT permite uso comercial, pero no se documentan garantias de estabilidad ni pruebas fuera de los lotes citados.
+- No se documenta soporte de tool calling, agentes ni cuantizacion (GGUF, AWQ), lo que restringe despliegues ligeros.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/issoufzousko07/Universal_IA_svg
-- Dataset de entrenamiento: https://huggingface.co/datasets/issoufzousko07/dataset-images-15k
-- Modelo base: https://huggingface.co/OpenGVLab/InternVL3_5-4B-HF
-- Video de presentacion (HD): https://huggingface.co/issoufzousko07/Universal_IA_svg/resolve/main/assets/universal-ai-brand.mp4
-- Video de presentacion (formato corto): https://huggingface.co/issoufzousko07/Universal_IA_svg/resolve/main/assets/universal-ai-brand-short.mp4
+- Hugging Face: https://huggingface.co/issoufzousko07/Universal_IA_svg
+- Modelo base: https://huggingface.co/baidu/Unlimited-SVG
+- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-OCR
+- Demos en video (en la model card): `assets/demo_v5/universal-ia-svg-v5-demo.mp4`, `assets/demo_v5/universal-ia-svg-v5-gta6-16x9-2m10.mp4`, `assets/demo_v5/abidjan-2050-universal-ia-svg-v5.mp4`, `assets/demo_v5/drogba-2005-animation-universal-ia-svg-v5.mp4`
+- Paper, blog y repositorio: no disponibles en la informacion proporcionada.

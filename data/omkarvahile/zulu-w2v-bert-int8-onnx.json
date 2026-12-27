@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "OmkarVahile/zulu-w2v-bert-int8-onnx",
+  "slug": "omkarvahile-zulu-w2v-bert-int8-onnx",
+  "author": "OmkarVahile",
+  "url": "https://huggingface.co/OmkarVahile/zulu-w2v-bert-int8-onnx",
+  "created_at": "2026-12-27T07:17:39.000Z",
+  "updated_at": "2026-12-27T07:44:38.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "zu"
+  ],
+  "tags": [
+    "onnx",
+    "automatic-speech-recognition",
+    "w2v-bert-2.0",
+    "sherpa-onnx",
+    "quantized",
+    "zu",
+    "base_model:badrex/w2v-bert-2.0-zulu-asr",
+    "base_model:quantized:badrex/w2v-bert-2.0-zulu-asr",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 813278845,
+  "storage_human": "813 MB",
+  "context_length": null,
+  "base_model": "badrex/w2v-bert-2.0-zulu-asr",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

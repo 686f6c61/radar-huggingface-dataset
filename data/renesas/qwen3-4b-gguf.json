@@ -27,7 +27,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 143,
   "trending_score": 0,
   "parameters": 4022468096,
   "parameters_human": "4.02B",
@@ -47,31 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Semiconductor & Embedded System Solutions | Renesas",
-      "url": "https://www.renesas.com/en",
-      "snippet": "Renesas is a global company providing high-performance semiconductors and embedded solutions enabling innovation in …"
-    },
-    {
-      "title": "Renesas Electronics — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Renesas_Electronics",
-      "snippet": "Renesas Electronics Corporation (ルネサス エレクトロニクス, Renesasu erekutoronikusu?) est un important fabricant de semi …"
-    },
-    {
-      "title": "Renesas Electronics - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Renesas_Electronics",
-      "snippet": "Renesas Electronics Corporation (Japanese: ルネサス エレクトロニクス株式会社, Hepburn: Runesasu Erekutoronikusu Kabushiki …"
-    },
-    {
-      "title": "Products | Renesas",
-      "url": "https://www.renesas.com/en/products",
-      "snippet": "Explore the Renesas Products page to efficiently navigate a wide array of semiconductor solutions. Discover microcontrollers, cutting …"
-    },
-    {
-      "title": "Microcontrollers & Microprocessors (MCUs, MPUs) | Renesas",
-      "url": "https://www.renesas.com/en/products/microcontrollers-microprocessors",
-      "snippet": "Renesas offers a comprehensive lineup of MCUs and MPUs with built-in security features—from secure boot and key management …"
-    }
-  ]
+  "sources": []
 }

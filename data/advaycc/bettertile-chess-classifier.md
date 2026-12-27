@@ -2,98 +2,103 @@
 
 ## Resumen
 
-BetterTile 0.3.0 es una red neuronal convolucional (CNN) pequena desarrollada por Advay Chandorkar (advaycc) que clasifica casillas individuales de tableros de ajedrez 2D renderizados. Recibe un tile de 32 x 32 pixeles en escala de grises y devuelve, entre 13 clases posibles, si la casilla esta vacia o contiene una de las seis piezas en cualquiera de los dos colores. El modelo pesa 689 kB en formato ONNX y esta pensado para ejecutarse tanto en navegador como en Node mediante ONNX Runtime.
+BetterTile 0.5.1 es un clasificador de imágenes especializado en reconocimiento de posiciones de ajedrez. Lo desarrolla advaycc y su función es leer una posición de ajedrez a partir de una captura de pantalla digital o de una fotografía de un tablero físico, devolviendo el campo de colocación de piezas en notación FEN (Forsyth-Edgeworth). Está pensado para ejecutarse localmente en navegador o en Node.js mediante ONNX Runtime y WebAssembly, sin enviar imágenes a servidores externos.
 
-El problema que resuelve es el reconocimiento de posiciones de ajedrez a partir de capturas de pantalla de sitios como Chess.com o Lichess. No se trata de un modelo de lenguaje ni de un transformer: es un clasificador de vision por computadora de proposito muy especifico, integrado en el paquete npm `@advayc/chess-tile-cnn`, que ademas incluye un localizador de tablero para encontrar la cuadricula dentro de la captura completa.
+El sistema combina dos redes: una específica para tableros digitales planos (2,07 MB) y otra para tableros físicos con perspectiva (1,57 MB), más dos redes adicionales entrenadas para desenfoque y compresión añadidas en la versión 0.5.1. El lector localiza la cuadrícula, clasifica cada casilla y verifica la orientación usando piezas y coordenadas impresas.
 
-Su relevancia actual es practica: permite construir herramientas de analisis, volcado de partidas o entrenadores que conviertan una imagen de tablero en una posicion legible por maquina, con un consumo de recursos minimo y sin dependencia de GPU. La version 0.3.0 corrige errores de la 0.2.0 (por ejemplo, puntos de movimiento legal interpretados como caballos) y amplia la red un 1,5x manteniendo el diseno de cuatro convoluciones.
+Es relevante porque resuelve un problema concreto de la práctica ajedrecística: convertir capturas o fotos en posiciones editables para análisis con motor (Stockfish 19 en la aplicación web), sin dependencias de servidor y con un tamaño de pesos muy reducido (menos de 4 MB en total).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | CNN con cuatro convoluciones (clasificador de tiles) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada de 32 x 32 pixeles por tile, hasta 64 tiles por tablero) |
-| Tipos de cuantizacion | no disponible (pesos ONNX float32) |
-| Idiomas soportados | en (la salida son clases de piezas, no texto) |
-| Licencia | other (codigo MIT; licencia de los pesos sin resolver) |
-| Formato de pesos | ONNX (`chess-tile-cnn-v2.onnx`, 689 kB) |
+| Arquitectura | CNN clasificadora de casillas (no disponible el detalle arquitectónico exacto) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no aplicable (modelo de visión) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | en (etiquetado) |
+| Licencia | other (bettertile-weight-notes) |
+| Formato de pesos | ONNX |
+| Tamaño de pesos | 2,07 MB (screenshot 0.4) + 1,57 MB (photo 0.5.1) |
+| Entrada | imagen de tablero (reescalada a 512 x 512 en modo foto) |
+| Salida | 64 casillas clasificadas → campo de colocación FEN |
+| Runtime | ONNX Runtime Web 1.27.0, Node.js 22.12+ |
 
 ## Arquitectura y entrenamiento
 
-BetterTile es una red convolucional de cuatro capas de convolucion, descrita por el autor como una version "1,5x mas ancha" respecto a la 0.2.0 manteniendo el mismo diseno. La entrada es un lote de tiles de 32 x 32 en escala de grises, aplanados en un tensor float32 de forma `[N, 1024]` normalizado a `[0, 1]`, con N de hasta 64 tiles por tablero. La salida es `probs`, un tensor `[N, 13]` con las probabilidades en el orden `1 K Q R B N P k q r b n p`, donde `1` representa casilla vacia y las mayusculas denotan piezas blancas.
+BetterTile está diseñado como una red neuronal convolucional (CNN) de clasificación de imagen que opera a nivel de casilla, no sobre el tablero completo. El lector JavaScript ayuda a localizar la cuadrícula en la página o en la foto, corrige la perspectiva y expone cada casilla a la red para su clasificación. El modelo devuelve únicamente el campo de colocación de piezas del FEN.
 
-El entrenamiento utilizo 1,47 millones de tiles extraidos de 23.000 tableros renderizados con texturas de Chess.com y colores de Lichess, mas 262.144 tiles individuales renderizados. Los tiles se recortaron con hasta un 7% de error de cuadricula para que pequenos fallos del localizador no alteren la lectura. En la version 0.3.0 solo se reportan piezas: puntos de movimiento legal, anillos de captura, flechas, resaltados de ultima jugada y de jaque, y las letras de filas y columnas se etiquetan como la casilla subyacente. El localizador de tablero ajusta la cuadricula a los bordes de las casillas y la lectura final promedia la CNN sobre desplazamientos de un pixel. No se menciona uso de RLHF, DPO ni tecnicas de decodificacion especulativa, al no ser un modelo generativo.
+La versión 0.5.1 mantiene los pesos de la versión 0.4 para capturas de pantalla y añade dos redes entrenadas expresamente para desenfoque y compresión a la red de fotos original. El lector admite fotos en ángulo, alineación manual de esquinas, tableros parciales y segundas opciones para casillas ambiguas. No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset ni si se empleó RLHF/DPO; el modelo es de visión pura, no generativo lingüístico.
 
 ## Capacidades
 
-- Clasificacion de casillas de ajedrez en 13 clases: vacia, seis piezas blancas y seis piezas negras.
-- Lectura de tableros 2D renderizados y alineados con los ejes, con texturas de Chess.com y colores de Lichess.
-- Localizacion del tablero dentro de una captura de pantalla completa mediante el paquete npm complementario.
-- Tolerancia a errores de cuadricula de hasta el 7% gracias al entrenamiento con recortes desalineados.
-- Procesamiento por lotes de hasta 64 tiles por tablero en una sola pasada.
-- Ejecucion en navegador o en Node con ONNX Runtime, sin GPU.
-- No soporta tool calling, agentes, razonamiento multi-paso, vision general ni audio: es un clasificador de imagenes de dominio especifico.
-- No interpreta el estado de la partida (turno, enroque, al paso); solo la colocacion de piezas.
+- Reconocimiento de posiciones de ajedrez en tableros digitales planos y en fotografías de tableros físicos.
+- Clasificación por casilla con salida en notación FEN (solo campo de colocación).
+- Detección y corrección de orientación usando piezas y coordenadas impresas.
+- Corrección de perspectiva en fotos inclinadas (remapeo de la cuadrícula a 512 x 512).
+- Manejo de tableros parciales: marca con interrogantes las casillas no visibles.
+- Segundas opciones para casillas ambiguas y puntuaciones de confianza.
+- Alineación manual de esquinas (a8, h8, h1, a1) cuando la detección falla.
+- Ejecución local en navegador y Node.js vía ONNX Runtime Web / WebAssembly.
+- Acepta fotos con desenfoque o compresión gracias a las redes añadidas en 0.5.1.
 
 ## Casos de uso
 
-- Volcado de posiciones desde capturas de pantalla: el modelo convierte una imagen de tablero de Chess.com o Lichess en una representacion de piezas por casilla, adecuado para generar FEN a partir de capturas y alimentar motores de analisis.
-- Herramientas de analisis de partidas: integrado en una aplicacion web, permite reconstruir la posicion tras cada jugada a partir de capturas y comparar con las lineas de un motor.
-- Entrenadores de ajedrez interactivos: el modelo lee el tablero mostrado al usuario y valida sus jugadas o sugiere correcciones sin requerir integracion con la API del sitio.
-- Extensiones de navegador: al ejecutarse en el navegador con ONNX Runtime y pesar solo 689 kB, puede clasificar tableros en tiempo real dentro de una extension sin enviar imagenes a un servidor.
-- Digitalizacion de diagramas de libros o articulos: para tableros 2D renderizados y alineados, permite extraer la posicion y pasarla a un editor de FEN.
-- Pipelines de pruebas automatizadas: util para verificar que un renderizador de tableros produce la posicion esperada comparando la salida del clasificador con el estado interno.
-- Prototipado rapido en Node: el paquete npm y el tarball de la version 0.3.0 permiten montar un servicio de lectura de tableros con dependencias minimas.
+- Conversión de capturas de partidas en línea a posiciones editables: el lector de capturas localiza la cuadrícula y clasifica cada casilla para devolver el FEN, permitiendo reanalizar partidas con Stockfish 19.
+- Análisis de partidas sobre tablero físico: fotografiar un tablero con todas las esquinas visibles y obtener el FEN tras corrección de perspectiva.
+- Integración en aplicaciones educativas de ajedrez: los alumnos fotografía posiciones de libros o apuntes y la app convierte la imagen en una posición interactiva.
+- Digitalización de diagramas de libros o periódicos: el modo captura gestiona tableros planos impresos en páginas.
+- Herramientas de accesibilidad o automatización en Node.js: el ejemplo `read.mjs` procesa imágenes en lote desde línea de comandos sin dependencia de servidor.
+- Verificación manual en interfaces web: el modo "Align corners" permite corregir detecciones dudosas y revisar la confianza por casilla antes de aceptar el posición.
+- Edición de posiciones en un editor web: tras obtener el FEN, el usuario corrige piezas y consulta evaluaciones del motor.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados de forma independiente):
+Datos declarados por el autor en el model-index (no verificados).
 
-| Benchmark | Metrica | Resultado |
-|---|---|---|
-| BetterTile 0.3.0 | Tableros exactos sobre 400 capturas de sitios no vistas (seeds 4242 y 777) | 397 / 400 |
-| BetterTile 0.3.0 | Fallos marcados para revision | 3 / 3 |
-| BetterTile 0.2.0 (historico) | Tableros exactos con Fenshot como localizador | 145 / 155 |
+| Tarea | Dataset | Métrica | Resultado |
+|---|---|---|---|
+| Screenshot reader | BetterTile paired screenshots (6.144 páginas sintéticas en escala de grises) | Exact placements in screen order | 6.136 / 6.144 |
+| Screenshot reader | BetterTile paired screenshots (6.144 páginas sintéticas) | Exact placements with orientation | 6.085 / 6.144 |
+| Photo reader | Chess Board Dataset (88 vistas originales usadas en desarrollo) | Exact placements with orientation | 73 / 88 |
 
-Los tres fallos de la 0.3.0 se debieron a piezas leidas con el color equivocado en conjuntos cuyas piezas negras son azules o grises y se confunden con las blancas al pasar a escala de grises. Las capturas de evaluacion son renderizadas, no un conjunto recogido de usuarios reales.
+Fuentes declaradas: github.com/advayc/chess-classifier/tree/main/docs/vision/v4 y .../docs/vision/photo/v51.
 
 ## Requisitos de hardware
 
-- VRAM estimada: practicamente nula; el modelo pesa 689 kB y puede ejecutarse en CPU.
-- GPU recomendadas: no requiere GPU. Cualquier CPU moderna es suficiente; opcionalmente puede acelerarse con ONNX Runtime en GPU, pero no es necesario.
-- Cabe en cualquier GPU de consumo e incluso en entornos sin GPU (navegador, Node, dispositivos embebidos).
-- Opciones de despliegue: ONNX Runtime (navegador y Node), paquete npm `@advayc/chess-tile-cnn`, tarball de la version 0.3.0.
-- Latencia y throughput: no disponibles en la informacion proporcionada; por el tamano del modelo y la entrada (hasta 64 tiles de 1024 valores) se espera un coste de inferencia muy bajo, pero no se aportan cifras medidas.
+- Pesos muy reducidos: 2,07 MB (captura) y 1,57 MB (foto); en total menos de 4 MB.
+- Inferencia posible en CPU de navegador mediante ONNX Runtime Web y WebAssembly; no requiere GPU dedicada.
+- Funciona en Node.js 22.12 o superior con `onnxruntime-web@1.27.0` y `sharp@0.35.5`.
+- VRAM estimada: no disponible (no requiere GPU; el cómputo es muy ligero).
+- GPU recomendadas: no aplica; el modelo está optimizado para ejecución en cliente, no para servidores con acelerador.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| BetterTile 0.3.0 | CNN clasificadora de tiles | no disponible (689 kB ONNX) | 32 x 32 gris, hasta 64 tiles | other (pesos sin resolver) | Hugging Face, npm |
-| Fenshot (mencionado en la model card) | Localizador de tablero | no disponible | Captura completa | no disponible | referenciado en el repositorio del autor |
-| Alternativas genericas de vision (p. ej. clasificadores de imagenes) | CNN/ViT de proposito general | millones a miles de millones | imagenes RGB | variable | amplia |
-
-No se dispone de datos de rendimiento de Fenshot ni de otros clasificadores especificos de ajedrez en la informacion proporcionada, por lo que la comparacion cuantitativa no esta disponible.
+No se han identificado en la información disponible modelos comparables de reconocimiento de posiciones de ajedrez con las mismas características. No disponible.
 
 ## Limitaciones y advertencias
 
-- Solo lee la colocacion de piezas: el turno, los derechos de enroque y la captura al paso requieren contexto adicional.
-- Disenado para capturas 2D renderizadas y alineadas con los ejes; no funciona con fotografias ni tableros 3D.
-- Riesgo de confusion de color en conjuntos de piezas cuyas piezas negras son azules o grises, que se vuelven indistinguibles de las blancas en escala de grises (origen de los 3 fallos del benchmark).
-- La evaluacion se hizo sobre capturas renderizadas, no sobre un conjunto de capturas reales de usuarios, por lo que el rendimiento en produccion puede diferir.
-- La licencia de los pesos esta sin resolver: el codigo es MIT, pero los tiles de entrenamiento se renderizaron a partir de ilustraciones de terceros (temas de Lichess con licencias individuales y arte de Chess.com sin cesion verificada). El uso comercial de los pesos no esta claro.
-- El modelo no genera texto ni razona: no debe presentarse como un modelo de lenguaje ni usarse para tareas fuera de la clasificacion de casillas.
-- No se han publicado cifras de latencia ni de throughput.
+- Una imagen de tablero no establece de quién es el turno, los derechos de enroque, la casilla de captura al paso ni los contadores de jugadas; el FEN devuelto solo cubre la colocación de piezas.
+- En ángulos muy inclinados las piezas reales pueden ocultarse entre sí.
+- Tableros parciales: las casillas no visibles se marcan con interrogantes y el ejemplo de línea de comandos rechaza posiciones incompletas.
+- La licencia es "other" con nombre "bettertile-weight-notes"; es necesario consultar WEIGHTS.md para conocer las condiciones de uso comercial.
+- Datos de entrenamiento y composición del dataset no disponibles.
+- Métricas declaradas como no verificadas por el autor.
+- No se dispone de datos sobre sesgos del clasificador ni sobre su comportamiento en tableros con temas o estilos poco comunes.
+- Repositorio de tamaño declarado 0.0 GB, con 0 descargas y 1 like en el momento de la consulta.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/advaycc/bettertile-chess-classifier
-- Repositorio GitHub: https://github.com/advayc/chess-classifier
-- Paquete npm: https://www.npmjs.com/package/@advayc/chess-tile-cnn
-- Tarball de la version 0.3.0: https://github.com/advayc/chess-classifier/releases/download/chess-tile-cnn-v0.3.0/advayc-bettertile-0.3.0.tgz
-- Instrucciones del paquete: https://github.com/advayc/chess-classifier/tree/main/packages/bettertile
-- Codigo de entrenamiento: https://github.com/advayc/chess-classifier/tree/main/packages/bettertile/training
-- Resultados historicos de la 0.2.0: https://github.com/advayc/chess-classifier/tree/chess-tile-cnn-v0.2.0/docs/vision
+- Modelo en Hugging Face: https://huggingface.co/advaycc/bettertile-chess-classifier
+- Licencia de pesos: https://huggingface.co/advaycc/bettertile-chess-classifier/blob/main/WEIGHTS.md
+- Guía de API: https://huggingface.co/advaycc/bettertile-chess-classifier/blob/main/API.md
+- Ejemplo de lectura: https://huggingface.co/advaycc/bettertile-chess-classifier/blob/main/examples/read.mjs
+- Pesos de captura (screenshot 0.4): https://huggingface.co/advaycc/bettertile-chess-classifier/resolve/main/model/chess-tile-cnn-v4.onnx
+- Pesos de foto (photo 0.5.1): https://huggingface.co/advaycc/bettertile-chess-classifier/resolve/main/model/photo-v5-1.onnx
+- Repositorio de código y entrenamiento: https://github.com/advayc/chess-classifier/tree/main/packages/bettertile
+- Documentación de benchmarks de captura: https://github.com/advayc/chess-classifier/tree/main/docs/vision/v4
+- Documentación de benchmarks de foto: https://github.com/advayc/chess-classifier/tree/main/docs/vision/photo/v51
+- Informe técnico: https://chess.advay.ca/docs/bettertile-report.pdf
+- Aplicación web: https://chess.advay.ca/ y ejemplos https://chess.advay.ca/position?example=photo, ?example=bishop, ?example=tilted, ?example=cropped, ?mode=photo

@@ -2,89 +2,83 @@
 
 ## Resumen
 
-Neurobrix/canary-qwen-2.5b-nbx es una variante del modelo NVIDIA Canary-Qwen 2.5B publicada por Neurobrix, orientada a reconocimiento automatico del habla (ASR) y ejecucion en inferencia local mediante su runtime propio basado en Triton. El modelo deriva del checkpoint nvidia/canary-qwen-2.5b y se distribuye bajo licencia CC-BY-4.0, con acceso restringido (gated) en Hugging Face: es necesario aceptar las condiciones del repositorio antes de descargarlo.
+Neurobrix/canary-qwen-2.5b-nbx es una conversión y empaquetado del modelo nvidia/canary-qwen-2.5b, un sistema de reconocimiento automático del habla (ASR) de NVIDIA basado en la arquitectura Canary-Qwen, que combina un codificador de audio con un modelo de lenguaje Qwen de 2.500 millones de parámetros. Lo desarrolla el usuario Neurobrix y se distribuye a través de Hugging Face con la librería propia `neurobrix`, orientada a inferencia local con kernels Triton. El repositorio ocupa 5,2 GB y acumula 728 descargas desde su creación el 13 de noviembre de 2026.
 
-La propuesta de valor es doble: por un lado, un modelo de audio de 2.500 millones de parametros que combina un encoder de audio con un backbone de la familia Qwen 2.5 para transcripcion y tareas de understanding de audio; por otro, el empaquetado "nbx", que en lugar de distribuir pesos en safetensors o GGUF estandar lo hace en el formato y runtime propios de Neurobrix sobre Triton, buscando despliegue local sin depender de los ecosistemas convencionales de inferencia.
-
-Es relevante ahora porque el repositorio ocupa 20,5 GB y registra 698 descargas y 0 likes desde su creacion el 13 de noviembre de 2026 (ultima actualizacion el 23 de diciembre de 2026), lo que indica un proyecto reciente y de adopcion incipiente. La informacion publicada no detalla la longitud de contexto, los idiomas soportados ni el esquema de cuantizacion, por lo que varios parametros de esta ficha figuran como "no disponible".
+El modelo resuelve la transcripción de voz a texto con la ventaja de apoyarse en un LLM como decodificador, lo que permite aprovechar su conocimiento lingüístico para mejorar la precisión en nombres propios, puntuación y contexto. Es relevante ahora porque ofrece una alternativa de ASR de alta calidad ejecutable en local sin depender de APIs en la nube, con pesos en un formato optimizado para GPU de consumo. La información pública disponible sobre esta ficha concreta es limitada: no se detallan parámetros activos, longitud de contexto, cuantizaciones ni idiomas soportados en la metadata del repositorio.
 
 ## Especificaciones tecnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible; modelo de audio-LLM derivado de nvidia/canary-qwen-2.5b (backbone Qwen 2.5 de 2,5B) |
-| Parametros totales | aproximadamente 2.500 millones (segun el nombre del checkpoint y la referencia al modelo base) |
-| Parametros activos | no aplica (no se indica que sea un modelo MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; el repo ocupa 20,5 GB, coherente con pesos sin cuantizar o con vocabulario de audio embebido, pero no se especifica |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible en la información del repositorio (el modelo base Canary-Qwen combina codificador de audio con un LLM Qwen de 2,5B) |
+| Parámetros totales | 2.500 millones (según el nombre del modelo base, canary-qwen-2.5b) |
+| Parámetros activos | No disponible (no consta que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | formato propietario del runtime Neurobrix ("nbx"), cargado con la libreria neurobrix sobre Triton; no se indica distribucion en safetensors ni GGUF |
-| Tarea principal (pipeline) | automatic-speech-recognition |
-| Modelo base | nvidia/canary-qwen-2.5b |
-| Acceso | restringido (gated) en Hugging Face |
-| Libreria | neurobrix |
-| Fecha de creacion / actualizacion | 2026-11-13 / 2026-12-23 |
+| Formato de pesos | No disponible en detalle; librería `neurobrix`, tamaño de repo 5,2 GB, ejecución con kernels Triton |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint es un finetune o adaptacion de nvidia/canary-qwen-2.5b, un modelo de NVIDIA de reconocimiento automatico del habla que acopla un encoder de audio a un modelo de lenguaje Qwen 2.5 de 2.500 millones de parametros. La ficha del modelo no documenta cambios en la arquitectura respecto al checkpoint base, ni detalles sobre congelacion de capas, adaptadores o estrategia de ajuste. Tampoco se publica informacion sobre el numero de tokens de audio empleados, la composicion del dataset, el uso de RLHF o DPO, o cualesquiera innovaciones tecnicas propias de Neurobrix mas alla del formato de empaquetado.
+El modelo deriva de nvidia/canary-qwen-2.5b y se presenta como un fine-tune del mismo. El nombre indica una arquitectura de tipo audio-LLM: un codificador de audio (familia Canary) acoplado a un modelo de lenguaje Qwen de 2.500 millones de parámetros que actúa como decodificador. Esta configuración es típica de los sistemas ASR modernos que emplean un LLM para aprovechar su modelado del lenguaje en la transcripción.
 
-La aportacion diferenciada de Neurobrix parece residir en el runtime: la libreria neurobrix ejecuta el modelo sobre Triton, lo que en principio permite inferencia local con kernels escritos en Triton y portabilidad entre GPUs sin depender de vLLM, llama.cpp o TGI. No obstante, la informacion disponible no detalla que blastos de la arquitectura estan implementados en Triton, ni el rendimiento conseguido frente al checkpoint original de NVIDIA.
+La ficha de Neurobrix no documenta detalles del entrenamiento del modelo base ni del proceso de conversión: no hay datos sobre número de tokens, composición del dataset, técnicas de alineación como RLHF o DPO, ni innovaciones específicas. La aportación de Neurobrix se centra en el empaquetado para la librería `neurobrix` y el uso de kernels Triton para inferencia local.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (ASR) sobre audio de entrada, tarea declarada en el pipeline del repositorio.
-- Transcripcion de audio a texto mediante el backbone Qwen 2.5 integrado en el modelo base.
-- Tareas derivadas de audio-LLM (understanding de audio, p. ej., responder preguntas sobre contenido hablado), siempre segun las capacidades heredadas de nvidia/canary-qwen-2.5b; la ficha de Neurobrix no las enumera explicitamente.
-- Ejecucion local mediante el runtime Neurobrix sobre Triton.
-- Soporte de tool calling / function calling: no disponible.
+- Reconocimiento automático del habla (ASR): transcripción de audio a texto, tarea principal declarada en el pipeline.
+- Decodificación basada en LLM (Qwen de 2,5B) para mejorar la calidad de la transcripción y la coherencia del texto generado.
+- Ejecución en local mediante la librería `neurobrix` con kernels Triton, pensada para GPU de consumo.
+- Capacidades de tool calling: no disponibles en la información proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo thinking, vision o audio en streaming: no disponible.
+- Capacidades multilingües: no disponible (idiomas no declarados en el repositorio).
+- Capacidades especiales (modo thinking, visión, audio adicional): no disponible.
 
 ## Casos de uso
 
-- Transcripcion de reuniones y podcast en local: el modelo ASR de 2,5B basado en Qwen 2.5 permite procesar audio en maquinas propias con el runtime Triton de Neurobrix, evitando el envio de grabaciones a servicios en la nube.
-- Subtitulado y generacion de actas: transliterar audio a texto y posteriormente aprovechar las capacidades del backbone Qwen 2.5 para resumir o estructurar el contenido transcrito en un unico pipeline.
-- Analisis de llamadas de atencion al cliente: transcripcion por lotes de grabaciones almacenadas, seguida de extraccion de informacion, con despliegue on-premise para cumplir requisitos de proteccion de datos.
-- Investigacion en ASR: evaluacion y comparacion del checkpoint nbx frente al original de NVIDIA para medir el impacto del empaquetado Triton en precision y latencia.
-- Prototipado con audio en entornos con GPU NVIDIA consumer: al tratarse de un modelo de 2,5B, es candidato para pruebas locales en tarjetas de gama alta, siempre que el runtime Neurobrix soporte esas GPUs (no verificado en la informacion disponible).
-- Reproduccion de experimentos sobre Qwen 2.5 multimodal: servir como punto de partida para finetunes adicionales de audio-LLM partiendo de la licencia permisiva CC-BY-4.0 (con atribucion).
+- Transcripción de reuniones y entrevistas en local: el modelo convierte el audio en texto sin enviar datos a servicios externos, lo que resulta adecuado para entornos con requisitos de privacidad o datos confidenciales.
+- Generación de subtítulos y transcripciones para contenido audiovisual: el decodificador basado en Qwen puede producir texto más coherente y con puntuación mejorada respecto a ASR puras.
+- Asistentes de voz integrados en aplicaciones de escritorio: al ejecutarse con Triton en GPU local, puede integrarse en aplicaciones que requieran entrada por voz sin latencia de red.
+- Investigación en procesamiento de voz: como base para experimentos de fine-tuning o evaluación de ASR en español y otros idiomas (dependiendo de los idiomas que soporte el modelo base).
+- Procesamiento por lotes de archivos de voz en pipelines de datos: útil para transcribir grandes colecciones de audios en servidores con GPU antes de indexarlos o analizarlos.
+- Sistemas de accesibilidad para personas con discapacidad auditiva: transcripción en tiempo real o diferido de conversaciones en dispositivos locales, con la ventaja de la licencia CC-BY-4.0 para uso comercial con atribución.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Con 2,5B parametros y el repo de 20,5 GB, la inferencia en precision completa requiere del orden de 5-10 GB de VRAM mas el estado del encoder de audio; en BREN/FP16 se reduciria a la mitad, pero no hay datos de cuantizacion confirmados.
-- GPU recomendadas: no disponibles; el runtime se basa en Triton, pero la ficha no enumera GPUs soportadas (A100, H100, RTX 4090, etc.).
-- Cabe en consumer GPU: probablemente si en tarjetas con 12-16 GB o mas, pero no confirmado por el autor.
-- Opciones de despliegue: libreria neurobrix (formato nbx) como unica via documentada; no se indica compatibilidad con vLLM, llama.cpp, Ollama, TGI ni Transformers.
+- VRAM estimada para inferencia: el repositorio ocupa 5,2 GB, lo que sugiere pesos en precisión de 16 bits (~5 GB) o fp32 parciales; con cuantización a 8 bits podría reducirse a ~2,5-3 GB, aunque no se documentan cuantizaciones disponibles.
+- GPU recomendadas: no disponible en la información proporcionada. Por tamaño, cabría esperar compatibilidad con GPUs de consumo como RTX 3060 12 GB, RTX 4070 o RTX 4090 en fp16, y GPUs de centro de datos como A100 o H100.
+- Uso de kernels Triton: el tag `triton` indica optimizaciones específicas para GPU NVIDIA.
+- Cabe en GPU de consumo: probablemente sí en modelos con 8 GB o más de VRAM si se dispone de cuantización, aunque no está confirmado.
+- Opciones de despliegue: la librería `neurobrix` es el método declarado; no consta soporte de vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Tarea | Licencia | Notas |
 |---|---|---|---|---|
-| Neurobrix/canary-qwen-2.5b-nbx | ~2,5B | no disponible | CC-BY-4.0 | Hugging Face, gated |
-| nvidia/canary-qwen-2.5b (modelo base) | ~2,5B | no disponible | no disponible en la informacion | Hugging Face |
-| Otras alternativas de ASR de ~2-3B | no disponible | no disponible | no disponible | no disponible |
+| Neurobrix/canary-qwen-2.5b-nbx | 2,5B | ASR | CC-BY-4.0 | Conversión de nvidia/canary-qwen-2.5b para inferencia local con Triton |
+| nvidia/canary-qwen-2.5b | 2,5B | ASR | No disponible en esta ficha | Modelo base original de NVIDIA |
+| Otros modelos ASR comparables (Whisper, Parakeet) | No disponible | ASR | No disponible | No se dispone de datos comparativos en la información proporcionada |
 
-La comparativa se limita al checkpoint base de NVIDIA, del que este modelo deriva y del que hereda arquitectura y, presumiblemente, rendimiento ASR; no se dispone de datos para contrastarlo con otras familias de ASR.
+La comparativa cuantitativa (WER, contexto, rendimiento) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion disponible; al ser un finetune del checkpoint de NVIDIA, hereda los sesgos de sus datos de entrenamiento.
-- Riesgo de alucinacion: presente como en todo modelo generativo; en ASR puede manifestarse como transcripciones inventadas en audio de baja calidad o silencios (no cuantificado).
-- Idioma y contexto: la lista de idiomas soportados y la longitud de contexto no estan publicadas; no asumir cobertura multilingue.
-- Licencia: CC-BY-4.0 permite uso comercial con atribucion, pero al ser un modelo derivado conviene revisar tambien las condiciones del base nvidia/canary-qwen-2.5b, no incluidas aqui.
-- Acceso restringido: el repositorio exige aceptar condiciones en Hugging Face antes de descargar, lo que afecta a la automatizacion de pipelines de descarga.
-- Dependencia del runtime: los pesos en formato nbx no son cargables por toolchains estandar; si la libreria neurobrix no es compatible con la plataforma o version de Triton disponible, el modelo resulta inutilizable. Su mantenimiento depende de un unico proyecto con 0 likes y 698 descargas, sin senales de soporte comunitario.
-- Falta de transparencia: no hay model card detallada, benchmarks ni especificaciones de cuantizacion, lo que impide evaluar su calidad frente al checkpoint original de NVIDIA.
+- Sesgos conocidos: no documentados en la ficha del repositorio.
+- Riesgo de alucinación: al emplear un LLM como decodificador, existe el riesgo típico de generar texto plausible pero incorrecto en pasajes de audio ruidoso o ininteligible; debe validarse en producción.
+- Limitaciones de contexto o idioma: los idiomas soportados no están declarados; no se puede asumir cobertura multilingüe sin verificar el modelo base.
+- Restricciones de licencia: CC-BY-4.0 permite uso comercial con atribución, pero el modelo base de NVIDIA puede tener condiciones adicionales que deben revisarse.
+- Acceso restringido (gated): el repositorio requiere aceptar condiciones en Hugging Face antes de descargar; esto afecta a la automatización de pipelines de despliegue.
+- Documentación escasa: no hay datos de cuantizaciones, benchmarks ni requisitos de hardware documentados, lo que dificulta la evaluación previa a producción.
+- Dependencia de librería propia: el uso de `neurobrix` y kernels Triton limita la portabilidad frente a formatos estándar como GGUF o safetensors con transformadores de Hugging Face.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Neurobrix/canary-qwen-2.5b-nbx
-- Modelo base referenciado: https://huggingface.co/nvidia/canary-qwen-2.5b
+- Repositorio en Hugging Face: https://huggingface.co/Neurobrix/canary-qwen-2.5b-nbx
+- Modelo base: https://huggingface.co/nvidia/canary-qwen-2.5b
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.

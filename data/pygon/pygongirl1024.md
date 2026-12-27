@@ -2,90 +2,89 @@
 
 ## Resumen
 
-PygonGirl1024 es una colección de adaptadores LoRA para generación de imagen a partir de texto (text-to-image) entrenados sobre el modelo base MOSS-Image. El autor, Pygon, publica nueve adaptadores (algunos con varias versiones) orientados a la generación de retratos y figuras humanas de personas concretas, activados mediante palabras disparadoras en chino y su transcripción pinyin.
+PygonGirl1024 es una coleccion de adaptadores LoRA para generacion de imagen a partir de texto (text-to-image), entrenados sobre el modelo base MOSS-Image (version Base, no la SFT) por el usuario Pygon. Cada adaptador codifica la identidad facial y corporal de una actriz concreta del panorama audiovisual chino, mediante un disparador de tres terminos en formato chino-pinyin-genero (por ejemplo, `唐嫣, tangyan, woman`). El repositorio agrupa once personajes en doce ficheros de pesos, con configuraciones de entrenamiento y material grafico de muestra publicados.
 
-Cada adaptador se entrenó localmente con el entrenador ai-toolkit v0.13.40 sobre MOSS-Image Base (no la versión SFT), con rango y alpha de 32, 2000 pasos de entrenamiento, learning rate 1,5e-4 con planificación coseno y un conjunto de 91 a 194 imágenes por personaje. El autor publica además las configuraciones YAML de entrenamiento y capturas de referencia de cuatro ángulos (rostro, medio cuerpo, perfil y sentado) para cada adaptador.
+El proyecto es relevante para la comunidad porque documenta de forma completa y reproducible una receta de ajuste fino de bajo rango: hiperparametros, criterios de curaduria del dataset, estrategia de etiquetado y una justificacion tecnica de por que el caption no debe describir rasgos faciales. El entrenamiento se realizo en una unica GPU de consumo (RTX 4060 Ti de 16 GB) en unas tres horas por adaptador, lo que lo convierte en una referencia practica para quien quiera replicar el metodo con recursos limitados.
 
-Su relevancia es metodológica más que de rendimiento: documenta con detalle una receta reproducible de entrenamiento LoRA de personajes, incluida una estrategia de etiquetado en la que los subtítulos deliberadamente no describen rasgos faciales ni peinado, de modo que el LoRA absorba esos atributos constantes. El repositorio ocupa 1,3 GB y no registra descargas ni valoraciones en el momento de la consulta.
+El tamano total del repositorio es de 1,6 GB y los pesos se distribuyen en formato safetensors. La licencia figura como "other" y la model card impone restricciones severas: uso exclusivamente academico y personal, prohibicion de uso comercial y de redistribucion, y borrado de los ficheros en 24 horas. Ademas, los adaptadores reproducen la imagen de personas reales, lo que anade riesgos legales y eticos sobre derechos de imagen y deepfakes.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo de difusión MOSS-Image Base |
-| Parámetros totales | No disponible (adaptador LoRA con rank 32 y alpha 32; el tamaño de los pesos no se detalla) |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (modelo de generación de imagen, no de texto) |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | Chino (zh) |
-| Licencia | other (licencia personalizada del autor; uso restringido, ver limitaciones) |
-| Formato de pesos | safetensors |
+| Arquitectura | LoRA sobre modelo de difusion MOSS-Image (rank 32, alpha 32) |
+| Parametros totales | No disponible (adaptadores LoRA de rango 32; el modelo base no declara cifra en la informacion disponible) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Chino (zh) en los prompts; los captions de entrenamiento se generaron con Qwen3-VL-4B |
+| Licencia | other (uso solo academico y personal, sin uso comercial ni redistribucion) |
+| Formato de pesos | safetensors (un fichero por personaje y version) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de adaptadores LoRA concebidos para inyectarse en el modelo base MOSS-Image, un generador de imágenes a partir de texto. Cada adaptador emplea rank 32 y alpha 32, y se entrenó durante 2000 pasos con batch size 1, learning rate 1,5e-4 y planificación coseno, con resolución por cubos de 512, 768 y 1024 píxeles. El entrenamiento se realizó con ai-toolkit v0.13.40 en una única RTX 4060 Ti de 16 GB, con un tiempo aproximado de tres horas por adaptador.
+Cada fichero es un adaptador LoRA de rango 32 con alpha 32 acoplado a la version Base de MOSS-Image. El entrenamiento emplea el entrenador ai-toolkit v0.13.40, con tasa de aprendizaje 1,5e-4, planificador coseno, 2000 pasos, batch size 1 y resolucion por buckets de 512, 768 y 1024 pixeles. El coste computacional declarado es de unas tres horas en una RTX 4060 Ti de 16 GB por adaptador.
 
-La receta de datos exige un mínimo de 91 y un máximo de 194 imágenes por personaje, con la condición obligatoria de que el lado corto sea de al menos 1024 píxeles. Las imágenes deben ser de una sola persona, con rasgos nítidos, sin oclusiones ni retoques excesivos, y se deduplican mediante hash perceptual dHash con umbral de distancia de Hamming menor o igual a 6. El etiquetado se realizó con Qwen3-VL-4B desplegado en local, a unos 39 segundos por imagen.
-
-El aspecto técnico más destacable es la política de etiquetado: las palabras disparadoras siguen el formato `nombre en chino, pinyin, woman` y los subtítulos no describen color de pelo, peinado, forma de la cara, rasgos faciales, tono de piel, maquillaje, edad ni tipo de cuerpo; solo describen prendas, accesorios, pose, expresión emocional, escenario, iluminación y composición de cámara. El razonamiento del autor es que el LoRA aprende aquello que es constante en las imágenes y ausente en los subtítulos, por lo que describir el rostro haría que el modelo lo ignorase. Como consecuencia, el peinado no queda fijado y debe especificarse en el prompt positivo.
+El dataset de cada personaje consta de entre 120 y 200 imagenes (algunas versiones registran cifras mayores, como 416 imagenes en el caso de 邓恩熙 v1), con filtro duro de lado corto mayor o igual a 1024 pixeles, equilibrio entre planos de primer plano, busto, medio cuerpo y cuerpo entero, y deduplicacion por hash perceptual dHash con umbral de distancia de Hamming menor o igual a 6. La innovacion metodologica principal esta en el etiquetado: los captions contienen unicamente el disparador (`nombre chino, pinyin, woman`) y descripciones de elementos variables (ropa, pose, emocion, escenario, iluminacion, encuadre y angulo de camara), excluyendo deliberadamente cualquier rasgo facial, peinado, complexion o edad. El autor argumenta que describir la apariencia en el caption ensena al modelo a ignorarla, degradando el parecido facial. El etiquetado se automatizo con Qwen3-VL-4B en local a unos 39 segundos por imagen.
 
 ## Capacidades
 
-- Generación de retratos y figuras humanas de personas concretas a partir de texto, mediante el adaptador LoRA correspondiente sobre MOSS-Image.
-- Nueve adaptadores publicados: Tang Yan (v4 y v3), Guan Xiaotong (v1), Yang Mi (v1), Gao Yuanyuan (v1), Jin Chen (v1), Zhou Dongyu (v1), Zhang Zifeng (v1) y Zhao Jinmai (v1).
-- Activación por palabras disparadoras en chino y pinyin, por ejemplo `唐嫣, tangyan, woman`.
-- Control mediante prompts de prenda, pose, expresión, escenario, iluminación y encuadre.
-- Soporte de composición de varios encuadres: las capturas de referencia cubren rostro, medio cuerpo, perfil y postura sentada.
-- Parámetros de inferencia recomendados: fuerza del LoRA de 1,0 a 1,2, entre 20 y 30 pasos de muestreo, CFG de 4 a 5 y resolución de 1024 x 1024 o superior.
-- No se declaran capacidades de tool calling, agentes, visión, audio ni razonamiento multi-paso: es un modelo estrictamente text-to-image.
+- Generacion de imagenes fotorrealistas de un personaje concreto a partir de prompts textuales, con control de iluminacion, encuadre, vestuario, pose y escenario.
+- Especializacion en retrato y planos de primer plano, busto y medio cuerpo (los planos de cuerpo entero tienen menor fiabilidad).
+- Consistencia de identidad controlada por intensidad de LoRA (peso recomendado entre 1,0 y 1,2 sobre MOSS-Image).
+- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multietapa, que no tienen sentido en un adaptador text-to-image.
+- Capacidad multilingue limitada al chino en los disparadores y en el vocabulario de entrenamiento; no se reportan prestaciones en otros idiomas.
+- Sin modo "thinking" ni capacidades de audio o video.
+- Compatible con ComfyUI mediante el nodo LoRA Loader; la model card no documenta compatibilidad con otros runners.
 
 ## Casos de uso
 
-- Estudio de recetas de entrenamiento LoRA: el repositorio publica las configuraciones YAML y la política de etiquetado, lo que permite reproducir el procedimiento para entrenar adaptadores de personajes propios con datos y hardware asequibles.
-- Investigación sobre condicionamiento de atributos constantes: la estrategia de no describir rasgos físicos en los subtítulos sirve como caso práctico para analizar cómo el LoRA absorbe atributos invariantes y por qué el peinado permanece libre.
-- Generación de retratos de referencia para previsualización de personajes en proyectos creativos, usando los encuadres de rostro y medio cuerpo como base de comparación entre versiones v3 y v4.
-- Experimentación con pipelines ComfyUI: los consejos de colocación de peso en `models/loras/` y de fuerza del LoRA permiten integrar los adaptadores en flujos de muestreo estándar.
-- Evaluación comparada de versiones: la conservación de Tang Yan v3 y v4 con sus configuraciones permite medir el efecto de ampliar el conjunto de datos de 124 a 194 imágenes.
-- Estudio de casos de fallo: los encuadres de cuerpo completo y las escenas con varias personas son escenarios útiles para cuantificar degradación de identidad y mezcla de rostros en adaptadores entrenados con datos mayoritariamente de plano medio y corto.
-- Docencia y formación en entornos de investigación: el material (configuraciones, capturas de referencia y registro de cambios por fecha) es un ejemplo documentado de trazabilidad de un proceso de entrenamiento.
+- Investigacion de metodologia LoRA: el repositorio publica configuraciones YAML y criterios completos de curaduria, por lo que sirve como caso de estudio para replicar un pipeline de ajuste fino de bajo rango en una GPU asequible.
+- Evaluacion comparativa de estrategias de etiquetado: las versiones v3 y v4 del adaptador de 唐嫣 permiten contrastar el efecto de variar composicion del dataset y orden de disparadores sobre el parecido facial.
+- Pruebas de deduplicacion y filtrado de datasets: el uso de dHash con umbral de Hamming y la exigencia de lado corto mayor o igual a 1024 pixeles se pueden validar o reutilizar en proyectos propios de recoleccion de imagenes.
+- Generacion de retratos de estudio con control fino de encuadre y luz en ComfyUI, usando prompts detallados de vestuario y escenario con entre 20 y 30 pasos de muestreo y CFG entre 4 y 5.
+- Sintesis de escenas con control de poses y acciones a traves de prompts estructurados (por ejemplo, sujeto, ropa, postura, luz, camara), apoyandose en la separacion entre disparador y descripcion variable.
+- Reproduccion controlada de fallos conocidos: el repositorio documenta debilidades en cuerpo entero y en escenas con varias personas, utiles como banco de pruebas para diagnosticar perdida de identidad en composiciones complejas.
+- Fines academicos de analisis de sesgos y derechos de imagen: los modelos permiten estudiar los riesgos de clonacion facial de personas reales mediante LoRA de rango 32 entrenados con recursos modestos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas cuantitativas como FID, CLIP-Score ni distancia de identidad facial, ni tampoco tiempos de inferencia.
 
 ## Requisitos de hardware
 
-- El autor documenta el entrenamiento, no la inferencia: 2000 pasos por adaptador en una RTX 4060 Ti de 16 GB, con unas tres horas por adaptador.
-- El repositorio ocupa 1,3 GB, lo que incluye todos los pesos safetensors, las configuraciones y las capturas; el tamaño de cada adaptador individual no se detalla.
-- La VRAM necesaria para inferencia depende del modelo base MOSS-Image y no se especifica en la información disponible. Un adaptador LoRA de rank 32 añade una sobrecarga pequeña sobre el modelo base.
-- No se dispone de listado de GPU recomendadas ni de datos de cabida en GPU de consumo para la inferencia.
-- Despliegue documentado: ComfyUI, con el archivo colocado en `models/loras/` y un nodo LoRA Loader con fuerza de 1,0 a 1,2. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un adaptador de difusión.
-- Latencia y throughput de inferencia: no disponibles.
+- VRAM estimada: no disponible. El repositorio no publica requisitos de inferencia; apenas el coste de entrenamiento (RTX 4060 Ti de 16 GB durante unas tres horas por adaptador).
+- GPU recomendadas: no disponible para inferencia. El entrenamiento se realizo en una RTX 4060 Ti de 16 GB.
+- Encaje en GPU de consumo: depende del modelo base MOSS-Image, cuyos requisitos no se detallan en la informacion disponible. Los adaptadores LoRA por si solos son ligeros (el repositorio completo ocupa 1,6 GB con doce ficheros y las imagenes de muestra).
+- Opciones de despliegue: ComfyUI con un nodo LoRA Loader sobre MOSS-Image como modelo base. No se documentan vLLM, llama.cpp, Ollama ni TGI, al no tratarse de un modelo de lenguaje.
+- Latencia y throughput: no disponibles. Como referencia interna, el etiquetado con Qwen3-VL-4B tardo unos 39 segundos por imagen; no hay datos de generacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamaño del repo | Base | Soporte de idioma | Licencia | Rendimiento publicado |
+| Modelo | Tipo | Modelo base | Parametros | Contexto/entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Pygon/PygonGirl1024 | LoRA de personaje | 1,3 GB (9 adaptadores) | MOSS-Image Base | Chino | other (uso restringido) | No disponible |
-| Adaptadores LoRA de personajes publicados en comunidad (Sin sufijo identificado) | LoRA de personaje | No disponible | Modelos de difusión de uso común | Variable | Variable | No disponible |
-| MOSS-Image (modelo base) | Modelo text-to-image | No disponible | — | No disponible en la información | No disponible | No disponible |
+| PygonGirl1024 | LoRA de personaje | MOSS-Image Base | rank 32 / alpha 32 | 1024x1024 recomendado | other (no comercial) | Hugging Face (Pygon) |
+| Alternativa 1 | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Alternativa 2 | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Alternativa 3 | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se identifican en la información disponible alternativas concretas comparables con datos verificables de parámetros, contexto o rendimiento, por lo que la comparativa se limita a la categoría.
+No se dispone de informacion sobre adaptadores equivalentes de personaje entrenados sobre MOSS-Image para comparar parametros, calidad o licencia. Los LoRA de personajes para flux o SDXL no son comparables por modelo base, aunque comparten el enfoque de rank 32 y dataset de 100 a 200 imagenes.
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: el autor declara que el repositorio es solo para aprendizaje técnico y estudio personal, que los modelos no pueden usarse con fines comerciales, no pueden redistribuirse ni emplearse con propósitos ilegales, y que el usuario debe borrarlos en un plazo de 24 horas tras la descarga. Estas cláusulas condicionan cualquier uso en producción.
-- El modelo se basa en MOSS-Image, de modo que hereda las limitaciones y los términos del modelo base, que no se detallan en la información disponible.
-- Sesgos y riesgos de identidad: los adaptadores replican el aspecto de personas reales identificables, lo que plantea problemas de derechos de imagen, consentimiento y posible suplantación.
-- Riesgo de alucinación visual: los encuadres de cuerpo completo son el punto débil declarado por el autor, ya que ese tipo de plano representa aproximadamente el 3 % del conjunto de Tang Yan v4; la estabilidad del rostro cae frente a planos medios y primeros planos.
-- Escenas con varias personas: el conjunto de entrenamiento es mayoritariamente de una sola figura y los rostros tienden a mezclarse en interacciones entre varias personas.
-- Control de edad y complexión: al excluirse deliberadamente estos atributos de los subtítulos, el modelo no permite fijarlos de forma precisa.
-- Peinado no fijado: si no se especifica en el prompt positivo, el peinado varía entre generaciones.
-- Cobertura idiomática limitada al chino en las palabras disparadoras y en los subtítulos de entrenamiento.
-- El autor declara no responsabilizarse del contenido generado y ofrecerse a retirar material si un titular de derechos lo solicita.
-- No hay métricas objetivas publicadas de fidelidad de identidad, FID, CLIP score ni tiempos de inferencia, por lo que la calidad no puede evaluarse con datos cuantitativos.
+- Uso de imagen de personas reales: los once adaptadores reproducen el rostro de actrices identificables sin constancia de autorizacion. Esto plantea riesgos legales por derechos de imagen y por generacion de deepfakes.
+- Licencia restrictiva: la model card prohibe expresamente el uso comercial, la redistribucion y cualquier uso ilegal, y exige borrar los ficheros en 24 horas. No es apta para produccion ni para integracion en servicios.
+- Planos de cuerpo entero: en la version v4 el 3 % del dataset corresponde a plano completo, lo que reduce la estabilidad de estas composiciones frente a retrato y medio cuerpo.
+- Escenas con varias personas: el dataset es de imagen unica por sujeto y se documenta perdida de identidad cuando aparecen varios personajes.
+- Sin control de edad, complexion ni otros atributos: los captions excluyen estos rasgos a proposito, de modo que no se pueden fijar con prompts.
+- Alucinacion y artefactos propios de la difusion: no hay metricas publicadas de fidelidad, lo que impide garantizar el parecido facial.
+- Idioma: los disparadores estan en chino con pinyin; el comportamiento con prompts en castellano no esta documentado.
+- Sesgos del dataset: la seleccion de actrices responde a criterios esteticos y de popularidad audiovisual, con un sesgo de genero y de normas de belleza contemporaneas.
+- Curaduria manual insuficiente en algunas versiones: el autor reconoce revisiones de duplicados posteriores en adaptadores como el de 金晨, lo que sugiere calidad variable entre ficheros.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Pygon/PygonGirl1024
-- No se han encontrado en la información disponible otros enlaces a papers, blogs, repositorios de código ni demos.
+- Repositorio Hugging Face: https://huggingface.co/Pygon/PygonGirl1024
+- Modelo base MOSS-Image: no se proporciona enlace directo en la informacion disponible
+- Entrenador ai-toolkit v0.13.40: no se proporciona enlace directo en la informacion disponible
+- Modelo de etiquetado Qwen3-VL-4B: no se proporciona enlace directo en la informacion disponible

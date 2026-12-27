@@ -2,104 +2,100 @@
 
 ## Resumen
 
-Repositorio de artefactos GGUF de MiniCPM-V-2.6 preparados por Renesas para ejecutar el modelo de visión-lenguaje (VLM) en el NPU NPX6 del sistema en chip R-Car X5H. El modelo base, openbmb/MiniCPM-V-2_6, procede de OpenBMB, que es el desarrollador original. Renesas actúa aquí como adaptador: ha validado pesos y definido el procedimiento de cuantización para el backend NPU de su SDK NPX_Toolkit (llama.cpp con soporte NPU) e incluye casi toda la funcionalidad (llama-cli, llama-server con API compatible con OpenAI, llama-bench).
+Renesas/MiniCPM-V-2.6-GGUF es una redistribución en formato GGUF del modelo visión-lenguaje MiniCPM-V 2.6 de OpenBMB, empaquetada y validada para ejecutarse en la NPU NPX6 del SoC Renesas R-Car X5H mediante el SDK NPX_Toolkit (una bifurcación de llama.cpp con backend para NPU). El modelo original combina un codificador visual SigLIP y un LLM basado en Qwen2 con 7.612.763.648 parámetros totales según los metadatos del Hub, lo que lo sitúa en la categoría de ~8B parámetros.
 
-Este repositorio no almacena pesos: enlaza el GGUF FP16 y el codificador visual (mmproj) publicados en openbmb/MiniCPM-V-2_6-gguf, fijados al commit 48fe643, y documenta cómo construir un archivo W8A8 (Q8_0 con escala por fila) mediante llama-quantize. Es relevante para quien despliegue modelos de imagen-texto en hardware automotriz o embebido de Renesas, porque ofrece números medidos de latencia y precisión en un NPU real y verificación SHA-256, no porque aporte nuevas capacidades al modelo.
+El repositorio aporta un fichero W8A8 (Q8_0 con escalado por fila y `ffn_down` en F16) construido a partir del GGUF FP16 de openbmb/MiniCPM-V-2_6-gguf, junto con mediciones reproducibles de rendimiento y divergencia KL frente a una referencia CPU en F32. Es relevante porque demuestra la portabilidad de un VLM de ~8B a aceleradores NPU embebidos con cuantización de 8 bits y degradación mínima de calidad (KL 0.01).
 
-Los datos de arquitectura, tamaño y longitud de contexto del upstream no aparecen en la información disponible; abajo se marcan como "no disponible" cuando no constan.
+La licencia es Apache 2.0, heredada del modelo base, aunque el modelo upstream está restringido (gated) y exige aceptar sus términos antes del uso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible en la información proporcionada (modelo base: openbmb/MiniCPM-V-2_6, pipeline image-text-to-text) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (en los ejemplos de ejecución se usa `-c 4096`; hay una prueba con 2048 tokens en caché) |
-| Tipos de cuantizacion | FP16 GGUF y W8A8 (archivo Q8_0 con escala por fila, construido con `llama-quantize --q8-0-row-scale --tensor-type ffn_down=f16`) |
+| Arquitectura | VLM (codificador visual + LLM transformer denso); pesos en formato GGML/GGUF |
+| Parametros totales | 7.612.763.648 |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 4096 tokens en la configuración de ejemplo del SDK (`-c 4096`); contexto nativo del modelo base no disponible en la información proporcionada |
+| Tipos de cuantizacion | FP16 (F16) y W8A8 (Q8_0 con escalado por fila, `ffn_down=f16`); vision encoder (mmproj) en F16 |
 | Idiomas soportados | no disponible |
-| Licencia | MiniCPM Model License (`license: other`, `license_name: minicpm-model-license`) |
-| Formato de pesos | GGUF (`ggml-model-f16.gguf` y `mmproj-model-f16.gguf` F16; W8A8 GGUF) |
+| Licencia | Apache 2.0 (modelo base con acceso restringido) |
+| Formato de pesos | GGUF (llama.cpp); mmproj GGUF para el codificador visual |
 
 ## Arquitectura y entrenamiento
 
-La información proporcionada no describe la arquitectura interna ni los datos de entrenamiento del modelo base MiniCPM-V-2.6; solo consta que es un modelo de imagen-texto (VLM) con un codificador visual separado, distribuido como `mmproj-model-f16.gguf`, y un modelo de lenguaje en `ggml-model-f16.gguf`. El repositorio de Renesas no modifica los pesos: reutiliza exactamente el GGUF FP16 de OpenBMB y su codificador visual, ambos publicados en openbmb/MiniCPM-V-2_6-gguf en el commit 48fe643.
+La ficha de Renesas no documenta la arquitectura interna ni el proceso de entrenamiento; describe únicamente el empaquetado y la ejecución sobre hardware. Según la información disponible, MiniCPM-V 2.6 es un modelo visión-lenguaje de 7.612.763.648 parámetros que procesa imagen y texto y genera texto, con un codificador visual separado que en llama.cpp se carga como fichero `mmproj` independiente.
 
-Como innovación técnica destacable de este repositorio, está la integración con el backend NPU del SDK NPX_Toolkit 1.0-rc5 (probado en R-Car X5H con xOS v4.32) y una variante W8A8 que usa escala por fila en Q8_0 manteniendo `ffn_down` en F16. Esta variante mejora la decodificación de 4,70 a 7,00 tok/s en una instancia NPX6 (12 núcleos, 1066 MHz, batch 1), con una divergencia KL frente a CPU F32 de 0,01 y un 95,3% de coincidencia en el top-1 (frente a 4,7e-05 y 99,6% en FP16).
+El proceso de cuantización sí está documentado: el W8A8 se genera desde el GGUF FP16 con el comando `llama-quantize --q8-0-row-scale --tensor-type ffn_down=f16`, es decir, cuantización de 8 bits con escalado por fila en las matrices de pesos y manteniendo la capa `ffn_down` en F16. No hay datos sobre tokens de entrenamiento, composición del dataset ni fases de RLHF o DPO en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto a partir de imagen y texto (pipeline image-text-to-text): descripción de imágenes mediante `llama-mtmd-cli` con `--image`.
-- Diálogo multimodal: preguntas sobre una imagen con respuesta en texto, mediante el SDK y la API compatible con OpenAI (`llama-server`).
-- Procesamiento en NPU: toda la inferencia del modelo y del codificador visual se ejecuta en una instancia NPX6.
-- Soporte de cuantización selectiva: construcción de un archivo W8A8 a partir del FP16 sin reentrenamiento.
-- Medición reproducible de rendimiento y divergencia (`llama-bench` y `llama-perplexity --kl-divergence`).
-- No se documentan en la información disponible: tool calling, capacidades de agente, soporte multilingüe, razonamiento extendido ("thinking mode"), audio u otras modalidades.
+- Generación de texto condicionada a imagen (image-text-to-text, pipeline `image-text-to-text`).
+- Descripción de imágenes y respuesta a preguntas visuales: el SDK incluye `start-llama-mtmd-cli.sh` con el argumento `--image` y `--mmproj` para inferencia multimodal.
+- Conversación multiturno (tag `conversational`).
+- Ejecución en NPU con backend NPX mediante el SDK NPX_Toolkit (llama-cli, llama-server con API compatible con OpenAI, llama-bench).
+- Tool calling, function calling y agentes: no disponible en la información proporcionada.
+- Capacidades multilingües específicas: no disponible (no se listan idiomas).
+- Modo de razonamiento explícito, visión de vídeo, audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Descripción automática de escenas en embarcados: captura de una imagen y llamada a `llama-mtmd-cli` con el mmproj en el NPU para obtener una descripción en texto; encaja en equipos con presupuesto térmico y de cómputo limitado, como un R-Car X5H, donde un modelo FP16 se decodifica a 4,70 tok/s.
-- Asistencia visual en consola de vehículo o panel industrial: el modelo procesa fotografías de la cabina o del entorno y genera informes breves en local, sin depender de la nube, con la API compatible con OpenAI de `llama-server`.
-- Validación de hardware y planificación de capacidad: medir con `llama-bench` (pp512, tg64, prefill con 2048 tokens en caché) el throughput real antes de comprometer un producto.
-- Cuantización reproducible de modelos VLM: construir el archivo W8A8 con `llama-quantize` y comprobar su SHA-256 (2e40d5b0…) para desplegar la variante más rápida (7,00 tok/s) con una pérdida de divergencia KL de 0,01.
-- Punto de partida para desarrolladores de Renesas: el SDK, los comandos y los hashes de verificación sirven como plantilla de integración para cualquier modelo soportado por NPX_Toolkit.
-- Control de calidad de modelos embebidos: usar `llama-perplexity --kl-divergence` frente a CPU F32 (6 × 256 tokens) para cuantificar el impacto de la cuantización antes de aceptar una build.
-- Prototipado de aplicaciones de imagen-texto en hardware R-Car: la API OpenAI permite enchufar el modelo a un cliente existente sustituyendo la URL base, con la ventaja de ejecución completamente local en el NPU.
+- Descripción y etiquetado automático de imágenes en sistemas embebidos: el modelo se ejecuta en la NPU NPX6 del R-Car X5H con el codificador visual como `mmproj`, permitiendo prefill de 266 tok/s (FP16) o 277 tok/s (W8A8) para prompts de 512 tokens y respuestas cortas generadas a 4.70-7.00 tok/s.
+- Asistencia visual en automoción o industrial con presupuesto térmico limitado: al ejecutarse sobre una NPU de 12 núcleos a 1066 MHz con 18.432 MB reservados (`NPX_MEMORY_MB=18432`), encaja en plataformas R-Car sin GPU dedicada.
+- Servicio de inferencia multimodal compatible con OpenAI: el SDK arranca `llama-server` con API compatible con OpenAI, lo que permite integrar el VLM en aplicaciones existentes que ya consumen ese contrato.
+- Evaluación de precisión de cuantización en producción: el repositorio publica divergencia KL frente a CPU F32 (4.7e-05 en FP16, 0.01 en W8A8) y coincidencia de token top (99.6% y 95.3%), lo que permite decidir entre ambas variantes con datos objetivos.
+- Procesamiento de documentos con contexto de 4K tokens: con 4096 tokens de ventana configurada se pueden analizar capturas, páginas escaneadas o tablas junto a instrucciones de texto moderadas.
+- Banco de pruebas de rendimiento en NPU: los comandos de `llama-bench` documentados (pp512, tg64, y con 2048 tokens en caché) permiten reproducir y comparar rendimiento entre precisiones y configuraciones de memoria.
+- Prototipado de asistentes visuales en el borde: la combinación de GGUF + llama.cpp con backend NPU permite iterar sobre un VLM de ~7.6B parámetros sin depender de servicios en la nube.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en R-Car X5H, una instancia NPX6 (12 núcleos, 1066 MHz), batch 1, con `llama-bench` pp512 y tg64:
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Sí se publican métricas de rendimiento y fidelidad numérica en la NPU NPX6 del R-Car X5H (una instancia, 12 núcleos a 1066 MHz, batch 1):
 
-| SDK | Precision | Decode (tok/s) | Prefill 512 (tok/s) | KL vs CPU F32 | Same top token |
+| SDK | Precision | Decode (tok/s) | Prefill 512 tokens (tok/s) | KL vs CPU F32 | Mismo token top |
 |---|---|---:|---:|---:|---:|
-| NPX_Toolkit 1.0-rc5 | FP16 | 4,70 | 266 | 4,7e-05 | 99,6% |
-| NPX_Toolkit 1.0-rc5 | W8A8 | 7,00 | 277 | 0,01 | 95,3% |
+| NPX_Toolkit 1.0-rc5 | FP16 | 4.70 | 266 | 4.7e-05 | 99.6% |
+| NPX_Toolkit 1.0-rc5 | W8A8 | 7.00 | 277 | 0.01 | 95.3% |
 
-Con 2048 tokens ya en la caché:
-
-| SDK | Precision | Decode (tok/s) | Prefill (tok/s) |
-|---|---|---:|---:|
-| NPX_Toolkit 1.0-rc5 | FP16 | 4,16 | 220 |
-| NPX_Toolkit 1.0-rc5 | W8A8 | 5,85 | 232 |
-
-No se han publicado resultados de benchmarks de calidad del modelo base (MMLU, HumanEval, etc.) en la información disponible.
+Con 2048 tokens ya en caché: FP16 prefill 220 y decode 4.16 tok/s; W8A8 prefill 232 y decode 5.85 tok/s. La divergencia KL se midió con `llama-perplexity --kl-divergence` frente a CPU en F32 sobre 6 x 256 tokens.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: NPU NPX6 del Renesas R-Car X5H; el SDK se probó en esa placa con xOS v4.32 y el driver del NPU cargado.
-- VRAM/ memoria del NPU: los ejemplos reservan `NPX_MEMORY_MB=18432` (18 GiB) con `-c 4096` para FP16 y W8A8; no se detalla el mínimo exacto.
-- Backend: NPX_Toolkit 1.0-rc5 (llama.cpp con backend NPU). Otros backends (vLLM, TGI, llama.cpp de escritorio) no están cubiertos por la documentación disponible.
-- GPU de escritorio (A100, H100, RTX 4090, etc.): no disponible; no se dan requisitos de GPU en la información proporcionada.
-- Latencia y throughput: 4,70 tok/s en decodificación FP16 y 7,00 tok/s en W8A8 con prompt corto; 4,16 y 5,85 tok/s respectivamente con 2048 tokens en caché.
-- Directorio de trabajo: el SDK, `ggml-model-f16.gguf` y `mmproj-model-f16.gguf` deben copiarse al mismo directorio en la placa y ejecutarse como root (`./start-llama-cli.sh --list-devices` debe listar NPX).
+- VRAM/NPU: no se indica huella de memoria por precisión, pero los ejemplos del SDK reservan `NPX_MEMORY_MB=18432` (18 GB) para ejecutar el modelo con contexto de 4096 tokens y `-fa on`.
+- Hardware objetivo: NPU NPX6 del Renesas R-Car X5H (12 núcleos, 1066 MHz). Requiere cargar el driver de NPU y xOS v4.32 para el SDK `npx-llm-b001-1.0-rc5.tgz`.
+- GPU consumer: no disponible en la información proporcionada; el repositorio está orientado a la NPU de Renesas, aunque el formato GGUF es compatible con llama.cpp en CPU/GPU.
+- Despliegue: NPX_Toolkit (llama-cli, llama-mtmd-cli para multimodal, llama-server con API compatible con OpenAI, llama-bench). El SDK se obtiene en el portal seguro de Renesas con login myRenesas.
+- Latencia y throughput: 4.70 tok/s (FP16) y 7.00 tok/s (W8A8) en decode; prefill de 266 y 277 tok/s respectivamente con prompt de 512 tokens.
+- Tamaño del repositorio: 9.9 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento medido | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Renesas/MiniCPM-V-2.6-GGUF | no disponible | no disponible | 4,70–7,00 tok/s en NPX6 (R-Car X5H) | MiniCPM Model License | HF, sin pesos propios; enlace a openbmb |
-| openbmb/MiniCPM-V-2_6 (upstream) | no disponible | no disponible | no disponible | MiniCPM Model License | HF, gated; requiere aceptar términos |
-| openbmb/MiniCPM-V-2_6-gguf | no disponible | no disponible | no disponible | MiniCPM Model License | HF, pesos FP16 y mmproj en commit 48fe643 |
+| Renesas/MiniCPM-V-2.6-GGUF | 7.612.763.648 | 4096 (configuración del SDK) | Apache 2.0 | GGUF en HF; SDK NPX con login | Añade fichero W8A8 y métricas en NPU NPX6 |
+| openbmb/MiniCPM-V-2_6 | 7.612.763.648 (modelo base) | no disponible | Apache 2.0, gated | HF con aceptación de términos | Fuente de los pesos FP16 y del mmproj |
+| openbmb/MiniCPM-V-2_6-gguf | 7.612.763.648 (modelo base) | no disponible | Apache 2.0 (heredada) | GGUF F16 y mmproj F16 en HF | Incluye los ficheros FP16 referenciados en el commit `48fe643` |
 
-No hay datos en la información disponible sobre otros modelos comparables de la misma categoría; esta comparativa se limita a las tres variantes del mismo modelo base.
+No se dispone de datos de rendimiento de otros modelos en la información proporcionada para comparar calidad ni velocidad.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: no es autosuficiente si no se descargan los archivos desde openbmb/MiniCPM-V-2_6-gguf en el commit 48fe643; usar otra revisión cambia los pesos y el SHA-256 fallará.
-- El modelo upstream está gated: es obligatorio aceptar los términos en la página de openbmb/MiniCPM-V-2_6 antes de usarlo, y esos términos se aplican también al archivo enlazado.
-- Licencia: MiniCPM Model License, no una licencia abierta tipo Apache o MIT; deben revisarse las condiciones de uso comercial en la página upstream.
-- El SDK NPX_Toolkit se obtiene a través del portal seguro de Renesas (myRenesas login), por lo que el acceso está restringido a clientes registrados.
-- El rendimiento es muy bajo en términos absolutos (7,00 tok/s máximo en NPX6 con batch 1), lo que limita su uso a respuestas cortas o generación asíncrona.
-- La cuantización W8A8 reduce el acuerdo top-1 al 95,3% y multiplica la KL por más de 200 frente al FP16; conviene validar la calidad en cada caso de uso.
-- Riesgo de alucinación, sesgos, cobertura de idiomas y calidad del contexto largo del modelo base no están documentados en la información disponible; deben contrastarse con la model card de OpenBMB.
-- Los datos de 2026 corresponden a la fecha de publicación del repositorio; no constan actualizaciones posteriores ni soporte de versiones más nuevas del SDK.
+- El modelo upstream `openbmb/MiniCPM-V-2_6` está restringido (gated): hay que aceptar sus términos en la página de Hugging Face antes de usar los ficheros enlazados, que también quedan sujetos a esos términos.
+- La cuantización W8A8 introduce degradación medible: KL de 0.01 frente a F32 y 95.3% de coincidencia de token top, frente a 99.6% en FP16. Para tareas sensibles a la precisión, conviene validar con FP16.
+- Throughput de decode bajo en NPU (4.70-7.00 tok/s a batch 1), adecuado para respuestas cortas pero no para generación extensa interactiva.
+- El SDK `npx-llm-b001-1.0-rc5.tgz` se distribuye por portal seguro con login myRenesas; no es de descarga abierta y está probado sobre xOS v4.32 y R-Car X5H concretos.
+- No hay datos sobre sesgos, tasas de alucinación, idiomas cubiertos ni evaluación de seguridad en la información proporcionada.
+- El contexto de ejemplo es 4096 tokens; no se documenta si el modelo soporta ventanas mayores en esta configuración.
+- Las métricas publicadas son de rendimiento y fidelidad numérica, no de calidad de tarea; no sustituyen a una evaluación propia.
+- El repositorio tiene 151 descargas y 0 likes, por lo que hay poca validación comunitaria acumulada.
 
 ## Enlaces
 
-- Repositorio de esta ficha: https://huggingface.co/Renesas/MiniCPM-V-2.6-GGUF
-- Modelo upstream: https://huggingface.co/openbmb/MiniCPM-V-2_6
-- Archivos GGUF FP16 y mmproj (commit 48fe643): https://huggingface.co/openbmb/MiniCPM-V-2_6-gguf/blob/48fe6436abf57b3df6ec34f73cdc1fb4b740acb0/ggml-model-f16.gguf y https://huggingface.co/openbmb/MiniCPM-V-2_6-gguf/blob/48fe6436abf57b3df6ec34f73cdc1fb4b740acb0/mmproj-model-f16.gguf
-- Portal de descarga del SDK (myRenesas): https://www.renesas.com/en/myrenesas/secure-portals/gen5-r-car-x5x-sw-ai
-- Renesas AI Dashboard (comparativa de modelos): https://huggingface.co/spaces/Renesas/AI-Dashboard
-- Web de Renesas: https://www.renesas.com/en
-- Wikipedia (Renesas Electronics): https://en.wikipedia.org/wiki/Renesas_Electronics
+- Repositorio Hugging Face: https://huggingface.co/Renesas/MiniCPM-V-2.6-GGUF
+- Modelo base upstream: https://huggingface.co/openbmb/MiniCPM-V-2_6
+- GGUF FP16 upstream (commit `48fe643`): https://huggingface.co/openbmb/MiniCPM-V-2_6-gguf/blob/48fe6436abf57b3df6ec34f73cdc1fb4b740acb0/ggml-model-f16.gguf
+- mmproj F16 upstream (commit `48fe643`): https://huggingface.co/openbmb/MiniCPM-V-2_6-gguf/blob/48fe6436abf57b3df6ec34f73cdc1fb4b740acb0/mmproj-model-f16.gguf
+- NPX_Toolkit (Space): https://huggingface.co/spaces/Renesas/NPX_Toolkit
+- Guía de inicio de NPX_Toolkit: https://renesas-npx-toolkit.static.hf.space/getting-started.html
+- Renesas AI Dashboard: https://huggingface.co/spaces/Renesas/AI-Dashboard
+- Portal seguro de descarga del SDK (requiere login myRenesas): https://www.renesas.com/en/myrenesas/secure-portals/gen5-r-car-x5x-sw-ai
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

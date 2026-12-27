@@ -1,0 +1,79 @@
+{
+  "schema": 2,
+  "id": "tencent/Hunyuan3D-2",
+  "slug": "tencent-hunyuan3d-2",
+  "author": "tencent",
+  "url": "https://huggingface.co/tencent/Hunyuan3D-2",
+  "created_at": "2025-01-20T06:55:37.000Z",
+  "updated_at": "2025-10-17T10:09:17.000Z",
+  "license": "tencent-hunyuan-community",
+  "license_family": "non-commercial",
+  "pipeline_tag": "image-to-3d",
+  "library": "hunyuan3d-2",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "hunyuan3d-2",
+    "diffusers",
+    "safetensors",
+    "image-to-3d",
+    "text-to-3d",
+    "en",
+    "zh",
+    "arxiv:2501.12202",
+    "arxiv:2411.02293",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 1902,
+  "downloads_30d": 644501,
+  "trending_score": 11,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 62146989006,
+  "storage_human": "62.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "diffusers",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Home - Tencent",
+      "url": "https://www.tencent.com/",
+      "snippet": "Nov 24, 2026 · Tencent is: Three friends making dinner plans. And over a billion monthly active users. Learn more about Tencent for …"
+    },
+    {
+      "title": "Tencent — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Tencent",
+      "snippet": "Tencent ... La Tencent Tower, qui abrite le siège de Tencent. Tencent Holdings Limited est une entreprise chinoise créée en 1998, …"
+    },
+    {
+      "title": "Tencent - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Tencent",
+      "snippet": "Tencent (Chinese: 腾讯; pinyin: Téngxùn) is a Chinese multinational technology conglomerate and holding company headquartered …"
+    },
+    {
+      "title": "Tencent - Tencent 腾讯",
+      "url": "https://www.tencent.com/en-us/about.html.html",
+      "snippet": "About Us Tencent is a world-leading internet and technology company that develops innovative products and services to improve the …"
+    },
+    {
+      "title": "Tencent Exmail",
+      "url": "https://en.exmail.qq.com/",
+      "snippet": "Tencent Exmail box, the only enterprise mailbox that can send and receive emails in WeChat. Purchase a paid version of corporate …"
+    }
+  ]
+}

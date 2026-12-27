@@ -2,105 +2,88 @@
 
 ## Resumen
 
-Xing4.0-29B-A4B-BF16-GGUF es una conversión a GGUF en precisión completa BF16 del modelo XingChen-AGI/Xing4.0-29B-A4B, publicada por el usuario kingjones777. No se trata de un modelo entrenado desde cero, sino de un artefacto de conversión pensado como fuente de cuantización: de este fichero se derivan los distintos niveles del repositorio hermano Xing4.0-29B-A4B-ROCmFP4-GGUF. El repositorio contiene un único fichero de 62.451.864.992 bytes (unos 62,45 GB) y el modelo real declarado en safetensors asciende a 31.215.031.088 parámetros.
+Xing4.0-29B-A4B-BF16-GGUF es la conversion a formato GGUF en precision completa BF16 del modelo XingChen-AGI/Xing4.0-29B-A4B, publicada por el usuario kingjones777 como fichero fuente de cuantizacion para sus variantes ROCmFP4. El modelo base es un transformer de tipo Mixture of Experts (MoE) con arquitectura DeepSeek2-style MLA (Multi-head Latent Attention) e hyper-connections, pensado para generacion de texto conversacional.
 
-Su relevancia es doble. Por un lado, sirve para re-cuantizar desde precisión completa si se quiere un nivel distinto del publicado. Por otro, es un caso poco habitual en el ecosistema GGUF: la arquitectura del modelo base no está soportada por llama.cpp upstream. Se trata de una arquitectura de estilo DeepSeek2 con MLA (multi-head latent attention) más hyper-connections (`hc`) y una capa MTP de estilo DeepSeek en la posición 40 que no lleva tensores `hc`. Cargar este fichero con una build estándar de llama.cpp falla.
+El repositorio es relevante porque, ademas de ofrecer los pesos en GGUF, documenta un requisito critico: la arquitectura `xing4` no esta soportada por llama.cpp upstream. Requiere un fork que registre la arquitectura, con dos correcciones tecnicas concretas (ubicacion del epsilon de Sinkhorn en el denominador y la contraccion de `comb^T` en `hc_expand`) que afectan a la validez numerica del resultado.
 
-El autor documenta además dos detalles de correctitud en el port que producían salidas plausibles pero incorrectas en lugar de errores: la epsilon de Sinkhorn debe ir en el denominador y `hc_expand` debe contraer `comb^T`. Con ambas correcciones, la perplejidad bajó de 80,05 a 8,365 frente a una referencia en Hugging Face de 8,425. La licencia es Apache-2.0, heredada del modelo base, y el modelo se convirtió y midió en AMD Strix Halo (gfx1151, ROCm 7.2.4).
+Con 31.215.031.088 parametros totales segun los metadatos del Hub y una etiqueta de nombre que indica 4B activos, el modelo ocupa 62,5 GB en BF16, lo que lo situa en el rango de despliegues en GPU de datacenter o workstations de gran memoria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de estilo DeepSeek2 con MLA y hyper-connections (`hc`), mas capa MTP en la posicion 40 |
-| Parametros totales | 31.215.031.088 (dato real de safetensors); el nombre comercial indica 29B |
-| Parametros activos | Aproximadamente 4B segun la nomenclatura A4B del nombre; no confirmado de forma explicita en la informacion disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 en este repositorio; niveles ROCmFP4 en el repositorio hermano (por ejemplo, `Q4_0_ROCMFP4_STRIX_LEAN`) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 (heredada del modelo base) |
-| Formato de pesos | GGUF (BF16); fichero unico `Xing4.0-29B-A4B-BF16.gguf` |
+| Arquitectura | Transformer MoE con MLA (DeepSeek2-style) y hyper-connections (`hc`), mas capa MTP (capa 40, DeepSeek-style, sin tensores `hc`) |
+| Parametros totales | 31.215.031.088 (segun metadatos del Hub) |
+| Parametros activos | 4B (indicado en el nombre del modelo: A4B) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | BF16 (16 bits por peso en promedio); FP32 para routers, draft head, normas y escalas; el autor publica ademas variantes ROCmFP4 en otro repositorio |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache-2.0 (heredada del modelo base) |
+| Formato de pesos | GGUF (`Xing4.0-29B-A4B-BF16.gguf`, 62.451.864.992 bytes) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura declarada por el autor es de estilo DeepSeek2 con MLA (multi-head latent attention) y hyper-connections, denotadas como `hc`. La capa MTP (multi-token prediction) de estilo DeepSeek se sitúa en la posicion 40 y, a diferencia del resto, no transporta tensores `hc`. Esta combinación no está registrada en llama.cpp upstream: el propio autor indica que el fichero no es un GGUF normal y que se necesita un fork que registre la arquitectura `xing4` (con un fichero de conversión `conversion/xing4.py`). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO, ya que este repositorio es una conversión y no la ficha del modelo base.
+El modelo emplea una arquitectura MoE con Multi-head Latent Attention (MLA) al estilo de DeepSeek2, complementada con hyper-connections (`hc`). Incluye una capa MTP (Multi-Token Prediction) estilo DeepSeek en la capa 40, que no lleva tensores `hc`. La conversion a GGUF documenta que necesita un fork de llama.cpp con la arquitectura `xing4` registrada (por ejemplo, mediante `conversion/xing4.py`).
 
-En cuanto a innovaciones técnicas, la aportación de este repositorio es fundamentalmente de ingeniería de portabilidad. El autor documenta dos correcciones críticas que separaban una implementación funcional de una incorrecta: la epsilon de Sinkhorn debe colocarse en el denominador y no sumarse al valor (una `eps` de 1e-6 sumada a entradas del orden de 1e-7 actúa como un suelo multiplicador de 5 a 17 veces), y `hc_expand` debe contraer `comb^T` en lugar de `comb`. Además, advierte de que la comparación de normas de tensores no sirve como validador en este caso, porque la corrección de la traspuesta parecía una regresión de 6x mientras el error de la epsilon la enmascaraba. La validación debe hacerse con perplejidad, no con normas.
+El autor de la conversion señala dos detalles de implementacion que, si se pasan por alto, producen salidas plausibles pero incorrectas en lugar de errores: el epsilon de Sinkhorn (1e-6) debe colocarse en el denominador y no sumarse al valor, y `hc_expand` debe contraer `comb^T` en lugar de `comb`. Con ambas correcciones aplicadas, la perplejidad medido en AMD Strix Halo (gfx1151, ROCm 7.2.4) pasa de 80,05 a 8,365 frente a una referencia de Hugging Face de 8,425, evaluada sobre 32 chunks de 512 con `-ub 64 -ngl 99 -fit off`. El autor advierte que la comparacion de normas tensoriales no sirve como validador y recomienda validar siempre por perplejidad.
+
+En cuanto a datos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO), no se proporciona informacion en la model card ni en los metadatos disponibles.
 
 ## Capacidades
 
-- Generación de texto y uso conversacional: el repositorio está etiquetado como `text-generation` y `conversational`, con `endpoints_compatible`.
-- Conversión y re-cuantización: el fichero está pensado explícitamente como fuente para producir otros niveles de cuantización mediante `llama-quantize`.
-- Validación de ports de arquitectura: sirve como referencia de perplejidad para verificar implementaciones de la arquitectura `xing4` en llama.cpp u otros runtimes.
-- Ejecución en hardware AMD: la conversión y las mediciones se realizaron sobre AMD Strix Halo (gfx1151) con ROCm 7.2.4.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible; la ficha no declara idiomas.
-- Capacidad de visión o audio: no disponible; el pipeline declarado es únicamente de generación de texto.
-- Modo de razonamiento explícito (thinking mode): no disponible en la información proporcionada.
+- Generacion de texto de tipo conversacional (`pipeline_tag: text-generation`, tag `conversational`).
+- Razonamiento y generacion de codigo o matematicas: no documentadas de forma explicita, pero en principio atribuibles a un modelo base de tipo MoE de 29B.
+- Tool calling y function calling: no documentados.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingues: no disponibles; no consta lista de idiomas.
+- Capacidades especiales (vision, audio, thinking mode): no documentadas.
+- Compatibilidad con endpoints: el repositorio incluye el tag `endpoints_compatible`.
 
 ## Casos de uso
 
-- Inferencia local en AMD Strix Halo: el autor convirtió y midió el modelo en gfx1151 con ROCm 7.2.4, por lo que es el escenario validado de forma directa. Requiere un fork de llama.cpp que registre la arquitectura `xing4`.
-- Re-cuantización a otros niveles: el fichero es la fuente declarada de los niveles ROCmFP4. Un usuario que necesite un equilibrio distinto entre tamaño y calidad puede partir de este BF16 y generar su propio tier con `llama-quantize`.
-- Auditoría y validación de ports: un desarrollador que implemente la arquitectura `xing4` en otro runtime puede usar este fichero y su perplejidad de referencia (8,425 en HF) para comprobar que su port es correcto en lugar de fiarse de las normas de los tensores.
-- Servicio de chat conversacional multi-turno en local: gracias a la etiqueta `conversational` y a `endpoints_compatible`, puede exponerse como endpoint de generación de texto. La longitud de contexto real no está documentada, así que debe medirse antes de dimensionar la ventana.
-- Procesamiento de texto por lotes en infraestructura propia: al ser un GGUF ejecutable con llama.cpp, encaja en pipelines batch on-premise o en entornos air-gapped, donde la licencia Apache-2.0 facilita el uso interno.
-- Investigación sobre atención MLA y hyper-connections: el modelo base combina MLA con `hc`, una combinación poco frecuente en modelos abiertos, lo que lo hace útil para experimentos sobre eficiencia de atención y flujos de información entre capas.
-- Base para experimentos de cuantización comparada: al existir el BF16 y varios tiers ROCmFP4 derivados del mismo fichero, permite medir el impacto de cada nivel de cuantización sobre la perplejidad con una referencia común.
-- Estudio del comportamiento de la capa MTP: la capa 40 sin tensores `hc` es un caso concreto que puede analizarse para entender cómo interactúa la predicción multi-token con el resto de la arquitectura.
+- Re-cuantizacion a otras precisiones: este es el proposito declarado del fichero. Sirve como punto de partida para generar tieres Q4_0, Q6_K u otros con `llama-quantize` y obtener variantes ajustadas a un presupuesto de memoria concreto.
+- Validacion de ports de la arquitectura `xing4`: el fichero y los parametros de perplejidad publicados permiten verificar si un fork de llama.cpp implementa correctamente MLA, hyper-connections y la capa MTP antes de pasar a inferencia en produccion.
+- Inferencia local en hardware AMD ROCm (Strix Halo): el autor ha medido y validado el modelo en esta plataforma, por lo que es un banco de pruebas realista para despliegues en GPU integradas de AMD con ROCm 7.2.4.
+- Investigacion sobre hyper-connections y MLA: el modelo permite estudiar en un caso real el efecto de variantes de attention latent y de conexiones residuales alternativas frente a transformers convencionales.
+- Generacion conversacional autoalojada: con 31.2B parametros totales y 4B activos, es candidato a despliegue de chat multiusuario en entornos con GPU de gran memoria, siempre que se disponga de un runtime de llama.cpp parcheado.
+- Evaluacion comparativa de cuantizaciones: al ser el fichero BF16 de referencia, permite medir la degradacion de perplejidad de cada tier ROCmFP4 frente a la precision completa.
+- Tests de regresion de kernels y operadores `hc`: la diferencias observadas en perplejidad (80,05 frente a 8,365) hacen de este modelo un caso de prueba util para detectar bugs de implementacion en operadores de hyper-connections.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El único dato cuantitativo aportado por el autor es la perplejidad, medida con la siguiente configuración: 32 fragmentos de 512 tokens, `-ub 64 -ngl 99 -fit off`.
-
-| Medicion | Valor |
-|---|---|
-| Perplejidad antes de las correcciones del port | 80,05 |
-| Perplejidad despues de las correcciones del port | 8,365 |
-| Perplejidad de referencia en Hugging Face | 8,425 |
-| Configuracion de evaluacion | 32 chunks x 512 tokens, `-ub 64 -ngl 99 -fit off` |
-
-No hay datos de MMLU, HumanEval, GSM8K ni de ninguna otra bateria estandar en la informacion proporcionada.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El unico dato numerico de evaluacion es la perplejidad: 8,365 con `-ub 64 -ngl 99 -fit off` sobre 32 chunks de 512, frente a 8,425 de la referencia en Hugging Face (previamente 80,05 con la implementacion defectuosa).
 
 ## Requisitos de hardware
 
-- VRAM estimada para el fichero BF16: el fichero ocupa 62.451.864.992 bytes (unos 62,45 GB), por lo que la carga completa en memoria requiere al menos esa cantidad, más el espacio para el contexto y los buffers de cómputo.
-- GPU recomendadas: no disponibles de forma explícita. El entorno documentado es un AMD Strix Halo (gfx1151) con memoria unificada y ROCm 7.2.4, que es donde el autor convirtió y midió el modelo. Para GPU discreta se necesitaría un acelerador con al menos 62,5 GB de VRAM, lo que excluye las tarjetas de consumo habituales para esta variante concreta.
-- Cabe en GPU de consumo: no para este fichero BF16. Los tiers ROCmFP4 del repositorio hermano, al estar cuantizados, reducirían el requisito, aunque no se dispone de cifras exactas en la información proporcionada.
-- Opciones de despliegue: llama.cpp con un fork que registre la arquitectura `xing4`. El modelo no carga en llama.cpp upstream. No hay confirmación de soporte en vLLM, Ollama, TGI ni otros servidores de inferencia.
-- Latencia y throughput estimados: no disponibles. El único parámetro de rendimiento documentado es la perplejidad, no la velocidad de generación.
+- VRAM estimada para inferencia: al menos 62,5 GB para cargar el fichero BF16 completo en memoria; con `-ngl 99` el modelo se descarga integramente en GPU, por lo que se necesita una GPU o conjunto de GPU con 64 GB o mas (o desbordamiento a RAM del sistema).
+- GPU recomendadas: AMD Strix Halo (gfx1151) con ROCm 7.2.4, plataforma en la que el autor ha validado el modelo. En el lado NVIDIA, tarjetas con 80 GB (A100, H100) son el minimo practico para BF16 completo.
+- Cabe en consumer GPU: no en BF16. Para tarjetas de consumo se ha de recurrir a las variantes cuantizadas del repositorio ROCmFP4 del mismo autor.
+- Opciones de despliegue: llama.cpp con un fork que registre la arquitectura `xing4` (por ejemplo, con `conversion/xing4.py`); el repositorio tambien incluye el tag `endpoints_compatible`, lo que indica compatibilidad con endpoints de inferencia. No se documenta soporte en vLLM, TGI u Ollama.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-La informacion disponible no incluye datos de rendimiento de modelos comparables, por lo que la comparacion se limita a lo que se puede verificar entre el modelo base y sus derivados.
-
-| Modelo | Parametros totales | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| kingjones777/Xing4.0-29B-A4B-BF16-GGUF | 31.215.031.088 | no disponible | GGUF BF16 | apache-2.0 | Conversion del modelo base; fuente de los tiers ROCmFP4 |
-| XingChen-AGI/Xing4.0-29B-A4B | no disponible | no disponible | safetensors (presumiblemente) | apache-2.0 | Modelo base original; referencia de perplejidad 8,425 |
-| kingjones777/Xing4.0-29B-A4B-ROCmFP4-GGUF | no disponible | no disponible | GGUF ROCmFP4 | apache-2.0 | Tiers cuantizados derivados del BF16 de este repositorio |
+| Xing4.0-29B-A4B-BF16-GGUF | 31,2B (metadatos) | 4B | No disponible | Apache-2.0 | Hugging Face, GGUF |
+| XingChen-AGI/Xing4.0-29B-A4B | 31,2B (metadatos) | 4B | No disponible | Apache-2.0 | Hugging Face (modelo base, pesos originales) |
+| kingjones777/Xing4.0-29B-A4B-ROCmFP4-GGUF | 31,2B (metadatos) | 4B | No disponible | Apache-2.0 | Hugging Face (tieres cuantizados del mismo autor) |
 
-No se dispone de datos verificables de alternativas de la misma categoria (por ejemplo, otros MoE abiertos de tamano similar) en la informacion proporcionada, por lo que no se incluyen comparaciones de rendimiento ni de contexto.
+No se dispone de modelos comparables de terceros con arquitectura y tamano equivalentes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Adopcion practicamente nula: el repositorio registra 0 descargas y 1 like en el momento de la consulta, por lo que no hay evidencia de uso en produccion ni de validacion por parte de terceros.
-- Conversión de terceros: el repositorio lo publica kingjones777, no el autor original XingChen-AGI. La calidad del artefacto depende del proceso de conversion, no del equipo que entreno el modelo.
-- Incompatibilidad con llama.cpp upstream: el fichero no se puede cargar con una build estandar. Requiere un fork con la arquitectura `xing4` registrada, lo que limita portabilidad, soporte y actualizaciones.
-- Riesgo elevado de ports incorrectos: el propio autor advierte de que dos errores concretos (la epsilon de Sinkhorn y la traspuesta en `hc_expand`) producen salidas plausibles pero incorrectas en lugar de fallar. Cualquier port debe validarse con perplejidad.
-- La comparacion de normas de tensores no es un validador fiable en esta arquitectura, segun documenta el autor.
-- Contexto e idiomas sin especificar: no se indica la longitud de contexto soportada ni los idiomas cubiertos, lo que impide planificar despliegues con requisitos de ventana larga o multilingues.
-- Sin benchmarks publicados: no hay MMLU, HumanEval, GSM8K ni evaluaciones de seguridad, sesgo o alucinacion para este modelo ni para su base en la informacion disponible.
-- Riesgo de alucinacion: no se han documentado evaluaciones especificas, por lo que se asume el comportamiento tipico de un modelo de lenguaje generativo sin garantias.
-- Sesgos conocidos: no disponible.
-- Licencia Apache-2.0: permite uso comercial y modificacion, pero se hereda del modelo base. La atribucion corresponde a XingChen-AGI. Conviene revisar la ficha del modelo original por si hubiera condiciones adicionales no reflejadas aqui.
-- Capa MTP sin tensores `hc`: es una particularidad estructural que puede requerir tratamiento especifico en cualquier implementacion nueva.
-- Trazabilidad de fechas: las fechas de creacion y actualizacion del repositorio aparecen como 2026-09-19, posteriores a la fecha habitual de consulta; conviene verificar su coherencia con el calendario real de publicacion.
+- Requiere un fork de llama.cpp con la arquitectura `xing4`: las builds oficiales de llama.cpp no cargan este fichero.
+- Dos bugs de implementacion documentados (epsilon de Sinkhorn en el denominador y `comb^T` en `hc_expand`) producen salidas plausibles pero incorrectas sin lanzar error; cualquier runtime propio debe validarse por perplejidad y no por normas tensoriales.
+- La informacion sobre entrenamiento (tokens, dataset, RLHF/DPO) no esta disponible, lo que impide evaluar sesgos o riesgos de alucinacion con base documentada.
+- Idiomas soportados no disponibles; no se puede garantizar cobertura multilingue.
+- Longitud de contexto no documentada; no se debe asumir una ventana concreta sin verificar en el modelo base.
+- Licencia Apache-2.0: permite uso comercial con las obligaciones de atribucion y avisos correspondientes; el fichero GGUF hereda la licencia del modelo base.
+- El repo pesa 62,5 GB, lo que implica requisitos de almacenamiento y anchos de banda de memoria altos incluso antes de considerar cuantizacion.
+- El autor de la conversion es un usuario individual (kingjones777) y el modelo base pertenece a XingChen-AGI; la validacion reportada es limitada en numero de chunks (32 x 512) y en una unica plataforma.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/kingjones777/Xing4.0-29B-A4B-BF16-GGUF
 - Modelo base: https://huggingface.co/XingChen-AGI/Xing4.0-29B-A4B
-- Repositorio de tiers cuantizados ROCmFP4: https://huggingface.co/kingjones777/Xing4.0-29B-A4B-ROCmFP4-GGUF
-- Resultados de busqueda web: no se han encontrado enlaces relevantes al modelo (los resultados devueltos corresponden a YouTube y no guardan relacion con el modelo).
+- Repositorio de cuantizaciones ROCmFP4: https://huggingface.co/kingjones777/Xing4.0-29B-A4B-ROCmFP4-GGUF

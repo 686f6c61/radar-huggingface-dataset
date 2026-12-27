@@ -5,7 +5,7 @@
   "author": "decentmakeover",
   "url": "https://huggingface.co/decentmakeover/bsba-21-bantwal-konkani-4b",
   "created_at": "2026-10-27T12:54:04.000Z",
-  "updated_at": "2026-11-02T12:41:50.000Z",
+  "updated_at": "2026-12-27T07:28:16.000Z",
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 378,
+  "downloads_30d": 381,
   "trending_score": 0,
   "parameters": 4300079472,
   "parameters_human": "4.30B",

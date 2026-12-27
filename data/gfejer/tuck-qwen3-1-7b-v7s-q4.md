@@ -2,101 +2,102 @@
 
 ## Resumen
 
-Tuck qwen3 1.7B v7s q4 es un modelo derivado de Qwen/Qwen3-1.7B, afinado por el desarrollador gfejer para una tarea muy concreta: clasificar documentos descargados y proponer un tipo, un titulo y un emisor a partir de la informacion legible del archivo (nombre, URL de origen, metadatos y los primeros 2000 caracteres de texto). Forma parte de Tuck, una aplicacion de barra de menus para macOS que renombra y archiva documentos localmente, sin enviar datos a la nube.
+Tuck Qwen3 1.7B v7s q4 es un modelo de generación de texto especializado en clasificación documental y generación de nombres de fichero, desarrollado por el usuario gfejer como componente del proyecto Tuck, una aplicación de barra de menús para macOS que renombra y archiva documentos descargados según su contenido sin salir del equipo del usuario. El modelo deriva de Qwen/Qwen3-1.7B mediante ajuste fino QLoRA con la librería mlx-lm, después fusionado y cuantizado a 4 bits en formato MLX (0,97 GB).
 
-El modelo no es un asistente general, sino un componente especializado que responde con un objeto JSON de tres campos. Se distribuye en formato MLX cuantizado a 4 bits (0,97 GB), pensado para Macs con 8 GB de memoria, y actua como la variante rapida del modelo principal de 4B del mismo proyecto. La licencia es Apache 2.0 y los idiomas de trabajo son hungaro e ingles.
+Su función concreta es recibir los metadatos de un documento (nombre de fichero, URL de origen, tipo, metadatos y hasta 2.000 caracteres de texto) y devolver un objeto JSON con tres campos: `docType`, `title` e `issuer`. La aplicación construye después el nombre de fichero y la carpeta con código convencional, sin dejar esa decisión al modelo. Es relevante para desarrolladores que necesitan un modelo pequeño, ejecutable en Macs de 8 GB de memoria, con inferencia local y privacidad por diseño.
 
-Su relevancia radica en el enfoque: destilacion de etiquetas desde un modelo mayor (DeepSeek V4.1-Flash) sobre unos 7500 documentos reales y sinteticos, con QLoRA sobre la base cuantizada, para obtener una precision del 47% en el conjunto de validacion retenido con una latencia de unos 0,3 segundos por documento.
+Este modelo es la variante rápida de la familia Tuck; la variante por defecto, más precisa, es tuck-qwen3-4b-v6-q6g32. Sustituye a tuck-qwen3-1.7b-v2-q4 con precisión equivalente y títulos más cortos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen3-1.7B), afinado con QLoRA |
-| Parametros totales | 1.720.574.976 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible (la entrada se limita a los primeros 2000 caracteres de texto) |
-| Tipos de cuantizacion | 4 bits (MLX), adaptador fusionado |
-| Idiomas soportados | hungaro (hu) e ingles (en) |
+| Arquitectura | Transformer decoder-only (Qwen3), ajustado con QLoRA y cuantizado a 4 bits |
+| Parametros totales | 1,7B (modelo base Qwen3-1.7B); recuento del repositorio sin verificar |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (la entrada se trunca a 2.000 caracteres de texto) |
+| Tipos de cuantizacion | 4 bits (MLX) |
+| Idiomas soportados | Inglés (mejor rendimiento); etiquetas del repositorio indican húngaro (hu) e inglés (en), pero la model card solo confirma inglés |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), repo de 1,0 GB |
+| Formato de pesos | MLX safetensors (adaptador fusionado y cuantizado, 0,97 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-1.7B, un transformer decoder-only denso, y se afina mediante QLoRA con mlx-lm sobre la base ya cuantizada a 4 bits. La configuracion del adaptador es rango 16, aplicado a las 28 capas y a todas las proyecciones de atencion y MLP, durante aproximadamente 2 epocas sobre 7506 ejemplos. El ajuste usa tasa de aprendizaje 1e-4, decaimiento coseno, 80 pasos de calentamiento, tamano de lote 8 y 1880 pasos, con la perdida calculada solo sobre la respuesta.
+El modelo parte de Qwen3-1.7B, un transformer decoder-only, y se ajusta con QLoRA usando mlx-lm sobre la base ya cuantizada a 4 bits. El ajuste emplea rango 16, cubre las 28 capas y todas las proyecciones de atención y MLP, durante aproximadamente 2 épocas sobre 7.506 ejemplos, con tasa de aprendizaje 1e-4, decaimiento coseno, 80 pasos de warm-up, batch 8 y 1.880 pasos, calculando la pérdida únicamente sobre la respuesta. Tras el ajuste, el adaptador se fusiona y el modelo se cuantiza a 4 bits (0,97 GB).
 
-Los datos de entrenamiento combinan documentos publicos reales (PDFs del corpus CC-MAIN-2021-31 de Digital Corpora y archivos de Office de Common Crawl, mayoritariamente sitios hungaros y educativos), documentos sinteticos generados por el modelo profesor (facturas, recibos, extractos, billetes, reservas, cartas, contratos, formularios y material de curso, algunos simulando escaneos y fotos), capturas de paginas web publicas y algunas fotos de Wikimedia Commons. Aproximadamente el 60% es hungaro y un tercio ingles; parte de los datos paso por OCR de Apple Vision para que el modelo viera ruido real de OCR. Las etiquetas se destilaron de DeepSeek V4.1-Flash, con voto mayoritario de tres ejecuciones en parte de los documentos, y se excluyeron las etiquetas con titulos de mas de 60 caracteres (salvo articulos, libros y papers) para evitar que el modelo copiara titulos-frase del profesor. No se usaron datos personales del autor en el entrenamiento.
+Los datos de entrenamiento son unos 7.500 documentos: PDFs reales del corpus CC-MAIN-2021-31 (Digital Corpora), ficheros de Office de Common Crawl (muchos de sitios escolares y universitarios), documentos sintéticos generados por el modelo profesor (facturas, recibos, extractos, tiques, reservas, cartas, contratos, formularios y material de curso, algunos simulados como escaneos y fotos), capturas de páginas web públicas y algunas fotos de Wikimedia Commons. Alrededor de un tercio son en inglés. Parte de los datos pasó por OCR de Apple Vision para introducir ruido de OCR real. Las etiquetas se destilaron de DeepSeek V4.1-Flash (con votación mayoritaria de tres ejecuciones en parte de los documentos). Se excluyeron las etiquetas con títulos de más de 60 caracteres, salvo artículos, libros y papers. No se usaron datos personales del autor en el entrenamiento.
 
 ## Capacidades
 
-- Clasificacion de documentos en 27 tipos predefinidos (invoice, statement, contract, ticket, booking, certificate, form, letter, guide, lecture, notes, exercise, exam, homework, essay, presentation, book, article, whitepaper, datasheet, manual, spec, spreadsheet, screenshot, photo, image, other).
-- Extraccion de un titulo descriptivo y de un emisor a partir del contenido, con salida JSON de tres campos.
-- Procesamiento de entradas multimodales en forma textual: nombre de archivo, URL de origen, tipo de archivo con numero de paginas, metadatos del documento y hasta 2000 caracteres de texto.
-- Robustez ante ruido de OCR, al haber sido entrenado con texto pasado por Apple Vision OCR.
-- Generacion de titulos cortos (la mayoria por debajo de 50 caracteres), adecuados para nombres de archivo.
-- Soporte de documentos en hungaro e ingles; los titulos se mantienen en el idioma del documento.
-- No soporta tool calling, agentes, razonamiento multi-paso ni vision real; no es un modelo de chat general.
+- Clasificación documental en 26 claves de `docType`: invoice, statement, contract, ticket, booking, certificate, form, letter, guide, lecture, notes, exercise, exam, homework, essay, presentation, book, article, whitepaper, datasheet, manual, spec, spreadsheet, screenshot, photo, image, other.
+- Extracción de título y emisor (`title`, `issuer`) en formato JSON.
+- Generación de nombres de fichero cortos y descriptivos a partir de los campos anteriores.
+- Manejo de ruido de OCR procedente de escaneos y fotos.
+- Salida estructurada en JSON, con decodificación voraz y restringida al esquema en la aplicación (título máximo de 80 caracteres, emisor máximo de 60).
+- Soporte conversacional básico según la etiqueta del pipeline, aunque el modelo solo funciona con el prompt para el que fue entrenado.
+- Títulos en el idioma del documento.
+- No dispone de tool calling, modo de razonamiento general ni capacidades multimodales (el bloque think vacío ya forma parte de la plantilla del prompt).
 
 ## Casos de uso
 
-- Renombrado automatico de descargas: el modelo recibe nombre, URL, metadatos y texto del archivo y devuelve tipo, titulo y emisor; la aplicacion construye con codigo el nombre de archivo y la carpeta, lo que permite clasificar cientos de descargas sin intervencion manual.
-- Archivo local con privacidad: al ejecutarse en MLX sobre el Mac del usuario, permite organizar facturas, contratos y recibos sin enviar contenido sensible a servicios externos.
-- Procesamiento por lotes en equipos de 8 GB: con 0,3 s por documento y 1,8 GB de pico de memoria, es viable clasificar bibliotecas de documentos en portatiles modestos.
-- Digitalizacion de facturas y extractos: la clasificacion por tipo y emisor facilita separar documentos financieros de otro material descargado y alimentar flujos de contabilidad.
-- Organizacion de material academico: distingue apuntes, ejercicios, examenes, presentaciones y articulos, util para estudiantes e investigadores que acumulan PDFs de cursos y papers.
-- Preprocesado para pipelines de gestion documental: la salida JSON estructurada se puede validar contra un esquema y usar como primer paso antes de un modelo mayor o de una revision humana.
-- Filtrado de ruido en carpetas de descargas: identifica capturas, fotos e imagenes frente a documentos con contenido textual, lo que ayuda a descartar archivos irrelevantes.
+- Renombrado y archivado local de descargas en macOS: la aplicación Tuck pasa al modelo nombre, URL, tipo, metadatos y hasta 2.000 caracteres de texto, y construye el nombre de fichero y la carpeta a partir del JSON devuelto, todo en el equipo del usuario.
+- Organización de facturas y recibos personales: el modelo identifica el tipo (invoice), el título y el emisor (por ejemplo, "Example Energy"), lo que permite agruparlos por proveedor en carpetas.
+- Clasificación de material académico descargado: detecta lecture, notes, exercise, exam, homework, essay o presentation en ficheros de universidades y escuelas, útil para estudiantes que acumulan PDFs de cursos.
+- Procesamiento de documentos escaneados con OCR: al haber sido entrenado con ruido de OCR de Apple Vision, tolera texto imperfecto en facturas, formularios y tiques escaneados.
+- Automatización de archivo en un flujo de trabajo de escritorio: al devolver JSON estricto y ejecutarse con decodificación voraz y restricción al esquema, la salida es directamente parseable sin postprocesado complejo.
+- Gestión de documentación contractual y administrativa: la clasificación contract, statement, certificate o form permite separar documentos legales y bancarios en un archivo personal o de pequeña empresa.
+- Procesamiento por lotes en un Mac de 8 GB: con unos 0,3 s por documento (mediana en M5 Pro) y 1,8 GB de pico, permite clasificar cientos de ficheros en pocos minutos sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
-|---|---|
-| Precision exacta en conjunto retenido (tipo, titulo y emisor correctos) | 47% |
-| Precision en archivos personales y publicos | 50% |
-| Titulos de mas de 50 caracteres en archivos personales | 8% (modelo anterior: 15%; etiquetas revisadas: 6%) |
-| Latencia mediana por documento (M5 Pro) | ~0,3 s |
-| Memoria pico | 1,8 GB |
+Los únicos datos de evaluación publicados en la model card son de precisión sobre conjuntos de documentos reales con etiquetas revisadas (290 documentos en total; conjunto retenido de 137 documentos públicos nunca usados para ajuste). Se considera correcto un documento cuando coinciden tipo, título (de forma laxa) y emisor.
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Como referencia interna del proyecto, el modelo de 4B alcanza un 58% y el modelo profesor un 64% en la misma tarea.
+| Metrica | Este modelo (1.7B q4) | Tuck 4B v6 q6g32 | Profesor (DeepSeek V4.1-Flash) |
+|---|---|---|---|
+| Precisión exacta (tipo + título + emisor) en conjunto retenido | 47% | 58% | 64% |
+| Precisión en ficheros personales y públicos | 50% | No disponible | No disponible |
+| Títulos de más de 50 caracteres en ficheros personales | 8% | No disponible (modelo anterior 1.7B v2: 15%; etiquetas revisadas: 6%) | No disponible |
+| Latencia mediana por documento | ~0,3 s (M5 Pro) | No disponible | No disponible |
+| Memoria pico | 1,8 GB | No disponible | No disponible |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en Apple Silicon mediante MLX; el modelo esta pensado para Macs con 8 GB de memoria unificada.
-- Memoria pico medida de 1,8 GB, con un peso en disco de 0,97 GB.
-- GPU recomendadas: cualquier chip Apple Silicon (el autor reporta tiempos en M5 Pro); no hay datos para GPU NVIDIA o AMD.
-- No se distribuyen pesos GGUF ni versiones para llama.cpp, Ollama, vLLM o TGI; el unico runtime documentado es mlx-lm.
-- Latencia mediana de aproximadamente 0,3 segundos por documento en M5 Pro; no se dispone de datos de throughput agregado.
-- La decodificacion en la aplicacion es greedy y restringida al esquema JSON (titulo de hasta 80 caracteres, emisor de hasta 60).
+- VRAM/memoria unificada estimada: 1,8 GB de pico en inferencia según la model card; el objetivo declarado son Macs con 8 GB de memoria.
+- GPU recomendadas: Apple Silicon (la evaluación se realizó en un M5 Pro); la librería es MLX, por lo que el despliegue está orientado a Macs con chips Apple.
+- Cabe en GPU de consumo: sí, en cualquier Mac con Apple Silicon y al menos 8 GB de memoria unificada.
+- Opciones de despliegue: MLX (mlx-lm, requerido; el modelo no es compatible con llama.cpp, vLLM, Ollama ni TGI por estar en formato MLX).
+- Latencia y throughput: aproximadamente 0,3 s por documento (mediana en M5 Pro) con decodificación voraz y salida corta en JSON.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Precision en la tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Precisión (tarea Tuck) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tuck-qwen3-1.7b-v7s-q4 | 1,72B | no disponible | 47% (retenido), 50% (personal/publico) | Apache 2.0 | Hugging Face, MLX 4 bits |
-| tuck-qwen3-4b-v6-q6g32 | ~4B | no disponible | 58% | Apache 2.0 | Hugging Face, MLX 6 bits |
-| Qwen/Qwen3-1.7B (base) | 1,72B | no disponible | no evaluado en esta tarea | Apache 2.0 | Hugging Face |
-| DeepSeek V4.1-Flash (profesor) | no disponible | no disponible | 64% | terminos que permiten destilacion | servicio propietario |
-
-La comparacion con modelos genericos de proposito general no es significativa: este modelo solo funciona con el prompt y el formato de entrada para los que fue entrenado.
+| gfejer/tuck-qwen3-1.7b-v7s-q4 | 1,7B, 4 bits | No disponible (entrada truncada a 2.000 caracteres) | 47% en conjunto retenido | Apache 2.0 | Hugging Face (MLX) |
+| gfejer/tuck-qwen3-4b-v6-q6g32 | 4B, 6 bits (Q6) | No disponible | 58% en conjunto retenido | No disponible | Hugging Face |
+| gfejer/tuck-qwen3-1.7b-v2-q4 | 1,7B, 4 bits | No disponible | 50% en ficheros personales y públicos; títulos más largos (15% > 50 caracteres) | No disponible | Hugging Face |
+| DeepSeek V4.1-Flash (profesor) | No disponible | No disponible | 64% en conjunto retenido | Términos que permiten destilación | No disponible en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Disenado exclusivamente para el prompt y el formato de entrada de Tuck; no es un modelo de chat general y su uso fuera de ese esquema degrada la calidad.
-- Entrenado principalmente con documentos hungaros e ingleses; otros idiomas funcionan peor.
-- Menos preciso que el modelo de 4B, sobre todo en el campo emisor, que a veces corresponde al sitio de origen en lugar de a la organizacion que emitio el documento.
-- Los titulos pueden ser demasiado genericos o demasiado detallados; la aplicacion descarta un emisor que el documento no menciona.
-- Los tipos screenshot, photo e image siguen en el vocabulario, aunque la informacion disponible no detalla su comportamiento actual.
-- Riesgo de alucinacion en campos no presentes en el texto de entrada, especialmente cuando el contenido esta truncado a 2000 caracteres o ausente.
-- La aplicacion Tuck y su codigo fuente no se han publicado todavia, por lo que la integracion practica depende de reproducir manualmente el formato de prompt.
-- Licencia Apache 2.0 permite uso comercial, pero no se documentan garantias ni soporte del autor.
+- Construido específicamente para el prompt y el formato de entrada de Tuck; no es un modelo de chat general y solo funciona con el prompt de entrenamiento (el fichero tuck-model.json describe los marcadores y la versión del prompt).
+- El mejor rendimiento se da en documentos en inglés; la mayoría de los demás idiomas apenas se han probado y se esperan más errores.
+- Menos preciso que el modelo 4B, sobre todo en el campo `issuer`: el emisor puede confundirse con el sitio de origen del fichero en lugar de la organización emisora, y la aplicación descarta emisores que no aparecen en el documento.
+- Los títulos pueden ser demasiado genéricos o demasiado detallados; existen riesgos de alucinación en campos no presentes en el texto de entrada.
+- Restricción de formato: la salida debe consumirse como JSON según el esquema (title ≤ 80 caracteres, issuer ≤ 60); el código de la aplicación es quien construye el nombre del fichero y la fecha (nunca la fecha que devuelva el modelo).
+- Licencia Apache 2.0, por lo que el uso comercial está permitido; el autor no impone restricciones adicionales en la model card.
+- Dependencia del runtime MLX: la disponibilidad en Linux, Windows o GPUs NVIDIA no está soportada por el formato de pesos publicado.
+- El recuento de parámetros del repositorio no está verificado; el tamaño del repo es de 1,0 GB.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/gfejer/tuck-qwen3-1.7b-v7s-q4
-- Modelo principal de 4B: https://huggingface.co/gfejer/tuck-qwen3-4b-v6-q6g32
-- Modelo anterior reemplazado: https://huggingface.co/gfejer/tuck-qwen3-1.7b-v2-q4
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
-- mlx-lm: https://github.com/ml-explore/mlx-lm
-- Digital Corpora: https://digitalcorpora.org
+- Modelo por defecto (4B): https://huggingface.co/gfejer/tuck-qwen3-4b-v6-q6g32
+- Versión anterior (1.7B v2): https://huggingface.co/gfejer/tuck-qwen3-1.7b-v2-q4
+- Repositorio de la aplicación Tuck: https://github.com/gfejer/tuck
+- Librería MLX-LM: https://github.com/ml-explore/mlx-lm
+- Digital Corpora (CC-MAIN-2021-31): https://digitalcorpora.org
 - Common Crawl: https://commoncrawl.org
 - Wikimedia Commons: https://commons.wikimedia.org

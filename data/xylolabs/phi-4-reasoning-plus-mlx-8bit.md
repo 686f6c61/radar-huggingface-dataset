@@ -2,97 +2,96 @@
 
 ## Resumen
 
-Phi-4-reasoning-plus-MLX-8bit es una cuantizacion en 8 bits del modelo microsoft/Phi-4-reasoning-plus, empaquetada en formato MLX por Xylolabs para su ejecucion en Apple Silicon. El modelo original es un modelo de razonamiento de la familia Phi-4 de Microsoft, disenado para tareas que requieren cadenas de razonamiento largas, como matematicas, codigo y problemas de logica multi-paso; esta version cuantizada reduce el peso del checkpoint de BF16 a 15,58 GB con 8-bit affine y grupo 64, manteniendo los parametros de normalizacion, escalas y sesgos en BF16.
+Phi-4-reasoning-plus-MLX-8bit es una cuantizacion en 8 bits del modelo microsoft/Phi-4-reasoning-plus, publicada por Xylolabs con el formato y la libreria MLX de Apple. El objetivo es ofrecer la variante orientada a razonamiento de la familia Phi-4 en Apple Silicon, reduciendo el peso de los pesos a 15,58 GB mediante cuantizacion afin de 8 bits con grupo de 64. El modelo conserva las capacidades de generacion de texto, conversacion y razonamiento del modelo base.
 
-El paquete se publica con licencia MIT y esta pensado para su uso con la libreria ml-explore/mlx-lm, de modo que desarrolladores e investigadores pueden ejecutar el modelo en equipos con memoria unificada de 24 a 256 GB sin necesidad de GPU dedicada. La relevancia practica radica en que ofrece un checkpoint casi sin perdida frente a BF16 (KL media de 0,000669 y 98,35 % de acuerdo top-1 en WikiText-2) y compatible con contextos de hasta 32K en configuraciones de 36 GB o superiores, lo que facilita prototipado y despliegue local en macOS.
+La relevancia practica reside en el equilibrio entre fidelidad y memoria: segun el autor, frente a la referencia en BF16 se mantiene una divergencia KL media de 0,000669 en WikiText-2 y una tasa de acuerdo top-1 del 98,35%, con 0,000452 de KL y 98,73% de top-1 en prosa reservada. Esta cuantizacion esta acompanada por una version de 4 bits (Xylolabs/Phi-4-reasoning-plus-MLX-4bit) de 8,57 GB, pensada para equipos con menos memoria.
 
-La ficha cubre la cuantizacion MLX 8-bit y su relacion con el modelo base; los datos no disponibles en la informacion proporcionada se indican como tales.
+El repositorio ocupa 15,6 GB y se distribuye bajo licencia MIT, con soporte de la libreria MLX y la libreria mlx-lm para ejecucion. La model card no documenta parametros totales ni longitud de contexto original del modelo base, por lo que estos datos figuran como no disponibles en esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Phi-3, segun tag `phi3` del repositorio); arquitectura concreta del modelo base no disponible en esta ficha |
-| Parametros totales | No disponible (el recuento de parametros del repositorio no esta verificado) |
-| Parametros activos | No disponible (no se indica si es MoE) |
-| Longitud de contexto | Hasta 32K en equipos de 36 GB o mas; 8K en 24 GB |
-| Tipos de cuantizacion | 8-bit affine con grupo 64; normas, escalas y sesgos en BF16 |
+| Arquitectura | Transformer (familia phi3, segun tags del repositorio); detalles del bloque no disponibles |
+| Parametros totales | No disponible (el recuento del repositorio no se considera verificado) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible en la ficha; la tabla de hardware del autor indica contextos practicos de 8K con 24 GB y de 32K con 36 GB o mas |
+| Tipos de cuantizacion | 8 bits, esquema MLX affine con grupo de 64 y normas, escalas y sesgos en BF16; variante de 4 bits (OBS) publicada por separado |
 | Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | MLX (safetensors), libreria `mlx` |
+| Formato de pesos | Safetensors (MLX), repositorio de 15,6 GB; pesos cuantizados de 15,58 GB |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint deriva de microsoft/Phi-4-reasoning-plus (revision `69baf852`) y conserva la arquitectura del modelo base, un transformer de la familia Phi-3 segun los tags del repositorio. Xylolabs aplica una cuantizacion de 8 bits en formato affine con tamano de grupo 64 y mantiene las normas, escalas y sesgos en BF16 para preservar la precision numerica en las operaciones sensibles. El resultado ocupa 15,58 GB en disco frente al checkpoint BF16 de referencia y esta disenado para la libreria MLX de Apple, ejecutable con `mlx_lm`.
+El modelo es una cuantizacion del checkpoint microsoft/Phi-4-reasoning-plus en su revision `69baf852`, etiquetado en el repositorio con el tipo de arquitectura phi3. La cuantizacion применada es de 8 bits en formato affine de MLX con tamano de grupo 64, manteniendo las normas, escalas y sesgos en BF16 para limitar la perdida de precision. El autor describe tambien una variante de 4 bits cuantizada mediante OBS (optimizacion post-entrenamiento basada en compensacion).
 
-No se proporcionan en la informacion disponible datos sobre el numero de tokens de entrenamiento del modelo base, la composicion de su dataset ni detalles de su pipeline de RLHF o DPO. Tampoco se documenta el metodo de cuantizacion mas alla de que se ha usado calibracion contra una referencia BF16 evaluada en WikiText-2 y prosa reservada.
+No se detallan en la informacion disponible los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO) ni innovaciones especificas de decodificacion o atencion. La metrica publicada para evaluar la cuantizacion es la divergencia KL media y el acuerdo top-1 frente a la referencia BF16 sobre WikiText-2 y prosa reservada.
 
 ## Capacidades
 
-- Generacion de texto conversacional y de proposito general, segun `pipeline_tag: text-generation`.
-- Razonamiento multi-paso orientado a matematicas, logica y problemas complejos, herencia de Phi-4-reasoning-plus.
-- Generacion y analisis de codigo, presumiblemente, por el linaje del modelo base (no confirmado en la informacion disponible).
-- Compatible con el ecosistema MLX y `mlx_lm.generate` para inferencia local en Apple Silicon.
-- No se documentan en la informacion proporcionada el soporte de tool calling, agentes, capacidades multimodales, audio, vision ni modo thinking explicito.
-- Los idiomas soportados no estan especificados.
+- Generacion de texto y conversacion multi-turno en el pipeline text-generation.
+- Razonamiento y resolucion de problemas, heredados de la variante reasoning-plus del modelo base.
+- Ejecucion local en Apple Silicon mediante la libreria MLX y mlx-lm.
+- Integracion en flujos de agentes a traves de mlx-lm, segun el ejemplo de la model card para agentes de codigo.
+- Compatibilidad con las funciones de la libreria mlx-lm (generacion por linea de comandos y API de Python).
+- Capacidades multilingues: no disponibles.
+- Tool calling, function calling, vision y audio: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Ejecucion local en macOS para prototipado de razonamiento: usar `mlx_lm.generate` en un MacBook Pro o Mac mini con 24 GB de memoria unificada permite probar el modelo con prompts de hasta 8K de contexto sin GPU dedicada.
-- Asistencia matematica y resolucion de problemas paso a paso: el modelo base esta especializado en cadenas de razonamiento, por lo que puede emplearse en tutorizacion o verificacion de demostraciones con contexto de 32K cuando se dispone de 36 GB o mas.
-- Analisis de documentos largos: con 32K de contexto disponible en configuraciones de 48 GB a 256 GB, permite resumir, extraer informacion o responder preguntas sobre informes extensos en local.
-- Desarrollo en entornos con requisitos de privacidad: al no requerir servicios en la nube ni GPU, este checkpoint es adecuado para prototipos offline con datos sensibles en equipos Apple.
-- Experimentacion académica con cuantizacion: los datos de KL div y acuerdo top-1 frente a BF16 publicados permiten reproducir estudios sobre el impacto de la cuantizacion 4-bit frente a 8-bit en modelos de razonamiento.
-- Comparacion de despliegues cuantizados: el checkpoint se ofrece junto con la variante MLX 4-bit de 8,57 GB para evaluar el compromiso entre memoria y fidelidad (0,019655 de KL en 4-bit frente a 0,000669 en 8-bit en WikiText-2).
-- Integracion en pipelines de generacion con `mlx-lm`: llamable desde Python con la libreria MLX, se puede usar como componente de demos y aplicaciones locales de chat.
+- Inferencia local en MacBook Pro y Mac mini de 24 GB: el modelo cabe en memoria unificada con un contexto practico de 8K, lo que permite uso privado sin conexion en maquinas de escritorio Apple.
+- Estaciones de trabajo con 36 GB o mas: con ese margen de memoria unificada el autor indica un contexto de 32K, apto para documentos largos y conversaciones extensas.
+- Agentes de codigo locales: la model card incluye un flujo para lanzar el modelo desde un agente de codigo con mlx-lm, adecuado para tareas de edicion y razonamiento sobre repositorios en local.
+- Prototipado de asistentes conversacionales: el modelo se expone con `mlx_lm.generate` y la API de mlx-lm, lo que reduce el tiempo de integracion en pruebas de concepto.
+- Evaluacion comparativa de cuantizacion: el autor publica metricas de KL y top-1 frente a BF16, por lo que el checkpoint sirve para medir el impacto de 8 bits frente a 4 bits en tareas reales.
+- Investigacion sobre razonamiento en hardware de consumo: al no requerir GPU dedicada, permite experimentos reproducibles en entorno macOS sin infraestructura de servidores.
+- Servicio de texto privado en organizaciones con flota Mac: el despliegue no exige salida a servicios en la nube y la licencia MIT facilita la distribucion interna.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor en la model card (divergencia KL media y acuerdo top-1 frente a la referencia BF16):
+El autor publica metricas de fidelidad de la cuantizacion frente a la referencia BF16, no benchmarks de tareas estandar (MMLU, HumanEval, GSM8K). Se reproducen a continuacion:
 
 | Cuantizacion | Tamano | WikiText-2 KL | WikiText-2 top-1 | Held-out KL | Held-out top-1 |
 |---|---:|---:|---:|---:|---:|
-| Xylolabs MLX 8-bit | 15,58 GB | 0,000669 | 98,35 % | 0,000452 | 98,73 % |
-| Xylolabs MLX 4-bit (OBS) | 8,57 GB | 0,0196557 | 93,26 % | 0,0112677 | 95,0 % |
+| Xylolabs MLX 8-bit (affine g=64, normas/escalas/sesgos BF16) | 15,58 GB | 0,000669 | 98,35% | 0,000452 | 98,73% |
+| Xylolabs MLX 4-bit (OBS) | 8,57 GB | 0,019656 | 93,26% | 0,011268 | 95,0% |
 
-No se han publicado resultados de benchmarks estandar de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion proporcionada.
+No se han publicado en la informacion disponible resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) para esta cuantizacion.
 
 ## Requisitos de hardware
 
-- Produto de 15,58 GB en disco; requiere ejecucion en Apple Silicon mediante MLX.
-- MacBook Pro o Mac mini con 24 GB de memoria unificada: cabe la cuantizacion 8-bit con contexto de hasta 8K.
-- MacBook Pro con 36 GB, MacBook Pro/Mac mini con 48 GB, MacBook Pro/Mac Studio con 64 GB, Mac Studio con 128 GB y Mac Studio Ultra con 256 GB: contexto de hasta 32K.
-- No se documenta compatibilidad con GPUs NVIDIA o AMD; el despliegue esta orientado a MLX en macOS.
-- Opciones de despliegue indicadas: `mlx_lm.generate --model Xylolabs/Phi-4-reasoning-plus-MLX-8bit --prompt "Hello"` y la libreria ml-explore/mlx-lm. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- No se proporcionan datos de latencia ni throughput.
+- Memoria unificada recomendada por el autor: 24 GB para contexto de 8K; 36 GB, 48 GB, 64 GB, 128 GB y 256 GB para contexto de 32K, segun la tabla de hardware de la model card.
+- Equipos indicados: MacBook Pro, Mac mini, Mac Studio y Mac Studio Ultra con Apple Silicon.
+- Peso de los pesos cuantizados: 15,58 GB en 8 bits, mas el espacio de trabajo de contexto y activaciones.
+- Alternativa de menor huella: la variante de 4 bits ocupa 8,57 GB, pensada para equipos con menos memoria unificada.
+- Despliegue: libreria MLX y mlx-lm (comando `mlx_lm.generate --model Xylolabs/Phi-4-reasoning-plus-MLX-8bit --prompt "Hello"`).
+- GPUs CUDA (A100, H100, RTX 4090): no soportadas por el formato MLX, segun la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Cuantizacion | Tamano | KL WikiText-2 | Top-1 WikiText-2 | Licencia |
-|---|---|---:|---:|---:|---|
-| Xylolabs MLX 8-bit (este checkpoint) | 8-bit affine | 15,58 GB | 0,000669 | 98,35 % | MIT |
-| Xylolabs MLX 4-bit (OBS) | 4-bit OBS | 8,57 GB | 0,0196557 | 93,26 % | MIT |
-| microsoft/Phi-4-reasoning-plus (BF16, referencia) | BF16 | No disponible | 0,0 | 100 % (referencia) | No disponible en la informacion proporcionada |
+| Modelo | Tamano | Contexto | Fidelidad publicada | Licencia | Disponibilidad |
+|---|---:|---|---|---|---|
+| Phi-4-reasoning-plus-MLX-8bit (Xylolabs) | 15,58 GB (8 bits) | 8K-32K segun memoria | KL 0,000669 / top-1 98,35% (WikiText-2) | MIT | Hugging Face, MLX |
+| Phi-4-reasoning-plus-MLX-4bit (Xylolabs) | 8,57 GB (4 bits) | no disponible | KL 0,019656 / top-1 93,26% (WikiText-2) | MIT | Hugging Face, MLX |
+| microsoft/Phi-4-reasoning-plus (BF16, referencia) | no disponible | no disponible | Referencia | MIT (segun ficha del repositorio base) | Hugging Face |
 
-No se dispone en la informacion proporcionada de comparativas con otros modelos de razonamiento de tamano similar (por ejemplo, Qwen o Llama cuantizados) ni de benchmarks de tareas para el modelo base.
+No se dispone en la informacion proporcionada de datos sobre alternativas de otros formatos o familias comparables.
 
 ## Limitaciones y advertencias
 
-- Es una cuantizacion: aunque la perdida medida es baja, la salida puede diferir del modelo BF16 en tareas largas o de alta precision numerica.
-- Riesgo de alucinacion presente, como en cualquier modelo generativo; los datos no incluyen evaluaciones de seguridad ni de robustez.
-- El contexto maximo recomendado depende de la memoria unificada: 8K en 24 GB y 32K en 36 GB o mas.
-- Solo esta empaquetado para MLX en Apple Silicon; no se documenta soporte para GPUs NVIDIA, CUDA ni otros backends.
-- Los idiomas soportados no estan especificados en la informacion disponible.
-- El recuento de parametros del repositorio no esta verificado; no se debe inferir tamano de pesos ni VRAM a partir de el.
-- La licencia MIT del paquete no garantiza condiciones equivalentes para el modelo base microsoft/Phi-4-reasoning-plus, cuyos terminos no aparecen referenciados en la informacion proporcionada; conviene revisar la licencia del modelo base antes de uso comercial en produccion.
-- Uso en produccion: la variante esta orientada a prototipos y despliegues locales; no hay datos publicados de throughput, latencia ni fiabilidad en cargas concurrentes.
+- La cuantizacion a 8 bits introduce una divergencia no nula frente a BF16 (KL 0,000669 en WikiText-2), baja pero presente; para tareas sensibles a la precision conviene validar con la referencia.
+- El modelo base es un modelo de razonamiento de la familia Phi-4; como todos los modelos de lenguaje, puede alucinar, especialmente en contenido factual y generacion larga. No se han publicado datos especificos de mitigacion en esta ficha.
+- Sesgos conocidos del modelo base: no documentados en la informacion disponible.
+- Idiomas soportados: no documentados; la evaluacion publicada usa corpus en ingles (WikiText-2 y prosa reservada).
+- Restricciones de licencia: licencia MIT, sin usos prohibidos documentados en la informacion disponible; mantener el aviso de copyright en redistribuciones.
+- El formato MLX limita el despliegue a Apple Silicon; no es directamente ejecutable en GPUs NVIDIA u otros backends.
+- Los parametros totales no estan verificados y no deben inferirse a partir del tamano del repositorio ni de la VRAM.
 
 ## Enlaces
 
-- Checkpoint en Hugging Face: https://huggingface.co/Xylolabs/Phi-4-reasoning-plus-MLX-8bit
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Phi-4-reasoning-plus-MLX-8bit
+- Variante de 4 bits: https://huggingface.co/Xylolabs/Phi-4-reasoning-plus-MLX-4bit
 - Modelo base: https://huggingface.co/microsoft/Phi-4-reasoning-plus
-- Variante MLX 4-bit del mismo autor: https://huggingface.co/Xylolabs/Phi-4-reasoning-plus-MLX-4bit
-- Guia de ejecucion de Model Zoo: https://modelzoo.xylolabs.com/m/phi-4-reasoning-plus-mlx-8bit/
-- Libreria ml-explore/mlx-lm: https://github.com/ml-explore/mlx-lm
-- Repositorio del autor (assets): https://github.com/XylolabsInc/tensix-bfp-gptq
-- BENCHMARKS.md (referenciado en la model card): https://huggingface.co/Xylolabs/Phi-4-reasoning-plus-MLX-8bit/blob/main/BENCHMARKS.md
+- Guia de ejecucion del autor: https://modelzoo.xylolabs.com/m/phi-4-reasoning-plus-mlx-8bit/
+- Libreria mlx-lm: https://github.com/ml-explore/mlx-lm

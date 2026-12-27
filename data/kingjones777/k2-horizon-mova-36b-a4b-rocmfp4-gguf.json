@@ -5,7 +5,7 @@
   "author": "kingjones777",
   "url": "https://huggingface.co/kingjones777/K2-Horizon-MoVA-36B-A4B-ROCmFP4-GGUF",
   "created_at": "2026-09-06T18:10:11.000Z",
-  "updated_at": "2026-09-06T18:17:16.000Z",
+  "updated_at": "2026-12-27T05:31:19.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -31,7 +31,7 @@
     "conversational"
   ],
   "likes": 2,
-  "downloads_30d": 962,
+  "downloads_30d": 961,
   "trending_score": 0,
   "parameters": 37444792020,
   "parameters_human": "37.44B",
@@ -51,31 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Connexion à Geneanet - Geneanet",
-      "url": "https://www.geneanet.org/connexion/",
-      "snippet": "Geneanet Premium Geneanet recrute Espace presse CGU/ CGVGestion des cookiesPolitique de confidentialité Connectez-vous à …"
-    },
-    {
-      "title": "IFM/K2-Horizon-MoVA-36B-A4B · Hugging Face",
-      "url": "https://huggingface.co/IFM/K2-Horizon-MoVA-36B-A4B",
-      "snippet": "K2-Horizon-MoVA-36B-A4B is the sparse member of the K2-Horizon family: a Mixture-of-Experts model with Mixture-of-Values attention (MoVA) that stores 36B parameters and runs 4B per token."
-    },
-    {
-      "title": "Geneanet",
-      "url": "https://www.geneanet.org/",
-      "snippet": "Geneanet ne diffuse pas de publicité et le fait d'utiliser un bloqueur de publicité peut ralentir voire détériorer votre expérience sur le …"
-    },
-    {
-      "title": "K2 Horizon - a IFM Collection - Hugging Face",
-      "url": "https://huggingface.co/collections/IFM/k2-horizon",
-      "snippet": "K2 Horizon models, datasets, and supporting resources. Upvote . 16 +6; Sort: Collection. IFM/K2-Horizon-375B-A23B. Text Generation • 379B • Updated about 2 hours ago • 9"
-    },
-    {
-      "title": "Faites votre généalogie gratuitement en ligne - Geneanet",
-      "url": "https://www.geneanet.org/creer-votre-arbre/",
-      "snippet": "Débutez facilement votre arbre généalogique sur Geneanet. Ajoutez votre famille puis partez à la recherche de vos ancêtres !"
-    }
-  ]
+  "sources": []
 }

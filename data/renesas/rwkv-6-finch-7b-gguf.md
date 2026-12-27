@@ -1,115 +1,82 @@
 # Renesas/RWKV-6-Finch-7B-GGUF
 
 ## Resumen
+RWKV-6-Finch-7B-GGUF son los pesos en formato GGUF del modelo RWKV v6-Finch 7B, publicados por Renesas para ejecutar el modelo sobre el NPU NPX6 del SoC R-Car X5H mediante su SDK NPX_Toolkit, que es una variante de llama.cpp con backend de NPU. El modelo subyacente proviene de RWKV/v6-Finch-7B-HF y Renesas no ha modificado pesos ni arquitectura: solo aporta los ficheros GGUF adaptados al hardware. La arquitectura RWKV v6 es un modelo recurrente-recurrente lineal, no un transformer, por lo que no usa atención cuadrática. El repositorio aloja aproximadamente 7.636 millones de parámetros en dos variantes: FP16 GGUF y W8A8 (Q8_0 con un factor de escala por fila y ffn_down en FP16). Es relevante para desarrolladores de sistemas embebidos y automoción que quieran ejecutar un modelo de lenguaje de 7B en un SoC con NPU integrado sin depender de GPU dedicadas ni de servicios en la nube; como contrapartida, la unidad de proceso en el borde solo ofrece 5,01 tok/s en decodificación a batch 1, y el uso de FP16 está descartado porque sus pesos no caben en la memoria del NPU.
 
-RWKV-6-Finch-7B-GGUF es la distribucion en formato GGUF, generada por Renesas, del modelo de lenguaje RWKV/v6-Finch-7B-HF. El repositorio incluye los pesos en FP16, que sirven como punto de partida para generar una variante W8A8 (Q8_0 con escala por fila) mediante el SDK propietario NPX_Toolkit de Renesas. El modelo se ejecuta sobre una instancia de NPU NPX6 integrada en el SoC R-Car X5H, en modo batch 1.
-
-El paquete no es una ejecucion en servidor: esta orientado a desplegar un modelo de 7.635.746.816 parametros en hardware embedded renacuense, con la administracion completa a traves de herramientas compatibles con llama.cpp (llama-cli, llama-server con API compatible con OpenAI y llama-bench). El autor publica las metricas de velocidad obtenidas con el NPU y la divergencia respecto a la referencia CPU en F32.
-
-Su relevancia actual es doble. Por un lado, RWKV-6 es una arquitectura hibrida recurrente de estado historico, alternativa a los transformers clasicos. Por otro lado, Renesas aporta una cuantizacion especifica para NPU (W8A8 en lugar de FP16, que no cabe en memoria NPX) y una medicion reproducible tetoken-a-token a traves de checksums SHA-256 publicados en la model card.
-
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+## Especificaciones técnicas
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | RWKV-6 (modelo base RWKV/v6-Finch-7B-HF) |
-| Parametros totales | 7.635.746.816 |
-| Parametros activos | no disponible (no es un MoE) |
-| Longitud de contexto | 4096 tokens (configuracion usada en los comandos del NPX_Toolkit; valor por defecto de la arquitectura: no disponible) |
-| Tipos de cuantizacion | FP16 (GGUF), W8A8 / Q8_0 con escala por fila (row-scale) |
+| Arquitectura | RWKV v6 (recurrente-recurrente lineal, no transformer) |
+| Parámetros totales | 7.635.746.816 (~7,64B) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible en la ficha; la referencia en el README usa 4096 y pruebas con caché de 2048 tokens |
+| Tipos de cuantización | FP16 GGUF; W8A8 (Q8_0 con una escala por fila, ffn_down en FP16) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (FP16 y Q8_0) |
-| Tamaño del repositorio | 15.5 GB |
-| Hardware objetivo | Renesas R-Car X5H, NPU NPX6 (12 nucleos, 1066 MHz) |
-| Memoria NPU requerida | 18432 MB (variable `NPX_MEMORY_MB`) |
-| Revision de pesos medida | `befd4bee0ed2b1f9f39b5469c381ba4412ccd9f1` |
+| Formato de pesos | GGUF (para llama.cpp / NPX_Toolkit) |
 
 ## Arquitectura y entrenamiento
-
-RWKV-6 es una arquitectura recurrente híbrida (lineal-attention / matrix-valued state) que no usa el mecanismo de atencion cuadratico de los transformers, lo que la hace adecuada para despliegue en NPUs con memoria restringida. Esta ficha se centra en la conversion a GGUF realizada por Renesas. Renesas no entrena el modelo: la conversión desde los pesos originales de RWKV/v6-Finch-7B-HF se hizo con `convert_hf_to_gguf.py` de llama.cpp sin más cambios que la propia conversión.
-
-Para la NPU no se ofrece FP16. Segun la model card, los pesos en FP16 no caben en la memoria de NPX. La via oficial es construir un GGUF Q8_0 con escala por fila usando `llama-quantize --q8-0-row-scale` y activar la senda W8A8 en tiempo de ejecucion mediante `NPX_W8A8=1`. El repo publica el SHA-256 del fichero W8A8 medicion-verificable (`41f291888fde7774feb102585a36a672c92b8fb88a83556148bc701955c474aa`), pero el fichero no se sirve directamente: debe generarse localmente a partir del FP16.
-
-Una restricción importante es el formato de chat. La model card indica que el chat template guardado en el fichero no encaja con este modelo y recomienda lanzar tanto `llama-cli` como `llama-server` con `--no-jinja`, usando así el formato world / RWKV World ('User: / Assistant:') que llama.cpp implementa de forma nativa. En los comandos de ejemplo tambien aparecen `-fa on -t 4 -nkvo` y `NPX_MEMORY_MB=18432`.
-
-No se han publicado detalles de datos de entrenamiento, uso de RLHF/DPO ni recetas de ajuste en la informacion proporcionada.
+El modelo base es RWKV v6-Finch 7B, una red recurrente-recurrente lineal de 7,64B de parámetros que sustituye la atención cuadrática de un transformer por un mecanismo de mezcla temporal de complejidad lineal. No se ha publicado en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. Renesas únicamente realiza la conversión a GGUF con `convert_hf_to_gguf.py` (sin otros cambios para el fichero FP16) y genera el fichero W8A8 con `llama-quantize --q8-0-row-scale --tensor-type ffn_down=f16`. En cuanto a la innovación práctica relevante, el SDK NPX_Toolkit conduce el modelo a través del backend NPX6 del R-Car X5H usando un NPU de 12 núcleos a 1066 MHz, con opciones como `-fa on` (flash-attention), `-nkvo` (sin caché KV, coherente con la naturaleza recurrente del modelo) y la etiqueta `--no-jinja` para emplear el formato de chat RWKV World (User: / Assistant:) del propio llama.cpp, porque la plantilla de chat almacenada en el GGUF no se ajusta a este modelo.
 
 ## Capacidades
-
-- Generacion de texto autoregresiva en modo batch 1. El pipeline declarado es text-generation y las etiquetas incluyen `conversational`.
-- Compatible con el stack llama.cpp: `llama-cli`, `llama-server` (con API compatible con OpenAI), `llama-bench`, `llama-quantize`, `llama-perplexity`.
-- Conversacion multi-turno usando el formato world / RWKV World (User:/Assistant:) ev'itando el chat template embebido.
-- Contexto de 4096 tokens configurado en los ejemplos (`-c 4096`).
-- Ejecucion en NPU a traves del SDK NPX_Toolkit 1.0-rc5 y del driver de NPU cargado en xOS v4.32 sobre R-Car X5H.
-- No hay informacion en la model card sobre tool calling, agents, razonamiento multi-paso, vision, audio, "thinking mode" ni idiomas concretos. No se deben asumir esas capacidades.
+- Generación de texto y conversación en modo conversacional (tag `conversational` en el Hub).
+- Ejecución en un NPU embebido (NPX6 del R-Car X5H) mediante NPX_Toolkit, con interfaz OpenAI-compatible a través de `llama-server`.
+- Compatible con el ecosistema llama.cpp (llama-cli, llama-bench, llama-perplexity), lo que facilita trazabilidad y benchmarking local.
+- Formato de chat RWKV World para diálogo; la plantilla embebida en el GGUF debe omitirse con `--no-jinja`.
+- No se ha declarado en la información disponible soporte explícito de tool calling, function calling, agentes, visión, audio, matemáticas ni capacidades multilingües concretas.
+- No se menciona un modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
-
-- Asistente de conversacion on-device en el R-Car X5H: el modelo puede atender turnos de hasta 4096 tokens usando `llama-server` con API compatible con OpenAI, sin salir de la NPU local. Es adecuado para entornos embebidos con requisitos de confidencialidad o sin conectividad.
-- Automocion y cockpit: integracion en un SoC de automocion con NPU como R-Car X5H para sugerencias o interpretaciones de lenguaje natural en el vehiculo, aprovechando que el modelo ya está validado sobre esa plataforma y ese driver xOS v4.32.
-- Generacion asistida de comandos y respuestas en UI de dispositivos de consola: el modelo corre en batch 1 con decodificacion a 5 tok/s, suficiente para respuestas cortas de 1-2 frases percibidas por el usuario. Conviene acotar la longitud maxima de salida.
-- Validacion de cuantizacion y reproducion de mediciones: el repositorio permite reproducir exactamente las metricas publicadas usando los comandos de `llama-bench` (pp512 y tg64) y el hash SHA-256 del W8A8. Util como baseline interno de rendimiento.
-- Pruebas de integracion y CI sobre hardware Renesas: permite comprobar que el camino `llama-quantize --q8-0-row-scale` + `NPX_W8A8=1` + `-fa on -t 4 -nkvo` funciona contra una revision fija (`befd4bee...`) y pueden automatizarse en pipelines de validacion de firmware.
-- Comparacion de calidad de cuantizacion en investigacion: la model card da KL divergencia vs CPU F32 (0.049) y porcentaje de mismo top token (90,3%), utiles para estudiar el efecto de la cuantizacion W8A8 sobre una arquitectura recurrente.
-- Evaluacion de arquitecturas no transformer en hardware? Esta es una eleccion sobre todo de investigacion: RWKV-6 permite medir en NPU el rendimiento de un modelo recurrente frente a transformers de similar tamano, lo que puede apoyar decisiones de arquitectura para futuros desarrollos.
+- Asistente conversacional en cabina o electrónica embebida de vehículo: el modelo se ejecuta en el NPU del R-Car X5H con `llama-server` y una API OpenAI-compatible, sin GPU dedicada, apto para un entorno de automoción con respuesta local y sin latencia de red. Con 5,01 tok/s en decodificación, adecuado a respuestas cortas (por ejemplo, menos de 200 tokens generados).
+- Evaluación de arquitecturas recurrentes en NPU: usar `llama-bench` y `llama-perplexity --kl-divergence` con el SDK para medir throughput y deriva numérica frente a CPU F32 (KL 0,049, 90,3% de mismo top token), antes de integrar el modelo en una placa o prototipo.
+- Sistema de resumen o etiquetado en un panel industrial con restricciones de espacio y potencia: el modelo de 7B en Q8_0 con ffn_down en FP16 reduce el requisito de memoria del NPU a 18432 MB configurados, y puede procesar prompts de 512 tokens a 34,6 tok/s de prefill.
+- Despliegue controlado en fábrica o prototipado con trazabilidad: el repositorio incluye SHA-256 de cada fichero y la revisión concreta probada (7132eaa9991a943d4e99d119567c2599d47bdc5d), de modo que el firmware puede verificar integridad antes de usar el modelo en producción.
+- Procesado de texto en el borde en entornos donde el envío de datos a la nube no es viable por soberanía o conectividad (por ejemplo, vehículos o estaciones remotas): el modelo trabaja localmente desde el NPU del SoC con la licencia Apache 2.0.
+- Comparativa interna de modelos en la Renesas AI Dashboard: usar el modelo como punto de referencia en el panel de Renesas para contrastar otros modelos desplegados en el R-Car X5H con la misma metodología (`llama-bench` y KL divergence).
+- Prototipado de inferencia con llama.cpp en CPU/GPU antes de portar al NPU: el FP16 GGUF se puede cargar en una estación de desarrollo convencional para iterar prompts y después sustituir por la variante W8A8 en la placa.
 
 ## Benchmarks y rendimiento
+Rendimiento en el R-Car X5H publicado por Renesas (una instancia NPX6, 12 núcleos, 1066 MHz, batch 1):
 
-La model card no reporta MMLU, HumanEval, GSM8K ni benchmarks de calidad de tarea. Los datos publicados son de rendimiento y fidelidad numerica sobre R-Car X5H con una instancia NPX6 (12 nucleos, 1066 MHz, batch 1):
-
-| SDK | Precision | Decode (tok/s) | Prefill, prompt 512 tok (tok/s) | KL divergencia vs CPU F32 | Mismo top token |
+| SDK | Precisión | Decode (tok/s) | Prefill 512 tok (tok/s) | KL div. vs CPU F32 | Mismo top token |
 |---|---|---:|---:|---:|---:|
-| NPX_Toolkit 1.0-rc5 | W8A8 | 5.01 | 34.6 | 0.049 | 90.3% |
+| NPX_Toolkit 1.0-rc5 | W8A8 | 5,01 | 34,6 | 0,049 | 90,3 % |
 
-Notas metodológicas publicadas:
-
-- `llama-bench` pp512 (prefill) y tg64 (decode).
-- Con 2048 tokens ya en cache: W8A8 prefill 34.7 tok/s, decode 5.00 tok/s.
-- La fidelidad se mide con `llama-perplexity --kl-divergence` contra CPU en F32, con 6 x 256 tokens.
-- FP16 no se ofrece en NPU para este modelo porque no cabe en memoria NPX.
-
-Comparacion con modelos similares: no disponible en la informacion proporcionada (la model card remite al Renesas AI Dashboard, que no se ha incluido en los datos disponibles).
+Con 2048 tokens ya en caché, W8A8 mantiene 34,7 tok/s de prefill y 5,00 tok/s de decode (dd fuse). La medición de precisión se hizo con `llama-perplexity --kl-divergence` frente a CPU en F32 sobre 6 conjuntos de 256 tokens. FP16 no se ofrece en el NPU porque los pesos FP16 no caben en la memoria NPX. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks académicos en la información disponible.
 
 ## Requisitos de hardware
-
-- Hardware objetivo oficial: Renesas R-Car X5H con NPU NPX6, 12 nucleos a 1066 MHz, una instancia. Contexto y mem: `NPX_MEMORY_MB=18432`.
-- Memoria NPX: los pesos FP16 no caben. Variante de despliegue W8A8 a partir de GGUF Q8_0 con escala por fila.
-- GPU consumer: no es el objetivo del repositorio. No hay datos publicados para RTX 4090, A100 o H100 en la model card.
-- Runtime: NPX_Toolkit 1.0-rc5 (llama.cpp con backend NPU). Incluye `start-llama-cli.sh`, `start-llama-server.sh` y `start-llama-bench.sh`, con `llama-quantize` y `llama-perplexity` en el host.
-- Software del board: xOS v4.32, con driver NPU cargado.
-- Rendimiento medido (W8A8, batch 1): decode 5.01 tok/s; prefill con prompt de 512 tokens, 34.6 tok/s. Con 2048 tokens en cache, 5.00 tok/s de decode y 34.7 tok/s de prefill.
-- Reproducibilidad: SHA-256 del GGUF FP16 `89923113bec7850fcb36ecf9a5467f301491d200890714d5b7686137439107cf`; SHA-256 esperado tras cuantizar Q8_0 row-scale `41f291888fde7774feb102585a36a672c92b8fb88a83556148bc701955c474aa`.
-- SDK NPX_Toolkit: `npx-llm-b001-1.0-rc5.tgz`, SHA-256 `f098788c5e6cfa8076497356e06d0c4ed2c8cf7bcec59f427416ca1a096d7d3c`, descargable solo desde el portal seguro de Renesas (myRenesas login).
+- NPU destino: Renesas R-Car X5H, instancia NPX6 de 12 núcleos a 1066 MHz; se recomienda configurar `NPX_MEMORY_MB=18432` para la variante W8A8.
+- FP16 no cabe en la memoria del NPU para este modelo según el autor.
+- Uso en host de desarrollo: el FP16 GGUF (~15 GB) o el W8A8 (~8 GB) pueden cargarse en llama.cpp estándar; a modo orientativo, el W8A8 puede caber en una GPU de consumo con 8-12 GB de VRAM si se deja ffn_down en FP16, aunque el repositorio no publica requisitos de VRAM para GPU y estos datos son estimaciones, no del autor.
+- Despliegue: NPX_Toolkit (llama.cpp con backend NPX, distribución `npx-llm-b001-1.0-rc5.tgz`), que ofrece `llama-cli`, `llama-server` con API compatible con OpenAI y `llama-bench`. En estaciones convencionales sirve llama.cpp, Ollama o cualquier runtime que cargue GGUF.
+- Latencia y throughput documentados: 5,01 tok/s de decode y 34,6 tok/s de prefill (512 tokens) en NPX6; sin datos de latencia p95 ni de concurrencia (las cifras son batch 1).
+- El SDK se obtiene del portal seguro myRenesas (Gen5 R-Car X5x SW AI) y se probó con xOS v4.32; debe cargarse el driver del NPU antes de lanzar el binario.
 
 ## Comparativa con modelos similares
+No se han publicado comparativas en la información disponible. El README remite al Renesas AI Dashboard para comparar este modelo con otros, pero los datos de esa comparación no se incluyen aquí.
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento en NPX6 |
+| Modelo | Parámetros | Contexto | Rendimiento en NPX6 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RWKV-6-Finch-7B-GGUF (este) | 7.635.746.816 | 4096 (config. usada en ejemplos) | Apache 2.0 | Repo HF + portal seguro Renesas | W8A8: 5.01 tok/s decode, 34.6 tok/s prefill pg 512 |
-| RWKV/v6-Finch-7B-HF (upstream) | 7.635.746.816 | no disponible en esta ficha | Apache 2.0 | Hugging Face publico | no disponible (pesos HF, no GGUF) |
-| Otros modelos GGUF 7B | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-Comparacion con alternativas de la misma categoria: no disponible en la informacion proporcionada. La model card sugiere consultar el Renesas AI Dashboard para comparar con otros modelos, pero no se incluyen sus cifras en los datos de esta ficha.
+| RWKV-6-Finch-7B-GGUF (este) | 7,64B | no disponible (referencia 4096) | 5,01 tok/s decode, 34,6 tok/s prefill | Apache 2.0 | Hugging Face |
+| Otros modelos del Renesas AI Dashboard | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- La model card indica que el chat template embebido en el GGUF no encaja con este modelo y que es obligatorio usar `--no-jinja` con `llama-cli` y `llama-server`; de lo contrario, el comportamiento de la conversacion no es el esperado.
-- FP16 no es viable en NPU por falta de memoria; es obligatorio cuantizar a W8A8 (Q8_0 row-scale) antes de ejecutar en la NPX6.
-- Fidelidad numerica: con W8A8 se publica KL=0.049 y 90,3% de mismo top token contra CPU F32. Es una perdida medible en comparacion con precision completa en CPU; para tareas sensibles a small-deltas conviene validar en el caso de uso.
-- Rendimiento bajo: 5 tok/s en decode a batch 1 impide casos de uso de alto throughput. La ventana de contexto practica esta limitada por el coste de prefill (34,6 tok/s) y por la configuracion de `-c 4096`.
-- El SDK NPX_Toolkit 1.0-rc5 es una release candidate y se distribuye a traves de portal con login myRenesas; no es un artefacto publico abierto. Construido y probado solo sobre R-Car X5H con xOS v4.32. No se indica soporte otras plataformas ni versiones.
-- La licencia Apache 2.0 es la del modelo base y aplica a este repo, segun la model card. La redistribucion del SDK no es posible sin descargarlo del portal, y su acuerdo puede tener condiciones adicionales distintas de Apache 2.0 (no se detalla en la informacion disponible).
-- No se ha documentado el idioma soportado ni datos de sesgo, alucinacion o evaluaciones de calidad en la informacion proporcionada.
-- Dependencias de hardware y firmware especificas: el driver NPU debe estar cargado y la variable `NPX_MEMORY_MB=18432` y `NPX_W8A8=1` deben configurarse para replicar las cifras. El comando usa `-fa on -t 4 -nkvo 1`, ajustes que conviene respetar si se quiere reproducir la medicion.
+- Sesgos conocidos: no se han documentado en la model card.
+- Riesgo de alucinación: no se han publicado evaluaciones de fiabilidad; el KL divergence del 0,049 frente a F32 indica deriva numérica de cuantización, no fiabilidad de contenido.
+- Limitaciones de idioma: no se especifican los idiomas soportados; no asumir cobertura amplia sin validación.
+- Plantilla de chat: la del GGUF no se ajusta a este modelo, por lo que debe usarse `--no-jinja` en llama-cli y llama-server; de lo contrario el formato de diálogo puede ser incorrecto.
+- FP16 no es viable en el NPU por falta de memoria para los pesos, lo que obliga a la variante W8A8.
+- Rendimiento muy bajo para uso interactivo general: 5,01 tok/s en decodificación a batch 1 salvo casos de respuestas cortas o precomputadas.
+- Requisitos de acceso: el SDK NPX_Toolkit se descarga con credenciales myRenesas, lo que condiciona la reproducibilidad fuera de la cuenta del usuario.
+- Licencia: Apache 2.0, permisiva para uso comercial, pero los pesos no tienen garantías del autor y Renesas no documenta evaluación de seguridad o sesgos.
+- Versión: el SDK está en release candidate (1.0-rc5) y probado en xOS v4.32; otros firmwares o revisiones de placa no están cubiertos.
+- Datos no disponibles: número de tokens de entrenamiento, composición del dataset, alineación (RLHF/DPO), benchmarks de calidad y soporte de tool calling.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/Renesas/RWKV-6-Finch-7B-GGUF
+- Repositorio Hugging Face: https://huggingface.co/Renesas/RWKV-6-Finch-7B-GGUF
 - Modelo base: https://huggingface.co/RWKV/v6-Finch-7B-HF
+- NPX_Toolkit (Space): https://huggingface.co/spaces/Renesas/NPX_Toolkit
+- Renesas AI Dashboard: https://huggingface.co/spaces/Renesas/AI-Dashboard
+- Guía de inicio de NPX_Toolkit: https://renesas-npx-toolkit.static.hf.space/getting-started.html
+- Portal seguro myRenesas (Gen5 R-Car X5x SW AI): https://www.renesas.com/en/myrenesas/secure-portals/gen5-r-car-x5x-sw-ai
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Espacio Renesas AI Dashboard (comparativa de modelos): https://huggingface.co/spaces/Renesas/AI-Dashboard
-- Portal seguro de Renesas (descarga de NPX_Toolkit 1.0-rc5, requiere myRenesas): https://www.renesas.com/en/myrenesas/secure-portals/gen5-r-car-x5x-sw-ai
-- Web de Renesas: https://www.renesas.com/en
-- Productos de Renesas: https://www.renesas.com/en/products
-- Renesas Electronics (Wikipedia): https://en.wikipedia.org/wiki/Renesas_Electronics

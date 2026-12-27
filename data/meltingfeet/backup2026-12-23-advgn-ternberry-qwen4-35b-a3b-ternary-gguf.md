@@ -2,56 +2,46 @@
 
 ## Resumen
 
-Backup2026-12-23-advgn-Ternberry-Qwen4-35B-A3B-Ternary-GGUF es un modelo de lenguaje de tipo Mixture of Experts (MoE) derivado de Qwen4, con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token (segun la nomenclatura A3B). Lo publica el usuario meltingfeet en Hugging Face como una cuantizacion ternaria en formato GGUF, pensada para inferencia local en CPU y para integrarse en el motor aidevgen-engine.
+Backup2026-12-23-advgn-Ternberry-Qwen4-35B-A3B-Ternary-GGUF es una cuantizacion en formato GGUF de tipo ternario derivada del modelo DogukanUrker/Pack-of-Pups-PTQ1_S-GGUF, publicada por el usuario meltingfeet el 23 de diciembre de 2026. Por el nombre del repositorio se infiere que el modelo de origen es una variante de Qwen4 con arquitectura Mixture of Experts (MoE) de 35B de parametros totales y 3B activos (nomenclatura A3B), aunque los metadatos del Hub registran 56.376.690.560 parametros de pesos completos, cifra que no coincide con la denominacion del identificador y que no viene explicada en la informacion disponible.
 
-El modelo parte de DogukanUrker/Pack-of-Pups-PTQ1_S-GGUF, un checkpoint ya cuantizado a 1 bit (PTQ1_S), sobre el que se aplica una cuantizacion ternaria adicional con matriz de importancia (imatrix). El resultado es un artefacto de 17,3 GB que, segun los metadatos del Hub, contiene 56.376.690.560 parametros de pesos completos, lo que sugiere que el checkpoint base no es exactamente un 35B denso sino una variante con mayor numero de parametros almacenados.
-
-Es relevante porque combina tres tendencias actuales: arquitecturas MoE de bajo coste por token, cuantizacion extrema (ternaria, ~1,58 bits por peso) para ejecucion en CPU sin GPU dedicada, y un ecosistema de licencias comunitarias alternativas a las licencias permisivas habituales. El acceso esta restringido (gated) y requiere aceptar condiciones en Hugging Face.
+El interes de la ficha radica en su enfoque: pesos ternarios (PTQ1_S en el modelo base) combinados con cuantizacion GGUF mediante tablas de importancia (imatrix), orientados a inferencia en CPU con el motor aidevgen-engine. Es un caso representativo de la tendencia a reducir la huella de modelos MoE grandes para ejecucion local sin GPU. El repositorio no registra descargas ni likes en el momento de la consulta y el acceso esta restringido (gated), por lo que requiere aceptar condiciones en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (derivada de Qwen4, segun nomenclatura del ID) |
-| Parametros totales | 56.376.690.560 (metadatos del Hub); el ID indica 35B-A3B |
-| Parametros activos | ~3.000 millones (segun sufijo A3B del ID) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Ternaria (PTQ1_S del modelo base + cuantizacion ternaria con imatrix) |
+| Arquitectura | Mixture of Experts (MoE), inferida del identificador; detalles internos no disponibles |
+| Parametros totales | 35B segun el identificador (A3B); metadatos del Hub: 56.376.690.560 parametros de pesos completos (discrepancia no explicada) |
+| Parametros activos | 3B (segun el identificador A3B) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Ternaria (PTQ1_S, modelo base) cuantizada a GGUF con imatrix |
 | Idiomas soportados | Ingles (en) |
-| Licencia | aidevgen-community-license-1.0 |
+| Licencia | aidevgen-community-license-1.0 (etiquetada como "other") |
 | Formato de pesos | GGUF |
-| Tamano del repositorio | 17,3 GB |
-| Libreria | gguf |
-| Pipeline | text-generation |
-| Acceso | Restringido (gated) |
-| Modelo base | DogukanUrker/Pack-of-Pups-PTQ1_S-GGUF |
-| Fecha de creacion | 2026-12-23 |
-| Descargas / likes | 0 / 0 |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no incluye detalles del entrenamiento original de Qwen4 ni del proceso de cuantizacion mas alla de las etiquetas del repositorio. Por la nomenclatura del ID (Qwen4-35B-A3B) se deduce una arquitectura Mixture of Experts con aproximadamente 35.000 millones de parametros totales y unos 3.000 millones activos por token, lo que reduce el coste computacional por token frente a un modelo denso equivalente.
+El identificador "Qwen4-35B-A3B" indica un transformer Mixture of Experts de la familia Qwen4, con 35.000 millones de parametros totales y 3.000 millones activos por token, lo que reduce el coste computacional por token frente a un modelo denso equivalente. El modelo base es DogukanUrker/Pack-of-Pups-PTQ1_S-GGUF, una cuantizacion post-entrenamiento ternaria (PTQ1_S) que degrada los pesos a valores {-1, 0, +1} o equivalentes. Esta ficha aplica sobre esa base una segunda cuantizacion a GGUF, tecnicamente consolidacion y empaquetado en formato GGUF usando tablas de importancia (imatrix), que pondera la cuantizacion segun la relevancia de cada peso para la perdida.
 
-El checkpoint publicado es el resultado de una cadena de cuantizaciones: primero un modelo base cuantizado a 1 bit (PTQ1_S, de DogukanUrker/Pack-of-Pups), y despues una cuantizacion ternaria adicional con matriz de importancia (imatrix), una tecnica que pondera los pesos segun su impacto en la salida para reducir la perdida de calidad en cuantizaciones agresivas. La etiqueta "advgn" sugiere una variante adversarial o de generacion avanzada, aunque no se documenta en la informacion proporcionada. No hay datos sobre numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF, DPO u otras tecnicas de alineacion. Tampoco se indica que innovaciones de eficiencia (atencion lineal, decodificacion especulativa, atencion dispersa) implemente el modelo. La existencia de un "Backup2026-12-23" en el nombre sugiere una copia de respaldo de una iteracion previa del trabajo, no una version estable.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles (tag "conversational").
-- Razonamiento y generacion de codigo: el ID y las etiquetas (qwen4, aidevgen-engine) apuntan a un modelo orientado a tareas de desarrollo, aunque no se detallan capacidades concretas.
-- Inferencia en CPU: el tag "cpu-inference" y el formato GGUF indican que el modelo esta pensado para ejecutarse sin GPU.
-- Integracion con aidevgen-engine: etiqueta explicita del repositorio, que sugiere compatibilidad con ese motor de generacion.
-- Compatibilidad con endpoints: tag "endpoints_compatible".
-- Soporte multilingue: limitado a ingles segun el campo de idiomas.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido (etiquetas think).
+- Generacion de texto conversacional y continuacion de secuencias en ingles.
+- Soporte inferencia en CPU mediante GGUF y el motor aidevgen-engine mencionado en las etiquetas.
+- Capacidad MoE de activacion dispersa: 3B parametros activos sobre 35B totales.
+- Compatibilidad con endpoints (etiqueta endpoints_compatible).
+- No se documentan capacidades de razonamiento multi-paso, tool calling, agentes, vision, audio ni modo "thinking". No se menciona etiquetas think en la informacion disponible.
+- Multilingue: solo ingles declarado.
 
 ## Casos de uso
 
-- Inferencia local en CPU sin GPU: el modelo esta cuantizado a ternario (~1,58 bits por peso) y empaquetado en GGUF, lo que permite ejecutarlo en equipos sin GPU dedicada con 17,3 GB de RAM o menos segun la variante cargada.
-- Prototipado de asistentes conversacionales en ingles: el tag "conversational" y el pipeline text-generation lo hacen adecuado para chatbots de proposito general en entornos de desarrollo.
-- Evaluacion de cuantizacion extrema: util como caso de estudio para investigadores que quieran medir la degradacion de calidad de un MoE de 35B al pasar a 1 bit y luego a ternario con imatrix.
-- Integracion en aidevgen-engine: el modelo esta etiquetado para ese motor, por lo que sirve como checkpoint de referencia en pipelines de generacion de codigo o texto de ese ecosistema.
-- Despliegue en entornos con restricciones de memoria: al ser MoE con ~3B activos y pesos ternarios, el coste por token es bajo, adecuado para servidores modestos.
-- Experimentacion con licencias comunitarias: util para equipos que evaluen la aidevgen-community-license-1.0 frente a licencias permisivas en proyectos open source.
+- Prototipado local en CPU: aprovecha la cuantizacion ternaria y GGUF para ejecutar un MoE de 35B en equipos sin GPU dedicada, con unos 17,3 GB de pesos en repositorio.
+- Validacion de pipelines MoE cuantizados: sirve a investigadores para medir la degradacion de calidad tras una doble cuantizacion ternaria -> GGUF con imatrix.
+- Servidores de desarrollo sin GPU: complemento para maquinas de escritorio con RAM suficiente para 17 GB de pesos.
+- Generacion de texto en ingles en entornos con presupuesto de memoria estricto, seleccionando el fichero GGUF con cuantizacion mas agresiva.
+- Banco de pruebas de cuantizacion comparativa: permite contraponer resultados frente al modelo base PTQ1_S sin empaquetado GGUF.
+- Experimentacion con motores alternativos: punto de partida para probar aidevgen-engine u otros runners GGUF sobre un modelo disperso de 35B.
 
 ## Benchmarks y rendimiento
 
@@ -59,36 +49,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el repositorio ocupa 17,3 GB en disco; la carga completa en memoria requiere al menos ~17-18 GB de RAM o VRAM, dependiendo de la variante GGUF seleccionada.
-- GPU recomendadas: no disponible. El modelo esta etiquetado para CPU inference, por lo que no se especifican GPU objetivo.
-- Cabe en consumer GPU: si, en GPUs con 24 GB o mas (RTX 3090, RTX 4090) cargando la variante completa, o en GPUs con menos memoria usando offload parcial a CPU.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el tag "endpoints_compatible" sugiere compatibilidad con endpoints tipo TGI o servidores compatibles con la API de OpenAI. No se confirma soporte de vLLM.
+- VRAM/RAM estimada: no disponible con precision. El tamano del repositorio es de 17,3 GB; como el repositorio puede alojar multiples ficheros GGUF, el pico de uso de memoria es al menos del orden de un fichero completo, no sumando todos.
+- Inferencia en CPU: es un caso de uso declarado (etiqueta cpu-inference). Se recomienda RAM >= 24 GB para operar con margen sobre un fichero de ~17 GB.
+- GPU: no disponible informacion especifica sobre GPUs recomendadas.
+- Cabe en GPU consumer: si el fichero seleccionado es <= 17 GB, encaja en GPUs con 24 GB de VRAM (RTX 3090, RTX 4090) siempre que haya margen para contexto y KV-cache; no en GPUs de 8-12 GB con el fichero mayor.
+- Motores de despliegue: GGUF es compatible en principio con llama.cpp y Ollama; vLLM y TGI tipicamente no cubren cuantizacion ternaria en GGUF. La etiqueta endpoints_compatible sugiere compatibilidad con inferencia tipo endpoint, pero no se detallan motores concretos.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Backup2026-12-23-advgn-Ternberry-Qwen4-35B-A3B-Ternary-GGUF | 56,4B totales / ~3B activos | no disponible | aidevgen-community-license-1.0 | GGUF ternario | Gated en HF |
-| DogukanUrker/Pack-of-Pups-PTQ1_S-GGUF (modelo base) | no disponible | no disponible | no disponible | GGUF 1 bit | HF |
-| Qwen4-35B-A3B (modelo original) | 35B / ~3B activos | no disponible | no disponible | safetensors | no disponible |
+| Ternberry-Qwen4-35B-A3B-Ternary-GGUF (este) | 35B / 3B activos (ID) | No disponible | GGUF ternario | aidevgen-community-license-1.0 | Gated |
+| DogukanUrker/Pack-of-Pups-PTQ1_S-GGUF (base) | No detallado aqui | No disponible | GGUF PTQ1_S | No disponible | No disponible |
+| Alternativas MoE ~35B (Qwen3-30B-A3B, Mixtral 8x7B) | No disponibles en la informacion | No disponible | GGUF, safetensors | Segun modelo (Apache 2.0 en varios Qwen) | Publicos |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo; los modelos listados solo se citan como referencia de categoria.
 
 ## Limitaciones y advertencias
 
-- Cuantizacion extrema: la doble cuantizacion (1 bit y luego ternario) degrada la calidad frente al modelo original; no hay benchmarks que cuantifiquen la perdida.
-- Solo ingles: el campo de idiomas indica unicamente "en", por lo que no se garantiza calidad en castellano ni en otros idiomas.
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de descargarlo.
-- Licencia no permisiva: aidevgen-community-license-1.0 no es una licencia open source estandar; es necesario revisar sus terminos antes de uso comercial.
-- Riesgo de alucinacion: no documentado, pero esperable en modelos cuantizados agresivamente.
-- Sin datos de contexto: se desconoce la longitud maxima de contexto soportada.
-- Sin soporte documentado de tool calling ni agentes.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia comunitaria de uso ni validacion externa.
-- El nombre del repositorio incluye una fecha futura (2026-12-23) y el prefijo "Backup", lo que sugiere un artefacto de respaldo no curado.
+- Cuantizacion ternaria doble (PTQ1_S -> GGUF): es esperable una perdida apreciable de calidad frente al modelo original; la magnitud no esta medida ni documentada.
+- Discrepancia en el numero de parametros: el identificador indica 35B, los metadatos del Hub 56,4B. No hay explicacion disponible.
+- Solo ingles: no apto para produccion multilingue en castellano.
+- Riesgo de alucinacion: no cuantificado; los modelos MoE cuantizados pueden amplificar errores en tareas de precision.
+- Licencia "aidevgen-community-license-1.0": restringida a "other", sin texto disponible en la informacion; revisar terminos antes de uso comercial.
+- Acceso gated: no se descarga sin aceptar condiciones en Hugging Face.
+- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso en comunidad.
+- Sin documentacion de contexto, atencion ni herramienta (tool calling): no asumir capacidades de agente.
+- No se garantiza que todos los ficheros GGUF del repositorio tengan la misma cuantizacion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/meltingfeet/Backup2026-12-23-advgn-Ternberry-Qwen4-35B-A3B-Ternary-GGUF
+- Modelo en Hugging Face: https://huggingface.co/meltingfeet/Backup2026-12-23-advgn-Ternberry-Qwen4-35B-A3B-Ternary-GGUF
 - Modelo base: https://huggingface.co/DogukanUrker/Pack-of-Pups-PTQ1_S-GGUF
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion proporcionada.

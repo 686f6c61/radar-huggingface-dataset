@@ -1,107 +1,91 @@
 # TensorForger/Steppe-H3-to-AyVAE-2D
 
 ## Resumen
-
-Steppe-H3-to-AyVAE-2D es un traductor de latentes de un solo paso desarrollado por TensorForger que convierte directamente el latente de imagen generado por MiniMax-H3-Image al espacio latente del decodificador AyVAE-2D. No es un modelo generativo de texto ni de imagen desde cero: es un componente de traduccion entre dos VAEs con geometrias distintas, pensado para integrarse en flujos de trabajo de ComfyUI junto a los nodos de la extension ComfyUI-Steppe 2.0.
-
-El modelo recibe un tensor de entrada con forma `[B, 24, H/16, W/16]` y produce un latente AyVAE de forma `[B, 48, H/8, W/8]`, manteniendo fijas la anchura y la altura originales. Los ultimos 16 canales se rellenan con ceros, lo que representa una imagen opaca. El repositorio ocupa aproximadamente 0,6 GB y el fichero principal de pesos es `steppe_h3_to_ayvae_2d_100M_1step.safetensors`, lo que sugiere un modelo del orden de 100 millones de parametros en su variante de un paso.
-
-Su relevancia practica reside en que permite comparar visualmente la decodificacion nativa de MiniMax-H3-Image con la de AyVAE-2D a partir del mismo latente fuente, y encadenar pasos de reescalado latente (2x o 4x) antes de decodificar, sin volver a ejecutar el generador de imagen.
+Steppe-H3-to-AyVAE-2D es un traductor de latentes (latent translator) de un solo paso desarrollado por TensorForger, disenado para convertir directamente el latente normalizado generado por el sampler de MiniMax-H3-Image al espacio latente del VAE AyVAE-2D. El modelo resuelve el problema de recomprimir o decodificar una imagen generada por un VAE y volver a codificarla en otro, permitiendo comparar ambos decodificadores o encadenar un upscaler latente antes de la decodificacion final. Es relevante porque, en pipelines de difusion como ComfyUI, la traduccion directa entre espacios latentes evita pasos intermedios costosos en pixeles y preserva el detalle del latent original. La arquitectura exacta no se detalla en la model card; el autor indica que el traductor opera sobre tensores de forma `[B, 24, H/16, W/16]` y devuelve `[B, 48, H/8, W/8]`, con los ultimos 16 canales a cero para representar una imagen opaca.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Traductor de latentes (latent translator) para image-to-image; arquitectura interna no disponible |
-| Parametros totales | Del orden de 100M segun el nombre del fichero (`steppe_h3_to_ayvae_2d_100M_1step.safetensors`); cifra exacta no disponible |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | No disponible; los pesos se distribuyen en safetensors (el ejemplo de foto usa `minimax_h3_image_vae_fp16.safetensors` para el VAE de entrada) |
-| Idiomas soportados | No disponible (modelo de imagen, sin capacidades linguisticas) |
-| Licencia | `minimax-h3-image-community-license-agreement` (etiquetada como `other` en Hugging Face) |
+| Arquitectura | no disponible (traductor de latentes sobre tensores; se referencia un modelo de 100M parametros en los ejemplos) |
+| Parametros totales | no disponible (el archivo de ejemplo citado es `steppe_h3_to_ayvae_2d_100M_1step.safetensors`, 100M) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no aplica |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de imagen, no de texto) |
+| Licencia | minimax-h3-image-community-license-agreement (con restricciones territoriales y de uso comercial) |
 | Formato de pesos | safetensors |
-| Tamano del repositorio | 0,6 GB |
-| Entrada | Latente `[B, 24, H/16, W/16]` normalizado devuelto por el sampler de imagen de MiniMax-H3-Image |
-| Salida | Latente AyVAE `[B, 48, H/8, W/8]` con los ultimos 16 canales a cero (imagen opaca) |
-| Pasos de inferencia | 1 paso (el traductor de un paso ignora la guia; `steps=0`, `hff=-1`, `guidance=1`) |
+| Tarea de pipeline | image-to-image |
+| Forma de entrada | `[B, 24, H/16, W/16]` |
+| Forma de salida | `[B, 48, H/8, W/8]` |
+| Tamano del repositorio | 0,7 GB |
 
 ## Arquitectura y entrenamiento
+La model card no describe la arquitectura interna del traductor, pero por los ejemplos y el nombre del archivo de referencia se trata de un modelo ligeramente orientado de 100M parametros que mapea el latente normalizado de MiniMax-H3-Image (24 canales, factor de compresion 16) al latente de AyVAE-2D (48 canales, factor de compresion 8), configurado para operar en modo de un solo paso (`1step`). El modelo funciona en combinacion con la libreria ComfyUI-Steppe 2.1 y los nodos de carga de traductores latentes, y se usa antes de nodos como `AyVAE Decode` y `Steppe Upscale Latent`.
 
-La informacion disponible describe el modelo como un traductor de latentes de un solo paso: toma el latente normalizado producido por el sampler de imagen de MiniMax-H3-Image (24 canales, factor de compresion espacial 16) y lo proyecta al latente de AyVAE-2D (48 canales, factor de compresion espacial 8). La correspondencia espacial se conserva porque la resolucion de salida en pixeles es identica a la de entrada: H/16 con 24 canales se traduce a H/8 con 48 canales. Los 16 canales adicionales se dejan a cero para indicar opacidad total.
-
-El modelo se distribuye como un fichero safetensors de aproximadamente 100M de parametros en su variante de un paso, y se carga en ComfyUI mediante el nodo "Load Steppe Translator" dentro de `models/latent_translate_models/`. La model card no detalla la arquitectura interna de la red (tipo de bloques, normalizacion, atencion), ni el numero de tokens o imagenes de entrenamiento, ni si se emplearon tecnicas de destilacion o perdidas perceptuales. Tampoco se documenta el proceso de entrenamiento ni la composicion del dataset. Todo ello debe considerarse no disponible.
-
-La innovacion destacable es operativa: al traducir el latente en lugar de recomponer la imagen en pixeles, se evita una pasada generativa completa y se habilita el encadenado de reescaladores latentes (Steppe-AyVAE-2D de 500M, un paso) antes de la decodificacion final con AyVAE-2D. La model card tambien menciona una variante para video (Steppe-H3-Video) y otra para decodificador FLUX.2 (H3 to FLUX.2), lo que confirma que el proyecto es una familia de traductores entre espacios latentes.
+No se proporcionan datos sobre el regimen de entrenamiento: no se indica el tamano del dataset, la composicion, el numero de tokens o imagenes procesadas, ni si se emplearon tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas adicionales mas alla de la traduccion directa entre espacios latentes y el uso de parametros de control como `steps=0`, `hff=-1`, `guidance=1` y ruido por defecto en el traductor de un paso, que ignora la guia (`guidance`). Los parametros HFF y `guidance` mencionados en los ejemplos de galeria corresponden al upscaler (`Recursive 500M`), no al traductor.
 
 ## Capacidades
-
-- Traduccion de latentes de MiniMax-H3-Image al espacio latente de AyVAE-2D en un solo paso.
-- Decodificacion a la resolucion original para comparar directamente los dos VAE (MiniMax-H3-Image y AyVAE-2D) a partir del mismo latente fuente.
-- Integracion con el nodo "Steppe Translate Latent" y "AyVAE Decode" de ComfyUI-Steppe 2.0.
-- Soporte de encadenado con reescaladores latentes: insercion de "Steppe Upscale Latent" antes del decodificador para 2x con un modelo de 500M, y dos pasadas para 4x, ejecutando el generador una sola vez.
-- Modos de decodificacion AyVAE High (mas detalle) y Medium (mas velocidad).
-- Entrada desde latente de imagen o desde fotografia RGB mediante "Load Image" y "VAE Encode" con `minimax_h3_image_vae_fp16.safetensors`.
-- No dispone de generacion de texto, razonamiento, codigo, tool calling, agentes ni capacidades multilingues: es un componente puramente visual.
-- No se documenta soporte de vision por comprension ni audio.
+- Traduccion directa del latente de MiniMax-H3-Image al latente nativo de AyVAE-2D sin pasar por pixeles.
+- Decodificacion a la resolucion original para comparar visualmente dos VAE (MiniMax-H3-Image frente a AyVAE-2D).
+- Integracion con upscaling latente: combinacion con `Steppe Upscale Latent` y el modelo `Recursive 500M` de `Steppe-AyVAE-2D` para 2x y 4x con un maximo de dos pasadas.
+- Funcionamiento en un solo paso con `steps=0`; no requiere ajuste de `guidance` (`guidance=1`) y usa ruido por defecto.
+- Compatible con ComfyUI mediante el nodo `Steppe Translate Latent` y con entradas RGB codificadas mediante `minimax_h3_image_vae_fp16.safetensors`.
+- Control del detalle del decodificador: opciones `High` (mas detalle) y `Medium` (mas velocidad) en `AyVAE Decode`.
+- Entrada con latentes normalizados de MiniMax-H3-Image; los latentes de video de MiniMax-H3 usan canales distintos y requieren el upscaler de video `Steppe-H3-Video`.
+- No incluye capacidades de texto, razonamiento, codigo, tool calling, agentes, ni vision multimodal. No es un modelo de lenguaje ni un generador de imagenes por si mismo, sino un componente de traduccion de latentes.
 
 ## Casos de uso
-
-- Comparativa de VAE en investigacion de modelos de difusion: a partir del mismo latente de MiniMax-H3-Image, se decodifica con el VAE nativo y con AyVAE-2D para evaluar diferencias de detalle, color y artefactos sin regenerar la imagen.
-- Reescalado de imagenes generadas sin reejecutar el generador: se traduce el latente, se aplica el reescalador latente de 500M (una o dos pasadas para 2x o 4x) y se decodifica con AyVAE-2D, ahorrando el coste computacional de una segunda generacion.
-- Flujos de trabajo en ComfyUI con nodos personalizados: el modelo se carga desde ComfyUI-Manager o con `comfy node install steppe`, y se inserta en grafos existentes mediante los nodos "Load Steppe Translator", "Steppe Translate Latent" y "AyVAE Decode".
-- Restauracion y mejora de detalle en fotografias: la model card documenta un ejemplo de una fotografia de 576x752 (reducida con Lanczos desde un recorte de 2304x3008) que, tras traduccion y dos pasadas de 2x, recupera textura de pelaje y detalles de pestanas y bigotes.
-- Evaluacion de decodificadores en pipelines de imagen: permite medir el impacto de cambiar de VAE manteniendo constante el latente fuente, util para decidir que decodificador usar en produccion.
-- Demos interactivas y galerias: el proyecto publica Spaces de galeria y de reescalado de imagenes, donde el traductor actua como paso intermedio invisible para el usuario final.
-- Prototipado de pipelines image-to-image en ComfyUI: se pueden cargar workflows JSON o PNG de tarjeta a tamano completo directamente en el lienzo, con semillas fijas para reproducibilidad.
+- Upscaling de imagenes generadas con MiniMax-H3-Image: el traductor permite pasar el latent nativo a AyVAE-2D y aplicar `Steppe Upscale Latent` con `Recursive 500M` (`repeats=2` para 4x), obteniendo un resultado de mayor resolucion sin regenerar la imagen y con solo una ejecucion del generador. Resulta adecuado porque mantiene la forma espacial del latent y evita recomprimir pixeles.
+- Comparativa de decodificadores en investigacion: al decodificar el mismo latent traducido con `AyVAE-2D` y decodificar el original con MiniMax-H3-Image, se puede evaluar de forma controlada la fidelidad de texturas finas (pelaje, pestanas, grano de madera) entre dos VAE. Es util porque parte de la misma fuente de latente y a la misma resolucion.
+- Flujos de imagen a imagen en ComfyUI: usuarios que ya generan con MiniMax-H3-Image pueden insertar el traductor y un decodificador AyVAE sin cambiar el sampler ni el pipeline completo, gracias a los nodos `Steppe Loader` y `AyVAE Decode` de ComfyUI-Steppe 2.1.
+- Restauracion y mejora de fotografias: la model card muestra el caso de una fotografia de un gato moteado redimensionada con Lanczos a 576x752, pasar por `Load Image` y `VAE Encode` con `minimax_h3_image_vae_fp16.safetensors`, traducir y ampliar a 4x con dos pasadas. Es adecuado para estudiar hasta donde llega el detalle sintetizado frente al original.
+- Demostraciones interactivas y galerias: el modelo tiene una galeria en Spaces (`Steppe-2-Gallery`), donde se puede cargar una imagen y comparar bicubico frente a Steppe con recortes coincidentes, util para validar visualmente antes de desplegar.
+- Prototipado de pipelines de difusion con latentes de 48 canales: desarrolladores que quieran usar AyVAE-2D como decodificador final pueden probar la traduccion sobre latentes de MiniMax-H3 sin reentrenar el modelo generador, reduciendo el coste de adaptacion.
+- Analisis de sensibilidad a guia y HFF en el upscaler: las tablas de la galeria muestran HFF entre 0,8 y 0,89 y `guidance` en 1 o 1,3, lo que sirve como referencia para ajustar parametros segun detalle frente a estabilidad.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye valores cualitativos de los ejemplos (por ejemplo, "Upscaler HFF 0.89 a 0.76" y "guidance 1.3 a 1" en el ejemplo del panda rojo), que son parametros de configuracion del reescalador, no metricas de calidad comparativas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye valores cualitativos de HFF y `guidance` en ejemplos concretos (por ejemplo, HFF 0,89 con `guidance 1,3` y 2 pasadas para el panda rojo; HFF 0,81 con `guidance 1` y 2 pasadas para el explorador lunar), pero no tablas comparativas con metricas estandar como PSNR, SSIM, LPIPS o FID.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma explicita. El repositorio ocupa 0,6 GB y el traductor tiene del orden de 100M de parametros, por lo que el peso en memoria es reducido; el consumo dominante proviene del VAE de entrada, del decodificador AyVAE-2D y de los reescaladores de 500M que se encadenen.
-- GPU recomendadas: no disponible. La model card no especifica GPU objetivo.
-- Cabe en GPU de consumo: previsiblemente si, dado el tamano del traductor (0,6 GB de repositorio), aunque no se documenta que tarjetas concretas se han probado.
-- Opciones de despliegue: ComfyUI con la extension ComfyUI-Steppe 2.0 (instalable desde ComfyUI-Manager o con `comfy node install steppe`). Los ficheros se colocan en `models/latent_translate_models/` y el VAE `ayvae_2d.safetensors` en `models/vae/`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles. La model card indica que el traductor es de un solo paso y que el generador se ejecuta una sola vez, pero no publica tiempos.
+- VRAM estimada para inferencia: no disponible de forma explicita. El tamano del repositorio es de 0,7 GB y el checkpoint de ejemplo (`steppe_h3_to_ayvae_2d_100M_1step.safetensors`) corresponde a unos 100M parametros, lo que sugiere un consumo reducido del traductor en si; la VRAM total dependera del VAE, del sampler de MiniMax-H3-Image y del upscaler `Recursive 500M`.
+- GPU recomendadas: no disponible. La model card no especifica modelos de GPU.
+- Compatibilidad con GPU de consumo: no disponible. El trazado no indica requisitos minimos ni maximos.
+- Opciones de despliegue: ComfyUI (mediante ComfyUI-Steppe 2.1, instalable con `comfy node install steppe` o ComfyUI-Manager). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de difusion de imagenes.
+- Latencia y throughput: no disponibles. La card menciona que `Medium` es mas rapido que `High` en `AyVAE Decode`, pero no da tiempos ni cuadros por segundo.
+- Instalacion manual: colocar el traductor en `models/latent_translate_models/` y `ayvae_2d.safetensors` en `models/vae/`. Los loaders de Steppe descargan sus propios archivos en el primer uso.
 
 ## Comparativa con modelos similares
-
-| Modelo | Tipo | Parametros | Contexto / resolucion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / latente | Licencia | Funcion | Disponibilidad |
 |---|---|---|---|---|---|
-| Steppe-H3-to-AyVAE-2D | Traductor de latentes H3-Image a AyVAE-2D | ~100M (un paso) | Entrada `[B, 24, H/16, W/16]`, salida `[B, 48, H/8, W/8]` | MiniMax-H3-Image Community License | Hugging Face, ComfyUI-Steppe 2.0 |
-| Steppe-AyVAE-2D | Reescalador latente (upscaler) | 500M (un paso) | 2x por pasada; dos pasadas para 4x | No disponible en la informacion proporcionada | Hugging Face |
-| Steppe-H3-to-Flux.2 | Traductor de latentes H3-Image a FLUX.2 | 200M (un paso, segun Steppe 1.x) | Decodificacion con VAE completo de FLUX.2 | No disponible en la informacion proporcionada | Hugging Face |
-| Steppe-H3-Video | Reescalador de video para MiniMax-H3 | No disponible | 24 canales, flujo de video | No disponible en la informacion proporcionada | Hugging Face |
-
-Los cuatro componentes pertenecen a la misma familia Steppe 2 de TensorForger y se diferencian por el decodificador objetivo (AyVAE-2D frente a FLUX.2) y por el tipo de medio (imagen frente a video). No se dispone de datos de rendimiento comparativo entre ellos ni frente a alternativas de terceros.
+| Steppe-H3-to-AyVAE-2D | 100M en el ejemplo citado (no confirmado como total) | Entrada 24 canales (H/16), salida 48 canales (H/8) | minimax-h3-image-community-license-agreement | Traductor de latte de MiniMax-H3-Image a AyVAE-2D | 229 descargas, 1 like en Hugging Face |
+| Steppe-H3-to-Flux.2 (TensorForger) | no disponible | Latente de MiniMax-H3-Image a FLUX.2 (traductor de 200M segun la card) | no disponible | Traductor a decodificador FLUX.2 | Hugging Face |
+| Steppe-H3-Video (TensorForger) | no disponible | Latente de video MiniMax-H3 (24 canales) a upscaler de video | no disponible | Upscaler/traductor de video | Hugging Face |
+| Steppe-AyVAE-2D (TensorForger) | Recursive 500M | Latente AyVAE-2D | no disponible | Upscaler latente recursivo para AyVAE-2D | Hugging Face |
+| AyVAE-2D (TensorForger) | no disponible | Latente 48 canales | no disponible | VAE / decodificador | Hugging Face |
 
 ## Limitaciones y advertencias
-
-- Licencia restrictiva: se aplica la MiniMax-H3-Image Community License Agreement. La model card advierte de restricciones territoriales y de que los servicios alojados y ciertos usos comerciales requieren autorizacion previa por escrito.
-- Dependencia del modelo fuente: solo acepta latentes normalizados devueltos por el sampler de imagen de MiniMax-H3-Image. No es compatible con latentes de video (que requieren Steppe-H3-Video) ni con otros generadores.
-- Los ultimos 16 canales de salida se fijan a cero, por lo que el modelo no representa transparencia ni canal alfa.
-- Variabilidad entre ejecuciones: la model card indica que, aunque las semillas son fijas, los detalles finos pueden variar entre pasadas; en reescalados de 4x (dos pasadas de 2x) los pelos individuales pueden desplazarse.
-- Riesgo de alucinacion de detalle: en los ejemplos se observa que el numero y la forma de luces pequenas pueden cambiar durante el reescalado, aunque el color general se conserve.
-- El traductor de un paso ignora la guia; configurar valores distintos de `steps=0`, `hff=-1`, `guidance=1` no produce el efecto esperado.
-- No hay informacion sobre sesgos, idiomas ni evaluaciones de seguridad, al no ser un modelo de lenguaje.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica un proyecto muy reciente y sin validacion comunitaria amplia.
-- No se documentan requisitos minimos de hardware ni tiempos de inferencia, lo que dificulta planificar despliegues en produccion.
+- Licencia restrictiva: se rige por `minimax-h3-image-community-license-agreement`, con restricciones territoriales y requiere autorizacion escrita previa para servicios alojados y ciertos usos comerciales. No es una licencia permisiva de tipo Apache o MIT.
+- Dependencia de MiniMax-H3-Image: el modelo no funciona de forma autonoma; requiere latentes normalizados del sampler de imagen de MiniMax-H3-Image. Los latentes de video MiniMax-H3 no son compatibles y usan un upscaler distinto (`Steppe-H3-Video`).
+- El traductor de un paso ignora `guidance`; dejarlo a `steps=0`, `hff=-1`, `guidance=1` y ruido por defecto es obligatorio segun la card. Cambiar esos valores puede degradar la traduccion.
+- Los detalles finos pueden variar entre ejecuciones aunque las semillas sean fijas. Con dos pasadas de upscaling, los pelos individuales pueden moverse y la forma o numero de luces pequenas puede cambiar manteniendo el color (caso de la galeria).
+- La salida de 48 canales deja los ultimos 16 canales a cero para representar una imagen opaca; no se documenta soporte para latentes con transparencia real.
+- Riesgo de alucinacion de detalle: al reconstruir textura en la ampliacion (pelaje, pestanas, grano de madera) el modelo puede sintetizar informacion no presente en la fuente. La propia card advierte que las pestanas y los bigotes deben revisarse.
+- No se documentan sesgos del modelo, idiomas soportados ni comportamiento con entradas fuera de distribucion.
+- Las dimensiones de la imagen original se mantienen fijas en la traduccion; los cambios de tamano solo se producen a traves del upscaler latente, no del traductor.
+- No hay benchmarks cuantitativos publicados que permitan estimar fidelidad o calidad frente a enfoques basados en recompresion en pixeles.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/TensorForger/Steppe-H3-to-AyVAE-2D
 - Licencia: https://huggingface.co/TensorForger/Steppe-H3-to-AyVAE-2D/blob/main/LICENSE
+- MiniMax-H3-Image (modelo fuente): https://huggingface.co/MiniMaxAI/MiniMax-H3-Image
+- Steppe-H3-to-Flux.2: https://huggingface.co/TensorForger/Steppe-H3-to-Flux.2
+- Steppe-H3-Video: https://huggingface.co/TensorForger/Steppe-H3-Video
+- Steppe-AyVAE-2D: https://huggingface.co/TensorForger/Steppe-AyVAE-2D
+- AyVAE-2D: https://huggingface.co/TensorForger/AyVAE-2D
+- AyVAE-2D, pesos `ayvae_2d.safetensors`: https://huggingface.co/TensorForger/AyVAE-2D/blob/main/ayvae_2d.safetensors
+- ComfyUI-Steppe (repositorio): https://github.com/TensorForger/ComfyUI-Steppe
 - Galeria interactiva (Space): https://huggingface.co/spaces/TensorForger/Steppe-2-Gallery
-- Demo de reescalado de imagen (Space): https://huggingface.co/spaces/TensorForger/Steppe
+- Space de upscaling: https://huggingface.co/spaces/TensorForger/Steppe
 - Coleccion Steppe 2: https://huggingface.co/collections/TensorForger/steppe-2-6b28d25d42795f912a66bdd2
-- Extension ComfyUI-Steppe: https://github.com/TensorForger/ComfyUI-Steppe
-- Modelo base MiniMax-H3-Image: https://huggingface.co/MiniMaxAI/MiniMax-H3-Image
-- Traductor H3 a FLUX.2: https://huggingface.co/TensorForger/Steppe-H3-to-Flux.2
-- Reescalador de video Steppe-H3-Video: https://huggingface.co/TensorForger/Steppe-H3-Video
-- Reescalador Steppe-AyVAE-2D: https://huggingface.co/TensorForger/Steppe-AyVAE-2D
-- Decodificador AyVAE-2D: https://huggingface.co/TensorForger/AyVAE-2D
-- VAE de AyVAE-2D (ayvae_2d.safetensors): https://huggingface.co/TensorForger/AyVAE-2D/blob/main/ayvae_2d.safetensors
-- Dataset de origen del ejemplo fotografico (Axis-V1, CC BY 4.0): https://huggingface.co/datasets/refine-axis/axis-v1_1k/blob/main/Animals_Photo/animals_084.jpg
+- Dataset Axis-V1 (fuente de un ejemplo, CC BY 4.0): https://huggingface.co/datasets/refine-axis/axis-v1_1k/blob/main/Animals_Photo/animals_084.jpg
 - Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/

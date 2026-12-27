@@ -1,104 +1,83 @@
 # mradermacher/Mako-Glimmer-1.5-30B-Fusion-Unbound-BF16-GGUF
 
 ## Resumen
+Mako-Glimmer-1.5-30B-Fusion-Unbound-BF16-GGUF es una distribución de cuantizaciones GGUF del modelo SharkQuant/Mako-Glimmer-1.5-30B-Fusion-Unbound-BF16, generada por el usuario mradermacher. Se trata de un modelo de lenguaje de aproximadamente 27.854.794.240 parámetros (etiquetado como "30B" en el nombre), orientado a tareas de programación, tool calling y multimodalidad, según las etiquetas de la model card.
 
-Mako-Glimmer-1.5-30B-Fusion-Unbound-BF16-GGUF es la version cuantizada en formato GGUF del modelo SharkQuant/Mako-Glimmer-1.5-30B-Fusion-Unbound-BF16, producida por mradermacher. Se trata de un modelo de aproximadamente 27.850 millones de parametros (etiquetado comercialmente como 30B) orientado a generacion de codigo, tool calling y capacidades multimodales, distribuido bajo licencia Apache 2.0 y con soporte exclusivo para ingles.
+El modelo base procede de una fusión ("Fusion") con una técnica denominada "delta-transplant" y pertenece a la familia que el autor etiqueta como muse-glimmer / muse-glimmer-1.5. La distribución GGUF ofrece cuantizaciones estáticas e imatrix en múltiples niveles de precisión, con suplementos multimodales (mmproj) en Q8_0 y F16, lo que permite ejecutar el modelo en entornos con llama.cpp y similares.
 
-El modelo base es un merge con tecnica de delta-transplant, construido sobre la familia muse-glimmer-1.5. La version GGUF incluye cuantizaciones estaticas desde Q2_K hasta Q8_0, ademas de dos suplementos multimodales (mmproj) en Q8_0 y f16, lo que indica que el modelo original incorpora vision. Su relevancia practica reside en que permite ejecutar un modelo de casi 28B parametros en hardware de consumo mediante llama.cpp u Ollama, con opciones que van desde 10,8 GB (Q2_K) hasta 29,7 GB (Q8_0).
+Es relevante porque facilita el despliegue local de un modelo de casi 28.000 millones de parámetros en GPUs de consumo mediante cuantizaciones de 10,8 GB (Q2_K) a 29,7 GB (Q8_0), con licencia Apache 2.0 y un repositorio de 197,5 GB que incluye el conjunto completo de ficheros. Creado el 24 de diciembre de 2026 y con 1.963 descargas registradas, el modelo está disponible para su integración vía endpoints compatibles.
 
-Es importante senalar que la model card es minima: no documenta arquitectura interna, datos de entrenamiento, benchmarks ni longitud de contexto, por lo que muchos apartados de esta ficha deben marcarse como no disponibles.
-
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (familia muse-glimmer-1.5; tags indican multimodal y merge delta-transplant) |
-| Parametros totales | 27.854.794.240 (~27,85B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; mmproj Q8_0 y f16 |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | No disponible; etiqueta "muse-glimmer-1.5", fusión con "delta-transplant" |
+| Parametros totales | 27.854.794.240 |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Estáticas: Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; también x-f16 (conjunto base BF16). Variantes imatrix/weighted en repo separado (-i1-GGUF) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (y safetensors en el modelo base BF16) |
+| Formato de pesos | GGUF (con suplementos multimodales mmproj en Q8_0 y F16); modelo base en BF16 |
 
 ## Arquitectura y entrenamiento
+La model card disponible no documenta la arquitectura interna más allá de las etiquetas: el modelo se presenta como una fusión ("Fusion Unbound") basada en la técnica "delta-transplant" de la familia muse-glimmer-1.5. No se especifican tipo de atención, número de capas, dimensión de los estados ocultos, tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO. Las etiquetas indican que la familia soporta funcionalidades de codificación, tool calling y multimodalidad, lo que sugiere una componente de visión, pero no se detalla la arquitectura de esa componente.
 
-La informacion disponible no detalla la arquitectura interna del modelo. Los tags del repositorio indican que pertenece a la familia muse-glimmer-1.5, que es un merge con tecnica de delta-transplant y que soporta capacidades multimodales (los ficheros mmproj confirman la presencia de un codificador visual). El modelo base se distribuye en BF16 y esta etiquetado como "Fusion-Unbound", lo que sugiere un proceso de fusion de pesos, pero no se documentan los modelos origen del merge ni el metodo exacto.
-
-No hay datos publicados sobre numero de tokens de entrenamiento, composicion del dataset, uso de RLHF/DPO ni innovaciones tecnicas especificas. Tampoco se indica si emplea atencion lineal, decodificacion especulativa u otras optimizaciones. Toda esta informacion debe considerarse no disponible en la model card proporcionada.
+Esta ficha corresponde a una cuantización de terceros (mradermacher) del modelo SharkQuant/Mako-Glimmer-1.5-30B-Fusion-Unbound-BF16. El proceso de cuantización ha producido cuantizaciones estáticas (quantize_version 2) y un conjunto separado de cuantizaciones ponderadas/imatrix. No se han publicado detalles sobre el proceso de entrenamiento del modelo original en la información disponible.
 
 ## Capacidades
-
-- Generacion de texto conversacional en ingles.
-- Generacion de codigo, segun el tag "coding".
-- Tool calling / function calling, segun el tag "tool-calling".
-- Capacidades multimodales (vision) mediante los ficheros mmproj incluidos.
-- Soporte de razonamiento multi-paso y agentes: no disponible de forma explicita en la informacion.
-- Capacidades multilingues: limitadas al ingles segun el campo language.
-- Modo thinking: no disponible.
-- Audio: no disponible.
+- Generación de texto conversacional en inglés.
+- Programación (tag "coding").
+- Tool calling / function calling (tag "tool-calling").
+- Multimodalidad (tag "multimodal"; se incluyen ficheros mmproj Q8_0 y f16 para su uso con llama.cpp).
+- Compatible con endpoints (tag "endpoints_compatible").
+- No se documentan capacidades de razonamiento extendido, thinking, audio, agentes o multi-step reasoning más allá de las etiquetas mencionadas.
 
 ## Casos de uso
-
-- Asistente de programacion local: el modelo puede ejecutarse en una GPU de consumo con cuantizacion Q4_K_M (17,0 GB) y usarse como copiloto de codigo en entornos sin conexion a la nube, aprovechando su tag "coding".
-- Automatizacion de agentes con tool calling: su soporte de function calling permite integrarlo en pipelines donde el modelo invoca APIs o herramientas externas, por ejemplo para consultar bases de datos o ejecutar scripts.
-- Analisis de imagenes y documentos escaneados: gracias al codificador multimodal (mmproj), puede procesar capturas de pantalla o diagramas junto a texto, por ejemplo para extraer informacion de interfaces o graficos.
-- Chat de atencion al cliente en ingles: con cuantizaciones Q5_K_M o Q6_K (19,9-23,0 GB) se obtiene buena calidad para conversaciones multi-turno, aunque la longitud de contexto no esta documentada y debe verificarse antes de desplegar.
-- Generacion de codigo en CI/CD: el modelo puede integrarse en pipelines de revision automatica de pull requests o generacion de tests, ejecutandose en servidores con GPU de 24 GB o superiores.
-- Prototipado de aplicaciones multimodales: los ficheros mmproj permiten construir demos de vision-lenguaje en local con llama.cpp, utiles para validar ideas antes de pasar a modelos mayores.
-- Evaluacion de merges y cuantizaciones: al ser una cuantizacion de un merge, sirve para comparar calidad frente al BF16 original en tareas de codigo y tool calling.
+- Asistente de programación local: el modelo puede ejecutarse con llama.cpp usando la cuantización Q4_K_M (17,0 GB) o Q5_K_M (19,9 GB) para generación de código en un entorno sin conexión a la nube, apropiado por su etiqueta "coding" y licencia Apache 2.0.
+- Integración en pipelines de tool calling: la etiqueta "tool-calling" y la compatibilidad con endpoints permiten conectarlo a marcos de agentes o herramientas externas para tareas de automatización.
+- Procesamiento de documentos e imágenes: la variante multimodal con mmproj Q8_0 (2,2 GB) o F16 (3,9 GB) permite alimentar imágenes y texto en aplicaciones de descripción o extracción de información, suponiendo que la componente de visión esté funcional en llama.cpp.
+- Despliegue en hardware limitado mediante Q2_K (10,8 GB) o Q3_K_S (12,6 GB): útil para pruebas rápidas y prototipado en GPUs con 12-16 GB de VRAM.
+- Cuantización en servidor: con Q8_0 (29,7 GB) se puede ejecutar en una GPU de 40-48 GB para obtener la mayor calidad dentro de la colección GGUF.
+- Experimentación con fusión de modelos: al ser el resultado de una fusión y basarse en SharkQuant, puede servir como referencia en estudios de delta-transplant y comparación de cuantizaciones (los gráficos PPL de la model card sirven de apoyo).
+- Evaluación comparativa interna: la disponibilidad de 11 niveles de cuantización permite medir el impacto de la compresión en la calidad generada, tanto en tareas de código como de language modeling general.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia (solo pesos, sin contar KV cache ni overhead):
-  - Q2_K: ~10,8 GB
-  - Q3_K_M: ~13,8 GB
-  - IQ4_XS: ~15,4 GB
-  - Q4_K_M: ~17,0 GB
-  - Q5_K_M: ~19,9 GB
-  - Q6_K: ~23,0 GB
-  - Q8_0: ~29,7 GB
-  - Sumar 2,2 GB (mmproj Q8_0) o 3,9 GB (mmproj f16) si se usa la parte multimodal.
-- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M/Q5_K_M; A100 40/80 GB o H100 para Q8_0 y BF16; RTX 3090 (24 GB) para Q4_K_M.
-- Cabe en GPU de consumo: si, en tarjetas de 16 GB con Q3_K_M o IQ4_XS (con margen ajustado), y en 24 GB con Q4_K_M o Q5_K_M.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; el modelo base BF16 puede servirse con vLLM o TGI si se dispone de hardware adecuado.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada (inferencia con cuantizaciones GGUF): Q2_K 10,8 GB; Q3_K_S 12,6 GB; Q3_K_M 13,8 GB; Q3_K_L 14,8 GB; IQ4_XS 15,4 GB; Q4_K_S 16,2 GB; Q4_K_M 17,0 GB; Q5_K_S 19,4 GB; Q5_K_M 19,9 GB; Q6_K 23,0 GB; Q8_0 29,7 GB. Añadir 2,2 GB (mmproj Q8_0) o 3,9 GB (mmproj F16) para multimodalidad.
+- GPUs recomendadas: para Q8_0 una GPU de 40-48 GB (A100 40/80 GB, H100). Para Q4_K_M-Q5_K_M, una RTX 4090 (24 GB) con margen escaso; para Q3_K_S o Q2_K cabe en GPUs consumer de 12-16 GB (RTX 3060 12 GB, RTX 4080, RTX 4070 Ti).
+- Cabe en consumer GPU: sí, en cuantizaciones menores. Q4_K_M (17,0 GB) entra ajustado en 24 GB de VRAM; Q2_K (10,8 GB) cabe en GPUs de 12 GB.
+- Opciones de despliegue: llama.cpp, Ollama (a partir de GGUF), frontends compatibles con GGUF (llama-cpp-python, KoboldCpp, etc.). El formato BF16 original es compatible con transformers y probablemente con vLLM/TGI si el modelo base las soporta.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
-
-No se dispone de datos de rendimiento del modelo, por lo que la comparativa se limita a caracteristicas estructurales.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Mako-Glimmer-1.5-30B-Fusion-Unbound (este) | ~27,85B | no disponible | Apache 2.0 | GGUF, BF16 | Merge delta-transplant, multimodal, ingles |
-| Modelos de ~27-32B de la familia Qwen (referencia) | ~27-32B | no disponible en esta ficha | variable | GGUF, safetensors | Alternativa comun para codigo y tool calling |
-| Modelos de ~24-34B tipo Mistral/Mixtral (referencia) | ~24-34B | no disponible en esta ficha | variable | GGUF, safetensors | Alternativa para despliegue local |
+| Mako-Glimmer-1.5-30B-Fusion-Unbound-BF16-GGUF | 27,85 B | No disponible | Apache 2.0 | GGUF (varias cuantizaciones) | Hugging Face (mradermacher) |
+| Mako-Glimmer-1.5-30B-Fusion-Unbound-BF16 | 27,85 B | No disponible | Apache 2.0 | BF16 | Hugging Face (SharkQuant) |
+| Cuantizaciones imatrix del mismo modelo (-i1-GGUF) | 27,85 B | No disponible | Apache 2.0 | GGUF ponderado | Hugging Face (mradermacher) |
 
-La comparativa con cifras concretas no esta disponible en la informacion proporcionada; se recomienda consultar benchmarks publicados de los modelos alternativos antes de decidir.
+No se dispone de datos de modelos comparables de otros autores ni de benchmark público en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- Solo soporta ingles; no hay evidencia de capacidades multilingues.
-- No se documenta la longitud de contexto, lo que supone un riesgo para despliegues que requieran ventanas largas.
-- Al ser un merge con delta-transplant, la calidad puede degradarse respecto a los modelos origen; no hay benchmarks que lo confirmen.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible.
-- Sesgos conocidos: no documentados.
-- La model card es minima y no incluye datos de entrenamiento ni evaluaciones; debe validarse en el caso de uso concreto antes de produccion.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las obligaciones de atribucion y las licencias de los modelos origen del merge, que no se detallan.
-- Las cuantizaciones Q2_K y Q3_K_M tienen calidad reducida segun la propia model card; para produccion se recomienda Q4_K_M o superior.
-- El repositorio ocupa 197,5 GB por incluir todas las cuantizaciones; descargar solo el fichero necesario.
+- Sesgos conocidos: no disponibles. Al ser una fusión de modelos base, hereda los sesgos de sus componentes, pero no se documenta su origen ni composición.
+- Riesgo de alucinación: elevado en modelos de lenguaje, no cuantificado en la model card.
+- Limitaciones de contexto: la longitud de contexto no está publicada; no debe asumirse más allá de lo que indiquen los ficheros y el tokenizador del modelo base.
+- Idioma: solo etiquetado para inglés; el rendimiento en castellano no está garantizado.
+- Licencia: Apache 2.0 permite uso comercial; aplicar las condiciones de la licencia (atribución, estado de cambios). Verificar si el autor original del modelo base impone cláusulas adicionales.
+- Precisión de cuantizaciones bajas: Q2_K y Q3_* reducen calidad; la propia model card señala Q3_K_M como "lower quality" y recomienda Q4_K_S/Q4_K_M como rápidos y recomendados.
+- Multimodalidad: los ficheros mmproj están presentes, pero no se garantiza que todas las funcionalidades (visión) funcionen en todos los runners; verificar compatibilidad.
+- Repositorio grande (197,5 GB): el almacenamiento local debe planificarse; descargar solo los ficheros necesarios.
 
 ## Enlaces
-
-- Hugging Face (este repo): https://huggingface.co/mradermacher/Mako-Glimmer-1.5-30B-Fusion-Unbound-BF16-GGUF
-- Modelo base: https://huggingface.co/SharkQuant/Mako-Glimmer-1.5-30B-Fusion-Unbound-BF16
-- Pagina de resumen de cuantizaciones: https://hf.tst.eu/model#Mako-Glimmer-1.5-30B-Fusion-Unbound-BF16-GGUF
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- HF (esta cuantización): https://huggingface.co/mradermacher/Mako-Glimmer-1.5-30B-Fusion-Unbound-BF16-GGUF
+- Modelo base BF16: https://huggingface.co/SharkQuant/Mako-Glimmer-1.5-30B-Fusion-Unbound-BF16
+- Cuantizaciones imatrix/weighted: https://huggingface.co/mradermacher/Mako-Glimmer-1.5-30B-Fusion-Unbound-BF16-i1-GGUF
+- Listado auxiliar de descargas: https://hf.tst.eu/model#Mako-Glimmer-1.5-30B-Fusion-Unbound-BF16-GGUF
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfico de PPL de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Peticiones de modelos (mradermacher): https://huggingface.co/mradermacher/model_requests
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

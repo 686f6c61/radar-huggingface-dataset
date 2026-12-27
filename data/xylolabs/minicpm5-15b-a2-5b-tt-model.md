@@ -2,94 +2,92 @@
 
 ## Resumen
 
-MiniCPM5-15B-A2.5B-tt-model es un paquete de despliegue (bundle) publicado por Xylolabs que empaqueta el modelo base openbmb/MiniCPM5-15B-A2.5B en formato bfp8 para ejecutarse en un único chip Tenstorrent Blackhole mediante el servidor de chat tensix-runner. No es un modelo entrenado desde cero: es una conversión y adaptación del checkpoint original de OpenBMB a una ruta de ejecución específica para aceleradores Tenstorrent, con todo lo necesario para levantar un endpoint de generación de texto en un solo dispositivo.
+MiniCPM5-15B-A2.5B-tt-model es un paquete de despliegue publicado por Xylolabs que permite servir el modelo openbmb/MiniCPM5-15B-A2.5B en un chip Tenstorrent Blackhole de un solo die. No es un modelo entrenado desde cero, sino una exportación optimizada (formato bfp8) del MiniCPM5-15B-A2.5B junto con el código de lanzamiento necesario para ejecutarlo mediante tensix-runner y tensix-kernels.
 
-El modelo subyacente es un Mixture of Experts (MoE) de 15B de parámetros totales con 2,5B activos por token, lo que reduce de forma drástica el coste computacional por token frente a un modelo denso del mismo tamaño. La licencia es Apache-2.0 tanto para el código del bundle como para los pesos, lo que facilita el uso comercial y la integración en productos propios sin restricciones adicionales.
+El modelo base es un transformer de arquitectura MoE (mixture of experts) con 15.000 millones de parámetros totales y 2.500 millones de parámetros activos por token, orientado a generación de texto y con modo de razonamiento (thinking) activable opcionalmente. La versión de Xylolabs añade soporte de tool calling, servidor HTTP compatible con peticiones de chat y gestión del ciclo de vida mediante tt-model-manager.
 
-Su relevancia ahora es práctica: permite desplegar un modelo MoE de 15B en hardware Tenstorrent Blackhole (P150, QuietBox 2) con una instalación reproducible vía tt-model. La ficha de Hugging Face no incluye todavía resultados de benchmarks ni detalles de entrenamiento, por lo que la evaluación de calidad debe remitirse al modelo base.
+Es relevante como ejemplo de inferencia de un MoE de 15B fuera de GPUs convencionales: el chip Blackhole de Tenstorrent actúa como acelerador dedicado, y todo el flujo (descarga de pesos, arranque del servidor, health check y consulta) queda encapsulado en los comandos `tt-model`. La licencia Apache-2.0 aplica tanto al código del bundle como a los pesos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), derivada de openbmb/MiniCPM5-15B-A2.5B |
-| Parametros totales | 15B (según el nombre del modelo base) |
-| Parametros activos | 2,5B (según el nombre del modelo base) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bfp8 (export bfp8/ en Xylolabs/MiniCPM5-15B-A2.5B-Tenstorrent-Tensix) |
-| Idiomas soportados | no disponibles |
-| Licencia | Apache-2.0 (código del bundle y pesos) |
-| Formato de pesos | Bundle propio de tt-model / tensix-runner (no safetensors ni GGUF) |
+| Arquitectura | Transformer MoE (basado en openbmb/MiniCPM5-15B-A2.5B) |
+| Parámetros totales | 15B |
+| Parámetros activos | 2,5B |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | bfp8 (formato de punto flotante en bloque para Tenstorrent) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Exportación bfp8 para Tenstorrent Tensix (cargada desde Xylolabs/MiniCPM5-15B-A2.5B-Tenstorrent-Tensix) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE con 15B de parámetros totales y 2,5B activos, según la nomenclatura del checkpoint openbmb/MiniCPM5-15B-A2.5B. La model card de este bundle no documenta el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO; toda esa información corresponde a la model card del modelo base.
+El modelo base es un transformer con arquitectura MoE: 15B parámetros totales con 2,5B activos por token, lo que reduce el coste de inferencia por paso respecto a un denso equivalente. El bundle de Xylolabs no modifica los pesos del modelo original; los exporta a bfp8 (un formato de punto flotante en bloque específico del ecosistema Tensix/SFPI de Tenstorrent) y los acompaña de un servidor de chat de un solo chip.
 
-El bundle de Xylolabs contiene la adaptación de ejecución: pesos exportados en bfp8 (formato de punto flotante de bloques propio de Tenstorrent), kernels de inferencia en tensix-kernels, el runner tensix-runner, y scripts de instalación que fijan TT-NN 0.83.0 y SFPI 7.96.0. Las capas de expertos enrutadas se cargan al arrancar el servidor, y el launcher levanta un endpoint HTTP en el puerto indicado (20000 en el ejemplo de la documentación). No se documentan innovaciones como decodificación especulativa o atención linear para este bundle.
+El runtime utiliza tensix-runner y tensix-kernels, con versiones fijadas en el `install.sh` (TT-NN 0.83.0 y SFPI 7.96.0). Las capas de expertos enrutados se cargan al arrancar el servidor, por lo que es necesario esperar a que `/health` responda antes de enviar la primera petición. No se proporcionan detalles sobre los datos de entrenamiento del modelo base (número de tokens, composición del dataset o si hubo RLHF/DPO) en la información disponible.
+
+Una peculiaridad funcional del despliegue es que el modo de razonamiento viene desactivado por defecto: se habilita por petición con `"chat_template_kwargs": {"enable_thinking": true}` (etiquetas think del template). El changelog del 27 de diciembre de 2026 incorpora tool calling en el formato propio del modelo, reconocimiento de llamadas a herramientas y errores explícitos para peticiones mal formadas.
 
 ## Capacidades
 
-- Generación de texto en modo chat, expuesto como servidor HTTP en un solo chip.
-- Procesamiento de razonamiento aritmético básico: la propia documentación propone como verificación la pregunta "What is 17 * 24?".
-- Arquitectura MoE con expertos enrutados, lo que reduce el cómputo por token al activar 2,5B de los 15B parámetros.
-- Ejecución de inferencia en Tenstorrent Blackhole, sin depender de GPU NVIDIA.
-- Instalación y gestión mediante tt-model (`pull` con `--with-weights`, `serve`, `check`).
-- Endpoint de salud `/health` para comprobar disponibilidad antes de enviar la primera petición.
-- Tool calling, visión, audio, multilingüismo o modo thinking: no disponibles en la información proporcionada para este bundle (y no documentados en la model card).
+- Generación de texto en modo chat, con plantilla de chat propia del modelo.
+- Modo de razonamiento opcional mediante el interruptor `enable_thinking` del template.
+- Soporte de tool calling, con resultados de herramientas en el formato del modelo y detección de llamadas a herramientas (añadido en el changelog del 2026-12-27).
+- Adecuado para razonamiento matemático básico (el ejemplo oficial comprueba `17 * 24`).
+- Servidor HTTP completo (endpoint `/health`, puerto configurable) que lo hace consumible por clientes tipo OpenAI.
+- Capacidades multilingües: no disponible (los idiomas del modelo base no se detallan en la información proporcionada).
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Despliegue on-premise en aceleradores Tenstorrent: usar `tt-model pull` y `tt-model serve` para levantar un servidor de chat local en Blackhole sin GPU, adecuado para entornos con requisitos de soberanía de datos o sin acceso a hardware NVIDIA.
-- Prototipado de endpoints de chat en un solo chip: el bundle expone un servidor HTTP en el puerto 20000, útil para validar integraciones con clientes compatibles con APIs de generación de texto antes de escalar.
-- Inferencia de bajo consumo por token: al activar solo 2,5B de 15B parámetros, el modelo es adecuado para aplicaciones de generación de texto donde el throughput y la eficiencia energética importan más que el rendimiento máximo.
-- Verificación de instalaciones y pipelines CI: `tt-model check` permite automatizar pruebas de humo de un despliegue Blackhole (por ejemplo, comprobar que el endpoint responde a una consulta de cálculo aritmético).
-- Experimentación con cuantización bfp8 en Tenstorrent: el bundle sirve como referencia reproducible para desarrolladores que quieran medir el impacto de la exportación a bfp8 sobre los pesos originales de MiniCPM5-15B-A2.5B.
-- Educación y laboratorios: al ser un proyecto comunitario con licencia Apache-2.0, el bundle se puede usar en cursos y talleres sobre aceleradores Tenstorrent, MoE y servidores de inferencia locales.
-- Integración en entornos con hardware QuietBox 2 / P150: los tags del repo (p150, quietbox2) indican que el bundle está orientado a esos dispositivos, por lo que resulta una pieza lista para probar el stack de Xylolabs en ese hardware.
+- **Inferencia en hardware de bajo consumo dedicado**: servir un MoE de 15B en un único chip Blackhole de Tenstorrent, sin GPU. El bundle incluye instalación, descarga y arranque en tres comandos.
+- **Agentes de código con tool calling**: el modelo puede ejecutar llamadas a herramientas estructuradas; el changelog del 27 de diciembre confirma el reconocimiento de tool calls y la devolución de resultados en formato compatible, lo que permite integrarlo como backend de agentes en entornos Linux x86-64.
+- **Punto de servicio local en red interna**: el servidor escucha en un puerto local (por defecto 20000) y expone `/health`, adecuado para desplegar un chat de equipo detrás de un proxy corporativo sin depender de la nube.
+- **Asistentes con razonamiento bajo demanda**: el modo `enable_thinking` se activa por petición, permitiendo usar el modelo en modo rápido por defecto y reservar el razonamiento explícito para consultas complejas.
+- **Evaluación de despliegues MoE fuera de NVIDIA**: útil para equipos que investigan alternativas a H100/A100 con chips Tensix, comparando latencia, throughput y calidad con los mismos pesos exportados a bfp8.
+- **Prototipado de recomendadores o clasificadores de textos**: el modelo base es de generación de texto, adecuado para resúmenes o reformulación y generación de informes cuando el contexto requerido no exceda la ventana del modelo (valor no disponible).
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la información disponible.
 
-Tampoco se han publicado metricas de latencia, throughput o aceleración frente a otras plataformas en la model card de este bundle.
-
 ## Requisitos de hardware
 
-- Hardware objetivo: un chip Tenstorrent Blackhole (tags `blackhole`, `p150`, `quietbox2`).
-- Sistema: x86-64 Linux.
-- Software: TT-NN 0.83.0 y SFPI 7.96.0, instalados por el `install.sh` del bundle.
-- Memoria: la model card no especifica VRAM ni memoria del dispositivo; al tratarse de un solo chip con pesos bfp8, el requisito se corresponde con la capacidad del Blackhole objetivo, pero no se da cifra explícita.
-- GPU NVIDIA o AMD: el bundle está diseñado para Tenstorrent, no se documenta soporte en GPU.
-- Opciones de despliegue: `tt-model` (pull/serve/check) sobre tensix-runner; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- **Acelerador**: chip Tenstorrent Blackhole (un solo die); el paquete está marcado con los tags `blackhole` y `p150`.
+- **CPU/SO**: Linux x86-64. `install.sh` instala TT-NN 0.83.0 y SFPI 7.96.0.
+- **VRAM**: no disponible; el modelo no se ejecuta en GPU, sino en la memoria del chip Tenstorrent. El formato bfp8 de los pesos permite distribuirlos en el chip, pero no se detalla el reparto entre memoria del host y del dispositivo.
+- **GPU consumer**: no aplica; no se menciona soporte para CUDA/Rockchip/Apple.
+- **Despliegue**: `tt-model` (tt-model-manager) con los subcomandos `pull`, `serve` y `check`. El servidor interno usa tensix-runner y tensix-kernels.
+- **Latencia y throughput**: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Plataforma | Notas |
-|---|---|---|---|---|---|
-| Xylolabs/MiniCPM5-15B-A2.5B-tt-model | 15B totales / 2,5B activos | no disponible | Apache-2.0 | Tenstorrent Blackhole | Bundle bfp8 para servidor de chat en un chip |
-| openbmb/MiniCPM5-15B-A2.5B | 15B totales / 2,5B activos | no disponible | Apache-2.0 | GPU / CPU (según model card base) | Modelo base original |
-| Xylolabs/MiniCPM5-15B-A2.5B-Tenstorrent-Tensix | 15B totales / 2,5B activos | no disponible | Apache-2.0 | Tenstorrent | Export tensix, incluye carpeta bfp8 |
+| Modelo | Parámetros (total / activos) | Contexto | Licencia | Acelerador objetivo |
+|---|---|---|---|---|
+| MiniCPM5-15B-A2.5B-tt-model (Xylolabs) | 15B / 2,5B | No disponible | Apache-2.0 | Tenstorrent Blackhole (bfp8) |
+| openbmb/MiniCPM5-15B-A2.5B | 15B / 2,5B | No disponible | No disponible en esta ficha | GPU convencional |
+| Modelos MoE comparables (p. ej. Qwen3 30B-A3B, DeepSeek 16B-A2.7B) | No disponible en la información | No disponible | No disponible | GPU |
 
-No se dispone en la información proporcionada de comparativas de rendimiento con otros modelos MoE de tamaño similar; se recomienda consultar la model card de openbmb/MiniCPM5-15B-A2.5B para benchmarks del modelo base.
+No se dispone de datos de rendimiento del modelo de Xylolabs ni del original; la única diferencia verificable respecto a openbmb/MiniCPM5-15B-A2.5B es el formato de pesos (bfp8), el servidor y el runtime de Tenstorrent.
 
 ## Limitaciones y advertencias
 
-- El bundle no incluye información sobre sesgos, idiomas soportados ni context length, por lo que la evaluación debe remitirse a la model card del modelo base.
-- No hay benchmarks publicados para este bundle; el rendimiento en tareas concretas frente al modelo base y frente a otros aceleradores está por medir.
-- Riesgo de alucinación: no documentado, pero aplicable como en cualquier modelo de generación de texto con evaluaciones no publicadas.
-- Plataforma exclusiva: solo funciona en Tenstorrent Blackhole con x86-64 Linux, TT-NN 0.83.0 y SFPI 7.96.0; no hay ruta GPU/CPU documentada.
-- Versiones fijadas: las dependencias están pineadas por commit en `install.sh` y las versiones de TT-NN/SFPI son específicas, por lo que actualizaciones del stack pueden romper la compatibilidad.
-- Despliegue en un solo chip: la escalabilidad horizontal y el soporte multi-dispositivo no están documentados.
-- Licencia: Apache-2.0 permite uso comercial, pero el proyecto es comunitario y no está afiliado a Tenstorrent Inc., con las marcas registradas correspondientes.
-- No se documenta soporte de tool calling ni de agentes; si se requieren, hay que verificar el comportamiento del modelo base.
+- Solo funciona en hardware Tenstorrent Blackhole con Linux x86-64; no hay soporte CUDA ni para otras plataformas.
+- Requiere instalar TT-NN 0.83.0 y SFPI 7.96.0 mediante `install.sh` con versiones fijadas de tensix-runner y tensix-kernels.
+- Las capas de expertos enrutados se cargan al arrancar el servidor; hay que esperar a que `/health` responda antes de la primera petición, lo que puede provocar errores en arranques automatizados.
+- El modo de razonamiento está desactivado por defecto; si no se envía `enable_thinking`, no se produce el razonamiento paso a paso.
+- No se han publicado benchmarks: no hay evidencia pública de calidad frente a alternativas.
+- No se especifica la longitud de contexto ni los idiomas soportados, ni sesgos o tasas de alucinación.
+- El proyecto es una iniciativa comunitaria independiente y no está afiliado ni respaldado por Tenstorrent Inc.; las marcas Blackhole y Tensix son propiedad de Tenstorrent.
+- Licencia Apache-2.0: permite uso comercial, pero conviene revisar la licencia del modelo base por si impone condiciones adicionales no reflejadas en esta ficha.
 
 ## Enlaces
 
-- Hugging Face del bundle: https://huggingface.co/Xylolabs/MiniCPM5-15B-A2.5B-tt-model
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/MiniCPM5-15B-A2.5B-tt-model
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B
-- Export tensix con carpeta bfp8: https://huggingface.co/Xylolabs/MiniCPM5-15B-A2.5B-Tenstorrent-Tensix/tree/108be9d5bd69bbae77579dc89aae896cb739ea3e/bfp8
-- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Exportación bfp8 para Tensix: https://huggingface.co/Xylolabs/MiniCPM5-15B-A2.5B-Tenstorrent-Tensix/tree/108be9d5bd69bbae77579dc89aae896cb739ea3e/bfp8
+- Repositorio tt-model-manager: https://github.com/tenstorrent/tt-model-manager
 - Repositorio tensix-runner: https://github.com/XylolabsInc/tensix-runner
 - Repositorio tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
-- Repositorio tt-model-manager: https://github.com/tenstorrent/tt-model-manager
+- Repositorio tensix-bfp-gptq (activos de marca): https://github.com/XylolabsInc/tensix-bfp-gptq

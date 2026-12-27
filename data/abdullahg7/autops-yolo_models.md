@@ -1,93 +1,65 @@
 # abdullahg7/AUTOPS-yolo_models
 
 ## Resumen
+AUTOPS YOLO Models es una coleccion de cuatro checkpoints de segmentacion de instancias basados en la familia YOLO (Ultralytics) y ajustados sobre el dataset CarDD para detectar y segmentar seis tipos de danos en carroceria de automoviles: abolladura (dent), rayadura (scratch), grieta (crack), rotura de cristal (glass_shatter), faro roto (lamp_broken) y neumatico desinflado (tire_flat). El autor es abdullahg7 y los pesos alimentan la aplicacion AUTOPS, orientada a la inspeccion de danos para el sector asegurador.
 
-AUTOPS YOLO Models es una coleccion de cuatro checkpoints de deteccion y segmentacion de instancias entrenados para identificar y segmentar seis tipos de danos en carrocerias de vehiculos: abolladuras (dent), rayones (scratch), grietas (crack), rotura de cristal (glass_shatter), faro roto (lamp_broken) y neumatico pinchado (tire_flat). Los modelos estan desarrollados por el usuario de Hugging Face abdullahg7 y constituyen el motor de vision del proyecto AUTOPS, una aplicacion de codigo abierto para evaluacion de danos de automoviles.
+La version recomendada es V3.0.8.4.226, basada en YOLO26s-seg, con 10,4 millones de parametros, 34,3 GFLOPs y un fichero de 23,3 MB. Sobre el split oficial de test de CarDD (374 imagenes, 785 instancias) obtiene 62,7 de box AP y 57,9 de mask AP en metrica COCO (IoU 0,50-0,95), superando al mejor modelo del paper original de CarDD (DCN+ ResNet-101, con 60,6 y 57,0 respectivamente) con una fraccion minima del coste computacional: se entrena y ejecuta en una GPU de portatil de 4 GB.
 
-Los checkpoints derivan de la familia Ultralytics (YOLOv8s, YOLO11s-seg y YOLO26s-seg) y se han ajustado sobre el dataset CarDD, un conjunto publico de imagenes de danos en vehiculos con anotaciones de cajas y mascaras. La version recomendada, V3.0.8.4.226 (YOLO26s-seg), tiene 10,4 millones de parametros, 34,3 GFLOPs y una ventana de inferencia de 736 px, y supera al mejor modelo del paper original de CarDD (DCN+ ResNet-101) en box AP (62,7 frente a 60,6) y mask AP (57,9 frente a 57,0) sobre el split de test oficial.
-
-Su relevancia practica reside en que ofrece un rendimiento de segmentacion de nivel SOTA en un modelo de 23,3 MB que se entrena e infiere en una GPU de portatil de 4 GB (RTX 3050 Laptop, 14,2 ms por imagen a 736 px), lo que lo hace viable para despliegue en entornos de aseguradoras, talleres o apps moviles sin infraestructura de servidor dedicada.
+El interes practico reside en que traslada un problema de vision por computador de nivel investigacion a hardware de consumo, con inferencia en torno a 14 ms a 736 px sobre una RTX 3050 Laptop. La licencia es AGPL-3.0, lo que condiciona su uso en productos propietarios.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO (familia Ultralytics: YOLOv8s, YOLO11s-seg, YOLO26s-seg) |
-| Parametros totales | 10,4 M (V3.0.8.4.226); 10,1 M (V2.8.4.226); 11,8 M (V2.8.0.196) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (checkpoints en .pt; cuantizacion no documentada) |
-| Idiomas soportados | en (etiquetas de clase en ingles) |
+| Arquitectura | Red neuronal convolucional de deteccion y segmentacion de instancias de una etapa, familia YOLO (Ultralytics); la version recomendada es YOLO26s-seg; tambien hay checkpoints YOLOv8s y YOLO11s-seg |
+| Parametros totales | 10,4 M en V3.0.8.4.226 (10,1 M en V2.8.4.226; 11,8 M en V2.8.0.196) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica: modelo de vision, no de lenguaje; se evalua a resolucion de entrada de 736 px (V2/V3) o 1024 px (V1/V2) |
+| Tipos de cuantizacion | No disponible (solo se publican pesos en formato PyTorch `.pt` sin cuantizar) |
+| Idiomas soportados | No aplica como modelo de vision; la documentacion y las etiquetas de clase estan en ingles (`en`) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | PyTorch checkpoint (.pt), compatible con Ultralytics 8.0.196 y 8.4.226+ |
+| Formato de pesos | Checkpoints de Ultralytics en PyTorch (`.pt`), organizados por version en subcarpetas `V<modelo>.<ultralytics_version>/best.pt` |
 
 ## Arquitectura y entrenamiento
+Los cuatro checkpoints derivan del repositorio `ultralytics/ultralytics`. V1.8.0.196 y V2.8.0.196 son YOLOv8s (el primero solo deteccion, el segundo con cabeza de segmentacion), V2.8.4.226 es YOLO11s-seg y V3.0.8.4.226 es YOLO26s-seg. Todos parten de pesos preentrenados de Ultralytics y se ajustan con fines generales sobre el dataset CarDD (deteccion de danos de coche, USTC), con seis clases de dano. Los tamanos de entrenamiento son 1024 px para las versiones V1 y V2 basadas en YOLOv8s y 736 px para YOLO11s-seg y YOLO26s-seg. No se documentan el numero de tokens (no aplica) ni la composicion detallada del dataset, ni el uso de tecnicas de refuerzo (RLHF/DPO, no aplicables en vision). La cabeza de segmentacion genera mascaras por instancia ademas de cajas.
 
-Los cuatro checkpoints son redes YOLO de la familia Ultralytics. Las versiones V1.8.0.196 y V2.8.0.196 se basan en YOLOv8s (11,8 M de parametros, 39,9 GFLOPs), la V2.8.4.226 en YOLO11s-seg (10,1 M, 32,9 GFLOPs) y la V3.0.8.4.226 en YOLO26s-seg (10,4 M, 34,3 GFLOPs). Todas incorporan cabeza de segmentacion de instancias salvo V1.8.0.196, que es solo deteccion. El entrenamiento se realizo sobre el dataset CarDD (Wang et al.), con imagenes de danos en carrocerias y anotaciones de cajas y mascaras para seis clases. Las resoluciones de entrada usadas en entrenamiento fueron 1024 px (V1 y V2.8.0.196) y 736 px (V2.8.4.226 y V3.0.8.4.226). La V3.0.8.4.226 se entreno durante 50 epocas a 736 px; las curvas de validacion muestran que el mAP sube hasta aproximadamente la epoca 40 y luego se estabiliza sin caida, lo que indica ausencia de sobreajuste.
-
-No se documentan en la informacion disponible el numero total de tokens o imagenes del dataset, la composicion exacta del split de entrenamiento ni si se aplicaron tecnicas de aumento de datos, destilacion o ajuste fino progresivo. Tampoco se especifica si el entrenamiento partio de pesos preentrenados en COCO o de inicializacion aleatoria. La innovacion tecnica destacable es el uso de YOLO26s-seg, que con 10,4 M de parametros iguala o supera a baselines de dos etapas como Mask R-CNN, Cascade Mask R-CNN, GCNet, HTC y DCN+ ResNet-101 en el test oficial de CarDD.
+El autor reporta un experimento negativo: entrenamiento multi-escala (`multi_scale=0.5`, redimensionado aleatorio por lote entre 352 y 1120 px alrededor de 736 px) en Google Colab con NVIDIA L4 durante 50 epocas, que empeoro todos los agregados (box AP 60,7 frente a 62,7; mask AP 56,8 frente a 57,9) y no se publico. Tambien documenta que el checkpoint V2.8.0.196 es marcado como "unsafe" por Hugging Face porque la cabeza de segmentacion de Ultralytics 8.0.x serializa una referencia a `Detect.forward` mediante `getattr`, que el escaner de la plataforma considera arriesgado; la referencia no puede eliminarse sin romper la carga en Ultralytics 8.0.196. Con V3.0.8.4.226 se necesita Ultralytics 8.4.226 o superior; con V1.8.0.196 y V2.8.0.196, Ultralytics 8.0.196.
 
 ## Capacidades
-
-- Deteccion de objetos (bounding boxes) de seis clases de dano en vehiculos: dent, scratch, crack, glass_shatter, lamp_broken y tire_flat.
-- Segmentacion de instancias (mascaras por objeto) en las versiones V2.8.0.196, V2.8.4.226 y V3.0.8.4.226.
-- Deteccion y segmentacion multiobjeto en una misma imagen, con salida por instancia.
-- Evaluacion por tamano de objeto (small < 128², medium 128²–256², large > 256²) segun los buckets del paper CarDD.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo puramente perceptivo de vision por computador.
-- Capacidades multilingues: no aplica; las etiquetas de clase estan en ingles y el modelo no procesa texto.
-- Capacidad especial: inferencia rapida en GPU de consumo (14,2 ms por imagen a 736 px en RTX 3050 Laptop para V3.0.8.4.226).
+- Deteccion de objetos y segmentacion de instancias en imagenes de vehiculos, con seis clases de dano: dent, scratch, crack, glass_shatter, lamp_broken y tire_flat.
+- Salida simultanea de cajas delimitadoras y mascaras por instancia con puntuaciones de confianza, evaluables con `pycocotools`.
+- Evaluacion por tamano de objeto: pequenos (<128²), medianos (128²-256²) y grandes (>256²).
+- Inferencia de baja latencia apta para pipelines de inspeccion de imagenes en tiempo casi real.
+- Exportacion a formatos de despliegue que soporte Ultralytics (no documentada en la model card; requiere validacion del autor).
+- No dispone de tool calling, capacidades agenticas, modo razonamiento ni procesamiento de lenguaje natural o audio; es un modelo estrictamente de vision.
+- No se documentan capacidades multilingues ni de generacion de texto.
 
 ## Casos de uso
-
-- Peritaje automatizado en aseguradoras: el modelo segmenta abolladuras, rayones, grietas, cristales rotos, faros y neumaticos en fotos enviadas por el asegurado, y las mascaras permiten estimar area danada por pieza para priorizar la revision humana. La mask AP de 57,9 y la box AP de 62,7 en CarDD lo hacen adecuado como primera pasada de triaje.
-- Aplicacion movil de autoevaluacion de danos (el propio proyecto AUTOPS): con 23,3 MB de pesos y 14,2 ms por imagen en una GPU de portatil, el modelo puede ejecutarse en dispositivos de gama media o en un portatil sin GPU dedicada de gama alta, ofreciendo al usuario una estimacion inmediata del dano.
-- Gestion de flotas y alquiler de vehiculos: inspeccion automatica de devoluciones comparando las mascaras detectadas antes y despues del alquiler para identificar danos nuevos por clase y localizacion.
-- Talleres de chapa y pintura: generacion de presupuestos preliminares a partir de fotos del vehiculo, usando la segmentacion por instancia para contar y localizar cada dano y asignar tarifas por tipo.
-- Control de calidad en cadenas de montaje o almacenamiento de vehiculos: deteccion de danos de transporte (crack, glass_shatter, lamp_broken) en imagenes de inspeccion, con la clase crack y glass_shatter especialmente bien resueltas (mask AP 19,3 y 93,6 respectivamente en V3.0.8.4.226).
-- Analisis de siniestros en tiempo real en aseguradoras: integracion del checkpoint V3.0.8.4.226 en un pipeline de servidor con Ultralytics 8.4.226+ para procesar lotes de imagenes y devolver cajas y mascaras en formato COCO, facilitando el calculo de AP y la comparacion con anotaciones de peritos.
-- Investigacion en vision por computador: uso como baseline rapido y reproducible sobre CarDD, ya que el autor publica resultados detallados de AP por tamano y por clase, curvas PR/F1 y matrices de confusion, lo que permite comparar metodos de segmentacion con un coste computacional bajo.
+- Peritaje automatizado de danos en seguros: el modelo segmenta abolladuras, rayaduras, roturas de cristal y faros sobre fotografias de vehiculos enviadas por el asegurado, generando una primera valoracion de danos que el perito humano revisa.
+- Triaje de siniestros en aseguradoras: dado un lote de imagenes de un parte, el modelo identifica que piezas presentan dano y su extension (mascara), permitiendo clasificar automaticamente el siniestro por gravedad.
+- Aplicaciones moviles de autoevaluacion: con 10,4 M de parametros y 23,3 MB de pesos, el modelo puede ejecutarse en portatiles o integrados con GPU modesta, facilitando la captura de fotos en el lugar del siniestro y la previsualizacion de danos en tiempo real (~14 ms por imagen a 736 px).
+- Inspeccion en flotas y alquiler de vehiculos: procesado por lotes de fotografias de devolucion de coches para detectar rayaduras y abolladuras y estimar cargos o tareas de mantenimiento.
+- Control de calidad en talleres y concesionarios: verificacion de imagenes post-reparacion para confirmar que no quedan danos visibles antes de cerrar la orden de trabajo.
+- Priorizacion de casos en call centers: cuando llegan fotografias por canales de atencion al cliente, el modelo extrae automaticamente las clases de dano y su area de mascara para enrutar el caso al equipo adecuado.
+- Generacion de anotaciones asistidas: usar las predicciones con alta confianza como preetiquetado en pipelines de anotacion para ampliar datasets propios del dominio.
 
 ## Benchmarks y rendimiento
+Resultados sobre el split de test oficial de CarDD (374 imagenes, 785 instancias), en metrica COCO AP (IoU 0,50-0,95), con predicciones de Ultralytics 8.4.226 y evaluacion con `pycocotools` sobre `instances_test2017.json`.
 
-Resultados sobre el split de test oficial de CarDD (374 imagenes, 785 instancias), COCO AP con pycocotools, evaluados a la resolucion de entrenamiento de cada modelo.
-
-### Box AP
-
+Box AP:
 | Version | AP | AP50 | AP75 | AP_S | AP_M | AP_L |
 |---|---|---|---|---|---|---|
 | V2.8.0.196 (YOLOv8s-seg) | 58,3 | 75,2 | 62,4 | 39,1 | 46,4 | 60,2 |
 | V2.8.4.226 (YOLO11s-seg) | 59,8 | 75,5 | 63,6 | 36,7 | 53,2 | 64,2 |
 | V3.0.8.4.226 (YOLO26s-seg) | 62,7 | 79,5 | 65,6 | 38,9 | 57,2 | 69,5 |
 
-### Mask AP
-
+Mask AP:
 | Version | AP | AP50 | AP75 | AP_S | AP_M | AP_L |
 |---|---|---|---|---|---|---|
 | V2.8.0.196 | 55,5 | 74,9 | 55,7 | 34,2 | 44,3 | 58,7 |
 | V2.8.4.226 | 54,6 | 73,7 | 54,8 | 31,9 | 48,3 | 59,1 |
 | V3.0.8.4.226 | 57,9 | 76,7 | 58,2 | 36,0 | 51,1 | 65,8 |
 
-### Mask AP por clase
-
-| Clase | V2.8.0.196 | V2.8.4.226 | V3.0.8.4.226 |
-|---|---|---|---|
-| dent | 34,9 | 33,5 | 38,5 |
-| scratch | 30,0 | 30,1 | 31,1 |
-| crack | 20,5 | 14,4 | 19,3 |
-| glass_shatter | 87,9 | 90,6 | 93,6 |
-| lamp_broken | 73,0 | 72,0 | 77,2 |
-| tire_flat | 86,8 | 87,2 | 88,0 |
-
-### Tamano y velocidad
-
-| Version | Parametros | GFLOPs | Tamano de fichero | Inferencia (RTX 3050 Laptop) |
-|---|---|---|---|---|
-| V2.8.0.196 | 11,8 M | 39,9 | 23,9 MB | 21,9 ms a 1024 px |
-| V2.8.4.226 | 10,1 M | 32,9 | 20,5 MB | 13,6 ms a 736 px |
-| V3.0.8.4.226 | 10,4 M | 34,3 | 23,3 MB | 14,2 ms a 736 px |
-
-### Comparativa con el paper CarDD (mismo test set, COCO AP)
-
+Comparativa con el paper de CarDD (ResNet-101 y variantes, mismo test set, COCO AP):
 | Metodo | Box AP50 | Box AP | Mask AP50 | Mask AP |
 |---|---|---|---|---|
 | Mask R-CNN | 67,7 | 51,1 | 66,0 | 49,4 |
@@ -95,62 +67,50 @@ Resultados sobre el split de test oficial de CarDD (374 imagenes, 785 instancias
 | GCNet | 69,3 | 52,6 | 67,6 | 50,9 |
 | HTC | 68,4 | 53,4 | 65,8 | 50,9 |
 | DCN | 69,8 | 54,3 | 68,7 | 52,5 |
-| DCN+ (mejor del paper) | 78,8 | 60,6 | 77,7 | 57,0 |
+| DCN+ ResNet-101 (mejor del paper) | 78,8 | 60,6 | 77,7 | 57,0 |
 | V2.8.0.196 (YOLOv8s-seg) | 75,2 | 58,3 | 74,9 | 55,5 |
 | V3.0.8.4.226 (YOLO26s-seg) | 79,5 | 62,7 | 76,7 | 57,9 |
 
-### Mask AP por tamano de objeto frente a DCN+
+Mask AP por tamano frente a DCN+ ResNet-101: AP_S 36,0 frente a 34,6; AP_M 51,1 frente a 44,0; AP_L 65,8 frente a 71,6.
 
-| Metodo | AP_S | AP_M | AP_L |
-|---|---|---|---|
-| DCN+ ResNet-101 | 34,6 | 44,0 | 71,6 |
-| V3.0.8.4.226 | 36,0 | 51,1 | 65,8 |
+Mask AP por clase (V3.0.8.4.226 frente a DCN+ ResNet-101): dent 38,5 frente a 40,5; scratch 31,1 frente a 34,3; crack 19,3 frente a 16,6; glass_shatter 93,6 frente a 89,6; lamp_broken 77,2 frente a 70,8; tire_flat 88,0 frente a 90,0.
 
-### Mask AP por clase frente a DCN+
-
-| Clase | DCN+ ResNet-101 | V3.0.8.4.226 | Diferencia |
-|---|---|---|---|
-| dent | 40,5 | 38,5 | −2,0 |
-| scratch | 34,3 | 31,1 | −3,2 |
-| crack | 16,6 | 19,3 | +2,7 |
-| glass_shatter | 89,6 | 93,6 | +4,0 |
-| lamp_broken | 70,8 | 77,2 | +6,4 |
-| tire_flat | 90,0 | 88,0 | −2,0 |
+Tamano y velocidad:
+| Version | Parametros | GFLOPs | Tamano de fichero | Inferencia (RTX 3050 Laptop) |
+|---|---|---|---|---|
+| V2.8.0.196 | 11,8 M | 39,9 | 23,9 MB | 21,9 ms a 1024 px |
+| V2.8.4.226 | 10,1 M | 32,9 | 20,5 MB | 13,6 ms a 736 px |
+| V3.0.8.4.226 | 10,4 M | 34,3 | 23,3 MB | 14,2 ms a 736 px |
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma explicita; por tamano (10,4 M de parametros, 23,3 MB de fichero) y resolucion de entrada (736 px), la inferencia cabe holgadamente en cualquier GPU con 4 GB o mas de VRAM.
-- GPU recomendadas: RTX 3050 Laptop (medida por el autor: 14,2 ms a 736 px para V3.0.8.4.226), cualquier GPU NVIDIA consumer de los ultimos anos (RTX 3060, RTX 4060, RTX 4090), y GPUs de datacenter (A100, H100) para procesamiento por lotes.
-- Cabe en GPU consumer: si, incluida una GPU de portatil de 4 GB. El autor indica que el entrenamiento de V3.0.8.4.226 se realizo en una GPU de portatil de 4 GB.
-- Opciones de despliegue: Ultralytics 8.4.226 o superior para V3.0.8.4.226; Ultralytics 8.0.196 para V1.8.0.196 y V2.8.0.196. El formato .pt es directamente cargable con la libreria ultralytics. No se documentan exportaciones a ONNX, TensorRT, OpenVINO ni CoreML en la informacion disponible.
-- Latencia y throughput estimados: 14,2 ms por imagen a 736 px en RTX 3050 Laptop para V3.0.8.4.226; 13,6 ms para V2.8.4.226; 21,9 ms a 1024 px para V2.8.0.196. El throughput en lote no esta documentado.
+- VRAM estimada: no disponible de forma explicita en la model card; con 10,4 M de parametros y 23,3 MB de pesos, la huella de inferencia en precision completa es pequeña y cabe holgadamente en GPUs de consumo.
+- GPU de entrenamiento reportada por el autor: portatil con 4 GB de VRAM; los experimentos descartados de multi-escala se ejecutaron en NVIDIA L4 (entorno Google Colab).
+- Rendimiento de inferencia medido en GPU de consumo: RTX 3050 Laptop a 14,2 ms por imagen a 736 px (V3.0.8.4.226) y 13,6 ms (V2.8.4.226); 21,9 ms a 1024 px para V2.8.0.196.
+- Despliegue: los ficheros son checkpoints de Ultralytics (`.pt`) y requieren el paquete `ultralytics` en la version indicada (8.4.226+ para V3; 8.0.196 para V1 y V2). El autor no documenta exportaciones a ONNX, TensorRT, TFLite ni despliegue con vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo de vision puro).
+- Latencia y throughput adicionales (CPU, Jetson, H100) no disponibles.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto / entrada | Rendimiento (CarDD test) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / resolucion | Rendimiento en CarDD | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AUTOPS V3.0.8.4.226 (YOLO26s-seg) | 10,4 M | 736 px | Box AP 62,7; Mask AP 57,9 | AGPL-3.0 | Hugging Face |
-| AUTOPS V2.8.0.196 (YOLOv8s-seg) | 11,8 M | 1024 px | Box AP 58,3; Mask AP 55,5 | AGPL-3.0 | Hugging Face |
-| DCN+ ResNet-101 (paper CarDD) | no disponible | no disponible | Box AP 60,6; Mask AP 57,0 | no disponible | paper |
-| Mask R-CNN (ResNet-101, paper CarDD) | no disponible | no disponible | Box AP 51,1; Mask AP 49,4 | no disponible | paper |
-| HTC (ResNet-101, paper CarDD) | no disponible | no disponible | Box AP 53,4; Mask AP 50,9 | no disponible | paper |
-
-El modelo V3.0.8.4.226 supera a todos los baselines del paper CarDD en box AP y mask AP globales, con un orden de magnitud menos de parametros que los modelos de dos etapas basados en ResNet-101. Frente a DCN+, gana en objetos pequenos y medianos, en las clases crack, glass_shatter y lamp_broken, y pierde en dent, scratch, tire_flat y mascaras grandes.
+| V3.0.8.4.226 (YOLO26s-seg) | 10,4 M | 736 px | Box AP 62,7 / Mask AP 57,9 | AGPL-3.0 | Hugging Face (`abdullahg7/AUTOPS-yolo_models`) |
+| V2.8.4.226 (YOLO11s-seg) | 10,1 M | 736 px | Box AP 59,8 / Mask AP 54,6 | AGPL-3.0 | Mismo repo |
+| V2.8.0.196 (YOLOv8s-seg) | 11,8 M | 1024 px | Box AP 58,3 / Mask AP 55,5 | AGPL-3.0 | Mismo repo |
+| DCN+ ResNet-101 (paper CarDD) | No disponible en la informacion (backbone ResNet-101) | No disponible | Box AP 60,6 / Mask AP 57,0 | No disponible en la informacion | Baseline del paper de CarDD |
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible. El dataset CarDD puede no representar la distribucion de danos de todos los mercados, tipos de vehiculo o condiciones de iluminacion.
-- Riesgo de alucinacion: no aplica en el sentido de generacion de texto; en vision, el riesgo es de falsos positivos o falsos negativos en clases con bajo rendimiento (crack con mask AP 19,3; scratch con 31,1), que pueden llevar a presupuestos o decisiones de peritaje erroneas.
-- Limitaciones de contexto o idioma: el modelo no procesa texto; las etiquetas de clase estan solo en ingles. No hay soporte multilingue porque no aplica.
-- Restricciones de licencia: AGPL-3.0. El uso comercial es posible, pero obliga a liberar el codigo fuente de las obras derivadas y de los servicios en red que usen el modelo, lo que puede ser incompatible con productos propietarios de aseguradoras o talleres. Conviene revisar la compatibilidad con la licencia de Ultralytics (tambien AGPL-3.0 en su version open source).
-- Caveat de seguridad: Hugging Face marca V2.8.0.196/best.pt como "unsafe" porque el checkpoint de Ultralytics 8.0.x usa `getattr` en la cabeza de segmentacion, lo que el escaner de HF interpreta como riesgo de pickle. El autor explica que es un falso positivo, pero la referencia no puede eliminarse sin romper la carga en Ultralytics 8.0.196. Como con cualquier fichero pickle, solo deben cargarse pesos de fuentes de confianza.
-- Caveat de version: V3.0.8.4.226 requiere Ultralytics 8.4.226 o superior; V1.8.0.196 y V2.8.0.196 requieren Ultralytics 8.0.196. Cargar un checkpoint con una version incompatible puede fallar.
-- Caveat de rendimiento: el rendimiento por clase es desigual; crack y scratch tienen mask AP muy bajas (19,3 y 31,1 en V3.0.8.4.226), por lo que no son fiables para decisiones automaticas sin revision humana. DCN+ supera a V3.0.8.4.226 en mascaras grandes (AP_L 71,6 frente a 65,8).
-- Caveat de evaluacion: el test set de CarDD es pequeno (374 imagenes, 785 instancias), por lo que las diferencias de 1-2 puntos de AP pueden no ser estadisticamente significativas.
+- Riesgo de alucinacion en sentido estricto reducido por ser un detector, pero el modelo puede producir falsos positivos, especialmente en clases con menor AP como crack (19,3 de mask AP) y scratch (31,1).
+- Rendimiento inferior al baseline DCN+ ResNet-101 en las clases dent, scratch y tire_flat y en objetos grandes (AP_L 65,8 frente a 71,6).
+- La licencia AGPL-3.0 es copyleft: si se integra en un servicio o producto distribuido, puede obligar a liberar el codigo fuente del conjunto; requiere revision legal antes de uso comercial propietario.
+- El checkpoint V2.8.0.196 esta marcado como inseguro por Hugging Face por un uso de `getattr` en la serializacion de la cabeza de segmentacion de Ultralytics 8.0.x; como todo fichero pickle, solo debe cargarse desde fuentes confiables.
+- La version recomendada (V3.0.8.4.226) exige Ultralytics 8.4.226 o superior; cargarlo en versiones anteriores puede fallar.
+- Entrenado unicamente sobre CarDD y documentado para ingles; no hay evidencia de generalizacion a fotografias fuera de dominio, iluminacion adversa, angulos extremos u otros tipos de dano no cubiertos por las seis clases.
+- El split de test tiene 374 imagenes y 785 instancias: los AP tienen varianza apreciable y las diferencias de pocos puntos decimales (por ejemplo, 57,9 frente a 57,0) deben interpretarse con cautela.
+- No hay resultados publicados de cuantizacion, exportacion a ONNX/TensorRT ni comportamiento en CPU; todo el rendimiento reportado es en GPU.
+- El repositorio ocupa 0,1 GB y no incluye pesos del experimento multi-escala, por lo que no es reproducible a partir de los artefactos publicados.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/abdullahg7/AUTOPS-yolo_models
-- Repositorio de la aplicacion AUTOPS: https://github.com/AbdullahG7/AUTOPS
+- Repositorio en Hugging Face: https://huggingface.co/abdullahg7/AUTOPS-yolo_models
+- Aplicacion AUTOPS (GitHub): https://github.com/AbdullahG7/AUTOPS
 - Dataset CarDD: https://cardd-ustc.github.io
-- Ultralytics (modelo base): https://github.com/ultralytics/ultralytics
+- Repositorio base de Ultralytics: https://github.com/ultralytics/ultralytics
+- Paper de CarDD (Wang et al.): no disponible como enlace directo en la informacion proporcionada

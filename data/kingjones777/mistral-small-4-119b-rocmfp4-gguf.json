@@ -5,7 +5,7 @@
   "author": "kingjones777",
   "url": "https://huggingface.co/kingjones777/Mistral-Small-4-119B-ROCmFP4-GGUF",
   "created_at": "2026-08-16T14:35:46.000Z",
-  "updated_at": "2026-08-16T22:58:53.000Z",
+  "updated_at": "2026-12-27T05:29:50.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -36,7 +36,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 359,
+  "downloads_30d": 341,
   "trending_score": 0,
   "parameters": 118972826624,
   "parameters_human": "118.97B",

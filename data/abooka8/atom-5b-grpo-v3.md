@@ -1,112 +1,104 @@
 # abooka8/ATOM-5B-GRPO-v3
 
 ## Resumen
+ATOM-5B-GRPO-v3 es un ajuste fino post-entrenamiento del modelo Qwen/Qwen3.5-4B desarrollado por abooka8, orientado a tareas de razonamiento y resolucion de problemas en ingles y ruso. Pertenece a la clase de modelos de <=5B de parametros (4.539.265.536 parametros unicos) y combina aprendizaje supervisado con refuerzo por verificacion de reglas y optimizacion GRPO. Su enfoque tecnico destacable es la evaluacion "solver-free": los resultados reportados se obtienen sin solvers programaticos ni enrutamiento de herramientas en tiempo de inferencia.
 
-ATOM-5B-GRPO-v3 es un modelo de lenguaje bilingue (ingles y ruso) publicado por el usuario abooka8 en Hugging Face, obtenido tras un post-entrenamiento sobre el modelo base Qwen/Qwen3.5-4B. El autor declara 4.539.265.536 parametros unicos, por lo que se encuadra en la clase de modelos de hasta 5B de parametros. El pipeline declarado es text-generation y la libreria transformers, con pesos en safetensors y una variante en GGUF. La ficha tambien lo etiqueta como image-text-to-text, aunque la model card describe el modelo como de generacion de texto y no detalla capacidades de vision.
-
-El modelo se presenta como un resultado de aprendizaje por refuerzo con verificador (RLVR) mediante GRPO, orientado a razonamiento "solver-free": es decir, evaluado sin solvers programaticos ni enrutado de herramientas en tiempo de inferencia. El autor publica una evaluacion propia en 740 tareas con una puntuacion global de 617/740 (83,38%), con un desglose por tareas (matematicas, codigo, SQL, logica, documentos y herramientas) y pruebas de significacion McNemar frente al modelo base y frente a otros modelos de la misma clase.
-
-Su relevancia para evaluar reside en la documentacion detallada del proceso de post-entrenamiento y de las comparativas con el modelo base y con variantes propias anteriores (SFT-v1 a SFT-v4, RLVR-v2), ademas de una licencia Apache 2.0 que permite uso comercial. No obstante, el modelo es muy reciente (creado el 2026-12-24), con 0 descargas y 0 likes en el momento de redactar esta ficha, y todas las metricas proceden del propio autor y de conjuntos de evaluacion definidos por el.
+El modelo resuelve el problema de mejorar capacidades de razonamiento, matematicas, codigo y logica en un tamano pequeno, manteniendo latencia y coste bajos en comparacion con modelos de mayor escala. Su relevancia actual radica en que, segun la model card, supera al modelo base Qwen3.5-4B en 32 tareas de un total de 740 (p = 1.015e-04 en McNemar exacto) con una media de 539 tokens por respuesta en el subconjunto HARD-EXT-300. No obstante, la propia model card advierte de que los conjuntos de evaluacion se usaron repetidamente durante el desarrollo y no constituyen un held-out intacto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Qwen/Qwen3.5-4B (tags: transformers, qwen3_5, qwen3.5); detalles internos no disponibles |
-| Parametros totales | 4.539.265.536 parametros unicos declarados por el autor (clase <=5B); tamano de repo 16,3 GB |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | No disponible en detalle; existe variante GGUF (tag y formato declarados), sin especificar niveles Q |
+| Arquitectura | Transformer derivado de Qwen/Qwen3.5-4B (finetune) |
+| Parametros totales | 4.539.265.536 parametros unicos (clase <=5B) |
+| Parametros activos | No aplica (no se indica arquitectura MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF (formato en tags y repo) |
 | Idiomas soportados | Ingles (en) y ruso (ru) |
-| Licencia | Apache 2.0 |
+| Licencia | Apache-2.0 |
 | Formato de pesos | Safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
+El modelo es un finetune sobre Qwen/Qwen3.5-4B, una arquitectura transformer, con 4.539.265.536 parametros unicos. Aunque los tags incluyen "image-text-to-text", la pipeline declarada es text-generation y las capacidades multimodales no se detallan en la informacion disponible. El entrenamiento combina una fase de ajuste supervisado (ATOM-5B-SFT en versiones v1 a v4, segun la tabla comparativa) con aprendizaje por refuerzo. La model card cita RLVR (Reinforcement Learning from Verifiable Rewards) y GRPO (Group Relative Policy Optimization) como tecnicas de post-entrenamiento.
 
-El modelo parte de Qwen/Qwen3.5-4B como modelo base. Los tags y la model card indican un post-entrenamiento en dos fases al estilo de los trabajos previos del autor: ajuste supervisado (variantes SFT-v1 a SFT-v4 mencionadas en la tabla comparativa) y aprendizaje por refuerzo con verificador (RLVR) mediante GRPO, que aparece tanto en el nombre del modelo como en la comparativa (ATOM-5B-RLVR-v2, ATOM-5B-GRPO-v3). No se detalla el volumen de datos de entrenamiento, la composicion del dataset ni si se aplico DPO o RLHF adicional, por lo que esos datos figuran como no disponibles.
-
-La innovacion metodologica destacada por el autor es la evaluacion "solver-free": todas las puntuaciones se miden sin solvers programaticos y sin enrutado de herramientas en tiempo de inferencia, sobre conjuntos congelados de evaluacion. El autor distingue dos modos de generacion, "Off" y "Think512", y reporta que en su suite el modo "Off" es superior al modo con razonamiento extendido (TLThink512): 617/740 frente a 209/300 en HARD-EXT-300 para el modo Think512. Tambien publica pruebas exactas de McNemar de dos colas para cuantificar las mejoras, la mas destacada frente al base en las 740 tareas (+32 aciertos, p = 1,015e-04). Estos datos provienen exclusivamente del autor y no han sido replicados de forma independiente en la informacion disponible.
+El proceso de evaluacion se caracteriza por ser "solver-free": no se emplean solvers programaticos ni enrutamiento de herramientas en tiempo de prueba. Los conjuntos de evaluacion (V1-Dev-240, EXT-200 y HARD-EXT-300) tienen hashes SHA-256 fijos, pero el autor aclara que se usaron repetidamente durante el desarrollo, por lo que no son un conjunto held-out no contaminado. Se reportan tests de significancia McNemar exactos de dos colas frente al modelo base y frente a otros modelos de la familia ATOM.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento en ingles y ruso, con mejoras de exactitud documentadas en matematicas, codigo, SQL y logica frente al modelo base.
-- Resolucion de problemas matematicos y razonamiento de varios pasos sin uso de solvers externos (modo solver-free).
-- Generacion de codigo Python y consultas SQL; el desglose V1-Dev-240 reporta 40/40 en python y 35/40 en SQL.
-- Uso de herramientas (tools): el conjunto V1-Dev-240 incluye una tarea de tools con 40/40 aciertos; ademas, los tags sugieren compatibilidad con endpoints.
-- Comprension de documentos: 40/40 en la tarea de documents del conjunto V1-Dev-240.
-- Conversacion multi-turno (tag conversational).
-- Capacidades de vision o image-text-to-text declaradas en los tags del pipeline, aunque la model card se centra en text-generation y no detalla dicha capacidad.
-- Modos de inferencia con y sin razonamiento extendido (etiquetas think en el sentido habitual de los modelos Qwen; el autor reporta resultados para las variantes "Off" y "Think512").
+- Generacion de texto y razonamiento en ingles y ruso (modelo bilingue declarado).
+- Resolucion de tareas de matematicas (evaluado en GSM8K y MATH-500).
+- Generacion y resolucion de problemas de codigo (evaluado en MBPP y tareas de Python).
+- Tareas de logica, documentos, SQL y uso de herramientas (subconjuntos "documents", "sql", "logic", "tools" con precisiones entre 87.5% y 100% en V1-Dev-240).
+- Soporte declarado de tool calling mediante el tag "tools" y la pipeline "endpoints_compatible".
+- Capacidad de think mode: la model card reporta resultados para modos "Off" y "Think512" (presupuesto de razonamiento de 512 tokens), aunque en este modelo Think512 rinde peor que Off en HARD-EXT-300 (69.7% vs 77.3%).
+- Capacidades de conversacion declaradas en tags (conversational).
+- Modalidad image-text-to-text en tags, aunque sin detalles tecnicos publicados.
 
 ## Casos de uso
-
-- Asistente tecnico bilingue (ingles-ruso): el modelo puede gestionar conversaciones tecnicas en ambos idiomas, dado que su post-entrenamiento cubre explicitamente ruso, incluido un conjunto RU-HARD con 84/100 aciertos reportados.
-- Generacion y revision de codigo Python en pipelines de desarrollo: los 40/40 declarados en la tarea de python lo hacen adecuado como generador asistido en entornos de integracion, con revision humana obligatoria.
-- Redaccion y depuracion de consultas SQL: el 87,5% declarado en tareas de SQL lo convierte en util para generar o revisar consultas en tareas de analitica de datos, siempre con validacion posterior.
-- Evaluacion de razonamiento de varios pasos en entornos de investigacion: el diseno "solver-free" con conjuntos congelados permite comparar el modelo con el base en condiciones controladas.
-- Automatizacion con uso de herramientas: la puntuacion de 40/40 en la tarea de tools del conjunto V1-Dev-240 sugiere que puede integrarse en flujos de llamada a funciones en aplicaciones de agentes, con verificacion de las acciones.
-- Agentes de proposito general para tareas de documentos: el 40/40 en documents permite usarlo en extraccion o resumen de documentacion tecnica, en ingles y ruso.
-- Inferencia en entornos con recursos limitados: al ser un modelo de clase 4,5B con licencia Apache 2.0 y formato GGUF disponible, puede ejecutarse en hardware de consumo, lo que lo hace apto para prototipos y entornos sin acceso a GPUs de centro de datos.
+- Tutoria de matematicas en ingles y ruso: el modelo resuelve problemas de aritmetica y algebra (GSM8K 97/100, MATH-500 77/100) con respuestas de ~539 tokens de media, adecuado para sistemas de ayuda educativa sin acceso a calculadora o solver externo.
+- Asistencia en programacion: genera y corrige codigo Python (MBPP 56/100 y tarea "python" 40/40 en V1-Dev-240), integrable en editores o asistentes de desarrollo que requieran inferencia local en GPUs de gama media.
+- Generacion y depuracion de consultas SQL: la tarea "sql" alcanza 35/40 (87.5%) en V1-Dev-240, util para asistentes de BI o integracion con bases de datos donde se necesita validar sintaxis y semantica.
+- Procesamiento de documentos estructurados: la tarea "documents" obtiene 40/40 en V1-Dev-240, aplicable a extraccion y transformacion de informacion documental en pipelines administrativos.
+- Atencion al cliente bilingue (es/en/ruso segun disponibilidad): soporta conversaciones en ingles y ruso con modo "Off" de baja verbosidad, apropiado para respuestas rapidas multi-turno siempre que no se requiera contexto de muy largo alcance.
+- Sistemas agenticos con tool calling: al declarar soporte de herramientas y compatibilidad con endpoints, puede integrarse en flujos de agente que invoquen APIs externas (busqueda, calculo, base de datos) sin depender de solvers programaticos internos.
+- Evaluacion comparativa de investigacion en RLVR/GRPO: sirve como referencia reproducible para estudiar el efecto del post-entrenamiento por recompensas verificables en modelos de clase <=5B.
 
 ## Benchmarks y rendimiento
+Resultados solver-free reportados en la model card (740 tareas totales):
 
-Los datos siguientes proceden de la model card del autor (evaluacion solver-free sobre conjuntos definidos por el mismo).
+| Modelo (<=5B) | Total (740) | Public-500 | V1-Dev (240) | EXT-200 (GSM8K/MBPP) | HARD-EXT (300) | MATH/MMLU-Pro/RU-HARD | Media tokens / limites |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Qwen3.5-4B Base (Off) | 585 (79.1%) | 378 (75.6%) | 207 (86.2%) | 153 (96/57) | 225 (75.0%) | 73 / 68 / 84 | 622.3 / 38 |
+| ATOM-5B-SFT-v2 (Off) | 589 (79.6%) | 366 (73.2%) | 223 (92.9%) | 150 (94/56) | 216 (72.0%) | 68 / 67 / 81 | 604.5 / 44 |
+| ATOM-5B-SFT-v3 (Off) | 601 (81.2%) | 377 (75.4%) | 224 (93.3%) | 150 (97/53) | 227 (75.7%) | 75 / 71 / 81 | 571.9 / 33 |
+| ATOM-5B-SFT-v4 (Off) | 614 (83.0%) | 381 (76.2%) | 233 (97.1%) | 152 (97/55) | 229 (76.3%) | 76 / 69 / 84 | 571.2 / 39 |
+| ATOM-5B-RLVR-v2 (Off) | 608 (82.2%) | 378 (75.6%) | 230 (95.8%) | 152 (96/56) | 226 (75.3%) | 75 / 69 / 82 | 585.5 / 39 |
+| Nanbeige4.3-3B-BF16 (B1536) | no disponible | no disponible | no disponible | no disponible | 192 (64.0%) | 44 / 73 / 75 | 1239.7 / 23 |
+| ATOM-5B-GRPO-V3 (Off) | 617 (83.4%) | 385 (77.0%) | 232 (96.7%) | 153 (97/56) | 232 (77.3%) | 77 / 71 / 84 | 539.0 / 33 |
+| ATOM-5B-GRPO-V3 (Think512) | no disponible | no disponible | no disponible | no disponible | 209 (69.7%) | 69 / 55 / 85 | 1006.3 / 66 |
 
-| Conjunto / metrica | ATOM-5B-GRPO-v3 (Off) | Qwen3.5-4B Base (Off) | ATOM-5B-SFT-v4 (Off) | Nanbeige4.3-3B-BF16 (B1536) |
-|---|---:|---:|---:|---:|
-| Total 740 tareas | 617/740 (83,38%) | 585/740 (79,1%) | 614/740 (83,0%) | no disponible |
-| Public-500 | 385/500 (77,00%) | 378/500 (75,6%) | 381/500 (76,2%) | no disponible |
-| V1-Dev-240 | 232/240 (96,7%) | 207/240 (86,2%) | 233/240 (97,1%) | no disponible |
-| EXT-200 (GSM8K / MBPP) | 153/200 (97/56) | 153/200 (96/57) | 152/200 (97/55) | no disponible |
-| HARD-EXT-300 (MATH / MMLU-Pro / RU-HARD) | 232/300 (77/71/84) | 225/300 (73/68/84) | 229/300 (76/69/84) | 192/300 (64,0%) |
+Desglose V1-Dev-240 de ATOM-5B-GRPO-V3 (Off):
 
-Desglose por tarea del modelo en el conjunto V1-Dev-240:
-
-| Tarea | Aciertos | Exactitud |
+| Tarea | Aciertos | Precision |
 |---|---:|---:|
-| documents | 40/40 | 100,0% |
-| python | 40/40 | 100,0% |
-| sql | 35/40 | 87,5% |
-| logic | 39/40 | 97,5% |
-| math | 38/40 | 95,0% |
-| tools | 40/40 | 100,0% |
+| documents | 40/40 | 100.0% |
+| python | 40/40 | 100.0% |
+| sql | 35/40 | 87.5% |
+| logic | 39/40 | 97.5% |
+| math | 38/40 | 95.0% |
+| tools | 40/40 | 100.0% |
 
-Significacion estadistica declarada por el autor (McNemar exacto, dos colas): frente a Qwen3.5-4B Base en las 740 tareas, +32 aciertos con p = 1,015e-04; en Public-500, +7 con p = 3,489e-01 (no significativo); en HARD-EXT-300 frente a Nanbeige4.3-3B-BF16 (B1536), +40 con p = 1,466e-05. La eficiencia de generacion en HARD-EXT-300 se reporta con una media de 539,0 tokens y 33 hits de limite de longitud. No se han publicado resultados de benchmarks en la informacion disponible que procedan de terceros independientes.
+Tests McNemar exactos (dos colas) frente al modelo base Qwen3.5-4B Base (Off): en 740 tareas, delta +32 (b=49, c=17, p=1.015e-04); en V1-Dev-240, delta +25 (b=25, c=0, p=5.960e-08). Frente a Nanbeige4.3-3B-BF16 (B1536) en HARD-EXT-300, delta +40 (p=1.466e-05).
 
 ## Requisitos de hardware
-
-- El modelo declara 4.539.265.536 parametros; el tamano del repositorio es de 16,3 GB, por lo que los pesos en precision completa ocupan aproximadamente ese espacio en disco.
-- En cuantizacion de 4 bits, la estimacion tipica para un modelo de ~4,5B parametros ronda los 3 GB de VRAM, y en BF16 aproximadamente 9 GB; estas cifras son estimaciones generales, no datos publicados por el autor.
-- Cabe en GPUs de consumo como RTX 4090 (24 GB) con holgura en BF16 y cuantizacion, y en tarjetas de 8 GB solo en cuantizacion baja, como GGUF de 4 bits, siempre como estimacion.
-- Para despliegue en produccion se recomiendan A100, H100 o L40S si se necesita mayor concurrencia o batching, aunque no se proporcionan datos de throughput.
-- Opciones de despliegue: transformers (libreria declarada), llama.cpp/Ollama mediante la variante GGUF disponible y servidores compatibles con endpoints. No se menciona soporte explicito para vLLM o TGI en la informacion proporcionada.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita en la informacion proporcionada. Para un modelo de ~4.54 mil millones de parametros en FP16, se requieren aproximadamente 9-10 GB solo para pesos, mas overhead de KV cache; no obstante, el autor no publica cifras de VRAM.
+- GPU recomendadas: no disponibles; el autor no especifica minimos ni maximos.
+- Cabe en consumer GPU: no confirmado, aunque por tamano de parametros seria teoricamente viable en GPUs con >=16 GB si se cuantiza a 8 bits o menos; no se aporta validacion empirica.
+- Opciones de despliegue: el modelo se publica en formato Transformers (safetensors) y GGUF, lo que permite despliegue con llama.cpp y Ollama; el tag endpoints_compatible sugiere compatibilidad con endpoints gestionados. No se detallan configuraciones para vLLM o TGI.
+- Latencia y throughput: no disponibles. La model card solo reporta la media de tokens generados (539.0 en HARD-EXT-300 en modo Off), sin datos de latencia por token ni throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Puntuacion declarada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ATOM-5B-GRPO-v3 | 4.539.265.536 | no disponible | 617/740 (83,4%) en suite propia | Apache 2.0 | Hugging Face (safetensors + GGUF) |
-| Qwen/Qwen3.5-4B (base) | ~4B (segun tag del base) | no disponible | 585/740 (79,1%) en la misma suite | no disponible en la ficha | Hugging Face |
-| Nanbeige4.3-3B-BF16 | 3B (segun nombre) | no disponible | 192/300 (64,0%) en HARD-EXT-300 | no disponible en la ficha | citado en la comparativa del autor |
-| ATOM-5B-SFT-v4 | misma clase | no disponible | 614/740 (83,0%) en la misma suite | Apache 2.0 (familia ATOM) | variante previa del mismo autor |
-
-La comparativa se basa exclusivamente en los datos publicados por el autor de ATOM-5B-GRPO-v3; las cifras de los modelos comparados corresponden a la misma suite y podrian diferir en evaluaciones estandarizadas como MMLU o HumanEval publicadas por sus respectivos desarrolladores, datos que no estan disponibles en esta informacion.
+| Modelo | Parametros | Contexto | Total 740 (solver-free) | HARD-EXT-300 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| ATOM-5B-GRPO-v3 | 4.539.265.536 unicos | no disponible | 617 (83.4%) | 232 (77.3%) | Apache-2.0 | Hugging Face (Transformers + GGUF) |
+| Qwen3.5-4B Base | no disponible | no disponible | 585 (79.1%) | 225 (75.0%) | no disponible en la ficha | Hugging Face (modelo base de ATOM) |
+| ATOM-5B-SFT-v4 | no disponible | no disponible | 614 (83.0%) | 229 (76.3%) | Apache-2.0 (por herencia del repo) | Hugging Face (familia ATOM) |
+| ATOM-5B-Instruct-v1.0 | no disponible | no disponible | 880/1056 tareas del proyecto | no disponible | no disponible | Hugging Face (recomendado por el autor) |
+| Nanbeige4.3-3B-BF16 | no disponible | no disponible | 519 (70.1%) | 192 (64.0%) | no disponible | Hugging Face (referencia comparativa) |
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no se detallan en la model card; al tratarse de un modelo bilingue ingles-ruso, el rendimiento en castellano u otros idiomas no esta garantizado.
-- Riesgo de alucinacion: como cualquier modelo de lenguaje de ~4,5B, puede generar contenido incorrecto o inventado, especialmente en matematicas y logica extendidas; su evaluacion es autocontenida y no verificada por terceros.
-- Los resultados de benchmarks proceden del propio autor, sobre conjuntos definidos por el mismo y con 0 descargas y 0 likes en el momento de la ficha, lo que impide validacion independiente.
-- Las pruebas de significacion muestran mejoras estadisticamente significativas en el total de 740 tareas frente al base, pero no en Public-500 (p = 0,349) ni en EXT-200; las mejoras en esos subconjuntos deben interpretarse con cautela.
-- La variante con razonamiento extendido (etiquetas think, modo Think512) rinde peor en los conjuntos HARD-EXT-300 del autor (209/300 frente a 232/300 en modo Off), por lo que el modo recomendado para su suite es Off.
-- La ficha declara image-text-to-text en los tags, pero la model card no documenta capacidades ni datos de vision; no debe asumirse multimodalidad sin verificacion.
-- Licencia Apache 2.0, que permite uso comercial con atribucion y sin restricciones adicionales conocidas.
-- Longitud de contexto no disponible: antes de usarlo en produccion con contextos largos conviene comprobarla en la documentacion del modelo base Qwen/Qwen3.5-4B.
-- El recuento de parametros no ha sido verificado; no deben inferirse tamano de pesos ni VRAM solo a partir de esta cifra.
+- Contaminacion de evaluacion: la model card reconoce que los conjuntos de evaluacion se usaron repetidamente durante el desarrollo, por lo que las cifras no deben interpretarse como rendimiento en un held-out no visto.
+- El modelo tiene un sucesor recomendado por el propio autor, ATOM-5B-Instruct-v1.0, que resuelve 880/1056 tareas frente a 859 de GRPO-v3; conviene evaluar si GRPO-v3 sigue vigente para nuevos desarrollos.
+- El modo Think512 degrada el rendimiento en HARD-EXT-300 (69.7% frente a 77.3% en modo Off) y aumenta los tokens generados (1006.3 frente a 539.0), lo que desaconseja su uso por defecto.
+- Cobertura de idiomas limitada a ingles y ruso; no se declara soporte para espanol ni otros idiomas, por lo que su uso en mercados hispanohablantes no esta respaldado.
+- Riesgo de alucinacion: no se reportan tasas de alucinacion especificas; las tareas de razonamiento y codigo tienen tasas de acierto inferiores al 100% (por ejemplo, mbpp 56/100, MATH-500 77/100), lo que implica respuestas incorrectas en entornos de produccion.
+- Licencia Apache-2.0 permisiva para uso comercial, pero conviene verificar que las dependencias y datos de entrenamiento heredados de Qwen3.5-4B cumplan con lo declarado.
+- No se publican datos de longitud de contexto, VRAM requerida, latencia ni throughput, lo que impide dimensionar despliegues en produccion sin pruebas propias.
+- El repo ocupa 16.3 GB, reflejo de pesos en safetensors y GGUF, con implicaciones de almacenamiento y transferencia.
+- Soporte multimodal (image-text-to-text) declarado en tags pero sin documentacion tecnica, por lo que no debe asumirse en produccion sin validacion.
 
 ## Enlaces
-
-- Hugging Face del modelo: https://huggingface.co/abooka8/ATOM-5B-GRPO-v3
+- Modelo en Hugging Face: https://huggingface.co/abooka8/ATOM-5B-GRPO-v3
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- No se han encontrado en la busqueda web paper, blog, repositorio ni demo adicionales para este modelo.
+- Sucesor recomendado por el autor: https://huggingface.co/abooka8/ATOM-5B-Instruct-v1.0
+- No se han encontrado papers, blogs adicionales, repositorios ni demos en la informacion disponible.

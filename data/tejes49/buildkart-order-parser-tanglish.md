@@ -2,52 +2,55 @@
 
 ## Resumen
 
-`tejes49/buildkart-order-parser-tanglish` es un ajuste fino de Qwen/Qwen2.5-1.5B-Instruct desarrollado por el usuario tejes49 para extraer pedidos de materiales de construcción en tanglish (tamil romanizado), tamil y english, y devolverlos como JSON estructurado. El modelo resuelve el problema de convertir mensajes informales de clientes, con mezcla de idiomas y abreviaturas, en campos tipados: intención, material, tamaño, grado, marca, cantidad, unidad y día de entrega. Con 1.543.714.304 parámetros, formato safetensors y licencia Apache 2.0, es relevante ahora porque los modelos de conversión de texto a JSON (information extraction) en lenguas codemezcladas de bajo recursos son escasos, y este se publica con benchmarks comparativos frente a una línea base de reglas y a su versión anterior.
+`tejes49/buildkart-order-parser-tanglish` es un modelo de extraccion de informacion ajustado a partir de Qwen2.5-1.5B-Instruct, publicado por el usuario tejes49. Su tarea es convertir mensajes de pedido de materiales de construccion escritos en Tanglish (tamil escrito con alfabeto latino, con mezcla de ingles) en JSON estructurado con campos de material, tamano, grado, marca, cantidad, unidad y dia de entrega. Resuelve un problema muy concreto: normalizar texto informal y code-mixed en pedidos procesables por un sistema de gestion de tienda de materiales.
 
-El caso de uso declarado es un asistente de pedidos para una tienda de materiales de construcción, con vocabulario restringido a 18 materiales y 12 unidades. La versión 2 continúa el entrenamiento de la versión 1 con 4.000 mensajes sintéticos adicionales, sin datos reales de clientes, y reporta un exact match del 91,7 % en el conjunto escrito nuevo y del 89,7 % en el sintético. El modelo se publica con 0 descargas y 0 likes en el momento de la consulta, creado el 23 de diciembre de 2026 y actualizado el 24 de diciembre de 2026.
+La version 2 se entrena sobre 4.000 mensajes sinteticos adicionales generados a partir de listas de palabras, sin datos reales de clientes, y declara una cobertura de 18 materiales y 12 unidades. Con 1.543.714.304 parametros, licencia Apache-2.0 y arquitectura Qwen2 de decoder-only, es lo bastante pequeno para desplegarse en GPU consumer y como endpoint compatible con text-generation-inference.
+
+Su relevancia actual es la especializacion extrema: frente a un modelo general, este ajuste mejora la coincidencia exacta de 72,3 % a 89,7 % en el conjunto sintetico y alcanza 91,7 % en un test escrito nuevo de 60 mensajes, segun la propia model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2, base Qwen/Qwen2.5-1.5B-Instruct) |
-| Parametros totales | 1.543.714.304 |
+| Arquitectura | Transformer decoder-only (familia Qwen2), ajuste de instrucciones |
+| Parametros totales | 1.543.714.304 (1,54 B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5-1.5B-Instruct soporta hasta 32K tokens, pero la model card no lo confirma) |
-| Tipos de cuantizacion | no se publican repositorios GGUF ni AWQ; al ser safetensors de 1,5B, es cuantizable a 8 bits y 4 bits con herramientas estándar (no verificado en los materiales) |
-| Idiomas soportados | ta (tamil), en (english); el ajuste cubre tanglish (tamil romanizado) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (librería transformers); repo de 6,2 GB |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible (el repo distribuye safetensors sin cuantizar) |
+| Idiomas soportados | tamil (ta) y ingles (en); entrenado sobre Tanglish code-mixed |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (tamano de repo 6,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen2.5-1.5B-Instruct y conserva su arquitectura transformer decoder-only con 1.543.714.304 parámetros. No se documentan cambios estructurales respecto al modelo base; el ajuste es de instrucciones para una tarea concreta de extracción de información con esquema fijo. La inferencia se plantea mediante `transformers.pipeline("text-generation", ...)` con un mensaje de sistema que fija el esquema JSON (intención `order`/`price_query`/`other`, lista de `items` con material, tamaño, grado, marca, cantidad y unidad, y campo `delivery`), e instruye a devolver `null` para valores ausentes y a omitir los ítems cancelados.
+El modelo parte de Qwen/Qwen2.5-1.5B-Instruct, un transformer decoder-only con atencion causal y 1.543.714.304 parametros en pesos completos. El ajuste se orienta a una salida JSON estricta condicionada por un mensaje de sistema que define el esquema (`intent`, `items`, `delivery`), la lista de 18 materiales y las 12 unidades aceptadas. No se mencionan tecnicas de RLHF o DPO especificas para este ajuste; la model card solo describe los datos.
 
-El entrenamiento es completamente sintético: la versión 1 usó 4.000 mensajes generados a partir de listas de palabras; la versión 2 continuó con otros 4.000 mensajes nuevos. La model card indica que no se usaron datos de clientes. El conjunto de datos asociado es `tejes49/construction-orders-tanglish`. No se informa de número de tokens de entrenamiento, composición exacta del dataset, uso de RLHF o DPO ni hiperparámetros. La versión 1 se conserva bajo la etiqueta `v1`.
+El entrenamiento se hizo en dos fases: la version 1 uso 4.000 mensajes sinteticos generados a partir de listas de palabras, y la version 2 continuo con otros 4.000 mensajes nuevos, sin datos de clientes reales. La comparativa de la model card indica que la version 2 sube la coincidencia exacta de 72,3 % a 89,7 % en un conjunto sintetico de 300 mensajes con palabras retenidas fuera del entrenamiento, y de 63,3 % a 91,7 % en un test escrito nuevo de 60 mensajes; la F1 de items pasa de 91,8 % a 94,6 % y de 86,6 % a 96,6 % respectivamente. Se conserva la version 1 bajo la etiqueta `v1`.
 
 ## Capacidades
 
-- Extracción de información a JSON con esquema fijo: intención (`order`, `price_query`, `other`), ítems de material y entrega.
-- Generación de texto conversacional heredada de Qwen2.5-1.5B-Instruct, orientada a la respuesta en JSON.
-- Comprensión de tanglish (tamil romanizado), tamil y english en un mismo mensaje.
-- Reconocimiento de 18 materiales: `m_sand`, `p_sand`, `river_sand`, `aggregate`, `cement`, `tmt_steel`, `binding_wire`, `red_brick`, `fly_ash_brick`, `aac_block`, `hollow_block`, `floor_tile`, `paint`, `wall_putty`, `electrical_wire`, `pvc_pipe`, `plywood`, `nails`.
-- Reconocimiento de unidades: unit, load, tonne, cft, bag, kg, piece, bundle, box, litre, coil, sheet, conservadas tal como las dice el cliente.
-- Clasificación de consultas de precio y preguntas de stock o entrega como `other` sin ítems.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
+- Generacion de texto con salida JSON estructurada segun el esquema indicado en el mensaje de sistema.
+- Extraccion de entidades de pedido: material, tamano, grado, marca, cantidad, unidad y dia de entrega.
+- Clasificacion de intencion en tres clases: `order`, `price_query` y `other`.
+- Comprension de texto code-mixed Tanglish, tamil y terminos en ingles de construccion.
+- Conversacion multi-turno en formato de mensajes con roles `system`, `user` y `assistant`.
+- Manejo explicito de valores ausentes mediante `null`, con instruccion de no inventar datos.
+- Exclusion de items cancelados por el cliente.
+- Compatible con text-generation-inference y endpoints compatibles.
 
 ## Casos de uso
 
-- Recepción de pedidos por chat de WhatsApp o SMS: el modelo convierte mensajes como `20mm jalli 2 unit, msand 1 load, cement 50 mootai naalaiku venum` en un JSON con ítems, cantidades y día de entrega, permitiendo que un sistema posterior valide stock y genere el albarán.
-- Normalización de catálogo en tiendas de construcción: los materiales del cliente se mapean a las 18 categorías normalizadas (`m_sand`, `tmt_steel`, `aac_block`, etc.) antes de consultar precios en el ERP.
-- Enrutado de intenciones en un bot comercial: la clasificación `order`/`price_query`/`other` dirige la conversación hacia el flujo de pedido, la consulta de tarifa o la derivación a un agente humano en caso de queja.
-- Triage de consultas de stock y entrega: la model card indica que se etiquetan como `other` sin ítems, lo que permite sacarlas del flujo de pedidos y pasarlas a un módulo de logística.
-- Extracción para analítica de demanda: los campos cantidad y unidad por material y fecha de entrega permiten construir series agregadas de pedidos por barrio o día sin revisión manual completa.
-- Pipeline de entrenamiento y evaluación de IE multilingüe: al publicar una línea base de reglas y dos versiones del modelo con mediciones de exact match e Item F1, sirve como banco de pruebas para comparar aproximaciones de extracción en lenguas codemezcladas.
-- Asistente de voz para obra: si se transcribe el audio a texto en tanglish, el modelo normaliza la petición a JSON para que la app confirme el pedido antes de enviarlo; la model card recomienda confirmar con el cliente antes de facturar o despachar.
+- Atencion al cliente por chat en tienda de materiales: el modelo transforma el mensaje informal del cliente en un pedido JSON que el ERP puede validar y confirmar. Es adecuado porque su esquema cubre exactamente los campos que necesita un pedido de materiales.
+- Toma de pedidos por WhatsApp desde obra: mensajes sin tildes ni formato como "20mm jalli 2 unit, msand 1 load, cement 50 mootai naalaiku venum" se convierten en items estructurados con dia de entrega.
+- Deteccion de consultas de precio o quejas: gracias a la intencion `price_query` y `other`, el sistema puede desviar mensajes que no son pedidos a un flujo humano en lugar de crear ordenes falsas.
+- Integracion en pipelines de cotizacion: el JSON de salida se puede mapear a catalogos de materiales y unidades para calcular presupuestos, siempre tras la confirmacion del cliente.
+- Enrutado de pedidos a reparto: el campo `delivery` permite clasificar pedidos por urgencia o dia solicitado antes de asignar ruta o almacen.
+- Analitica de demanda: agregar los `items` extraidos de miles de mensajes permite estimar que materiales y tamanos se piden con mas frecuencia por zona.
+- Prototipado de asistentes de venta multilingues: al estar basado en Qwen2.5-1.5B, puede alojarse junto a otros servicios en una sola GPU consumer y servir de base para adaptaciones a otros sectores.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (exact match del mensaje completo; Item F1 a nivel de ítem):
+Datos de la model card (coincidencia exacta del mensaje completo e F1 de items):
 
 | Modelo / test | Exact match % | Item F1 % | Mensajes |
 |---|---|---|---|
@@ -61,46 +64,41 @@ Resultados publicados en la model card (exact match del mensaje completo; Item F
 | version 2 / old written | 87,5 | 94,9 | 40 |
 | version 2 / new written | 91,7 | 96,6 | 60 |
 
-Notas del autor: el test sintético usa palabras retenidas fuera del entrenamiento; los dos tests escritos son pequeños y fueron redactados por un asistente de IA, no por clientes reales, por lo que deben tomarse como orientación aproximada. La versión 2 se entrenó para corregir errores observados en el test escrito antiguo, de modo que el test escrito nuevo es la medida más justa. No se publican resultados de MMLU, HumanEval, GSM8K ni de benchmarks generales de razonamiento.
+Notas de la model card: el conjunto sintetico usa palabras retenidas fuera del entrenamiento; los dos tests escritos son pequenos y fueron escritos por un asistente de IA, no por clientes reales. La version 2 se ajusto para corregir errores del test escrito antiguo, por lo que el test escrito nuevo se considera la referencia mas justa. No hay resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entorno a 3,1 GB en BF16/FP16 (1,543.714.304 parámetros), aproximadamente 1,6 GB en carga de 8 bits y unos 0,9-1,0 GB en 4 bits, sin contar caché KV; el repo pesa 6,2 GB, lo que sugiere pesos duplicados o en múltiples formatos.
-- GPU recomendadas para producción: A100 40 GB, H100 80 GB o L40S 48 GB para servir con margen y mayor batch; también cabe sobradamente en RTX A6000, RTX 4090, RTX 3090 y A10G de 24 GB.
-- Cabe en GPU de consumo: sí, en tarjetas de 6-8 GB o superiores en 4 u 8 bits; en FP16 cabe en 8 GB en adelante.
-- Opciones de despliegue: `transformers` (ejemplo oficial con `pipeline`), y por compatibilidad con el formato safetensors y la arquitectura Qwen2, vLLM, TGI y llama.cpp/Ollama. Los tags del Hub incluyen `text-generation-inference` y `endpoints_compatible`, lo que indica compatibilidad prevista con TGI y los endpoints gestionados del Hub.
-- Latencia y throughput: no disponible; la model card no publica medidas y depende de la GPU y del motor elegido.
+- VRAM estimada para inferencia: alrededor de 3 GB en fp16/bf16 por los 1,54 B de parametros, mas cache KV segun la longitud de contexto (dato no disponible); en cuantizacion de 8 bits o 4 bits bajaría aproximadamente a 1,6 GB y 1 GB, aunque el repo no distribuye pesos cuantizados.
+- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM; RTX 3050/3060, RTX 4060 y superiores son suficientes. A100 y H100 son validas pero sobredimensionadas para este tamano.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU consumer moderna con al menos 4 GB de VRAM.
+- Opciones de despliegue: transformers (`pipeline`), text-generation-inference y endpoints compatibles (segun las etiquetas del Hub). Ollama y llama.cpp no estan confirmados en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Resultado relevante |
+| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tejes49/buildkart-order-parser-tanglish | 1,543B | no disponible en la model card (base Qwen2.5 32K) | ta, en (tanglish) | apache-2.0 | Exact match 91,7 % / Item F1 96,6 % en test escrito nuevo (60 mensajes) |
-| Qwen/Qwen2.5-1.5B-Instruct (base) | 1,543B | 32K (según documentación del base) | multilingüe | apache-2.0 | no disponible para esta tarea de extracción de pedidos tanglish |
-| Línea base de reglas del autor | no aplica | no aplica | ta, en | no disponible | Exact match 63,3 % / Item F1 81,4 % en test escrito nuevo (60 mensajes) |
-| versión 1 del mismo ajuste | 1,543B | no disponible | ta, en | apache-2.0 | Exact match 63,3 % / Item F1 86,6 % en test escrito nuevo (60 mensajes) |
+| buildkart-order-parser-tanglish (v2) | 1,54 B | no disponible | 89,7 % exact match sintetico, 91,7 % escrito nuevo | Apache-2.0 | Hub de Hugging Face |
+| Qwen/Qwen2.5-1.5B-Instruct (base) | 1,54 B | no disponible | no evaluado en esta tarea | Apache-2.0 | Hub de Hugging Face |
+| Reglas heuristicas (referencia de la model card) | no aplica | no aplica | 24,3 % exact match sintetico, 63,3 % escrito nuevo | no aplica | no aplica |
 
-Comparativa con otros modelos de extracción de información en lenguas codemezcladas: no disponible en la información proporcionada.
+No se dispone de otros modelos especializados en extraccion de pedidos de construccion en Tanglish en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Puede convertir una pregunta o una queja en un pedido, o leer mal una cantidad, especialmente las fracciones (mitades).
-- Las preguntas sobre stock o entrega se etiquetan como `other`, sin ítems, por lo que no hay extracción de campos en esos casos.
-- Solo cubre 18 materiales y 12 unidades documentadas; cualquier otro producto o unidad puede etiquetarse de forma incorrecta.
-- Las unidades se conservan tal como las dice el cliente; el tamaño de un "load" varía según la zona, por lo que debe confirmarse antes de facturar o despachar.
-- Recomendación explícita del autor: confirmar el pedido con el cliente antes de facturar o despachar.
-- Los tests escritos son pequeños (40 y 60 mensajes) y fueron redactados por un asistente de IA, no por clientes reales; las cifras no representan una evaluación con tráfico de producción.
-- Entrenamiento exclusivamente sintético (4.000 mensajes en v1 y 4.000 adicionales en v2, sin datos de clientes), lo que puede dejar poco cubierta la variabilidad y el ruido de los mensajes reales.
-- El modelo está orientado a una única tarea; su calidad conversacional general y su razonamiento no están evaluados en la model card.
-- Sesgos lingüísticos: se centra en tamil romanizado, tamil y english; no hay evaluación de otras lenguas de India ni de otros dialectos del tamil.
-- Licencia Apache 2.0: uso comercial permitido con atribución y aviso de licencia; los términos del modelo base Qwen2.5-1.5B-Instruct son también Apache 2.0 según las etiquetas del Hub, aunque deben verificarse en su repositorio.
-- Riesgo de alucinación en el esquema JSON: el prompt de sistema exige `null` para valores ausentes, pero el modelo puede completar campos, por lo que se necesita validación de esquema y de negocio aguas abajo.
-- Advertencia de formato: el ejemplo oficial de `pipeline` con `messages` asume un valor de retorno con lista de mensajes en `generated_text`; en producción conviene aplicar el chat template y validar el parseo del JSON, que no está garantizado como salida estricta.
+- El modelo puede convertir una pregunta o una queja en un pedido, o leer mal una cantidad, especialmente mitades.
+- Las preguntas sobre stock o entrega se etiquetan como `other` sin items, lo que puede requerir un flujo humano adicional.
+- Cobertura limitada a 18 materiales (m_sand, p_sand, river_sand, aggregate, cement, tmt_steel, binding_wire, red_brick, fly_ash_brick, aac_block, hollow_block, floor_tile, paint, wall_putty, electrical_wire, pvc_pipe, plywood, nails); cualquier otro material puede etiquetarse mal.
+- Errores conocidos: pierde pedidos muy cortos como "cement venum", puede omitir un item en pedidos largos, etiqueta mal el segundo tamano del mismo material, pierde algunas palabras de entrega ("innaikke") o devuelve valores fuera de la lista ("immediate"), y puede leer preguntas de precio, quejas o descuentos como pedidos.
+- Las unidades se conservan tal como las dice el cliente; el tamano de una "load" varia segun la zona, por lo que debe confirmarse.
+- Cobertura linguistica limitada a tamil e ingles en registro code-mixed; no hay evaluacion en otros idiomas.
+- Entrenado exclusivamente con datos sinteticos: el rendimiento en mensajes reales de clientes puede ser inferior al de los tests publicados.
+- No debe facturarse ni despacharse un pedido sin confirmacion del cliente.
+- Licencia Apache-2.0: permite uso comercial, pero conviene mantener el aviso de licencia y la atribucion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tejes49/buildkart-order-parser-tanglish
-- Dataset de entrenamiento: https://huggingface.co/datasets/tejes49/construction-orders-tanglish
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Tag de versión anterior (v1): no disponible como URL directa en la información proporcionada; se referencia en la model card del mismo repositorio.
-- Paper, blog o demo: no disponibles en la información proporcionada.
+- Dataset de entrenamiento: https://huggingface.co/datasets/tejes49/construction-orders-tanglish
+- Repositorio de codigo, paper o demo: no disponible en la informacion proporcionada.

@@ -2,96 +2,101 @@
 
 ## Resumen
 
-pplx-embed-v2-late-0.6b-ONNX es la conversion a formato ONNX del modelo de embeddings `perplexity-ai/pplx-embed-v2-late-0.6b`, publicado por el usuario Younicorn. Se trata de un modelo de extraccion de caracteristicas (feature-extraction) orientado a similitud de frases y reranking, con arquitectura basada en Qwen3.5 y aproximadamente 0.6 mil millones de parametros, disenado para tareas de recuperacion de informacion multilingue evaluadas en MTEB.
+pplx-embed-v2-late-0.6b-ONNX es una conversion a formato ONNX del modelo de embeddings perplexity-ai/pplx-embed-v2-late-0.6b, un encoder de 0,6 miles de millones de parametros orientado a generacion de embeddings de frases y reranking. Lo publica el usuario Younicorn y empaqueta, en un unico repositorio de 9,5 GB, todas las precisiones disponibles (fp16, int16, int8, q8, yd-q4sf16, q4f16, q4 y mxfp4) con pesos externos en ficheros `*.onnx_data`.
 
-La relevancia de este repositorio radica en que empaqueta en un unico lugar ocho precisiones cuantizadas distintas (desde fp16 hasta mxfp4, pasando por int8, q8, q4 y variantes dinamicas), lo que permite ejecutar el mismo modelo en GPU, CPU, NPU, TensorRT y navegador (WebGPU y WASM) sin cambiar de codigo. El autor proporciona mediciones de fidelidad (similitud coseno frente al grafo float32), velocidad y memoria sobre un equipo concreto, lo que facilita la seleccion de la precision adecuada segun el hardware disponible.
+El modelo resuelve tareas de similitud semantica, recuperacion de informacion (retrieval) y reordenacion de resultados, con soporte multilingue y evaluacion sobre MTEB. La relevancia de esta version es que permite ejecutar el encoder fuera del ecosistema PyTorch: ONNX Runtime en Python, C++, C#, transformers.js, y tambien en navegador mediante onnxruntime-web 1.30 o superior con los proveedores WebGPU y WASM, con tablas de calidad, velocidad y memoria medidas por el autor.
 
-El modelo hereda la licencia MIT del modelo base y esta pensado para cualquier runtime de ONNX Runtime (Python, C++, C#, transformers.js).
+Su arquitectura se corresponde con la del modelo base de Perplexity AI (etiquetado como Qwen3.5 en el repositorio), con 0,6 B de parametros. La licencia MIT se hereda del modelo original, lo que facilita el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Basada en Qwen3.5 (transformer), tarea de extraccion de caracteristicas / embeddings |
-| Parametros totales | Aproximadamente 0.6 mil millones (segun el nombre del modelo base) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | fp16, int16 (A16W8), int8 (W8A8 estatico), q8 (int8 dinamico), yd-q4sf16 (4.5 bits promedio, computo fp16), q4f16 (pesos 4 bits, computo fp16), q4 (pesos 4 bits, computo fp32), mxfp4 (flotantes de 4 bits en bloques de 32) |
-| Idiomas soportados | Multilingue (etiqueta `multilingual` en la model card; lista concreta no disponible) |
+| Arquitectura | Encoder transformer (etiqueta `qwen3_5` en los tags del repositorio) |
+| Parametros totales | 0,6 B |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | fp16, int16 (A16W8), int8 estatico (W8A8), q8 dinamico, yd-q4sf16 (4,5 bits medios, computo fp16), q4f16, q4, mxfp4 (4-bit float en bloques de 32) |
+| Idiomas soportados | Multilingue (sin listado detallado en la informacion disponible) |
 | Licencia | MIT |
 | Formato de pesos | ONNX con pesos externos (`*.onnx_data`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es `perplexity-ai/pplx-embed-v2-late-0.6b`, construido sobre la familia Qwen3.5 y orientado a generacion de embeddings para similitud de frases y reranking. El repositorio de Younicorn no entrena un modelo nuevo: exporta los grafos a ONNX y genera ocho variantes de precision, cada una en `onnx/{component}_{precision}.onnx` con sus pesos externos adyacentes.
+El repositorio no documenta detalles del entrenamiento: no se indica el numero de tokens, la composicion del dataset ni si hubo fases de RLHF/DPO o ajuste contrastivo especifico. Lo unico que se conoce sobre la arquitectura es la etiqueta `qwen3_5` del modelo base, que apunta a una familia transformer de tipo Qwen con encoder de 0,6 B de parametros destinado a extraccion de caracteristicas (`feature-extraction`) y similitud de frases.
 
-Las precisiones disponibles cubren un rango amplio de compromisos entre calidad y coste computacional. `fp16` usa pesos y computo en float16; `int16` combina activaciones int16 con pesos int8 (A16W8); `int8` emplea cuantizacion estatica W8A8; `q8` es int8 dinamico; `yd-q4sf16` (Youni Dynamic) usa 4.5 bits de media con computo fp16; `q4f16` usa pesos de 4 bits con computo fp16; `q4` usa pesos de 4 bits con computo fp32; y `mxfp4` emplea flotantes de 4 bits en bloques de 32 con una escala compartida (OCP Microscaling). Las variantes que perdian calidad o no aportaban nada fueron eliminadas. Los grafos float32 de referencia no se publican.
-
-La fidelidad se mide como similitud coseno frente al grafo float32 sobre entradas reales (1 = identico). En reranking bitext-fr-en los valores de ndcg10 oscilan entre 99.38 % (fp16) y 99.82 % (int16, q4f16, q4); en reranking squad-en entre 96.61 % (yd-q4sf16) y 97.04 % (int8).
+La innovacion tecnica principal de esta publicacion es el empaquetado multi-precision: los grafos ONNX de cada componente se almacenan con el patron `onnx/{component}_{precision}.onnx`, de modo que el mismo repositorio cubre desde ejecucion en GPU (fp16, q4f16, yd-q4sf16) hasta CPU, NPU, WebNN y WASM (int8, q8, q4, int16). El autor indica que las variantes que perdian calidad o no aportaban nada fueron eliminadas, y que los grafos float32 de referencia no se publican.
 
 ## Capacidades
 
-- Generacion de embeddings de frases para similitud semantica y recuperacion de informacion.
-- Reranking de pares consulta-documento (evaluado en bitext-fr-en y squad-en).
-- Soporte multilingue (etiqueta `multilingual`; lista de idiomas concreta no disponible).
-- Ejecucion en multiples backends mediante ONNX Runtime: GPU con CUDA, CPU, NPU, TensorRT, WebNN y WASM.
-- Ejecucion en navegador mediante onnxruntime-web 1.30 o superior (WebGPU y WASM).
-- Carga directa desde Python, C++, C# y transformers.js.
-- No es un modelo generativo: no soporta tool calling, agentes ni razonamiento multi-paso.
+- Extraccion de embeddings de texto (pipeline `feature-extraction`).
+- Similitud semantica entre frases y documentos.
+- Reranking de resultados y evaluacion de recuperacion (medido con ndcg10 en los conjuntos bitext-fr-en y squad-en).
+- Uso multilingue declarado en la model card, aunque sin listado explicito de idiomas.
+- Ejecucion multiplataforma via ONNX Runtime: Python, C++, C#, transformers.js, WebGPU y WASM en navegador.
+- No soporta generation de texto, tool calling, agentes ni capacidades multimodales: es un encoder de embeddings.
+- No se menciona soporte de contexto extendido ni mecanismos de thinking.
 
 ## Casos de uso
 
-- Busqueda semantica en produccion: el modelo genera embeddings para indexar y consultar documentos; con 0.6 B de parametros y variantes q8 (496 MB) o q4f16 (645 MB) puede desplegarse en servidores modestos o incluso en navegador.
-- Reranking de resultados de recuperacion: la model card reporta ndcg10 de 99.38-99.82 % en bitext-fr-en y 96.61-97.04 % en squad-en, adecuado como segunda etapa tras un retriever inicial.
-- Busqueda en navegador sin backend: las variantes WASM y WebGPU permiten ejecutar el modelo en cliente con onnxruntime-web 1.30+, util para aplicaciones web que no quieren enviar datos a un servidor.
-- Despliegue en edge o NPU: las variantes int16 e int8 estan pensadas para NPU, WebNN y TensorRT, lo que facilita integrar embeddings en dispositivos con aceleradores dedicados.
-- Clasificacion y agrupamiento de textos por similitud: los embeddings permiten clustering de documentos o deteccion de duplicados en pipelines multilingues.
-- Sistemas de recomendacion basados en contenido: comparar embeddings de items y consultas para recuperar candidatos relevantes.
-- Filtrado de datos para entrenamiento: usar el reranker para puntuar y filtrar pares de alta calidad en conjuntos multilingues.
+- Busqueda semantica en aplicaciones RAG: el modelo genera embeddings de consultas y fragmentos de documentos para indexar y recuperar por similitud coseno, con coste de memoria inferior a 1 GB en fp16 (989 MB de pesos).
+- Reranking de candidatos en pipelines de recuperacion: los resultados de ndcg10 medidos (99,38 % en bitext-fr-en y 96,65 % en squad-en con fp16) indican que es adecuado como segunda etapa sobre un retriever rapido.
+- Clustering y deduplicacion de documentos: los embeddings permiten agrupar contenido semanticamente proximo sin necesidad de GPU, usando las variantes q8 (496 MB) o q4f16 (645 MB).
+- Busqueda dentro del navegador: con onnxruntime-web 1.30 o superior y el proveedor WebGPU, el modelo se ejecuta en cliente para recomendaciones o busqueda semantica sin enviar datos a servidor (la variante q4f16 y fp16 funcionan en WebGPU; yd-q4sf16 requiere la importacion `onnxruntime-web/webgpu`).
+- Clasificacion y moderacion de contenido por similitud: comparar un texto nuevo con prototipos ya etiquetados aprovechando la cuantizacion int8 (fidelidad 0,997 frente a float32) para minimizar perdida de calidad.
+- Despliegue en dispositivos de borde: las variantes pensadas para CPU, NPU, TensorRT, WebNN y WASM (int8, q8, int16) permiten integraciones en dispositivos sin GPU discreta.
+- Sistemas de recomendacion basados en contenido: calcular embeddings de catalogo y usuario para ordenar resultados por afinidad semantica.
 
 ## Benchmarks y rendimiento
 
-Datos de la model card medidos en una NVIDIA RTX 4070 Ti (12 GB) con un Intel i7-8700K y ONNX Runtime 1.29. La calidad se expresa como ndcg10 en reranking; la velocidad y la memoria corresponden a una carga ligera.
+Los datos disponibles son mediciones del autor sobre similitud coseno frente al grafo float32 (fidelidad), ndcg10 en dos tareas de reranking, velocidad en ejecuciones por segundo y memoria del proceso, sobre una NVIDIA RTX 4070 Ti (12 GB) y un Intel i7-8700K con ONNX Runtime 1.29:
 
-| Precision | Tamano | Ejecuta en | Calidad bitext-fr-en | Calidad squad-en | Velocidad | Memoria |
-|---|---|---|---|---|---|---|
-| fp16 | 989 MB | GPU, CPU, WebGPU, WASM | 99.38 % | 96.65 % | 7.7 queries/s (GPU) | 1,325 MB |
-| int16 | 1,260 MB | NPU, CPU, WebNN, WASM | 99.82 % | 96.85 % | no disponible | no disponible |
-| int8 | 1,260 MB | NPU, TensorRT, CPU, WebNN, WASM | 99.46 % | 97.04 % | 0.17 queries/s (CPU) | 1,284 MB |
-| q8 | 496 MB | CPU, WASM | 99.45 % | 96.78 % | 0.19 queries/s | 294 MB |
-| yd-q4sf16 | 565 MB | GPU, CPU, WebGPU, WASM | 99.45 % | 96.61 % | 7.2 queries/s (GPU) | 867 MB |
-| q4f16 | 645 MB | GPU, CPU, WebGPU, WASM | 99.82 % | 96.65 % | 7.2 queries/s (GPU) | 935 MB |
-| q4 | 1,146 MB | CPU, WASM | 99.82 % | 96.98 % | 0.15 queries/s | 1,151 MB |
-| mxfp4 | 638 MB | TensorRT, CPU | 99.63 % | 96.66 % | no disponible | no disponible |
+| Precision | Tamano | Plataformas | Calidad | Velocidad | Memoria |
+|---|---|---|---|---|---|
+| fp16 | 989 MB | GPU, CPU, WebGPU, WASM | bitext-fr-en ndcg10 99,38 %; squad-en ndcg10 96,65 % | 38,6 runs/s (GPU) | 1.325 MB |
+| int16 | 1.260 MB | NPU, CPU, WebNN, WASM | bitext-fr-en 99,82 %; squad-en 96,85 % | no disponible | no disponible |
+| int8 | 1.260 MB | NPU, TensorRT, CPU, WebNN, WASM | fidelidad a float32: 0,997 | 6,0 runs/s (CPU) | 1.282 MB |
+| q8 | 496 MB | CPU, WASM | bitext-fr-en 99,45 %; squad-en 96,78 % | 5,1 runs/s | 294 MB |
+| yd-q4sf16 | 565 MB | GPU, CPU, WebGPU, WASM | bitext-fr-en 99,45 %; squad-en 96,61 % | 38,2 runs/s (GPU) | 867 MB |
+| q4f16 | 645 MB | GPU, CPU, WebGPU, WASM | bitext-fr-en 99,82 %; squad-en 96,65 % | 36,9 runs/s (GPU) | 935 MB |
+| q4 | 1.146 MB | CPU, WASM | bitext-fr-en 99,82 %; squad-en 96,98 % | 5,0 runs/s | 1.151 MB |
+| mxfp4 | 638 MB | TensorRT, CPU | bitext-fr-en 99,63 %; squad-en 96,66 % | no disponible | no disponible |
 
-Notas: en `mxfp4` la calidad se midio decodificando los pesos a float16 porque ONNX Runtime 1.29 no dispone de kernel para FP4 en el equipo de prueba; no se reportan velocidad ni memoria. Los campos vacios en la tabla original indican que no se midieron en las condiciones de esa precision.
+Notas: una "run" es una llamada a todos los componentes sobre las entradas registradas. La calidad de mxfp4 se midio decodificando los pesos a float16 porque ONNX Runtime 1.29 no tiene kernels que calculen 4-bit float en la maquina de pruebas. La memoria es la del proceso con carga ligera. Los grafos float32 de referencia no se publican.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 294 MB (q8 en CPU) y 1,325 MB (fp16 en GPU) segun la tabla de la model card; el repo completo ocupa 8.3 GB porque incluye todas las precisiones.
-- GPU recomendadas: el autor midio sobre RTX 4070 Ti (12 GB) con CUDA; las variantes fp16, yd-q4sf16 y q4f16 corren en GPU. No se proporcionan datos para A100 ni H100.
-- Cabe en GPU de consumo: si, las variantes cuantizadas (q4f16, yd-q4sf16, q8) caben en GPUs de consumo con 8-12 GB; las variantes int8 e int16 estan orientadas a NPU, TensorRT y CPU.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#, WebNN, WASM), TensorRT (int8, mxfp4), onnxruntime-web 1.30+ para WebGPU y WASM, transformers.js.
-- Latencia y throughput: 7.7 queries/s en GPU (fp16), 7.2 queries/s en GPU (yd-q4sf16 y q4f16), 0.15-0.19 queries/s en CPU (q4, int8, q8). No se reportan latencias por consulta.
+- VRAM/peso para inferencia: entre 496 MB (q8) y 1,26 GB (int8, int16) de pesos; el proceso ocupa entre 294 MB (q8) y 1.325 MB (fp16) en carga ligera.
+- GPU recomendadas: cualquier GPU con CUDA capaz de cargar 1 hasta 2 GB; la medicion del autor usa una RTX 4070 Ti. Para mxfp4 se orienta a GPU con computo FP4 (TensorRT) o CPU.
+- Consumer GPU: si, cabe con holgura en cualquier GPU consumer con 4 GB o mas de VRAM, y tambien en NPU/CPU para las variantes int8, int16, q8 y q4.
+- Opciones de despliegue: ONNX Runtime (Python, C++, C#), transformers.js, onnxruntime-web 1.30+ con los proveedores WebGPU y WASM; las variantes int8 estan pensadas tambien para TensorRT y NPU.
+- Latencia y throughput: 38,6 runs/s en GPU con fp16, 36,9 runs/s con q4f16, 38,2 runs/s con yd-q4sf16; en CPU 5 a 6 runs/s con q8, q4 e int8. Batch mayores aumentan la memoria del proceso.
+- Caveats de navegador: el proveedor WebGPU antiguo de la importacion simple de `onnxruntime-web` no carga las capas de 8 bits (yd-q4sf16) y da salidas incorrectas en algunos grafos fp16; hay que usar onnxruntime-web 1.30 o superior.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de modelos comparables en la informacion proporcionada. Como alternativas de la misma categoria (embeddings multilingues de ~0.6 B) podrian considerarse modelos de la familia Qwen3-Embedding o BGE-M3, pero no hay resultados comparativos en la model card. Se indica "no disponible" para la comparativa cuantitativa.
+| Modelo | Parametros | Formato | Cuantizaciones | Licencia | Tarea |
+|---|---|---|---|---|---|
+| pplx-embed-v2-late-0.6b-ONNX | 0,6 B | ONNX | fp16, int16, int8, q8, yd-q4sf16, q4f16, q4, mxfp4 | MIT | Embeddings, reranking |
+| perplexity-ai/pplx-embed-v2-late-0.6b | 0,6 B | no disponible | no disponible | MIT | Embeddings, reranking |
+| Otros encoders multilingues de tamanio ~0,6 B | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de modelos comparables alternativos en la informacion proporcionada. La unica comparacion inequivoca es con el propio modelo base: este repositorio anade formatos ONNX de baja precision y portabilidad sin cambiar el modelo.
 
 ## Limitaciones y advertencias
 
-- El modelo es de extraccion de caracteristicas: no genera texto ni soporta razonamiento, tool calling o agentes.
-- La longitud de contexto no esta documentada en la informacion disponible, lo que impide planificar entradas largas con seguridad.
-- La lista concreta de idiomas soportados no esta disponible; solo se indica `multilingual`.
-- Los grafos float32 de referencia no se publican, por lo que la fidelidad se evalua frente a un grafo no accesible al usuario.
-- La variante `mxfp4` solo tiene sentido en GPUs que computen FP4; en ONNX Runtime 1.29 no hay kernel y su calidad se midio decodificando a float16.
-- En navegador, la importacion `onnxruntime-web` simple usa un proveedor WebGPU antiguo: las capas de 8 bits (`yd-q4sf16`) no cargan y algunos grafos `fp16` dan salidas incorrectas; es necesario `onnxruntime-web/webgpu` 1.30 o superior.
-- Las mediciones de velocidad y memoria corresponden a un equipo concreto (RTX 4070 Ti, i7-8700K) y a una carga ligera; lotes mayores o el pool de memoria por defecto de ONNX Runtime consumen mas.
-- Licencia MIT: permite uso comercial, pero conviene verificar las condiciones del modelo base `perplexity-ai/pplx-embed-v2-late-0.6b`.
-- Riesgo de alucinacion: no aplica directamente al ser un modelo de embeddings, pero los resultados de similitud pueden ser erroneos en dominios fuera de la distribucion de entrenamiento.
+- No se documentan sesgos del modelo en la informacion disponible; al ser un encoder entrenado por Perplexity AI, hereda las caracteristicas y sesgos del modelo base.
+- Riesgo de alucinacion no aplica en sentido generativo: produce vectores, no texto, pero puede devolver similitudes erroneas en dominios muy especificos.
+- La longitud de contexto no estatica no esta indicada; conviene verificarla en la model card del modelo base antes de pasar fragmentos largos.
+- Listado de idiomas no detallado: solo consta la etiqueta "multilingual".
+- Algunas variantes no tienen velocidad o memoria medidas (int16 y mxfp4).
+- mxfp4 no se puede evaluar en rendimiento en ONNX Runtime 1.29 por falta de kernels FP4 en la maquina de pruebas.
+- En navegador, las versiones de onnxruntime-web anteriores a 1.30 dan resultados erroneos con fp16 y no cargan yd-q4sf16.
+- El repositorio pesa 9,5 GB por incluir todas las precisiones; no es necesario descargar todo el conjunto para desplegar una variante concreta.
+- No esta pensado para generacion de texto, tool calling ni agentes: usarlo para esas tareas requeriria un modelo distinto.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Younicorn/pplx-embed-v2-late-0.6b-ONNX
 - Modelo base: https://huggingface.co/perplexity-ai/pplx-embed-v2-late-0.6b
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.
+- No se han encontrado otros enlaces (paper, blog o demo) en la informacion disponible.

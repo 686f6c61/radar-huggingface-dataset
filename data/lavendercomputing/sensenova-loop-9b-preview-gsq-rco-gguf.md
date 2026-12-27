@@ -2,102 +2,89 @@
 
 ## Resumen
 
-SenseNova-Loop-9B-Preview es un modelo multimodal (image-text-to-text) de 9.200 millones de parametros desarrollado por SenseNova, construido sobre una arquitectura de transformer con bucle ("looped transformer"): dispone de 32 capas de decoder distintas y un bloque compartido que se ejecuta dos veces, lo que resulta en 56 computaciones de capa por cada forward pass. Esta ficha documenta la version cuantizada en GGUF publicada por el usuario lavendercomputing bajo el identificador `lavendercomputing/SenseNova-Loop-9B-Preview-GSQ-RCO-GGUF`, que incluye ocho niveles de cuantizacion para CPU y un proyector multimodal BF16 compartido.
+SenseNova-Loop-9B-Preview-GSQ-RCO-GGUF es una coleccion de cuantizaciones GGUF en ocho niveles (de IQ2_XXS a IQ3_M) del modelo multimodal sensenova/SenseNova-Loop-9B-Preview, publicada por el usuario lavendercomputing. El modelo base es un transformer con ejecucion en bucle (*looped transformer*) de 9.200 millones de parametros, orientado a tareas de imagen-texto a texto (pipeline image-text-to-text) y con soporte de contexto largo, cabezal MTP (*multi-token prediction*) y decodificacion especulativa.
 
-La relevancia de esta publicacion radica en que permite ejecutar un modelo multimodal de contexto largo y con decodificacion especulativa MTP (Multi-Token Prediction) en hardware sin GPU, mediante llama.cpp. El paquete conserva el plan de ejecucion con bucle de SenseNova, los tensores de enrutamiento mHC y la cabeza MTP en el bloque 56, ademas de separar la torre de vision en un fichero mmproj independiente.
+La aportacion principal de este repositorio no es el modelo en si, sino la disponibilidad de pesos cuantizados en precision muy baja (2,30 a 3,75 bits por peso) que permiten ejecutar un modelo multimodal de ~9B en CPU o en GPU con poca memoria, manteniendo el plan de ejecucion en bucle, los tensores de enrutamiento mHC y el cabezal MTP en el bloque 56. El proyector visual se distribuye aparte en BF16 (0,86 GiB) y es comun a los ocho niveles.
 
-El modelo base esta publicado bajo licencia Apache-2.0 y esta pensado para tareas conversacionales y de comprension de imagenes con ventanas de contexto extensas. Las cuantizaciones van desde 2,30 BPW (2,95 GiB) hasta 3,75 BPW (4,73 GiB), lo que facilita su despliegue en entornos con memoria limitada.
+Es relevante ahora porque el ecosistema GGUF de llama.cpp ha incorporado soporte local para la arquitectura SenseNova-Loop y para el proyector Qwen3VL, lo que abre la puerta a inferencia multimodal y a decodificacion especulativa MTP en hardware de consumo. El repositorio acumula 1.445 descargas y 11 likes, con licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con bucle (looped transformer), 32 capas de decoder distintas y un bloque compartido ejecutado dos veces (56 computaciones de capa por forward pass), con enrutamiento mHC y cabeza MTP |
+| Arquitectura | Looped transformer multimodal con enrutamiento mHC y cabezal MTP (bloque 56) |
 | Parametros totales | 9.200.240.000 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (el modelo base se describe como de contexto largo, sin cifra concreta) |
-| Tipos de cuantizacion | GGUF: IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M (2,30 a 3,75 BPW objetivo) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible en la informacion proporcionada (etiquetado como long-context) |
+| Tipos de cuantizacion | GGUF IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M; proyector visual en BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (modelo principal) + mmproj BF16 GGUF para vision |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (texto + MTP en un archivo; mmproj BF16 separado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con bucle: 32 capas de decoder distintas mas un bloque compartido que se ejecuta dos veces, totalizando 56 computaciones de capa por forward pass. Incorpora tensores de enrutamiento mHC (multi-head routing) y una cabeza de prediccion multi-token (MTP) situada en el bloque 56, que actua como borrador para decodificacion especulativa. La torre de vision y la proyeccion de imagen se empaquetan por separado en un mmproj BF16 basado en el proyector Qwen3VL.
+El modelo base emplea una arquitectura de transformer con bucles de ejecucion repetidos (*looped transformer*), es decir, un plan de ejecucion que reutiliza bloques del modelo en varias pasadas. Incorpora tensores de enrutamiento mHC, un cabezal de prediccion multi-token (MTP) situado en el bloque 56 y un tower de vision con proyector tipo Qwen3VL. En las cuantizaciones GGUF se conservan el plan de ejecucion en bucle, los tensores mHC y el cabezal MTP; el tower de vision y la proyeccion de imagen residen en el archivo mmproj BF16 independiente.
 
-No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; la model card del autor de la cuantizacion remite a la model card del modelo base para esos detalles. La innovacion tecnica destacable de esta publicacion es el proceso de cuantizacion: conversion a GGUF BF16 completa (texto + MTP, incluido el bloque 56), cuantizacion por tensor en CPU con una importance matrix consciente de MTP (generada con recoleccion NextN/MTP activada), y separacion del proyector multimodal compartido. El autor advierte que el flujo "GSQ-RCO style" es un procedimiento local de asignacion por tensor y no una reproduccion bit-exacta de los algoritmos GSQ/RCO originales. El conversor se basa en la revision `fad174ecd8bf22746a626c58e67e193f095aaa46` de llama.cpp con soporte local para SenseNova-Loop.
+El proceso de conversion y cuantizacion se realizo integramente en CPU a partir del checkpoint BF16 `sensenova/SenseNova-Loop-9B-Preview` (revision `90dab7a3bf91922f5775be8deb6a290c128cfb90`). Se genero primero un GGUF BF16 completo de texto + MTP, se construyo una matriz de importancia (*importance matrix*) con recoleccion NextN/MTP habilitada sobre el corpus local `quantization_calibration.txt`, y se aplico cuantizacion por tensor mediante un flujo de asignacion de presupuesto de bits de estilo GSQ-RCO. El autor advierte explicitamente de que "GSQ-RCO style" se refiere a un flujo local y no es una reproduccion bit-exacta de los algoritmos GSQ ni RCO originales. El conversor se basa en llama.cpp revision `fad174ecd8bf22746a626c58e67e193f095aaa46` con soporte local para SenseNova-Loop. No se proporcionan datos sobre tokens de entrenamiento, composicion del dataset ni fases de RLHF/DPO del modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno.
-- Comprension de imagenes (image-text-to-text) mediante el proyector BF16 compartido; el autor verifico la lectura de texto en imagen ("MEN WALK ON MOON") en una prueba de humo.
-- Contexto largo (el modelo base se etiqueta como long-context).
-- Decodificacion especulativa mediante la cabeza MTP integrada (tipo de borrador `draft-mtp` en llama.cpp).
-- Razonamiento y generacion de codigo: no confirmado explicitamente en la informacion disponible.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
+- Generacion de texto conversacional en ingles y otros idiomas no especificados en la ficha.
+- Comprension de imagen y generacion de texto a partir de ella (image-text-to-text), usando el proyector mmproj BF16.
+- Razonamiento de varios pasos y contexto largo (el modelo esta etiquetado como `long-context`, sin cifra concreta publicada).
+- Decodificacion especulativa mediante el cabezal MTP integrado en el bloque 56, accesible en llama.cpp con `--spec-type draft-mtp`.
+- Ejecucion de un plan de transformer en bucle y enrutamiento mHC preservados por la cuantizacion.
+- Compatible con endpoints del Hub (tag `endpoints_compatible`) y pipelines de imagen-texto.
+- No hay informacion disponible sobre tool calling, function calling ni modo de razonamiento explicito en la documentacion proporcionada.
 
 ## Casos de uso
 
-- Descripcion y analisis de imagenes en local: usando `llama-mtmd-cli` con el GGUF principal y el mmproj BF16, se puede procesar una imagen y generar descripciones sin GPU, util para catalogacion de fotos o accesibilidad.
-- OCR ligero y extraccion de texto en imagen: la prueba de humo del autor demuestra lectura de titulares; sirve para digitalizar carteles o capturas en entornos sin acelerador.
-- Asistentes conversacionales en CPU: con cuantizaciones IQ2/IQ3 de 3 a 5 GiB, se puede desplegar un chatbot multimodal en servidores sin GPU o en portatiles.
-- Procesamiento de documentos largos con contexto extendido: el modelo base esta disenado para contexto largo, lo que permite resumir o consultar documentos extensos junto con imagenes asociadas.
-- Aceleracion de inferencia con MTP: en pipelines de llama.cpp que soporten la arquitectura, la cabeza MTP permite decodificacion especulativa para reducir latencia en generacion de texto.
-- Prototipado e investigacion de arquitecturas con bucle: al conservar el plan de ejecucion looped y los tensores mHC, sirve para estudiar el comportamiento de transformers con bucles en formato GGUF.
-- Evaluacion comparativa de cuantizaciones: los ocho tiers permiten medir el compromiso entre tamano (2,95 a 4,73 GiB) y calidad en una misma tarea.
+- Descripcion de imagenes en local: usar `llama-mtmd-cli` con el GGUF IQ3_S y el mmproj BF16 para generar descripciones de fotografias sin depender de la nube, con menos de 5 GiB de RAM para el modelo y 0,86 GiB para el proyector.
+- Asistente multimodal en portatil o estacion de trabajo sin GPU: gracias a la cuantizacion IQ2/IQ3 y a `-ngl 0`, el modelo corre en CPU y puede integrarse en herramientas de escritorio de anotacion de imagenes.
+- Etiquetado y clasificacion de imagenes a escala en CPU: procesar lotes de imagenes con el mismo mmproj y uno de los niveles IQ2 para tareas de clasificacion, captioning o moderacion con coste de memoria bajo.
+- Prototipado de decodificacion especulativa: emplear `--spec-type draft-mtp` para medir el porcentaje de aceptacion de borradores MTP en llama.cpp y comparar niveles de cuantizacion; la prueba publicada en IQ3_S acepto 31 de 139 tokens borrador (22,3 %).
+- Evaluacion de cuantizaciones para investigacion: comparar los ocho niveles (2,30 a 3,75 BPW) sobre los mismos prompts para estudiar la degradacion de calidad en modelos multimodales cuantizados.
+- Integracion en entornos con restricciones de licencia: al ser Apache 2.0, el modelo puede incorporarse en productos comerciales o en pipelines internos sujetos a revision de licencia.
+- Demostraciones offline de vision-lenguaje: ejecutar `llama-mtmd-cli` con `--image picture.jpg` en entornos sin conectividad, utiles para pruebas de campo o formacion.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-Unicos datos de rendimiento reportados por el autor (pruebas de humo en CPU):
-
-| Prueba | Resultado |
-|---|---|
-| Comprobaciones estructurales GGUF (8 tiers) | Superadas |
-| Generacion de texto (8 tiers) | Superada |
-| Aceptacion de borradores MTP (IQ3_S) | 31 de 139 tokens (22,3%) |
-| Lectura de imagen (IQ3_S + mmproj BF16) | Correcta ("MEN WALK ON MOON") |
+Las unicas metricas cuantitativas publicadas son de validacion funcional: los ocho niveles superaron las comprobaciones estructurales de GGUF y las pruebas basicas de generacion de texto; la prueba de contexto borrador MTP en IQ3_S acepto 31 de 139 tokens (22,3 %); y la prueba de imagen en IQ3_S cargo el proyector BF16 y leyo el titular "MEN WALK ON MOON" de la imagen de prueba.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no requiere GPU; todas las conversiones y pruebas se hicieron en CPU. En GPU, el peso del modelo principal ocupa entre 2,95 GiB (IQ2_XXS) y 4,73 GiB (IQ3_M), mas 0,86 GiB del mmproj BF16 para vision.
-- GPU recomendadas: no especificadas por el autor. Por tamano, cualquier GPU consumer con 8 GB o mas (RTX 3060, 4060, 4070, 4090) puede alojar el modelo completo con el proyector.
-- Cabe en consumer GPU: si, en todas las cuantizaciones; los tiers IQ3 caben incluso en GPUs de 6-8 GB junto con el mmproj.
-- Opciones de despliegue: llama.cpp (obligatorio para vision y MTP, con builds que soporten SenseNova-Loop y el proyector Qwen3VL); `llama-mtmd-cli` para imagen, `llama-cli` con `--spec-type draft-mtp` para texto. vLLM, Ollama y TGI no estan confirmados en la informacion disponible.
-- Latencia y throughput: no disponibles; solo se conoce la tasa de aceptacion de borradores MTP del 22,3% en IQ3_S.
+- VRAM/RAM estimada para inferencia: entre 2,95 GiB (IQ2_XXS) y 4,73 GiB (IQ3_M) para el modelo principal, mas 0,86 GiB del proyector BF16 cuando se usa entrada de imagen. El repo completo ocupa 33,6 GB, pero solo se descarga el nivel elegido.
+- GPU recomendadas: no hay recomendaciones publicadas; con estos tamanos cabe en cualquier GPU consumer con 6-8 GB (por ejemplo RTX 3060, 4060 Ti, 4070), asi como en A100, H100 o RTX 4090 para despliegues de mayor concurrencia.
+- Cabe en GPU consumer: si, todos los niveles caben en GPUs de 6 GB o superiores; en GPUs de 4 GB solo los niveles IQ2.
+- Opciones de despliegue: llama.cpp (llama-cli, llama-mtmd-cli) con soporte de arquitectura SenseNova-Loop y proyector Qwen3VL; el autor no menciona otras herramientas como vLLM, Ollama, TGI o LM Studio.
+- Latencia y throughput: no disponibles. Los ejemplos del autor usan `-ngl 0` (ejecucion en CPU), pero no publican cifras de velocidad. La decodificacion especulativa MTP puede aumentar el throughput, si bien no se aportan medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| lavendercomputing/SenseNova-Loop-9B-Preview-GSQ-RCO-GGUF | 9.200 M | no disponible | GGUF (8 tiers + mmproj) | Apache-2.0 | Cuantizacion CPU con imatrix consciente de MTP |
-| AtomicChat/SenseNova-Loop-9B-Preview-GGUF | 9.200 M (base) | no disponible | GGUF | Apache-2.0 (heredada) | Cuantizacion alternativa del mismo base |
-| guideboardlabs/SenseNova-Loop-9B-Preview-GGUF | 9.200 M (base) | no disponible | GGUF | Apache-2.0 (heredada) | Cuantizacion alternativa del mismo base |
-| notfakerv/SenseNova-Loop-9B-Preview-GGUF | 9.200 M (base) | no disponible | GGUF | Apache-2.0 (heredada) | Cuantizacion alternativa del mismo base |
+| SenseNova-Loop-9B-Preview-GSQ-RCO-GGUF | 9,2B | no disponible (long-context) | Apache 2.0 | GGUF IQ2-IQ3 + mmproj BF16 | Multimodal, MTP, looped transformer; cuantizaciones 2,30-3,75 BPW |
+| sensenova/SenseNova-Loop-9B-Preview (base) | 9,2B | no disponible | Apache 2.0 | BF16 safetensors | Modelo original sin cuantizar; referencia para comparar calidad |
+| Qwen3VL (proyector compatible) | no disponible | no disponible | no disponible | no disponible | Solo se cita como arquitectura del proyector, no como alternativa de modelo |
 
-No se dispone de datos de rendimiento comparativo entre estas cuantizaciones ni con modelos de otras familias.
+No se dispone de datos publicados para comparar calidad con otros modelos multimodales de tamano similar (por ejemplo, de la familia Qwen-VL o Llama 3.2 Vision); no disponible.
 
 ## Limitaciones y advertencias
 
-- Los valores BPW son objetivos del asignador, no garantias del BPW real alcanzado ni del tamano exacto de fichero.
-- El soporte de vision y MTP requiere builds especificos de llama.cpp con SenseNova-Loop y el proyector Qwen3VL; sin ellos, el modelo no funciona correctamente.
-- La cuantizacion "GSQ-RCO style" es un flujo local del autor y no reproduce bit-exactamente los algoritmos GSQ/RCO originales, por lo que la calidad puede diferir de otras cuantizaciones.
-- Las cuantizaciones IQ2 (2,30-2,90 BPW) probablemente degradan la calidad de forma apreciable; no hay evaluaciones publicadas que lo cuantifiquen.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: no cuantificado; aplicable el riesgo habitual de los modelos generativos, agravado en cuantizaciones de baja precision.
-- Idiomas soportados: no disponibles; no se puede garantizar un rendimiento adecuado fuera de los idiomas del modelo base.
-- Licencia Apache-2.0 permite uso comercial, pero se remite a la model card del modelo base para condiciones de uso previsto.
-- Solo se realizaron pruebas de humo en CPU; no hay validacion en produccion ni en GPU reportada por el autor.
+- Las cuantizaciones de 2 a 3,75 BPW introducen degradacion de calidad no medida; el autor no publica comparativas de perplexity ni benchmarks frente al BF16.
+- Los valores BPW son objetivos del asignador, no garantias de BPW real ni de tamano exacto de archivo.
+- "GSQ-RCO style" no es una reproduccion bit-exacta de los algoritmos GSQ/RCO originales, por lo que no debe citarse como implementacion de referencia de esos metodos.
+- Se requiere una compilacion especifica de llama.cpp con soporte de SenseNova-Loop y del proyector Qwen3VL; sin ella, ni la imagen ni la decodificacion MTP funcionaran.
+- Los idiomas soportados no estan documentados, por lo que no se garantiza el rendimiento en castellano ni en otros idiomas no ingleses.
+- La longitud de contexto no se cuantifica; el conjunto de pruebas descrito es limitado (una imagen con titular y prompts cortos), insuficiente para evaluar robustez o alucinacion en produccion.
+- Aunque la licencia es Apache 2.0, el autor remite a la model card del modelo base para los detalles de uso previsto y licencia; conviene revisarla antes de un despliegue comercial.
+- El tag `region:us` y la fecha de actualizacion de la ficha indican que es un repositorio reciente y activo, con solo 11 likes y un historial corto de validacion.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/lavendercomputing/SenseNova-Loop-9B-Preview-GSQ-RCO-GGUF
 - Modelo base: https://huggingface.co/sensenova/SenseNova-Loop-9B-Preview
-- Listado de cuantizaciones del modelo base: https://huggingface.co/models?other=base_model%3Aquantized%3Asensenova%2FSenseNova-Loop-9B-Preview
-- Listado de modelos con etiqueta looped-transformer: https://huggingface.co/models?other=looped-transformer
-- Cuantizacion alternativa AtomicChat: https://huggingface.co/AtomicChat/SenseNova-Loop-9B-Preview-GGUF
-- Cuantizacion alternativa guideboardlabs: https://huggingface.co/guideboardlabs/SenseNova-Loop-9B-Preview-GGUF
-- Cuantizacion alternativa notfakerv: https://huggingface.co/notfakerv/SenseNova-Loop-9B-Preview-GGUF
+- Paper GSQ: https://huggingface.co/papers/2604.18556
+- Paper RCO: https://huggingface.co/papers/2605.00649

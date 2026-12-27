@@ -2,93 +2,92 @@
 
 ## Resumen
 
-GLM-5.3-Flash-Strata-tt-model es un paquete de despliegue comunitario publicado por Xylolabs que permite ejecutar el modelo zai-org/GLM-5.3-Flash sobre hardware Tenstorrent Blackhole, concretamente en una configuracion TT-QuietBox 2 con cuatro chips Blackhole p300c conectados en anillo 1x4. No es un modelo entrenado desde cero, sino una distribucion cuantizada y empaquetada del modelo base de Z.ai (zai-org), con pesos preparados para el stack de software de Tenstorrent (ttnn 0.83.0, tt-strata, tensix-runner y tensix-kernels).
+GLM-5.3-Flash-Strata-tt-model es un paquete de despliegue cuantizado y empaquetado por Xylolabs para ejecutar el modelo base `zai-org/GLM-5.3-Flash` sobre aceleradores Tenstorrent Blackhole, concretamente sobre una configuración `P300x2` formada por cuatro chips Blackhole. No es un modelo entrenado desde cero, sino una adaptación del modelo MoE de Z.ai con relación `base_model_relation: quantized`, pensada para servir inferencia en hardware de Tenstorrent mediante el stack `tt-strata`, `tensix-runner` y `tensix-kernels` sobre `ttnn==0.83.0`.
 
-El modelo base es un transformer de tipo MoE (mixture of experts), segun indican las etiquetas del repositorio, y el paquete lo ejecuta con paralelismo tensor y de expertos de grado 4 (TP4 + EP4) sobre los cuatro chips. La relevancia principal es la portabilidad: permite servir un modelo de gran tamano en aceleradores Tenstorrent en lugar de GPUs convencionales, con un servidor HTTP compatible con la API de OpenAI y un flujo de gestion via tt-model-manager.
+El paquete incluye scripts de instalación, un servidor HTTP compatible con la API de OpenAI y un formato de almacén propio que reduce los 328 GB de pesos originales a un store de aproximadamente 115 GB. La ejecución se distribuye con tensor parallel y expert parallel 4 (TP4+EP4) sobre los cuatro chips, con decodificación trazada y modo de un solo usuario (`max_num_seqs: 1`) y 4.224 tokens de contexto.
 
-El repositorio tiene un uso muy limitado (28 descargas, 0 likes) y esta orientado a entornos de laboratorio o pruebas de hardware, no a produccion general. La licencia es MIT para los pesos y Apache-2.0 para los scripts del bundle.
+Su relevancia es acotada pero práctica: permite validar y servir un modelo MoE de gran tamaño en hardware no-GPU y medir rendimiento real en una QuietBox 2 (216,5 tok/s de prefill y 28,61 tok/s de generación con un prompt de 512 tokens y 128 tokens de salida, con 186,9 W y 6,53 J por token). La licencia del bundle es Apache-2.0 y los pesos mantienen la licencia MIT del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture of experts), segun etiquetas del repositorio; detalles internos no disponibles |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | 4.224 tokens por defecto |
-| Tipos de cuantizacion | no disponible (el paquete se describe como "quantized" respecto al modelo base; no se especifica el esquema) |
-| Idiomas soportados | no disponible |
-| Licencia | MIT (pesos); Apache-2.0 (scripts y servidor del bundle) |
-| Formato de pesos | Store EP4 de Strata sobre NVMe (~295 GB), construido a partir de los pesos upstream de zai-org/GLM-5.3-Flash; no se indica formato estandar (safetensors/GGUF) |
+| Arquitectura | MoE (según etiquetas del repositorio; detalles internos del modelo base no disponibles en la información proporcionada) |
+| Parametros totales | No disponible (el modelo base ocupa 328 GB en pesos originales) |
+| Parametros activos | No disponible |
+| Longitud de contexto | 4.224 tokens en esta configuración de despliegue |
+| Tipos de cuantizacion | Cuantización propia del bundle con empaquetado en store de ~115 GB (esquema exacto no disponible) |
+| Idiomas soportados | No disponible |
+| Licencia | MIT para los pesos del modelo base; Apache-2.0 para los scripts del bundle |
+| Formato de pesos | Store propio de `tt-model`/`tt-model-manager` packeado en Tenstorrent (no GGUF ni safetensors directos) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base zai-org/GLM-5.3-Flash es un transformer con mezcla de expertos (MoE), segun las etiquetas del repositorio, aunque la model card no proporciona el numero de parametros, la composicion del dataset ni el proceso de entrenamiento. No hay informacion disponible sobre RLHF, DPO ni innovaciones de atencion o decodificacion especulativa.
+La model card etiqueta el modelo base como MoE (`moe`, `glm`) y el repositorio declara `base_model_relation: quantized`, lo que indica que Xylolabs no ha reentrenado el modelo, sino que ha aplicado un proceso de cuantización y empaquetado (los tags mencionan `mckp`, `thin` y la integración con `tensix-bfp-gptq`) para que los pesos puedan ejecutarse en chips Blackhole de Tenstorrent. El despliegue emplea TP4+EP4, es decir, partición tensorial y de expertos en cuatro dispositivos en anillo 1x4, sobre `ttnn==0.83.0`, con `tt-strata` v0.1.4, `tensix-runner` y `tensix-kernels` fijados por commit en `install.sh`.
 
-El paquete de Xylolabs anade una capa de despliegue especifica para Tenstorrent: usa tt-strata (tensix-runner, commits fijados en install.sh), tensix-runner y tensix-kernels sobre ttnn 0.83.0, con paralelismo TP4 + EP4 sobre cuatro chips Blackhole p300c en un anillo 1x4 FABRIC_1D_RING. El arranque en frio construye un store de pesos EP4 de aproximadamente 295 GB en NVMe a partir de los pesos upstream (revision 46a050bec130) y la carga en GDDR6 de los cuatro chips tarda unos 109 segundos una vez empaquetado el store. La decodificacion es trazada simple (traced decode) con MTP desactivado.
+No se dispone en la información proporcionada de datos sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO ni de innovaciones del modelo base. Sí se conoce la mecánica de inferencia del paquete: la decodificación reproduce un paso previamente grabado (traced decoding) y el primer arranque compila kernels para cada longitud de prompt antes de levantar el servidor, lo que explica el coste de inicio documentado (234 s con store empaquetado en una TT-QuietBox 2, frente a 1.621 s en la versión anterior).
 
 ## Capacidades
 
-- Generacion de texto en modo texto unicamente (text-only serving).
-- Servidor HTTP compatible con la API de OpenAI, lo que facilita la integracion con clientes existentes.
-- Ejecucion en un solo usuario simultaneo (max_num_seqs: 1).
-- Contexto por defecto de 4.224 tokens.
-- Soporte de tool calling, agentes, razonamiento o capacidades multilingues: no disponible en la informacion proporcionada.
-- No se documentan capacidades de vision, audio ni modo de razonamiento explicito.
+- Generación de texto de un solo turno y en modo usuario único (`max_num_seqs: 1`), orientada a evaluaciones y pruebas de concepto.
+- Razonamiento y generación de texto en inglés: la medición de rendimiento se ha realizado con prosa en inglés, pero no hay declaración explícita de idiomas soportados.
+- Servidor HTTP compatible con la API de OpenAI, lo que permite usarlo con clientes y SDK estándar.
+- Integración con el ecosistema Tenstorrent: `tt-model-manager`, `tt-model-cache`, `tt-model-catalog` y el Model Zoo de Xylolabs.
+- Verificación rápida mediante el comando `tt-model check` incluido en el flujo de arranque.
+- No se documentan capacidades de visión, audio, tool calling, function calling, agentes o modo de razonamiento extendido (etiquetas think) en la información disponible.
 
 ## Casos de uso
 
-- Evaluacion de hardware Tenstorrent Blackhole: el paquete permite medir el rendimiento real de un modelo MoE de gran tamano sobre cuatro chips p300c, con metricas de TTFT, throughput y consumo energetico ya publicadas en la model card.
-- Pruebas de integracion con la API de OpenAI: al exponer un servidor compatible, se puede conectar cualquier cliente que ya use esa interfaz para validar flujos de generacion de texto sobre aceleradores Tenstorrent.
-- Laboratorio de investigacion en despliegue de MoE: el store EP4 de ~295 GB y el particionado TP4+EP4 sirven para estudiar estrategias de reparto de expertos y pesos entre chips.
-- Benchmarking energetico: la model card reporta 196,4 W sumados en los cuatro chips y 7,224 J/token, util para comparar eficiencia frente a GPUs en cargas de un solo usuario.
-- Prototipado interno de asistentes de texto: con contexto de 4.224 tokens y un usuario concurrente, es adecuado para demos controladas de generacion de texto, no para atencion al cliente multi-turno a gran escala.
-- Validacion de pipelines tt-model-manager: el flujo pull/serve/check/stop permite probar la gestion de modelos en entornos de infraestructura Tenstorrent antes de desplegar cargas mayores.
+- Validación de hardware Tenstorrent: este paquete permite comprobar que una QuietBox 2 con P300x2 puede servir un MoE grande con TP4+EP4 y medir TTFT, throughput y consumo (186,9 W, 6,53 J/token) antes de comprometerse con una migración.
+- Prototipado de aplicaciones con API compatible OpenAI: un equipo puede lanzar `tt-model serve` y apuntar clientes existentes al puerto 20000 para probar prompts sobre un modelo GLM sin GPU.
+- Evaluación de cuantización: comparar las respuestas del paquete empaquetado (~115 GB) con la versión original de 328 GB para estimar la pérdida de calidad introducida por la cuantización.
+- Investigación en inferencia no-GPU: sirve como punto de partida para estudiar el coste de compilación de kernels por longitud de prompt y el efecto del traced decoding.
+- Demostraciones de eficiencia energética: el ratio de J/token medido lo hace adecuado para presentar métricas de eficiencia frente a aceleradores convencionales.
+- Pruebas de integración de pipelines de despliegue: el flujo `pull`, `serve`, `check`, `stop` encaja en automatizaciones de CI que deban verificar que el bundle arranca y responde en un entorno dado.
 
 ## Benchmarks y rendimiento
 
-La model card publica una tabla de rendimiento medida en TT-QuietBox 2 (4 x Blackhole p300c, anillo 1x4, TDP de 125 W por chip, batch 1, decodificacion trazada simple, MTP desactivado, ttnn 0.83.0):
+No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K u otros) en la información disponible. La model card solo aporta mediciones de inferencia:
 
-| Perfil | ISL | OSL | Usuarios | TTFT (ms) | pp (tok/s) | tg (tok/s) | W | J/token |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| p300x2 | 512 | 128 | 1 | 2.325,0 | 220,23 | 27,18 | 196,4 | 7,224 |
+| Profile | ISL | OSL | Users | TTFT | pp | tg | W | J/tok | Notas |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| p300x2 | 512 | 128 | 1 | 2,36 s | 216,5 tok/s | 28,61 tok/s | 186,9 W | 6,53 | 4 chips TP4+EP4, traced; d4096: 28,24 tok/s, 191,8 W; 27,37 GiB/chip |
 
-Notas de la medicion: configuracion de 4 chips TP4+EP4 d0 (d4096: 26,64 tok/s; 28,19 GiB por chip). No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Condiciones de medida indicadas: TT-QuietBox 2 (180 W por chip), batch 1, MTP desactivado, CPU anfitrión Ryzen 9 9950X sin boost (4,3 GHz), prompt de prosa en inglés y decodificación con reproducción de paso grabado.
 
 ## Requisitos de hardware
 
-- Hardware obligatorio: 4 chips Tenstorrent Blackhole p300c en anillo 1x4 (TT-QuietBox 2 o 2 x p300c), con 128 GB de GDDR6 en total.
-- Sistema operativo: Linux x86_64.
-- Requisitos de software: TT-KMD >= 2.11, ttnn 0.83.0, tt-model-manager; install.sh provisiona SFPI 7.96.0 en el venv del bundle si es necesario.
-- Almacenamiento: ~295 GB en NVMe para el store EP4 de Strata, ademas de los pesos upstream.
-- Memoria por chip: aproximadamente 28,19 GiB por chip en la configuracion medida.
-- Tiempo de carga: ~109 s en frio hacia la GDDR6 de los cuatro chips una vez empaquetado el store.
-- No cabe en GPU de consumo: el despliegue esta disenado exclusivamente para Blackhole p300c; no se documenta soporte para CUDA, ROCm ni llama.cpp/Ollama.
-- Despliegue: tt-model-manager (tt-model pull/serve/check/stop) con servidor HTTP compatible con OpenAI en el puerto indicado (ejemplo: 20000).
-- Latencia y throughput: TTFT de 2.325 ms con ISL 512 y OSL 128, 27,18 tok/s de generacion y 220,23 tok/s de prefill en el perfil p300x2.
+- Cuatro chips Tenstorrent Blackhole en anillo 1x4 (configuración P300x2, 2x p300c, 128 GB de GDDR6).
+- Linux x86_64 y TT-KMD >= 2.11.
+- Espacio en disco: primera descarga de 328 GB de pesos originales y empaquetado en un store de aproximadamente 115 GB.
+- Consumo medido: 186,9 W totales en el perfil documentado (180 W por chip en la QuietBox 2).
+- No cabe en GPU de consumo (RTX 4090 y similares) ni se soporta despliegue con vLLM, llama.cpp, Ollama o TGI: el stack es específico de Tenstorrent (`ttnn==0.83.0`, `tt-strata`, `tensix-runner`, `tensix-kernels`).
+- Arranque: el primer inicio compila kernels para cada longitud de prompt; 234 s con store empaquetado y menos de 2 minutos en inicios posteriores en una TT-QuietBox 2.
+- Throughput y latencia: TTFT de 2,36 s, prefill de 216,5 tok/s y generación de 28,61 tok/s con ISL 512 y OSL 128 y un solo usuario.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria ni datos de rendimiento de alternativas sobre el mismo hardware.
+No disponible. La información proporcionada solo describe este paquete y su modelo base `zai-org/GLM-5.3-Flash`, sin datos de otros modelos comparables ni de sus métricas.
 
 ## Limitaciones y advertencias
 
-- Requiere exactamente 4 chips Blackhole en anillo 1x4; no funciona en configuraciones menores ni en GPUs convencionales.
-- El primer arranque construye un store EP4 de ~295 GB en NVMe, lo que exige espacio y tiempo considerables.
-- Servicio de texto unicamente, un solo usuario concurrente (max_num_seqs: 1) y contexto por defecto de 4.224 tokens: no apto para cargas multi-usuario ni contextos largos.
-- Carga en frio de ~109 s hacia GDDR6; no hay datos de latencia en caliente ni de escalado con mas usuarios.
-- Proyecto comunitario independiente, no afiliado ni respaldado por Tenstorrent Inc.; las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.
-- Uso muy limitado en Hugging Face (28 descargas, 0 likes) y actualizacion reciente; no hay evidencia de validacion en produccion.
-- No se documentan sesgos, riesgo de alucinacion ni idiomas soportados del modelo base en la informacion disponible.
-- La licencia MIT de los pesos y Apache-2.0 de los scripts permite uso comercial, pero las dependencias de software (ttnn, tensix-runner, tensix-kernels) tienen sus propias condiciones que deben revisarse.
+- Requiere hardware muy específico: 4 chips Blackhole en anillo 1x4; no es ejecutable en GPUs convencionales ni en CPU.
+- Modo de un solo usuario (`max_num_seqs: 1`) y contexto limitado a 4.224 tokens, lo que descarta cargas concurrentes o conversaciones largas.
+- Solo texto; no se documentan capacidades multimodales ni de tool calling.
+- El primer arranque exige descargar 328 GB y empaquetarlos, con un coste de tiempo y disco considerable (store de ~115 GB) y compilación de kernels antes de aceptar peticiones.
+- El rendimiento publicado se ha medido con decodificación trazada que reproduce un paso grabado, con MTP desactivado y prompt en inglés; no debe extrapolarse a otras condiciones sin volver a medir.
+- La cuantización y el empaquetado pueden introducir degradaciones de calidad frente al modelo base original; no hay evaluación publicada al respecto.
+- Licencias: los scripts y el servidor del bundle son Apache-2.0 y los pesos conservan la licencia MIT de `zai-org/GLM-5.3-Flash`; conviene revisar los términos del modelo base antes de uso comercial.
+- Proyecto comunitario independiente: no está afiliado, respaldado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas registradas de Tenstorrent Inc.
+- No hay información sobre sesgos, tasas de alucinación ni rendimiento multilingüe en la documentación disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/GLM-5.3-Flash-Strata-tt-model
+- Hugging Face: https://huggingface.co/Xylolabs/GLM-5.3-Flash-Strata-tt-model
 - Modelo base: https://huggingface.co/zai-org/GLM-5.3-Flash
-- Guia de ejecucion en Model Zoo: https://modelzoo.xylolabs.com/m/glm-5.3-flash-strata-tt-model/
+- Guía de ejecución del Model Zoo: https://modelzoo.xylolabs.com/m/glm-5.3-flash-strata-tt-model/
 - tt-model-manager: https://github.com/tenstorrent/tt-model-manager
 - tt-strata: https://github.com/XylolabsInc/tt-strata
 - tensix-runner: https://github.com/XylolabsInc/tensix-runner
 - tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
-- tensix-bfp-gptq (assets del proyecto): https://github.com/XylolabsInc/tensix-bfp-gptq
+- tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq

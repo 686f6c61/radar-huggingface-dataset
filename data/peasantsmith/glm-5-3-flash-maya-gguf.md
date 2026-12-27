@@ -2,98 +2,112 @@
 
 ## Resumen
 
-GLM-5.3-Flash-Maya-GGUF es un conjunto de cuantizaciones GGUF del modelo zai-org/GLM-5.3-Flash, publicado por el usuario peasantsmith en el marco de Project Maya. El modelo base es un transformer de mezcla de expertos (MoE) de 321.000 millones de parámetros totales con aproximadamente 18.000 millones activos por token, desarrollado por Z.ai (zai-org). Esta ficha cubre específicamente la distribución cuantizada, no los pesos originales en FP8.
+GLM-5.3-Flash-Maya-GGUF es una coleccion de cuantizaciones GGUF del modelo zai-org/GLM-5.3-Flash, un modelo de lenguaje de tipo mixture-of-experts (MoE) con 321.000 millones de parametros totales y aproximadamente 18.000 millones activos por token, desarrollado por Z.ai. Las cuantizaciones las publica el usuario peasantsmith bajo el paraguas de Project Maya, un proyecto orientado a ejecutar modelos MoE de gran tamano combinando VRAM, RAM y SSD como jerarquia de memoria. El repositorio agrupa cinco variantes (Maya-XS, Maya-S, Maya-S24, Maya-M y Maya-L) que cubren desde 73,4 GB hasta 156,3 GB de pesos.
 
-La aportación principal del repositorio es ofrecer cinco variantes (Maya-XS, Maya-S, Maya-S24, Maya-M y Maya-L) que reducen el peso del modelo desde los 156,3 GB de la variante más grande hasta los 73,4 GB de la más pequeña, manteniendo entre el 92,4 % y el 99,2 % de la precisión del modelo completo en tareas zero-shot (ARC, HellaSwag, WinoGrande y PIQA). Están diseñadas para ejecutarse con una estrategia de offloading por capas entre GPU, RAM y SSD, de modo que un equipo con 64 GB de RAM y una tarjeta de 24 GB puede ejecutar Maya-XS a 128K de contexto.
+El punto de partida no es un fichero ya cuantizado, sino la propia release FP8 de Z.ai, lo que reduce la perdida acumulada de precision. Las cinco variantes incorporan la capa NextN (MTP) del modelo original, habilitando decodificacion especulativa en los engines que la soportan, e incluyen por separado el torre de vision en F16 junto al tokenizador para tareas multimodales. La variante Maya-L conserva, segun el autor, el 99,2 % de la exactitud del modelo FP8 en tareas zero-shot (ARC, HellaSwag, WinoGrande, PIQA).
 
-El interés actual del repositorio radica en que hace viable en hardware de consumo un MoE de 321.000 millones de parámetros con capacidades de visión, tool calling y decodificación especulativa mediante la capa NextN (MTP) incluida en las cinco variantes. La licencia es MIT, lo que permite uso comercial sin restricciones adicionales.
+Es relevante ahora porque demuestra que un MoE de 321.000 millones de parametros puede ejecutarse en equipos de consumo con una o dos GPU de 24 GB y 30 GB de RAM, apoyandose en el offload selectivo de expertos a RAM y SSD. El repositorio acumula 2.479.859 descargas y 149 likes, licencia MIT y pipeline de generacion de texto.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de mezcla de expertos (MoE) con atención KDA y MLA/DSA |
-| Parámetros totales | 321 000 000 000 (modelo base GLM-5.3-Flash); 1 171 080 448 según safetensors del repo (corresponde a los tensores no cuantizados auxiliares) |
-| Parámetros activos | Aproximadamente 18 000 000 000 por token |
-| Longitud de contexto | 128K tokens (configuración de referencia con KV cache en int8 para Maya-XS) |
-| Tipos de cuantización | IQ1_S, IQ2_XXS, IQ2_S, IQ3_XXS, IQ3_S, IQ4_XS, Q2_K, Q3_K, Q4_K, Q5_K, Q6_K, Q8_0, F16, F32 (mezcladas por tensor) |
-| Idiomas soportados | No disponible (la model card menciona calibración en inglés, japonés y chino, pero no declara lista oficial de idiomas) |
+| Arquitectura | Mixture-of-experts (MoE) tipo Transformer con atencion KDA y MLA/DSA, tres capas densas y capa NextN (MTP) |
+| Parametros totales | 321.000 millones (según model card) |
+| Parametros activos | Aproximadamente 18.000 millones por token |
+| Longitud de contexto | Hasta 128K (medido en Maya-XS con cache KV en int8) |
+| Tipos de cuantizacion | GGUF: IQ1_S, IQ2_XXS, IQ2_S, IQ3_XXS, IQ3_S, IQ4_XS, Q2_K, Q3_K, Q4_K, Q5_K, Q6_K, Q8_0 y F32 (segun tensor) |
+| Idiomas soportados | No disponible (los datos de calibracion mencionan ingles, japones y chino) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (multiparte, de 2 a 4 shards por variante) más `mmproj` F16 para visión |
+| Formato de pesos | GGUF (safetensors disponible en el modelo base zai-org/GLM-5.3-Flash) |
+
+Tamano del repositorio: 819,0 GB. Variantes y tamanos:
+
+| Variante | Tamanos | Uso previsto |
+|---|---:|---|
+| Maya-XS | 73,4 GB | PC con 64 GB de RAM y una GPU de 24 GB, contexto 128K, cache KV int8 |
+| Maya-S | 96,5 GB | Pool de memoria compartido entre RAM y VRAM |
+| Maya-S24 | 94,7 GB | GPUs de 24 GB (RTX 3090 / 4090); hasta un 14 % mas rapido en decodificacion |
+| Maya-M | 116,0 GB | Pool de memoria mayor; calibrado hacia tool calling y codigo front-end |
+| Maya-L | 156,3 GB | Pool de memoria mas grande; 99,2 % de la exactitud del modelo FP8 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 42 capas MoE y tres capas densas, atención híbrida que combina KDA (Kimi Delta Attention) con MLA/DSA, y una capa NextN (Multi-Token Prediction) que habilita decodificación especulativa en motores compatibles. Los pesos originales se distribuyen en FP8, y las cuantizaciones Maya se generan directamente desde esa release FP8, no desde una recuantización intermedia.
+El modelo base es un Transformer MoE de 321.000 millones de parametros con unos 18.000 millones activos por token, 42 capas MoE, tres capas densas y atencion con proyecciones KDA y MLA/DSA. Incluye una capa NextN (Multi-Token Prediction) que permite decodificacion especulativa. El repositorio cuantizado conserva esa capa en las cinco variantes y anade un torre de vision en F16 (`mmproj-GLM-5.3-Flash-F16.gguf`) y un tokenizador separado para el codificador.
 
-El proceso de cuantización sigue parcialmente la receta del IST Austria DAS Lab: se calcula una importance matrix por experto individual (no por capa) a partir de 128 secuencias de 2 048 tokens en la plantilla de chat de GLM, con trazas de razonamiento, código web (HTML/CSS/JS, three.js, WebGL), tool calls y chat multilingüe. Maya-XS usa una calibración ocho veces mayor (1 024 secuencias) con sesgo hacia tool calls, código, trazas agénticas y chat en inglés, japonés y chino. Los expertos enrutados se redondean con error-feedback de estilo GPTQ contra las estadísticas de entrada de cada experto, y los bits por capa se asignan según un escaneo de sensibilidad. Los tensores pequeños (router, normas, pesos de mezcla de streams) se mantienen en F32, y las proyecciones KDA pequeñas y el indexador DSA en Q8_0.
+Las cuantizaciones se construyen desde la release FP8 de Z.ai empleando una receta inspirada en IST Austria DAS Lab (GPTQ-style error-feedback rounding) aplicada experto por experto: cada experto se redondea frente a sus propias estadisticas de entrada derivadas del modelo FP8, no frente a una matriz de importancia compartida por capa. La calibracion usa 128 secuencias de 2.048 tokens en la plantilla de chat de GLM (chat, chat multilingue, razonamiento, codigo web y llamadas a herramientas); Maya-XS amplia esto a 1.024 secuencias con mayor peso en tool calls, codigo, trazas agénticas y chats multilingues (ingles, japones, chino), y ajusta los bits por capa mediante un escaneo de sensibilidad. Maya-M y Maya-L se calibran con pesos adicionales hacia tool calling y codigo front-end. No se especifican detalles del entrenamiento original del modelo base (tokens, composicion del dataset, RLHF/DPO): no disponible.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso con modo de pensamiento (bloques de razonamiento incluidos en la plantilla de chat).
-- Generación de código en múltiples lenguajes, con calibración específica hacia código front-end (HTML/CSS/JS, three.js, canvas, WebGL).
-- Tool calling y function calling, con calibración dirigida en Maya-M y Maya-L.
-- Capacidades de visión mediante el proyector `mmproj-GLM-5.3-Flash-F16.gguf` (torre de visión y proyector en F16 extraídos de los pesos oficiales).
-- Decodificación especulativa nativa gracias a la capa NextN (MTP) incluida en las cinco variantes.
-- Capacidades multilingües (inglés, japonés y chino presentes en la calibración; lista oficial no disponible).
-- Soporte de agentes y trazas agénticas (la calibración de Maya-XS incluye trazas de agente).
-- Extracción de características (tag `feature-extraction` en el repositorio).
+- Generacion de texto con modo de razonamiento (bloques de pensamiento en la plantilla de chat).
+- Razonamiento multi-paso y trazas agénticas.
+- Generacion de codigo, incluido codigo web (HTML/CSS/JS, three.js, WebGL, canvas).
+- Tool calling y function calling, con calibracion especifica en Maya-M y Maya-L.
+- Capacidades multimodales de vision mediante el torre y proyector F16 incluidos.
+- Soporte multilingue (la calibracion menciona ingles, japones y chino; el resto no disponible).
+- Decodificacion especulativa habilitada por la capa NextN (MTP) cuando el engine la aprovecha.
+- Extraccion de caracteristicas (tag `feature-extraction`).
+- Contexto extensible hasta 128K con la cache KV en int8 segun la configuracion recomendada en Maya-XS.
 
 ## Casos de uso
 
-- Asistencia de código en local: Maya-M y Maya-L están calibradas hacia código front-end y tool calls, por lo que pueden integrarse en un IDE o pipeline de CI/CD para autocompletado, generación de tests y refactorización sin enviar código a un servicio externo.
-- Agentes autónomos con tool calling: la capa NextN permite decodificación especulativa y el modelo soporta function calling, lo que lo hace adecuado para orquestadores de agentes que encadenan llamadas a APIs y ejecutan tareas multi-paso.
-- Análisis de documentos largos: con 128K de contexto y KV cache en int8, Maya-XS puede procesar contratos, informes o bases de código extensas en un equipo de 64 GB de RAM y una GPU de 24 GB.
-- Procesamiento de imágenes con texto: mediante el proyector `mmproj` F16, el modelo puede describir capturas, extraer texto de diagramas o responder preguntas sobre figuras en flujos de documentación técnica.
-- Despliegue en estaciones de trabajo con VRAM limitada: Maya-S24 está optimizada para tarjetas de 24 GB (RTX 3090/4090), con hasta un 14 % más de velocidad de decodificación que Maya-S en ese hardware, lo que la hace apta para prototipado y demos internas.
-- Generación de código web interactivo: la calibración incluye escenas three.js, animaciones canvas y WebGL, por lo que puede generar demos visuales y prototipos de interfaz directamente ejecutables.
-- Chat multilingüe interno: la calibración cubre inglés, japonés y chino, lo que permite desplegar un asistente corporativo en esas lenguas sin depender de APIs externas.
+- Asistencia de programacion agéntica integrada en IDE o CLI: el modelo soporta tool calling y razonamiento multi-paso, y la calibracion de Maya-M y Maya-L prioriza tool calls y codigo front-end, lo que encaja con flujos de edicion de repositorios y generacion de paginas web completas.
+- Ejecucion local en estacion de trabajo con una RTX 4090 y 64 GB de RAM: Maya-XS o Maya-S24 permiten levantar un modelo de 321.000 millones sin servidores con offload de expertos a RAM (y SSD opcional en el resto de variantes), manteniendo hasta 128K de contexto.
+- Investigacion sobre cuantizacion de MoE: la receta basada en error-feedback por experto desde FP8 sirve como base reproducible para estudiar sensibilidad por capa y perdida de exactitud.
+- Evaluacion de decodificacion especulativa: la capa NextN incluida permite medir ganancias de throughput en engines compatibles con draft nativo.
+- Procesamiento de documentos con vision: el torre F16 permite preguntas sobre imagenes y capturas, util en flujos de revision de interfaces o analisis de diagramas.
+- Servicio de atencion tecnica multilingue: contexto largo (128K) y capacidad de tool calling permiten construir conversaciones multi-turno con acceso controlado a APIs.
+- Analisis de codigo y generacion de pruebas en pipelines de CI: el modelo puede usarse en modo batch para generar tests o revisar diffs, con cuantizacion Maya-M/L para priorizar calidad en tool calls.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son de retención de precisión frente al modelo completo en FP8, medidos en tareas zero-shot (ARC, HellaSwag, WinoGrande, PIQA). No se han publicado resultados absolutos de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor reporta unicamente metricas relativas de exactitud frente al modelo FP8 en tareas zero-shot (ARC, HellaSwag, WinoGrande, PIQA):
 
-| Variante | Tamaño | Precisión retenida vs. FP8 | Notas |
-|---|---:|---:|---|
-| Maya-XS | 73,4 GB | 92,4 % | Cabe en 64 GB de RAM + 1 GPU de 24 GB a 128K de contexto con KV cache int8 |
-| Maya-S | 96,5 GB | 97,9 % | Expertos enrutados a ~2 bits (IQ2_XXS/IQ2_S), atención y expertos compartidos en Q6_K |
-| Maya-S24 | 94,7 GB | 97,7 % | Hasta un 14 % más rápida en decodificación en tarjetas de 24 GB; atención y expertos compartidos en Q4_K |
-| Maya-M | 116,0 GB | 97,9 % | Más cercana al modelo completo token a token; expertos de 2 a 3 bits; calibrada hacia tool calls y código front-end |
-| Maya-L | 156,3 GB | 99,2 % | Expertos de 3 a 4 bits (IQ3_S/IQ4_XS), Q5_K en capas sensibles |
+| Variante | Exactitud relativa frente a FP8 | Tamano |
+|---|---:|---:|
+| Maya-L | 99,2 % | 156,3 GB |
+| Maya-S | 97,9 % | 96,5 GB |
+| Maya-M | 97,9 % (mas cerca token a token del modelo completo) | 116,0 GB |
+| Maya-S24 | 97,7 % | 94,7 GB |
+| Maya-XS | 92,4 % | 73,4 GB |
+
+El autor menciona hasta un 14 % mas de velocidad de decodificacion en Maya-S24 sobre GPUs de 24 GB frente a las variantes con expertos mas anchos, aunque no aporta cifras absolutas (tokens/s).
 
 ## Requisitos de hardware
 
-- VRAM estimada: no es posible dar una cifra única porque el diseño depende de offloading por capas entre GPU, RAM y SSD. Las variantes van de 73,4 GB a 156,3 GB de peso total.
-- Configuración mínima documentada: 64 GB de RAM y una GPU de 24 GB para Maya-XS a 128K de contexto con KV cache en int8.
-- Configuración de referencia de las mediciones: dos GPUs con 30 GB de RAM en total (según la model card).
-- GPU recomendadas: RTX 3090 y RTX 4090 (24 GB) para Maya-S24; tarjetas con más VRAM reducen la dependencia de RAM y SSD. No se especifican A100 ni H100 en la información disponible.
-- Cabe en GPU de consumo: sí, Maya-S24 y Maya-XS están diseñadas explícitamente para tarjetas de 24 GB.
-- Opciones de despliegue: motores compatibles con GGUF y con decodificación especulativa basada en capa NextN (MTP). La model card no enumera motores concretos; llama.cpp y Ollama son compatibles con el formato, pero no se confirma en la información disponible el soporte de vLLM ni TGI para estas cuantizaciones.
-- Latencia y throughput: no disponible, salvo la indicación cualitativa de que Maya-S24 es hasta un 14 % más rápida en decodificación que Maya-S en tarjetas de 24 GB.
+- VRAM: depende de la variante y del reparto VRAM/RAM/SSD. El autor mide con dos GPU de 24 GB y 30 GB de RAM, manteniendo en GPU los expertos mas usados, en RAM los siguientes y en SSD el resto.
+- GPU recomendadas: RTX 3090 o RTX 4090 (24 GB) como minimo realista; para Maya-L hace falta un pool de memoria mayor (por ejemplo 156 GB repartidos entre varias GPU y RAM).
+- Maya-XS cabe en un PC con 64 GB de RAM y una GPU de 24 GB, validado a 128K de contexto con cache KV en int8.
+- Maya-S24 esta optimizado para GPU de 24 GB; con 4 bits en atencion y expertos compartidos, deja ~1,5 GB extra para expertos en GPU.
+- Despliegue: GGUF es compatible con llama.cpp, Ollama y engines que soporten offload de expertos y decodificacion especulativa via NextN. El torre de vision requiere un runtime que cargue `mmproj` (llama.cpp server/CLI con soporte multimodal). No se menciona soporte especifico para vLLM o TGI en la informacion disponible.
+- Latencia y throughput: no disponible (solo se menciona la mejora relativa del 14 % en Maya-S24).
+- Nota: el contador de parametros significativos no se debe usar para inferir tamano de pesos ni VRAM; usa los tamanos de fichero reportados (73,4-156,3 GB).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Rendimiento relativo |
 |---|---|---|---|---|---|
-| GLM-5.3-Flash-Maya-GGUF (este) | 321B totales / ~18B activos | 128K | MIT | GGUF multiparte | Cinco variantes de 73,4 a 156,3 GB; visión y MTP incluidas |
-| zai-org/GLM-5.3-Flash (base) | 321B totales / ~18B activos | No disponible | No disponible | FP8 | Pesos oficiales de referencia; precisión completa |
-| Otras cuantizaciones GGUF de GLM-5.3-Flash | 321B totales / ~18B activos | No disponible | No disponible | GGUF | No se dispone de datos comparativos en la información proporcionada |
+| GLM-5.3-Flash-Maya (Maya-L) | 321 B totales / ~18 B activos | Hasta 128K | MIT | GGUF | 99,2 % del FP8 |
+| GLM-5.3-Flash-Maya (Maya-S) | 321 B / ~18 B activos | Hasta 128K | MIT | GGUF | 97,9 % del FP8 |
+| GLM-5.3-Flash (modelo base, FP8) | 321 B / ~18 B activos | No disponible | No disponible | Safetensors FP8 | Referencia |
+| Modelos MoE comparables mismos tamanos | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de información sobre modelos alternativos de otros fabricantes con tamaño y arquitectura comparables en la documentación consultada.
+No se han identificado en la informacion proporcionada alternativas concretas de la misma categoria con datos comparables; el modelo base zai-org/GLM-5.3-Flash es la referencia directa.
 
 ## Limitaciones y advertencias
 
-- Las cifras de retención de precisión (92,4 % a 99,2 %) son relativas al modelo FP8 en cuatro tareas zero-shot; no garantizan un comportamiento equivalente en razonamiento complejo, matemáticas o código de producción.
-- Maya-XS pierde aproximadamente un 7,6 % de precisión frente al modelo completo y está pensada como opción de compromiso cuando no caben Maya-S o Maya-S24.
-- El rendimiento depende fuertemente del hardware: la estrategia de offloading a RAM y SSD introduce latencia variable y difícil de predecir entre máquinas.
-- La model card advierte de que cada máquina es distinta y que más memoria implica más velocidad; no hay cifras de latencia absoluta publicadas.
-- No se declara una lista oficial de idiomas soportados; la presencia de inglés, japonés y chino en la calibración no implica calidad equivalente en castellano.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan evaluaciones específicas de factualidad.
-- Sesgos conocidos: no disponible.
-- La licencia MIT del repositorio de cuantización no exime de verificar la licencia del modelo base zai-org/GLM-5.3-Flash, que no se detalla en la información proporcionada.
-- El tamaño del repositorio (819 GB) implica requisitos de almacenamiento considerables si se descargan todas las variantes.
+- Las cuantizaciones de muy baja precision (especialmente Maya-XS con expertos alrededor de 1,5 bits y Maya-S/S24 con ~2 bits) degradan la exactitud: Maya-XS pierde aproximadamente un 7,6 % frente al FP8 en tareas zero-shot.
+- Los casos de uso con poco margen de error (matematicas, razonamiento profundo, tool calling critico) se benefician de Maya-M o Maya-L; en Maya-XS la eleccion de bits sigue un escaneo de sensibilidad y no garantiza paridad con FP8 en todas las tareas.
+- Las pruebas del autor se han hecho en un conjunto limitado de hardware (dos GPU de 24 GB y 30 GB de RAM); el rendimiento dependera fuertemente de la relacion VRAM/RAM/SSD del equipo, con penalizaciones si hay que leer expertos desde SSD.
+- La model card no aporta datos sobre sesgos del modelo base, idiomas soportados oficialmente ni evaluaciones de seguridad. Si se usa en produccion, hay que evaluar alucinaciones y sesgos por cuenta propia.
+- La licencia MIT cubre el paquete cuantizado; conviene revisar tambien la licencia del modelo base zai-org/GLM-5.3-Flash antes de desplegar en entornos comerciales.
+- La variante Maya-M y Maya-L estan calibradas con peso adicional hacia tool calls y codigo front-end, lo que puede introducir sesgos en tareas generales.
+- El tamano del repositorio (819 GB) es muy alto; descargar solo la variante deseada, no el conjunto completo.
+- La model card incluye un enlace a un servicio de API de terceros con enlace de referido; no es parte del repositorio y conviene tratarlo con cautela.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/peasantsmith/GLM-5.3-Flash-Maya-GGUF
 - Modelo base: https://huggingface.co/zai-org/GLM-5.3-Flash
-- IST Austria DAS Lab (receta de cuantización): https://huggingface.co/ISTA-DASLab
+- Perfil de ISTA-DASLab (receta base): https://huggingface.co/ISTA-DASLab
+- Servicio de API alternativo mencionado en la model card (terceros, enlace de referido): https://aimlapi.com/app/auth/sign-up?ref=2MLBBNWW

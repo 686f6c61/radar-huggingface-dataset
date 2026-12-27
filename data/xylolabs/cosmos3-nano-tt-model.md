@@ -2,103 +2,101 @@
 
 ## Resumen
 
-Cosmos3-Nano-tt-model es un empaquetado de despliegue de `nvidia/Cosmos3-Nano` para aceleradores Tenstorrent Blackhole, publicado por Xylolabs. No es un modelo entrenado desde cero: se trata de un bundle de inferencia (scripts, manifiesto y pesos cuantizados) que permite ejecutar el modelo base en una o varias chips Blackhole (P150, p300 y configuraciones multi-chip) mediante `tensix-runner` y `tensix-kernels` sobre `ttnn==0.83.0`, exponiendo un servidor HTTP compatible con OpenAI.
+Xylolabs/Cosmos3-Nano-tt-model es un paquete de despliegue (no un modelo entrenado desde cero) que permite ejecutar el modelo nvidia/Cosmos3-Nano sobre hardware Tenstorrent Blackhole, concretamente en un chip Blackhole P150 y en configuraciones de 2 y 4 chips (p300 y p300x2). Lo desarrolla Xylolabs Inc. y se distribuye como bundle gestionado por tt-model-manager, con scripts de instalación y servidor HTTP compatible con la API de OpenAI.
 
-La aportación principal es la cuantización a bfp8 en formato empaquetado (`text-bfp8-packed`, 9,88 GB) y la integración con el gestor `tt-model` para descargar, servir y validar el modelo con unos pocos comandos. El interés actual radica en la combinación de eficiencia energética y rendimiento en hardware no-GPU: en una sola chip P150 se miden 51,16 tokens/s con 512 tokens de entrada y 128 de salida, y en una configuración de 2 chips p300 se alcanzan 83,99 tokens/s con 104,1 ms de TTFT.
+El problema que resuelve es la portabilidad de un modelo NVIDIA a aceleradores Tensix de Tenstorrent: los pesos se empaquetan en formato bfp8 (text-bfp8-packed, 9,88 GB) y se ejecutan mediante los proyectos tensix-runner y tensix-kernels sobre ttnn 0.83.0. Los pesos reales se alojan en el repositorio hermano Xylolabs/Cosmos3-Nano-Tenstorrent-Tensix y el bundle actúa como manifiesto y capa de servicio.
 
-El modelo resultante es pragmático para entornos de laboratorio o borde con hardware Tenstorrent: servidor de una única petición simultánea (`max_num_seqs = 1`), longitud máxima de contexto de 4224 tokens, y licencia openmdw-1.1 heredada del modelo base.
+Es relevante porque demuestra inferencia de texto de un Cosmos3-Nano en una única tarjeta PCIe Blackhole con 80 W de consumo y 51 tokens/s de generación, y porque estandariza el despliegue con órdenes tt-model pull/serve/check. La arquitectura interna del modelo base y su tamaño no se detallan en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en la informacion proporcionada (modelo base `nvidia/Cosmos3-Nano`) |
-| Parametros totales | No disponible en la informacion proporcionada |
-| Parametros activos | No disponible en la informacion proporcionada |
-| Longitud de contexto | 4224 tokens (`max_model_len = 4224`) |
-| Tipos de cuantizacion | bfp8 (formato empaquetado `text-bfp8-packed`, 9,88 GB) |
-| Idiomas soportados | No disponible en la informacion proporcionada |
-| Licencia | openmdw-1.1 (pesos); scripts y manifiesto del bundle con Apache-2.0 |
-| Formato de pesos | Pesos empaquetados propios (`text-bfp8-packed`) en el repositorio complementario `Xylolabs/Cosmos3-Nano-Tenstorrent-Tensix` (commit `71c04192441a`) |
+| Arquitectura | Modelo base nvidia/Cosmos3-Nano; ejecución en aceleradores Tenstorrent Tensix/Blackhole mediante ttnn 0.83.0, tensix-runner y tensix-kernels |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | 4224 tokens (max_model_len configurado en el servidor) |
+| Tipos de cuantizacion | bfp8 (pesos text-bfp8-packed); el bundle no declara otras cuantizaciones |
+| Idiomas soportados | No disponible |
+| Licencia | openmdw-1.1 (hereda de nvidia/Cosmos3-Nano); scripts y manifiesto del bundle bajo Apache-2.0 |
+| Formato de pesos | Paquete bfp8 propietario del stack Tensix (directorio text-bfp8-packed, 9,88 GB), no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El empaquetado no documenta la arquitectura interna del modelo base (`nvidia/Cosmos3-Nano`); la información disponible solo describe el stack de inferencia: kernels Tensix (`tensix-kernels`), ejecutor `tensix-runner` y runtime `ttnn==0.83.0`, con servidor HTTP compatible con OpenAI. Los pesos se compilan de forma perezosa para cada longitud de prompt en el directorio `.tt-cache` la primera vez que se lanza el modelo, lo que implica una fase de calentamiento (compilación de kernels TT-NN) antes de que la latencia sea estable.
+El modelo base es nvidia/Cosmos3-Nano, sobre el que Xylolabs realiza un port a hardware Tenstorrent. El bundle no entrena ni afina el modelo: su aportación es el empaquetado de pesos en bfp8, los kernels Tensix (tensix-kernels) y el runner (tensix-runner) que implementan las operaciones necesarias sobre el chip Blackhole, además de un servidor HTTP compatible con OpenAI con soporte de tool calling.
 
-No hay información sobre datos de entrenamiento, número de tokens, composición del dataset ni técnicas de alineación (RLHF/DPO) en la información proporcionada. Se recomienda consultar la model card de `nvidia/Cosmos3-Nano` para dichos detalles.
+No hay información disponible sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones de entrenamiento del modelo base. Los únicos recursos técnicos documentados son: el perfil de ejecución sobre 1, 2 y 4 chips, la caché de kernels TT-NN generada por longitud de prompt (.tt-cache) y los commits fijados en install.sh. El bundle también provisiona SFPI 7.96.0 en el entorno virtual.
 
 ## Capacidades
 
-- Generación de texto en un servidor HTTP compatible con OpenAI (`tt-model serve`, puerto configurable, por defecto 20000).
-- Soporte de tool calling verificado mediante `tt-model check --tools` según el flujo de quickstart.
-- Ejecución sobre hardware Tenstorrent Blackhole en configuraciones de 1, 2 y 4 chips (P150, p300, p300x2).
-- Cuantización bfp8 empaquetada que reduce el espacio de pesos a 9,88 GB.
-- Compatibilidad con el gestor `tt-model` (descarga de pesos con `--with-weights`, arranque, chequeo y parada).
-- La model card no detalla capacidades específicas de razonamiento, matemáticas, código ni idiomas; consúltese el modelo base para dicha información.
+- Generación de texto mediante servidor HTTP compatible con la API de OpenAI.
+- Soporte de tool calling / function calling; el comando tt-model check --tools valida esta capacidad y, desde el 2026-12-27, las etiquetas de herramienta se conservan en las respuestas.
+- Ejecución en aceleradores Tenstorrent Blackhole P150 (1 chip), p300 (2 chips) y p300x2 (4 chips).
+- Despliegue reproducible con tt-model pull, tt-model serve, tt-model check y tt-model stop.
+- Ejecución verificable en cliente automatizado: se ofrece un prompt en inglés ("Run https://huggingface.co/Xylolabs/Cosmos3-Nano-tt-model in tt-model. Follow 'Slowstart for humans' on its card.") para agentes de codificación.
+- Capacidades de razonamiento, matemáticas, visión, audio o multilingüismo: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia en borde con bajo consumo energético: sirve como endpoint de generación de texto compatible con OpenAI dentro de una máquina QuietBox 2 o una Blackhole P150, con potencia medida de 80,1–249,6 W según configuración.
-- Prototipado en laboratorio sobre hardware Tenstorrent: el flujo `tt-model pull --with-weights` + `tt-model serve` permite tener un endpoint listo en minutos sin tocar el stack de CUDA.
-- Servicio de asistente conversacional en modo monousuario: dado `max_num_seqs = 1` y contexto de 4224 tokens, encaja en utilidades internas o demos donde la concurrencia es baja.
-- Integración con agentes y tool calling: el soporte de herramientas y la API compatible con OpenAI permiten conectar el modelo a clientes tipo OpenAI SDK y frameworks de agentes en un entorno aislado.
-- Despliegue en arquitecturas no-GPU (Blackhole) como alternativa a accelerator de NVIDIA para pruebas de portabilidad de modelos.
-- Evaluación de cuantización bfp8 en producción: útil para medir deriva de exactitud (KL divergence, answer-check) entre el original y la versión empaquetada; esta comparativa se publica en el repositorio `Xylolabs/Cosmos3-Nano-Tenstorrent-Tensix`.
+- Despliegue en hardware de bajo consumo: el perfil p150 ejecuta el modelo con 80,1 W de potencia y 51,16 tokens/s de generación (ISL 512, OSL 128), lo que lo hace adecuado para nodos periféricos o entornos con límite térmico donde una GPU dedicada no es viable.
+- Evaluación de portabilidad de modelos NVIDIA en aceleradores Tenstorrent: permite medir TTFT, pp y tg del mismo modelo base en 1, 2 y 4 chips y extrapolar escalado antes de comprometer hardware.
+- Servicio de texto monohilo para prototipos: el servidor OpenAI single-request (max_num_seqs = 1) sirve para demos internas, pruebas de integración y validación de clientes que hablen esa API.
+- Pruebas de tool calling en entornos integrados: el servidor expone tool tags y la validación tt-model check --tools permite comprobar el contrato de funciones antes de conectar agentes.
+- Generación de texto con ventana acotada: con max_model_len = 4224 y OSL 128 probado, encaja en tareas de resúmenes cortos, reescritura, clasificación o extracción sobre prompts de hasta unos 4.000 tokens.
+- Sistemas de agentes automatizados que operan sobre el host: la combinación de tt-model-manager y el check integrado permite que un agente de código provisione, arranque, valide y detenga el servicio sin intervención manual.
+- Gestión de la caché de compilación: dado que la primera ejecución compila kernels TT-NN por longitud de prompt en .tt-cache, el caso de uso de benchmarking debe precalentar longitudes típicas antes de medir latencia real de servicio.
 
 ## Benchmarks y rendimiento
 
-Datos medidos en QuietBox 2 (4x Blackhole `p300c`, 180 W TDP, `ttnn==0.83.0`) con ISL = 512 y OSL = 128:
+Datos de rendimiento medidos en QuietBox 2 (4x Blackhole p300c, TDP 180 W, ttnn 0.83.0) con ISL 512, OSL 128 y 1 usuario concurrente:
 
-| Perfil | ISL | OSL | Usuarios | TTFT (ms) | pp (tok/s) | tg (tok/s) | W | J/tok | Notas |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| p150 | 512 | 128 | 1 | 146,6 | 3.492,8 | 51,16 | 80,1 | 1,483 | 1-chip `text-bfp8-packed` (d4096: 44,94) |
-| p300 | 512 | 128 | 1 | 104,1 | 4.918,8 | 83,99 | 154,5 | 1,727 | 2-chip `text-bfp8-packed` (d4096: 74,93) |
-| p300x2 | 512 | 128 | 1 | 72,9 | 7.020,4 | 97,80 | 249,6 | 2,435 | 4-chip `text-bfp8-packed` (d4096: 87,86) |
+| Perfil | Chips | TTFT (ms) | pp (tok/s) | tg (tok/s) | Consumo (W) | J/tok | Notas |
+|---|---:|---:|---:|---:|---:|---:|---|
+| p150 | 1 | 146,6 | 3492,8 | 51,16 | 80,1 | 1,483 | text-bfp8-packed (d4096: 44,94) |
+| p300 | 2 | 104,1 | 4918,8 | 83,99 | 154,5 | 1,727 | text-bfp8-packed (d4096: 74,93) |
+| p300x2 | 4 | 72,9 | 7020,4 | 97,80 | 249,6 | 2,435 | text-bfp8-packed (d4096: 87,86) |
 
-Donde `pp` es el throughput de prefill, `tg` el de decodificación y `W`/`J/tok` el consumo energético por token. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible; el repositorio complementario menciona KL divergence y answer-check accuracy sin cifras en la model card.
+El autor remite al repositorio Xylolabs/Cosmos3-Nano-Tenstorrent-Tensix para divergencia KL y precisión de comprobación de respuestas. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Acelerador Tenstorrent Blackhole: P150 (1 chip), p300 (2 chips) o p300x2 (4 chips; QuietBox 2 con `p300c` a 180 W TDP).
-- Sistema operativo Linux x86_64 y driver TT-KMD >= 2.11.
-- Pesos: 9,88 GB en formato `text-bfp8-packed` (requiere ~10 GB de almacenamiento libre del repositorio `Xylolabs/Cosmos3-Nano-Tenstorrent-Tensix`).
-- Runtime: `ttnn==0.83.0` y SFPI 7.96.0 (instalado por `install.sh` en el entorno virtual del bundle si es necesario).
-- No aplica CUDA ni GPUs convencionales: las configuraciones de A100, H100 o RTX 4090 no son compatibles con este paquete.
-- Despliegue mediante `tt-model` (gestor oficial de Tenstorrent) con servidor HTTP compatible con OpenAI; no se menciona vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput orientativos (ISL 512, OSL 128, 1 usuario): de 146,6 ms TTFT / 51,16 tok/s en P150 a 72,9 ms TTFT / 97,80 tok/s en p300x2.
-- Primer arranque más lento por compilación de kernels TT-NN en `.tt-cache` para cada longitud de prompt.
+- Accelerator: Tenstorrent Blackhole obligatorio. Perfil mínimo: una tarjeta P150 (1 chip). Escalado a p300 (2 chips) y p300x2 (4 chips); medido sobre QuietBox 2 con 4x p300c y TDP de 180 W.
+- Sistema operativo y software: Linux x86_64, TT-KMD >= 2.11, tt-model-manager, ttnn 0.83.0; el instalador provisiona SFPI 7.96.0 en el entorno virtual si no está presente.
+- Almacenamiento: pesos text-bfp8-packed de 9,88 GB (revisión 71c04192441a) más el espacio de la caché .tt-cache para kernels compilados por longitud de prompt.
+- Consumo: 80,1 W en p150, 154,5 W en p300 y 249,6 W en p300x2 con la carga medida.
+- No aplica VRAM de GPU convencional (A100, H100, RTX 4090): el modelo está portado a Tensix y el bundle no documenta ejecución en CUDA.
+- Despliegue: flujo oficial con tt-model pull --with-weights, tt-model serve --port 20000 y clientes OpenAI-compatibles; los tags mencionan vllm, pero el README describe el servidor HTTP propio sobre ttnn.
+- Latencia y throughput: 146,6 ms de TTFT y 51,16 tok/s en 1 chip; 104,1 ms y 83,99 tok/s en 2; 72,9 ms y 97,80 tok/s en 4. La primera ejecución penaliza por compilación de kernels.
 
 ## Comparativa con modelos similares
 
-| Aspecto | Cosmos3-Nano-tt-model | nvidia/Cosmos3-Nano (base) | Otros empaquetados Tenstorrent | Modelos de referencia en GPU |
-|---|---|---|---|---|
-| Parametros | No disponible | No disponible | No disponible | No disponible |
-| Contexto | 4224 tokens (limite del servidor) | Limitado por el modelo base | Variable | Variable |
-| Rendimiento | 51,16–97,80 tok/s segun chips | Depende del runtime NVIDIA | No disponible | No disponible |
-| Licencia | openmdw-1.1 | openmdw-1.1 | Variable | Variable |
-| Disponibilidad | Empaquetado para Tenstorrent Blackhole | Pesos originales para stack NVIDIA | Dependiente del autor | Amplia en GPU |
+| Modelo | Hardware | Contexto | Rendimiento (tg) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Xylolabs/Cosmos3-Nano-tt-model (p150) | 1x Blackhole P150 | 4224 tok | 51,16 tok/s, 80,1 W | openmdw-1.1 (pesos), Apache-2.0 (scripts) | HF, en fecha de creación con 0 descargas |
+| Xylolabs/Cosmos3-Nano-tt-model (p300x2) | 4x Blackhole | 4224 tok | 97,80 tok/s, 249,6 W | openmdw-1.1 / Apache-2.0 | Mismo bundle |
+| nvidia/Cosmos3-Nano | Plataforma NVIDIA (no detallada) | No disponible | No disponible | openmdw-1.1 | HF |
+| Xylolabs/Cosmos3-Nano-Tenstorrent-Tensix | Blackhole, pesos bfp8 | No disponible | Métricas KL y answer-check | openmdw-1.1 | HF |
 
-No se dispone de modelos comparables documentados en la información proporcionada con cifras equiparables fuera de las propias variantes de Xylolabs (p150, p300, p300x2).
+No hay comparación de calidad con otros modelos del mismo tamaño porque los parámetros y los benchmarks del modelo base no están disponibles.
 
 ## Limitaciones y advertencias
 
-- Servidor de una única petición simultánea: `max_num_seqs = 1`; no apto para cargas con concurrencia real sin agregar una capa de colas o enrutado.
-- Contexto máximo limitado a 4224 tokens (`max_model_len = 4224`).
-- Primer arranque requiere compilación de kernels TT-NN por cada longitud de prompt y los artefactos resultantes se almacenan en `.tt-cache`; puede tardar y ocupar disco.
-- Requiere hardware Tenstorrent Blackhole y Linux x86_64 con TT-KMD >= 2.11; no es portable a GPUs convencionales ni a otros backends.
-- El bundle y los pesos no son un modelo entrenado por el autor; las capacidades reales son las del modelo base `nvidia/Cosmos3-Nano`, cuyos sesgos y tasas de alucinación no están documentados en la información disponible.
-- No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, etc.) en la model card, por lo que el rendimiento frente a otros modelos no puede compararse de forma directa.
-- Idiomas soportados no disponibles explícitamente: no se garantizan capacidades multilingües fuera de las del modelo base.
-- Restricciones de licencia: los pesos siguen `openmdw-1.1`; revisar los términos específicos del modelo base antes de uso comercial. Los scripts y el manifiesto del bundle son Apache-2.0.
-- Proyecto comunitario independiente: no está afiliado, respaldado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema incipiente, sin madurez de producción demostrada fuera de su propio benchmark.
+- Servidor OpenAI de una sola petición simultánea: max_num_seqs = 1 y max_model_len = 4224; no apto para cargas de alta concurrencia sin rediseño.
+- Primera ejecución lenta: los kernels TT-NN se compilan por longitud de prompt en .tt-cache, lo que produce picos de latencia tras cada cambio de tamaño de entrada.
+- Dependencia de hardware exclusivo: requiere Linux x86_64, TT-KMD >= 2.11 y tarjetas Blackhole; no hay soporte documentado en CUDA, ROCm ni CPU.
+- Contexto reducido (4224 tokens) frente a modelos actuales con ventanas de decenas de miles de tokens.
+- Licencia de pesos: openmdw-1.1 heredada de nvidia/Cosmos3-Nano, con condiciones propias; verificar su compatibilidad con el uso comercial previsto antes de producción.
+- Riesgo de alucinación y sesgos: no se han publicado evaluaciones de calidad, sesgos ni tasas de alucinación en la información disponible.
+- Idiomas soportados no documentados; las pruebas del bundle emplean prompts en inglés.
+- Proyecto comunitario independiente, sin afiliación ni patrocinio de Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
+- Repositorio recién publicado (20/12/2026) con 0 descargas y 0 likes: madurez y soporte desconocidos.
 
 ## Enlaces
 
-- Hugging Face (bundle): https://huggingface.co/Xylolabs/Cosmos3-Nano-tt-model
-- Repositorio de pesos cuantizados: https://huggingface.co/Xylolabs/Cosmos3-Nano-Tenstorrent-Tensix
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Cosmos3-Nano-tt-model
+- Pesos: https://huggingface.co/Xylolabs/Cosmos3-Nano-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/nvidia/Cosmos3-Nano
-- Tensix-runner: https://github.com/XylolabsInc/tensix-runner
-- Tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
+- tensix-runner: https://github.com/XylolabsInc/tensix-runner
+- tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
 - tt-model-manager: https://github.com/tenstorrent/tt-model-manager
-- Repositorio de cuantización bfp-gptq (assets y utilidades): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq

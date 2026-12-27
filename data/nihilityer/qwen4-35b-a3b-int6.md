@@ -2,90 +2,91 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-int6 es una cuantización de los pesos de Qwen/Qwen4-35B-A3B publicada por el usuario nihilityer, empaquetada específicamente para el motor de inferencia nihility-iq (niq). El modelo base es un MoE de Qwen de nomenclatura 35B-A3B, y esta variante mantiene el pipeline image-text-to-text (torre visual más modelo de lenguaje), por lo que sirve tanto para texto como para imágenes. La cuantización reduce los expertos enrutados a INT6 con grupos de 64 y las proyecciones PLE a INT8 fila a fila, mientras que el resto del modelo (tronco no experto, `lm_head`, torre visual de 27 capas ViT con merger y proyecciones/norm/conv de PLE) se conserva en BF16.
+Qwen4-35B-A3B-int6 es una cuantización del modelo multimodal Qwen4-35B-A3B de Alibaba (Qwen), empaquetada por el usuario nihilityer para su motor de inferencia `niq`, orientado específicamente a GPUs Intel Arc de arquitectura DG2 (Arc A770, 16 GB de VRAM). El modelo base es un MoE de 35 000 millones de parámetros totales con 3 000 millones de parámetros activos, y esta versión comprime únicamente los tensores de expertos enrutados a INT6 (group-64) y las incrustaciones PLE a INT8, manteniendo el resto de la red y la torre de visión en BF16.
 
-El objetivo principal es ejecutar el modelo en GPUs Intel Arc con arquitectura DG2 (por ejemplo, una Arc A770 de 16 GB), usando kernels precompilados XMX/ESIMD del motor niq sobre Level Zero. El autor indica que los expertos INT6 ocupan aproximadamente 25,17 GB de memoria USM host bloqueada, por lo que recomienda al menos 32 GB de RAM de sistema. El repositorio ocupa 52,5 GB en 34 ficheros safetensors, e incluye el índice `model.safetensors.index.json`, tokenizadores, plantilla de chat y configuración de preprocesador y procesador.
+Es relevante porque demuestra una vía práctica de ejecutar modelos MoE multimodales de gran escala en hardware de consumo Intel, empleando la pila Level Zero y kernels XMX/ESIMD precompilados, con un volumen de pesos en disco de 52,5 GB y aproximadamente 25,17 GB de memoria USM en host para los expertos INT6. Se trata de un artefacto de nicho —23 descargas y 0 likes— cuyo interés principal es técnico y experimental, no de producción generalista.
 
-Es relevante porque muestra el patrón de cuantizaciones "nativas" ligadas a un motor concreto: los ficheros son safetensors estándar, pero la disposición interna de bytes de expertos y PLE está pensada para niq, no para motores genéricos como vLLM o llama.cpp. Se publica con licencia Apache-2.0 heredada del modelo base, mientras que el código del motor niq usa MIT.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (qwen4_moe) con torre visual ViT de 27 capas y merger, según la model card |
-| Parámetros totales | no disponible (el nombre indica 35B, pero no se verifica en la información proporcionada) |
-| Parámetros activos | no disponible (el nombre indica A3B; no se confirma el detalle) |
+| Arquitectura | MoE transformer multimodal (image-text-to-text), tag `qwen4_moe` |
+| Parametros totales | 35 000 millones (denominación del modelo base; recuento no verificado por la plataforma) |
+| Parametros activos | 3 000 millones (denominación del modelo base) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | INT6 group-64 en expertos enrutados; INT8 fila a fila en PLE n-gram; BF16 en tronco no experto, `lm_head`, torre visual y proyecciones/norm/conv de PLE; I64 en partes de PLE |
+| Tipos de cuantizacion | INT6 group-64 en expertos enrutados; INT8 por filas en incrustaciones PLE n-gram; BF16/I64 en el resto |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (motor niq: MIT) |
-| Formato de pesos | safetensors (34 shards; índice `model.safetensors.index.json`; torre visual en `model-visual.safetensors`) |
+| Licencia | Apache-2.0 (motor `niq` bajo MIT) |
+| Formato de pesos | safetensors (34 shards, con `model.safetensors.index.json`); sin GGUF ni contenedores personalizados |
+
+Detalles adicionales del empaquetado: cada capa de expertos (40 capas × 256 expertos) se fusiona en un único tensor `U8` `int6_slab` de forma `[256, 2457600]`, con un error RMS relativo aproximado del 2,43 %; las incrustaciones PLE se almacenan como `U8` de forma `[rows, 130]` (128 pesos INT8 más escala BF16 de 2 bytes). La torre de visión (ViT de 27 capas más merger) se sitúa en el shard independiente `model-visual.safetensors`, en BF16.
 
 ## Arquitectura y entrenamiento
 
-La model card describe la disposición de pesos de la variante cuantizada: 40 capas con 256 expertos cada una, con expertos enrutados almacenados como un único tensor `U8` llamado `int6_slab` de forma `[256, 2457600]` por capa y cuantizados en INT6 con group-64, con un error RMS relativo aproximado del 2,43 %. Las proyecciones PLE y sus normas, convoluciones y proyecciones se mantienen en BF16/I64, y los embeddings PLE n-gram se almacenan como `U8` `[rows, 130]` (128 pesos int8 más 2 bytes de escala BF16). La torre visual, con 27 capas ViT y merger, se mantiene en BF16 y en un shard separado.
+La arquitectura corresponde al modelo base Qwen4-35B-A3B: un transformer Mixture-of-Experts con 40 capas, 256 expertos enrutados por capa y 3 000 millones de parámetros activos sobre 35 000 millones totales. Además de la torre de visión (ViT de 27 capas con merger) para entrada imagen-texto, el modelo emplea incrustaciones tipo PLE (*probabilistic / positional language embeddings*) basadas en n-gramas, reconstruidas aquí en INT8 por filas. El backbone, la `lm_head` y las proyecciones, normalizaciones y convoluciones de PLE conservan la precisión original BF16 con los nombres de tensor oficiales.
 
-No se proporcionan en la información disponible detalles sobre el dataset de entrenamiento, número de tokens, proceso de alineación (RLHF/DPO) ni innovaciones de decodificación especulativa del modelo original Qwen4-35B-A3B. La información técnica disponible se centra en el empaquetado para niq, Level Zero y las GPU Intel Arc DG2, con kernels XMX/ESIMD precompilados específicamente para esa arquitectura.
+Esta versión no reentrena ni hace fine-tuning: es una cuantización post-entrenamiento del checkpoint `Qwen/Qwen4-35B-A3B`, con un pipeline específico (INT6 group-64 para expertos, INT8 para PLE) y una disposición de bytes interna diseñada para el motor `niq`. La model card no aporta datos sobre composición del dataset, número de tokens de entrenamiento ni uso de RLHF/DPO; el proceso de cuantización declara un error RMS relativo de ~2,43 % en los expertos. Se incluye además un head lineal de decisión denominado SystemOne general, vinculado por huella al modelo principal y servido mediante los endpoints `POST /v1/systemone` y `POST /v1/systemone/reload`.
 
 ## Capacidades
 
-- Generación de texto conversacional (pipeline conversational / image-text-to-text).
-- Comprensión de imágenes: la variante conserva la torre visual ViT de 27 capas en BF16 y el procesador (`processor_config.json`, `preprocessor_config.json`).
-- Razonamiento multimodal entrada imagen + texto, ya que el pipeline declarado es image-text-to-text.
-- Plantilla de chat incluida (`chat_template.jinja`), con soporte nativo de conversación.
-- Modo de razonamiento desactivable mediante la opción `--no-think` que muestra el autor en el comando de ejemplo (`niq chat --no-think`), es decir, el modelo soporta etiquetas think.
-- Servidor compatible con API de chat: el motor niq expone `niq serve --port 8091 --model-id qwen4-35b-a3b`.
-- Soporte de tool calling, agentes, matemáticas o código: no disponible en la información proporcionada.
-- Capacidades multilingües concretas: no disponible.
+- Generación de texto conversacional con etiquetas think, desactivables mediante `--no-think`.
+- Entrada multimodal imagen-texto (pipeline `image-text-to-text`), procesada por la torre ViT en BF16.
+- Razonamiento multi-paso y modo de pensamiento heredados del modelo base (sin benchmarks disponibles).
+- Inferencia local en GPU Intel Arc DG2 con kernels XMX/ESIMD optimizados y runtime Level Zero.
+- Servidor HTTP compatible con API tipo OpenAI (`niq serve`, puerto configurable, `--model-id`).
+- Endpoint de decisión integrado: `POST /v1/systemone` para cabezas lineales SystemOne y recarga en caliente.
+- Sin soporte documentado de tool calling, agentes o idiomas concretos en la información disponible.
 
 ## Casos de uso
 
-- Inferencia local en GPU Intel Arc DG2: usar `niq` con `niq chat` o `niq serve` para desplegar el modelo en una Arc A770 de 16 GB con aproximadamente 25,17 GB de expertos INT6 en memoria USM host y 32 GB de RAM de sistema.
-- Aplicaciones de visión y lenguaje en local: al conservar la torre visual ViT en BF16, el modelo puede procesar entradas de imagen y texto para tareas de descripción, preguntas visuales o asistencia multimodal donde no se dispone de GPU NVIDIA.
-- Servidor interno de chat: el comando `niq serve --port 8091 --model-id qwen4-35b-a3b` proporciona un endpoint HTTP para integrar conversaciones multi-turno con plantilla `chat_template.jinja`.
-- Experimentación con cuantizaciones low-bit: el design de `int6_slab` group-64 con ~2,43 % de error RMS relativo sirve como referencia para investigar calidad/precisión frente a BF16 en el tronco no experto.
-- Despliegue aislado con proxy corporativo: la descarga mediante `niq model download --source huggingface --proxy http://127.0.0.1:1080` o `--source hf-mirror` facilita entornos con restricciones de red, y ModelScope como alternativa directa.
-- Análisis y evaluación comparativa de MoE cuantizados: 34 shards safetensors con índice estándar permiten inspeccionar tensor a tensor la distribución BF16/INT6/INT8 y validar la reproducibilidad frente al modelo base.
+- Inferencia local multimodal en estación de trabajo con Intel Arc A770: ejecutar conversaciones imagen-texto sin GPU NVIDIA, aprovechando los kernels XMX/ESIMD precompilados para DG2 y la pila Level Zero.
+- Evaluación de cuantización INT6 de expertos MoE: comparar las respuestas de esta versión con el checkpoint BF16 original para medir el impacto de un error RMS del ~2,43 % en tareas concretas.
+- Servicio de chat privado en red interna: desplegar `niq serve` con `--model-id qwen4-35b-a3b` detrás de un proxy corporativo, evitando enviar datos a APIs externas.
+- Descarga y prueba de artefactos en entornos sin acceso a Hugging Face: usar `niq model download --source modelscope` o `--source hf-mirror`, opción pensada para redes restringidas o con proxy.
+- Prototipado de routing/decisiones con SystemOne: exponer el head lineal integrado mediante `POST /v1/systemone` para clasificar o decidir sobre entradas de forma local y recargable en caliente.
+- Investigación sobre despliegue de MoE en memoria host compartida: medir el comportamiento del modelo con ~25,17 GB de expertos INT6 residentes en USM temporalmente bloqueada y ≥ 32 GB de RAM de sistema.
+- Benchmarking de modos razonamiento frente a no razonamiento: alternar entre `niq chat` con y sin `--no-think` para cuantificar latencia y calidad sobre el mismo conjunto de prompts.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La única métrica cuantitativa de rendimiento del artefacto es el error de cuantización declarado por el autor: aproximadamente 2,43 % de RMS relativo en los tensores de expertos INT6.
 
 ## Requisitos de hardware
 
-- VRAM/GPU: Intel Arc A770 (DG2, 16 GB), con kernels XMX/ESIMD precompilados específicamente para DG2.
-- Memoria de sistema: recomendación del autor de al menos 32 GB de RAM; aproximadamente 25,17 GB de todos los expertos INT6 residentes como memoria USM host bloqueada.
-- Almacenamiento: el repositorio ocupa 52,5 GB en safetensors.
-- Sistemas operativos: Linux o Windows; el autor indica que la preparación de kernel y runtime está más completa en Linux.
-- Motor de despliegue: nihility-iq (`niq`) sobre Level Zero, disponible en binarios de GitHub Releases o compilando con `cargo build --release --workspace`. No se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI (los expertos usan un layout interno específico de niq).
-- Latencia y throughput: no disponible.
+- VRAM: precompilado y probado para Intel Arc A770 de 16 GB (DG2); los kernels XMX/ESIMD solo cubren DG2 según la model card.
+- Memoria de sistema: ≥ 32 GB de RAM recomendados, con aproximadamente 25,17 GB de expertos INT6 residentes en USM (memoria unificada compartida) bloqueada en host.
+- Tamaño en disco: 52,5 GB de repositorio repartidos en 34 shards safetensors.
+- GPU soportadas: Intel Arc DG2 (A770) como objetivo documentado. No hay datos sobre otras GPU, ni NVIDIA ni AMD, y no cabe completo en GPUs de consumo convencionales de 16-24 GB por su volumen de pesos.
+- Despliegue: únicamente el motor `niq` (binarios desde GitHub Releases o compilación con `cargo build --release --workspace`), más descarga mediante `hf download` o la CLI de ModelScope. No consta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Sistemas operativos: Linux o Windows, con el flujo de Linux descrito como el más completo.
+- Latencia y throughput: no disponibles. La model card no publica tokens por segundo ni tiempos de primera token en A770.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato | Hardware objetivo | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| nihilityer/Qwen4-35B-A3B-int6 | safetensors con layout nativo niq (INT6/INT8/BF16) | Intel Arc DG2, Level Zero | Apache-2.0 (motor MIT) | Hugging Face y ModelScope |
-| Qwen/Qwen4-35B-A3B | safetensors BF16 (modelo base) | GPUs con VRAM suficiente para BF16 | Apache-2.0 | Hugging Face |
-| Cuantizaciones GGUF del mismo base | GGUF | CPU/GPU con llama.cpp | Apache-2.0 (según derivado) | no disponible en la información proporcionada |
+| Modelo | Parametros | Contexto | Cuantizacion | Hardware objetivo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| nihilityer/Qwen4-35B-A3B-int6 | 35B totales / 3B activos | no disponible | INT6 group-64 + INT8 PLE + BF16 | Intel Arc DG2 (A770) + motor `niq` | Apache-2.0 | Hugging Face y ModelScope |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | BF16 original | GPU de datacenter o multi-GPU | Apache-2.0 | Hugging Face |
+| Otras cuantizaciones INT4/GGUF de MoE de tamaño similar | no disponible | no disponible | INT4, GGUF | NVIDIA/CPU con llama.cpp | Apache-2.0 habitualmente | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
+La comparación más directa es frente al modelo base: idéntica arquitectura y licencia, con menor huella de disco y de memoria a cambio de una pérdida de precisión no medida en benchmarks y de una dependencia estricta del motor `niq`. No hay datos en la información proporcionada que permitan comparar con alternativas concretas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Compatibilidad restringida: los tensores de expertos (`int6_slab`) y PLE tienen un layout pensado para niq; no se garantiza su carga en motores genéricos.
-- Hardware objetivo estrecho: los kernels precompilados se dirigen a Intel Arc DG2; otras GPUs no están soportadas según la model card.
-- Requisito de memoria elevado: ~25,17 GB en USM host bloqueada más 52,5 GB de descarga en disco.
-- Calidad cuantizada: los expertos INT6 group-64 introducen un error RMS relativo aproximado del 2,43 %; no hay benchmarks que cuantifiquen el impacto en tareas.
-- Idiomas y contexto: no disponibles; no se puede confirmar el soporte multilingüe ni la longitud de contexto del base.
-- Sesgos y alucinación: no se documentan en la model card; son heredados del modelo base no verificables con la información disponible.
-- Recuento de parámetros sin verificar: el nombre sugiere 35B totales y 3B activos, pero no se ha verificado el conteo real de parámetros.
-- Licencia: Apache-2.0 para los pesos (permite uso comercial); MIT para el código del motor niq. Comprobar el cumplimiento si se redistribuye.
-- Repositorio recién creado (23-12-2026) con 0 descargas y 0 likes; sin validación comunitaria publicada.
+- Dependencia fuerte del motor propietario de la familia `niq`: los patents de bytes de expertos y PLE son internos, de modo que los tensores INT6 no son consumibles por librerías estándar como `transformers`, llama.cpp o vLLM.
+- Portabilidad muy limitada: los kernels precompilados XMX/ESIMD apuntan a DG2, por lo que otras GPU Intel Arc o de terceros no están garantizadas.
+- Requisito de ~25,17 GB de memoria USM en host y ≥ 32 GB de RAM de sistema, además de 52,5 GB en disco.
+- Pérdida de precisión de cuantización en expertos (~2,43 % RMS relativo) sin evaluación de impacto en la calidad generativa.
+- Riesgo de alucinación y sesgos heredado del modelo base Qwen4-35B-A3B; no hay evaluación independiente publicada.
+- Idiomas soportados y longitud de contexto no publicados: no se puede confirmar cobertura multilingüe ni el máximo de tokens por ventana.
+- Licencia Apache-2.0 en los pesos (uso comercial permitido con atribución) y MIT para el código de inferencia; no obstante, la escasa difusión del artefacto (23 descargas, 0 likes, creado en diciembre de 2026) desaconseja su uso en producción sin validación propia.
+- El recuento de parámetros no está verificado por la plataforma; el tamaño del repositorio no debe usarse para inferir el uso de memoria en tiempo de ejecución.
+- La model card está redactada en chino y no incluye métricas de calidad, evaluaciones de seguridad ni guía de mitigación de fallos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nihilityer/Qwen4-35B-A3B-int6
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Motor niq (repositorio): https://github.com/nihilityer/niq
-- Releases de niq: https://github.com/nihilityer/niq/releases
-- Espejo en ModelScope: https://www.modelscope.cn/models/nihilityers/Qwen4-35B-A3B-int6
+- Mirror en ModelScope: https://www.modelscope.cn/models/nihilityers/Qwen4-35B-A3B-int6
+- Motor de inferencia `niq`: https://github.com/nihilityer/niq
+- Releases del binario `niq`: https://github.com/nihilityer/niq/releases

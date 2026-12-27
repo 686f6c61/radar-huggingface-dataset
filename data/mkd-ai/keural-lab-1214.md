@@ -2,93 +2,87 @@
 
 ## Resumen
 
-Keural-Lab-1214 es un checkpoint experimental de laboratorio publicado por mkd-ai bajo la etiqueta "keural". Se trata de un modelo de generacion de texto conversacional con aproximadamente 15.500 millones de parametros, distribuido en formato safetensors y con un repositorio de 62,1 GB. El propio autor lo describe como un snapshot en desarrollo ("work-in-progress"), anticipando que habra una version posterior, lo que lo situa como una pieza preliminar mas que como un lanzamiento estable para produccion.
+Keural-Lab-1214 es un checkpoint experimental de la familia Keural, publicado por el usuario mkd-ai en Hugging Face. Se trata de un modelo de generación de texto con pipeline `text-generation` y etiquetas de conversación, con aproximadamente 15.517 millones de parámetros (15,5B) según los metadatos del Hub, y un tamaño de repositorio de 62,1 GB en formato safetensors.
 
-La model card es minima: no detalla arquitectura, datos de entrenamiento, longitud de contexto, cuantizaciones ni idiomas soportados. Lo unico verificable son los resultados de evaluacion con lm-evaluation-harness (MMLU 0,666; ARC-Challenge 0,515; KMMLU 0,463) y la licencia Apache 2.0. El codigo de inferencia no esta publicado todavia y se anuncia para la version oficial.
+Es un lanzamiento de tipo "lab preview": la propia model card lo describe como una instantánea de trabajo en progreso que será sustituida por una versión posterior. La información técnica publicada es mínima (no se detallan arquitectura, contexto, datos de entrenamiento ni código de inferencia), y la evaluación se limita a tres benchmarks del `lm-evaluation-harness`: MMLU (0,666), ARC-Challenge (0,515) y KMMLU (0,463).
 
-Su relevancia es limitada pero real: sirve como referencia de evaluacion temprana de la familia Keural y como objeto de estudio para quienes siguen checkpoints de investigacion con licencia permisiva. No obstante, la ausencia de especificaciones tecnicas y de codigo de inferencia impide recomendarlo para despliegues productivos en su estado actual.
+Su relevancia es limitada: publicada bajo licencia Apache 2.0, puede servir como referencia para quienes siguen el desarrollo de Keural o quieren evaluar el checkpoint de forma temprana, pero no está presentada como un modelo listo para producción y carece de documentación operativa.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | ~15,5 mil millones (15.517.116.736 segun metadatos del Hub) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Parámetros totales | ~15,5B (15.517.116.736 según metadatos del Hub) |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (tamaño de repo: 62,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del Hub. La etiqueta "keural" sugiere una familia o linea propia del autor, pero no se especifica si se trata de un transformer denso, un MoE, un modelo hibrido o una arquitectura SSM. Tampoco se indica el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
+No se ha publicado información sobre la arquitectura del modelo en la información disponible: ni tipo de transformer, ni uso de MoE, ni mecanismos de atención. Tampoco hay datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO.
 
-No hay datos sobre innovaciones tecnicas como decodificacion especulativa, atencion lineal o mecanismos de razonamiento extendido. El unico elemento operativo mencionado es que el codigo de inferencia se publicara junto con la version oficial, lo que confirma que el checkpoint actual es un estado intermedio de desarrollo.
+Lo único documentado es el protocolo de evaluación: se usó `lm-evaluation-harness` con los conjuntos de test completos para obtener las métricas de MMLU, ARC-Challenge y KMMLU. La model card indica que el código de inferencia se publicará con el lanzamiento oficial, lo que confirma el carácter preliminar del checkpoint.
 
 ## Capacidades
 
-- Generacion de texto en modo conversacional, segun el pipeline declarado (text-generation) y la etiqueta conversational.
-- Evaluacion en tareas de conocimiento general y razonamiento (MMLU, ARC-Challenge) y en un benchmark especifico de coreano (KMMLU), lo que sugiere cierta competencia multilingue, aunque los idiomas no estan declarados oficialmente.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta modo thinking ni etiquetas think.
-- No se documenta vision, audio ni otras modalidades.
+- Generación de texto autoregresiva, según el pipeline declarado (`text-generation`).
+- Orientación conversacional, según las etiquetas del Hub (`conversational`).
+- Capacidad multilingüe: no confirmada; el idioma no está declarado en la model card, aunque se evalúa KMMLU, un benchmark de conocimiento en coreano.
+- Razonamiento y conocimiento general: medido con MMLU (0,666) y ARC-Challenge (0,515).
+- Tool calling / function calling: no disponible.
+- Soporte de agentes o razonamiento multi-paso: no disponible.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Evaluacion comparativa de checkpoints de investigacion: el modelo puede usarse como punto de referencia en pruebas internas con lm-evaluation-harness, ya que el autor publica resultados con ese arnes y conjuntos de test completos.
-- Experimentacion academica con modelos de ~15,5B: util para estudiar el comportamiento de checkpoints intermedios y comparar su evolucion frente a la version oficial anunciada.
-- Generacion de texto conversacional en entornos de prueba: el pipeline text-generation y la etiqueta conversational permiten prototipar chatbots basicos en sandbox, aunque sin garantias de estabilidad.
-- Analisis de licencias permisivas: al estar bajo Apache 2.0, sirve como caso de estudio para equipos que evaluan modelos abiertos con licencia comercial-friendly.
-- Investigacion sobre evaluacion multilingue: la inclusion de KMMLU (coreano) en la evaluacion permite estudiar el rendimiento en idiomas distintos del ingles, aunque los idiomas soportados no esten declarados.
-- Base para fine-tuning experimental: con 15,5B parametros y safetensors, es tecnicamente viable ajustarlo en infraestructura con varias GPU, siempre asumiendo que es un snapshot no final.
+- Evaluación comparativa de checkpoints de la familia Keural: el modelo está pensado como instantánea de laboratorio, por lo que su uso natural es medir la evolución del entrenamiento entre versiones usando los tres benchmarks publicados.
+- Investigación en probes de conocimiento: MMLU y ARC-Challenge permiten analizar el rendimiento en conocimiento general y razonamiento científico a escala de 15,5B de parámetros.
+- Experimentación con evaluación multilingüe en coreano mediante KMMLU, complementando las métricas en inglés.
+- Prototipado de aplicaciones conversacionales en entornos internos de I+D, siempre que el equipo asuma la falta de documentación de contexto y limpieza de datos.
+- Fine-tuning exploratorio sobre dominios concretos: al ser Apache 2.0 y safetensors, es susceptible de ajuste posterior si el equipo necesita una base experimental.
+- Referencia para estudiar el empaquetado y el tamaño de repositorio de checkpoints de 15,5B en safetensors (62,1 GB, coherente con precisión de 32 bits o múltiples variantes de pesos).
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor con lm-evaluation-harness sobre conjuntos de test completos:
+| Benchmark | Keural-Lab-1214 | Modelos comparables |
+|---|---|---|
+| MMLU | 0,666 | no disponible |
+| ARC-Challenge | 0,515 | no disponible |
+| KMMLU | 0,463 | no disponible |
 
-| Benchmark | Keural-Lab-1214 |
-|---|---|
-| MMLU | 0,666 |
-| ARC-Challenge | 0,515 |
-| KMMLU | 0,463 |
-
-No se han publicado resultados comparativos con otros modelos en la informacion disponible.
+No se han publicado resultados adicionales (HumanEval, GSM8K, etc.) ni comparaciones con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precision completa (fp16/bf16): aproximadamente 31 GB solo para pesos, mas overhead de activaciones y KV cache; en la practica se recomienda al menos 40-48 GB.
-- VRAM estimada con cuantizacion de 8 bits: aproximadamente 16 GB de pesos, viable en GPU de 24 GB con margen limitado.
-- VRAM estimada con cuantizacion de 4 bits: aproximadamente 8-9 GB de pesos, viable en GPU consumer de 12-16 GB, aunque la cuantizacion no esta documentada por el autor.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o similares para precision completa; RTX 4090 (24 GB) para 8 bits; RTX 3090/4080 para 4 bits.
-- Cabe en GPU consumer: si, en configuraciones cuantizadas, siempre que se genere o consiga una cuantizacion compatible, ya que el autor no publica GGUF ni otras variantes.
-- Opciones de despliegue: no hay codigo de inferencia publicado; al ser safetensors, seria compatible con frameworks estandar como vLLM, TGI o transformers una vez definida la arquitectura, pero esto no esta confirmado.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma oficial. Por tamaño (15,5B parámetros), la estimación orientativa es de ~31 GB en FP16/BF16, ~16 GB en cuantización de 8 bits y ~8-9 GB en cuantización de 4 bits.
+- GPU recomendadas: no especificadas. Para precisión completa serían necesarias GPUs de 40-80 GB (A100 40/80 GB, H100); para cuantización 8 bits, GPUs de 24 GB (RTX 4090, A10, L4).
+- Cabe en consumer GPU: previsiblemente sí en cuantización de 4 bits (RTX 4090, 3090 y similares con 24 GB), aunque no está verificado ni documentado.
+- Opciones de despliegue: no listadas en la model card; los pesos en safetensors son compatibles con frameworks estándar (por ejemplo vLLM o TGI) siempre que la arquitectura sea estándar, algo no confirmado.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Estado |
-|---|---|---|---|---|
-| Keural-Lab-1214 | ~15,5B | no disponible | Apache 2.0 | Checkpoint experimental, sin codigo de inferencia |
-| Alternativas de ~14-15B | no disponible | no disponible | no disponible | no disponible |
+No se ha facilitado información sobre modelos comparables de 15,5B o de la familia Keural. La tabla siguiente refleja únicamente los datos disponibles del propio modelo:
 
-No se dispone de informacion suficiente para establecer una comparativa rigurosa con modelos de la misma categoria, ya que faltan datos de arquitectura, contexto y rendimiento de referencia en la informacion proporcionada.
+| Modelo | Parámetros | Contexto | MMLU | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Keural-Lab-1214 | ~15,5B | no disponible | 0,666 | Apache 2.0 | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint experimental de laboratorio ("work-in-progress"), no una version final; el autor advierte que habra una version posterior.
-- No se publica codigo de inferencia, lo que dificulta su uso directo y obliga a reconstruir la arquitectura o esperar la version oficial.
-- No se documentan arquitectura, contexto, idiomas ni cuantizaciones, lo que impide planificar despliegues con garantias.
-- Riesgo de alucinacion no evaluado; no hay datos sobre tasas de error o calibracion.
-- Sesgos conocidos: no disponibles.
-- La evaluacion incluye KMMLU (coreano), pero los idiomas soportados no estan declarados, por lo que el alcance multilingue es incierto.
-- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion, pero al ser un snapshot sin documentacion tecnica, el riesgo de comportamiento inestable en produccion es alto.
-- Cero descargas y cero likes en el Hub en el momento de la consulta: no hay evidencia de uso comunitario ni de validacion externa.
+- Checkpoint experimental de laboratorio: la model card advierte explícitamente de que es un trabajo en progreso y que habrá una versión posterior, lo que desaconseja su uso en producción.
+- Ausencia de documentación técnica: no se informa de arquitectura, contexto, idiomas ni datos de entrenamiento, por lo que no puede evaluarse el riesgo de alucinación ni los sesgos con rigor.
+- Idiomas: no declarados; el único indicio multilingüe es la evaluación en KMMLU (coreano), sin garantías de calidad en castellano.
+- Código de inferencia no publicado todavía, lo que dificulta la reproducibilidad de la evaluación.
+- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales, pero al no existir información sobre los datos de entrenamiento no puede descartarse que haya problemas de procedencia o sesgos heredados del corpus.
+- Evaluación limitada a tres benchmarks y sin intervalos de confianza ni comparativa con modelos de referencia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mkd-ai/Keural-Lab-1214
+- Modelo en Hugging Face: https://huggingface.co/mkd-ai/Keural-Lab-1214
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.

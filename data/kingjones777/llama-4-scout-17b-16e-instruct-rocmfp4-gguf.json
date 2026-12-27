@@ -5,7 +5,7 @@
   "author": "kingjones777",
   "url": "https://huggingface.co/kingjones777/Llama-4-Scout-17B-16E-Instruct-ROCmFP4-GGUF",
   "created_at": "2026-08-16T23:39:15.000Z",
-  "updated_at": "2026-08-16T23:46:58.000Z",
+  "updated_at": "2026-12-27T05:30:05.000Z",
   "license": "llama4",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -59,31 +59,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "meta-llama/Llama-4-Scout-17B-16E-Instruct · Hugging Face",
-      "url": "https://huggingface.co/meta-llama/Llama-4-Scout-17B-16E-Instruct",
-      "snippet": "The Llama 4 collection of models are natively multimodal AI models that enable text and multimodal experiences. These models leverage a mixture-of-experts architecture to offer industry-leading performance in text and image understanding."
-    },
-    {
-      "title": "meta-llama/Llama-4-Scout-17B-16E · Hugging Face",
-      "url": "https://huggingface.co/meta-llama/Llama-4-Scout-17B-16E",
-      "snippet": "We are launching two efficient models in the Llama 4 series, Llama 4 Scout, a 17 billion parameter model with 16 experts, and Llama 4 Maverick, a 17 billion parameter model with 128 experts."
-    },
-    {
-      "title": "Llama 4 Scout - GroqDocs - console.groq.com",
-      "url": "https://console.groq.com/docs/model/llama-4-scout-17b-16e-instruct",
-      "snippet": "Llama 4 Scout features an auto-regressive language model that uses a mixture-of-experts (MoE) architecture with 17B activated parameters (109B total) and incorporates early fusion for native multimodality. The model uses 16 experts to efficiently handle both text and image inputs while maintaining high performance across chat, knowledge, and code generation tasks, with a knowledge cutoff of ..."
-    },
-    {
-      "title": "meta-llama/Llama-4-Scout-17B-16E-Instruct | vLLM Recipes",
-      "url": "https://recipes.vllm.ai/meta-llama/Llama-4-Scout-17B-16E-Instruct",
-      "snippet": "Llama 4 Scout 17B-16E MoE model with NVIDIA FP8/FP4 variants, fits on a single GPU with quantization"
-    },
-    {
-      "title": "Llama 4 Scout 17B 16E Instruct - llmrun.dev",
-      "url": "https://llmrun.dev/model/meta-llama-llama-4-scout-17b-16e-instruct",
-      "snippet": "Llama 4 Scout 17B 16E Instruct — Hardware Requirements & GPU Compatibility Vision Llama 4 Scout 17B 16E Instruct is a 108.6B-parameter open language model from Meta in the Llama 4 family. At Q4_K_M it needs about 71.70 GB of VRAM — see which GPUs and Macs can run it below."
-    }
-  ]
+  "sources": []
 }

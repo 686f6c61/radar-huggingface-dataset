@@ -2,108 +2,96 @@
 
 ## Resumen
 
-Este repositorio contiene una cuantización GGUF en formato ROCmFP4 del modelo Llama 4 Scout 17B-16E Instruct de Meta, creada por el usuario kingjones777. Se trata de la primera build ROCmFP4 de Llama 4 Scout, diseñada específicamente para la arquitectura gráfica AMD gfx1151, presente en las APU Ryzen AI MAX+ 395 (Strix Halo). El objetivo es permitir la ejecución local de un modelo MoE de 109 000 millones de parámetros totales (17 000 millones activos) en hardware AMD sin necesidad de GPUs NVIDIA.
+Llama-4-Scout-17B-16E-Instruct-ROCmFP4-GGUF es una cuantizacion a 4 bits del modelo multimodal Llama 4 Scout de Meta (109B parametros totales, 17B activos, arquitectura MoE con 16 expertos y vision), publicada por el usuario kingjones777 y optimizada especificamente para GPUs AMD con arquitectura gfx1151, es decir, el Ryzen AI MAX+ 395 (Strix Halo). El archivo GGUF ocupa 56,98 GiB con 4,54 bits por peso de media y utiliza un tipo de tensor propietario, `Q4_0_ROCMFP4_COHERENT` (ftype 102), que solo reconoce el fork `charlie12345/ROCmFPX` de llama.cpp.
 
-El modelo base, Llama 4 Scout, es un modelo multimodal nativo de Meta que combina texto e imágenes mediante una arquitectura de mezcla de expertos con 16 expertos y un experto activo por token. Esta cuantización reduce el peso original BF16 de 200,8 GiB a 56,98 GiB, empleando un formato de punto flotante de 4 bits específico de ROCm (Q4_0_ROCMFP4_COHERENT, ftype 102) que solo es compatible con el fork de llama.cpp denominado ROCmFPX. La relevancia de esta build radica en que abre la puerta a ejecutar un modelo de gran tamaño en equipos AMD de consumo, aunque con limitaciones importantes en el pipeline de visión y sin soporte de decodificación especulativa.
+La relevancia de esta ficha esta en que permite ejecutar un modelo Mixture-of-Experts de 109B parametros en un equipo consumer AMD con memoria unificada, algo que con cuantizaciones estandar no cabe en esos entornos. La model card reporta 17,72 tok/s en decodificacion sobre un Ryzen AI MAX+ 395 con contexto de 4096 tokens, y advierte de que el llama.cpp oficial no puede cargar el archivo y de que la atencion flash debe desactivarse (`-fa off`) porque rompe la ruta de vision en gfx1151.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) con 16 expertos, 1 activo por token, 48 capas, hidden 5120, vision patch 14 |
-| Parametros totales | 107 769 861 184 (109B) |
-| Parametros activos | 17B (16 expertos, 1 activo por token) |
-| Longitud de contexto | no disponible (no especificada en la informacion disponible) |
-| Tipos de cuantizacion | Q4_0_ROCMFP4_COHERENT (ftype 102); output.weight y token_embd.weight en q6_K |
-| Idiomas soportados | ingles (en) |
-| Licencia | Llama 4 Community License (llama4) |
-| Formato de pesos | GGUF (archivo unico de 56,98 GiB) |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), 48 capas, hidden 5120, 16 expertos con 1 activo por token; vision con patch 14 |
+| Parametros totales | 107.769.861.184 (~109B) segun metadatos del Hub |
+| Parametros activos | 17B (17B-16E) |
+| Longitud de contexto | Contexto nativo de Llama 4 Scout; probado en esta build a 4096 tokens |
+| Tipos de cuantizacion | ROCmFP4 (4,5 bits/peso, dos escalas por 32 pesos) para expertos, shared experts y atencion; Q6_K para output head y token embedding; FP32 para routers, norms y scales; media 4,54 BPW |
+| Idiomas soportados | Ingles (tag `en` en el Hub) |
+| Licencia | Llama 4 Community License (campo `license: other`, `license_name: llama4`) |
+| Formato de pesos | GGUF (628 tensores, 480 en `q4_0_rocmfp4`); archivo principal 56,98 GiB (61.182.279.392 bytes); `mmproj-BF16.gguf` de 1,75 GB para vision |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Llama 4 Scout es un autoregressive language model con arquitectura MoE de 16 expertos y un solo experto activo por token, lo que reduce el coste computacional por inferencia a pesar de sus 109B parametros totales. Incorpora fusion temprana (early fusion) para el procesamiento nativo de imagenes junto con texto, con un patch de vision de 14 píxeles. El modelo fue entrenado por Meta con un cutoff de conocimiento no especificado en la informacion disponible.
+La base es Llama 4 Scout, un modelo Mixture-of-Experts multimodal de Meta con 109B parametros totales, 17B activos y 16 expertos de los que se activa uno por token. La arquitectura declarada en la cabecera del GGUF tiene 48 capas, dimension oculta 5120 y un projector de vision con patch de 14. No se dispone de datos detallados de entrenamiento (tokens, composicion del dataset, RLHF/DPO) en la informacion proporcionada; la model card se centra exclusivamente en el proceso de cuantizacion.
 
-Esta cuantizacion concreta se genero a partir del GGUF BF16 de unsloth (200,8 GiB, 5 shards), verificado byte a byte contra el Hub, por lo que no es una requantizacion ni una reconversion propia. La receta empleada fue `--output-tensor-type q6_K --token-embedding-type q6_K ... Q4_0_ROCMFP4_COHERENT 16`, que protege la cabeza de salida (output.weight) y las embeddings (token_embd.weight) manteniendolas en q6_K mientras el resto de tensores se cuantizan en el formato ROCmFP4 de 4 bits. El formato Q4_0_ROCMFP4_COHERENT (ftype 102) es exclusivo del fork ROCmFPX de llama.cpp y no es reconocido por el llama.cpp estandar, que reporta `invalid ggml type`. El modelo no incluye tensores de cabezal de decodificacion especulativa (MTP/EAGLE/nextn), por lo que no es posible acelerar la inferencia con speculative decoding.
+El proceso de cuantizacion parte del GGUF BF16 de Unsloth (200,8 GiB, 5 shards, verificado byte a byte contra el Hub), no de una reconversion propia ni de una recuantizacion. La receta emplea `--output-tensor-type q6_K --token-embedding-type q6_K` junto al tier `Q4_0_ROCMFP4_COHERENT` (102), lo que protege la LM head y el embedding a 6 bits mientras los tensores masivos (expertos, shared experts y atencion) van a ROCmFP4, un formato de 4,5 bits por peso con dos escalas por cada 32 pesos disenado para GPUs AMD. El archivo resultante no incluye cabezales MTP, EAGLE ni nextn, por lo que no hay decodificacion especulativa disponible.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento basico: probado con operaciones aritmeticas (17×23 = 391), preguntas de cultura general (capital de Japon = Tokyo) y calculo de dias en un año bisiesto (2024 = 366).
-- Comprension de imagenes a resolucion reducida: el pipeline de vision funciona correctamente con imagenes de 256×256, identificando colores, formas y disposicion espacial (por ejemplo, "cuadrado rojo, circulo verde, triangulo azul").
-- Multimodalidad nativa: el modelo base acepta entradas de texto e imagen combinadas, aunque esta cuantizacion solo ha sido probada con imagenes sinteticas.
-- Soporte de tool calling y function calling: no evaluado en esta build; el modelo base de Meta lo soporta, pero no hay evidencia de que funcione correctamente con esta cuantizacion.
-- Capacidades multilingues: solo se declara ingles (en); no se ha probado con otros idiomas.
-- Modo thinking o razonamiento extendido: no disponible; no se menciona ninguna variante con thinking mode.
+- Generacion de texto conversacional en ingles.
+- Razonamiento y matematicas basicas: la model card verifica 17x23 = 391, capital de Japon = Tokio y 366 dias en 2024.
+- Comprension de imagenes (pipeline `image-text-to-text`) con el `mmproj-BF16.gguf` incluido: identifica color, forma y disposicion espacial en imagenes de 256x256.
+- Soporte de cuantizacion especializada para AMD gfx1151 (Ryzen AI MAX+ 395 / Strix Halo).
+- Etiquetas think del modelo base (capacidad de razonamiento explícita heredada de Llama 4 Scout Instruct; no evaluada en esta build).
+- Capacidad multimodal heredada del base, con la restriccion practica de que las imagenes grandes (512x512) fallan en esta build.
 
 ## Casos de uso
 
-- Inferencia local en hardware AMD de consumo: el caso principal de esta build es ejecutar un modelo de 109B parametros en una APU Ryzen AI MAX+ 395 (Strix Halo) con 56,98 GiB de memoria unificada, alcanzando 17,72 tok/s de decodificacion. Es adecuado para entornos sin GPUs NVIDIA donde se necesita un modelo de gran tamano con capacidades multimodales.
-- Asistente conversacional en ingles: el modelo puede mantener dialogos multi-turno en ingles con razonamiento basico, util para prototipos de chatbots locales en equipos AMD.
-- Clasificacion y descripcion de imagenes a baja resolucion: con imagenes de 256×256, el modelo identifica colores, formas y disposicion espacial, lo que permite tareas de descripcion simple de imagenes sinteticas o diagramas pequenos.
-- Educacion y demostraciones de IA: por su capacidad de ejecutarse en una APU integrada, es util para talleres y demostraciones de modelos MoE multimodales sin necesidad de infraestructura en la nube.
-- Pruebas de concepto de aplicaciones multimodales: desarrolladores pueden validar flujos de trabajo que combinan texto e imagen en local antes de migrar a despliegues en la nube con el modelo base.
-- Investigacion sobre cuantizacion FP4 en ROCm: esta build sirve como referencia para estudiar el impacto del formato ROCmFP4 en la calidad de salida y el rendimiento en hardware AMD, aunque no se han publicado metricas formales de calidad.
+- Prototipado local de asistentes multimodales en AMD: cualquier desarrollador con un Ryzen AI MAX+ 395 puede levantar un servidor compatible con la API de OpenAI usando el fork ROCmFPX y obtener decodificacion de ~17,7 tok/s, suficiente para pruebas interactivas sin GPU dedicada.
+- Analisis de imagenes pequenas en local: clasificacion de iconos, capturas, miniaturas o diagramas de hasta ~256x256 (color, forma y layout) sin enviar datos a la nube; adecuado para pipelines de catalogado o verificacion visual.
+- Investigacion sobre cuantizacion en VRAM unificada: permite medir calidad y velocidad de un MoE de 109B en un chip consumer con 4,54 BPW; util para estudios comparativos frente a cuantizaciones Q4_0 estandar.
+- Pruebas de integracion de llama.cpp en hardware AMD: el modelo sirve como caso de prueba de ftype 102 y de la ruta de vision con `-fa off` en gfx1151.
+- Generacion de texto y resumen en ingles en entornos sin conexion: consultas de razonamiento, preguntas factuales y resumenes con contexto corto (~4096 tokens) en una maquina de escritorio.
+- Docencia y laboratorios: permite ilustrar en un aula o laboratorio el funcionamiento discontinuo de un MoE real (16 expertos, 1 activo) sin requerir un cluster.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks formales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card del autor incluye unicamente pruebas de humo:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los unicos datos medidos por el autor son operativos:
 
-| Prueba | Resultado |
-|---|---|
-| 17 × 23 | 391 (correcto) |
-| Capital de Japon | Tokyo (correcto) |
-| Dias en 2024 | 366 (correcto) |
-| Vision: imagen 256×256 solida roja | "Red." (correcto) |
-| Vision: imagen 256×256 con formas | Identifica color, forma y disposicion (correcto) |
-| Vision: imagen 512×512 | Falla con `failed to encode image slice` |
-
-Rendimiento medido en Ryzen AI MAX+ 395 (gfx1151, ROCm) con `-ngl 999 -c 4096 -fa off -fit off --mmproj`:
-
-| Metrica | Valor |
-|---|---|
-| Decode (mediana de 3) | 17,72 tok/s (17,69 / 17,72 / 17,74) |
-| Tiempo de carga en frio | 48 s |
-| Tiempo de carga en caliente | 22 s |
-
-No se realizaron pruebas de perplexity, ni de contexto largo, ni de tool calling, ni benchmarks de vision.
+| Metrica | Valor | Condiciones |
+|---|---|---|
+| Decodificacion | 17,72 tok/s (mediana de 3: 17,69 / 17,72 / 17,74) | Ryzen AI MAX+ 395, gfx1151, ROCm, `-ngl 999 -c 4096 -fa off -fit off --mmproj`, equipo ocioso |
+| Carga del modelo | 48 s en frio, 22 s en caliente | Mismo entorno |
+| Correctitud | 17x23 = 391 correcto, capital de Japon = Tokio, dias en 2024 = 366 | `max_tokens: 1024` |
+| Vision 256x256 | Correcto (color, formas y fondo) | `-fa off` y `mmproj` BF16 |
+| Vision 512x512 | Falla con `failed to encode image slice` y el servidor cae | Misma configuracion |
+| Perplejidad | No realizada | No hay A/B de calidad contra el BF16 fuente |
+| Tool calling | No evaluado | - |
 
 ## Requisitos de hardware
 
-- GPU especifica: AMD gfx1151 (Ryzen AI MAX+ 395 / Strix Halo). Esta build no es compatible con otras arquitecturas; el formato ROCmFP4 COHERENT solo existe en el fork ROCmFPX de llama.cpp.
-- VRAM / memoria: el archivo GGUF ocupa 56,98 GiB, por lo que se necesita al menos 57 GiB de memoria unificada disponible en la APU. En una Ryzen AI MAX+ 395 con 128 GiB de RAM unificada es viable.
-- GPU consumer: no cabe en GPUs NVIDIA de consumo tipicas (RTX 4090 con 24 GiB, RTX 5090 con 32 GiB). Tampoco es compatible con GPUs AMD de generaciones anteriores (RX 7000, etc.) por requerir gfx1151.
-- Opciones de despliegue: exclusivamente el fork `charlie12345/ROCmFPX` de llama.cpp. El llama.cpp estandar no carga el modelo (reporta `invalid ggml type`). Se requiere `-fa off` (flash attention desactivada) porque la atencion flash rompe el pipeline de vision en gfx1151.
-- Latencia y throughput: 17,72 tok/s de decodificacion medidos en la APU de referencia, con 48 s de carga en frio y 22 s en caliente.
-- Alternativas de despliegue: no se mencionan vLLM, Ollama ni TGI en la informacion disponible; el formato GGUF y el ftype 102 limitan el despliegue al fork ROCmFPX.
+- VRAM/memoria unificada: 56,98 GiB para el GGUF principal mas 1,75 GB del `mmproj`, lo que exige un equipo con al menos ~64 GB de memoria unificada; el Ryzen AI MAX+ 395 con 128 GB es el hardware de referencia.
+- GPU objetivo: AMD gfx1151 (Ryzen AI MAX+ 395 / Strix Halo). El tipo de tensor ftype 102 solo existe en el fork `charlie12345/ROCmFPX`; el llama.cpp oficial reporta `invalid ggml type`.
+- Consumer GPU: encaja en soluciones de memoria unificada comodas (Strix Halo), pero no en GPUs consumer con 8-24 GB de VRAM dedicada; un MoE de 109B a ~4,5 BPW no cabe en esas tarjetas.
+- Opciones de despliegue: fork ROCmFPX de llama.cpp (obligatorio); no compatible con Ollama, vLLM ni TGI sin reconversion previa a un formato soportado.
+- Flags de arranque obligatorios: `-fa off` (la atencion flash rompe la ruta de vision en gfx1151) y `--mmproj` para vision.
+- Latencia y throughput: ~17,72 tok/s de generacion y 48 s de carga en frio sobre Strix Halo. Sin cabezal de draft, no hay aceleracion por decodificacion especulativa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Llama 4 Scout 17B-16E Instruct (base BF16) | 109B | 17B | no especificado | BF16 (200,8 GiB) | Llama 4 Community | Hugging Face |
-| Esta build ROCmFP4 | 109B | 17B | no especificado | Q4_0_ROCMFP4 (56,98 GiB) | Llama 4 Community | Hugging Face |
-| Llama 4 Scout 17B-16E Instruct (GGUF Q4_K_M estandar) | 109B | 17B | no especificado | Q4_K_M (~71,7 GiB segun llmrun.dev) | Llama 4 Community | Hugging Face |
-| Llama 4 Maverick 17B-128E Instruct | 109B | 17B | no especificado | varias | Llama 4 Community | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este modelo (Llama-4-Scout-17B-16E-ROCmFP4 GGUF) | 109B total / 17B activos | Probado a 4096 | 17,72 tok/s en Ryzen AI MAX+ 395 | Llama 4 Community License | Solo Hugging Face, requiere fork ROCmFPX |
+| Llama-4-Scout-17B-16E-Instruct BF16 (Meta) | 109B total / 17B activos | Contexto nativo completo | ~200,8 GiB en BF16, no cabe en consumer | Llama 4 Community License | Hub de Meta, formato original |
+| Llama-4-Scout GGUF BF16 de Unsloth (fuente) | 109B total / 17B activos | No probado en esta ficha | No medido | Llama 4 Community License | Hub de Unsloth, 5 shards |
+| Cuantizaciones Q4_0 estandar de Llama 4 Scout | 109B total / 17B activos | Depende de la build | No comparado en esta ficha | Llama 4 Community License | Depende del publicador |
 
-La diferencia clave frente a una cuantizacion GGUF estandar (Q4_K_M) es que esta build utiliza un formato FP4 especifico de ROCm que reduce el tamano a 56,98 GiB (frente a ~71,7 GiB) y esta optimizada para la arquitectura gfx1151, pero a cambio pierde compatibilidad con el ecosistema llama.cpp estandar y con otras GPUs. Frente al modelo base BF16, el ahorro de espacio es de 143,8 GiB, pero no se ha verificado la perdida de calidad (no hay pruebas de perplexity).
+Los datos comparativos de calidad (perplejidad, MMLU, tool calling) no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Compatibilidad restringida: el modelo solo carga con el fork `charlie12345/ROCmFPX` de llama.cpp; el llama.cpp estandar reporta `invalid ggml type`. Cualquier actualizacion del fork puede romper la compatibilidad.
-- Flash attention desactivada obligatoria: se requiere `-fa off`; activar flash attention rompe el pipeline de vision en gfx1151.
-- Vision limitada a 256×256: imagenes de 512×512 o mayores provocan `failed to encode image slice` y el servidor muere. Es necesario redimensionar las imagenes antes de enviarlas.
-- Sin decodificacion especulativa: no hay tensores MTP/EAGLE/nextn, por lo que no se puede acelerar la inferencia con speculative decoding.
-- Calidad no verificada: no se han realizado pruebas de perplexity, ni evaluaciones de contexto largo, ni de tool calling, ni benchmarks de vision. Las unicas pruebas son de humo con respuestas correctas.
-- Sesgos y alucinaciones: no se ha evaluado el comportamiento del modelo en este formato; el modelo base de Meta puede presentar sesgos y alucinaciones tipicos de modelos de lenguaje grandes, pero no hay datos especificos para esta cuantizacion.
-- Idioma: solo se declara ingles; el rendimiento en otros idiomas es desconocido.
-- Licencia: Llama 4 Community License, que impone restricciones de uso comercial y requiere aceptacion de los terminos de Meta. El autor de la cuantizacion indica que se hereda la licencia del modelo base.
-- Sin soporte de produccion: al ser una build experimental de un tercero, no hay garantias de estabilidad ni mantenimiento. No se recomienda para entornos de produccion sin validacion exhaustiva.
+- **Incompatibilidad con llama.cpp oficial**: el ftype 102 (`Q4_0_ROCMFP4_COHERENT`) solo lo carga el fork ROCmFPX; los comandos "Use this model" autogenerados por el Hub no funcionan.
+- **Atencion flash rota en vision**: es obligatorio `-fa off`; con la atencion flash activada, la ruta multimodal falla en gfx1151.
+- **Vision limitada a imagenes pequenas**: con 512x512 el servidor cae con `failed to encode image slice`; hay que redimensionar a ~256x256 o menos antes de enviar imagenes.
+- **Sin decodificacion especulativa**: no hay cabezales MTP, EAGLE ni nextn; no existe el ahorro que ofrece esa tecnica.
+- **Evaluacion incompleta**: no hay perplejidad, no hay A/B contra el BF16 fuente, no hay pruebas de contexto largo ni de tool calling; la vision solo se probo con imagenes sinteticas.
+- **Idioma**: el tag de idioma es solo ingles; el soporte multilingue no esta verificado en esta build.
+- **Contexto reducido en la practica**: la medicion se hizo a 4096 tokens; no hay evidencia empirica de que el contexto nativo de Scout funcione con este archivo.
+- **Licencia**: hereda la Llama 4 Community License, con sus condiciones de uso comercial y atribucion; no es una licencia permisiva tipo Apache o MIT.
+- **Riesgo de alucinacion**: inherente al modelo base; sin bench de calidad en esta cuantizacion, no se puede acotar su impacto frente al BF16.
+- **Trabajo experimental**: autor individual, 0 likes, 354 descargas y fecha de actualizacion reciente; no es una build mantenida por Meta ni por un laboratorio estable.
 
 ## Enlaces
 
-- Repositorio Hugging Face de esta cuantizacion: https://huggingface.co/kingjones777/Llama-4-Scout-17B-16E-Instruct-ROCmFP4-GGUF
-- Modelo base en Hugging Face: https://huggingface.co/meta-llama/Llama-4-Scout-17B-16E-Instruct
-- Modelo base sin instrucciones: https://huggingface.co/meta-llama/Llama-4-Scout-17B-16E
-- Fork ROCmFPX de llama.cpp: https://github.com/charlie12345/ROCmFPX
-- Documentacion de Llama 4 Scout en Groq: https://console.groq.com/docs/model/llama-4-scout-17b-16e-instruct
-- Recetas vLLM para Llama 4 Scout: https://recipes.vllm.ai/meta-llama/Llama-4-Scout-17B-16E-Instruct
-- Requisitos de hardware segun llmrun.dev: https://llmrun.dev/model/meta-llama-llama-4-scout-17b-16e-instruct
+- Modelo en Hugging Face: https://huggingface.co/kingjones777/Llama-4-Scout-17B-16E-Instruct-ROCmFP4-GGUF
+- Modelo base: https://huggingface.co/meta-llama/Llama-4-Scout-17B-16E-Instruct
+- Fork de llama.cpp necesario: https://github.com/charlie12345/ROCmFPX

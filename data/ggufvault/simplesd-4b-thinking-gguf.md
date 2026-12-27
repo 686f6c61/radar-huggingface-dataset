@@ -2,103 +2,84 @@
 
 ## Resumen
 
-SimpleSD-4B-thinking-GGUF es la version cuantizada en formato GGUF del modelo apple/SimpleSD-4B-thinking, un modelo de lenguaje de 4.022 millones de parametros derivado de Qwen/Qwen3-4B-Thinking-2507 mediante un proceso de auto-destilacion (self-distillation) orientado a generacion de codigo. La cuantizacion la ha realizado el usuario ggufvault aplicando el metodo estatico K-Quant de llama.cpp en los niveles Q6_K, Q5_K_M y Q4_K_M, lo que permite ejecutar el modelo en hardware de consumo mediante llama.cpp, Ollama, LM Studio, Jan u Open WebUI.
+SimpleSD-4B-thinking-GGUF es la versión cuantizada en formato GGUF del modelo SimpleSD-4B-thinking, desarrollado originalmente por Apple (`apple/SimpleSD-4B-thinking`) y empaquetada por el usuario `ggufvault`. Se trata de un modelo de generación de texto de 4.022 millones de parámetros (≈4B) orientado a conversación y con un modo de razonamiento explícito, tal como indica el sufijo "thinking" y la etiqueta `conversational` del repositorio.
 
-El modelo base emplea la arquitectura Qwen3ForCausalLM con una ventana de contexto maxima de 262.144 tokens y una plantilla de chat ChatML compatible con modo thinking y con tool calling. Su relevancia practica reside en que ofrece capacidad de razonamiento y codigo de un modelo de 4B en un unico archivo GGUF de bajo peso, con mejoras reportadas de +3,3 a +4,4 puntos en benchmarks de codigo (LiveCodeBench v5 y v6) frente al Qwen3-4B-Thinking-2507 original.
+El modelo está pensado para inferencia local y despliegue ligero: el formato GGUF permite ejecutarlo con llama.cpp, Ollama u otros runners compatibles, reduciendo los requisitos de hardware frente a los pesos en precisión completa. El repositorio ocupa 9,0 GB y se publica bajo licencia Apache 2.0, lo que facilita su uso comercial y su integración en herramientas de terceros.
 
-La licencia apple-amlr y la ausencia de datos sobre idiomas soportados o benchmarks del modelo cuantizado son limitaciones importantes a tener en cuenta antes de usarlo en produccion.
+Es relevante ahora porque combina un tamaño de 4B —manejable en GPU de consumo— con capacidades de razonamiento tipo "thinking", y porque su empaquetado en GGUF y la etiqueta `endpoints_compatible` lo hacen directamente desplegable en plataformas de inferencia. No obstante, la información pública disponible sobre el modelo es muy escasa: la model card no aporta detalles de arquitectura, entrenamiento, contexto ni benchmarks.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Qwen3ForCausalLM (transformer denso, familia Qwen3) |
-| Parametros totales | 4.022.468.096 (4,02B) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | Q6_K, Q5_K_M, Q4_K_M (K-Quants estaticos); variantes IQ4_NL, IQ4_XS, IQ3_M en repositorio separado i1-GGUF |
+| Arquitectura | no disponible |
+| Parámetros totales | 4.022.468.096 (≈4B), según metadatos del Hub |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | GGUF (variantes concretas no disponibles) |
 | Idiomas soportados | no disponible |
-| Licencia | apple-amlr |
-| Formato de pesos | GGUF (quantized), biblioteca transformers/llama.cpp |
-| Tamano del repositorio | 9,0 GB |
-| Modelo base | apple/SimpleSD-4B-thinking (linaje: Qwen/Qwen3-4B-Thinking-2507) |
-| Plantilla de chat | ChatML (Qwen / Thinking-Ready), 4.049 caracteres, compatible con --jinja |
-| Tokens de parada | `<|im_end|>`, `<|im_start|>` |
-| Parametros de muestreo por defecto | temperature=0.6, top_p=0.95, top_k=20 |
-| Corpus de calibracion | bartowski_v6 (GGUFVault v6 Hybrid: chat, tool, codigo y CoT) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (repositorio de 9,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso Qwen3ForCausalLM de 4,02B parametros, descendiente de Qwen/Qwen3-4B-Thinking-2507. Sobre esa base, apple aplico un proceso de auto-destilacion (self-distillation) que, segun las cifras copiadas de la model card, mejora el rendimiento en tareas de generacion de codigo evaluadas con LiveCodeBench v5 y v6. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO en el modelo base.
+La información proporcionada no detalla la arquitectura interna del modelo base. El nombre y las etiquetas indican un modelo de tipo transformer orientado a generación de texto con modo de razonamiento ("thinking"), pero no se especifican número de capas, dimensión de atención, mecanismo de atención (estándar, lineal o híbrido) ni si emplea Mixture of Experts.
 
-La cuantizacion de este repositorio se ha realizado con llama.cpp mediante K-Quants estaticos (Q8_0, Q6_K, Q5_K_M, Q4_K_M) calibrados sobre un corpus hibrido denominado bartowski_v6, que combina Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca. Esta mezcla estratificada cubre chat multi-turno, function/tool calling, razonamiento matematico con cadena de pensamiento y fragmentos de codigo, lo que busca minimizar la degradacion de esos dominios tras la cuantizacion.
+Tampoco hay datos sobre el entrenamiento: número de tokens, composición del dataset, uso de RLHF, DPO o entrenamiento por refuerzo, ni innovaciones técnicas como decodificación especulativa. El único dato estructural disponible es el número de parámetros (4.022.468.096) y que el modelo base es `apple/SimpleSD-4B-thinking`.
 
 ## Capacidades
 
-- Generacion de texto conversacional con plantilla ChatML y soporte de modo thinking (etiquetas think) heredado de Qwen3-4B-Thinking-2507.
-- Generacion de codigo, con mejoras reportadas en LiveCodeBench v5 y v6 frente al modelo base.
-- Razonamiento matematico con cadena de pensamiento, reforzado por la inclusion de gsm8k en el corpus de calibracion.
-- Soporte de tool calling / function calling mediante etiquetas XML `<tool_call>` y `<tools>` definidas en la plantilla Jinja2 embebida.
-- Soporte de multi-step tool calling: la plantilla gestiona respuestas de herramienta (`<tool_response>`) y multiples pasos de llamada.
-- Ventana de contexto de 262.144 tokens, adecuada para documentos largos y conversaciones extensas.
-- Capacidades multilingues: no disponibles (el campo de idiomas del Hub no esta informado).
-- No se documentan capacidades de vision, audio ni multimodalidad.
+- Generación de texto conversacional, según la etiqueta `conversational` y el pipeline `text-generation`.
+- Razonamiento explícito en modo "thinking", inferido del sufijo del nombre y la etiqueta del modelo; la model card no describe cómo se activa ni el formato de las etiquetas think.
+- Integración mediante la librería `transformers` y formatos GGUF compatibles con endpoints de inferencia (`endpoints_compatible`).
+- Capacidades de tool calling / function calling: no disponibles en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible (idiomas no especificados).
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Asistente de programacion local: el modelo puede generar y revisar codigo en entornos sin conexion a la nube usando Ollama o LM Studio, gracias a sus cuantizaciones Q4_K_M y Q5_K_M que reducen el peso a un rango manejable en portatiles y estaciones de trabajo.
-- Agente con tool calling en pipelines de automatizacion: la plantilla ChatML con etiquetas `<tool_call>` y `<tools>` permite integrar el modelo en flujos que invocan APIs o funciones externas, con soporte de multi-step reasoning para encadenar llamadas.
-- Razonamiento matematico asistido: el modo thinking y el entrenamiento con datos de gsm8k lo hacen adecuado para resolver problemas paso a paso en entornos educativos o de analisis tecnico.
-- Procesamiento de documentos largos: la ventana de 262.144 tokens permite resumir, extraer informacion o responder preguntas sobre contratos, informes o bases de codigo extensas sin truncar el contexto.
-- Chatbot de atencion al cliente autoalojado: la plantilla ChatML y el soporte conversacional multi-turno permiten desplegar un asistente en infraestructura propia con Open WebUI o Jan, evitando el envio de datos a terceros.
-- Evaluacion e investigacion de tecnicas de cuantizacion: el repositorio incluye tres niveles K-Quant calibrados con un corpus documentado, lo que facilita comparar la degradacion de calidad entre Q6_K, Q5_K_M y Q4_K_M en tareas de codigo y razonamiento.
-- Generacion de codigo en CI/CD: el modelo puede integrarse como paso de revision o generacion de tests en pipelines que ejecutan llama.cpp en servidores con GPU modesta, dada su huella de memoria reducida.
+- Asistente conversacional local: el modelo puede ejecutarse en estaciones de trabajo o portátiles con GPU de consumo gracias a su formato GGUF y sus 4B parámetros, ofreciendo respuestas conversacionales sin enviar datos a la nube.
+- Prototipado de aplicaciones de razonamiento: el modo "thinking" permite experimentar con pipelines de razonamiento paso a paso en entornos de desarrollo antes de escalar a modelos mayores.
+- Despliegue en endpoints compatibles: la etiqueta `endpoints_compatible` y el formato GGUF facilitan servir el modelo en plataformas de inferencia gestionada o en servicios propios con llama.cpp.
+- Generación de texto en entornos con recursos limitados: con 4B parámetros y cuantización GGUF cabe en GPU de 8-16 GB, útil para demos, pruebas de concepto y aplicaciones embebidas.
+- Uso comercial en productos derivados: la licencia Apache 2.0 permite integrar el modelo en aplicaciones propietarias sin restricciones de copyleft, siempre que se cumplan las condiciones de atribución.
+- Evaluación comparativa de cuantizaciones: al ser un empaquetado GGUF de un modelo de Apple, sirve para medir el impacto de la cuantización en calidad y latencia frente a los pesos originales.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles son los del modelo base antes de la cuantizacion, copiados de la model card de apple/SimpleSD-4B-thinking:
-
-| Modelo | LCBv6 pass@1 | LCBv6 pass@5 | LCBv5 pass@1 | LCBv5 pass@5 |
-|---|---|---|---|---|
-| Qwen3-4B-Thinking-2507 (base) | 54,5 | 67,5 | 59,6 | 70,3 |
-| SimpleSD-4B-thinking (este modelo, pre-cuantizacion) | 57,8 (+3,3) | 71,4 (+3,9) | 63,1 (+3,5) | 74,7 (+4,4) |
-
-No se han publicado resultados de benchmarks especificos para las versiones GGUF cuantizadas (Q6_K, Q5_K_M, Q4_K_M) en la informacion disponible. Tampoco hay datos de MMLU, HumanEval, GSM8K ni otras evaluaciones generales.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 4,5 GB en Q4_K_M, 5,5 GB en Q5_K_M y 6,5 GB en Q6_K (estimacion basada en 4,02B parametros y el tamano del repositorio de 9,0 GB con tres cuantizaciones; no confirmada por el autor).
-- GPU recomendadas: cualquier GPU con 8 GB o mas de VRAM para Q4_K_M y Q5_K_M; 12 GB o mas para Q6_K con contexto largo. Modelos como RTX 3060 12 GB, RTX 4070, RTX 4090, A100 o H100 son adecuados, aunque el modelo esta claramente orientado a hardware de consumo.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas de VRAM usando Q4_K_M; con contexto de 262K tokens la memoria KV cache crecera de forma significativa y puede requerir cuantizacion de la cache o GPUs con mas VRAM.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI, segun la model card. No se menciona soporte de vLLM ni TGI para estos archivos GGUF.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: el repositorio GGUF ocupa 9,0 GB, lo que sugiere cuantizaciones de aproximadamente 16 bits mixtas o varias variantes. Con cuantizaciones de 4 bits un modelo de 4B suele necesitar unos 2,5-3,5 GB de VRAM; con 8 bits, en torno a 4,5-5,5 GB; en precisión completa, unos 8-9 GB. Son estimaciones basadas en el tamaño del modelo, no datos publicados.
+- GPU recomendadas: para cuantizaciones de 4-8 bits basta una RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090; para mayor holgura y throughput, A100 o H100, aunque el tamaño del modelo no las requiere.
+- GPU de consumo: sí cabe en GPU de consumo de 8 GB o más con cuantización de 4 bits; en 6 GB con cuantizaciones más agresivas.
+- Opciones de despliegue: llama.cpp, Ollama, y runners compatibles con GGUF; también la librería `transformers` según la metadata del Hub, aunque el formato GGUF está orientado a motores de inferencia locales.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en codigo | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SimpleSD-4B-thinking-GGUF (este) | 4,02B | 262.144 | LCBv6 pass@1 57,8; LCBv5 pass@1 63,1 (pre-cuantizacion) | apple-amlr | GGUF en Hugging Face |
-| Qwen3-4B-Thinking-2507 | 4,02B (aprox.) | 262.144 (segun linaje) | LCBv6 pass@1 54,5; LCBv5 pass@1 59,6 | no disponible en la informacion | Hugging Face |
-| apple/SimpleSD-4B-thinking | 4,02B | 262.144 | Mismas cifras que este modelo (es su base) | apple-amlr | Hugging Face (pesos originales) |
+No hay datos de rendimiento ni especificaciones técnicas del modelo base que permitan una comparativa rigurosa. Como referencia estructural, se compara únicamente el tamaño y la licencia:
 
-No se dispone de datos sobre otras alternativas comparables en la informacion proporcionada.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| SimpleSD-4B-thinking-GGUF | ≈4B | no disponible | Apache 2.0 | GGUF en Hugging Face |
+| apple/SimpleSD-4B-thinking (base) | ≈4B | no disponible | no disponible en la información | Hugging Face (referenciado) |
+| Otros modelos 4B de la misma categoría | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia apple-amlr: es una licencia especifica de Apple cuyos terminos no se detallan en la informacion disponible; es imprescindible revisar el texto completo antes de cualquier uso comercial.
-- Idiomas soportados no disponibles: no se puede garantizar un rendimiento adecuado fuera del ingles o del chino, idiomas habituales en la familia Qwen3.
-- Riesgo de alucinacion: como todo modelo de 4B, puede generar contenido plausible pero incorrecto, especialmente en contextos largos o tareas de razonamiento complejo.
-- Degradacion por cuantizacion: no hay benchmarks publicados de las versiones Q4_K_M, Q5_K_M y Q6_K; las cifras de LiveCodeBench corresponden al modelo sin cuantizar.
-- Contexto de 262.144 tokens: aunque es nominal, el rendimiento real en contextos muy largos puede degradarse y la memoria KV cache necesaria es considerable.
-- Repositorio con 0 descargas y 1 like: no hay evidencia de uso comunitario ni validacion independiente de la calidad de las cuantizaciones.
-- Modelo de 4B: capacidad limitada para tareas de razonamiento muy complejo o generacion de codigo en dominios especializados frente a modelos de mayor tamano.
-- La model card no documenta sesgos conocidos; se recomienda evaluar sesgos antes de desplegarlo en aplicaciones sensibles.
+- Información muy escasa: no hay model card con detalles de arquitectura, entrenamiento, idiomas ni contexto, lo que dificulta evaluar su idoneidad para producción.
+- Riesgo de alucinación: no cuantificado; al ser un modelo de 4B es esperable un mayor riesgo que en modelos de mayor tamaño, pero no hay datos publicados que lo confirmen.
+- Sesgos conocidos: no disponibles.
+- Limitaciones de contexto e idioma: se desconocen la ventana de contexto y los idiomas soportados.
+- Licencia: Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia del modelo base `apple/SimpleSD-4B-thinking` antes de redistribuir o desplegar en producción.
+- Caveat de empaquetado: el repositorio pertenece a `ggufvault`, no al autor original; conviene comprobar la integridad de los pesos y las variantes de cuantización ofrecidas.
+- Compatibilidad: la etiqueta `endpoints_compatible` indica compatibilidad con endpoints, pero no se especifica qué proveedor ni versión.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/ggufvault/SimpleSD-4B-thinking-GGUF
-- Modelo base: https://huggingface.co/apple/SimpleSD-4B-thinking
-- Linaje Qwen3-4B-Thinking-2507: https://huggingface.co/Qwen/Qwen3-4B-Thinking-2507
-- Variantes iQuant (IQ4_NL, IQ4_XS, IQ3_M): https://huggingface.co/ggufvault/SimpleSD-4B-thinking-i1-GGUF
-- Perfil del cuantizador: https://huggingface.co/ggufvault
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Hugging Face: https://huggingface.co/ggufvault/SimpleSD-4B-thinking-GGUF
+- Modelo base referenciado: https://huggingface.co/apple/SimpleSD-4B-thinking
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.

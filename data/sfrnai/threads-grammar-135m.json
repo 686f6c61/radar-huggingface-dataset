@@ -5,7 +5,7 @@
   "author": "SFRNai",
   "url": "https://huggingface.co/SFRNai/Threads-Grammar-135M",
   "created_at": "2026-12-25T00:47:17.000Z",
-  "updated_at": "2026-12-25T22:11:35.000Z",
+  "updated_at": "2026-12-26T17:47:16.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 33,
   "trending_score": 0,
   "parameters": 134515008,
   "parameters_human": "134.5M",

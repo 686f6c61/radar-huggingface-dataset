@@ -5,7 +5,7 @@
   "author": "Younicorn",
   "url": "https://huggingface.co/Younicorn/long-t5-tglobal-base-16384-book-summary-ONNX",
   "created_at": "2026-12-12T03:04:09.000Z",
-  "updated_at": "2026-12-15T22:31:54.000Z",
+  "updated_at": "2026-12-27T01:21:03.000Z",
   "license": "apache-2.0-and-bsd-3-clause",
   "license_family": "oss",
   "pipeline_tag": "summarization",
@@ -15,8 +15,11 @@
     "onnx",
     "longt5",
     "quantized",
+    "4-bit precision",
     "8-bit precision",
     "fp8",
+    "q4f16",
+    "q8f16",
     "int16",
     "rust",
     "text2text-generation",
@@ -31,12 +34,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 98,
+  "downloads_30d": 101,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 2835300452,
-  "storage_human": "2.8 GB",
+  "storage_bytes": 4092451818,
+  "storage_human": "4.1 GB",
   "context_length": null,
   "base_model": "pszemraj/long-t5-tglobal-base-16384-book-summary",
   "formats": [
@@ -51,11 +54,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Presley Sargent’s Post - LinkedIn",
-      "url": "https://www.linkedin.com/posts/presley-sargent-b37282192_today-marks-7-years-with-carters-ive-held-activity-7198838469366886400-G8lI",
-      "snippet": "Today marks 7 years with Carters. I’ve held five permanent positions, held acting assignments twice, been in four stores long term, …Read more"
-    }
-  ]
+  "sources": []
 }

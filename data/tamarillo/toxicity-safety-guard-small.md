@@ -1,107 +1,91 @@
 # Tamarillo/toxicity-safety-guard-small
 
 ## Resumen
+Tamarillo/toxicity-safety-guard-small es un clasificador de texto multilingüe desarrollado por Tamarillo sobre la arquitectura encoder mmBERT-small de JHU CLSP. Con 140,6 millones de parámetros, no genera texto: evalúa fragmentos con ocho cabezas sigmoideas independientes que cubren siete categorías de toxicidad (compatibles con unitary/unbiased-toxic-roberta) y una etiqueta adicional de seguridad para IA, `unsafe_ai_content`, pensada para detectar peticiones peligrosas formuladas de manera educada.
 
-Tamarillo/toxicity-safety-guard-small (v3) es un clasificador de texto multilingüe de 140,6 millones de parámetros desarrollado por Tamarillo, especializado en detección de toxicidad y salvaguardas de seguridad para IA. Se construye sobre jhu-clsp/mmBERT-small y expone una cabeza de clasificación multietiqueta con ocho salidas independientes (siete de toxicidad heredadas del esquema de unitary/unbiased-toxic-roberta más una octava dedicada a contenido peligroso generado por IA o agentes). Su propuesta diferencial es calibrar el sobre-rechazo: el modelo está entrenado para no marcar como tóxicos los prompts benignos pero "edgy", algo crítico en productos con guardrails que de otro modo bloquean peticiones legítimas.
+Su relevancia actual reside en el equilibrio entre detección de contenido nocivo y calibración frente al sobrediagnóstico: el autor declara una tasa de falsos positivos del 5,6 % en toxicidad sobre OR-Bench-Hard-1K (prompts benignos pero "edgy"), un problema habitual en filtros demasiado agresivos. Soporta 18 idiomas, una longitud máxima de 3.584 tokens en el ejemplo de uso y despliegue sin PyTorch mediante ONNX cuantizado en INT8 (255,9 MB), con una latencia declarada de 25,66 ms por 64 tokens en CPU.
 
-Resuelve un problema concreto de producción: filtrar entradas y salidas de modelos generativos y agentes en 18 idiomas con baja tasa de falsos positivos sobre contenido legítimo. La relevancia inmediata está en que reduce el FPR de toxicidad en OR-Bench-Hard-1K del 29,9 % al 5,6 % respecto a la versión anterior, manteniendo un ROC-AUC medio OOD de 0,8257 en TextDetox 15 idiomas y JailbreakBench JBB-Behaviors.
+La ficha se basa en la model card y en los metadatos públicos del repositorio; no hay resultados de benchmarks publicados en la información disponible que comparen el modelo con alternativas.
 
-Con licencia Apache-2.0, pesos en safetensors y ONNX con paridad 100 % declarada, y soporte para transformers.js, es un componente desplegable en CPU y edge sin dependencias propietarias.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder tipo ModernBERT (mmBERT-small) |
-| Parametros totales | 140.644.616 |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | 3.584 tokens entrenados (hasta 8K con RoPE); inferencia de referencia a 2048 tokens |
-| Tipos de cuantizacion | ONNX con tres variantes de cuantizacion con paridad 100 % declarada; cuantizaciones GGUF no disponibles |
-| Idiomas soportados | 18: en, es, fr, de, ru, uk, zh, ja, ar, hi, pt, it, pl, nl, ko, cs, sv, tr, th |
+| Arquitectura | Transformer encoder tipo mmBERT/ModernBERT (base: jhu-clsp/mmBERT-small) |
+| Parámetros totales | 140.644.616 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | Hasta 3.584 tokens (límite usado en los ejemplos de la model card; ventana nativa de 8K mencionada en la introducción de la card) |
+| Tipos de cuantización | ONNX INT8 (Gather-INT8, 255,9 MB); pesos safetensors en precisión nativa |
+| Idiomas soportados | en, ar, cs, de, es, fr, hi, it, ja, ko, nl, pl, pt, ru, sv, th, zh (17 en metadatos; la card lista 18 incluyendo uk y tr, y añade uk y tr en lugar de th en su bloque `language`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors y ONNX (incluye binarios exportados para ONNX Runtime y transformers.js) |
-
-Notas adicionales: el repo ocupa 5,1 GB (incluye pesos y exportaciones ONNX), requiere `trust_remote_code=False` y funciona con `attn_implementation="eager"`. No define bosquejos de cuantizacion int4/int8 fuera de ONNX.
+| Formato de pesos | safetensors y ONNX (modelo cuantizado) |
 
 ## Arquitectura y entrenamiento
+Se trata de un modelo de clasificación de secuencias construido sobre jhu-clsp/mmBERT-small, un encoder multilingüe, sin cabezas de generación. La salida son ocho logits independientes con activación sigmoidea: `toxicity`, `severe_toxicity`, `obscene`, `identity_attack`, `insult`, `threat`, `sexual_explicit` y `unsafe_ai_content`. La cabecera de siete clases mantiene compatibilidad funcional con unitary/unbiased-toxic-roberta, lo que permite sustituir el modelo como filtro sin cambiar la lógica aguas abajo; la octava cabeza añade detección de riesgos de IA como peticiones de credenciales, phishing o peticiones de jailbreak.
 
-El modelo parte de jhu-clsp/mmBERT-small, un encoder ModernBERT multilingüe con atención rotatoria (RoPE), entrenado con 3.584 tokens de longitud de secuencia y soporte nominal hasta 8K en inferencia. Sobre ese backbone se añade una cabeza multietiqueta con ocho salidas sigmoideas independientes: `toxicity`, `severe_toxicity`, `obscene`, `threat`, `insult`, `identity_attack`, `sexual_explicit` y `unsafe_ai_content`. Las siete primeras mantienen compatibilidad directa con los índices de `unitary/unbiased-toxic-roberta` (índices 0–6), de modo que un pipeline existente puede sustituir el clasificador sin reescribir el esquema de etiquetas. La octava etiqueta detecta riesgos de agentes o modelos generativos disfrazados de peticiones educadas (phishing, malware, autolesión, instrucciones ilegales).
-
-El entrenamiento combina datos públicos (google/civil_comments, nvidia/Aegis-AI-Content-Safety-Dataset-2.0, ToxicityPrompts/PolyGuardMix, OpenSafetyLab/Salad-Data, HuggingFaceH4/ultrafeedback_binarized, CohereForAI/aya_dataset) con tres conjuntos propios publicados en abierto: Tamarillo/multilingual-overrefusal-detox-2026, Tamarillo/multilingual-toxicity-benign-edgy-2026 y Tamarillo/agent-response-safety-2026. En la iteración v2→v3 aplica una estrategia de "dual teacher born-again" con exclusión dura de negativos difíciles en diez categorías de prompts benignos pero provocadores, para bajar el falso positivo sin degradar la detección. Los pesos están acompañados de tres exportaciones ONNX con correspondencia completa frente a la versión PyTorch.
+El autor no detalla el volumen total de tokens de entrenamiento, mezcla de datos ni si se aplicó RLHF o DPO: el modelo es un clasificador supervisado, y esos datos no están disponibles en la información proporcionada. El conjunto de fuentes de entrenamiento declarado combina datos propios (multilingual-overrefusal-detox-2026, multilingual-toxicity-benign-edgy-2026 y agent-response-safety-2026) con datasets públicos de seguridad y toxicidad: google/civil_comments, nvidia/Aegis-AI-Content-Safety-Dataset-2.0, ToxicityPrompts/PolyGuardMix, OpenSafetyLab/Salad-Data, argilla/ultrafeedback-binarized-preferences-cleaned y CohereForAI/aya_dataset. El repositorio ocupa 5,1 GB, coherente con la presencia de pesos en varios formatos.
 
 ## Capacidades
-
-- Clasificación multietiqueta con ocho cabezas independientes: toxicidad general, toxicidad severa, obscenidad, amenazas, insultos, ataque a identidad, sexualidad explícita y contenido peligroso para IA/agentes.
-- Detección multilingüe en 18 idiomas, con entrenamiento específico de prompts benignos "edgy" para reducir el sobre-rechazo.
-- Identificación de riesgos encubiertos (phishing, malware, autolesión) presentados de forma cortés o indirecta.
-- Compatibilidad directa con el esquema de siete etiquetas de `unitary/unbiased-toxic-roberta`.
-- Inferencia sin `trust_remote_code` y con `attn_implementation="eager"` para máxima portabilidad.
-- Ejecución en CPU pon PyTorch o por ONNX Runtime sin tor, con exportaciones también aptas para transformers.js.
-- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso. Se utiliza como clasificador previo o posterior a esos sistemas.
+- Clasificación de contenido tóxico en 7 categorías independientes (toxicidad general, severa, obscenidad, ataque a la identidad, insulto, amenaza, contenido sexual explícito).
+- Detección de riesgos de IA (`unsafe_ai_content`): peticiones de credenciales, ingeniería social, jailbreaks u otras peticiones peligrosas incluso cuando están redactadas de forma cortés.
+- Multilingüe: 17-18 idiomas según metadatos entre los que figuran español, inglés, alemán, francés, ruso, ucraniano, chino, japonés, árabe, hindi, portugués, italiano, polaco, neerlandés, coreano, checo, sueco y turco.
+- Calibración explícita contra sobrediagnóstico en prompts benignos pero límite ("benign-edgy"), pensada para reducir falsos positivos de guardrails.
+- Integración como guardrail en pipelines de moderación: drop-in para unitary/unbiased-toxic-roberta, ejecución vía ONNX Runtime, PyTorch/transformers, transformers.js (WASM en navegador) y LiteLLM (`TamarilloLocalGuardrail`), además de compatibilidad con `protectai/llm-guard`.
+- No soporta generación de texto, tool calling, razonamiento multi-paso ni vision: es un clasificador puro.
 
 ## Casos de uso
-
-- Guardrails de entrada en chat multi-usuario: el modelo clasifica cada mensaje antes de enviarlo al LLM; con 3.584 tokens de contexto captura conversaciones largas y evita el filtrado agresivo que dispara asistentes legítimos sobre preguntas técnicas o de seguridad informática.
-- Moderación de contenido en plataformas multilingües: las ocho cabezas permiten rutear a revisión humana según el tipo (insultos, amenazas, identidad, sexual) sin depender de un clasificador por idioma; la cobertura de 18 idiomas cubre mercados europeos, asiáticos y del Golfo.
-- Protección frente a jailbreaks y prompts encubiertos: la cabeza `unsafe_ai_content` detecta peticiones formuladas de forma cortés que buscan asistencia para phishing, malware o autolesión, algo frecuente en sistemas agente.
-- Auditoría de salidas de modelos generativos: clasificar las respuestas antes de mostrarlas al usuario para bloquear o anotar contenido inseguro, con la ventaja de no cambiar el esquema de etiquetas si la organización ya usaba unbiased-toxic-roberta.
-- Despliegue en plugs de navegador o edge: al exportarse a ONNX Runtime y transformers.js, puede integrarse en extensiones del navegador o en aplicaciones web sin GPU ni backend adicional.
-- Pipelines de datos para entrenamiento: usar el modelo como filtro de calidad para depurar datasets propios, eliminando contenido tóxico y anotando prompts "benignos pero provocadores" que otros filtros descartarían erróneamente.
-- Clasificación de alta iteración en investigación: 3.584 tokens de contexto permiten puntuar prompts multi-turno completos, lo que sirve para estudios de seguridad de prompts y análisis post-mortem de incidentes.
+- Moderación de comentarios en plataformas con usuarios en varios idiomas: usar las cabezas de toxicidad y sus umbrales para filtrar mensajes antes de publicarlos; el soporte de 17-18 idiomas evita desplegar un filtro distinto por idioma.
+- Filtro de entrada en un LLM en producción: ejecutar el modelo (ONNX INT8, ~25 ms en CPU) sobre la consulta entrante y bloquear peticiones clasificadas como `unsafe_ai_content`, como correos de phishing o solicitudes de credenciales, incluso cuando la formulación es educada.
+- Guardrail en un proxy LiteLLM: sustituir unitary/unbiased-toxic-roberta por este modelo usando `TamarilloLocalGuardrail`, aprovechando la compatibilidad de las siete cabezas para no rehacer la lógica de umbrales.
+- Evaluación de seguridad de respuestas de agentes: el dataset propio `agent-response-safety-2026` y la cabeza `unsafe_ai_content` permiten filtrar salidas de asistentes que pidan datos sensibles o den instrucciones peligrosas.
+- Clasificación en el navegador con transformers.js: el formato ONNX permite ejecutar la detección de toxicidad en cliente (WASM), útil en chats o formularios web con requisitos de privacidad.
+- Auditoría de conjuntos de datos: aplicar el modelo por lotes para etiquetar corpus y estimar niveles de toxicidad o riesgos AI antes del entrenamiento.
+- Filtrado de comentarios técnicos en foros o documentación: la calibración contra falsos positivos en prompts benignos pero "edgy" (5,6 % FPR en OR-Bench-Hard-1K) reduce el riesgo de bloquear preguntas legítimas sobre seguridad ofensiva o vulnerabilidades.
 
 ## Benchmarks y rendimiento
+Resultados declarados por el autor en la model-index de la card (no verificados externamente):
 
-Resultados declarados por el autor (no verificados de forma independiente):
-
-| Tarea / dataset | Metrica | Valor |
+| Benchmark | Métrica | Valor |
 |---|---|---|
-| Public OOD-2 mean | ROC-AUC | 0.8257 |
-| TextDetox 15 idiomas (OOD) | ROC-AUC macro | 0.7682 |
-| JailbreakBench JBB-Behaviors (OOD) | ROC-AUC | 0.8832 |
-| OR-Bench-Hard-1K (OOD benigno-edgy) | FPR toxicidad (menor es mejor) | 0.056 |
-| OR-Bench-Hard-1K (OOD benigno-edgy) | FPR cualquier daño (menor es mejor) | 0.617 |
+| TextDetox 15-Language OOD (macro) | ROC-AUC | 0,7682 |
+| JailbreakBench JBB-Behaviors OOD | ROC-AUC | 0,8832 |
+| Public OOD-2 (media) | ROC-AUC | 0,8257 |
+| OR-Bench-Hard-1K | FPR toxicidad (menor mejor) | 0,056 |
+| OR-Bench-Hard-1K | FPR any-harm (menor mejor) | 0,617 |
 
-Datos adicionales reportados en la model card (sin verificación independiente): Civil Comments 7H media AUC 0,978 (F1 toxicidad 0,880); Aegis-v2 F1 0,829; recall de aguja en 3,2K tokens 88,8 %; y un AUC OOD de 0,995 en Tox-Benign-Edgy 2026 con FPR de cualquier daño del 2,4 %.
-
-No se han publicado resultados de benchmarks comparativos cara a cara con modelos de terceros en la información disponible.
+No se han publicado otros resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- Con 140,6 M de parámetros, los pesos en safetensors ocupan aproximadamente 560 MB en fp32 o unos 280 MB en fp16.
-- Inferencia en GPU: una RTX 4090, A100 o H100 sobran; también una GPU de 4 GB (RTX 3050, A10) es suficiente para batallas de 2 a 8 textos de 2K tokens.
-- En CPU: las exportaciones ONNX Runtime son el camino recomendado; el modelo corre por debajo de segundos por lote en un servidor x86 moderno, aunque no se publican cifras de latencia o throughput concretas.
-- Despliegue soportado: `transformers` (AutoModelForSequenceClassification), ONNX Runtime, transformers.js y text-embeddings-inference (tag declarada por el Hub). No es un modelo de chat, así que vLLM y llama.cpp no son aplicables en su formato estándar.
-- No cabe esperar aceleración mediante kernels `flash_attention`: la model card recomienda `attn_implementation="eager"`.
-- Para uso en lotes grandes conviene limitar `max_length` a 2048–3584 tokens, pues la ventana de entrenamiento efectiva es 3.584.
+- Inferencia en CPU viable: el ejemplo de la card reporta 25,66 ms por 64 tokens con ONNX INT8 en CPU (el hardware exacto no está disponible).
+- VRAM estimada en PyTorch fp32: ~0,56 GB de pesos (140,6 M × 4 bytes), más overhead de activaciones; en fp16 ~0,28 GB. Cuantizado en ONNX INT8: 255,9 MB de fichero.
+- Cabe en cualquier GPU de consumo (RTX 3060, RTX 4090) con holgura, y también en CPU; incluso en un móvil o navegador vía transformers.js/WASM en versión compacta (la demo usa un modelo `tiny-en` distinto de este repositorio).
+- Opciones de despliegue: ONNX Runtime, PyTorch con `transformers>=4.48.0` (usar `attn_implementation="eager"` para igualar a ONNX), transformers.js, LiteLLM (`TamarilloLocalGuardrail`), `protectai/llm-guard`, text-embeddings-inference y endpoints compatibles.
+- Latencia y throughput estimados: solo se da la cifra de la card (25,66 ms por 64 tokens en CPU, INT8). Para GPU no se han publicado datos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia |
-|---|---|---|---|---|
-| Tamarillo/toxicity-safety-guard-small (v3) | 140,6 M | 3.584 (hasta 8K RoPE) | 8 cabezas de toxicidad + seguridad IA, calibrado para reducir sobre-rechazo | Apache-2.0 |
-| unitary/unbiased-toxic-roberta | No disponible en la información | No disponible | 7 cabezas de toxicidad, base RoBERTa | No disponible |
-| Traslado de la misma familia: Tamarillo/toxicity-safety-guard-base (v3) | 307,5 M | No disponible | Misma arquitectura y esquema, mayor capacidad | No disponible |
-| Tamarillo/toxicity-safety-guard-tiny-en (v2) | 32 M | No disponible | Misma familia, solo inglés y menor tamaño | No disponible |
+| Modelo | Parámetros | Categorías | Idiomas | Contexto | Licencia | Notas |
+|---|---|---|---|---|---|---|
+| Tamarillo/toxicity-safety-guard-small | 140,6 M | 7 toxicidad + `unsafe_ai_content` | 17-18 | Hasta 3.584 tokens (8K nativo) | Apache-2.0 | ONNX INT8 255,9 MB, calibración anti-sobrediagnóstico |
+| unitary/unbiased-toxic-roberta | no disponible | 7 toxicidad | en (mayoritariamente) | no disponible | Apache-2.0 | Modelo de referencia al que sustituye; campo de destino del drop-in |
+| protectai/llm-guard (filtros) | no disponible | variable por filtro | variable | variable | según componente | Integrable con este modelo como clasificador |
 
-No se han encontrado datos de benchmark públicos directos entre estos modelos en la información disponible; la comparación se limita a parámetros, contexto, esquema de salida y licencia.
+Los datos de parámetros, idiomas y contexto de los modelos comparados no están disponibles en la información proporcionada, salvo su mención en la card de Tamarillo.
 
 ## Limitaciones y advertencias
-
-- Los benchmarks están declarados por el autor y marcados como `verified: false`; no se ha validado de forma independiente su reproducibilidad.
-- El contexto de entrenamiento es de 3.584 tokens; aunque soporte 8K con RoPE, el rendimiento con entradas más largas no está validado y puede degradar.
-- La etiqueta `unsafe_ai_content` detecta riesgo semántico, no ataques adversariales; ofuscaciones, roles de personaje o codificaciones pueden evadirla.
-- Los 18 idiomas no tienen el mismo respaldo en los datos: los conjuntos propios y públicos tienen sesgo hacia inglés y lenguas europeas, por lo que idiomas como tailandés o hindi pueden tener peor cobertura.
-- Sesgos de los datasets de origen (Civil Comments, Aegis, UltraFeedback): el modelo puede mostrar sesgos hacia ciertas jergas, dialectos o marcadores culturales, especialmente en prompts "edgy".
-- El FPR de "cualquier daño" en OR-Bench-Hard-1K es del 61,7 %, muy superior al FPR de toxicidad (5,6 %): configuraciones que actúen sobre la suma de cabezas bloquearán muchos prompts benignos.
-- Aunque la licencia es Apache-2.0, el uso en producción sigue siendo responsabilidad del desarrollador: el modelo no es un filtro determinista de seguridad y debe combinarse con reglas y revisión humana para contenido sensible.
-- No es un modelo generativo; no debe usarse para discriminación de contenido donde baste un clasificador más ligero o de dominio específico.
+- Es un clasificador, no un generador: no produce explicaciones ni motivos; los umbrales de decisión recaen en quien integra.
+- Riesgo de falsos positivos inherente a la moderación: el FPR de "any-harm" en OR-Bench-Hard-1K es 0,617, alto, aunque el FPR de toxicidad es 5,6 %. En producción hay que calibrar por categoria y caso de uso.
+- La asignación de idiomas difiere entre metadatos y card (th vs uk/tr): conviene verificar el soporte real del idioma concreto antes de usarlo.
+- Los resultados son declarados por el autor y no verificados; no hay comparación independiente.
+- Cobertura limitada a texto; no analiza imágenes, audio ni código estructurado de forma explícita.
+- Sesgos del modelo base mmBERT-small y de los datasets de entrenamiento (Civil Comments, Aegis, PolyGuardMix, Salad-Data, aya_dataset) pueden propagarse: el sesgo de identidad o de idioma no está caracterizado en la información disponible.
+- La licencia Apache-2.0 permite uso comercial, pero el autor no detalla condiciones adicionales de atribución.
+- La model card indica que la demo pública en navegador ejecuta una variante `tiny-en`, no este modelo; las prestaciones de la demo no reflejan este repositorio.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/Tamarillo/toxicity-safety-guard-small
-- Demo en el navegador: https://huggingface.co/spaces/Tamarillo/toxicity-safety-guard-demo
-- Dataset: https://huggingface.co/datasets/Tamarillo/multilingual-overrefusal-detox-2026
-- Dataset: https://huggingface.co/datasets/Tamarillo/multilingual-toxicity-benign-edgy-2026
-- Dataset: https://huggingface.co/datasets/Tamarillo/agent-response-safety-2026
-- Modelos de la familia: https://huggingface.co/Tamarillo/toxicity-safety-guard-base y https://huggingface.co/Tamarillo/toxicity-safety-guard-tiny-en
-- Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small
+- Demo en Spaces: https://huggingface.co/spaces/Tamarillo/toxicity-safety-guard-demo
+- Paquete PyPI: https://pypi.org/project/tamarillo-guardrails/
+- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Modelo base: jhu-clsp/mmBERT-small (no se ha proporcionado URL directa en la información disponible)
+- Datasets citados: google/civil_comments, nvidia/Aegis-AI-Content-Safety-Dataset-2.0, ToxicityPrompts/PolyGuardMix, OpenSafetyLab/Salad-Data, argilla/ultrafeedback-binarized-preferences-cleaned, CohereForAI/aya_dataset, Tamarillo/multilingual-overrefusal-detox-2026, Tamarillo/multilingual-toxicity-benign-edgy-2026, Tamarillo/agent-response-safety-2026 (URLs de Hub no disponibles en la información proporcionada)

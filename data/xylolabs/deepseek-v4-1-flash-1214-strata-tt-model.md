@@ -2,103 +2,98 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-Strata-tt-model es un paquete de pesos y configuracion publicado por Xylolabs para ejecutar el modelo DeepSeek-V4.1-Flash-1214 de deepseek-ai sobre aceleradores Tenstorrent Blackhole P300x2 (4 chips en anillo 1x4). No es un modelo entrenado desde cero, sino una adaptacion de despliegue: pesos preempaquetados en formato Strata MCKP (variantes S3_K/S2_K/S15_5TRIT con rotacion FWHT de grupo G=128) junto con scripts e infraestructura de ejecucion sobre el stack ttnn 0.83.0.
+DeepSeek-V4.1-Flash-1214-Strata-tt-model es un paquete de despliegue publicado por Xylolabs que adapta el modelo base DeepSeek-V4.1-Flash-1214 (un MoE de 763.000 millones de parametros con mecanismo Engram) para ejecutarse sobre hardware Tenstorrent Blackhole P300x2, una configuracion de cuatro chips con 128 GB de GDDR6. No es un modelo nuevo: es un artefacto de inferencia que empaqueta los pesos en formato "packed weights" junto con los scripts necesarios para que `tt-model` (tt-model-manager) lo sirva como servidor de generacion de texto.
 
-El modelo base es un MoE de 763.000 millones de parametros con 40 capas, 384 expertos enrutados con top-6 mas un experto compartido, y un mecanismo adicional denominado Engram que se sirve mediante shards mapeados en memoria del host (model-00047/00048, unos 203 GB). La distribucion en hardware se resuelve con tensor parallel 4 y expert parallel 4 (TP4+EP4), ocupando aproximadamente 31,55 GiB por chip.
+El problema que resuelve es la ejecucion de un modelo frontera de gran escala sobre aceleradores no-GPU de Tenstorrent en lugar de NVIDIA, con un perfil de rendimiento medido: 7,27 tok/s de generacion, 41,0 tok/s de prefill y 20,50 J/tok para un contexto de entrada de 512 tokens y salida de 128, con un solo usuario. Las tablas Engram se mantienen en disco del host, lo que permite que los pesos empaquetados (132 GB) quepan en los 128 GB de GDDR6 del sistema.
 
-Su relevancia es acotada pero clara: demuestra la puesta en produccion de un MoE de escala frontera sobre silicio no-GPU (Tenstorrent), con metricas de rendimiento publicadas y licencia MIT en los pesos. Esta pensado para entornos de evaluacion e investigacion con ese hardware concreto, no para despliegue generalista en GPU convencional.
+Es relevante ahora por su valor como referencia de portabilidad: demuestra que un MoE de 763B puede servirse en un nodo de cuatro chips Blackhole con paralelismo tensor y experto (TP4+EP4) y con un consumo medido de 149,1 W, dentro de un proyecto comunitario no afiliado a Tenstorrent.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE sparse (tipo deepseek_v41) con mecanismo Engram; 40 capas; 384 expertos enrutados top-6 + 1 experto compartido |
-| Parametros totales | 763.000 millones (modelo base) |
-| Parametros activos | No disponible (top-6 sobre 384 expertos enrutados; el numero exacto de activos no se publica) |
-| Longitud de contexto | 2.048 tokens por defecto (configuracion de servicio `max_num_seqs: 1`) |
-| Tipos de cuantizacion | Strata MCKP: S3_K, S2_K y S15_5TRIT con rotacion FWHT G=128; empaquetado especifico para Tensix |
-| Idiomas soportados | No disponible |
-| Licencia | MIT (pesos, heredada del modelo base); scripts y configuracion Apache-2.0 |
-| Formato de pesos | Pesos Strata preempaquetados + shards Engram para mmap en host; servicio via `tt-model` (tt-model-manager) |
+| Arquitectura | Transformer MoE con mecanismo Engram (segun la model card) |
+| Parametros totales | 763B (modelo base) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 2.048 tokens (limite del despliegue segun la model card) |
+| Tipos de cuantizacion | pesos empaquetados en formato Strata (BFP/GPTQ segun el repositorio tensix-bfp-gptq); no se detallan niveles de cuantizacion |
+| Idiomas soportados | no disponible (la model card indica "text only", sin lista de idiomas) |
+| Licencia | MIT (pesos); scripts Apache-2.0 |
+| Formato de pesos | Packed weights Strata (132 GB) + dos ficheros Engram (203 GB) en disco del host |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE disperso de arquitectura `deepseek_v41` con 763.000 millones de parametros totales, 40 capas, 384 expertos enrutados con seleccion top-6 y un experto compartido por capa. A esto se anade Engram, un componente auxiliar del modelo base cuyos pesos se distribuyen en dos shards (model-00047 y model-00048, aproximadamente 203 GB) que en este paquete se cargan mediante mmap desde el host en lugar de residir en la NPU. La fusion gated de `wkv` se ejecuta en la propia NPU.
+El modelo base es un Mixture of Experts de 763.000 millones de parametros que incorpora un mecanismo denominado Engram, descrito en la model card como tablas de memoria asociativa que en este despliegue se mantienen en el disco del host en lugar de residir en la memoria del acelerador. El paquete Strata aplica un esquema de cuantizacion/packing BFP-GPTQ (el repositorio de referencia se llama `tensix-bfp-gptq`) para que los pesos ocupen 128 GB de GDDR6 distribuidos en cuatro chips Blackhole.
 
-El paquete de Xylolabs no incluye entrenamiento: es una adaptacion de despliegue que reempaqueta los pesos del modelo base en cuantizacion Strata MCKP con rotacion FWHT (grupo G=128), disenada para el formato nativo de Tensix. La ejecucion se reparte con tensor parallel 4 y expert parallel 4 sobre los cuatro chips Blackhole, con unos 31,55 GiB de pesos por chip. El stack soportado es ttnn 0.83.0, con commits fijados de tt-strata, tensix-runner y tensix-kernels, y SFPI 7.96.0 aprovisionado por `install.sh`. No se documenta en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
+El despliegue usa paralelismo combinado TP4 (tensor) y EP4 (experto) sobre un anillo 1x4 de chips P300c, con "traced" execution y replay del paso de decodificacion, segun la tabla de rendimiento. No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF o DPO. El changelog del 27 de diciembre de 2026 indica que las llamadas a herramientas y sus resultados llegan al modelo en su formato nativo y que el modo de razonamiento ("thinking") puede activarse por peticion, mediante tt-strata v0.1.5.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva (pipeline `text-generation`).
-- Razonamiento y generacion de codigo y matematicas propios del modelo base DeepSeek-V4.1-Flash-1214, si bien no hay detalles publicados en este paquete.
-- Ejecucion de un MoE de gran escala con enrutamiento top-6 sobre 385 expertos por capa (384 enrutados mas 1 compartido).
-- Mecanismo Engram para memoria/recuperacion asociativa, servido desde shards en host.
-- Soporte de cuantizacion especifica Tensix (Strata S3_K, S2_K, S15_5TRIT) con rotacion FWHT.
-- Despliegue gestionado con `tt-model` (pull, serve, check, stop) a traves de tt-model-manager.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito en la informacion disponible.
-- Capacidades multilingues: no disponibles.
+- Generacion de texto en ingles como caso medido (la model card indica que el prompt de benchmark es prosa en ingles).
+- Soporte de llamadas a herramientas (tool calls) y de sus resultados en el formato propio del modelo, segun el changelog del 2026-12-27.
+- Modo de razonamiento activable por peticion (etiquetas think) a partir de tt-strata v0.1.5.
+- Razonamiento y generacion de codigo: no detallado en la model card, pero inherente al modelo base; no hay benchmark que lo cuantifique en la informacion disponible.
+- Capacidades multilingues: no disponibles (no se lista idioma alguno).
+- Solo texto: la model card indica explicitamente "text only".
+- Sin vision ni audio documentados.
+- Un unico usuario concurrente (`max_num_seqs: 1`) en la configuracion de referencia.
 
 ## Casos de uso
 
-- Evaluacion de modelos MoE frontera sobre hardware Tenstorrent Blackhole: permite medir el modelo base sobre P300x2 con metricas reproducibles (TTFT, tokens por segundo) antes de decidir una inversion en ese hardware.
-- Investigacion en cuantizacion de baja precision para aceleradores no-GPU: el paquete ofrece pesos preempaquetados en Strata MCKP con rotacion FWHT G=128, utiles para comparar S3_K, S2_K y S15_5TRIT frente a formatos GPU (INT4, FP8).
-- Pruebas de integracion de stacks de inferencia alternativos: valida la cadena ttnn, tensix-runner, tensix-kernels y tt-model-manager en un caso real de 763.000 millones de parametros.
-- Servicio interno de un solo usuario para generacion de texto en contexto corto: con `max_num_seqs: 1` y 2.048 tokens, sirve para tareas batch o interactivas individuales donde no se requiere concurrencia.
-- Banco de pruebas para paralelismo TP4+EP4: el reparto de 31,55 GiB por chip y la carga por mmap de los shards Engram sirven como referencia para disenar despliegues similares en anillos 1x4.
-- Docencia y demostracion de inferencia MoE en silicio dedicado: reproduce con comandos concretos (`tt-model pull`, `serve`, `check`) un caso completo con pesos de cientos de gigabytes.
+- Prototipado de inferencia sobre aceleradores Tenstorrent: el paquete permite arrancar el modelo con `tt-model pull` y `tt-model serve` en un nodo Blackhole P300x2 sin escribir kernels propios, util para equipos que evaluan la plataforma.
+- Investigacion de cuantizacion BFP-GPTQ: al estar los pesos empaquetados en formato Strata con el repositorio `tensix-bfp-gptq` publico, sirve para reproducir y auditar el esquema de compresion sobre un MoE de 763B.
+- Experimentos de arquitecturas con memoria externa: el mecanismo Engram en disco del host (dos ficheros, 203 GB) permite estudiar el compromiso entre capacidad de memoria y latencia de lectura.
+- Validacion de pipelines de tool calling agente: el soporte nativo de llamadas a herramientas y el modo de razonamiento por peticion permiten integrar el servidor (`--port 20000`) en un agente con un solo usuario, adecuado para demos y pruebas de integracion.
+- Benchmarking de eficiencia energetica: con 20,50 J/tok medidos y 149,1 W de consumo, es un punto de comparacion para estudios de coste por token frente a GPUs.
+- Evaluacion de portabilidad de modelos frontera: sirve como referencia de que un MoE de 763B puede desplegarse en 128 GB de GDDR6 con TP4+EP4 y contexto de 2.048 tokens, para planificar migraciones de inferencia.
+- Generacion de texto de proposito general en un entorno de nodo unico: el servidor expone generacion de texto con `tt-model check` y es util para pruebas de humo de la pila completa (TT-KMD >= 2.11, tt-model-manager).
 
 ## Benchmarks y rendimiento
 
-Metricas de rendimiento publicadas por el autor en TT-QuietBox 2 (4x Blackhole p300c, anillo 1x4, 180 W por chip, 256 GB DDR5 en host), batch 1, decodificacion plana (MTP desactivado), ttnn 0.83.0:
-
-| Perfil | ISL | OSL | Usuarios | TTFT | Prefill (pp) | Generacion (tg) | Consumo | J/tok | Notas |
+| Perfil | ISL | OSL | Usuarios | TTFT | pp (prefill) | tg (generacion) | Consumo | J/tok | Notas |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| p300x2 | 512 | 128 | 1 | 8,50 s | 60,2 tok/s | 2,52 tok/s | 147,7 W | 68,04 | TP4+EP4 Strata MCKP (31,55 GiB/chip) + Engram por mmap en host |
+| p300x2 | 512 | 128 | 1 | 12,5 s | 41,0 tok/s | 7,27 tok/s | 149,1 W | 20,50 | 4 chips TP4+EP4, traced, Engram en el host, 31,41 GiB/chip |
 
-Comprobaciones greedy: 7/7 correctas. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Condiciones de medida segun la model card: TT-QuietBox 2 (180 W/chip), batch 1, CPU host Ryzen 9 9950X con boost desactivado (4,3 GHz), prompt en prosa inglesa y replay de un paso grabado durante la decodificacion. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Hardware obligatorio: 4 chips Tenstorrent Blackhole en anillo 1x4 (2x P300C), 128 GB de GDDR6 en total.
-- Memoria del host: 256 GB de RAM o almacenamiento NVMe con mmap para los shards Engram (~203 GB).
-- Version de driver: TT-KMD >= 2.11; Linux x86_64.
-- Descarga inicial: ~132 GB del store cuantizado Strata desde Xylolabs/DeepSeek-V4.1-Flash-1214-Strata mas ~203 GB de los shards Engram (model-00047/00048), salvo que se indiquen `--store` y `--engram-dir`.
-- No cabe en GPU de consumo: el paquete esta atado a Blackhole y al stack ttnn; no se documenta ruta de ejecucion en CUDA, llama.cpp, Ollama, vLLM ni TGI.
-- Despliegue: `tt-model pull`, `tt-model serve --port 20000`, `tt-model check`, `tt-model stop`, sobre tt-model-manager.
-- Rendimiento medido: TTFT de 8,50 s para ISL 512, 60,2 tok/s de prefill y 2,52 tok/s de generacion con batch 1; 147,7 W de consumo total y 68,04 J/token.
+- VRAM/GDDR6: 128 GB repartidos en cuatro chips Blackhole P300c (31,41 GiB por chip segun la tabla de rendimiento); los pesos empaquetados ocupan 132 GB en disco.
+- GPU recomendadas: no aplica; el despliegue esta pensado para Tenstorrent Blackhole P300x2 (2x P300c en anillo 1x4). No se documenta soporte para NVIDIA ni AMD en esta ficha.
+- Memoria del host: 256 GB de RAM o una unidad NVMe para leer las tablas Engram; el inicio descarga 132 GB de pesos y 203 GB de dos ficheros Engram salvo que `--store` y `--engram-dir` apunten a carpetas ya pobladas.
+- Entorno: Linux x86_64, TT-KMD >= 2.11, `tt-model-manager` (tt-model). Consumo energetico medido de 149,1 W en el perfil de referencia.
+- Puesta en marcha: el primer arranque compila kernels para todas las longitudes de prompt antes de escuchar; arranques posteriores tardan unos 4 minutos.
+- Latencia y throughput: TTFT de 12,5 s con ISL 512; 41,0 tok/s en prefill y 7,27 tok/s en generacion con un solo usuario.
+- No cabe en GPUs de consumo: el modelo base tiene 763B de parametros y el paquete exige el nodo Blackhole completo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Hardware objetivo | Licencia | Rendimiento publicado |
+| Modelo | Parametros | Contexto | Rendimiento medido | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-Strata-tt-model | 763B MoE | 2.048 por defecto | 4x Blackhole P300C (1x4) | MIT (pesos) / Apache-2.0 (scripts) | 2,52 tok/s, 60,2 tok/s prefill, batch 1 |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 (modelo base) | 763B MoE | No disponible | GPU (no especificado en la informacion) | MIT | No disponible en la informacion |
-| Xylolabs/DeepSeek-V4.1-Flash-1214-Strata | 763B MoE | No disponible | Store de pesos cuantizados Strata | No disponible | No disponible |
+| DeepSeek-V4.1-Flash-1214-Strata-tt-model | 763B (MoE con Engram) | 2.048 tokens en este despliegue | 7,27 tok/s tg, 41,0 tok/s pp, 20,50 J/tok en P300x2 | MIT (pesos), Apache-2.0 (scripts) | Hugging Face, Xylolabs |
+| DeepSeek-V4.1-Flash-1214 (base) | 763B (MoE con Engram) | no disponible | no disponible | MIT | Hugging Face, deepseek-ai |
+| DeepSeek-V4.1-Flash-1214-Strata | 763B | no disponible | no disponible (pesos empaquetados para Blackhole) | MIT | Hugging Face, Xylolabs |
 
-No se dispone de datos suficientes en la informacion proporcionada para comparar con alternativas de otros fabricantes en el mismo tamano o sobre el mismo hardware.
+No se dispone de informacion sobre otros modelos comparables de la misma categoria en el material proporcionado.
 
 ## Limitaciones y advertencias
 
-- Requiere exactamente 4 chips Blackhole en anillo 1x4 para TP4+EP4; no hay soporte documentado para configuraciones menores ni en GPU.
-- Texto unicamente y un solo usuario (`max_num_seqs: 1`); no apto para cargas concurrentes.
-- Contexto por defecto de 2.048 tokens, muy limitado frente a modelos frontera tipicos.
-- La primera ejecucion exige descargar ~132 GB de pesos Strata y ~203 GB de shards Engram, con requisito de 256 GB de RAM o NVMe con mmap.
-- Rendimiento bajo: 2,52 tok/s en generacion y 8,50 s de TTFT para prompts de 512 tokens; no sirve para uso interactivo exigente.
-- Riesgo de alucinacion y sesgos: no evaluados en la informacion disponible, aunque son inherentes al modelo base.
-- Idiomas soportados no documentados; la calidad multilingue no puede verificarse.
-- La licencia MIT cubre los pesos heredados del modelo base; los scripts y la configuracion son Apache-2.0 (`Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc.`). Hay que verificar la licencia del modelo base antes de uso comercial.
-- Proyecto comunitario independiente: no afiliado ni patrocinado por Tenstorrent Inc.; las marcas Tensix, Blackhole y Wormhole pertenecen a Tenstorrent.
-- Paquete recien publicado (0 descargas, 0 likes en la informacion disponible) y dependiente de commits fijados de tt-strata, tensix-runner y tensix-kernels, con SFPI 7.96.0 y ttnn 0.83.0; la reproduccion en el tiempo depende de esas versiones.
-- Las comprobaciones greedy (7/7) son una validacion minima de correccion, no un benchmark de calidad.
+- Contexto limitado a 2.048 tokens en este despliegue, muy por debajo de lo habitual en modelos frontera.
+- Un unico usuario concurrente (`max_num_seqs: 1`): no es apto para produccion multiusuario.
+- Solo texto; sin capacidades de vision ni audio.
+- No hay lista de idiomas ni evaluacion multilingue documentada; el unico benchmark usa prosa en ingles.
+- Las tablas Engram viven en disco del host, lo que anade una dependencia de E/S y 203 GB de almacenamiento adicional.
+- Riesgo de alucinacion no evaluado en la informacion disponible; no hay resultados de benchmarks de calidad.
+- El primer arranque compila kernels para cada longitud de prompt, lo que alarga la puesta en marcha.
+- Requiere hardware especifico de Tenstorrent; no es portable a GPUs sin reempaquetar.
+- Proyecto comunitario independiente: la model card declara explicitamente que no esta afiliado, respaldado ni patrocinado por Tenstorrent Inc., y que Tenstorrent, Tensix, Blackhole y Wormhole son marcas registradas de Tenstorrent Inc.
+- 0 descargas y 0 likes en el momento de la consulta, lo que limita la evidencia de uso en comunidad.
+- Licencia MIT en pesos y Apache-2.0 en scripts: uso comercial permitido, pero conviene verificar las condiciones del modelo base y de las dependencias de tt-model-manager.
 
 ## Enlaces
 
-- Ficha en Hugging Face: https://huggingface.co/Xylolabs/DeepSeek-V4.1-Flash-1214-Strata-tt-model
+- Hugging Face: https://huggingface.co/Xylolabs/DeepSeek-V4.1-Flash-1214-Strata-tt-model
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Store de pesos Strata: https://huggingface.co/Xylolabs/DeepSeek-V4.1-Flash-1214-Strata
-- Repositorio tt-strata (commit fijado): https://github.com/XylolabsInc/tt-strata/tree/c1c0f961ad5f9cc266cb9430ef7bdef561a1e443
-- Repositorio tensix-runner: https://github.com/XylolabsInc/tensix-runner
-- Repositorio tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
-- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Pesos empaquetados Strata: https://huggingface.co/Xylolabs/DeepSeek-V4.1-Flash-1214-Strata
+- Repositorio BFP-GPTQ: https://github.com/XylolabsInc/tensix-bfp-gptq
 - tt-model-manager: https://github.com/tenstorrent/tt-model-manager
-- BENCHMARKS.md (referenciado en la model card, ruta relativa al repositorio del paquete): no disponible como URL directa en la informacion proporcionada.

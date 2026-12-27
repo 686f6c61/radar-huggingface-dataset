@@ -1,0 +1,84 @@
+{
+  "schema": 2,
+  "id": "musashi2026/Gemma-4-31B-JP-Vanilla-chan-v4-GGUF",
+  "slug": "musashi2026-gemma-4-31b-jp-vanilla-chan-v4-gguf",
+  "author": "musashi2026",
+  "url": "https://huggingface.co/musashi2026/Gemma-4-31B-JP-Vanilla-chan-v4-GGUF",
+  "created_at": "2026-12-27T01:11:59.000Z",
+  "updated_at": "2026-12-27T03:50:27.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "ja",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "gemma-4",
+    "gemma4",
+    "gemma-4-31b",
+    "gemma-4-jp",
+    "japanese",
+    "japanese-llm",
+    "ja",
+    "jp",
+    "roleplay",
+    "creative-writing",
+    "long-context",
+    "hybrid-attention",
+    "gated-attention",
+    "linear-attention",
+    "abliterated",
+    "uncensored",
+    "vocab-pruned",
+    "vanilla-chan",
+    "imatrix",
+    "en",
+    "base_model:google/gemma-4-31B-it",
+    "base_model:quantized:google/gemma-4-31B-it",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 30467975868,
+  "parameters_human": "30.47B",
+  "storage_bytes": 83495776800,
+  "storage_human": "83.5 GB",
+  "context_length": 262144,
+  "base_model": "musashi2026/Gemma-4-31B-JP-Vanilla-chan-v4, google/gemma-4-31B-it, musashi2026/Gemma-4-31B-JP-VanillaChan-v3",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Top Decentralized Exchange Aggregators for Optimal Trading",
+      "url": "https://www.gate.com/crypto-wiki/article/top-decentralized-exchange-aggregators-for-optimal-trading-20251130",
+      "snippet": "Nov 30, 2025 · FAQ What are dex aggregators? DEX aggregators are platforms that source liquidity from multiple decentralized …"
+    },
+    {
+      "title": "Swap Aggregation: Swap Aggregation: The Evolution of",
+      "url": "https://fastercapital.com/content/Swap-Aggregation--Swap-Aggregation--The-Evolution-of-Trade-Efficiency-in-DEX-Platforms.html",
+      "snippet": "Aug 25, 2026 · However, with an aggregator, the order can be distributed across multiple exchanges, finding pockets of liquidity and …"
+    },
+    {
+      "title": "Top DEX Aggregators in 2026 | Review | ChangeNOW Blog",
+      "url": "https://changenow.io/blog/dex-aggregators",
+      "snippet": "Sep 12, 2023 · ChangeNOW Overview: ChangeNOW serves as a DEX aggregator by connecting to multiple DeFi liquidity sources. …"
+    }
+  ]
+}

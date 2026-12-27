@@ -2,86 +2,88 @@
 
 ## Resumen
 
-Inkling-2-Mini-PV-MACaQ-3bit-Affine-MLX es una cuantizacion del modelo base thinkingmachines/Inkling-2-Mini, publicada por el usuario goodmai. Se trata de un checkpoint en formato MLX disenado especificamente para ejecucion en Apple Silicon, obtenido mediante la tecnica propietaria PV-MACaQ implementada en la libreria basalt del mismo autor. El modelo parte de una version ya cuantizada en NVFP4 (capas 0-19) y MXFP8 (capas 20-23), que se deconstruye y recuantiza a un esquema mixto de 3 bits para los expertos MoE, 4 bits para las proyecciones de atencion y 6 bits para embeddings y cabeza de salida.
+Inkling-2-Mini-PV-MACaQ-3bit-Affine-MLX es una cuantizacion de 3 bits en formato MLX del modelo base `thinkingmachines/Inkling-2-Mini`, publicada por el usuario goodmai el 11 de diciembre de 2026. El checkpoint esta disenado especificamente para Apple Silicon y se ejecuta con el runtime `goodmai/basalt`, una herramienta de inferencia local escrita en Swift 6.4 sobre MLX.
 
-El checkpoint resultante ocupa 11,92 GB y contiene 19.966.056.960 parametros segun los safetensors publicados, lo que lo situa en la categoria de modelos de aproximadamente 20.000 millones de parametros. La arquitectura subyacente es de tipo MoE segun se deduce de la presencia de modulos de expertos cuantizados a 3 bits y controladores como `mlp.gate`, aunque la model card no detalla la configuracion completa del transformer ni el numero de parametros activos.
+El modelo aplica un esquema de cuantizacion propio denominado PV-MACaQ sobre los pesos originales en NVFP4 (capas 0 a 19) y MXFP8 (capas 20 a 23). El resultado combina precisiones distintas segun el modulo: 3 bits para los expertos MoE, 4 bits para las proyecciones de atencion y 6 bits para embeddings y cabeza de salida, manteniendo en BF16/F32 los componentes sensibles como normas, gates y controladores.
 
-La relevancia de esta publicacion es fundamentalmente practica: permite ejecutar un modelo de ~20B en hardware Apple Silicon con un consumo de memoria muy reducido (menos de 12 GB de pesos), a costa de una perdida de calidad medida en 20,15 dB de SQNR medio. Es una ficha de interes para desarrolladores que trabajan con MLX y quieren evaluar el equilibrio entre compresion y fidelidad numerica en inferencia local.
+Su relevancia radica en que permite ejecutar un modelo MoE de Inkling-2-Mini en Mac con memoria unificada, reduciendo el checkpoint a 11,92 GB con una relacion senal-ruido de cuantizacion media de 20,15 dB. El modelo base conserva las etiquetas think mencionadas en la model card como parte de su naturaleza conversacional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), inferida por la presencia de modulos de expertos y `mlp.gate`; configuracion detallada no disponible |
-| Parametros totales | 19.966.056.960 (~20B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 3 bits (expertos MoE), 4 bits (proyecciones de atencion), 6 bits (embeddings y cabeza); group_size=64, hadamard_block=64; esquema PV-MACaQ affine |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (MLX), libreria mlx |
+| Arquitectura | Transformer con mezcla de expertos (MoE), segun la asignacion de bits a expertos MoE del checkpoint; detalles completos del base no disponibles |
+| Parametros totales | No disponible (el recuento del repo esta sin verificar y no se debe inferir) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | PV-MACaQ: 3 bits (expertos MoE), 4 bits (proyecciones de atencion), 6 bits (embed y head); `group_size=64`, `hadamard_block=64`; BF16/F32 en componentes sensibles |
+| Idiomas soportados | No disponibles |
+| Licencia | No disponible |
+| Formato de pesos | MLX safetensors (repo de 12,6 GB; checkpoint de 11,92 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base thinkingmachines/Inkling-2-Mini emplea una arquitectura de mezcla de expertos, segun se desprende de la estructura de cuantizacion del checkpoint: los modulos de expertos MoE se cuantizan a 3 bits, mientras que las proyecciones de atencion lo hacen a 4 bits y los embeddings y la cabeza a 6 bits. La model card menciona componentes especificos como `attn_res` (queries de atencion residual), `sconv`, `l2_clip`, `rel_logits_proj`, `sink_proj` y `message_gate`, que se preservan en BF16/F32 por su sensibilidad numerica. Estos nombres sugieren mecanismos de atencion con normalizacion L2, proyecciones de logits relativos y compuertas de mensaje, aunque la model card no documenta su funcion exacta.
+El modelo es una cuantizacion post-entrenamiento de `thinkingmachines/Inkling-2-Mini`. La arquitectura subyacente es un transformer con mezcla de expertos, dado que el esquema de cuantizacion distingue explicitamente entre modulos MoE (3 bits), proyecciones densas de atencion (4 bits) y capas de embedding y salida (6 bits). La model card menciona componentes adicionales que se preservan en BF16/F32: `attn_res` queries, `sconv`, `l2_clip`, `mlp.gate`, `rel_logits_proj`, `sink_proj`, `message_gate` controllers y normas.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO. La cuantizacion PV-MACaQ parte de un checkpoint ya comprimido (NVFP4 para las capas 0-19 y MXFP8 para las capas 20-23) y lo recuantiza con un esquema mixto por capas. El proceso preserva en BF16/F32 los controladores criticos y las normas, y aplica transformaciones Hadamard por bloques de 64 elementos. El SQNR medio resultante es de 20,15 dB sobre 192 modulos, con 15,45 dB para los expertos MoE a 3 bits, 21,53 dB para las capas densas a 4 bits y 33,20 dB para embeddings y cabeza a 6 bits, con un minimo de 15,44 dB.
+La innovacion tecnica principal es el esquema PV-MACaQ, que parte de pesos en NVFP4 (capas 0 a 19) y MXFP8 (capas 20 a 23) y aplica cuantizacion afín con bloques de Hadamard de tamano 64. El resultado presenta un SQNR medio de 20,15 dB sobre 192 modulos PV-MACaQ: 15,45 dB en MoE 3 bits, 21,53 dB en denso 4 bits, 33,20 dB en embedding/head 6 bits y un minimo de 15,44 dB. No se dispone de informacion sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general: heredadas del modelo base thinkingmachines/Inkling-2-Mini, aunque la model card no detalla capacidades especificas.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; no se documentan idiomas soportados.
-- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
-- Inferencia en Apple Silicon: capacidad operativa principal de esta publicacion, gracias al formato MLX y al bajo peso del checkpoint.
+- Generacion de texto conversacional en el pipeline `text-generation`.
+- Razonamiento con modo de pensamiento: la model card del base y los tags del checkpoint incluyen referencias a un flujo con etiquetas think.
+- Soporte de function calling y agentes a traves del runtime Basalt, que expone APIs compatibles con OpenAI (`/v1/*`), Anthropic (`/v1/messages`) y MCP.
+- Ejecucion local en Apple Silicon con el servidor `basalt serve`.
+- Capacidades multilingues: no disponibles (idiomas no especificados).
+- Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Inferencia local en Mac con memoria unificada limitada: el checkpoint de 11,92 GB permite cargar un modelo de ~20B en equipos Apple Silicon con 16 GB o 24 GB de memoria unificada, algo inviable con pesos en BF16 (que superarian los 40 GB). Es adecuado para prototipado y experimentacion en portatiles y Mac mini.
-- Evaluacion de tecnicas de cuantizacion: el esquema PV-MACaQ con capas mixtas (3/4/6 bits) y SQNR documentado por modulo sirve como banco de pruebas para investigar el impacto de la compresion en la calidad de generacion, comparando salidas frente al modelo base.
-- Desarrollo de aplicaciones MLX: al usar la libreria mlx y safetensors, se integra directamente en el ecosistema de Apple (mlx-lm, mlx-examples) para construir asistentes de texto locales sin dependencia de la nube.
-- Prototipado de asistentes conversacionales en local: util para desarrolladores que necesitan un modelo de gran tamano en un entorno de desarrollo Mac antes de desplegar en servidores con GPUs, manteniendo el mismo modelo base.
-- Investigacion sobre robustez numerica: los controladores preservados en BF16/F32 (`attn_res`, `sconv`, `l2_clip`, `mlp.gate`, `sink_proj`, `message_gate`) permiten estudiar que componentes son mas sensibles a la cuantizacion y como afecta el SQNR minimo de 15,44 dB al comportamiento del modelo.
-- Educacion y demostraciones: un modelo de ~20B ejecutable en un Mac de gama alta es adecuado para talleres y demos sobre cuantizacion, MoE e inferencia local, sin necesidad de infraestructura de GPU dedicada.
+- Asistente conversacional local en Mac: con el checkpoint de 11,92 GB y el runtime Basalt se puede servir un endpoint compatible con OpenAI en un equipo Apple Silicon sin depender de la nube.
+- Agente con MCP en escritorio: `basalt serve --mcp` permite conectar herramientas locales (ficheros, terminal, APIs) al modelo para tareas de automatizacion multi-paso.
+- Prototipado de aplicaciones con SDK de OpenAI o Anthropic: al exponer `/v1/chat/completions` y `/v1/messages`, se puede desarrollar codigo contra la API local y desplegar despues en la nube sin cambios.
+- Investigacion sobre cuantizacion de modelos MoE: el repo documenta SQNR por tipo de modulo (MoE, denso, embed/head), lo que permite estudiar el impacto de distintos bits en cada componente.
+- Evaluacion de semillas de razonamiento (modo think): adecuado para probar prompts que activan etiquetas think en un entorno con memoria unificada reducida.
+- Distribucion offline en entornos sin internet: el peso de 12,6 GB cabe en un disco externo y se carga via basalt, util para demostraciones en campo o en laboratorios aislados.
+- Desarrollo de clientes Swift nativos: Basalt esta escrito en Swift 6.4 sobre MLX, por lo que el modelo se puede integrar directamente en aplicaciones macOS.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica de calidad proporcionada es el SQNR medio de 20,15 dB sobre 192 modulos PV-MACaQ, con desglose por tipo de modulo (MoE 3 bits: 15,45 dB; denso 4 bits: 21,53 dB; embeddings/cabeza 6 bits: 33,20 dB; minimo: 15,44 dB). No se ofrecen resultados de MMLU, HumanEval, GSM8K ni comparaciones con el modelo base sin cuantizar.
+No se han publicado resultados de benchmarks en la informacion disponible. Solo se reportan metricas de cuantizacion: SQNR medio de 20,15 dB sobre 192 modulos PV-MACaQ, con desglose de 15,45 dB (MoE 3 bits), 21,53 dB (denso 4 bits), 33,20 dB (embed/head 6 bits) y minimo de 15,44 dB.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada para inferencia: los pesos ocupan 11,92 GB; se necesita memoria adicional para el contexto KV y buffers de ejecucion, por lo que se recomienda un minimo de 16 GB de memoria unificada y preferiblemente 24 GB o mas para contextos largos.
-- GPU recomendadas: exclusivamente Apple Silicon (series M1, M2, M3, M4 y posteriores) por el formato MLX. No es compatible con CUDA ni con GPUs NVIDIA/AMD de forma nativa.
-- Cabe en consumer GPU: si, en equipos Apple Silicon consumer con 16 GB o mas de memoria unificada. No aplica a GPUs discretas convencionales.
-- Opciones de despliegue: MLX (libreria mlx), mlx-lm para generacion de texto, y la libreria basalt del autor para el pipeline de cuantizacion PV-MACaQ. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no soportan este formato de forma directa.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM/ memoria unificada: el checkpoint ocupa 11,92 GB en disco; la inferencia requiere cargar los pesos en memoria, por lo que se recomienda al menos 16 GB de memoria unificada en Apple Silicon.
+- GPU compatibles: Mac con chip Apple Silicon (M1 hacia adelante en principio; el repo no enumera chips concretos). No se menciona soporte CUDA.
+- Consumer GPU: no aplica, el formato MLX esta orientado a Apple Silicon.
+- Opciones de despliegue: Basalt (`basalt serve`), con soporte de APIs OpenAI, Anthropic y MCP. No hay indicios de soporte en vLLM, llama.cpp o TGI para este formato.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| goodmai/Inkling-2-Mini-PV-MACaQ-3bit-Affine-MLX | ~20B | no disponible | 3/4/6 bits mixta (PV-MACaQ) | no disponible | Hugging Face, formato MLX |
-| thinkingmachines/Inkling-2-Mini (base) | ~20B (inferido) | no disponible | NVFP4 / MXFP8 | no disponible | Hugging Face |
-| Alternativas MLX de ~20B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| goodmai/Inkling-2-Mini-PV-MACaQ-3bit-Affine-MLX | No disponible | No disponible | No disponible | MLX safetensors (Apple Silicon) |
+| thinkingmachines/Inkling-2-Mini | No disponible | No disponible | No disponible | Modelo base del repo; pesos originales en NVFP4/MXFP8 segun la model card |
+| Otros checkpoints de Inkling-2-Mini cuantizados | No disponibles | No disponibles | No disponibles | No disponibles en la informacion proporcionada |
 
-No se dispone de informacion suficiente para comparar con alternativas de la misma categoria en terminos de rendimiento o contexto. La comparacion mas directa es con el checkpoint base del que deriva, que presenta mayor precision numerica (NVFP4/MXFP8) pero mayor tamano y requisitos de memoria.
+No se dispone de informacion suficiente para comparativas cuantitativas con modelos de la competencia.
 
 ## Limitaciones y advertencias
 
-- Perdida de calidad por cuantizacion: el SQNR minimo de 15,44 dB en los modulos MoE a 3 bits indica una fidelidad numerica baja en esos componentes, con riesgo de degradacion en tareas que dependan de los expertos.
-- Dependencia de hardware: solo funciona en Apple Silicon mediante MLX; no es desplegable en GPUs NVIDIA, AMD ni en entornos de servidor convencionales.
-- Licencia no disponible: al no especificarse la licencia del checkpoint ni la del modelo base en la informacion proporcionada, no se puede confirmar el uso comercial. Es imprescindible verificar la licencia de thinkingmachines/Inkling-2-Mini antes de cualquier despliegue en produccion.
-- Idiomas no documentados: se desconoce el soporte multilingue real, lo que limita su uso en aplicaciones en castellano sin una evaluacion previa.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; la cuantizacion agresiva de los expertos puede incrementar la imprevisibilidad de las respuestas.
-- Contexto desconocido: no se documenta la longitud de contexto soportada, por lo que no se puede garantizar su uso en tareas de contexto largo.
-- Proyecto de autor individual con 0 descargas y 0 likes en el momento de la consulta: sin validacion comunitaria ni garantias de mantenimiento.
-- Modelo base de terceros: cualquier limitacion del modelo thinkingmachines/Inkling-2-Mini (sesgos, datos de entrenamiento, restricciones de uso) se hereda en este checkpoint.
+- La licencia del checkpoint esta explicitamente no disponible; la model card advierte de que "cada repositorio de modelo lleva su propia licencia de pesos". Verificar antes de uso comercial.
+- El formato MLX restringe la ejecucion a Apple Silicon; no es desplegable en GPUs NVIDIA o en servidores Linux con CUDA.
+- La cuantizacion a 3 bits en los expertos MoE implica una perdida notable de precision (SQNR de 15,45 dB, minimo de 15,44 dB); cabe esperar degradaciones en tareas de razonamiento matematico, codigo y fidelidad de hechos.
+- El recuento de parametros del repo esta sin verificar y no se debe inferir tamano de pesos o VRAM a partir de el.
+- Riesgo de alucinacion inherente a modelos de lenguaje; no se ha publicado evaluacion en benchmarks estandar.
+- Los idiomas soportados no se declaran; no hay garantia de calidad multilingue.
+- El modelo base usa etiquetas think; los clientes deben saber parsear y filtrar esas etiquetas antes de mostrar la salida al usuario.
+- El runtime Basalt es software de terceros (goodmai/basalt), no el runtime oficial del modelo base.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/goodmai/Inkling-2-Mini-PV-MACaQ-3bit-Affine-MLX
+- Repositorio Hugging Face: https://huggingface.co/goodmai/Inkling-2-Mini-PV-MACaQ-3bit-Affine-MLX
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Libreria basalt (mencionada en la model card): https://huggingface.co/goodmai/basalt
-- Libreria MLX: https://github.com/ml-explore/mlx
-- No se han encontrado en la informacion proporcionada papers, blogs, repositorios adicionales ni demos.
+- Basalt v0.23.0: https://github.com/goodmai/basalt/releases/tag/v0.23.0
+- Agent Index (llms.txt): https://bas-alt.vercel.app/llms.txt
+- ModelScope Index: https://www.modelscope.ai/models/goodmai/Basalt
+- 1-Click Launcher: https://goodmai-run-with-basalt.static.hf.space/

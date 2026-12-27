@@ -2,89 +2,94 @@
 
 ## Resumen
 
-Xylolabs/ERNIE-5.5-Flash-Preview-GGUF es la version cuantizada en formato GGUF del modelo ERNIE-5.5-Flash-Preview de Baidu, preparada por Xylolabs para su ejecucion con llama.cpp. El modelo base es un transformer de tipo Mixture of Experts (MoE) con 279.591.615.959 parametros totales, orientado a generacion de texto y conversacion en ingles y chino. La conversion elimina la cabeza de borrador DSpark del modelo original y ofrece cinco niveles de cuantizacion (de Q3_K_M a IQ1_M) con matriz de importancia (imatrix) incluida.
+ERNIE-5.5-Flash-Preview-GGUF es la version cuantizada en formato GGUF del modelo baidu/ERNIE-5.5-Flash-Preview, publicada por Xylolabs para su uso con llama.cpp. Se trata de un modelo de generacion de texto de arquitectura MoE (mixture of experts) con 279.591.615.959 parametros totales segun los metadatos del Hub, orientado a generacion de texto y conversacion en ingles y chino.
 
-El repositorio ocupa 525,6 GB y cada cuantizacion se divide en cinco partes. La relevancia de esta publicacion radica en que permite ejecutar localmente un modelo MoE de casi 280.000 millones de parametros en hardware de consumo o estaciones de trabajo con VRAM limitada, a costa de una degradacion medible de la fidelidad respecto a los pesos originales (KL de 0,16 en Q3_K_M hasta 1,12 en IQ1_M). La licencia Apache 2.0 heredada de Baidu facilita el uso comercial.
+La relevancia de esta publicacion radica en que permite ejecutar en local un modelo de casi 280.000 millones de parametros mediante cuantizacion agresiva: los ficheros van desde 72,97 GB (IQ1_M) hasta 138,51 GB (Q3_K_M), lo que hace viable su despliegue en estaciones de trabajo con varias GPU. Incluye una matriz de importancia (imatrix de 1,10 GB) para mejorar la fidelidad de las cuantizaciones de baja precision.
+
+La model card advierte de que estos GGUF se han generado sin la cabecera de borrador DSpark y que requieren una version de llama.cpp compilada desde el pull request #31925 (commit 7d9d5c35), por lo que no funcionan con builds estandar de llama.cpp ni, presumiblemente, con herramientas que no incorporen ese PR.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE) |
+| Arquitectura | MoE (mixture of experts), segun tags del repositorio; detalles internos no disponibles |
 | Parametros totales | 279.591.615.959 |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el ejemplo de ejecucion usa -c 32768) |
-| Tipos de cuantizacion | Q3_K_M, IQ3_XXS, Q2_K, IQ2_XXS, IQ1_M (con imatrix) |
-| Idiomas soportados | ingles (en), chino (zh) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de arranque usa -c 32768) |
+| Tipos de cuantizacion | IQ1_M, IQ2_XXS, Q2_K, IQ3_XXS, Q3_K_M (con imatrix) |
+| Idiomas soportados | en, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (5 partes por cuantizacion) + chat_template.jinja |
+| Formato de pesos | GGUF (dividido en 5 partes por cuantizacion) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE de Baidu con cerca de 279.600 millones de parametros totales. No se dispone de informacion sobre el numero de parametros activos por token, la composicion del dataset de entrenamiento, el volumen de tokens ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo base es baidu/ERNIE-5.5-Flash-Preview, y la informacion disponible lo etiqueta como MoE con 279.591.615.959 parametros totales. No se proporcionan datos sobre el numero de expertos, los parametros activos por token, la longitud de contexto nativa ni la composicion del dataset de entrenamiento. Tampoco hay informacion sobre si se aplico RLHF, DPO u otras tecnicas de ajuste.
 
-La innovacion principal de esta version es la cuantizacion con matriz de importancia: Xylolabs incluye un fichero imatrix de 1,10 GB que permite cuantizaciones de baja precision (IQ2_XXS, IQ1_M) con menor perdida de fidelidad. Ademas, se ha eliminado la cabeza de borrador DSpark del modelo original y se requiere una compilacion especifica de llama.cpp (pull request #31925, commit `7d9d5c35`). Se incluye una plantilla de chat Jinja para el formateo de conversaciones.
+Lo unico destacable a nivel tecnico es que la cuantizacion GGUF se ha realizado con una matriz de importancia (ERNIE-5.5-Flash-Preview.imatrix, 1,10 GB), lo que permite cuantizaciones de 1 a 3 bits con perdida de fidelidad medida y reportada. La conversion omite la cabecera de borrador DSpark presente en el modelo original, lo que sugiere que el modelo base incorpora un mecanismo de decodificacion especulativa que aqui no esta disponible.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en ingles y chino.
-- Razonamiento y respuesta a instrucciones (pipeline text-generation).
-- Cuantizacion optimizada para llama.cpp con soporte de llama-server.
-- Formateo de chat mediante plantilla Jinja integrada.
-- No se documentan tool calling, function calling, capacidades de agente, vision ni audio en la informacion disponible.
+- Generacion de texto conversacional en ingles y chino.
+- Razonamiento y generacion de codigo: el modelo base es de proposito general, aunque no se documentan capacidades especificas en la informacion disponible.
+- Compatibilidad con endpoints de inferencia (tag endpoints_compatible) y llama-server.
+- Uso con plantilla de chat Jinja (chat_template.jinja incluida en el repositorio y activada con --jinja).
+- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local de un MoE de gran escala: para equipos con estaciones de trabajo de 80-140 GB de VRAM que quieran ejecutar un modelo de cerca de 280.000 millones de parametros sin infraestructura de datacenter, usando IQ3_XXS o Q3_K_M como compromiso entre tamano y fidelidad.
-- Atencion al cliente bilingue ingles-chino: el modelo cubre ambos idiomas de forma nativa, lo que permite gestionar conversaciones en mercados asiaticos y angloparlantes con un unico despliegue en llama-server.
-- Prototipado y evaluacion en entornos de investigacion: las cinco cuantizaciones permiten estudiar la relacion entre precision de pesos y calidad de salida (KL de 0,16 a 1,12) sin acceso a los pesos completos.
-- Despliegue en entornos con restricciones de licencia: la licencia Apache 2.0 permite su integracion en productos comerciales y su redistribucion, algo relevante frente a modelos con licencias restrictivas.
-- Generacion de texto conversacional offline: el formato GGUF y llama-cli/llama-server permiten ejecutar el modelo sin conexion a servicios en la nube, util en entornos con requisitos de privacidad.
-- Servidores de inferencia CPU+GPU hibridos: llama.cpp permite descargar capas a CPU (-ngl) para ajustar la VRAM necesaria, util cuando no se alcanza la memoria requerida por el cuantiz completo.
+- Inferencia local de un modelo de casi 280.000 millones de parametros en un servidor con varias GPU: los cuantizados IQ2_XXS (82,84 GB) o Q3_K_M (138,51 GB) permiten servir el modelo sin depender de API externa, con control total sobre los datos.
+- Asistente conversacional interno en entornos con requisitos de privacidad: despliegue con llama-server, plantilla Jinja y contexto configurado a 32.768 tokens como en el ejemplo de la model card.
+- Servicio bilingue ingles-chino en atencion al cliente o soporte tecnico: el modelo cubre los dos idiomas declarados y puede emplearse en conversaciones de multiples turnos, aunque la ventana de contexto nativa no esta documentada.
+- Evaluacion de calidad frente a cuantizaciones rivales: el repositorio publica metricas KL y top-1 agreement frente a los pesos originales, util para decidir que cuantizacion usar en funcion de la memoria disponible.
+- Investigacion sobre cuantizacion extrema en modelos MoE: el rango de IQ1_M a Q3_K_M con imatrix permite estudiar la degradacion de calidad a 1-3 bits en modelos de gran escala.
+- Integracion en pipelines de generacion de texto masiva en local: el modelo puede arrancarse como servidor compatible con la API de OpenAI mediante llama-server, lo que facilita conectar clientes existentes.
 
 ## Benchmarks y rendimiento
 
-Metricas de fidelidad frente a los pesos originales publicadas por Xylolabs:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card si publica metricas de fidelidad de la cuantizacion frente a los pesos originales:
 
-| Cuantizacion | Tamano | WikiText-2 KL | Top-1 | Chat KL | Top-1 | Held-out KL | Top-1 |
+| Cuantizacion | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Q3_K_M | 138,51 GB | 0,159302 | 88,93 % | 0,034455 | 93,82 % | 0,064832 | 91,10 % |
-| IQ3_XXS | 127,23 GB | 0,225180 | 86,94 % | 0,050677 | 92,61 % | 0,101372 | 87,88 % |
-| Q2_K | 108,21 GB | 0,451899 | 80,26 % | 0,099800 | 88,94 % | 0,197415 | 83,57 % |
-| IQ2_XXS | 82,84 GB | 0,781156 | 72,97 % | 0,251677 | 84,04 % | 0,370447 | 78,00 % |
-| IQ1_M | 72,97 GB | 1,119074 | 66,62 % | 0,404082 | 79,51 % | 0,622966 | 70,45 % |
-
-No se han publicado resultados de benchmarks de tarea (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+| Q3_K_M | 138,51 GB | 0,159302 | 88,93% | 0,034455 | 93,82% | 0,064832 | 91,10% |
+| IQ3_XXS | 127,23 GB | 0,225180 | 86,94% | 0,050677 | 92,61% | 0,101372 | 87,88% |
+| Q2_K | 108,21 GB | 0,451899 | 80,26% | 0,099800 | 88,94% | 0,197415 | 83,57% |
+| IQ2_XXS | 82,84 GB | 0,781156 | 72,97% | 0,251677 | 84,04% | 0,370447 | 78,00% |
+| IQ1_M | 72,97 GB | 1,119074 | 66,62% | 0,404082 | 79,51% | 0,622966 | 70,45% |
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 73 GB (IQ1_M) y 139 GB (Q3_K_M) solo para pesos; anadir la KV cache segun contexto (el ejemplo usa 32768 tokens).
-- Cabe en GPUs de datacenter como A100 80 GB (solo los cuantiz IQ1_M e IQ2_XXS con KV cache reducida) y H100 80 GB; escenarios de 128-140 GB requieren multiples GPUs o configuraciones tipo H200/MI300.
-- No cabe en GPUs de consumo tipo RTX 4090 (24 GB) salvo con offload masivo a CPU y penalizacion de latencia.
-- Despliegue con llama.cpp: llama-server o llama-cli, compilacion con `-DGGML_CUDA=ON` o el backend correspondiente, y opcion `--jinja` con la plantilla incluida.
-- Se requiere la compilacion con el pull request #31925 (commit `7d9d5c35`) de llama.cpp por las caracteristicas MoE del modelo.
-- No se han publicado datos de latencia ni throughput.
+- VRAM estimada: al menos 73 GB con IQ1_M, 83 GB con IQ2_XXS, 108 GB con Q2_K, 127 GB con IQ3_XXS y 139 GB con Q3_K_M, mas el overhead de contexto KV cache.
+- GPU recomendadas: configuraciones multi-GPU con 2 a 4 GPU de 40-80 GB (A100, H100, H200) para cuantizaciones bajas y medias; IQ1_M o IQ2_XXS caben en dos A100/H100 de 80 GB.
+- En GPU consumer: no cabe en una unica RTX 4090 (24 GB). Requiere repartir el modelo entre varias GPU de 24 GB (por ejemplo, 4-6 unidades) o combinar GPU y RAM/offload de CPU, con penalizacion severa de rendimiento.
+- Opciones de despliegue: llama.cpp desde el PR #31925 (commit 7d9d5c35), compilado con soporte CUDA; llama-server acepta --jinja, --chat-template-file y -ngl 99. No se confirma soporte en vLLM, Ollama o TGI para esta variante.
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de otros modelos comparables (parametros, contexto, rendimiento o licencia) en la informacion proporcionada, por lo que la comparativa no esta disponible.
+| Modelo | Parametros totales | Contexto | Cuantizaciones disponibles | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Xylolabs/ERNIE-5.5-Flash-Preview-GGUF | 279,59 B | no disponible | IQ1_M, IQ2_XXS, Q2_K, IQ3_XXS, Q3_K_M | Apache 2.0 | Hugging Face, llama.cpp (PR #31925) |
+| baidu/ERNIE-5.5-Flash-Preview | no disponible | no disponible | pesos originales | Apache 2.0 | Hugging Face |
+| Alternativas MoE de ~280 B | no disponible en la busqueda | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone en la informacion proporcionada de datos de rendimiento de alternativas comparables, por lo que no es posible establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion introduce perdida de fidelidad: IQ1_M queda en 66,62 % de acuerdo top-1 en WikiText-2 frente al modelo original; solo Q3_K_M supera el 88 %.
-- La cabeza de borrador DSpark se ha eliminado, por lo que no se preserva esa funcionalidad del modelo original.
-- Requiere una version concreta de llama.cpp no integrada en la rama principal en el momento de la publicacion (pull request #31925), lo que complica despliegues en produccion.
-- Idiomas limitados a ingles y chino; no hay evidencia de rendimiento en castellano en la informacion disponible.
-- El modelo es de generacion de texto; no se documentan capacidades multimodales, tool calling ni agentes.
-- Riesgo de alucinacion y sesgos no evaluados en la informacion disponible.
-- Licencia Apache 2.0 permite uso comercial y redistribucion, pero la responsabilidad sobre el modelo base es de Baidu.
-- El repositorio de 525,6 GB exige almacenamiento considerable; conviene descargar solo la cuantizacion deseada con el patron de `hf download`.
+- Solo cubre ingles y chino; no se declara soporte de espanol.
+- La cuantizacion IQ1_M reduce el acuerdo top-1 a 66,62% en WikiText-2 y 79,51% en chat respecto al modelo original; para calidad alta se recomienda Q3_K_M o IQ3_XXS.
+- No se incluye la cabecera de borrador DSpark del modelo base, por lo que se pierde cualquier aceleracion por decodificacion especulativa asociada.
+- Requiere llama.cpp compilado desde el PR #31925 (commit 7d9d5c35); las builds estandar no cargaran el modelo.
+- Riesgo de alucinacion inherente a modelos de lenguaje de gran escala; no hay evaluacion publicada de este aspecto en la ficha.
+- Los pesos se distribuyen en 5 partes por cuantizacion; el repo completo ocupa 525,6 GB.
+- Licencia Apache 2.0 heredada de la publicacion de Baidu, permisiva para uso comercial, pero conviene verificar las condiciones del modelo base.
+- No hay informacion sobre parametros activos, longitud de contexto nativa ni requisitos de tool calling, lo que complica su integracion en pipelines de agentes.
 
 ## Enlaces
 
-- Modelo GGUF: https://huggingface.co/Xylolabs/ERNIE-5.5-Flash-Preview-GGUF
+- Hugging Face: https://huggingface.co/Xylolabs/ERNIE-5.5-Flash-Preview-GGUF
 - Modelo base: https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview
-- Guia de ejecucion Model Zoo: https://modelzoo.xylolabs.com/m/ernie-5.5-flash-preview-gguf/
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Guia de ejecucion en Model Zoo: https://modelzoo.xylolabs.com/m/ernie-5.5-flash-preview-gguf/
+- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
 - Pull request requerido: https://github.com/ggml-org/llama.cpp/pull/31925
-- Repositorio Xylolabs tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Documento de benchmarks del repositorio: https://huggingface.co/Xylolabs/ERNIE-5.5-Flash-Preview-GGUF/blob/main/BENCHMARKS.md

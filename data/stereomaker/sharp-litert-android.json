@@ -47,5 +47,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Brainworx bx_stereomaker – Plugin Alliance",
+      "url": "https://www.plugin-alliance.com/products/bx_stereomaker",
+      "snippet": "bx_stereomaker creates a virtual S signal with analog style filters using Brainworx legendary M/S stereo algorithms. This plugin will …"
+    },
+    {
+      "title": "Surfy Industries Stereomaker ABY Switch – Thomann France",
+      "url": "https://www.thomann.fr/surfy_industries_stereomaker_aby_switch.htm",
+      "snippet": "Great tool!!! ZewsZE 15.02.2023 I run two pedal lines (analoque and digital units) separetely through this pedal into two tube …"
+    }
+  ]
 }

@@ -5,7 +5,7 @@
   "author": "kingjones777",
   "url": "https://huggingface.co/kingjones777/Ling-3.0-flash-ROCmFP4-STRIX_LEAN-GGUF",
   "created_at": "2026-08-23T01:14:02.000Z",
-  "updated_at": "2026-12-21T13:07:46.000Z",
+  "updated_at": "2026-12-27T05:30:48.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -30,7 +30,7 @@
     "conversational"
   ],
   "likes": 2,
-  "downloads_30d": 1209,
+  "downloads_30d": 1133,
   "trending_score": 0,
   "parameters": 127486405600,
   "parameters_human": "127.49B",

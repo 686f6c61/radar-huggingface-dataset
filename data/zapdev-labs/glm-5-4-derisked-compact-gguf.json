@@ -5,7 +5,7 @@
   "author": "Zapdev-Labs",
   "url": "https://huggingface.co/Zapdev-Labs/GLM-5.4-DERISKED-Compact-GGUF",
   "created_at": "2026-12-24T04:54:26.000Z",
-  "updated_at": "2026-12-26T11:31:08.000Z",
+  "updated_at": "2026-12-26T21:16:34.000Z",
   "license": "glm-5.4-license",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",

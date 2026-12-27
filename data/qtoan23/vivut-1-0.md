@@ -2,109 +2,117 @@
 
 ## Resumen
 
-ViVut 1.0 es un modelo de texto a voz (TTS) en vietnamita disenado para ejecutarse en CPU sin GPU, sin conexion a red y sin claves de API. Lo desarrolla qtoan23 a partir de la arquitectura y los pesos iniciales de Chotu-TTS v0.3 (KingNish, Apache 2.0), y esta empaquetado con la libreria propia `vivut` (Python y JavaScript/WASM). Con 0,9 millones de parametros en un fichero ONNX de 3,8 MB, ofrece cuatro voces (dos femeninas y dos masculinas, con acentos del norte y del sur) a 24 kHz y con streaming dentro de la frase.
+ViVút 1.0 es un modelo text-to-speech (TTS) para vietnamita desarrollado por el usuario qtoan23, afinado sobre Chotu-TTS v0.3 de KingNish. Resuelve la sintesis de voz en vietnamita en entornos sin GPU: con 0,9 millones de parametros y un peso de 3,8 MB, funciona en CPU y en navegador mediante WebAssembly, con streaming dentro de la propia frase.
 
-Su relevancia actual reside en la relacion entre calidad y coste: en mediciones del autor alcanza una velocidad de x196 respecto al tiempo real en un solo hilo de CPU con 5,1 ms hasta el primer audio, y una tasa de silabas mal reconocidas por Whisper large-v3 del 1,7 % en condiciones limpias, comparable a modelos de hasta 211 MB. El modelo convierte fonemas en audio; la normalizacion de texto (numeros, fechas, abreviaturas, tonos) la aportan los paquetes cliente.
+El modelo ofrece cuatro voces predefinidas (dos del norte y dos del sur de Vietnam), salida a 24 kHz y una velocidad medida de 190 veces el tiempo real en un solo hilo de CPU. Su relevancia actual radica en que permite integrar TTS local en aplicaciones web y servidores sin coste de API ni conexion de red, con un formato ONNX y paquetes oficiales en PyPI y npm.
 
-No existe informacion sobre ventana de contexto ni sobre tipos de cuantizacion en el sentido habitual de los modelos de lenguaje: se trata de un modelo de sintesis de voz, y la "cuantizacion" descrita corresponde al redondeo de pesos a 12 y 8 bits para el paquete web.
+El modelo se distribuye como un grafo ONNX que recibe tokens de fonemas, un vector de voz, la velocidad y el estado del stream; la conversion de texto a tokens (numeros, fechas, abreviaturas, tonos) forma parte de los paquetes cliente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivada de Chotu-TTS v0.3; grafo ONNX que toma tokens de fonemas, un vector de voz, la velocidad y el estado del flujo) |
+| Arquitectura | Red neuronal TTS derivada de Chotu-TTS v0.3 (detalle interno no disponible); grafo ONNX con entrada de tokens de fonemas, vector de voz y estado de stream |
 | Parametros totales | 0,9 millones |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS; procesa frase a frase en streaming) |
-| Tipos de cuantizacion | float32 en el fichero principal; pesos redondeados a 12 y 8 bits en el paquete web (`model.bin`, 1,1 MB) |
-| Idiomas soportados | vietnamita (vi) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Float32 (ONNX para Python y servidores); 12 y 8 bits en los pesos para navegador (`model.bin`, 1,1 MB) |
+| Idiomas soportados | Vietnamita (vi) |
 | Licencia | Apache 2.0, tambien para uso comercial |
-| Formato de pesos | ONNX (`vivut-1.0.onnx`) y binario JS/WASM (`web/model.bin`) |
+| Formato de pesos | ONNX (`vivut-1.0.onnx`), JSON de vocabulario (`vocab.json`), vectores de voz, formato binario para web |
+
+| Otro dato | Valor |
+|---|---|
+| Frecuencia de muestreo | 24 kHz |
+| Voces | Cuatro: `mai-anh` (femenina, norte), `duc-tri` (masculina, norte), `kim-thanh` (femenina, sur), `adam` (masculina, sur) |
+| Tamano del modelo | 3,8 MB (ONNX float32); 1,1 MB en pesos cuantizados para navegador |
+| Biblioteca | `vivut` |
+| Modelo base | KingNish/Chotu-TTS-v0.3 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura concreta no esta detallada en la informacion disponible; el modelo parte de Chotu-TTS v0.3 de KingNish (Apache 2.0) y se distribuye como un grafo ONNX de 0,9 millones de parametros que recibe tokens de fonemas, un vector de voz de 224 numeros, la velocidad y el estado del flujo. La conversion de texto a fonemas (numeros, fechas, abreviaturas, tonos) se realiza fuera del grafo, en los paquetes de Python y JavaScript. El repositorio incluye `vocab.json`, los cuatro vectores de voz y unos 1,1 MB de pesos redondeados a 12 y 8 bits para navegador.
+La arquitectura y los pesos iniciales provienen de Chotu-TTS v0.3 de KingNish (Apache 2.0). El grafo ONNX recibe tokens de fonemas, un vector de voz de 224 numeros, la velocidad y el estado del stream, y produce audio de 24 kHz susceptible de streaming dentro de una misma frase. El detalle interno de la arquitectura (tipo de transformer, capas, atencion) no se especifica en la model card.
 
-El entrenamiento utilizo 59 horas de voz generada por VieNeu-TTS v3 Turbo (Pham Nguyen Ngoc Bao, Apache 2.0) con cuatro de sus voces predefinidas, sin grabaciones de otras personas. Segun la model card de la fuente, los hablantes o titulares de derechos aceptaron el uso de su voz para entrenamiento de IA y voz sintetica, y la voz generada puede usarse comercialmente. Las risas, suspiros y respiraciones son clips generados por el mismo modelo y las mismas voces, y los estados de animo experimentales se guiaron con VoxCPM2 (Apache 2.0). No se describe el uso de RLHF, DPO ni tecnicas de decodificacion especulativa.
+El entrenamiento uso 59 horas de voz generada por VieNeu-TTS v3 Turbo (Pham Nguyen Ngoc Bao, Apache 2.0) con cuatro de sus voces predefinidas. Segun la model card de VieNeu-TTS v3 Turbo, los hablantes o titulares de derechos aceptaron el uso de sus voces para entrenamiento de IA y voz sintetica, y el habla generada puede usarse comercialmente. No se usaron grabaciones de otras personas. Las risas, suspiros y respiraciones son clips generados por el mismo modelo con las mismas voces, y los estados de animo se guiaron con VoxCPM2 (Apache 2.0). No se menciona RLHF ni DPO.
 
 ## Capacidades
 
-- Sintesis de voz en vietnamita a 24 kHz con cuatro voces: `mai-anh` (femenina, norte), `duc-tri` (masculina, norte), `kim-thanh` (femenina, sur) y `adam` (masculina, sur).
-- Streaming de audio dentro de la frase, con 5,1 ms hasta el primer audio en un hilo de CPU.
-- Ejecucion completa en CPU, sin GPU, sin clave de API y sin conexion a red.
-- Paquetes cliente en Python (`vivut`, PyPI) y JavaScript/npm con WebAssembly para navegador.
-- Normalizacion de texto en los paquetes cliente: numeros, fechas, abreviaturas y tonos.
+- Sintesis de voz en vietnamita a 24 kHz con cuatro voces (dos norte, dos sur).
+- Streaming dentro de la frase: primer audio medido en 5,3 ms.
+- Inferencia en CPU sin GPU, sin clave de API y sin conexion de red.
+- Ejecucion en navegador mediante WebAssembly (paquete npm `vivut`).
+- Control de velocidad del habla mediante parametro del grafo.
+- Procesamiento de texto a tokens integrado en los paquetes: numeros, fechas, abreviaturas y tonos.
+- Vectores de voz de 224 numeros; incluye estados de animo experimentales, risas breves, suspiros y respiraciones.
 - Servidor compatible con las APIs de voz de OpenAI y Google.
 - Servidor MCP para asistentes de IA.
-- Vectores de voz de 224 numeros y estados de animo experimentales, ademas de risas cortas, suspiros y respiraciones.
-- No dispone de tool calling, razonamiento multi-paso, vision ni audio de entrada.
 
 ## Casos de uso
 
-- Lectura de articulos y noticias en el navegador: con 1,1 MB de pesos redondeados y streaming dentro de la frase, el paquete JavaScript puede leer texto en la pagina del cliente sin enviar datos a ningun servidor.
-- Asistentes de voz para aplicaciones moviles o de escritorio en vietnamita: el modelo cabe en 3,8 MB y corre en un hilo de CPU, por lo que resulta viable en dispositivos sin GPU dedicada o en entornos con recursos limitados.
-- Servicios de atencion al cliente por voz con interfaz compatible OpenAI/Google: el servidor del proyecto puede sustituir llamadas a APIs de TTS en la nube y mantener el procesamiento en local, lo que reduce latencia y coste por peticion.
-- Agentes de IA con salida hablada: el servidor MCP permite que un asistente conectado genere voz sintetica bajo demanda, con cuatro voces seleccionables y control de velocidad.
-- Aplicaciones de accesibilidad: lectura de pantalla, avisos de navegacion y notificaciones por voz en entorno local, sin dependencia de red, con voces del norte y del sur para cubrir variantes regionales.
-- Documentacion o tutoriales automatizados: generacion por lotes de pistas de audio para articulos, guias o notas de prensa en vietnamita; con x196 respecto al tiempo real en un hilo, una hora de texto se sintetiza en unos segundos.
-- Prototipado offline y entornos aislados: al no requerir red ni GPU, encaja en intranets, entornos de desarrollo de bajo coste o pruebas unitarias que necesiten audio sintetico reproducible.
+- Lectura de articulos y noticias en navegador: el paquete npm con pesos de 1,1 MB permite sintetizar texto vietnamita en el cliente sin descargas pesadas ni backend, con streaming que reduce el tiempo hasta el primer audio.
+- Atencion al cliente automatizada: el servidor compatible con las APIs de voz de OpenAI y Google se integra en sistemas de IVR o chatbots existentes sin reescribir el cliente, con voz norte o sur segun el publico.
+- Accesibilidad en aplicaciones web vietnamitas: lecturas en voz alta en CPU y WebAssembly para usuarios con discapacidad visual, sin coste de API ni dependencia de servicios externos.
+- Asistentes de IA con MCP: el servidor MCP permite que agentes o asistentes reproduzcan respuestas habladas localmente, sin enviar texto a servicios de terceros.
+- Generacion de doblaje o locucion de bajo coste: cuatro voces y control de velocidad para producir narraciones de prueba o prototipos en un solo hilo de CPU a 190x tiempo real.
+- Sistemas embebidos y sin conectividad: un modelo de 3,8 MB con inferencia exclusiva en CPU encaja en dispositivos con recursos limitados o entornos aislados.
+- Aplicaciones educativas de aprendizaje de vietnamita: pronunciacion de frases con voces del norte y del sur para practicar variantes dialectales.
 
 ## Benchmarks y rendimiento
 
-Mediciones del 24 de diciembre de 2026 en un hilo de CPU de una maquina GitHub `ubuntu-latest` (AMD EPYC 9V74), leyendo 12 frases por turnos. La columna "Silencio" es el porcentaje de silabas mal reconocidas por Whisper large-v3 en 60 frases no vistas durante el entrenamiento; "Ruido" repite la medicion con ruido tan intenso como la voz.
+La model card publica mediciones de velocidad y claridad (porcentaje de silabas mal reconocidas por Whisper large-v3 en 60 frases no vistas durante el entrenamiento, en silencio y con ruido de igual nivel que la voz). Se ejecutaron el 24 de diciembre de 2026 en un hilo de CPU de una maquina GitHub `ubuntu-latest` (Intel Xeon 6973P-C), leyendo 12 frases por turnos.
 
-| Sistema | Velocidad respecto al tiempo real | Primer audio | Tamano del modelo | Silencio | Ruido |
+| Sistema | Velocidad relativa al tiempo real | Primer audio | Tamano | Silencio | Ruido |
 |---|---|---|---|---|---|
-| ViVut 1.0 | x196 | 5,1 ms | 3,8 MB | 1,7 % | 7,6 % |
-| sanoTTS vi-nano | x224 | 1,9 ms | 0,2 MB | 4,8 % | 32,8 % |
-| tiny-voca-vi 0.2.1 | x70 | 59 ms | 14 MB | 1,7 % | 10,7 % |
-| Piper vais1000 medium | x13 | 270 ms | 63 MB | 3,9 % | 22,1 % |
-| VieNeu-TTS v3 Turbo int8 | x2,7 | 222 ms | 211 MB | 2,5 % | 12,4 % |
+| ViVút 1.0 | x190 | 5,3 ms | 3,8 MB | 1,7% | 7,6% |
+| sanoTTS vi-nano | x207 | 2,0 ms | 0,2 MB | 4,8% | 32,8% |
+| tiny-voca-vi 0.2.1 | x94 | 44 ms | 14 MB | 1,7% | 10,7% |
+| Piper vais1000 medium | x16 | 209 ms | 63 MB | 3,9% | 22,1% |
+| VieNeu-TTS v3 Turbo int8 | x2,2 | 220 ms | 211 MB | 2,5% | 12,4% |
+| ZeroTTS 0.1.5 | x0,8 | 189 ms | 900 MB | 2,9% | 11,3% |
 
-Notas del autor: tiny-voca-vi y Piper no pueden hacer streaming dentro de la frase, por lo que su primer audio es la frase completa. Comparado frase a frase, la diferencia en claridad frente a tiny-voca-vi 0.2.1 y VieNeu-TTS v3 Turbo int8 queda dentro del margen de error de al menos uno de los dos modelos de reconocimiento empleados (Whisper large-v3 y PhoWhisper). Ambos modelos de reconocimiento tambien ayudaron a depurar los datos de entrenamiento de ViVut, por lo que los resultados pueden favorecerlo. La tabla no mide naturalidad: en una prueba ciega pequena con un oyente miembro del proyecto, se prefirio VieNeu-TTS v3 Turbo en 4 de 6 pares, 2 fueron iguales y ViVut no se prefirio nunca.
+Notas relevantes de la propia evaluacion: tiny-voca-vi y Piper no pueden hacer streaming dentro de la frase, por lo que su primer audio corresponde a la frase completa. La diferencia de claridad frente a tiny-voca-vi 0.2.1, VieNeu-TTS v3 Turbo int8 y ZeroTTS esta dentro del margen de error de al menos uno de los dos modelos de reconocimiento usados (Whisper large-v3 y PhoWhisper). Ambos modelos de reconocimiento ayudaron a ordenar los datos de entrenamiento de ViVút, por lo que los resultados pueden favorecerle. La tabla no mide naturalidad: en una prueba ciega pequena con un oyente del proyecto, VieNeu-TTS v3 Turbo fue preferido en 4 de 6 pares, 2 fueron iguales y ViVút nunca fue preferido; en dos pruebas ciegas, el mismo oyente prefirio ZeroTTS a ViVút en todos los 6 pares.
 
 ## Requisitos de hardware
 
-- Inferencia completa en CPU: no requiere GPU ni VRAM.
-- Recomendacion de hardware: cualquier CPU moderna; ademas, el modelo pesa 3,8 MB en float32 y 1,1 MB en el paquete web redondeado a 12 y 8 bits.
-- Cabe en GPU de consumo en sentido amplio, aunque no es necesario usar GPU.
-- Medido en un unico hilo de AMD EPYC 9V74: x196 respecto al tiempo real y 5,1 ms hasta el primer audio.
-- Despliegue: paquete Python `vivut` (PyPI), paquete JavaScript/npm con WebAssembly para navegador, servidor compatible con las APIs de voz de OpenAI y Google, servidor MCP para asistentes de IA y fichero ONNX directo.
-- No se publican datos de latencia o throughput para GPU ni para otros tipos de CPU.
+- VRAM estimada: no requiere GPU; el modelo corre en CPU con 3,8 MB de pesos en float32 o 1,1 MB en los pesos cuantizados a 12 y 8 bits del paquete web.
+- GPU: no aplica; no se documenta soporte GPU. La evaluacion se realizo en un unico hilo de CPU Intel Xeon 6973P-C.
+- Cabe en cualquier equipo, incluidos navegadores mediante WebAssembly y dispositivos embebidos.
+- Opciones de despliegue: paquetes oficiales `vivut` (PyPI) y `vivut` (npm), carga directa de los ficheros del repositorio con `huggingface_hub.snapshot_download`, servidor compatible con las APIs de voz de OpenAI y Google, y servidor MCP para asistentes de IA. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: primer audio de 5,3 ms y velocidad de 190x respecto al tiempo real en un hilo de CPU, segun la medicion publicada del 24 de diciembre de 2026.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano | Contexto / streaming | Silencio | Ruido | Licencia | Disponibilidad |
+| Modelo | Parametros / tamano | Velocidad (CPU, 1 hilo) | Primer audio | Silencio | Ruido | Licencia |
 |---|---|---|---|---|---|---|
-| ViVut 1.0 | 3,8 MB | 0,9 M parametros; streaming en frase | 1,7 % | 7,6 % | Apache 2.0 | HF, PyPI, npm, ONNX |
-| sanoTTS vi-nano | 0,2 MB | no disponible | 4,8 % | 32,8 % | no disponible | medido por el autor |
-| tiny-voca-vi 0.2.1 | 14 MB | sin streaming en frase | 1,7 % | 10,7 % | no disponible | medido por el autor |
-| Piper vais1000 medium | 63 MB | sin streaming en frase | 3,9 % | 22,1 % | no disponible | medido por el autor |
-| VieNeu-TTS v3 Turbo int8 | 211 MB | streaming; 4 voces predefinidas | 2,5 % | 12,4 % | Apache 2.0 | HF |
+| ViVút 1.0 | 0,9 M / 3,8 MB | x190 | 5,3 ms | 1,7% | 7,6% | Apache 2.0 |
+| sanoTTS vi-nano | no disponible / 0,2 MB | x207 | 2,0 ms | 4,8% | 32,8% | no disponible |
+| tiny-voca-vi 0.2.1 | no disponible / 14 MB | x94 | 44 ms (sin streaming intra-frase) | 1,7% | 10,7% | no disponible |
+| Piper vais1000 medium | no disponible / 63 MB | x16 | 209 ms (sin streaming intra-frase) | 3,9% | 22,1% | no disponible |
+| VieNeu-TTS v3 Turbo int8 | no disponible / 211 MB | x2,2 | 220 ms | 2,5% | 12,4% | Apache 2.0 |
+| ZeroTTS 0.1.5 | no disponible / 900 MB | x0,8 | 189 ms | 2,9% | 11,3% | no disponible |
 
-En claridad, ViVut empata con tiny-voca-vi 0.2.1 y supera a VieNeu-TTS v3 Turbo int8 en margen de error, con una huella de 3,8 MB frente a 211 MB. En naturalidad percibida, segun la prueba ciega del autor, VieNeu-TTS v3 Turbo fue preferido. Frente a sanoTTS vi-nano, ViVut es mas lento (x196 frente a x224) pero mucho mas robusto al ruido y mas claro en silencio.
+En pruebas ciegas de naturalidad con un oyente del proyecto, VieNeu-TTS v3 Turbo y ZeroTTS fueron preferidos sobre ViVút en la mayoria o totalidad de los pares comparados. La comparativa de licencias y disponibilidad de los sistemas alternativos no esta detallada en la informacion disponible salvo para VieNeu-TTS v3 Turbo (Apache 2.0).
 
 ## Limitaciones y advertencias
 
-- Solo vietnamita: las palabras en ingles se leen con los sonidos vietnamitas mas cercanos.
-- Las voces son menos naturales que las de modelos grandes; los estados de animo son experimentales (en la primera prueba, un oyente reconocio 5 de 22 clips, sin superar el azar).
-- Las silabas sueltas son mas dificiles de entender que las frases completas, y las abreviaturas poco frecuentes pueden leerse mal.
-- Riesgo de alucinacion en forma de mala pronunciacion o lectura erronea de abreviaturas y numeros; los paquetes cliente incluyen normalizacion de texto para mitigarlo.
-- Los resultados de los benchmarks pueden estar sesgados a favor de ViVut porque Whisper large-v3 y PhoWhisper ayudaron a depurar los datos de entrenamiento.
-- La licencia Apache 2.0 permite uso comercial, tambien de la voz sintetica generada, pero se advierte expresamente de no usar el modelo para imitar a personas reales ni para enganar, y de informar a los oyentes de que la voz es sintetica cuando sea relevante.
-- La naturalidad no esta medida con rigor: la evaluacion subjetiva se limita a un oyente del proyecto.
-- El modelo convierte texto ya normalizado a fonemas; sin los paquetes cliente, la entrada debe prepararse manualmente.
+- Solo vietnamita: las palabras en ingles se pronuncian con los sonidos vietnamitas mas cercanos.
+- Naturalidad inferior a la de modelos grandes; los estados de animo son experimentales y, en la primera prueba, un oyente reconocio 5 de 22 clips, no mas que por azar.
+- Las silabas sueltas se entienden peor que las frases y las abreviaturas poco frecuentes pueden leerse mal.
+- Riesgo de alucinacion o mala lectura en texto no cubierto por el procesamiento de tokens; el proyecto pide informar de lecturas erroneas mediante issues.
+- La evaluacion de claridad puede estar sesgada a favor de ViVút porque los modelos de reconocimiento usados (Whisper large-v3 y PhoWhisper) tambien ayudaron a ordenar sus datos de entrenamiento.
+- Restriccion etica: no usarlo para imitar a personas reales ni para enganar, y avisar a los oyentes de que la voz es sintetica cuando sea relevante.
+- Licencia Apache 2.0 con uso comercial permitido; los datos de entrenamiento proceden de voz generada por VieNeu-TTS v3 Turbo, cuyos hablantes o titulares aceptaron el uso para entrenamiento de IA y voz sintetica segun su model card.
+- La cuantizacion a 12 y 8 bits del paquete web puede degradar la calidad respecto al ONNX en float32; no se publican metricas especificas para esa variante.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/qtoan23/ViVut-1.0
-- Demo en navegador: https://vivut.org y https://vivut.org/en/
+- Demo en navegador: https://vivut.org
+- Demo en ingles: https://vivut.org/en/
 - Documentacion: https://vivut.org/en/docs/
 - Codigo fuente: https://github.com/toantranct/vivut-tts
 - Evaluacion detallada: https://github.com/toantranct/vivut-tts/blob/main/docs/evaluation.md
-- Informar de errores de lectura: https://github.com/toantranct/vivut-tts/issues/new?template=misreading.yml
 - PyPI: https://pypi.org/project/vivut/
 - npm: https://www.npmjs.com/package/vivut
 - Modelo base Chotu-TTS v0.3: https://huggingface.co/KingNish/Chotu-TTS-v0.3
-- Modelo fuente de datos VieNeu-TTS v3 Turbo: https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo
-- Muestras de audio: https://huggingface.co/qtoan23/ViVut-1.0/resolve/main/samples/mai-anh.wav, https://huggingface.co/qtoan23/ViVut-1.0/resolve/main/samples/duc-tri.wav, https://huggingface.co/qtoan23/ViVut-1.0/resolve/main/samples/kim-thanh.wav, https://huggingface.co/qtoan23/ViVut-1.0/resolve/main/samples/adam.wav
+- VieNeu-TTS v3 Turbo (datos de entrenamiento): https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo

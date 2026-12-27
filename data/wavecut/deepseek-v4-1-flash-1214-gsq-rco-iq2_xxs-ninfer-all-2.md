@@ -2,96 +2,103 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214 es la actualización del 14 de diciembre de 2026 del modelo DeepSeek-V4.1-Flash de DeepSeek, un modelo MoE multimodal (texto e imagen) de la familia DeepSeek V4.1. Esta ficha describe el artefacto publicado por WaveCut en Hugging Face: una cuantización GGUF IQ2_XXS de precisión mixta (GSQ-RCO) con matriz de importancia, adaptada para el motor de inferencia NInfer v3 a través del fork NInfer-all. El repositorio ocupa 147,5 GB y acumula 125.482 descargas.
+DeepSeek-V4.1-Flash-1214 es un modelo de mezcla de expertos (MoE) multimodal de DeepSeek, publicado el 14 de diciembre de 2026, que procesa texto e imágenes. Esta ficha corresponde a la conversión a formato NInfer v4 realizada por WaveCut a partir de la cuantización GSQ-RCO IQ2_XXS de Atomic Chat, que a su vez deriva de los pesos originales de DeepSeek. El artefacto empaqueta en un único archivo el modelo de texto, la torre de visión de la release y el drafter DSpark para decodificación especulativa.
 
-El interés de esta publicación radica en su enfoque de compresión extrema: los expertos enrutados del MoE se almacenan en una mezcla de IQ1_M, IQ2_XXS e IQ2_XS (123,0 GiB para los expertos enrutados), lo que permite ejecutar un modelo de escala DeepSeek en hardware de consumo de gama alta con 24 GB de VRAM (RTX 3090/4090) o superior (RTX 5090, RTX Pro 6000), según los tags del repositorio. Incluye además un borrador especulativo DSpark y una torre de visión, lo que habilita el pipeline image-text-to-text.
-
-Se trata, por tanto, de un artefacto de inferencia especializado, no de un modelo entrenado desde cero: todos los bloques ggml del modelo de texto proceden de la cuantización de Atomic Chat y solo son consumibles por NInfer-all (rama `master`), ya que NInfer estándar rechaza el archivo. La licencia declarada es MIT y el modelo base es `deepseek-ai/DeepSeek-V4.1-Flash-1214`.
+La cuantización IQ2_XXS reduce el peso del modelo a 133,50 GiB, con los expertos enrutados (123,0 GiB) residentes en memoria de host o en disco, lo que permite ejecutarlo en una única GPU NVIDIA de 24 GB. Requiere la tabla Engram IQ4_NL (103,32 GiB, descargable por separado) y el runtime NInfer-all 2026-12-23.4 o superior. Su relevancia actual radica en que hace viable un MoE multimodal de gran tamaño en hardware de consumo mediante cuantización mixta de precisión extrema y decodificación especulativa.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE multimodal (texto + visión), con borrador especulativo DSpark y tabla Engram; detalles internos no disponibles |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (arquitectura MoE confirmada por tags y model card) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF IQ2_XXS (precisión mixta GSQ-RCO con imatrix): expertos enrutados IQ1_M (60 de 120 bancos), IQ2_XXS (42) e IQ2_XS (18); drafter DSpark en Q8_0 con expertos enrutados MXFP4; tabla Engram en IQ4_NL (artefacto asociado) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Mezcla de expertos (MoE) con torre de visión y drafter DSpark para decodificación especulativa |
+| Parámetros totales | No disponible |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | IQ2_XXS (GSQ-RCO, imatrix, precisión mixta); tabla Engram en IQ4_NL |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (librería `ninfer` / NInfer v3); repo de 147,5 GB; archivo efectivo de 137,34 GiB |
+| Formato de pesos | NInfer v4 (`.ninfer`, 133,50 GiB) y tabla Engram separada (`.ninfer`, 103,32 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es una cuantización de precisión mixta del modelo DeepSeek-V4.1-Flash-1214. La arquitectura es un MoE con componentes adicionales: una tabla Engram específica de la versión 1214, un borrador especulativo DSpark (Q8_0 con expertos enrutados MXFP4) y una torre de visión tomada directamente de la release del modelo base. Los bloques ggml del modelo de texto se copian tal cual desde la cuantización GSQ-RCO de Atomic Chat, cuyas asignaciones RCO de la versión 1017 se adaptaron a 1214 con una matriz de importancia medida sobre 1214 y una cabeza de salida seleccionada por GSQ.
+El modelo base es un MoE de DeepSeek que procesa entradas de texto e imagen (pipeline `image-text-to-text`). La conversión de WaveCut incluye en un solo archivo el modelo de texto, la torre de visión de la release y el drafter DSpark, el único cabezal de borrador presente en esta versión. El drafter utiliza la codificación STQ de beamster (1,75 bpp) y habilita decodificación especulativa. La cuantización GSQ-RCO IQ2_XXS fue generada por Atomic Chat a partir de las 1017 asignaciones de ISTA-DASLab, con matriz de importancia (imatrix) y precisión mixta.
 
-Las cifras de compresión publicadas por Atomic Chat (medidas con llama.cpp frente a la release nativa en MXFP4/BF16) son: perplejidad 2,854 frente a 2,515 y 85,2 % de acuerdo top-1 en texto neutro; perplejidad 2,093 frente a 1,896 y 90,3 % de acuerdo top-1 en código, sobre 12 ventanas de 4.096 tokens cada una. En los primeros 16 KB del corpus wikitext de NInfer, este artefacto obtiene perplejidad 1,848 frente a 2,036 de la variante IQ1_M. El encoder de la versión 1214 cambió en el manejo de tokens de control: solo los conserva donde el template los escribe, de modo que la grafía de un token especial dentro de un mensaje se trata como texto plano; el frontend DeepSeek de NInfer renderiza los prompts del encoder 1017 (idénticos para mensajes ordinarios).
-
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF/DPO del modelo original.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. En cuanto a la fidelidad de la cuantización, Atomic Chat midió el GGUF en llama.cpp frente a los pesos originales de la release: perplejidad de 2,854 frente a 2,515 y 85,2 % de acuerdo top-1 en texto neutro, y 2,093 frente a 1,896 con 90,3 % de acuerdo top-1 en código, sobre 12 ventanas de 4.096 tokens. En NInfer, la perplejidad sobre 16 KB de WikiText es de 1,848.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en el modelo base DeepSeek-V4.1-Flash-1214 (capacidades detalladas no disponibles).
-- Entrada multimodal imagen-texto: pipeline `image-text-to-text`, torre de visión incluida en el artefacto.
-- Decodificación especulativa mediante el borrador DSpark incluido.
-- Ejecución en hardware de consumo de 24 GB de VRAM o superior (tags RTX 3090, RTX 4090, RTX 5090, RTX Pro 6000).
-- Soporte de tool calling, agentes, modo thinking o audio: no disponible en la información proporcionada.
-- Cobertura multilingüe: no disponible.
+- Generación de texto y razonamiento multimodal (texto e imágenes).
+- Comprensión de imágenes mediante torre de visión integrada (pipeline `image-text-to-text`).
+- Decodificación especulativa mediante el drafter DSpark, que acelera la generación.
+- Ejecución con expertos enrutados en memoria de host o en disco, lo que permite inferencia en GPU de 24 GB.
+- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
+- Capacidades especiales documentadas (modo de razonamiento, audio, etc.): no disponible. Las tags mencionan «engram» y «dspark» como componentes del runtime.
 
 ## Casos de uso
 
-- Inferencia local de un MoE de gran escala en equipos con RTX 4090 o RTX 5090: el artefacto está diseñado para NInfer-all y reduce el peso de los expertos enrutados a 123,0 GiB en memoria de host, permitiendo ejecutar el modelo con offload desde una o varias GPU de consumo.
-- Experimentación con cuantización extrema: útil para investigar el compromiso entre tamaño (137,34 GiB) y calidad (perplejidad 1,848 en wikitext de NInfer, 90,3 % de acuerdo top-1 en código) frente a variantes IQ1_M más pequeñas.
-- Servicios de visión y texto combinados: al incluir la torre de visión y el pipeline image-text-to-text, permite prototipar asistentes que interpretan imágenes junto a texto sin salir del entorno GGUF/NInfer.
-- Generación de código asistida: los datos de Atomic Chat muestran un 90,3 % de acuerdo top-1 en código frente a la release, lo que hace viable su uso local para autocompletado y asistencia de programación en entornos aislados.
-- Evaluación de decodificación especulativa: el drafter DSpark en Q8_0 permite medir latencias en verde y calidad de aceptación en hardware de gama alta.
-- Despliegue en clústeres pequeños con reparto de expertos entre GPU RTX Pro 6000 o similares, aprovechando el formato NInfer v3.
+- Análisis de documentos con imágenes: el modelo combina texto e imágenes en una sola pipeline, útil para extraer información de capturas, diagramas o documentos escaneados acompañados de texto.
+- Asistentes conversacionales multimodales en local: al ejecutarse en una GPU de 24 GB con expertos en host, permite desplegar un asistente de texto e imagen en estaciones de trabajo sin servidores dedicados.
+- Generación de código asistida con contexto visual: el acuerdo top-1 del 90,3 % en código frente a los pesos originales lo hace apto para autocompletado y revisión de código en entornos de desarrollo locales.
+- Prototipado de investigación en cuantización extrema: sirve para evaluar el impacto de IQ2_XXS con imatrix y precisión mixta en un MoE grande, comparando perplejidad y fidelidad frente a los pesos originales.
+- Inferencia acelerada con decodificación especulativa: el drafter DSpark integrado reduce la latencia en aplicaciones interactivas donde la velocidad de generación es crítica.
+- Despliegue en entornos con VRAM limitada: con los expertos en disco, puede ejecutarse en máquinas con 24 GB de VRAM y almacenamiento rápido, útil para pruebas y demos sin clústeres.
+- Procesamiento por lotes de texto e imagen: el formato NInfer y el runtime CUDA permiten integrarlo en pipelines de análisis de contenido multimodal.
 
 ## Benchmarks y rendimiento
 
-| Prueba | Este artefacto | Release nativa (MXFP4/BF16) / comparativa | Nota |
-|---|---|---|---|
-| Perplejidad, texto neutro | 2,854 | 2,515 | 85,2 % acuerdo top-1; medido con llama.cpp por Atomic Chat |
-| Perplejidad, código | 2,093 | 1,896 | 90,3 % acuerdo top-1; 12 ventanas de 4.096 tokens |
-| Perplejidad wikitext NInfer (primeros 16 KB) | 1,848 | 2,036 (variante IQ1_M) | Comparativa interna NInfer |
+| Benchmark | Resultado |
+|---|---|
+| Perplejidad WikiText 16 KB (NInfer) | 1,848 |
+| Perplejidad IGQ1_M (referencia del autor) | 2,036 |
+| Perplejidad GGUF en llama.cpp vs. pesos originales (texto neutro) | 2,854 vs. 2,515 |
+| Acuerdo top-1 en texto neutro | 85,2 % |
+| Perplejidad GGUF en llama.cpp vs. pesos originales (código) | 2,093 vs. 1,896 |
+| Acuerdo top-1 en código | 90,3 % |
 
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- Repo de 147,5 GB; archivo de 137,34 GiB (el artefacto IQ1_M de 1017 ocupa 117,18 GiB y 107,0 GiB de expertos enrutados, frente a 123,0 GiB de este).
-- Hardware de consumo citado en los tags: RTX 3090 y RTX 4090 (24 GB), RTX 5090 y RTX Pro 6000. Con 137,34 GiB de pesos, la ejecución requiere offload a memoria de host y al menos una GPU de 24 GB; el tamaño de la RAM del host debe cubrir el resto de los pesos.
-- Opciones de despliegue: NInfer-all (rama `master`, commit `8b736a7a8` en adelante) o la imagen Docker `ghcr.io/iamwavecut/ninfer-all`. NInfer estándar y llama.cpp no consumen este archivo; la cuantización GGUF de Atomic Chat sí es compatible con llama.cpp.
-- Latencia y throughput estimados: no disponible.
+- VRAM: cabe en una GPU NVIDIA de 24 GB; los expertos enrutados (123,0 GiB) residen en memoria de host o en disco.
+- Almacenamiento: 133,50 GiB para el archivo NInfer v4 y 103,32 GiB para la tabla Engram IQ4_NL, que es obligatoria.
+- GPU recomendadas: cualquier GPU NVIDIA con 24 GB o más (el runtime usa CUDA 13.4). No se especifican modelos concretos como A100, H100 o RTX 4090 en la información disponible.
+- Despliegue: exclusivamente mediante NInfer-all 2026-12-23.4 o superior; hay builds para Linux y Windows y la imagen Docker `ghcr.io/iamwavecut/ninfer-all:cuda13.4`. No se menciona soporte para vLLM, llama.cpp, Ollama o TGI en esta conversión.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato | Tamaño | Calidad | Licencia |
+| Modelo | Archivo | Expertos en host/disco | Perplejidad WikiText 16 KB (NInfer) | Licencia |
 |---|---|---|---|---|
-| Este artefacto (1214 GSQ-RCO IQ2_XXS) | NInfer v3 GGUF | 137,34 GiB | PPL wiki NInfer 1,848; 85,2 %/90,3 % acuerdo vs. release | MIT |
-| 1017 GSQ-RCO IQ1_M (WaveCut) | NInfer v3 GGUF | 117,18 GiB | PPL wiki NInfer 2,036 | MIT |
-| 1214 GSQ-RCO IQ1_M (ISTA-DASLab/WaveCut) | NInfer v3 GGUF | 20 GiB menos | PPL wiki NInfer 2,036 (según model card) | MIT |
-| DeepSeek-V4.1-Flash-1214 (release) | MXFP4/BF16 | no disponible | PPL 2,515 (texto) / 1,896 (código) | MIT |
+| IQ2_XXS (esta ficha) | 133,50 GiB | 123,0 GiB | 1,848 | MIT |
+| IQ1_M | 117,48 GiB | 107,0 GiB | 2,036 | MIT |
+| Uncensored IQ2_XXS | 134,09 GiB | 123,0 GiB | 1,850 | MIT |
+
+Los tres artefactos comparten la misma tabla Engram, el mismo drafter y la misma torre de visión. El IQ2_XXS elegido reduce la perplejidad un 9 % respecto al IQ1_M a cambio de 16 GiB adicionales de expertos. No se dispone de comparativas con modelos de otras familias en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo funciona con NInfer-all: las builds estándar de NInfer rechazan el archivo; hay que usar la rama `master` (commit `8b736a7a8` o posterior) o la imagen Docker específica.
-- Cuantización extremadamente agresiva (hasta IQ1_M en 60 de 120 bancos de expertos): penalización de calidad medida frente a la release nativa (2,854 frente a 2,515 en texto neutro; 2,093 frente a 1,896 en código) y solo 85,2 % y 90,3 % de acuerdo top-1.
-- El encoder de la versión 1214 difiere del de 1017: los tokens especiales escritos dentro de un mensaje se tratan como texto plano, lo que puede afectar a plantillas y prompts heredados.
-- Cada artefacto solo lee su propia tabla Engram: no es compatible con tablas de otras revisiones.
-- Licencia MIT, sin restricciones comerciales conocidas; los idiomas soportados no están documentados.
-- Riesgo de alucinación: no evaluado en la información disponible.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Riesgo de alucinación: inherente a los modelos de lenguaje; no se han publicado evaluaciones específicas.
+- La cuantización IQ2_XXS introduce degradación medida: perplejidad 2,854 frente a 2,515 y acuerdo top-1 del 85,2 % en texto neutro, y 90,3 % en código.
+- La tabla Engram IQ4_NL (103,32 GiB) es obligatoria y debe descargarse por separado.
+- El artefacto solo funciona con NInfer-all 2026-12-23.4 o superior; no es compatible con llama.cpp ni otros runtimes.
+- Las capacidades de idiomas, tool calling, agentes y contexto no están documentadas en la información disponible.
+- El autor solicita patrocinadores para financiar los alquileres de GPU del proyecto; la continuidad del mantenimiento del runtime no está garantizada.
+- Licencia MIT, sin restricciones comerciales conocidas según la información disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-NInfer-all
-- NInfer-all (GitHub): https://github.com/iamwavecut/ninfer-all
-- Release compatible de NInfer-all: https://github.com/iamwavecut/ninfer-all/releases/tag/2026-12-17.4
-- NInfer (upstream): https://github.com/Neroued/ninfer
+- Hugging Face (este artefacto): https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-NInfer-all
+- Modelo base original: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
 - Cuantización GGUF de Atomic Chat: https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF
 - Métricas de Atomic Chat: https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF/blob/main/metrics.json
-- Variante IQ1_M de 1214: https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_M-NInfer-all
-- Variante IQ1_M de 1017: https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-1017-GSQ-RCO-IQ1_M-NInfer-all
-- Tabla Engram 1214: https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-1214-Engram-IQ4_NL-NInfer-all
-- Tabla Engram 1017: https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-Engram-IQ4_NL-NInfer-all
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Drafter STQ de beamster: https://huggingface.co/beamster/DeepSeek-V4.1-Flash-1214-Sushi-STQ-1.75bpw
+- Tabla Engram IQ4_NL: https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-1214-Engram-IQ4_NL-NInfer-all
+- Pesos NInfer v4: https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-NInfer-all/blob/main/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-ninferall-v4.ninfer
+- Runtime NInfer-all (GitHub): https://github.com/iamwavecut/ninfer-all
+- Release 2026-12-23.4: https://github.com/iamwavecut/ninfer-all/releases/tag/2026-12-23.4
+- Guía de configuración: https://iamwavecut.github.io/ninfer-all/docs/deepseek-v41.html#deepseek-v41-flash-1214
+- Variante IQ1_M: https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_M-NInfer-all
+- Variante Uncensored IQ2_XXS: https://huggingface.co/WaveCut/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-IQ2_XXS-NInfer-all
+- Contacto del autor: https://selit.ski/#contact

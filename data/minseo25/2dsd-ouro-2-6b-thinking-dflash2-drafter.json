@@ -5,7 +5,7 @@
   "author": "minseo25",
   "url": "https://huggingface.co/minseo25/2dsd-ouro-2.6b-thinking-dflash2-drafter",
   "created_at": "2026-12-14T11:55:36.000Z",
-  "updated_at": "2026-12-14T11:55:40.000Z",
+  "updated_at": "2026-12-26T14:18:45.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -14,6 +14,7 @@
   "tags": [
     "safetensors",
     "qwen3",
+    "arxiv:2612.35772",
     "base_model:ByteDance/Ouro-2.6B-Thinking",
     "base_model:finetune:ByteDance/Ouro-2.6B-Thinking",
     "license:apache-2.0",

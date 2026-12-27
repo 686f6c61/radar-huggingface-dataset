@@ -2,94 +2,115 @@
 
 ## Resumen
 
-Rafeed on-device es un paquete de dos modelos ligeros en formato TensorFlow Lite desarrollados por SafaaYaseer para su uso dentro de una aplicación Flutter sin conexión a internet, orientada a la gestión de la diabetes. El primero es una LSTM de dos capas que predice la glucosa 30 minutos hacia delante a partir de 60 minutos de historial, y el segundo es una CNN que reconoce un dígito de un medidor de siete segmentos a partir de una imagen en escala de grises.
+Rafeed on-device es un conjunto de tres modelos pequenos en formato TensorFlow Lite desarrollados por SafaaYaseer para la aplicacion movil Rafeed, orientada al seguimiento de diabetes. Incluye dos modelos de prediccion de glucosa a 30 minutos vista (una LSTM de dos capas de 60 KB y un encoder Transformer de 38 KB con atencion multi-cabeza de cuatro cabezas) y un CNN de 34 KB para lectura OCR de digitos de siete segmentos en medidores de glucosa. Todo el paquete esta disenado para ejecutarse en el propio dispositivo sin conexion a internet.
 
-Ambos modelos están diseñados para ejecutarse íntegramente en el dispositivo (on-device), con tamaños de 60 KB y 34 KB respectivamente, lo que los hace aptos para móviles de gama baja sin acceso a red. El modelo de glucosa se entrena sobre el dataset propio `SafaaYaseer/rafeed-glucose-data` y reporta un RMSE de 11,5 mg/dL en 35 personas no vistas, con un 93,9 % de puntos en zona A de Clarke. El modelo OCR se apoya en predicción selectiva con umbral de confianza 0,986 para reducir errores en la lectura de medidores.
+El modelo de glucosa toma 12 pasos temporales (60 minutos de historial) con tres canales por paso y predice el cambio de glucosa a 30 minutos. Sobre 35 personas no vistas en entrenamiento, la LSTM obtiene un RMSE de 11.5 mg/dL, comparable a XGBoost y mejor que la persistencia (13.6 mg/dL), con un 93.9% de puntos en zona A de Clarke y un 99.4% en zonas A+B.
 
-La relevancia actual radica en su enfoque de IA de borde (edge AI) para salud: inferencia local, sin datos clínicos saliendo del dispositivo, con licencia MIT y artefactos muy pequeños. No obstante, la documentación pública es escasa y el modelo OCR solo se ha validado con imágenes sintéticas.
+La relevancia practica reside en la combinacion de tamano minimo (los tres ficheros suman menos de 150 KB), ejecucion on-device y licencia MIT: permite integrar prediccion glucémica y digitalizacion de lecturas en aplicaciones moviles sin depender de la nube ni de conectividad. No obstante, el CNN de digitos solo se ha entrenado y evaluado con imagenes sinteticas y el autor advierte explicitamente de que debe validarse con fotos reales de medidores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LSTM de 2 capas (glucosa) y CNN (OCR de dígitos) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (entrada fija: 1x12x3 para LSTM; 1x40x24x1 para CNN) |
-| Tipos de cuantizacion | no disponible (artefactos TFLite ya empaquetados; no se detalla el esquema de cuantización) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | LSTM de 2 capas (forecast); Transformer encoder con self-attention de 4 cabezas y feed-forward (forecast alternativo); CNN (OCR de digitos) |
+| Parametros totales | No disponible en la model card; tamanos de fichero TFLite: 60 KB (LSTM), 38 KB (Transformer), 34 KB (CNN) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 12 pasos temporales de entrada (60 minutos de historial); salida de 1 paso a 30 minutos |
+| Tipos de cuantizacion | No disponible; los artefactos distribuidos son TensorFlow Lite (post-entrenamiento o cuantizacion completa no especificada) |
+| Idiomas soportados | Ingles (etiqueta `language: en`); los modelos son numericos y no procesan lenguaje natural |
 | Licencia | MIT |
-| Formato de pesos | TFLite (`rafeed_glucose_lstm.tflite`, `rafeed_digit_cnn.tflite`) |
+| Formato de pesos | TensorFlow Lite (`.tflite`); codigo fuente en Python con `tf-keras` |
+
+Dimensiones de entrada y salida por modelo:
+
+| Modelo | Entrada | Salida |
+|---|---|---|
+| `rafeed_glucose_lstm.tflite` | `1x12x3` | 1 valor escalar (cambio predicho / 10, en mg/dL) |
+| `rafeed_glucose_transformer.tflite` | `1x12x3` (identica a la LSTM) | 1 valor escalar |
+| `rafeed_digit_cnn.tflite` | `1x40x24x1` (escala de grises 0-1) | 11 clases (0-9 mas "blank") |
 
 ## Arquitectura y entrenamiento
 
-El modelo de glucosa es una red recurrente LSTM de dos capas con entrada `1x12x3`: doce pasos temporales (60 minutos de historial a intervalos de 5 minutos) y tres canales por paso (glucosa normalizada como `(glucosa - 102,28) / 23,22`, la diferencia entre pasos dividida por 10 y una posición normalizada de -1 a 0). La salida es el cambio predicho dividido por 10, en mg/dL, que se suma al último valor para obtener la glucosa a 30 minutos. Se entrenó sobre el dataset `SafaaYaseer/rafeed-glucose-data`; no se detalla el número de tokens, sujetos de entrenamiento ni si hubo técnicas de regularización o aumento de datos.
+El modelo de prediccion de glucosa de referencia es una LSTM de dos capas que recibe 12 observaciones consecutivas con tres canales: glucosa normalizada como `(glucosa - 102.28) / 23.22`, la diferencia entre pasos dividida entre 10 y la posicion normalizada entre -1 y 0. La salida es el cambio predicho dividido entre 10, expresado en mg/dL. Cada paso se proyecta a 32 unidades en el Transformer alternativo, que aplica un bloque de self-attention de cuatro cabezas seguido de una red feed-forward; comparte entrada y salida con la LSTM, por lo que puede sustituirla sin cambios en la aplicacion (la app sigue usando la LSTM).
 
-El modelo OCR es una CNN que recibe una imagen en escala de grises de 40x24 píxeles normalizada entre 0 y 1 y clasifica en 11 clases (dígitos 0-9 más "blank"). Incorpora predicción selectiva: solo acepta la respuesta si la confianza es al menos 0,986; en caso contrario, devuelve el control al usuario para reintentar la foto o introducir el número manualmente. Se entrenó y evaluó exclusivamente con imágenes sintéticas de medidores de siete segmentos. No se especifica la composición del dataset ni el número de épocas.
+El CNN de digitos clasifica digitos de siete segmentos a partir de una imagen en escala de grises de 40x24 pixeles y utiliza prediccion selectiva: solo acepta una respuesta cuando la confianza es al menos 0.986. Segun el autor, sobre fotos sinteticas dificiles respondio al 63.5% de las imagenes con una tasa de error del 0.04% en sus respuestas; el resto se devuelve al usuario para reintentar la foto o introducir el numero manualmente. El dataset de entrenamiento de glucosa es `SafaaYaseer/rafeed-glucose-data` y la evaluacion se realiza sobre 35 personas no vistas. No se especifican en la model card el numero de tokens o pasos de entrenamiento, la composicion detallada del dataset, el uso de tecnicas de alineacion como RLHF o DPO (no aplicables a modelos numericos) ni hiperparametros de entrenamiento. Si se indica que la diferencia frente a XGBoost no resulto significativa.
 
 ## Capacidades
 
-- Predicción de glucosa a 30 minutos vista a partir de 60 minutos de historial, con salida en mg/dL.
-- Reconocimiento de un dígito de medidor de siete segmentos a partir de imagen en escala de grises de 40x24.
-- Predicción selectiva en el OCR: rechazo explícito cuando la confianza es inferior a 0,986.
-- Ejecución completamente local en Flutter mediante TensorFlow Lite, sin conexión a internet.
-- No es un modelo de lenguaje: no soporta generación de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
-- No dispone de modo de visión general, audio ni otras modalidades más allá de la lectura de dígitos.
+- Prediccion de glucosa a 30 minutos vista a partir de 60 minutos de historial CGM, con dos arquitecturas intercambiables (LSTM y Transformer encoder).
+- Salida calibrada en mg/dL mediante normalizacion fija (media 102.28, desviacion 23.22) y prediccion del delta dividido entre 10.
+- OCR de un digito individual de medidor de siete segmentos mediante CNN, con 11 clases y prediccion selectiva por umbral de confianza 0.986.
+- Ejecucion completamente on-device en TensorFlow Lite, sin dependencia de conexion a internet ni backend remoto.
+- Integracion directa en aplicaciones moviles mediante el runtime de TFLite; los tres artefactos ocupan menos de 150 KB en total.
+- Metricas de calidad clinica del pronostico: zona A de Clarke y zonas A+B, ademas de RMSE.
+- No soporta generacion de texto, razonamiento linguístico, codigo, vision general ni tool calling; son modelos numericos de proposito especifico.
 
 ## Casos de uso
 
-- Predicción de glucosa en aplicaciones móviles de diabetes: la LSTM consume 60 minutos de lecturas de un sensor continuo de glucosa (CGM) y muestra una estimación a 30 minutos, útil para avisos tempranos de hipoglucemia o hiperglucemia sin enviar datos a la nube.
-- Registro manual de mediciones con medidor de glucosa: la CNN lee el dígito del display del medidor a partir de una foto; si la confianza es inferior a 0,986, la app pide reintentar o teclear el valor, lo que reduce errores de transcripción.
-- Aplicaciones offline en zonas con conectividad limitada: al ejecutarse en TFLite con 60 KB y 34 KB, ambos modelos caben en cualquier móvil y funcionan sin red, lo que resulta adecuado para entornos rurales o clínicas sin infraestructura.
-- Investigación clínica con datos locales: al no requerir conexión, el historial de glucosa y las imágenes permanecen en el dispositivo, lo que facilita cumplir requisitos de privacidad en estudios piloto.
-- Integración en asistentes de adherencia terapéutica: la predicción a 30 minutos puede alimentar recordatorios o recomendaciones de conducta (por ejemplo, avisar de posible hipoglucemia) dentro de la app Flutter.
-- Digitalización de registros en papel o medidores antiguos: la CNN permite capturar lecturas de medidores de siete segmentos en fotos tomadas con el móvil, como paso previo a la construcción de series temporales para el modelo LSTM.
-- Validación como componente de bajo coste en prototipos: por su tamaño y licencia MIT, ambos modelos son adecuados para pruebas de concepto en aplicaciones de salud digital antes de invertir en modelos mayores.
+- Prediccion temprana de hipoglucemia en aplicacion movil: la LSTM consume 60 minutos de lecturas CGM y produce el valor esperado a 30 minutos, permitiendo lanzar avisos al usuario antes de que se produzca el episodio, sin enviar datos clinicos a un servidor.
+- Digitalizacion manual de lecturas de glucómetro capilar: el CNN lee el digito de siete segmentos de una foto; cuando la confianza es inferior a 0.986 la interfaz solicita reintento o introduccion manual, lo que reduce la friccion del registro diario.
+- Registro sin conectividad en zonas rurales o vuelos: al ejecutarse en TFLite sobre el propio dispositivo, el modelo funciona sin internet, escenario habitual en pacientes con diabetes que se desplazan o residen en zonas con cobertura intermitente.
+- Investigacion clinica y estudios observacionales: el modelo permite a un grupo de investigacion generar pronosticos reproducibles sobre cohortes CGM sin infraestructura de servidor, gracias a la licencia MIT y a la disponibilidad del codigo de entrenamiento en Python.
+- Evaluacion comparativa de arquitecturas para series temporales biomedicas: el par LSTM/Transformer con interfaz identica (`1x12x3` de entrada) sirve como banco de pruebas controlado para medir si la atencion aporta ventaja en datos CGM de baja cardinalidad (en este caso, RMSE 11.5 frente a 11.6).
+- Seleccion de arquitectura bajo restricciones de almacenamiento en movil: con 38 KB el Transformer ocupa un 37% menos que la LSTM manteniendo precision equivalente, lo que lo convierte en la opcion preferente para aplicaciones con limites estrictos de tamano de APK.
+- Modulo de referencia para desarrolladores de salud digital: el repositorio incluye scripts de preparacion, entrenamiento y conversion (`s01_prepare.py`, `s05_lstm_forecast.py`, `s05b_tflite.py`, `s06_cnn_digits.py`, `s07_transformer_forecast.py`) reutilizables como plantilla para desplegar modelos TFLite propios.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Metrica | Resultado | Referencia |
-|---|---|---|---|
-| `rafeed_glucose_lstm.tflite` | RMSE (35 personas no vistas) | 11,5 mg/dL | Persistencia (último valor): 13,6 mg/dL |
-| `rafeed_glucose_lstm.tflite` | Clarke zona A | 93,9 % | — |
-| `rafeed_glucose_lstm.tflite` | Clarke zonas A+B | 99,4 % | — |
-| `rafeed_glucose_lstm.tflite` | Comparación con XGBoost | Diferencia no significativa | — |
-| `rafeed_digit_cnn.tflite` | Cobertura en fotos sintéticas difíciles | 63,5 % respondidas | — |
-| `rafeed_digit_cnn.tflite` | Tasa de error entre respuestas | 0,04 % | — |
+Datos declarados por el autor en el model-index y en la model card (tarea: prediccion de glucosa a 30 minutos vista; dataset `SafaaYaseer/rafeed-glucose-data`; split `test` sobre 35 personas no vistas):
 
-No se han publicado resultados de benchmarks adicionales (por ejemplo, MMLU, HumanEval o GSM8K) en la información disponible, dado que no son modelos de lenguaje.
+| Metrica | LSTM | Transformer | Referencia |
+|---|---|---|---|
+| RMSE (mg/dL) | 11.5 | 11.6 | Persistencia: 13.6; XGBoost: diferencia no significativa |
+| Zona A de Clarke | 93.9% | 93.7% | No disponible |
+| Zonas A+B de Clarke | 99.4% | 99.4% | No disponible |
+| Tamano del fichero | 60 KB | 38 KB | No disponible |
+
+El resultado de RMSE 11.5 mg/dL de la LSTM aparece en el model-index con `verified: false`, es decir, se trata de una metrica declarada por el autor y no verificada por un tercero.
+
+Para el CNN de digitos, el autor reporta que sobre fotos sinteticas dificiles el modelo respondio al 63.5% de las imagenes aplicando el umbral de confianza 0.986, con una tasa de error del 0.04% entre las respuestas aceptadas. No se publican metricas de exactitud global ni resultados sobre imagenes reales de medidores.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; ambos artefactos son de 60 KB y 34 KB, por lo que la huella en memoria es mínima (del orden de kilobytes a unos pocos megabytes con el runtime de TFLite).
-- GPU recomendadas: no aplica; están pensados para CPU de móvil mediante TensorFlow Lite.
-- Compatibilidad con GPU de consumo: sí, en cualquier dispositivo con soporte TFLite (Android, iOS, Linux embebido); no requiere GPU dedicada.
-- Opciones de despliegue: TensorFlow Lite dentro de Flutter; también es posible usar el intérprete TFLite en Python, C++ o Android/iOS de forma directa. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelos.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Inferencia en CPU de movil o microcontrolador con runtime TensorFlow Lite; el paquete completo (LSTM + CNN + Transformer) ocupa menos de 150 KB, por lo que cabe en cualquier dispositivo Android/iOS actual.
+- VRAM estimada: irrelevante; los modelos estan disenados para ejecutarse en CPU. Con tensores de entrada de `1x12x3` (36 valores) y `1x40x24x1` (960 valores), la huella de memoria es de decenas de kilobytes.
+- GPU no necesarias. Funcionan en CPUs de sobremesa, Raspberry Pi y telefonos de gama baja sin aceleracion dedicada.
+- Despliegue: TensorFlow Lite (Interpreter de `tflite-runtime`, `tf.lite.Interpreter` o `org.tensorflow:tensorflow-lite` en Android). No aplican vLLM, llama.cpp, Ollama ni TGI, al no tratarse de un modelo de lenguaje.
+- Reentrenamiento con `tf-keras` y TensorFlow en CPU; los scripts del repositorio se ejecutan con `python` y `pip install -r requirements.txt`, sin requisitos de GPU declarados.
+- Latencia y throughput estimados: no disponibles en la model card. Con estas dimensiones de entrada y numero de capas, la inferencia en CPU movil es sub-milisegundo en la practica, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tarea | Arquitectura | Parametros / tamano | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Rafeed on-device (LSTM glucosa) | LSTM 2 capas | 60 KB | 1x12x3 (60 min de historial) | RMSE 11,5 mg/dL; 93,9 % zona A | MIT | Hugging Face |
-| XGBoost (referencia del autor) | Árboles gradient boosted | no disponible | no disponible | Diferencia no significativa frente a la LSTM | no disponible | no disponible |
-| Persistencia (último valor) | Baseline trivial | 0 | último valor | RMSE 13,6 mg/dL | no aplica | no aplica |
-| Rafeed on-device (CNN OCR) | CNN | 34 KB | 1x40x24x1 | 63,5 % cobertura; 0,04 % error entre respuestas | MIT | Hugging Face |
+| Rafeed glucose LSTM (este) | Pronostico de glucosa a 30 min | LSTM 2 capas | 60 KB (.tflite) | 12 pasos (60 min) | MIT | Hugging Face |
+| Rafeed glucose Transformer (este) | Pronostico de glucosa a 30 min | Transformer encoder, 4 cabezas | 38 KB (.tflite) | 12 pasos (60 min) | MIT | Hugging Face |
+| Rafeed digit CNN (este) | OCR de digito de 7 segmentos | CNN | 34 KB (.tflite) | imagen 40x24 | MIT | Hugging Face |
+| XGBoost (referencia del autor) | Pronostico de glucosa | Arboles con boosting | No disponible | No disponible | No aplica | No disponible |
+| Persistencia (ultimo valor) | Pronostico de glucosa | Regla trivial | 0 | 1 paso | No aplica | No disponible |
+| CGM-JEPA Pretraining (dataset fuente) | Representacion de series CGM | No disponible | No disponible | No disponible | No disponible | Hugging Face |
 
-No se dispone de información sobre otros modelos comparables de predicción de glucosa on-device ni de OCR de dígitos de siete segmentos en la documentación proporcionada.
+El autor no proporciona comparativas con otros modelos on-device de pronostico glucémico ni con soluciones comerciales de lectura automatica de glucómetros; la unica comparacion publicada es frente a XGBoost y a la persistencia, con RMSE 11.5, 11.5 (diferencia no significativa) y 13.6 respectivamente.
 
 ## Limitaciones y advertencias
 
-- El modelo OCR se entrenó y evaluó únicamente con imágenes sintéticas; debe validarse con fotos reales de medidores antes de usarse en producción.
-- La predicción de glucosa se ha evaluado en 35 personas no vistas; el tamaño de la muestra es reducido y no se detalla la variabilidad por subgrupos (por ejemplo, diabetes tipo 1 frente a tipo 2).
-- No se documenta el esquema de cuantización ni el número de parámetros de ninguno de los dos modelos.
-- Al ser modelos específicos de tarea, no ofrecen generación de texto, razonamiento, tool calling ni capacidades multilingües.
-- La licencia MIT permite uso comercial y modificación, pero no se especifican garantías ni avisos adicionales sobre uso clínico; no debe considerarse un dispositivo médico regulado sin las validaciones oportunas.
-- Riesgo de alucinación no aplica en el sentido habitual, pero sí existe riesgo de predicciones erróneas en glucosa y de lecturas incorrectas en OCR cuando la confianza supera el umbral en condiciones fuera de distribución.
-- El modelo de glucosa asume una entrada con la normalización exacta indicada (`(glucosa - 102,28) / 23,22`); usar otra escala produciría salidas inválidas.
-- La documentación pública es escasa: no se detallan datos de entrenamiento, composición del dataset ni métricas adicionales.
+- El CNN de digitos solo se ha entrenado y evaluado con imagenes sinteticas; el propio autor advierte de que debe validarse con fotos reales de medidores antes de usarlo en produccion. Riesgo de perdida de exactitud con iluminacion, angulo o calidad de camara distintas a las sinteticas.
+- La tasa de error del 0.04% del CNN se refiere solo a las respuestas aceptadas (63.5% de las imagenes dificiles), no al total; no se publica exactitud sobre fotos reales.
+- El modelo de glucosa se evalua sobre 35 personas no vistas; falta evidencia de generalizacion a cohortes mayores o a subpoblaciones con condiciones clinicas distintas (diabetes tipo 1 frente a tipo 2, embarazo, etc.).
+- La metrica principal (RMSE 11.5 mg/dL) esta marcada como `verified: false` en el model-index: es un dato declarado por el autor, no auditado de forma independiente.
+- Dependencia de la normalizacion fija (media 102.28, desviacion 23.22) y del delta dividido entre 10; cualquier uso con unidades, sensores o rangos distintos obliga a recodificar la entrada.
+- Ventana de contexto muy corta (60 minutos de historial, salida a 30 minutos). El modelo no contempla comidas, insulina ni actividad fisica, por lo que no debe emplearse como unico criterio de decision clinica.
+- Los modelos no proporcionan incertidumbre calibrada por prediccion; la unica medida de fiabilidad es la confusion del CNN de digitos.
+- Licencia MIT: permite uso comercial, modificacion y redistribucion sin restricciones, pero sin garantia de idoneidad clinica. Cualquier despliegue en salud requiere validacion regulatoria independiente, que el repositorio no aporta.
+- Los modelos no son multilingues ni generan texto; las etiquetas `en` describen la documentacion, no una capacidad linguística.
+- El repositorio ocupa 0.0 GB y los ficheros se distribuyen como artefactos TFLite; no se publican pesos en safetensors ni checkpoints intermedios con los que reproducir el entrenamiento sin ejecutar los scripts.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SafaaYaseer/rafeed-on-device
-- Dataset asociado: https://huggingface.co/datasets/SafaaYaseer/rafeed-glucose-data
+- Modelo en Hugging Face: https://huggingface.co/SafaaYaseer/rafeed-on-device
+- Dataset de glucosa: https://huggingface.co/datasets/SafaaYaseer/rafeed-glucose-data
+- Dataset fuente CGM-JEPA: https://huggingface.co/datasets/CRUISEResearchGroup/CGM-JEPA-Pretraining
+- CSV fuente de cohorte CGM: https://huggingface.co/datasets/CRUISEResearchGroup/CGM-JEPA-Pretraining/resolve/main/cgm_initial_cohort.csv
+- Documentacion del runtime TensorFlow Lite: https://www.tensorflow.org/lite
+- Repositorio `tf-keras` (framework de los scripts de entrenamiento): https://github.com/keras-team/tf-keras
+- No se han encontrado paper, blog tecnico ni demo publicada en la informacion disponible.

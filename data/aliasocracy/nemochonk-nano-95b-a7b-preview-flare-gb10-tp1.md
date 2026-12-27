@@ -1,124 +1,105 @@
 # aliasocracy/NemoChonk-Nano-95B-A7B-Preview-Flare-GB10-TP1
 
 ## Resumen
+NemoChonk-Nano-95B-A7B-Preview-Flare-GB10-TP1 es un paquete de pesos e infraestructura de inferencia preparado por el usuario `aliasocracy` a partir del checkpoint base `mistralai/NemoChonk-Nano-95B-A7B-Preview`. No es un modelo entrenado de cero, sino un "core" de despliegue optimizado para ejecutarse en una única NVIDIA DGX Spark con GPU GB10 (arquitectura `sm_121`, 121,6 GiB de memoria unificada), utilizando el runtime Hyperflare (`flare`) de NVIDIA. El repositorio ocupa 230,1 GB e incluye pesos en safetensors junto con grafos y kernels CUDA precompilados.
 
-NemoChonk-Nano-95B-A7B-Preview-Flare-GB10-TP1 es un paquete de inferencia optimizado (core) publicado por el usuario aliasocracy para el modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview`, un modelo Mixture-of-Experts (MoE) multimodal de Mistral con 95.000 millones de parametros totales y aproximadamente 7.000 millones activos por token (denominacion A7B). No es un modelo nuevo entrenado desde cero, sino una preparacion especifica del checkpoint para ejecutarse en una unica NVIDIA DGX Spark con GPU GB10 (arquitectura Blackwell, `sm_121`) mediante el runtime Hyperflare (`flare`), con paralelismo tensor TP=1.
+El modelo base pertenece a la familia Mistral 5 y tiene 95B parámetros totales con 7B activos (arquitectura MoE, segun los identificadores `A7B` y la etiqueta `mistral5`), con capacidades multimodales (Pixtral Vision activado). La contribución del repositorio es de ingeniería de despliegue: cuantización MXFP8 del `lm_head` y del cabeza de borrador MTP-7, decodificación especulativa adaptativa, prefill empaquetado multi-peticion y una ventana de contexto de 1.048.576 tokens con un pool de KV de 8,30 millones de tokens.
 
-El paquete destaca por su optimizacion agresiva para hardware de escritorio de gama alta: reduce el peso cargado en memoria unificada a 60,92 GiB, habilita una ventana de contexto de 1.048.576 tokens con un pool KV de 8,30 millones de tokens, integra vision Pixtral y utiliza decodificacion especulativa MTP-7 con cabezal de borrador cuantizado en MXFP8. La version v4 del core anade prefill empaquetado multi-peticion, kernels de streaming L2 especificos para SM121 y una reduccion del 2,3x en latencia de OCR de Pixtral (483 ms).
+Su relevancia radica en que demuestra inferencia de un MoE multimodal de 95B en hardware de escritorio/sobremesa (DGX Spark) con `TP=1`, alcanzando hasta 243,3 tok/s en lote de 16 y 5.504 tok/s en prefill en frío, con una huella cargada de 60,92 GiB y arranque en caliente de 20,3 segundos.
 
-Es relevante ahora porque demuestra que un modelo MoE de 95B con contexto de un millon de tokens y capacidad multimodal puede servirse de forma local en un unico dispositivo GB10 con 121,6 GiB de memoria unificada, alcanzando 243,3 tok/s en lote de 16 peticiones y 5.504 tok/s de prefill en frio.
-
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) multimodal; modelo base Mistral 5 (tag `mistral5`) con vision Pixtral |
-| Parametros totales | 95B (segun denominacion del modelo base) |
-| Parametros activos | ~7B (segun denominacion A7B) |
-| Longitud de contexto | 1.048.576 tokens (chunk de prefill de 4.096 tokens con `--packed-prefill`) |
-| Tipos de cuantizacion | BF12 (lm_head sin perdida), MXFP8-GDP (con BF16 `w_decay_beta`), MXFP8 en `draft_head`; el modelo base admite cuantizaciones adicionales no detalladas en la informacion disponible |
+| Arquitectura | Transformer MoE multimodal (Mistral 5) con atención y vision Pixtral; runtime Hyperflare para GB10/sm_121 |
+| Parametros totales | 95B (segun nombre del modelo; no confirmado en ficha) |
+| Parametros activos | 7B (segun sufijo A7B; no confirmado en ficha) |
+| Longitud de contexto | 1.048.576 tokens (prefill chunk de 4.096 tokens con `--packed-prefill`) |
+| Tipos de cuantizacion | MXFP8-GDP (lm_head en BF12 bit-exact), MXFP8 draft head; no se detalla soporte de GGUF ni otros formatos |
 | Idiomas soportados | no disponible |
-| Licencia | other (no se detalla el texto de la licencia en la informacion disponible) |
-| Formato de pesos | safetensors (repositorio de 230,1 GB; 56,4 GiB almacenados en el core) |
-| Hardware objetivo | 1x NVIDIA DGX Spark GB10 (`sm_121`, 121,6 GiB RAM unificada) |
-| Paralelismo | TP=1 (1 rank); existe variante TP=2 + DCP=2 |
-| Concurrencia maxima | 16 peticiones (`speculative_token_capacity = 128`) |
-| Decodificacion especulativa | MTP-7 con anchuras adaptativas 1, 2, 4, 8; 121 grafos preparados |
-| Vision | Pixtral Vision activada (`image_concurrency = 4`, OCR verificado en 483 ms) |
-| Libreria / runtime | Hyperflare (`flare`) v0.7.6+ / v0.7.10+ |
+| Licencia | other (ver limitaciones) |
+| Formato de pesos | safetensors (repo de 230,1 GB; 56,4 GiB almacenados segun ficha) |
 
 ## Arquitectura y entrenamiento
+El modelo base es un Mixture of Experts multimodal de la familia Mistral 5, con 95B parámetros totales y 7B activos, e incluye un codificador de visión Pixtral. El repositorio no documenta la composición del dataset, el número de tokens de entrenamiento ni si hubo RLHF o DPO; toda esa información es no disponible. Lo que sí se detalla es la cadena de entrenamiento posterior: el checkpoint `mistralai/NemoChonk-Nano-95B-A7B-Preview` (commit `9cd610c3`) se empaqueta en un runtime `flare` compilado para `sm_121`, con cuantización MXFP8-GDP (`w_decay_beta` en BF16) y un `lm_head` en BF12 bit-exact.
 
-El modelo base es un transformer Mixture-of-Experts multimodal de Mistral (tag `mistral5`) con 95B parametros totales y ~7B activos, lo que permite inferencia de un modelo de gran escala con coste computacional por token propio de un modelo de 7B. Incluye un encoder de vision Pixtral para tareas de imagen y OCR. No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras fases de alineamiento.
-
-La contribucion especifica de este repositorio es el core de inferencia Hyperflare para GB10, construido sobre `NVIDIA/hyperflare-inference` (post-v0.7.10), `local-inference-lab/flashinfer` y `hyperflare-blackwell-recipes`, con PRs verificados en CUDA para SM121. Innovaciones tecnicas destacadas: cabezal de borrador MTP-7 en MXFP8 (coseno ~0,9992 frente a ~0,995 del NVFP4 de v3) para eliminar perdida de aceptacion especulativa en generacion estructurada; prefill empaquetado multi-peticion (Contract 3 `--packed-prefill`) con snapshots h0-only y cubins podados de 45,63 MiB; 26 kernels de streaming `L2::evict_first` / `ld.cs` en MoE, GDP decode, indexador DSA, routers y proyecciones de vocabulario; muestreo `raw_lse` en una sola pasada y shortlist ascendente; y fusion de LayerNorm DSA con cuantizacion MXFP8. El `lm_head` se mantiene en BF12 bit-exacto para logits sin perdida.
+Las innovaciones destacadas del paquete son de inferencia, no de entrenamiento. La versión v4 sustituye el cabeza de borrador NVFP4 por MXFP8 en el MTP-7 (decodificación especulativa con anchos adaptativos 1, 2, 4 y 8), lo que mejora la aceptación del borrador en tareas estructuradas: +12,7% en JSON, +11,7% en Count y +22,4% en Python con `temp=0`. Se añaden 26 kernels de streaming `evict_first`/`ld.cs`, muestreo `raw_lse` de una sola pasada, una lista corta ascendente, grafos de prefill empaquetado para múltiples peticiones y rollback de convolución corregido. El resultado es una huella cargada de 60,92 GiB, un pool KV de 8,30M tokens y 121 grafos preparados.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento en contexto largo: ventana de 1.048.576 tokens con needle-in-a-haystack verificado hasta 292K tokens.
-- Generacion de codigo: rendimiento especifico medido en Python (52,4 tok/s a temperatura 1.0, 65,2 tok/s greedy en C=1) y en tareas estructuradas.
-- Generacion estructurada: JSON y tareas de conteo con mejoras de aceptacion especulativa del +12,7% y +11,7% respectivamente.
-- Vision multimodal: encoder Pixtral activado con OCR verificado en 483 ms y concurrencia de imagen de 4.
-- Decodificacion especulativa MTP-7 adaptativa (anchuras 1, 2, 4, 8) con opcion `--include-no-mtp`.
-- Procesamiento por lotes de hasta 16 peticiones concurrentes con escalado medido hasta 243,3 tok/s agregados.
-- Prefill de alta velocidad: 5.504 tok/s en 19K de contexto y 5.004 tok/s en 292K.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible explicitamente en la informacion proporcionada.
+- Generación de texto y razonamiento autoregresivo con decodificación especulativa MTP-7.
+- Capacidad multimodal: visión Pixtral activada, con concurrencia de imagen de 4 y OCR verificado en 483 ms.
+- Contexto muy largo de hasta 1.048.576 tokens, validado con pruebas needle a 19K, 78K, 157K y 292K tokens.
+- Generación de código y salida estructurada (JSON), con mejoras específicas medidas en tareas de Python, JSON y conteo.
+- Soporte multilingüe: no disponible en la información proporcionada.
+- Tool calling / function calling y razonamiento agéntico multi-paso: no disponible de forma explícita en la ficha.
+- Modo "thinking": no disponible.
+- Audio: no disponible.
+- Inferencia con `max_concurrency = 16` y `speculative_token_capacity = 128`.
 
 ## Casos de uso
-
-- Analisis de documentos extensos y codigo base completo: con 1.048.576 tokens de contexto y prefill de ~5.000 tok/s, el modelo puede ingerir repositorios enteros o contratos legales de cientos de miles de tokens en menos de un minuto y responder consultas sobre ellos con needle-in-a-haystack verificado hasta 292K.
-- Asistente de codigo local en estacion de trabajo: la variante TP=1 cabe en una DGX Spark con 60,92 GiB cargados; con 52-65 tok/s en Python en C=1 y decodificacion especulativa MTP-7, es viable como copiloto de codigo en un entorno sin conexion a la nube.
-- Extraccion estructurada y generacion de JSON a escala: la mejora del +12,7% en JSON y +11,7% en tareas de conteo con el cabezal MXFP8 lo hace adecuado para pipelines de extraccion de datos, con 67,1 tok/s en C=1 y escalado a 243,3 tok/s en lote de 16.
-- Procesamiento OCR y comprension de imagenes: el encoder Pixtral con OCR en 483 ms permite digitalizar y comprender documentos escaneados, facturas o capturas en flujos locales con concurrencia de 4 imagenes.
-- Servidor de inferencia local multi-usuario: con 16 peticiones concurrentes y 243,3 tok/s agregados en C=16, puede atender a un pequeno equipo de desarrollo o un laboratorio de investigacion desde un unico dispositivo GB10.
-- Investigacion sobre decodificacion especulativa y kernels Blackwell: el core incluye 121 grafos preparados, kernels SM121 especificos y configuracion reproducible, lo que lo convierte en una plataforma para experimentar con MTP, prefill empaquetado y cuantizacion MXFP8.
-- Evaluacion de modelos MoE de 95B en entornos con memoria unificada: sirve como referencia para medir el rendimiento real de un MoE de 95B/A7B en hardware de escritorio frente a soluciones en la nube.
+- Asistentes de contexto largo: el modelo gestiona hasta 1.048.576 tokens, por lo que sirve para analizar documentación extensa, contratos o repositorios completos en una sola pasada; el prefill de 292K tokens se completa en 58,42 s a 5.004 tok/s.
+- Digitalización y OCR de documentos: con la visión Pixtral activada y OCR en 483 ms, puede extraer texto de capturas, PDFs escaneados y formularios en un flujo de ingesta documental.
+- Generación de código en producción local: con 52,4 tok/s en Python (`temp=1.0`) y 65,2 tok/s en modo greedy, es apto para autocompletado y generación de funciones dentro de un IDE o pipeline en una máquina DGX Spark.
+- Salida estructurada y validación de JSON: la mejora del 12,7% en aceptación de borrador en JSON sugiere uso en pipelines que extraen campos de forma fiable sin salir del rango de 60 GiB de memoria.
+- Despliegue on-premise con privacidad de datos: al ejecutarse en una única DGX Spark con 121,6 GiB de memoria unificada y sin dependencia de la nube, encaja en entornos con requisitos de soberanía de datos.
+- Servicio multi-usuario de baja/media concurrencia: con 243,3 tok/s agregados en lote de 16 (16 tok/s por petición), es viable para un equipo interno que comparta la Spark.
+- Investigación en IA open source: los grafos, kernels y métricas de throughput documentadas permiten reproducir benchmarks y estudiar el efecto de la cuantización MXFP8 frente a NVFP4 en la aceptación del borrador.
+- Evaluación de modelos MoE en hardware Blackwell: útil como banco de pruebas para medir el impacto de `--packed-prefill` y las políticas de streaming L2.
 
 ## Benchmarks y rendimiento
 
-Rendimiento de decodificacion verificado en 1x NVIDIA DGX Spark (GB10, 121,6 GiB) con `flare run --max-concurrency 16`:
+No se han publicado resultados de benchmarks clásicos (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos de rendimiento disponibles son de inferencia del runtime `flare`:
 
-| Carga de trabajo | Notas | temp=1.0 (realista) | temp=0.0 (referencia) |
-|---|---|---:|---:|
-| No-MTP (C=1) | decode base | 38,5 tok/s | 38,6 tok/s |
-| C=1 Prosa | 256 tok | 44,1 tok/s | 43,3 tok/s |
-| C=1 Python | 256 tok | 52,4 tok/s | 65,2 tok/s |
-| C=1 JSON / Count | 65,1 / 69,2 | 67,1 tok/s | 66,8 tok/s |
-| C=1 (75K ctx) | contexto largo | 45,5 tok/s | 44,7 tok/s |
-| C=4 Batch | 29,5/req | 115,4 tok/s | 110,2 tok/s |
-| C=8 Batch | 21,7/req | 166,0 tok/s | 172,0 tok/s |
-| C=16 Batch | 16,0/req | 243,3 tok/s | 241,7 tok/s |
+| Workload | `temp=1.0` (realista) | `temp=0.0` (referencia) |
+|---|---:|---:|
+| No-MTP (C=1) | 38,5 tok/s | 38,6 tok/s |
+| C=1 Prose (256 tok) | 44,1 tok/s | 43,3 tok/s |
+| C=1 Python (256 tok) | 52,4 tok/s | 65,2 tok/s |
+| C=1 JSON / Count | 67,1 tok/s | 66,8 tok/s |
+| C=1 (75K ctx) | 45,5 tok/s | 44,7 tok/s |
+| C=4 Batch | 115,4 tok/s | 110,2 tok/s |
+| C=8 Batch | 166,0 tok/s | 172,0 tok/s |
+| C=16 Batch | 243,3 tok/s | 241,7 tok/s |
 
-Prefill en frio:
-
-| Longitud de prompt | Prefill en frio (tok/s) | Notas |
+| Prefill en frío | Rendimiento | Notas |
 |---|---:|---|
 | 19K ctx | 5.504 tok/s | 19.449 tok en 3,53 s, needle PASS |
 | 78K ctx | 5.434 tok/s | 77.626 tok en 14,28 s, needle PASS |
 | 157K ctx | 5.250 tok/s | 156.506 tok en 29,81 s, needle PASS |
 | 292K ctx | 5.004 tok/s | 292.383 tok en 58,42 s, needle PASS |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
-
 ## Requisitos de hardware
-
-- VRAM / memoria unificada: 60,92 GiB cargados en memoria unificada (56,4 GiB en disco); pool KV de 8,30 millones de tokens ocupando 50,3 GiB, con 1.164 snapshots (8,36M en modo No-MTP).
-- GPU recomendada: 1x NVIDIA DGX Spark GB10 (`sm_121`, 121,6 GiB de RAM unificada) para la variante TP=1; existe variante TP=2 + DCP=2 para 2x DGX Spark con 25,71M de pool KV, 98,1 tok/s en C=1 y 643,3 tok/s pico en C=32.
-- GPU de consumo: no cabe en GPUs de consumo convencionales (RTX 4090 con 24 GB, RTX 5090 con 32 GB) por el tamano del modelo; requiere hardware con memoria unificada o multiples GPU de datacenter.
-- Opciones de despliegue: runtime Hyperflare (`flare`) v0.7.6+ / v0.7.10+, con soporte para `--packed-prefill`, `--include-no-mtp`, `--draft-head-quantization mxfp8` y `--verify-weights`. Otras opciones como vLLM, llama.cpp, Ollama o TGI no estan documentadas en la informacion disponible.
-- Latencia y throughput: warm boot de 20,3 s (34,9 s con `--verify-weights`); 38,5 tok/s en C=1 sin especulacion y hasta 67,1 tok/s en C=1 con MTP-7; 243,3 tok/s agregados en C=16; OCR de Pixtral en 483 ms.
-- Concurrencia: maxima de 16 peticiones; Flare v0.7.10+ selecciona 8 peticiones concurrentes por defecto en configuracion de un solo dispositivo.
+- Hardware objetivo: 1× NVIDIA DGX Spark con GB10 (`sm_121`), memoria unificada de 121,6 GiB.
+- Memoria cargada: 60,92 GiB (56,4 GiB en disco segun la ficha del repo; el tamaño total del repositorio es de 230,1 GB).
+- Pool KV: 8,30M tokens (50,3 GiB, 1.164 snaps; 8,36M sin MTP).
+- GPU de consumo: no aplica; el paquete compila para `sm_121`, por lo que no se indica compatibilidad con RTX 4090 ni otras consumer GPUs.
+- GPU recomendadas: DGX Spark GB10; existe una variante para 2× Spark (`TP=2 + DCP=2`) en el repositorio TP2.
+- Opciones de despliegue: runtime Hyperflare (`flare`), versiones `v0.7.6+` y `v0.7.10+`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Arranque: 20,3 s en caliente; 34,9 s con `--verify-weights`.
+- Concurrencia máxima: 16 peticiones (`speculative_token_capacity = 128`).
+- Latencia de prefill: entre 3,53 s (19K) y 58,42 s (292K).
 
 ## Comparativa con modelos similares
+No se han publicado comparativas con modelos de la misma categoría en la información disponible. Dentro del propio ecosistema del repositorio solo existe una alternativa comparable: la variante `aliasocracy/NemoChonk-Nano-95B-A7B-Preview-Flare-GB10-TP2`, que emplea `TP=2 + DCP=2` sobre 2× DGX Spark con un pool KV de 25,71M y un rendimiento medio de 98,1 tok/s en C=1 y 643,3 tok/s pico en C=32.
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Paralelismo | Hardware | Contexto | Rendimiento pico | Licencia |
 |---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview-Flare-GB10-TP1 | 95B totales / ~7B activos (MoE) | 1.048.576 | other | Hugging Face (aliasocracy) | Core optimizado para 1x DGX Spark GB10; vision Pixtral; MTP-7 |
-| NemoChonk-Nano-95B-A7B-Preview-Flare-GB10-TP2 | 95B totales / ~7B activos (MoE) | 1.048.576 | other | Hugging Face (aliasocracy) | Variante TP=2 + DCP=2 para 2x DGX Spark; 25,71M KV; 643,3 tok/s pico en C=32 |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95B totales / ~7B activos (MoE) | no disponible | no disponible | Hugging Face (Mistral) | Checkpoint base del que deriva este core |
-| Otros MoE de ~100B (p. ej. Mixtral 8x22B, Qwen MoE) | ~140B / ~39B activos | hasta 64K-128K | variable | Hugging Face | No disponibles datos comparativos directos en la informacion proporcionada |
-
-La comparativa con modelos de terceros no puede completarse con datos verificados de la informacion disponible; los unicos datos confirmados son los del propio ecosistema NemoChonk-Nano.
+| NemoChonk-Nano 95B TP1 (este) | TP=1 | 1× DGX Spark | 1.048.576 | 243,3 tok/s (C=16) | other |
+| NemoChonk-Nano 95B TP2 | TP=2 + DCP=2 | 2× DGX Spark | no disponible | 643,3 tok/s (C=32) | other |
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no disponibles en la informacion proporcionada; al derivar de un modelo base de Mistral, hereda los sesgos del checkpoint original, no documentados aqui.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad o tasa de alucinacion; el modelo puede generar contenido plausible pero incorrecto, especialmente en contextos muy largos.
-- Limitaciones de contexto o idioma: el contexto maximo es de 1.048.576 tokens, pero el needle-in-a-haystack solo esta verificado hasta 292K tokens; los idiomas soportados no estan documentados.
-- Restricciones de licencia: la licencia figura como "other" sin texto detallado en la informacion disponible; es imprescindible revisar los terminos del modelo base (`mistralai/NemoChonk-Nano-95B-A7B-Preview`) antes de cualquier uso comercial.
-- Dependencia de hardware y runtime: el core esta compilado y optimizado exclusivamente para GB10 (`sm_121`) con Hyperflare; no es portable a otras GPU sin recompilacion. Requiere Flare v0.7.6+ (recomendado v0.7.10+).
-- Memoria: 60,92 GiB cargados dejan poco margen en un dispositivo de 121,6 GiB si se anaden otros procesos; el pool KV de 8,30M tokens ocupa 50,3 GiB.
-- Concurrencia: el maximo es de 16 peticiones; por encima de ese valor no hay datos de rendimiento y la latencia por peticion degrada (16,0 tok/s por peticion en C=16 frente a 44-67 tok/s en C=1).
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; es un artefacto reciente (creado en diciembre de 2026) sin validacion de la comunidad.
-- Modelo en estado "Preview": el propio nombre indica que el checkpoint base no es una version final estable.
+- Licencia `other`: no se especifican condiciones de uso comercial, redistribución ni atribución, por lo que es necesario revisar los términos del modelo base Mistral antes de producción.
+- Es un empaquetado de inferencia, no un modelo nuevo: cualquier limitación del checkpoint `mistralai/NemoChonk-Nano-95B-A7B-Preview` se hereda íntegramente.
+- No se documentan sesgos conocidos, riesgos de alucinación ni idiomas soportados.
+- Dependencia de hardware: los kernels y grafos se compilan para `sm_121` (GB10), de modo que el repositorio no es directamente ejecutable en otras GPUs sin recompilación.
+- Repositorio marcado como obsoleto para instalaciones nuevas: el autor recomienda migrar al core unificado `aliasocracy/NemoChonk-Nano-95B-A7B-Preview-Flare-GB10` para v5 y posteriores.
+- Los datos de rendimiento provienen del propio autor y no de una evaluación independiente; las métricas de calidad (MMLU, HumanEval, etc.) no están disponibles.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que su uso en producción no está contrastado por terceros.
+- La model card está truncada en la información disponible; algunas secciones (por ejemplo, Sampling & Shortlist) están incompletas.
 
 ## Enlaces
-
-- Hugging Face (este core): https://huggingface.co/aliasocracy/NemoChonk-Nano-95B-A7B-Preview-Flare-GB10-TP1
-- Variante TP=2: https://huggingface.co/aliasocracy/NemoChonk-Nano-95B-A7B-Preview-Flare-GB10-TP2
+- Hugging Face (este repositorio): https://huggingface.co/aliasocracy/NemoChonk-Nano-95B-A7B-Preview-Flare-GB10-TP1
+- Core unificado recomendado: https://huggingface.co/aliasocracy/NemoChonk-Nano-95B-A7B-Preview-Flare-GB10
+- Variante dual DGX Spark (TP2): https://huggingface.co/aliasocracy/NemoChonk-Nano-95B-A7B-Preview-Flare-GB10-TP2
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
 - Runtime Hyperflare: https://github.com/NVIDIA/hyperflare-inference
-- FlashInfer: https://github.com/local-inference-lab/flashinfer
-- Recetas Blackwell: https://github.com/local-inference-lab/hyperflare-blackwell-recipes

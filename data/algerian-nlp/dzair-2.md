@@ -2,103 +2,114 @@
 
 ## Resumen
 
-DZAIR-2 es un codificador bidireccional (encoder) de 171,9 millones de parámetros desarrollado por el colectivo Algerian NLP (autor principal: Abderahmane Ainouche) y entrenado desde cero para darija argelina (`arq`) en escritura árabe, arabizi latino y situaciones de code-switching con francés. No es un modelo generativo: su pipeline es `feature-extraction`, por lo que produce representaciones vectoriales y se usa como base para clasificación, recuperación de información y otras tareas de comprensión.
+DZAIR-2 es un codificador bidireccional (encoder) de 171,9 millones de parámetros entrenado desde cero por Abderahmane Ainouche y el Algerian NLP Collective para dariya argelina (`arq`), cubriendo escritura árabe, arabizi latino y alternancia de código con francés. No es un modelo generativo: su tarea principal es la extracción de características (*feature-extraction*), es decir, producir representaciones contextuales de calidad para clasificación, similitud y recuperación.
 
-Su relevancia radica en atacar un hueco concreto: la mayoría de los modelos árabes están dominados por árabe estándar (MSA) y no cubren bien la mezcla de árabe dialectal, transliteración latina con dígitos (3, 5, 7, 9) y francés incrustado que caracteriza el texto argelino real en redes sociales. DZAIR-2 incorpora preentrenamiento bipartito con atención cruzada complementaria, enrutado de profundidad Block-AttnRes, atención multi-cabeza con compuertas y RoPE en dos etapas (512 a 2.048 tokens) sobre un corpus argelino deduplicado y descontaminado de 501,6 millones de tokens, con 12 épocas (unos 5,96 mil millones de tokens supervisados).
+El modelo se apoya en tres innovaciones declaradas por el autor: preentrenamiento bipartito de atención cruzada complementaria (entradas visibles sin token `[MASK]` y supervisión del 100 % de los tokens), enrutamiento de profundidad Block-AttnRes y atención multi-cabeza completa con compuertas (Gated Full Multi-Head Attention). Usa RoPE en dos etapas (512 a 2.048 tokens) sobre un vocabulario Unigram de 64.000 piezas y un corpus argelino deduplicado y descontaminado de 501,6 millones de tokens.
 
-Con 16 capas de 768 dimensiones, 12 cabezas de atención, vocabulario de 64.000 piezas (tokenizador Unigram `dzair-tok-64k`) y licencia comunitaria propia, DZAIR-2 se posiciona como alternativa especializada frente a DziriBERT y a su propia versión anterior, con una media macro de 5 tareas de 76,75 % de accuracy y 72,38 % de Macro-F1.
+Su relevancia actual radica en que cubre un hueco poco atendido: el tratamiento de la dariya argelina con código mezclado, un registro que los modelos árabes estándar y los multilingües genéricos representan mal. El autor reporta una media macro de 76,75 % de precisión y 72,38 % de F1 macro en cinco tareas de clasificación, por encima de DziriBERT y de la versión anterior DZAIR v1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder bidireccional, 16 capas x 768, 12 cabezas MHA con compuertas (gated attention), QK-Norm, SwiGLU, RoPE en dos etapas, 8 bloques de profundidad Block-AttnRes |
-| Parametros totales | 171.889.664 publicados (49.152.768 de embeddings atados + 122.736.896 de backbone); 202,57 M durante el preentrenamiento |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 2.048 tokens maximo (curriculo 512 -> 2.048) |
-| Tipos de cuantizacion | FP32 y FP16 en el repositorio; cuantizaciones adicionales (INT8, GGUF) no disponibles |
-| Idiomas soportados | `arq` (darija argelina), `ar` (arabe), `fr` (frances); incluye arabizi latino y code-switching |
-| Licencia | algerian-nlp-community-model-1.0 (licencia comunitaria propia; se aplican terminos upstream) |
-| Formato de pesos | `model.safetensors` (FP32), `fp16/` (FP16), `onnx/model.onnx` (ONNX FP32) |
+| Arquitectura | Transformer bidireccional tipo encoder, 16 capas (8 bloques de profundidad Block-AttnRes) x 768, 12 cabezas MHA con compuertas, QK-Norm, SwiGLU, RoPE en dos etapas |
+| Parametros totales | 171.889.664 liberados (49.152.768 de embeddings atados + 122.736.896 de backbone); 202,57 millones totales durante el preentrenamiento |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | 2.048 tokens maximos (curriculo 512 -> 2.048) |
+| Tipos de cuantizacion | no disponible (se distribuyen FP32 y FP16; no se publican pesos GGUF ni cuantizaciones de 8 o 4 bits) |
+| Idiomas soportados | `arq` (dariya argelina), `ar` (arabe), `fr` (frances), incluyendo arabizi latino y code-switching |
+| Licencia | algerian-nlp-community-model-1.0 (licencia propia de la comunidad; se aplican los terminos upstream) |
+| Formato de pesos | safetensors (PyTorch FP32 y `fp16/`), ONNX FP32 (`onnx/model.onnx`) |
 | Tokenizador | Unigram de 64.000 piezas (`dzair-tok-64k`) |
-| Pooling recomendado | Mean pooling con mascara de atencion (`pooling_mode="mean"` en `Dzair2Config`) |
+| Pooling por defecto | mean pooling con mascara de atencion (`pooling_mode="mean"` en `Dzair2Config`) |
+| Codigo requerido | `trust_remote_code=True` (la arquitectura viaja con los pesos en `modeling_dzair2.py`) |
 | Tamano del repositorio | 1,7 GB |
 
 ## Arquitectura y entrenamiento
 
-DZAIR-2 es un encoder bidireccional de tipo transformer con 16 capas y dimension oculta 768, organizado en 8 bloques de profundidad mediante Block-AttnRes, un mecanismo de enrutado de profundidad que permite saltos residuales entre bloques. La atención es multi-cabeza completa (12 cabezas) con compuertas (gated full multi-head attention), normalización QK-Norm, activación SwiGLU y codificación posicional RoPE aplicada en dos etapas: primero con ventana de 512 tokens y después extendida a 2.048 tokens. El preentrenamiento es bipartito con atención cruzada complementaria: las entradas visibles del encoder no usan `[MASK]` y la supervisión es 100 % por token, lo que empuja la presión de reconstrucción hacia los tokens contextuales en lugar de concentrarla en el token `[CLS]`.
+DZAIR-2 es un encoder bidireccional de 16 capas con dimension oculta de 768 y 12 cabezas de atencion, con QK-Norm, activacion SwiGLU y RoPE. La innovacion principal es el *Bipartite Complementary Cross-Attention pretraining*: en lugar de enmascarar tokens de entrada, el encoder ve la secuencia completa y la presion de reconstruccion se ejerce sobre tokens contextuales, lo que da una supervisacion del 100 % por token y evita el sesgo hacia el token `[CLS]`. El autor reporta un rango efectivo de 233,55 para los tokens frente a 15,85 para `[CLS]`, motivo por el que la model card insiste en usar mean pooling en lugar del vector `[CLS]` para embeddings y recuperacion. Sobre esa base se anaden el enrutamiento de profundidad Block-AttnRes (8 bloques) y una atencion multi-cabeza completa con compuertas.
 
-El corpus de preentrenamiento es un conjunto argelino deduplicado y descontaminado de 501,6 millones de tokens, compuesto por 971.415 documentos empalmados, con 496,65 millones de tokens de entrenamiento por época. Se entrenó durante 12 épocas y 75.408 pasos, lo que suma aproximadamente 5,96 mil millones de tokens supervisados. El tokenizador Unigram `dzair-tok-64k` (64.000 piezas) está diseñado para preservar los dígitos del arabizi (3, 5, 7, 9) y manejar la mezcla de escrituras árabe, latina y francesa. El modelo se distribuye con su código de arquitectura (`modeling_dzair2.py`), por lo que requiere `trust_remote_code=True`.
+El preentrenamiento uso un corpus argelino deduplicado y descontaminado de 501,6 millones de tokens, agregado en 971.415 documentos empalmados, con 496,65 millones de tokens de entrenamiento por epoca. Se ejecutaron 12 epocas y 75.408 pasos, equivalentes a 5,96 mil millones de tokens supervisados. La longitud de contexto se extendio en dos etapas, de 512 a 2.048 tokens. No se informa de fases de RLHF, DPO ni ajuste por preferencias, algo coherente con un modelo de extraccion de caracteristicas; tampoco se detalla la composicion exacta del corpus por fuente o idioma.
 
 ## Capacidades
 
-- Extracción de características y generación de embeddings de frase o de token para texto en darija argelina, árabe y francés.
-- Representación robusta de arabizi latino con dígitos numéricos preservados (por ejemplo, `wesh rak khoya, 5la3touni...`).
-- Manejo de code-switching darija-francés dentro de una misma frase.
-- Clasificación de texto por transferencia (sentimiento, temas, etc.) con fine-tuning sobre las representaciones del encoder.
-- Búsqueda semántica y recuperación de información en corpus argelinos, usando mean pooling sobre tokens no relleno.
-- Agrupamiento y análisis exploratorio de textos dialectales.
-- No soporta generación de texto, tool calling, agentes ni razonamiento multi-paso: es un modelo exclusivamente de codificación.
-- No dispone de modo de razonamiento (thinking) ni capacidades de visión o audio.
+- Extraccion de representaciones contextuales (pipeline `feature-extraction`) con pooling de media sobre tokens no de relleno.
+- Clasificacion de texto por ajuste fino: el autor valida sentimiento de 3 y 4 clases y clasificacion de temas de 5 clases.
+- Tratamiento nativo de escritura arabe, arabizi latino y alternancia de codigo dariya-frances en una misma frase (por ejemplo, "راني en retard على الـ rendez-vous تاع الطبيب").
+- Preprocesamiento implicito de arabizi: la model card recomienda pasar el texto latino a minusculas conservando los digitos (3, 5, 7, 9).
+- Similitud semantica y recuperacion de informacion mediante embeddings (sin datos publicados de evaluacion en tareas de retrieval).
+- No dispone de generacion de texto, tool calling, modo de razonamiento, vision ni audio.
+- Multilingue limitado a `arq`, `ar` y `fr`; no se declara cobertura de otros idiomas.
 
 ## Casos de uso
 
-- Moderación de comentarios en redes sociales argelinas: el encoder clasifica toxicidad y sentimiento en publicaciones que mezclan árabe dialectal, arabizi y francés, un escenario donde los modelos entrenados en MSA fallan por falta de cobertura léxica.
-- Análisis de opinión de marca en Twitter y foros: con fine-tuning sobre las representaciones de DZAIR-2 se pueden construir clasificadores de 3 y 4 clases; el autor reporta 81,00 % de accuracy en Twifil y 79,06 % en DarijaDz, lo que lo hace utilizable para paneles de sentimiento en tiempo casi real.
-- Búsqueda semántica en catálogos o bases de conocimiento locales: generando embeddings con mean pooling sobre la ventana de 2.048 tokens, se pueden indexar documentos y consultas en darija para recuperación vectorial sin depender de traductores intermedios.
-- Enrutamiento de tickets de atención al cliente: el modelo puede clasificar el tema y la urgencia de mensajes de usuarios argelinos escritos en arabizi o con code-switching francés, alimentando un sistema de triaje previo a un agente humano.
-- Detección de temas en encuestas abiertas: con el benchmark de clasificación de temas en arabizi (5 clases) como referencia, se pueden agrupar respuestas de texto libre de cuestionarios en dialecto para informes de investigación de mercado o sociológica.
-- Sistemas de recomendación basados en contenido: los embeddings de publicaciones o descripciones de productos en darija permiten calcular similitud entre ítems y usuarios sin necesidad de traducción previa al árabe estándar.
-- Análisis de discurso político o mediático en redes norteafricanas: la combinación de árabe, arabizi y francés en un único espacio de representación facilita estudios comparativos de polarización y encuadre.
+- Moderacion y analisis de sentimiento en redes sociales argelinas: el modelo obtiene 81,00 % de precision y 80,35 % de F1 macro en Twifil (dariya de Twitter, 3 clases), por lo que es adecuado para filtrar y etiquetar comentarios en produccion tras un ajuste fino ligero.
+- Analisis de opinion en foros y prensa en arabe argelino: 96,37 % de precision y 95,99 % de F1 macro en Ranim (300 filas de test), util para paneles de reputacion donde el volumen es moderado y la precision importa mas que la cobertura.
+- Clasificacion tematica de mensajes en arabizi: 60,77 % de precision y 56,41 % de F1 macro en Narabizi topic (5 clases), empleable como senal auxiliar de enrutado o etiquetado asistido, no como clasificador automatico definitivo.
+- Sistema de recuperacion y busqueda semantica sobre documentacion en dariya: usando mean pooling sobre los 2.048 tokens de contexto se pueden indexar documentos largos con mezcla de frances y arabe y consultar por similitud coseno.
+- Motor de embeddings para agrupacion de reclamaciones de atencion al cliente: permite agrupar quejas escritas en arabe, arabizi o frances en categorias tematicas sin depender de palabras clave, reduciendo el trabajo manual de triaje.
+- Normalizacion y enriquecimiento de datos para entrenar otros modelos: al ser un encoder de 171,9 M con salida ONNX FP32, sirve para generar caracteristicas congeladas y entrenar clasificadores ligeros en entornos con GPU limitada.
+- Investigacion en alternancia de codigo y dialectologia norteafricana: el modelo sirve de linea base reproducible con cinco tareas de evaluacion publicadas y 10 semillas por tarea.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados de forma independiente), con protocolo compartido de 10 semillas y 42.848 ejemplos de entrenamiento y 7.849 de test en total:
+Resultados declarados por el autor (no verificados externamente; media de 10 semillas):
 
-| Tarea | Dataset (test) | Accuracy | Macro-F1 | Configuracion |
-|---|---|---|---|---|
-| Sentimiento darija (4 clases) | DarijaDz (4.746 filas) | 0,7906 | 0,6835 | 10 semillas, bs=64 |
-| Sentimiento Twitter darija (3 clases) | Twifil (2.360 filas) | 0,8100 | 0,8035 | 10 semillas, bs=64 |
-| Sentimiento foro árabe (3 clases) | Ranim (300 filas) | 0,9637 | 0,9599 | 10 semillas, bs=8 |
-| Sentimiento arabizi latino (3 clases) | Narabizi (143 filas) | 0,6657 | 0,6083 | 10 semillas, bs=8 |
-| Clasificación de temas arabizi (5 clases) | Narabizi topic (143 filas) | 0,6077 | 0,5641 | 10 semillas, bs=8 |
-| Media macro de 5 tareas | - | 76,75 % | 72,38 % | - |
+| Tarea | Conjunto de evaluacion | Precision | F1 macro |
+|---|---|---|---|
+| Sentimiento dariya (4 clases) | DarijaDz, test 4.746 filas, bs=64 | 0,7906 | 0,6835 |
+| Sentimiento dariya en Twitter (3 clases) | Twifil, test 2.360 filas, bs=64 | 0,8100 | 0,8035 |
+| Sentimiento en foro arabe (3 clases) | Ranim, test 300 filas, bs=8 | 0,9637 | 0,9599 |
+| Sentimiento en arabizi latino (3 clases) | Narabizi, test 143 filas, bs=8 | 0,6657 | 0,6083 |
+| Clasificacion tematica en arabizi (5 clases) | Narabizi, test 143 filas, bs=8 | 0,6077 | 0,5641 |
 
-Según la model card, esa media macro supera a DziriBERT (75,40 % / 70,36 %) y a DZAIR v1 (73,68 % / 67,63 %), y DZAIR-2 gana en todas las tareas de sentimiento en escritura árabe y con code-switching (DarijaDz, Twifil, Ranim). Los resultados en arabizi latino son notablemente más bajos, lo que refleja la menor disponibilidad de datos en ese registro.
+Resumen comparativo ofrecido por el autor sobre el mismo protocolo de 10 semillas y 5 tareas (42.848 ejemplos de entrenamiento y 7.849 de test en total):
+
+| Modelo | Media macro de precision | Media macro de F1 |
+|---|---|---|
+| DZAIR-2 | 76,75 % | 72,38 % |
+| DziriBERT | 75,40 % | 70,36 % |
+| DZAIR v1 | 73,68 % | 67,63 % |
+
+No se han publicado resultados de MMLU, HumanEval ni GSM8K, ya que el modelo no es generativo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo tiene 171,9 M de parámetros; en FP32 ocupa aproximadamente 0,69 GB de pesos y en FP16 unos 0,34 GB. Con activaciones y lotes moderados, la inferencia cabe holgadamente en 1-2 GB de VRAM.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente. Una RTX 3060, RTX 4060 o RTX 4090 ejecuta el modelo sin problemas; para entrenamiento con lotes grandes se recomienda A100, H100 o L40S.
-- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con más de 2 GB de VRAM, e incluso en CPU para inferencia por lotes pequeños.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` (es la vía oficial), ONNX Runtime usando `onnx/model.onnx` para despliegue sin PyTorch, y exportación a otros formatos (no se distribuyen pesos GGUF ni integración oficial con Ollama, vLLM o TGI).
-- Latencia y throughput: no disponibles en la información proporcionada. Al tratarse de un encoder de 172 M de parámetros con contexto máximo de 2.048 tokens, se espera un throughput alto en GPU, pero no hay cifras publicadas.
+- Inferencia en FP32: unos 687 MB solo de pesos (171,9 M de parametros), aproximadamente 0,7 a 1,5 GB de VRAM contando activaciones con lotes pequenos y contexto de 2.048 tokens.
+- Inferencia en FP16: unos 344 MB de pesos, por debajo de 1 GB de VRAM en total.
+- Cabe con holgura en cualquier GPU de consumo: RTX 3060, RTX 4060, RTX 4070, RTX 4090, incluidas tarjetas con 4 u 8 GB.
+- Tambien es viable en CPU: el repositorio incluye `onnx/model.onnx` en FP32, adecuado para servir en entornos sin GPU o con inferencia por lotes.
+- Despliegue: `transformers` con `trust_remote_code=True` es la via documentada; al ser un modelo no generativo, no se listan soportes de vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: no disponibles (no se publican mediciones).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Rendimiento (media macro 5 tareas) | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (5 tareas, segun autor) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DZAIR-2 | 171,9 M | 2.048 | algerian-nlp-community-model-1.0 | 76,75 % Acc / 72,38 % F1 | Hugging Face (safetensors, FP16, ONNX) |
-| DZAIR v1 | No disponible | No disponible | No disponible | 73,68 % Acc / 67,63 % F1 | Hugging Face (según la model card) |
-| DziriBERT | No disponible | No disponible | No disponible | 75,40 % Acc / 70,36 % F1 | Hugging Face (según la model card) |
-| Otros encoders multilingues (mBERT, XLM-R) | No disponible en la información | No disponible | No disponible | No disponible | No disponible |
+| DZAIR-2 | 171,9 M | 2.048 tokens | 76,75 % precision / 72,38 % F1 | algerian-nlp-community-model-1.0 | Hugging Face (safetensors FP32/FP16, ONNX) |
+| DziriBERT | no disponible | no disponible | 75,40 % precision / 70,36 % F1 | no disponible | Hugging Face |
+| DZAIR v1 | no disponible | no disponible | 73,68 % precision / 67,63 % F1 | licencia de la comunidad algerian-nlp | Hugging Face |
+| Encoders arabes multilingues (referencia) | no disponible | no disponible | no disponible en este protocolo | no disponible | no disponible |
 
-La comparación se limita a los datos que la model card cita explícitamente; no hay cifras publicadas para alternativas multilingües genéricas en estos mismos benchmarks.
+Los dos unicos puntos de comparacion con datos son DziriBERT y DZAIR v1, y ambos datos provienen del propio autor de DZAIR-2, con un protocolo de evaluacion compartido y no verificado por terceros. No hay datos publicados en la informacion disponible sobre modelos multilingues genericos evaluados en estos mismos conjuntos.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al entrenarse sobre texto de redes sociales y foros argelinos, es probable que herede sesgos de esas fuentes.
-- Riesgo de alucinación: no aplica en sentido generativo, pero sí existe riesgo de clasificaciones erróneas en registros poco representados, especialmente arabizi latino (accuracy de 66,57 % en sentimiento y 60,77 % en temas).
-- Limitaciones de contexto e idioma: la ventana máxima es de 2.048 tokens; el modelo está especializado en darija argelina y no cubre otros dialectos del Magreb ni árabe estándar con la misma calidad.
-- Restricciones de licencia: la licencia `algerian-nlp-community-model-1.0` es propia y no equivale a Apache 2.0 ni MIT; es necesario revisar el archivo `LICENSE-MODEL` antes de uso comercial y comprobar los términos upstream aplicables.
-- Caveats para producción: requiere `trust_remote_code=True`, lo que implica ejecutar código del repositorio; se recomienda auditar `modeling_dzair2.py` antes de desplegar. Además, el pooling recomendado es mean pooling con máscara, no el token `[CLS]`, porque el preentrenamiento bipartito concentra la información en tokens contextuales (effective rank de 233,55 en tokens frente a 15,85 en `[CLS]`).
-- Los resultados de benchmarks están declarados por el autor y marcados como no verificados (`verified: false`); conviene reproducirlos antes de tomar decisiones de producción.
-- El texto latino debe pasarse en minúsculas conservando los dígitos del arabizi (3, 5, 7, 9) para un rendimiento óptimo, según las instrucciones de la model card.
+- Los resultados de benchmarks estan declarados por el autor con `verified: false`; no hay evaluacion independiente.
+- El rendimiento en arabizi latino es debil: 66,57 % de precision en sentimiento y 60,77 % en clasificacion tematica sobre apenas 143 filas de test, por lo que las estimaciones tienen alta varianza y pueden no generalizar.
+- El conjunto Ranim tiene solo 300 filas de test; el 96,37 % de precision no debe interpretarse como rendimiento esperado en produccion.
+- La longitud de contexto maxima es de 2.048 tokens: documentos largos o conversaciones extensas se truncan.
+- Uso obligatorio de mean pooling con mascara de atencion: usar el vector `[CLS]` degrada la calidad de los embeddings, segun la propia model card.
+- El texto en alfabeto latino debe pasarse a minusculas conservando los digitos del arabizi; no aplicar este preprocesamiento puede reducir la calidad.
+- Es un encoder puro: no genera texto, no ejecuta herramientas ni razona de forma autonoma.
+- Cobertura linguistica restringida a dariya argelina, arabe y frances; el comportamiento con otros dialectos norteafricanos no esta documentado.
+- Sesgos y riesgos de alucinacion: no hay evaluacion de sesgos en la informacion disponible; al ser un modelo discriminativo, el riesgo se traslada a etiquetas sesgadas en los clasificadores que se construyan sobre el.
+- Licencia propia algerian-nlp-community-model-1.0 con terminos upstream aplicables: antes de un uso comercial hay que revisar el archivo `LICENSE-MODEL`, ya que no se detallan en la informacion disponible las condiciones de explotacion comercial.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo arbitrario del autor (`modeling_dzair2.py`); conviene auditar ese archivo antes de desplegarlo en entornos de produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/algerian-nlp/DZAIR-2
 - Licencia del modelo: https://huggingface.co/algerian-nlp/DZAIR-2/resolve/main/LICENSE-MODEL
-- Página del archivo de licencia en el repositorio: https://huggingface.co/algerian-nlp/DZAIR-2/blob/main/LICENSE-MODEL
-- Repositorio de código de arquitectura: `modeling_dzair2.py` incluido en el propio repositorio de Hugging Face (no se ha encontrado un repositorio externo en la información disponible)
-- Paper, blog o demo: no disponibles en la información proporcionada
+- Licencia en el repositorio: https://huggingface.co/algerian-nlp/DZAIR-2/blob/main/LICENSE-MODEL
+- Autor y colectivo: algerian-nlp (Algerian NLP Collective)

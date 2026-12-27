@@ -2,97 +2,102 @@
 
 ## Resumen
 
-EL-HARRACHI-Lite (الحراشي لايت) es un modelo ligero de síntesis de voz (text-to-speech) de 82 millones de parámetros desarrollado por Kamel Touati y el colectivo Algerian NLP. Se trata de un ajuste fino de `hexgrad/Kokoro-82M` (arquitectura StyleTTS2 + iSTFTNet) adaptado al dariya argelino (`arq`) con soporte para alternancia de código (code-switching) con francés, algo habitual en el habla cotidiana de Argelia.
+EL-HARRACHI-Lite (الحراشي لايت) es un modelo ligero de síntesis de voz neuronal (text-to-speech) de 82 millones de parametros, adaptado por el colectivo Algerian NLP (Kamel Touati) a partir de `hexgrad/Kokoro-82M` (arquitectura StyleTTS2 + iSTFTNet). Su proposito es convertir texto en habla para darija argelina (`arq`), con soporte de alternancia de codigo (code-switching) hacia frances, un fenomeno cotidiano en el norte de Africa.
 
-El modelo incluye tres personas vocales preentrenadas (`kahwa`, `rawi`, `loubna`) que no requieren audio de referencia en inferencia, y genera audio mono a 24 kHz. Su relevancia radica en cubrir un hueco poco atendido: la síntesis de voz de alta calidad para un dialecto árabe con recursos limitados, con un tamaño de repositorio de solo 0,3 GB que permite desplegarlo en hardware modesto.
+El modelo incluye tres voces argelinas predefinidas (`kahwa`, `rawi` y `loubna`), genera audio a 24 kHz en mono y no requiere audio de referencia en inferencia. Su relevancia radica en que cubre un hueco poco servido: la sintesis de voz en darija, una variedad arabe con escasos recursos, con un tamano de repositorio de solo 0,3 GB que permite desplegarlo en hardware modesto.
 
-La evaluación formal de calidad (MOS, inteligibilidad mediante ASR round-trip, similitud de hablante) no está publicada; solo existen diagnósticos acústicos automatizados sobre 75 generaciones.
+La evaluacion perceptiva formal (pruebas MOS, WER/CER mediante ASR inverso y similitud de hablante) esta pendiente; los unicos datos publicados son diagnosticos acusticos automaticos sobre 75 generaciones.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
 | Arquitectura | Kokoro-82M (StyleTTS2 + PL-BERT de 12 capas + vocoder iSTFTNet) |
-| Parámetros totales | 82 millones |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no de texto generativo) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | `arq` (dariya argelino) con code-switching a francés |
-| Licencia | algerian-nlp-community-model-1.0 (con términos upstream aplicables) |
-| Formato de pesos | PyTorch (`kokoro_arabic.pth`), vectores de voz en `voices/*.pt` |
+| Parametros totales | 82M |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de texto a voz; la entrada es texto con tabla fonetica de 178 slots IPA/puntuacion) |
+| Tipos de cuantizacion | no disponible (se distribuye checkpoint PyTorch `kokoro_arabic.pth`) |
+| Idiomas soportados | darija argelina (`arq`), con prestamos y code-switching al frances |
+| Licencia | algerian-nlp-community-model-1.0 (se aplican tambien los terminos upstream de Kokoro) |
+| Formato de pesos | PyTorch (`.pth`) y tensores de voz `.pt`; configuracion en `config.json` |
+| Salida de audio | WAV mono a 24 kHz (80 canales mel) |
+| Voces integradas | 3 personas (`kahwa`, `rawi`, `loubna`), vectores de estilo `[510, 1, 256]` |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Kokoro-82M: un backbone StyleTTS2 con un codificador de texto PL-BERT de 12 capas y un vocoder iSTFTNet que produce audio mono a 24 kHz con 80 canales mel. El vocabulario de fonemas es una tabla de 178 posiciones IPA/puntuación definida en `config.json`, que mapea de forma nativa los fonemas `ɡ` (slot 92), `q` (slot 59), `v` (slot 64) y `p` (slot 58). La model card documenta un parche opcional para los símbolos faríngeos: `ʕ` (ع) al slot 7 y `ħ` (ح) al slot 8.
+EL-HARRACHI-Lite parte de `hexgrad/Kokoro-82M`, por lo que hereda su diseno: StyleTTS2 como componente de sintesis, un codificador de lenguaje PL-BERT de 12 capas y un vocoder iSTFTNet. La adaptacion introduce un vocabulario fonetico IPA/puntuacion de 178 slots documentado en `config.json`, que mapea de forma nativa los fonemas de la darija `ɡ`, `q`, `v` y `p`, y parchea los fonemas faringeos `ʕ` (ع) y `ħ` (ح) a los slots 7 y 8.
 
-El ajuste se realizó sobre tres datasets de audio argelino: `oddadmix/arabic-audio-collection-algerian-kahwa-postcast`, `oddadmix/arabic-audio-collection-algerian-loubna-stories` y `oddadmix/arabic-audio-collection-algerian-rawi`. No se especifica el número de horas de audio, la composición exacta ni si hubo etapas de RLHF o DPO (no aplicables en un modelo TTS). Las tres personas vocales se almacenan como vectores de estilo de forma `[510, 1, 256]` en `voices/*.pt`.
+El modelo incorpora tres embeddings de hablante en `voices/*.pt` con perfiles fonologicos diferenciados: `kahwa` enfatiza la velar sonora /ɡ/ con velocidad recomendada 1,08x, `rawi` enfatiza la oclusiva uvular /q/ a 0,88x y `loubna` ofrece un balance fonetico panargelino a 1,00x. El pipeline documentado convierte texto en darija a IPA aplicando primero un diccionario de prestamos franceses (por ejemplo, "c'est bon" a `seː boːn`) y luego mapeando grafias arabes a simbolos IPA.
+
+No se han publicado detalles del volumen de datos de entrenamiento, su composicion, ni si se emplearon tecnicas de RLHF o DPO; tampoco se describe el proceso de fine-tuning acustico mas alla de la adaptacion a partir de Kokoro-82M.
 
 ## Capacidades
 
-- Síntesis de voz multi-hablante con tres personas preentrenadas: `kahwa` (presentador urbano, velocidad recomendada 1,08×), `rawi` (narrador tradicional de Casbah, 0,88×) y `loubna` (narradora femenina, 1,00×).
-- Generación de audio a 24 kHz mono en formato WAV, sin necesidad de clip de referencia en inferencia.
-- Soporte de dariya argelino (`arq`) con fonología dialectal: oclusiva velar sonora /ɡ/ en `kahwa`, oclusiva uvular /q/ en `rawi` y equilibrio fonético panargelino en `loubna`.
-- Code-switching con francés: la model card incluye un diccionario `FRENCH_LOANS` con transcripciones IPA para préstamos como "c'est bon", "rendez-vous", "wifi" o "permis".
-- Conversión de grafía árabe a IPA mediante reglas (`گ`→`ɡ`, `ڤ`→`v`, `پ`→`p`, `ع`→`ʕ`, `ح`→`ħ`, `خ`→`x`, `ش`→`ʃ`, `ج`→`ʒ`).
-- Segmentación de texto por saltos de línea (`split_pattern=r"\n+"`) para procesar entradas largas.
-- No soporta tool calling, agentes, visión ni audio de entrada.
+- Sintesis de voz multi-hablante para darija argelina en tres voces distintas, sin audio de referencia.
+- Generacion de audio mono a 24 kHz, con 80 canales mel y vocoder iSTFTNet integrado.
+- Manejo de code-switching con prestamos franceses frecuentes mediante un diccionario de transcripcion documentado.
+- Control de velocidad de habla por voz (de 0,88x a 1,08x como valores recomendados).
+- Transcodificacion texto a IPA con mapa de grafias arabes (گ, ڤ, پ, ع, ح, خ, ش, ج) a simbolos foneticos.
+- Exportacion directa del modulo `KPipeline` de `kokoro` o carga del checkpoint para ajuste acustico.
+- Separacion de segmentos largos mediante `split_pattern` por saltos de linea.
 
 ## Casos de uso
 
-- Audiolibros y narración de historias en dariya: la persona `loubna` (velocidad 1,00×) está diseñada para narración articulada y el modelo no necesita referencia de voz, lo que permite generar capítulos completos por lotes.
-- Podcasts y contenido urbano: la persona `kahwa` (velocidad 1,08×) imita el ritmo rápido de un presentador de podcast, adecuada para generar introducciones, cortinillas o resúmenes de noticias locales.
-- Locución de contenido cultural y tradicional: `rawi` (0,88×) con pausas medidas y énfasis en /q/ encaja en relatos de tradición oral argelina o documentales.
-- Accesibilidad y lectura de texto para personas con discapacidad visual: el modelo convierte texto en dariya a voz a 24 kHz con un checkpoint de 82 M, ejecutable en CPU, lo que permite integrarlo en aplicaciones de lectura sin GPU.
-- Sistemas de atención al ciudadano con voz: mensajes de confirmación, avisos o respuestas automatizadas en dariya para servicios públicos o call centers, con code-switching natural a préstamos franceses administrativos ("bureau", "rendez-vous").
-- Prototipado de asistentes conversacionales dialectales: combinado con un LLM que genere texto en dariya, EL-HARRACHI-Lite proporciona la capa de salida de voz para investigar interacción hablada en dialectos árabes con recursos escasos.
-- Generación de datasets sintéticos de audio argelino: al ser ligero y determinista con los vectores de voz fijos, se puede usar para aumentar corpus de ASR en `arq` con las tres personas disponibles.
+- Audiolibros y narracion en darija: la voz `rawi` proporciona un perfil narrativo formal con pausas medidas, adecuado para lectura de textos largos por capitulos.
+- Podcasts y contenido urbano: la voz `kahwa` a 1,08x imita ritmo de presentador energetico, util para guiones de audio generados masivamente.
+- Asistentes de voz en atencion al cliente: el modelo permite responder en darija local con 24 kHz y bajo coste computacional en entornos de call-center automatizados.
+- Accesibilidad para personas con discapacidad visual: conversion de noticias o interfaces de aplicaciones a habla en francés-darija mixto, habitual en el dialecto.
+- Generacion de voces para videos cortos y redes sociales: tres perfiles distintos permiten diversificar contenido sin grabar hablantes humanos.
+- Prototipado de interfaces de voz en ecosistemas moviles: el tamano de 82M parametros y repositorio de 0,3 GB lo hace viable en CPU o GPU consumer.
+- Pruebas de traje acustico y data augmentation: la carga directa del checkpoint y exportacion de embeddings (`voices/*.pt`) sirve para experimentar con ajuste fino o analisis de latentes de hablante.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks perceptuales (MOS, WER/CER en round-trip ASR, similitud de hablante) en la información disponible. La model card indica explícitamente que estas métricas están sin medir y que no se ha evaluado contra `algerian-nlp/EL-HARRACHI` ni contra baselines externos.
+No se han publicado resultados de benchmarks perceptuales formales (MOS, WER/CER, similitud de hablante) contra lineas base externas en la informacion disponible. Solo se han publicado diagnosticos acusticos automaticos sobre 75 generaciones resultado de 25 prompts en 5 niveles de estres y las tres voces:
 
-Los únicos datos publicados son diagnósticos acústicos automatizados sobre 75 generaciones (25 prompts × 3 personas):
-
-| Métrica de señal | Baseline colapsado | EL-HARRACHI-Lite |
+| Metrica de senal | Linea base sin ajustar / colapsada | EL-HARRACHI-Lite |
 |---|---:|---:|
-| Energía de formantes de habla (< 2 kHz) | 5,4 % – 8,5 % | 93,5 % |
-| Ruido de alta frecuencia (> 4 kHz) | 77 % (dato truncado en la fuente) | 3,9 % |
-| Clipping | no disponible | 0,0 % |
+| Energia de formantes de habla (< 2 kHz) | 5,4% - 8,5% | 93,5% |
+| Suelo de ruido de alta frecuencia (> 4 kHz) | 77,9% - 85,1% | 3,9% |
+| Centroide espectral | 6.700 - 7.800 Hz | 576 - 996 Hz |
+| Contorno de tono (F0) | ~6,88 Hz (plano) | 100 - 250 Hz |
+| Recorte (clipping) | no disponible | 0,0% |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en FP32 (82 M de parámetros ≈ 328 MB de pesos), y menos de 500 MB en FP16.
-- GPU recomendadas: cualquier GPU consumer moderna sirve; no requiere A100 ni H100. Una RTX 4090 o RTX 3060 ejecutan el modelo con holgura; también funciona en CPU.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos 1 GB de VRAM, e incluso en CPU sin aceleración dedicada.
-- Opciones de despliegue: el paquete `kokoro` de Python (`KModel` + `KPipeline`) es la vía documentada. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo TTS de este tipo).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: no disponible de forma explicita; con 82M parametros en precisión FP16 el modelo ocupa del orden de 164 MB de pesos mas los tensores de voces (`[510, 1, 256]` cada uno), mas el overhead de la libreria `kokoro` y del pipeline.
+- GPU recomendadas: cualquier GPU moderna (RTX 20xx o superior) es suficiente; tambien funciona en `cpu` segun el codigo de ejemplo del autor (`device = "cuda" if torch.cuda.is_available() else "cpu"`).
+- Cabe holgadamente en GPU consumer y en entornos sin GPU dedicada, dado el bajo número de parametros.
+- Opciones de despliegue: `kokoro` como libreria Python con `KModel` y `KPipeline`; el checkpoint `.pth` tambien puede cargarse directamente para inferencia o ajuste acustico. No se documentan conversiones a GGUF ni soporte en vLLM, llama.cpp o Ollama (son motores orientados a LLM, no a TTS).
+- Latencia y throughput: no disponibles. El autor recomienda `split_pattern="\\n+"` para dividir textos largos y velocidades entre 0,88x y 1,08x segun voz.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Contexto / salida | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| EL-HARRACHI-Lite | 82 M | `arq` + francés | Audio 24 kHz mono | algerian-nlp-community-model-1.0 | Hugging Face |
-| Kokoro-82M (upstream) | 82 M | Inglés y otros | Audio 24 kHz | Apache 2.0 (según upstream) | Hugging Face |
-| EL-HARRACHI (versión completa) | no disponible | `arq` | no disponible | no disponible | Hugging Face (referenciado en la model card) |
+| Modelo | Parametros | Contexto / entrada | Idiomas | Licencia | Evaluacion publicada |
+|---|---:|---|---|---|---|
+| EL-HARRACHI-Lite | 82M | texto -> WAV 24 kHz, 3 voces | darija (`arq`) + frances | algerian-nlp-community-model-1.0 | solo diagnosticos acusticos |
+| Kokoro-82M (upstream) | 82M | texto -> WAV, varias voces | principalmente ingles y otros | Apache 2.0 | si, benchmarks publicados por el autor upstream |
+| EL-HARRACHI (no-Lite) | no disponible en la informacion | no disponible | darija | no disponible | no disponible |
+| Modelos TTS arabes genericos (por ejemplo XTTS, Bark) | no disponible en la informacion | texto -> audio, con clonacion | arabe estandar | variable | variable |
 
-El modelo es un ajuste directo de Kokoro-82M; la comparativa con alternativas específicas de TTS en dariya argelino no está disponible en la información proporcionada.
+La comparativa detallada con `algerian-nlp/EL-HARRACHI` (version completa) no esta disponible en la informacion proporcionada, aunque el propio model card menciona que aun no se ha puntuado contra ella en una particion de test retenida.
 
 ## Limitaciones y advertencias
 
-- Calidad perceptual sin medir: no hay MOS, WER/CER de round-trip ni similitud de hablante; los únicos datos son diagnósticos acústicos automatizados.
-- Sin partición de test held-out puntuada frente a EL-HARRACHI completo ni frente a baselines externos.
-- Cobertura lingüística limitada a `arq` con préstamos franceses; no hay evidencia de soporte para árabe estándar moderno ni otros dialectos.
-- El code-switching con francés depende de un diccionario manual de 10 entradas (`FRENCH_LOANS`); los préstamos no listados se procesarán con las reglas árabe→IPA y pueden pronunciarse mal.
-- Requiere aplicar manualmente el parche de slots faríngeos (`ʕ`→7, `ħ`→8) para una pronunciación correcta de ع y ح.
-- Licencia `algerian-nlp-community-model-1.0` con términos upstream aplicables: hay que revisar `LICENSE-MODEL` antes de uso comercial; no es una licencia permisiva estándar como Apache 2.0 o MIT.
-- Solo tres personas vocales fijas; no hay clonación de voz ni control fino de prosodia más allá de la velocidad.
-- Riesgo de alucinación acústica o artefactos en entradas fuera de distribución (texto muy largo, caracteres no mapeados o mezcla de idiomas no prevista).
+- Evaluacion perceptiva pendiente: no hay resultados de MOS, WER/CER ni similitud de hablante; los diagnosticos acusticos no sustituyen una validacion perceptual.
+- No hay particion de test publica ni comparativa oficial frente a baselines o versiones anteriores.
+- Riesgo de alucinacion fonetica en textos fuera de dominio: el pipeline depende de un diccionario manual de prestamos franceses (`FRENCH_LOANS`) y de un mapa explicito de grafias arabes a IPA, por lo que palabras no cubiertas pueden transcribirse de forma incorrecta.
+- El vocabulario fonetico es de 178 slots, lo que limita combinaciones fuera del inventario IPA/puntuacion cubierto; los fonemas faringeos requieren un parche manual (`model.vocab["ʕ"]=7`, `model.vocab["ħ"]=8`).
+- Restricciones de licencia: se aplica `algerian-nlp-community-model-1.0` y, ademas, los terminos upstream de Kokoro-82M; conviene revisar el archivo `LICENSE-MODEL` antes de uso comercial.
+- Solo se soporta darija argelina con code-switching al frances; no se garantiza rendimiento en arabe estandar (MSA), arabe marroqui o tunecino, ni en otros idiomas.
+- Solo 3 voces predefinidas (`kahwa`, `rawi`, `loubna`); no se documenta clonacion de voz con audio de referencia en inferencia.
+- La salida es 24 kHz mono; no se documenta soporte para 44,1/48 kHz ni estereo.
+- No se documenta cuantizacion ligera (GGUF, ONNX, int8) para reducir consumo en CPU; las opciones de optimizacion quedan a cargo del usuario.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/algerian-nlp/EL-HARRACHI-Lite
+- Hugging Face: https://huggingface.co/algerian-nlp/EL-HARRACHI-Lite
 - Licencia del modelo: https://huggingface.co/algerian-nlp/EL-HARRACHI-Lite/resolve/main/LICENSE-MODEL
-- Modelo upstream Kokoro-82M: https://huggingface.co/hexgrad/Kokoro-82M
-- Dataset `oddadmix/arabic-audio-collection-algerian-kahwa-postcast`: https://huggingface.co/datasets/oddadmix/arabic-audio-collection-algerian-kahwa-postcast
-- Dataset `oddadmix/arabic-audio-collection-algerian-loubna-stories`: https://huggingface.co/datasets/oddadmix/arabic-audio-collection-algerian-loubna-stories
-- Dataset `oddadmix/arabic-audio-collection-algerian-rawi`: https://huggingface.co/datasets/oddadmix/arabic-audio-collection-algerian-rawi
+- Modelo upstream Kokoro-82M (referenciado en el model card): https://huggingface.co/hexgrad/Kokoro-82M
+- Libreria `kokoro` para Python: instalable via `pip install kokoro`
+- Version comparable mencionada (sin datos proporcionados): `algerian-nlp/EL-HARRACHI`

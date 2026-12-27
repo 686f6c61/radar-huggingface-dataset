@@ -5,7 +5,7 @@
   "author": "netprojects",
   "url": "https://huggingface.co/netprojects/Nemotron-Labs-Dory2.0-4B-MLX-6bit",
   "created_at": "2026-12-23T10:49:58.000Z",
-  "updated_at": "2026-12-23T10:51:52.000Z",
+  "updated_at": "2026-12-26T14:24:26.000Z",
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

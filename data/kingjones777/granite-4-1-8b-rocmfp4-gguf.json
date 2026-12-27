@@ -5,7 +5,7 @@
   "author": "kingjones777",
   "url": "https://huggingface.co/kingjones777/Granite-4.1-8B-ROCmFP4-GGUF",
   "created_at": "2026-08-16T14:34:23.000Z",
-  "updated_at": "2026-08-16T14:35:10.000Z",
+  "updated_at": "2026-12-27T05:29:49.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -35,7 +35,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 127,
+  "downloads_30d": 130,
   "trending_score": 0,
   "parameters": 8791592960,
   "parameters_human": "8.79B",

@@ -2,99 +2,102 @@
 
 ## Resumen
 
-Chronos-3-large para Tenstorrent Tensix es una exportación cuantizada en formato block floating point (`bfloat4_b` y `bfloat8_b`) del modelo de predicción de series temporales `amazon/chronos-3-large`, publicada por Xylolabs para ejecutarse en NPUs Tenstorrent Tensix mediante el runtime `tensix-runner` (v0.2.0 o superior). El modelo original está desarrollado por Amazon y esta variante mantiene la licencia Apache 2.0.
+`Xylolabs/chronos-3-large-Tenstorrent-Tensix` es una exportación cuantizada de `amazon/chronos-3-large`, el modelo de predicción de series temporales de Amazon, adaptada específicamente para aceleradores Tenstorrent Tensix (NPU). Lo publica Xylolabs, un proyecto comunitario independiente no afiliado a Tenstorrent, y su propósito es ejecutar inferencia de forecasting sobre hardware Tenstorrent mediante el runner propio de Xylolabs.
 
-El paquete ofrece dos carpetas con distinta precisión: `bfp4-packed/` (atención del encoder en `bfloat8_b` y FFN en `bfloat4_b`, 1336,61 MiB) y `bfp8-packed/` (atención y FFN en `bfloat8_b`, 1660,61 MiB), ambas con cabeza cuantil y resto del modelo en `bf16`. Las matrices cuantizadas se almacenan como tiles Tensix (`tensix_pack.json`, `quant4.json`) y se descomprimen a `bf16` mediante la librería `tensix_bfp.packed` de `tensix-bfp-gptq`.
+El modelo hereda la tarea del original: forecasting de series temporales (pipeline `time-series-forecasting`) a partir de ficheros CSV con una columna `value` y, opcionalmente, `series_id`, con soporte de horizonte configurable (por ejemplo, 24 pasos). La diferencia frente al modelo base es el formato de almacenamiento: pesos empaquetados en tiles de Tensix con cuantización en bloque de punto flotante (`bfloat4_b` y `bfloat8_b`) sobre matrices GPTQ, en lugar de FP16.
 
-La relevancia de esta ficha es acotada: no se trata de un modelo nuevo, sino de un artefacto de despliegue optimizado para hardware Tenstorrent Blackhole/Wormhole, con benchmarks medidos en una Blackhole p300c con `ttnn 0.83.0`. No incluye datos sobre arquitectura interna, número de parámetros ni contexto del modelo base, por lo que esos campos figuran como no disponibles.
+Su relevancia radica en demostrar un flujo de cuantización y empaquetado específico para NPUs de Tenstorrent (TT-Metal/TTNN) con dos exportaciones (BFP4 y BFP8) y métricas publicadas sobre un chip Blackhole p300c. El repositorio ocupa 2,8 GB e incluye dos carpetas de pesos empaquetados.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en la información proporcionada; el repo describe un bloque encoder con atención y FFN (modelo base `amazon/chronos-3-large`) |
-| Parámetros totales | No disponible |
-| Parámetros activos | No aplica / no disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible; los ejemplos usan ventana de entrada 120 y horizonte 24 |
-| Tipos de cuantización | `bfloat4_b` y `bfloat8_b` (block floating point, GPTQ), con cabeza cuantil y resto en `bf16` |
-| Idiomas soportados | No aplica (modelo de series temporales); "no disponibles" según la metadata |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors con tiles Tensix empaquetados (`tensix_pack.json`, `quant4.json`), no GGUF |
-
-Precisión por carpeta:
-
-| Carpeta | Precisión | Tamaño (MiB) |
-|---|---|---:|
-| `bfp4-packed/` | Encoder attn `bfloat8_b`; FFN `bfloat4_b`; cabeza cuantil y resto `bf16` | 1336,61 |
-| `bfp8-packed/` | Encoder attn y FFN `bfloat8_b`; cabeza cuantil y resto `bf16` | 1660,61 |
+| Arquitectura | Modelo de series temporales derivado de amazon/chronos-3-large (arquitectura exacta del base no disponible); pesos empaquetados en tiles Tensix con cuantización en bloque de punto flotante (BFP) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible (horizonte de ejemplo: 24 pasos; entrada de ejemplo: 120 puntos) |
+| Tipos de cuantizacion | `bfloat4_b` (FFN) y `bfloat8_b` (atención del encoder) en la variante `bfp4-packed`; `bfloat8_b` (atención y FFN) en la variante `bfp8-packed`; cabeza cuantil y resto en `bf16`; calibración GPTQ |
+| Idiomas soportados | No disponible (la salida es numérica, no lingüística) |
+| Licencia | Apache 2.0 (heredada del modelo base) |
+| Formato de pesos | Safetensors/paquetes Tensix (`tensix_pack.json`, `quant4.json`) empaquetados en `bfp4-packed/` (1336,61 MiB) y `bfp8-packed/` (1660,61 MiB) |
 
 ## Arquitectura y entrenamiento
 
-No se han publicado en la información disponible detalles sobre la arquitectura interna del modelo base (número de capas, dimensiones, mecanismo de atención o enfoque de modelado de series temporales). El repositorio indica únicamente que el modelo base es `amazon/chronos-3-large`, almacenado en FP16, y que la exportación separa atención del encoder, FFN y cabeza cuantil.
+Se trata de una conversión cuantizada (relación `base_model_relation: quantized`) de `amazon/chronos-3-large`, almacenado en origen en FP16. Xylolabs aplica cuantización post-entrenamiento de tipo GPTQ calibrada con series sintéticas generadas por el propio exportador (receta `chronos3-synthetic-v1`, licencia CC0-1.0), y después empaqueta las matrices cuantizadas como tiles de Tensix (`tensix_pack.json`, `quant4.json`) que se desempaquetan a `bf16` mediante `tensix_bfp.packed` del repositorio `tensix-bfp-gptq`.
 
-El proceso de cuantización emplea GPTQ con calibración sobre series sintéticas generadas por el exportador (receta `chronos3-synthetic-v1`, licencia CC0-1.0). Las matrices cuantizadas se empaquetan como tiles Tensix y se desempaquetan a `bf16` con `tensix_bfp.packed` de `tensix-bfp-gptq`. Los cambios respecto al modelo base están documentados en el archivo `NOTICE` del repositorio.
+Los cambios respecto al modelo base están documentados en el fichero `NOTICE`. La única innovación técnica destacable descrita es el uso de formatos `bfloat4_b` y `bfloat8_b` (block floating point de 4 y 8 bits) compatibles con el hardware Tensix, lo que permite reducir el peso del repositorio (1336,61 MiB en BFP4 frente a 1660,61 MiB en BFP8) manteniendo la cabeza cuantil en `bf16`. No se publican en la información disponible detalles sobre número de tokens de entrenamiento, composición del dataset del modelo base ni si hubo RLHF/DPO; Chronos es un modelo de series temporales, no un LLM conversacional.
 
 ## Capacidades
 
-- Predicción de series temporales univariadas/multivariadas mediante cabeceras cuantiles (pipeline `time-series-forecasting`).
-- Entrada en CSV con columna `value` y columna opcional `series_id`, lo que permite procesar varias series en un mismo archivo.
-- Salida con horizonte configurable (el ejemplo usa horizonte 24 sobre ventana de entrada 120).
-- Ejecución por lotes: se reportan tiempos con batch 32.
-- Inferencia en NPUs Tenstorrent Tensix vía `tensix-runner forecast`.
-- No se documentan capacidades de generación de texto, código, visión, tool calling ni agentes.
+- Predicción de series temporales (forecasting) a un horizonte configurable por CLI, con el horizonte 24 como ejemplo de la model card.
+- Entrada por CSV con una columna `value` obligatoria y una columna opcional `series_id` para procesar varias series en el mismo fichero.
+- Salida con cabeza cuantil (quantile head) mantenida en `bf16`.
+- Inferencia por lotes: se publica un rendimiento para batch 32 en el benchmark del fabricante.
+- Ejecución en NPUs Tenstorrent Tensix mediante `tensix-runner` v0.2.0 o superior.
+- Dos exportaciones de precisión intercambiables (BFP4 y BFP8) según la necesidad de tamaño y coste energético.
+- No dispone de capacidades de generación de texto, código, visión, audio ni tool calling, al tratarse de un modelo especializado en series temporales.
 
 ## Casos de uso
 
-- Previsión de demanda en retail: procesar CSV con `value` y `series_id` para generar predicciones por referencia y horizonte, aprovechando lotes de 32 series por ejecución en una única Blackhole.
-- Monitorización de métricas de infraestructura: usar la ventana de 120 puntos para anticipar picos de CPU, latencia o tráfico por servicio identificado con `series_id`.
-- Planificación energética en entornos con restricción de consumo: el benchmark reporta 37,1 W en `bfp4-packed` y 33,3 W en `bfp8-packed` durante la inferencia, lo que encaja en despliegues de borde con presupuesto térmico limitado.
-- Predicción financiera de baja latencia: mediana de 40,4 ms con `bfp4-packed` y 36,7 ms con `bfp8-packed` por serie, adecuada para actualizaciones frecuentes de indicadores.
-- Evaluación offline de modelos de forecasting: usar los dos exports para comparar precisión (MAE/MASE) frente a coste de memoria y latencia antes de fijar la precisión en producción.
-- Prototipado en hardware alternativo: validar pipelines de forecasting en TT-QuietBox 2 sin depender de GPUs, con carga del modelo en torno a 19–20 s.
+- Planificación de capacidad en infraestructura: usar el modelo para predecir demanda energética, carga de servidores o tráfico de red con un horizonte de 24 pasos a partir de históricos de valores, ejecutando la inferencia en NPUs Tenstorrent si ya se dispone de ese hardware.
+- Previsión de ventas y stock en comercio electrónico: alimentar el modelo con series por `series_id` en un CSV y obtener cuantiles para dimensionar pedidos y stocks de seguridad.
+- Mantenimiento predictivo de sensores industriales: emplear la salida cuantil para detectar desviaciones anticipadas en series de temperatura, vibración o consumo, aprovechando la inferencia por lotes con batch 32.
+- Monitorización de métricas de observabilidad: predecir series de latencias o tasas de error con el runner CLI para alimentar alertas con umbrales cuantiles.
+- Investigación académica en hardware alternativo: reproducir los benchmarks publicados sobre Blackhole p300c (AirPassengers, `120 -> 24` horizonte) y comparar MAE/MASE, consumo energético y latencia entre BFP4 y BFP8.
+- Prototipado de forecasting en entornos de bajo consumo: desplegar la variante BFP4 en un TT-QuietBox 2 con 37,1 W medidos de consumo bajo carga para aplicaciones embebidas de predicción de series.
+- Integración de forecasting en pipelines de datos: automatizar la descarga del modelo y la ejecución `tensix-runner forecast` desde scripts o agentes de código, tal como propone la model card.
 
 ## Benchmarks y rendimiento
 
-Medidos en una sola Blackhole p300c (TT-QuietBox 2, `ttnn 0.83.0`) sobre AirPassengers, ventana 120 y horizonte 24, con `tensix-runner forecast`:
+Medidos por Xylolabs en un único chip Tenstorrent Blackhole p300c (TT-QuietBox 2, `ttnn 0.83.0`) sobre el dataset AirPassengers con entrada de 120 puntos y horizonte 24, usando `tensix-runner forecast`.
 
 | Carpeta | Mediana (ms) | Media (ms) | Batch-32 (ms) | MAE | MASE | Potencia (W) | Carga (s) |
-|---|---:|---:|---:|---:|---:|---:|---:|
+|---|---|---|---|---|---|---|---|
 | `bfp4-packed/` | 40,4 | 41,5 | 345,2 | 24,88 | 0,8708 | 37,1 | 19,2 |
 | `bfp8-packed/` | 36,7 | 37,2 | 347,4 | 25,37 | 0,8877 | 33,3 | 20,0 |
 
-No se han publicado resultados de benchmarks del modelo base frente a alternativas en la información disponible.
+No se han publicado en la información disponible resultados de benchmarks comparativos con modelos similares (por ejemplo, frente al modelo base en FP16 o frente a otros modelos de forecasting).
 
 ## Requisitos de hardware
 
-- Hardware objetivo: NPUs Tenstorrent Tensix (Blackhole p300c, Wormhole según las menciones del repositorio). No hay soporte declarado para GPU NVIDIA/AMD ni para CPU.
-- Memoria: los pesos empaquetados ocupan 1336,61 MiB (`bfp4-packed`) y 1660,61 MiB (`bfp8-packed`), además del overhead de desempaquetado a `bf16`.
-- Runtime: `tensix-runner` v0.2.0 o superior y `ttnn 0.83.0` en los benchmarks; librería `tensix-bfp-gptq` para desempaquetar.
-- No cabe en GPU de consumo: el formato de pesos es específico de Tensix (`tensix_pack.json`), no GGUF ni safetensors estándar utilizable por vLLM, llama.cpp u Ollama.
-- Latencia: mediana de 36,7–40,4 ms por serie; 345,2–347,4 ms con batch 32.
-- Consumo: 33,3–37,1 W durante la inferencia en Blackhole p300c; carga del modelo en 19,2–20,0 s.
+- Hardware objetivo: NPUs Tenstorrent Tensix (modelos Blackhole y Wormhole según las marcas mencionadas; benchmarks miden con Blackhole p300c). No está pensado para GPU convencional ni CPU.
+- Memoria: el repositorio completo pesa 2,8 GB; la exportación BFP4 ocupa 1336,61 MiB y la BFP8 1660,61 MiB en disco. El requisito exacto de memoria NPU no está disponible.
+- Carga del modelo: 19,2 s (BFP4) y 20,0 s (BFP8) medidas en Blackhole p300c.
+- Latencia: mediana de 40,4 ms (BFP4) y 36,7 ms (BFP8) para una solicitud de 120 puntos a horizonte 24; media de 41,5 ms y 37,2 ms respectivamente.
+- Rendimiento por lotes: 345,2 ms (BFP4) y 347,4 ms (BFP8) para un lote de 32 series.
+- Consumo medido: 37,1 W (BFP4) y 33,3 W (BFP8).
+- No cabe en GPU de consumo: no se ofrece ruta de ejecución en GPU o CPU en la información disponible.
+- Software de despliegue: `tensix-runner` v0.2.0 o superior, con dependencia de `tensix-bfp-gptq` para desempaquetar a `bf16`; el entorno medido usa `ttnn 0.83.0`. No se mencionan soporte en vLLM, llama.cpp, Ollama ni TGI.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato | Cuantización | Licencia | Hardware objetivo | Rendimiento disponible |
+| Modelo | Tarea | Precision / formato | Licencia | Hardware objetivo | Datos publicados |
 |---|---|---|---|---|---|
-| Xylolabs/chronos-3-large-Tenstorrent-Tensix | Tiles Tensix safetensors | `bfloat4_b` / `bfloat8_b` + `bf16` | Apache 2.0 | Tenstorrent Tensix (Blackhole/Wormhole) | Mediana 40,4 ms / 36,7 ms; MAE 24,88 / 25,37 (AirPassengers) |
-| amazon/chronos-3-large (base) | No disponible en el repo citado (FP16 según NOTICE) | Sin cuantizar (FP16) | Apache 2.0 | No disponible | No disponible en la información proporcionada |
-| Otras alternativas de forecasting en Tensix | No disponible | No disponible | No disponible | No disponible | No disponible |
+| `Xylolabs/chronos-3-large-Tenstorrent-Tensix` (`bfp4-packed`) | Forecasting de series temporales | BFP4/BFP8 empaquetado Tensix, cabeza en `bf16` | Apache 2.0 | NPU Tenstorrent Tensix | 40,4 ms mediana, MAE 24,88, MASE 0,8708 en Blackhole p300c |
+| `Xylolabs/chronos-3-large-Tenstorrent-Tensix` (`bfp8-packed`) | Forecasting de series temporales | BFP8 empaquetado Tensix, cabeza en `bf16` | Apache 2.0 | NPU Tenstorrent Tensix | 36,7 ms mediana, MAE 25,37, MASE 0,8877 en Blackhole p300c |
+| `amazon/chronos-3-large` | Forecasting de series temporales | FP16 | Apache 2.0 | No disponible | No disponible en la información facilitada |
+| Otros modelos comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se facilita información sobre otros modelos de series temporales comparables, ni sobre el rendimiento del modelo base en FP16, por lo que la comparativa cuantitativa fuera de las dos variantes publicadas no está disponible.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks provienen de un único dataset (AirPassengers) y una sola tarjeta; no hay validación multi-dominio ni comparativa con el modelo base sin cuantizar.
-- El repo no está afiliado, respaldado ni patrocinado por Tenstorrent Inc.; las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.
-- Requiere `tensix-runner` v0.2.0 o superior y librerías específicas; no es portable a ecosistemas estándar de inferencia.
-- La cuantización a `bfloat4_b`/`bfloat8_b` introduce error adicional respecto al modelo base FP16: en el benchmark, MAE empeora de 25,37 (`bfp8`) a 24,88 en valor absoluto, aunque la relación no es estrictamente monotónica con la precisión, lo que exige validar en cada dominio.
-- La calibración GPTQ se hizo con series sintéticas (receta `chronos3-synthetic-v1`, CC0-1.0), no con datos reales del usuario, lo que puede degradar el rendimiento fuera de la distribución de calibración.
-- No hay información sobre sesgos, robustez ante series con valores atípicos o rendimiento multilingüe (no aplica para series temporales).
-- La licencia Apache 2.0 permite uso comercial, pero debe conservarse el `LICENSE` y el `NOTICE` del repositorio.
+- Modelo especializado exclusivamente en forecasting de series temporales: no es un modelo de lenguaje y no debe usarse para texto, código u otras tareas.
+- Los benchmarks se han medido en un único chip (Blackhole p300c) y sobre un dataset pequeño (AirPassengers, 144 observaciones) con un único horizonte; la generalización a otras series o lotes no está validada en la información disponible.
+- La cuantización BFP4 produce una latencia ligeramente mayor (40,4 ms frente a 36,7 ms) y mayor consumo (37,1 W frente a 33,3 W) que BFP8, aunque con mejor MAE (24,88 frente a 25,37); la elección entre variantes depende del balance entre precisión y tamaño.
+- Dependencia estricta de `tensix-runner` v0.2.0 o superior y del stack TT-NN/TT-Metal; no se garantiza funcionamiento en versiones previas ni en otro hardware.
+- La cuantización GPTQ se ha calibrado con series sintéticas (receta `chronos3-synthetic-v1`), lo que puede introducir sesgos en series reales con distribuciones distintas.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: proyecto reciente (creado el 2026-12-06) y sin validación amplia por la comunidad.
+- Licencia Apache 2.0 heredada del modelo base, permisiva para uso comercial; deben respetarse las obligaciones de atribución y conservar `LICENSE` y `NOTICE`.
+- Marcas de Tenstorrent: el proyecto es comunitario e independiente, no está avalado ni patrocinado por Tenstorrent Inc.; no debe presentarse como producto oficial.
+- No se dispone de información sobre idiomas, sesgos demográficos ni riesgos de alucinación al no ser un modelo generativo de texto; las salidas numéricas pueden ser incorrectas y deben validarse antes de decisiones críticas en producción.
+- Riesgo de invalidación de resultados: el rendimiento y la precisión reportados no incluyen intervalos de confianza ni repeticiones documentadas más allá de mediana, media y batch 32.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/Xylolabs/chronos-3-large-Tenstorrent-Tensix
+- Hugging Face: https://huggingface.co/Xylolabs/chronos-3-large-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/amazon/chronos-3-large
-- Modelo base (revisión concreta): https://huggingface.co/amazon/chronos-3-large/tree/7145d9f8c5e26d06b13dd03a26cb3276e22be9f6
-- Repositorio `tensix-runner`: https://github.com/XylolabsInc/tensix-runner
-- Repositorio `tensix-bfp-gptq`: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Guía de ejecución en el Model Zoo: https://modelzoo.xylolabs.com/m/chronos-3-large-tenstorrent-tensix/
+- Modelo base (revisión específica): https://huggingface.co/amazon/chronos-3-large/tree/7145d9f8c5e26d06b13dd03a26cb3276e22be9f6
+- Runner: https://github.com/XylolabsInc/tensix-runner
+- Repositorio de empaquetado/cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Guía del Model Zoo: https://modelzoo.xylolabs.com/m/chronos-3-large-tenstorrent-tensix/

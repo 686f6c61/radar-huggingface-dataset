@@ -2,90 +2,90 @@
 
 ## Resumen
 
-`slavc/Qwen3.5-0.8B-loopfix-prune-quant-GGUF` es una publicacion no oficial en Hugging Face: una variante cuantizada en formato GGUF de un modelo de la familia Qwen3.5, con 0,8 mil millones de parametros segun el nombre del repositorio, subida por el usuario `slavc` el 24 de diciembre de 2026. El repositorio ocupa 1,5 GB y declara licencia Apache 2.0. No es una publicacion del equipo de Qwen/Alibaba, sino un derivado de terceros.
+Qwen3.5-0.8B-loopfix-prune-quant-GGUF es una variante podada y cuantizada del modelo Qwen3.5-0.8B, publicada por el usuario slavc el 24 de diciembre de 2026. Parte de RikiyaT/Qwen3.5-0.8B-weight-space-programming, una reproduccion experimental del Qwen3.5-0.8B obtenida mediante tecnicas de weight-space programming. El autor elimina la torre de vision, conserva la cabeza MTP (multi-token prediction) para decodificacion especulativa opcional y distribuye el modelo en formato GGUF para llama.cpp.
 
-Por el nombre del repositorio se deduce que el autor ha aplicado algun tipo de correccion de bucles (`loopfix`), poda (`prune`) y cuantizacion (`quant`) sobre el modelo base, y ha empaquetado el resultado en GGUF. La model card disponible no contiene documentacion tecnica: unicamente la declaracion de licencia Apache 2.0. No hay informacion sobre pipeline, idiomas, arquitectura ni datos de entrenamiento.
+El modelo tiene aproximadamente 773 millones de parametros y un peso de 522-568 MB en cuantizacion Q4_K_M y Q5_K_M respectivamente. Su relevancia radica en la eficiencia: con Q5_K_M logra un incremento de solo el 2,4 % en perplejidad y un 52 % mas de velocidad de generacion respecto al BF16, alcanzando unos 24,8 tokens por segundo en una CPU Intel Core i3-4170 con 16 GB de DDR3. Es un ejemplo practico de como depurar y cuantizar un modelo pequeno para despliegue en hardware muy limitado.
 
-Su relevancia es limitada y circunstancial: se trata de un experimento aislado con 0 descargas y 0 likes en el momento de la consulta, sin model card explicativa. Para evaluacion en produccion deberia contrastarse contra los pesos oficiales de Qwen3.5-0.8B y contra cuantizaciones GGUF canonicas del mismo modelo.
+La licencia es Apache 2.0 y esta pensado exclusivamente para generacion de texto, ya que las 153 claves relacionadas con vision fueron eliminadas del config.json y de los pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivada de la familia Qwen3.5 segun el nombre; no documentada) |
-| Parametros totales | 0,8B (segun el nombre del repositorio; no confirmado en la model card) |
-| Parametros activos | no disponible |
+| Arquitectura | Qwen3.5 con atencion lineal (Gated DeltaNet) y capas nextn (MTP); torre de vision eliminada |
+| Parametros totales | 772.845.888 (segun metadatos del Hub) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (niveles concretos no disponibles) |
+| Tipos de cuantizacion | BF16 (GGUF), Q5_K_M, Q4_K_M |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (llama.cpp); repo incluye tambien safetensors/transformers segun metadatos |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion disponible sobre la arquitectura en la model card. El nombre del repositorio indica que el modelo deriva de Qwen3.5-0.8B y que ha sido sometido a un proceso de `loopfix` (correccion de bucles de generacion), `prune` (poda) y `quant` (cuantizacion). Ni la arquitectura interna, ni el numero de tokens de entrenamiento, ni la composicion del dataset, ni si hubo RLHF/DPO estan documentados.
+El modelo hereda la arquitectura Qwen3.5, que en esta variante emplea atencion lineal basada en Gated DeltaNet, con tensores de estado en F32 (`A_log` y normas) que el autor mantiene sin cuantizar para preservar la estabilidad numerica. Se conserva la cabeza MTP (15 tensores `mtp.*`) convertida en `nextn_predict_layers=1` dentro del bloque `blk.24.*` de GGUF, lo que habilita decodificacion especulativa opcional en llama.cpp.
 
-Tampoco se describe la metodologia de poda ni el algoritmo de cuantizacion utilizado, ni si la poda afecta a capas de atencion, MLP o atencion especulativa. Sin estos datos, no es posible evaluar el impacto de las modificaciones sobre el rendimiento respecto al modelo base.
+El proceso de poda y cuantizacion lo describe el autor como una solicitud a un modelo Qwen4-35B-A3B para reducir tamano y aumentar velocidad. Se eliminaron las 153 claves `model.visual.*` y se limpiaron las claves de vision de `config.json`. Los embeddings y lm_head se mantienen a mayor precision durante la cuantizacion. No se proporcionan datos sobre el dataset de entrenamiento, numero de tokens, ni si hubo RLHF o DPO del modelo original.
 
 ## Capacidades
 
-- Generacion de texto (capacidad heredada del modelo base, no verificada en la model card).
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Vision o audio: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (el campo de idiomas no esta informado).
-- Capacidad especial de thinking mode: no disponible. La model card no menciona etiquetas think.
+- Generacion de texto conversacional y no conversacional.
+- Razonamiento y generacion de codigo segun las capacidades heredadas de Qwen3.5 (no detalladas en la model card).
+- Decodificacion especulativa opcional mediante la cabeza MTP conservada.
+- Uso en llama.cpp con soporte GGUF.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Vision: no soportada (torre de vision eliminada).
 
 ## Casos de uso
 
-- Experimentacion local con modelos de ~0,8B en formato GGUF para pruebas de cuantizacion y poda en entornos sin GPU dedicada. El modelo es adecuado unicamente como banco de pruebas para medir efectos de `loopfix` y `prune` frente al baseline oficial.
-- Prototipos de generacion de texto en CPU mediante llama.cpp u Ollama, dado el tamano reducido de 0,8B y el formato GGUF. Apto para validar pipelines de inferencia, no para cargas de produccion sin evaluacion previa.
-- Pruebas de regresion frente a bucles de decodificacion: si el `loopfix` funciona correctamente, puede usarse como caso comparativo para medir repeticiones en tareas de summarization o generacion larga.
-- Investigacion sobre tecnicas de poda aplicadas a LLMs pequenos: el repo permite reproducir el proceso de poda y cuantizacion aplicado y analizar su impacto en benchmarks reducidos (por ejemplo, pruebas de perplejidad).
-- Evaluacion de derivados no oficiales en la cadena de suministro de modelos: util como ejemplo de auditoria de repositorios GGUF con model card vacia antes de integrarlos en un catalogo interno.
-- Despliegue en entornos aislados con restriccion de conectividad: el repo ocupa 1,5 GB y puede copiarse a intranets para experimentos sin acceso al hub. No recomendado para produccion sin validar la procedencia de los pesos.
-- Uso educativo: demostrar como se empaqueta un modelo en GGUF y se documenta (o se omite documentar) su licencia en Hugging Face.
+- Despliegue en equipos de escritorio antiguos: con 522-568 MB en Q4_K_M/Q5_K_M cabe en un Intel Core i3-4170 con 16 GB de RAM y genera a 24-27 tokens por segundo, adecuado para asistentes locales sin GPU.
+- Aplicaciones de chat offline en portatiles sin GPU dedicada: el modelo puede ejecutarse integramente en CPU con llama.cpp, manteniendo el consumo de memoria por debajo de 1 GB.
+- Generacion de texto en sistemas embebidos con RAM limitada: el formato GGUF Q4_K_M de 522 MB permite integrarlo en dispositivos con pocos recursos.
+- Decodificacion especulativa en pipelines de inferencia: la cabeza MTP conservada permite acelerar la generacion en llama.cpp cuando se activa el modo especulativo.
+- Prototipado rapido de asistentes conversacionales: por su tamano y velocidad, sirve para validar interfaces y flujos conversacionales antes de pasar a modelos mayores.
+- Investigacion en interpretabilidad y weight-space programming: al ser una reproduccion experimental del Qwen3.5-0.8B, es util para estudiar efectos de la poda y la cuantizacion sobre perplejidad y velocidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor publica mediciones de perplejidad y velocidad en CPU:
+
+| Modelo | Perplejidad | Delta PPL | Prompt t/s | Gen t/s | Delta velocidad |
+|---|---|---|---|---|---|
+| bf16.gguf (1486 MB) | 16,8819 +/- 0,73627 | baseline | 59,5 | 12,4 | baseline |
+| Q5_K_M.gguf (568 MB) | 17,2869 +/- 0,75945 | +2,4 % | 62,0 | 24,8 | +52,1 % |
+| Q4_K_M.gguf (522 MB) | 18,4856 +/- 0,81797 | +8,7 % | 77,8 | 27,5 | +76,3 % |
+
+Hardware de prueba: Intel Core i3-4170 y 16 GB DDR3 1600 MT/s en doble canal.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card. Para un modelo de 0,8B en GGUF, la huella suele estar en el rango de 0,5-1,5 GB segun cuantizacion, pero los datos del repo no lo especifican.
-- GPU recomendadas: no disponibles. No se indica GPU soportada ni backend.
-- Encaje en GPU de consumo: previsiblemente si, por el tamano del repositorio (1,5 GB), pero no hay confirmacion documental de cuantizacion concreta ni de precision efectiva.
-- Opciones de despliegue: GGUF es compatible con llama.cpp, Ollama, LM Studio y otros backends GGUF. No se documentan integraciones probadas.
-- Latencia y throughput: no disponibles.
+- VRAM: no aplica para inferencia en CPU; en GPU, el modelo Q4_K_M de 522 MB cabe en cualquier GPU con al menos 1 GB de VRAM.
+- GPU recomendadas: cualquier GPU consumer (GTX 1050, RTX 3060, RTX 4090) por el reducido tamano; no se especifican datos de latencia en GPU.
+- Cabe en consumer GPU: si, en practicamente todas las GPU modernas, incluida integrada.
+- Opciones de despliegue: llama.cpp (formato GGUF nativo); Ollama y vLLM no confirmados en la informacion disponible; transformers para los safetensors del repo.
+- Latencia y throughput: en CPU i3-4170, 62,0 t/s de prompt y 24,8 t/s de generacion con Q5_K_M; 77,8 t/s de prompt y 27,5 t/s de generacion con Q4_K_M. En GPU no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| `slavc/Qwen3.5-0.8B-loopfix-prune-quant-GGUF` | 0,8B (segun nombre) | no disponible | Apache 2.0 | GGUF | Repo de terceros, 0 descargas |
-| Qwen3.5-0.8B (official) | ~0,8B | no disponible en esta ficha | Apache 2.0 (presumiblemente) | Safetensors / GGUF oficial | Repositorio oficial de Qwen |
-| Cuantizaciones GGUF canonicas de Qwen3.5-0.8B | 0,8B | no disponible en esta ficha | Apache 2.0 (segun base) | GGUF | Repositorios habituales de la comunidad |
-| Otros modelos de ~1B (referencia) | 0,8-1,5B | no disponible | variadas | Safetensors / GGUF | Hub oficial |
+| Qwen3.5-0.8B-loopfix-prune-quant-GGUF | 772,8 M | no disponible | Apache 2.0 | GGUF | Podado, sin vision, con MTP para especulacion |
+| Qwen3.5-0.8B (base, no disponible en la informacion) | ~0,8 B | no disponible | no disponible | no disponible | Modelo original sin poda ni cuantizacion |
+| RikiyaT/Qwen3.5-0.8B-weight-space-programming | no disponible | no disponible | no disponible | safetensors | Modelo base del que deriva esta variante |
 
-Los datos comparativos oficiales no estan disponibles en la informacion proporcionada; las filas de referencia deben consultarse en cada repo oficial.
+No se dispone de datos de rendimiento de los modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card esta practicamente vacia: solo declara la licencia Apache 2.0. No hay informacion sobre arquitectura, datos de entrenamiento, idiomas ni eval.
-- El modelo es un derivado no oficial de terceros; no se puede garantizar la procedencia ni la integridad de los pesos modificados.
-- Se desconocen los parametros concretos de `loopfix` y `prune`; la poda puede degradar capacidades de forma no documentada.
-- No hay datos sobre sesgos ni sobre riesgo de alucinacion; el riesgo es el mismo que el del modelo base, potencialmente mayor tras la poda.
-- Licencia Apache 2.0 declarada: permite uso comercial con atribucion, pero al ser un derivado la cadena de licencia no esta verificada en la model card.
-- El modelo no tiene descargas ni likes ni evaluadores independientes; util solo como experimento.
-- La fecha de creacion y actualizacion (24 de diciembre de 2026) es muy reciente; no ha habido tiempo material de validacion comunitaria.
-- Advertencia para produccion: verificar el sha256 de los archivos GGUF y contrastar con el modelo base oficial antes de cualquier despliegue.
+- Sin vision: las 153 claves `model.visual.*` fueron eliminadas, por lo que no procesa imagenes.
+- Perdida de calidad por cuantizacion: Q4_K_M incrementa la perplejidad un 8,7 % y Q5_K_M un 2,4 % respecto al BF16.
+- Reproduccion experimental: el modelo base proviene de un experimento de weight-space programming, con posibles sesgos o alucinaciones no documentados.
+- Idiomas y sesgos: no hay informacion sobre idiomas soportados ni sesgos conocidos.
+- Contexto maximo: no disponible en la informacion proporcionada.
+- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales conocidas, pero debe verificarse la licencia del modelo base original.
+- La cabeza MTP es opcional y solo tiene utilidad en motores que soporten decodificacion especulativa con GGUF.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/slavc/Qwen3.5-0.8B-loopfix-prune-quant-GGUF
-- Modelo base probable (Qwen3.5-0.8B): no disponible en los datos proporcionados.
-- Paper: no disponible.
-- Blog o documentacion del autor: no disponible.
-- Repositorio de codigo: no disponible.
+- Modelo en Hugging Face: https://huggingface.co/slavc/Qwen3.5-0.8B-loopfix-prune-quant-GGUF
+- Modelo base: https://huggingface.co/RikiyaT/Qwen3.5-0.8B-weight-space-programming

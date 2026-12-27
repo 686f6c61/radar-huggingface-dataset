@@ -2,110 +2,106 @@
 
 ## Resumen
 
-Hy-MT3-1.8B-NVFP4 es una version cuantizada en NVFP4 (W4A16) del modelo tencent/Hy-MT3-1.8B, publicada por Xylolabs el 8 de diciembre de 2026. El modelo base pertenece a la familia Hunyuan (arquitectura `hunyuan_v1_dense`) de Tencent y esta orientado a generacion de texto conversacional. La version cuantizada reduce el peso de los pesos a 1,36 GB en FP4 (4 bits), lo que permite desplegarlo en una sola GPU consumer o en dispositivos como el NVIDIA DGX Spark.
+Hy-MT3-1.8B-NVFP4 es una version cuantizada a NVFP4 (W4A16) del modelo tencent/Hy-MT3-1.8B, un modelo denso de generacion de texto de 1.800 millones de parametros con arquitectura `hunyuan_v1_dense`. La cuantizacion la ha realizado Xylolabs mediante ModelOpt con GPTQ/OBS en grupos de 16 pesos, fijando una revision concreta del modelo base (`3e6f986e50bc`) y compartiendo escalas FP4 globales entre proyecciones fusionadas por vLLM.
 
-La relevancia de esta ficha radica en que combina un modelo denso de 1.8B parametros con una cuantizacion NVFP4 realizada mediante OBS/GPTQ en grupos de 16 pesos, con escalas FP4 globales compartidas en las proyecciones fusionadas por vLLM. El resultado es un checkpoint de 1,4 GB en el repositorio que puede servirse con `vllm serve --quantization modelopt_fp4 --max-model-len 32768`, manteniendo una divergencia KL media de 0,05724 respecto al BF16 y un 88,17% de acuerdo top-1.
+El modelo ocupa 1,36 GB en disco (el repositorio completo pesa 1,4 GB), frente a los pesos BF16 del modelo original, lo que permite desplegarlo en una unica GPU de consumo o en nodos como la NVIDIA DGX Spark con memoria compartida CPU/GPU. Segun la model card, la cuantizacion mantiene una perplejidad de 23,7 en WikiText-2 frente a 22,7 del BF16 y un 88,17% de acuerdos top-1, con un KL medio de 0,05724.
 
-La licencia es Apache 2.0, heredada de la revision fijada del modelo upstream (`3e6f986e50bc`). El modelo esta pensado para entornos de produccion con restricciones de memoria y latencia, donde la fidelidad numerica respecto al BF16 es aceptable a cambio de una huella de memoria 4 veces menor.
+Es relevante porque demuestra que la cuantizacion FP4 de nueva generacion (NVFP4, con escalas de bloque cada 16 pesos) ya es utilizable en inferencia real con vLLM (`--quantization modelopt_fp4`) sin degradacion severa, y ofrece una ruta de despliegue directa para entornos con poca VRAM o GPU de baja capacidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (`hunyuan_v1_dense`) |
-| Parametros totales | 1.8B (segun nombre del modelo; recuento sin verificar) |
+| Arquitectura | Hunyuan v1 dense (transformer denso, `hunyuan_v1_dense`) |
+| Parametros totales | 1.8B (segun identificador del modelo base; recuento no verificado) |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 32768 tokens (max-model-len usado en el ejemplo de vLLM) |
-| Tipos de cuantizacion | NVFP4 (W4A16, 4 bits en pesos, 16 bits en activaciones), grupos de 16 pesos, escalas FP4 globales |
+| Longitud de contexto | 32768 tokens (valor configurado en el ejemplo de vLLM; no confirmado en la model card) |
+| Tipos de cuantizacion | NVFP4 W4A16 (4 bits de peso, 16 bits de activacion), grupos de 16 pesos, escalas FP4 globales compartidas entre proyecciones fusionadas |
 | Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
+| Licencia | Apache 2.0 (heredada de la revision fijada del modelo base) |
 | Formato de pesos | safetensors (compatible con transformers y vLLM) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de la familia Hunyuan v1 (`hunyuan_v1_dense`) con 1.8B parametros, orientado a generacion de texto y conversacion multi-turno. La cuantizacion aplicada por Xylolabs utiliza ModelOpt NVFP4 en modo W4A16: los pesos se almacenan en FP4 con escalas FP4 globales compartidas entre proyecciones fusionadas por vLLM, y las activaciones permanecen en 16 bits. El esquema de cuantizacion emplea OBS/GPTQ con grupos de 16 pesos, lo que reduce el error de cuantizacion respecto a una cuantizacion por canal ingenua.
+El checkpoint es una cuantizacion del modelo denso `tencent/Hy-MT3-1.8B` (familia Hunyuan, arquitectura `hunyuan_v1_dense`). La cuantizacion usa ModelOpt en modo NVFP4 W4A16: pesos en FP4 agrupados de 16 en 16 con GPTQ/OBS para compensar el error de redondeo, y activaciones en BF16. Las proyecciones que vLLM fusiona comparten escalas FP4 globales, lo que permite ejecutar el modelo cutilizando kernels FP4 nativos sin reinterpretar escalas por proyeccion.
 
-Los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF/DPO) no estan disponibles en la informacion proporcionada. La model card de la version cuantizada se limita a documentar el proceso de cuantizacion y las metricas de fidelidad respecto al BF16, remitiendo a la model card upstream para detalles de entrenamiento.
+Los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF/DPO) no estan disponibles en la informacion proporcionada. La model card de Xylolabs no incluye informacion de entrenamiento adicional; se limita a documentar la metodologia de cuantizacion y las metricas de fidelidad frente al BF16.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, orientada a dialogos y asistencia.
-- Generacion de texto general y continuacion de contexto.
-- Razonamiento y respuesta a instrucciones en formato chat (tag `conversational`).
-- Capacidad de procesar contextos largos (hasta 32768 tokens segun la configuracion de vLLM documentada).
-- Compatibilidad con el pipeline `text-generation` de transformers.
-- Despliegue en vLLM con cuantizacion `modelopt_fp4`.
-- No se documentan capacidades de vision, audio, tool calling ni agentes en la informacion disponible.
+- Generacion de texto conversacional en modo `text-generation`.
+- Soporte de cuantizacion FP4 con aceleracion hardware via vLLM (`modelopt_fp4`).
+- Ejecucion en memoria reducida: 1,36 GB de pesos frente a los ~3,6 GB de BF16.
+- Fidelidad alta frente al modelo base: 88,17% de acuerdos top-1 y KL medio de 0,05724 en los bloques evaluados.
+- Capacidades de tool calling, agentes, razonamiento multi-paso, codigo o matematicas: no disponibles en la informacion proporcionada.
+- Capacidades multilingues: no disponibles (los idiomas no se especifican).
+- Capacidades de vision o audio: no disponibles (el tag es text-generation).
 
 ## Casos de uso
 
-- Asistente conversacional en produccion con restricciones de VRAM: el modelo cabe en 1,36 GB de pesos, lo que permite desplegar un asistente multi-turno en GPUs consumer de 8-16 GB manteniendo un contexto de hasta 32K tokens.
-- Despliegue en dispositivos edge o estaciones de trabajo con NVIDIA DGX Spark: la model card documenta arranque en vLLM sobre una DGX Spark con perplexidad de 23,6 en WikiText-2, adecuado para entornos de desarrollo local o prototipado.
-- Servicio de generacion de texto de bajo coste en un cluster: al ocupar ~1,4 GB por instancia, se pueden densificar multiples replicas por GPU en servidores A100/H100/H200 para aumentar el throughput agregado.
-- Chatbots de atencion al cliente en idioma unico (si se confirma el idioma soportado): el modelo responde en formato conversacional y soporta contextos largos para mantener el historial de la conversacion.
-- Prototipado rapido de aplicaciones de texto en transformers: al estar en safetensors y ser compatible con `pipeline("text-generation")`, se integra sin cambios en flujos existentes de Hugging Face.
-- Evaluacion comparativa de cuantizacion: sirve como referencia para medir el impacto de NVFP4 frente a BF16 en tareas propias (la model card aporta KL y perplejidad de referencia para validar).
-- Generacion de texto en pipelines de CI con presupuesto de memoria limitado: el checkpoint de 1,4 GB se carga rapido y permite ejecutar pruebas de regresion de generacion en runners con GPU pequena.
+- Despliegue en GPU de consumo con VRAM limitada: los 1,36 GB de pesos permiten ejecutar el modelo en tarjetas de 8 GB o menos con margen para el contexto y los buffers de vLLM.
+- Inferencia en edge o nodos compactos como NVIDIA DGX Spark: el modelo arranca con `--gpu-memory-utilization 0.8` dejando memoria a la CPU compartida, segun la guia oficial.
+- Servicio de generacion de texto de bajo coste en produccion: al reducir a ~1/3 el espacio de pesos, se puede aumentar el numero de replicas por GPU o el tamano de lote.
+- Prototipado rapido con transformers: el checkpoint es compatible con la libreria transformers, lo que permite cargarlo en scripts de evaluacion sin infraestructura de servidores.
+- Evaluacion comparativa de cuantizacion: los ficheros `BENCHMARKS.md` y `accuracy-by-size.csv` permiten reproducir la curva de fidelidad frente a BF16 y usar el modelo como referencia en estudios de cuantizacion.
+- Aplicaciones de chat o asistencia conversacional con requisitos de contexto medio: la configuracion de ejemplo en vLLM usa `--max-model-len 32768`, adecuada para conversaciones multi-turno largas.
 
 ## Benchmarks y rendimiento
 
-Metricas de fidelidad respecto al BF16 reportadas por el autor (KL divergence y acuerdo top-1 sobre 80 bloques de WikiText-2, 40 de chat y 40 held-out de 512 tokens, posiciones 256 a 510):
+Metricas de fidelidad de la cuantizacion frente al modelo BF16 (KL y acuerdo top-1 sobre 80 bloques de WikiText-2, 40 de chat y 40 held-out de 512 tokens, posiciones 256-510):
 
 | Cuantizacion | Tamano | WikiText-2 KL | Chat KL | Held-out KL | KL medio | Top-1 |
 |---|---:|---:|---:|---:|---:|---:|
 | Xylolabs NVFP4 (W4A16) | 1,36 GB | 0,04649 | 0,04612 | 0,07913 | 0,05724 | 88,17% |
 
-Perplejidad servida en vLLM (redondeo solo de pesos):
+Perplejidad servida en vLLM:
 
-| Configuracion | Entorno | WikiText-2 ppl | Held-out ppl |
-|---|---|---:|---:|
-| Xylolabs NVFP4 | NVIDIA H200 | 23,7 | 11,3 |
-| BF16 | NVIDIA H200 | 22,7 | 10,8 |
-| Xylolabs NVFP4 | NVIDIA DGX Spark | 23,6 | 11,2 |
-| BF16 | NVIDIA DGX Spark | 22,7 | 10,8 |
+| Version | GPU | Redondeo | Perplejidad WikiText-2 | Perplejidad held-out |
+|---|---|---|---:|---:|
+| Xylolabs NVFP4 | NVIDIA H200 | solo pesos | 23,7 | 11,3 |
+| BF16 | NVIDIA H200 | - | 22,7 | 10,8 |
+| Xylolabs NVFP4 | NVIDIA DGX Spark | solo pesos | 23,6 | 11,2 |
+| BF16 | NVIDIA DGX Spark | - | 22,7 | 10,8 |
 
-Nota: con activaciones tambien en 4 bits, la perplejidad en DGX Spark sube a 25,8 (WikiText-2) y 12,5 (held-out) frente a 23,6 y 11,2 con solo pesos redondeados.
+Adicionalmente, con activaciones de 4 bits (no solo pesos), la perplejidad en DGX Spark sube a 25,8 y 12,5 frente a 23,6 y 11,2.
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~1,36 GB solo para pesos; con overhead de activaciones, KV cache y runtime de vLLM, el consumo real es mayor, especialmente a 32768 tokens de contexto.
-- GPU recomendadas: NVIDIA H200 (documentada en benchmarks), NVIDIA DGX Spark (documentada en la model card). Cualquier GPU NVIDIA con soporte de FP4 (arquitecturas Blackwell y posteriores) es la opcion natural por el formato NVFP4.
-- Cabe en GPU consumer: si, en GPUs NVIDIA con soporte de FP4; en GPUs sin soporte nativo de FP4, el runtime debe emular o descomprimir a 16 bits, con mayor coste de memoria y latencia.
-- Opciones de despliegue: vLLM (recomendado por el autor con `--quantization modelopt_fp4`), transformers (carga directa del checkpoint).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: ~1,4 GB solo para pesos en NVFP4; el total depende del contexto y de los buffers de vLLM. La configuracion oficial usa `--gpu-memory-utilization 0.8`.
+- GPU recomendadas: NVIDIA H200 y NVIDIA DGX Spark aparecen en las mediciones oficiales; cualquier GPU con soporte NVFP4 (Blackwell o posterior) es la via natural para los kernels `modelopt_fp4`.
+- Cabe en consumer GPU: por tamano de pesos si, pero el soporte NVFP4 en consumer depende del hardware; en GPUs sin soporte FP4 habria que recurrir a otras cuantizaciones del modelo base.
+- Opciones de despliegue: vLLM (`vllm serve Xylolabs/Hy-MT3-1.8B-NVFP4 --quantization modelopt_fp4 --max-model-len 32768`) probado en vLLM 0.35.0rc1.dev499; transformers para carga directa. Otros motores (llama.cpp, Ollama, TGI) no estan documentados en la model card.
+- Latencia y throughput: no disponibles.
+- Memoria: 1,36 GB de pesos en disco; el repositorio completo pesa 1,4 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---:|---|---|---|
-| Xylolabs/Hy-MT3-1.8B-NVFP4 | 1.8B | 32768 (segun ejemplo vLLM) | NVFP4 W4A16, 1,36 GB | Apache 2.0 | Hugging Face |
-| tencent/Hy-MT3-1.8B (BF16) | 1.8B | No disponible | BF16 | Apache 2.0 | Hugging Face |
-| Modelos densos ~1-2B en FP4 de otros autores | ~1-2B | Variable | FP4/INT4 | Variable | Variable |
-
-La comparativa directa con alternativas concretas de la misma categoria no esta disponible en la informacion proporcionada. El principal referente es el modelo upstream en BF16, frente al cual la version NVFP4 reduce el tamano a 1,36 GB con un KL medio de 0,05724 y un acuerdo top-1 del 88,17%.
+| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Xylolabs/Hy-MT3-1.8B-NVFP4 | 1.8B (denso) | No confirmado (32768 en ejemplo vLLM) | NVFP4 W4A16, safetensors | Apache 2.0 | Hugging Face, vLLM |
+| tencent/Hy-MT3-1.8B (BF16) | 1.8B (denso) | No disponible | BF16, safetensors | Apache 2.0 | Hugging Face |
+| Otras cuantizaciones del mismo modelo base | 1.8B (denso) | No disponible | No disponible | Apache 2.0 | No disponible |
+| Alternativas de ~1-2B en FP4 | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El recuento de 1,8B parametros no esta verificado; no se debe inferir tamano de pesos o VRAM a partir de el, sino del tamano real del repositorio (1,4 GB).
-- La cuantizacion NVFP4 introduce una divergencia numerica respecto al BF16 (KL medio 0,05724, acuerdo top-1 88,17%); en tareas sensibles a precision puede degradar la calidad.
-- Con activaciones tambien en 4 bits, la perplejidad empeora notablemente (25,8 frente a 23,6 en WikiText-2 en DGX Spark); se recomienda W4A16 (solo pesos redondeados) para mantener la fidelidad.
-- La version NVFP4 requiere GPUs NVIDIA con soporte de FP4 y un runtime que entienda el formato (vLLM con `modelopt_fp4`); en otros backends la compatibilidad no esta garantizada.
-- Los idiomas soportados no estan documentados; no se puede asumir cobertura multilingue sin verificacion.
-- No se documentan capacidades de tool calling, agentes, vision ni audio; no deben asumirse.
-- El modelo base puede alucinar y presentar sesgos; la model card no documenta evaluaciones de seguridad ni sesgos.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las notas de atribucion incluidas (creditos al modelo upstream y a Xylolabs).
-- El despliegue a 32768 tokens de contexto requiere KV cache adicional que puede superar ampliamente el tamano de los pesos en GPUs pequenas.
+- La cuantizacion introduce degradacion medible: perplejidad 23,7 frente a 22,7 en BF16 en WikiText-2 y 11,3 frente a 10,8 en held-out; con activaciones de 4 bits la degradacion aumenta notablemente (25,8 y 12,5).
+- El checkpoint fija una revision concreta del modelo base (`3e6f986e50bc`); cambios posteriores en `tencent/Hy-MT3-1.8B` no se reflejan en esta cuantizacion.
+- El soporte NVFP4 requiere hardware compatible (H200, DGX Spark y GPUs con soporte FP4); en otras GPUs el checkpoint no sera ejecutable con los kernels `modelopt_fp4`.
+- El modelo base es de 1.800 millones de parametros, por lo que su capacidad de razonamiento complejo, codigo o conocimiento factual sera limitada en comparacion con modelos mayores; no se aportan benchmarks de tareas.
+- Riesgo de alucinacion: no evaluado ni documentado en la informacion proporcionada.
+- Sesgos conocidos: no disponibles.
+- Idiomas soportados: no disponibles; no se garantiza cobertura multilingue.
+- Licencia Apache 2.0 heredada del modelo base: permite uso comercial con atribucion; las noticias incluidas en el repositorio acreditan al modelo upstream y a Xylolabs.
+- Se recomienda no usar el modelo para tareas criticas sin evaluacion propia, dado que no hay benchmarks de tareas publicados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Hy-MT3-1.8B-NVFP4
-- Modelo base: https://huggingface.co/tencent/Hy-MT3-1.8B
-- Revision fijada del modelo base: https://huggingface.co/tencent/Hy-MT3-1.8B/tree/3e6f986e50bc409f31168973183bf653b236174d
-- Model card upstream: https://huggingface.co/tencent/Hy-MT3-1.8B/blob/3e6f986e50bc409f31168973183bf653b236174d/README.md
-- Guia de ejecucion en Model Zoo: https://modelzoo.xylolabs.com/m/hy-mt3-1.8b-nvfp4/
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Hy-MT3-1.8B-NVFP4
+- Modelo base: https://huggingface.co/tencent/Hy-MT3-1.8B (revision fijada: https://huggingface.co/tencent/Hy-MT3-1.8B/tree/3e6f986e50bc409f31168973183bf653b236174d)
+- Repositorio de cuantizacion Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Guia de ejecucion del Model Zoo: https://modelzoo.xylolabs.com/m/hy-mt3-1.8b-nvfp4/
 - vLLM: https://github.com/vllm-project/vllm
-- Repositorio de cuantizacion de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks detallados: https://huggingface.co/Xylolabs/Hy-MT3-1.8B-NVFP4/blob/main/BENCHMARKS.md
-- CSV de precision por tamano: https://huggingface.co/Xylolabs/Hy-MT3-1.8B-NVFP4/blob/main/accuracy-by-size.csv
+- Benchmarks raw: `BENCHMARKS.md` y `accuracy-by-size.csv` en el repositorio del modelo.

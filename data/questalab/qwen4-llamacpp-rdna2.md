@@ -2,112 +2,108 @@
 
 ## Resumen
 
-QuestLab/qwen4-llamacpp-rdna2 es un repositorio de tipo model card que documenta un conjunto de parches (v1.0 a v1.5) sobre el fork de llama.cpp para ejecutar el modelo Qwen4-35B-A3B (`qwen4exp`) en GPUs integradas AMD RDNA2 (concretamente una Radeon 680M en un mini PC Ryzen 7 7735HS con 32 GB de RAM DDR5) mediante el backend Vulkan (RADV). No contiene pesos: solo describe cómo compilar el fork parcheado, qué variables de entorno y flags de ejecución usar, y los resultados de rendimiento medidos frente al llama.cpp upstream.
+QuestaLab/qwen4-llamacpp-rdna2 no es un modelo con pesos propios, sino un repositorio de parche y documentación para compilar llama.cpp y ejecutar el modelo Qwen4-35B-A3B en GPU integradas AMD RDNA2, concretamente la Radeon 680M (GFX1033, 12 unidades de cómputo). El repositorio no incluye archivos GGUF ni safetensors: los pesos deben obtenerse del modelo base Qwen/Qwen4-35B-A3B (o de su cuantización de Unsloth). La versión publicada, v1.5-rmkq4, es un parche acumulado sobre upstream llama.cpp en el commit `bca9a749` que modifica 12 ficheros (+1255/-37 líneas) y está empaquetado como parche único en el repositorio de GitHub del autor.
 
-El objetivo es hacer viable un modelo MoE de 35B parámetros totales (con ~3B activos) con ventana de contexto de hasta 262144 tokens en un equipo de escritorio con 26 GiB de GTT y menos de 1 GiB de VRAM dedicada, consiguiendo tasas de prefill de ~233 tok/s (pp512) y de decodificación de ~21 tok/s (tg128) en `llama-bench`. Las mejoras clave incluyen ajuste de la profundidad top-k de expertos MoE por capa, decodificación especulativa híbrida (SuffixDecoding + MTP), restauración de LoRA en slots, drenaje por submit en prefill Vulkan y una optimización específica de AMD para `mul_mat_vec_q`.
-
-Es relevante porque demuestra que un modelo de 35B parámetros MoE puede ser utilizable en hardware consumer de gama baja (APUs AMD) sin depender de CUDA ni de GPUs dedicadas, aunque exige desactivar el dot product entero de Mesa RADV para evitar cuelgues del driver.
+El parche ajusta el kernel de multiplicación matricial de Vulkan para decodificación, activa una calibración de expertos (K10) en el modelo MoE, implementa un esquema de decodificación especulativa híbrida entre SuffixDecoding y el cabezal MTP del modelo, corrige la restauración de slot con LoRA y añade una opción de drenado por submit en prefill. Con la cuantización UD-IQ3_S y la misma máquina (Ryzen 7 7735HS con 32 GiB de RAM compartida vía GTT), el parche reporta mejoras del 42,6 % en pp512 y 38,3 % en pp2048, con apenas +/-1 % en generación (tg128). Es relevante porque demuestra que un MoE de clase 35B con 256 expertos y atención híbrida puede ser útil en hardware de consumo muy limitado si se optimiza el backend de cómputo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer (modelo base Qwen/Qwen4-35B-A3B; inferida por los tags y descripción del MoE) |
-| Parametros totales | 35B (según nombre del modelo base) |
-| Parametros activos | ~3B (A3B en el nombre del modelo) |
-| Longitud de contexto | Hasta 262144 tokens (`-c 262144`) con KV cache cuantizada q8_0 |
-| Tipos de cuantizacion | GGUF: UD-IQ3_S (adoptada en producción), UD-IQ4_XS; KV cache q8_0; Engram PLE en Q8_0 |
-| Idiomas soportados | No disponible (no se especifica; el README incluye ejemplos en inglés y japonés) |
-| Licencia | MIT (parches y documentación del repo; los pesos siguen la licencia de cada distribuidor) |
-| Formato de pesos | GGUF (shards), no incluidos en el repositorio |
+| Arquitectura | Qwen4-35B-A3B: Mixture-of-Experts con 256 expertos, 30 capas Gated DeltaNet (GDN) + 10 capas Qwen Sparse Attention (QSA), cabezal MTP (NextN) y Engram (PLE) |
+| Parametros totales | 35B (clase 35B-A3B) |
+| Parametros activos | 3B (denominacion A3B; el model card no detalla top-k exacto salvo el k=8 por defecto y K10 opcional) |
+| Longitud de contexto | 24K-256K citados como objetivo de trabajo; no se indica límite oficial |
+| Tipos de cuantizacion | UD-IQ3_S (~3,4 bits/peso, medida por defecto) y UD-IQ4_XS; referencia BF16 (105,06 GiB en 3 shards) |
+| Idiomas soportados | no disponible |
+| Licencia | MIT (capa del repositorio y parche); la licencia del modelo base Qwen/Qwen4-35B-A3B no se especifica en esta ficha |
+| Formato de pesos | GGUF (para llama.cpp); no se incluyen pesos, solo parche y documentación |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena un modelo nuevo: aplica una serie de parches sobre el commit `bca9a7498343cf3d1cad20b44190d10b91b04db3` de llama.cpp (12 ficheros modificados, +1255/-37 líneas) para adaptar la ejecución del modelo base Qwen4-35B-A3B (arquitectura MoE, ~3B parámetros activos) al backend Vulkan en RDNA2. Los parches cubren: (1) calibración del top-k de expertos MoE por capa (`QWEN4_MOE_K_EXEC`, `QWEN4_MOE_K_NORM`, `QWEN4_MOE_MIN_LAYER`, `QWEN4_MOE_MAX_TOKENS`), usando top-10 expertos en capas ≥16 durante decode; (2) decodificación especulativa híbrida que combina SuffixDecoding sobre coincidencias de historial con MTP (multi-token prediction) seleccionando según coste; (3) sidecar de LoRA por slot para recuperar la configuración al hacer restore en frío; (4) drenaje por submit en prefill Vulkan para eliminar una regresión del 35 % en prefills de 24K; (5) un ajuste específico para `rm_kq=4`/`rm_iq=8` en mat-vec AMD.
+El modelo base Qwen4-35B-A3B es un Transformer híbrido con dos tipos de capa de atención: 30 capas de Gated DeltaNet, una atención lineal de estado fijo que calcula el siguiente estado a partir del anterior, y 10 capas de Qwen Sparse Attention, que restringe la atención a bloques de 512 tokens. Además incorpora un cabezal NextN/MTP (multi-token prediction) y un módulo Engram (PLE). Esta combinación reduce el coste cuadrático de la atención en contextos largos y es la que permite trabajar con 24K-256K tokens en hardware modesto, siempre con una cuantización agresiva.
 
-Los datos de entrenamiento del modelo base no se detallan en la información proporcionada. En cuanto a innovaciones de ejecución, el fork utiliza `--fa on`, KV cache q8_0 (`-ctk q8_0 -ctv q8_0`), carga por mmap con lazy mode, offload de la embedding table por capa a CPU (`-ot per_layer_token_embd=CPU`), y un módulo Engram (PLE) en Q8_0 cargado como fichero GGUF adicional. La decodificación especulativa usa MTP con `--spec-draft-n-max 2` combinado con SuffixDecoding (`QWEN4_HYBRID_SUFFIX=1`).
+El repositorio no versa sobre el entrenamiento del modelo, sino sobre un parche de llama.cpp v1.5-rmkq4 con cinco cambios funcionales: (1) `rm_kq=4`/`rm_iq=8` en los kernels Vulkan de multiplicación matriz-vector para decodificación, que extiende a todos los AMD RDNA2 la elección de 4 filas por grupo de trabajo que upstream solo aplicaba a GCN; (2) una calibración de expertos K10 que, en decodificación a partir de la capa 16 y con lotes de hasta 8 tokens, evalúa 10 expertos en lugar de 8 y normaliza sobre los 10; (3) decodificación especulativa híbrida entre SuffixDecoding (búsqueda de coincidencias de 3 tokens en el contexto de generación) y el cabezal MTP, eligiendo cada paso el que mayor tasa esperada de aceptación por coste ofrece; (4) un sidecar LoRA por slot (`<slot>.lora` en JSON) para restaurar correctamente la caché tras reinicios; (5) drenado por submit en prefill (modo `submit`) para evitar la degradación del 35 % observada al repetir prefill de 24K en un mismo proceso. Todas estas opciones salvo (1) y (4) están desactivadas por defecto. El parche se distribuye como archivo acumulado de 83 765 bytes con SHA-256 `e597af3fc43b2fd2fcc73084a2ad6ad180f118ba8e629fe4df33c858f728eb09`; la reconstrucción completa a partir de upstream fue verificada fichero a fichero (5 247 archivos, 0 diferencias).
 
 ## Capacidades
 
-- Generación de texto en inglés y japonés (los evaluados en los reportes del repo), con soporte explícito de contexto largo (hasta 262K tokens).
-- Razonamiento de múltiples pasos mediante modo thinking (MTP y reasoning observados en las pruebas E2E del repo).
-- Carga de LoRA externa en runtime (por ejemplo `qwen4-35b-a3b-multilingual-fix.gguf` para corregir capacidades multilingües).
-- Decodificación especulativa híbrida (SuffixDecoding + MTP) para incrementar throughput en tareas con repetición léxica.
-- Capacidad de ejecutar en GPUs integradas RDNA2 con menos de 1 GiB de VRAM dedicada mediante GTT (26 GiB en el equipo de referencia).
-- API compatible con servidor llama.cpp (`--api-key-file`, `--slot-save-path`, `--cache-ram`, `-np 1`), lo que habilita uso en modo servidor local.
-- No se documentan capacidades de visión, audio, tool calling ni function calling en la información disponible.
+- Generación de texto y código de propósito general, heredadas del modelo base Qwen4-35B-A3B.
+- Razonamiento multi-paso y generación de código con verificación, con la decodificación especulativa MTP+Suffix habilitada.
+- Procesamiento de contextos largos de 24K a 256K tokens, con caché de slot restaurable y preservación de la configuración de LoRA.
+- Integración en `llama-server` con API HTTP y mecanismos de slot para conversaciones persistentes.
+- Soporte de LoRA en tiempo de ejecución (la versión v1.5 corrige su recuperación tras reinicio).
+- No hay evidencia en el model card de tool calling, agentes, capacidades de visión o audio; todas ellas quedan como "no disponible" para esta ficha.
 
 ## Casos de uso
 
-- Asistente local de propósito general en mini PC: el modelo se ejecuta en un Ryzen 7 7735HS con Radeon 680M y 32 GB de RAM, ofreciendo generación a ~21-30 tok/s sin GPU dedicada, lo que permite tener un LLM privado sin costes de nube.
-- Procesamiento de documentos largos con ventana de 262144 tokens: útil para resumir o consultar manuales extensos, ya que el fork evita la degradación de prefill observada en upstream para contextos de 24K o superiores (+35 % de mejora por drenaje por submit).
-- Autocompletado o generación de código asistida con decodificación especulativa: la combinación SuffixDecoding+MTP acelera la generación cuando el texto de salida repite patrones del contexto, como en ficheros fuente con estructuras repetitivas.
-- Servidor de inferencia local con API HTTP: llama.cpp expone el modelo como servicio con `--api-key-file`, lo que permite integrarlo en aplicaciones internas sin necesidad de GPU NVIDIA.
-- Corrección lingüística multilingüe mediante sidecar LoRA: la arquitectura de carga de LoRA por slot permite alternar un LoRA de corrección multilingüe (`qwen4-35b-a3b-multilingual-fix.gguf`) sin reinstanciar el modelo.
-- Reproducción y estudio de cuantizaciones GGUF en hardware Red Team/consumo: los scripts permiten comparar UD-IQ3_S frente a UD-IQ4_XS o evaluar el impacto de Engram PLE en Q8_0 sobre la calidad del modelo.
-- Benchmarking de drivers Vulkan en RDNA2: el repo ofrece metodología comparativa upstream vs fork y métricas registradas (pp512, tg128, E2E con 24K), útil para validar actualizaciones de Mesa/RADV antes de desplegar.
+- Asistente de código en un PC de 32 GiB con iGPU RDNA2: el modelo base más el parche permite generar código a ~21 tok/s (tg128) y aceptar prompts largos a 234-275 tok/s, un perfil viable para autocompletado y revisión interactiva sin GPU dedicada.
+- Tareas de análisis de textos largos de 24K-256K tokens: la combinación GDN+QSA y la caché LoRA por slot facilitan sesiones persistentes con documentos extensos, manteniendo la prefix-cache tras los reinicios del servidor.
+- Asistente personal o familiar offline en un mini-PC Ryzen 7 7735HS: al no depender de VRAM dedicada (solo 0,5 GiB en BIOS y hasta 26 GiB de GTT), el coste de propiedad es mucho menor que el de una GPU con 24 GiB.
+- Entorno de pruebas para desarrolladores que quieran validar llama.cpp con modelos MoE en Vulkan RDNA2, aplicando el parche y comparando con upstream usando los benchmarks documentados.
+- Despliegue de experimentos de decodificación especulativa con MTP en modelos MoE, midiendo el impacto del sufijo híbrido sobre la tasa de aceptación y el throughput real.
+- Inferencia en contextos regulados o sin conectividad, ejecutando localmente el parche MIT sobre GGUF de Qwen4-35B-A3B en cuantizaciones de 3,4 bits por peso.
 
 ## Benchmarks y rendimiento
 
-El repositorio publica mediciones propias comparando upstream vs fork v1.5-rmkq4 en el mismo hardware (Ryzen 7 7735HS, Radeon 680M con Mesa 26.3.2 RADV, 32 GB DDR5-4800, GTT 26 GiB, VRAM 0,50 GiB):
+Mediciones publicadas en el model card sobre la misma máquina (Ryzen 7 7735HS, Radeon 680M, 32 GiB RAM, GTT de 26 GiB) con UD-IQ3_S y upstream `bca9a749`:
 
-| Metrica | Upstream | v1.5-rmkq4 | Delta |
+| Prueba | Upstream | v1.5-rmkq4 | Variación |
 |---|---:|---:|---:|
-| `llama-bench` pp512 (tok/s) | 165,014 ± 1,513 | 233,110 ± 2,635 | +41,27 % |
-| `llama-bench` tg128 (tok/s) | 20,783 ± 0,036 | 21,083 ± 0,012 | +1,44 % |
-| E2E `lcb:abc397_c` (tok/s) | 28,518 | 27,598 | −3,23 % |
-| E2E inglés, 3 preguntas (tok/s) | 29,153 (2/3 correctas) | 30,653 (3/3 correctas) | +5,15 % |
-| E2E japonés epoll (tok/s) | 21,369 | 20,096 | −5,96 % |
-| E2E prefill 24K×2 Run2 (s) | 100,55 | 103,12 | +2,55 % |
-| E2E decode tras 24K (tok/s) | 27,802 | 27,907 | +0,38 % |
+| llama-bench pp512 | 164,4 tok/s | 234,5 tok/s | +42,6 % |
+| llama-bench pp2048 | 198,8 tok/s | 275,0 tok/s | +38,3 % |
+| llama-bench tg32 | 20,78 tok/s | 20,93 tok/s | +0,8 % |
+| llama-bench tg128 | 20,97 tok/s | 21,17 tok/s | +0,9 % |
+| HellaSwag acc_norm, 400 preguntas | 82,00 % | 82,25 % | +0,25 pt |
+| UD-IQ4_XS pp512 | 169,8 tok/s | 242,3 tok/s | +42,7 % |
+| UD-IQ4_XS pp2048 | 206,0 tok/s | 278,2 tok/s | +35,1 % |
+| UD-IQ4_XS tg128 | 19,92 tok/s | 19,97 tok/s | +0,2 % |
 
-`llama-bench` se ejecutó sin `--ple`, `--lora` ni MTP; los E2E con la configuración de producción (PLE + LoRA + MTP n2, CTX 262144). En ambas condiciones, dmesg registró 2 anomalías GPU en cada caso y 0 eventos DeviceLost. No se han publicado resultados de benchmarks públicos estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+Pruebas end-to-end propias (flujo HTTP con `llama-server`), mismo entorno:
+
+| Prueba | Upstream | v1.5-rmkq4 | Variación |
+|---|---:|---:|---:|
+| 3 tareas de código en inglés | 29,15 tok/s (2/3 correctas) | 30,65 tok/s (3/3 correctas) | +5,2 % |
+| 1 tarea LiveCodeBench Medium (`abc397_c`) | 28,52 tok/s | 27,60 tok/s | -3,2 % |
+| Descripción técnica en japonés (`epoll`) | 21,37 tok/s | 20,10 tok/s | -6,0 % |
+| Prefill de 24K tokens (2.ª pasada consecutiva) | 100,55 s | 103,12 s | +2,6 % |
+| Generación tras prefill de 24K | 27,80 tok/s | 27,91 tok/s | +0,4 % |
+
+Referencia BF16 sin cuantizar: `llama-bench` en CPU con `-dev none -ngl 0` y `--no-warmup` dio pp512 = 7,11 tok/s y pp2048 = 20,08 tok/s; el modelo BF16 ocupa 105,06 GiB en 3 shards y no cabe en los 26 GiB de GTT, por lo que no es comparable con las cifras en GPU. El model card menciona, sin recalcularlos, benchmarks oficiales de Qwen4-35B-A3B del tipo GPQA 86,9 y DeepSWE v1.1 61,8 (12 métricas en total), que solo se listan como referencia en el documento completo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo se ejecuta con `-ngl 999` sobre GTT (26 GiB configurados en el equipo de referencia) y VRAM dedicada de solo 0,50 GiB; UD-IQ3_S (cuantización de producción) es la que entra en 32 GB de RAM totales.
-- GPU recomendadas: Radeon 680M (RDNA2, GFX1033, 12 CU) es el objetivo explícito; cualquier GPU AMD con soporte Vulkan RADV debería funcionar en principio, aunque solo se han publicado mediciones para 680M.
-- Compatibilidad con GPU consumer: sí, en APUs AMD RDNA2 con al menos 32 GB de RAM (requiere GTT ampliado a ~26 GiB). No se documenta compatibilidad con NVIDIA/Apple.
-- Opciones de despliegue: llama.cpp con backend Vulkan (build con `-DGGML_VULKAN=ON -DGGML_NATIVE=ON -DGGML_OPENMP=ON`), servidor HTTP integrado con `--api-key-file` y `--slot-save-path`. No se menciona soporte vLLM, TGI ni Ollama.
-- Latencia y throughput: pp512 ~233 tok/s, tg128 ~21 tok/s en `llama-bench`; E2E de producción ~27-31 tok/s con contexto 262144 y decodificación especulativa activa; prefill de 24K en ~100-103 s.
-- Advertencia crítica de hardware: es obligatorio exportar `GGML_VK_DISABLE_INTEGER_DOT_PRODUCT=1` bajo Mesa 26.3.2 RADV, o se produce un fault de protección de GPU (`GCVM_L2_PROTECTION_FAULT` sobre VA `0x8000f0000000`) con reset y dispositivo bloqueado.
+- VRAM/GTT: el entorno validado reserva 0,5 GiB de VRAM dedicada en BIOS y usa 26 GiB de GTT sobre 32 GiB de RAM del sistema. UD-IQ3_S (~3,4 bits) entra holgadamente; UD-IQ4_XS entra también; BF16 (105,06 GiB) no cabe y solo se ejecutó parcialmente en CPU.
+- GPU validadas: AMD Radeon 680M (RDNA2, GFX1033, 12 CU). El cambio principal (`rm_kq=4`) aplica a toda la familia AMD RDNA2, pero no hay cifras publicadas para otras iGPU ni para GPU dedicadas.
+- GPU dedicadas: no hay datos para A100, H100, RTX 4090 u otros modelos; el card únicamente documenta la iGPU de consumo.
+- Opciones de despliegue: compilación manual de llama.cpp aplicando `patches/v1.5-rmkq4.patch` sobre `bca9a749`, con `llama-server` como servidor HTTP, y `llama-bench` para repetir las mediciones. No se documentan paquetes Ollama, compatibilidad con vLLM ni TGI.
+- Latencia y throughput: prefill entre 234 y 278 tok/s en los escenarios medidos; decodificación entre 19,9 y 21,2 tok/s en tg128; prefill de 24K tokens en ~100-103 segundos; generación tras 24K en ~27,8-27,9 tok/s.
+- Requerimientos adicionales: 32 GiB de RAM totales en la máquina de referencia para sostener la ventana de GTT de 26 GiB y el contexto de 24K.
 
 ## Comparativa con modelos similares
 
-| Aspecto | QuestLab/qwen4-llamacpp-rdna2 (fork sobre Qwen4-35B-A3B) | llama.cpp upstream + Qwen4-35B-A3B | Otras builds Qwen4-35B-A3B GGUF (p. ej. Unsloth) |
-|---|---|---|---|
-| Tipo de artefacto | Parches + config + reportes (sin pesos) | Build oficial del motor | Pesos GGUF |
-| Parametros | 35B totales / ~3B activos | 35B / ~3B | 35B / ~3B |
-| Contexto máximo documentado | 262144 tokens | Limitado por memoria y rendimiento de prefill | Depende del runtime |
-| Rendimiento en Radeon 680M | pp512 233 tok/s (+41,27 % vs upstream), tg128 21,08 tok/s | pp512 165 tok/s, tg128 20,78 tok/s | No disponible en esta información |
-| Optimizaciones específicas | Top-k MoE por capa, SuffixDecoding+MTP híbrido, drain por submit en prefill, `rm_kq=4` AMD | Ninguna específica para RDNA2 | No disponibles |
-| Licencia | MIT (parches/documentación) | MIT | Licencia del respectivo repo |
-| Disponibilidad | GitHub `lykeion-dev/llama-cpp-qwen4-rdna2` y `qwen4-llamacpp-tuning` | Repositorio oficial ggml-org/llama.cpp | Hugging Face |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad de pesos | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B (oficial) | 35B totales / 3B activos | no disponible en esta fuente | no disponible en esta fuente | Hugging Face (`Qwen/Qwen4-35B-A3B`) | Modelo base; precisión BF16 ~105 GiB |
+| qwen4-llamacpp-rdna2 (este repo) | Mismo modelo base | 24K-256K citados | MIT (código y parche) | No contiene pesos; solo parche | Rinde ~20-21 tok/s en tg128 y ~235-275 tok/s en pp512 en Radeon 680M |
+| Quantización estándar (p. ej. Unsloth GGUF) | Mismo modelo base | no disponible | Según modelo base | GGUF UD-IQ3_S y UD-IQ4_XS | Base usada por este repo; sin parche v1.5, el prefill cae ~38-43 % |
 
-No hay un modelo equivalente comparable en la información proporcionada que ofrezca este conjunto de optimizaciones para ejecutar Qwen4-35B-A3B en APUs AMD; el propio repo presenta la comparativa contra llama.cpp upstream como referencia principal.
+No hay información en el material proporcionado para comparar con modelos equivalentes de otros fabricantes (MoE de 30-40B activos ~3B) ni con implementaciones alternativas (SGLang, TensorRT-LLM, ROCm nativo en estas iGPU); indicar "no disponible".
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la información disponible; dependen del modelo base Qwen4-35B-A3B.
-- Riesgo de alucinación: no evaluado en los benchmarks del repo; las métricas son de rendimiento, no de calidad factual (salvo el 3/3 en preguntas en inglés frente a 2/3 en upstream).
-- Limitaciones de idioma: los ejemplos de evaluación son en inglés y japonés; no hay evaluación publicada de castellano. El autor recomienda cargar un LoRA multilingüe específico, lo que sugiere debilidades multilingües en el modelo base.
-- Limitaciones de contexto: aunque el modelo configura 262144 tokens, el rendimiento depende del GTT disponible; en 24K se requiere ~100 s de prefill en el hardware de referencia.
-- Restricción de licencia para uso comercial: los parches son MIT, pero los pesos (Qwen4-35B-A3B, GGUF de Unsloth, Engram PLE, LoRA multilingüe) tienen licencias propias que el usuario debe verificar antes de uso comercial.
-- Caveat crítico de producción: `GGML_VK_DISABLE_INTEGER_DOT_PRODUCT=1` es obligatorio con Mesa 26.3.2 RADV. Omitirlo puede colgar el dispositivo GPU.
-- Compatibilidad: todas las mediciones se han realizado en una única configuración (Ryzen 7 7735HS / Radeon 680M / Mesa 26.3.2 / kernel 7.3.9). No hay datos en otras GPUs o versiones de driver, por lo que la reproducibilidad en otros equipos no está garantizada.
-- El repositorio no contiene pesos; el usuario debe obtener Qwen4-35B-A3B, su GGUF cuantizado, el Engram PLE y el LoRA de los distribuidores indicados.
-- Estado del proyecto: primera versión creada el 2026-12-24, con 0 descargas y 0 likes; se trata de un trabajo reciente sin validación comunitaria.
+- No se incluyen los pesos del modelo: el repositorio solo distribuye el parche y la documentación; hay que descargar Qwen4-35B-A3B o sus cuantizaciones GGUF por separado.
+- Las medidas de rendimiento provienen de un único equipo (Ryzen 7 7735HS + Radeon 680M) y de cuantizaciones de baja precisión (IQ3_S/IQ4_XS), lo que introduce degradación potencial frente al BF16.
+- HellaSwag acc_norm (82,25 % vs 82,00 %) se midió sobre una submuestra aleatoria de 400 preguntas; la diferencia de 0,25 pt equivale a una sola pregunta y debe considerarse ruido.
+- Varias mejoras del parche están desactivadas por defecto (`QWEN4_HYBRID_SUFFIX=1`, `QWEN4_MOE_K_EXEC=10`, `QWEN4_VK_PREFILL_DRAIN_MODE=submit`), por lo que los resultados pueden no ser reproducibles sin leer `config/env/iq4xs-q8engram.env` y `config/run-qwen4.sh`.
+- Las pruebas end-to-end propias muestran retrocesos en algunos casos: la tarea LiveCodeBench cae un 3,2 % en generación y el prefill de 24K pasa de 100,55 s a 103,12 s en la segunda pasada (+2,6 %). No son mejoras universales.
+- La licencia MIT cubre el parche y los scripts del repositorio; la licencia del modelo base Qwen/Qwen4-35B-A3B no se indica en la información disponible y debe verificarse antes de uso comercial.
+- No se proporciona información sobre sesgos, riesgos de alucinación específicos del modelo, ni idiomas cubiertos más allá de las pruebas en inglés y japonés; las pruebas no permiten inferir calidad multilingüe.
+- El parche se aplica a un commit concreto (`bca9a749`); con versiones posteriores de llama.cpp las rutas y kernels pueden haber cambiado y el parche no aplicar.
+- Longitud de contexto efectiva en producción: aunque se cita 256K, las pruebas documentadas sólo llegan a 24K tokens, así que no hay evidencia publicada de calidad a más de 24K.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/QuestaLab/qwen4-llamacpp-rdna2
-- Código y parches: https://github.com/lykeion-dev/llama-cpp-qwen4-rdna2
-- Reportes de tuning y benchmarks: https://github.com/lykeion-dev/qwen4-llamacpp-tuning
-- Dataset de tuning: https://huggingface.co/datasets/QuestaLab/qwen4-llamacpp-tuning
-- llama.cpp upstream: https://github.com/ggml-org/llama.cpp
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- GGUF cuantizados: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- LoRA multilingüe: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA
-- Reporte final upstream vs v1.5: https://github.com/lykeion-dev/qwen4-llamacpp-tuning/blob/main/reports/final-bench-vanilla-v15/REPORT.md
-- Reporte v1.5-k8: https://github.com/lykeion-dev/qwen4-llamacpp-tuning/blob/main/reports/final-bench-v15-k8/REPORT.md
-- Reporte task33: https://github.com/lykeion-dev/qwen4-llamacpp-tuning/blob/main/reports/task33-v15-final/REPORT.md
+- Hugging Face: https://huggingface.co/QuestaLab/qwen4-llamacpp-rdna2
+- Modelo base en Hugging Face: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Repositorio del parche y scripts: https://github.com/lykeion-dev/llama-cpp-qwen4-rdna2
+- Cuantizaciones GGUF del modelo base: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF

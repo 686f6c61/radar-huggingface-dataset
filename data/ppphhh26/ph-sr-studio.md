@@ -1,87 +1,108 @@
 # ppphhh26/PH-SR-Studio
 
 ## Resumen
-PH-SR Studio es un modelo de superresolución de vídeo orientado a la reconstrucción de detalle en regiones de baja resolución mediante la síntesis de bordes y texturas. Lo publica el usuario ppphhh26 en Hugging Face y se distribuye acompañado de una aplicación de escritorio para Windows y de una integración para ComfyUI. El repositorio ocupa 32,1 GB y se actualizó el 24 de diciembre de 2026 en la versión v1.2.0.
 
-El modelo se ofrece en dos variantes: una edición Open Source, que funciona sin activación en la aplicación de Windows y en ComfyUI, y una edición denominada Latest, que requiere activación mediante una licencia en la aplicación de Windows y que, según el autor, separa mejor contornos próximos y reproduce con más fidelidad el sombreado en zonas de dedos y articulaciones. Ambas ediciones comparten el modelo base y el VAE, según la model card.
+PH-SR Studio es un modelo de superresolución de vídeo publicado por el usuario ppphhh26 en Hugging Face, orientado a reconstruir bordes y texturas en regiones de bajo detalle de vídeos. El problema que aborda es la pérdida de detalle en zonas de baja resolución dentro de fotogramas de vídeo, típica de material comprimido, escalado o grabado con sensores limitados, y lo hace mediante inferencia por IA integrada en una aplicación de escritorio para Windows y en un flujo de ComfyUI personalizado.
 
-La relevancia inmediata del proyecto está en su enfoque de producto: no es solo un conjunto de pesos, sino un pipeline completo con cliente de escritorio, gestión de runtimes por GPU (CUDA y, de forma experimental, AMD Radeon), estimación de espacio en disco y exportación por lotes con pausa y reanudación. La información pública disponible no detalla arquitectura, número de parámetros ni datos de entrenamiento.
+El repositorio tiene un tamaño de 33,1 GB y se distribuye con licencia «ltx-2.x-community» (categoría «other»). La model card describe dos ediciones (Open Source y Latest) que comparten el modelo base y el VAE, con la edición Open Source ejecutable en la aplicación de Windows o en ComfyUI sin activación, y la edición Latest disponible tras activación en la aplicación. La versión actual documentada es la 1.2.3, centrada en reducir parpadeo en escenas con grupos de personas, mejorar la definición del detalle en movimiento rápido y acelerar la reanudación de exportaciones largas.
+
+Es relevante ahora porque propone un flujo completo de superresolución de vídeo en local (cliente ligero de 302,3 MiB con descarga bajo demanda de runtime y modelos), con soporte experimental para GPU AMD Radeon además de NVIDIA CUDA, y con gestión de lotes, estimaciones de espacio en disco y un pipeline propio publicado como librería «ph-sr-studio».
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo de superresolución de vídeo; se menciona un VAE compartido entre ediciones, sin detalle de la red) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible (no aplica a un modelo de vídeo en el sentido de ventana de tokens de texto) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (el modelo opera sobre vídeo; la interfaz tiene documentación en inglés y chino simplificado) |
-| Licencia | `ltx-2.x-community` (etiquetada como `other` en los metadatos de Hugging Face) |
-| Formato de pesos | `safetensors` (se menciona `Free.safetensors`); también se cita un artefacto `Studio.dsm` para la edición con licencia |
-| Tarea | Superresolución y mejora de vídeo |
-| Librería | `ph-sr-studio` |
-| Tamano del repositorio | 32,1 GB |
-| Fecha de creacion | 19 de diciembre de 2026 |
-| Ultima actualizacion | 24 de diciembre de 2026 |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | no disponible (modelo de superresolucion de video; se mencionan modelo base y VAE compartidos entre ediciones) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (se citan pesos en formato safetensors en el contexto de reutilizacion de modelos) |
+| Idiomas soportados | no disponible (la interfaz y la documentacion estan en ingles y chino simplificado) |
+| Licencia | ltx-2.x-community (categoria «other») |
+| Formato de pesos | no disponible de forma explicita; el procedimiento de actualizacion menciona `Free.safetensors` |
+
+Datos adicionales del repositorio: tamano del repo 33,1 GB; libreria `ph-sr-studio`; tags `video-super-resolution`, `video-enhancement`; descargas 0; likes 2; creado el 2026-12-19 y actualizado el 2026-12-27.
 
 ## Arquitectura y entrenamiento
-La información disponible no describe la arquitectura del modelo: no se indica si es un transformer, un modelo de difusión, una red híbrida o un esquema de restauración por parches. La model card sí confirma que existe un VAE compartido entre las ediciones Open Source y Latest, lo que sugiere un pipeline con codificador/decodificador latente, pero este extremo no se detalla. Tampoco se especifican el número de parámetros, la resolución nativa de trabajo ni el factor de escalado.
 
-En cuanto al entrenamiento, no hay datos sobre volumen de tokens o fotogramas, composición del dataset, técnicas de alineación (RLHF, DPO) ni método de supervisión. La única referencia cualitativa al proceso es la afirmación del autor de que la edición Latest produce resultados «más consistentes entre entradas» con distintos niveles de pérdida de detalle y distintos tamaños de región, lo que apunta a un entrenamiento con degradaciones sintéticas de varios niveles, sin que se aporte evidencia técnica. Tampoco se documenta ninguna innovación de inferencia como decodificación especulativa o atención lineal.
+La informacion proporcionada no detalla la arquitectura interna (tipo de red, numero de parametros ni composicion del entrenamiento). La model card indica unicamente que el sistema se compone de un modelo base y un VAE compartidos entre las ediciones Open Source y Latest, y que ambos reciben la misma entrada de baja resolucion. El objetivo funcional declarado es reconstruir bordes y texturas para aumentar la resolucion de regiones con poco detalle en videos, incluyendo regiones pequenas, medianas y grandes de baja resolucion.
+
+Tampoco se documentan el numero de tokens o fotogramas de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO (en un modelo de restauracion de video estos terminos no serian directamente aplicables, pero no hay informacion al respecto). Si se describen mejoras de comportamiento entre versiones: la 1.2.3 reduce el parpadeo y los cambios bruscos al acercarse, cruzarse o separarse personas en escenas de grupo, mantiene el detalle fino durante el movimiento rapido con menos aparicion subita de zonas borrosas y permite reanudar exportaciones largas con seguimiento de progreso durante verificacion, preprocesado e inferencia. Los ajustes de calidad por defecto son «Max» con limite de procesamiento de 768 px y un preset «Balanced» con limite de 512 px; las nuevas exportaciones usan el preset «Smaller file».
 
 ## Capacidades
-- Superresolución de vídeo con reconstrucción de bordes y texturas en regiones de baja resolución.
-- Mejora de detalle en zonas pequeñas, medianas y grandes, según los ejemplos comparativos publicados (manos y pies con cinco tipos de pérdida de detalle).
-- Procesado por lotes en la aplicación de Windows: añadir vídeos o carpetas, definir carpeta de salida, pausar y reanudar, omitir vídeos fallidos y reintentar solo los fallos.
-- Vista previa de cinco segundos antes de lanzar una exportación larga.
-- Estimación previa del tamaño de salida, del uso máximo de disco y del espacio disponible.
-- Integración con ComfyUI mediante el nodo o flujo `PH-SR-Hand-ComfyUI`.
-- Ejecución sin conexión con licencia verificada localmente en el mismo equipo y cuenta de Windows (edición Latest).
-- Soporte de GPU NVIDIA mediante runtime CUDA y soporte experimental de GPU AMD Radeon seleccionadas.
-- No se documentan capacidades de generación de texto, razonamiento, código, tool calling ni agentes.
+
+- Superresolucion de video: reconstruccion de bordes y texturas en regiones de bajo detalle, con ejemplos publicados sobre manos y pies y cinco tipos de perdida de detalle.
+- Mejora de coherencia temporal: menor parpadeo y menos cambios subitos en escenas de grupo con movimiento de personas.
+- Definicion en movimiento rapido: preservacion de detalle fino con menos zonas borrosas repentinas.
+- Procesamiento por lotes: encolar videos o carpetas, definir carpeta de salida, pausar y reanudar, omitir videos fallidos y reintentar solo los fallidos.
+- Reanudacion de exportaciones largas con verificacion, preprocesado e inferencia monitorizados.
+- Estimacion de recursos: tamano esperado de salida, pico de uso de disco y espacio disponible antes de exportar.
+- Integracion con ComfyUI mediante un flujo personalizado (`ComfyUI/PH-SR-Hand-ComfyUI`).
+- Ejecucion en aplicacion de escritorio para Windows x64 con descarga automatica del runtime segun la GPU detectada (CUDA de 2,14 GiB; AMD de 1,40-1,57 GiB).
+- Soporte experimental para GPU AMD Radeon (perfiles AMD A y AMD B mediante `Runtime.cmd`).
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, tool calling ni agentes: el modelo es especifico de restauracion de video.
 
 ## Casos de uso
-- Restauración de material de archivo: digitalización de vídeo antiguo o de baja resolución en el que faltan bordes y texturas; el modelo reconstruye esas zonas y la aplicación permite procesar carpetas completas en cola con pausa y reanudación.
-- Mejora de vídeo grabado con móvil o cámaras de baja calidad: útil cuando el material se grabó en condiciones de poca luz o con zoom digital y se necesita una versión con detalle aparente para publicación o archivo.
-- Preparación de material para edición y postproducción: subir la resolución de clips de inserción o de plano corto antes de montarlos en una línea de tiempo, con vista previa de cinco segundos para validar el resultado antes de exportar.
-- Flujos de trabajo en ComfyUI: integración del nodo `PH-SR-Hand-ComfyUI` en pipelines de vídeo ya existentes para encadenar superresolución con otros nodos de restauración o codificación.
-- Procesado por lotes de catálogos de vídeo: la gestión de colas, el reintento selectivo de fallos y la estimación de espacio en disco lo hacen adecuado para convertir lotes grandes de clips en un equipo de escritorio con al menos 16 GB de RAM.
-- Evaluación comparativa de técnicas de restauración: los vídeos de prueba de manos y pies publicados por el autor permiten reproducir la comparación entre original, entrada de baja resolución, edición Open Source y edición Latest.
+
+- Restauracion de material de archivo: aplicar el modelo a grabaciones antiguas o comprimidas para recuperar detalle en zonas como rostros, manos o texturas, procesando por lotes carpetas completas y usando el preset de calidad Max con limite de 768 px.
+- Postproduccion en ComfyUI: incorporar el flujo `PH-SR-Hand-ComfyUI` en un pipeline de nodos existente para superresolver planos concretos antes de la entrega final, sin activacion en la edicion Open Source.
+- Limpieza de material generado o escalado previamente: recuperar definicion en zonas afectadas por compresion o reescalado, con la opcion de reanudar exportaciones largas si el proyecto se interrumpe.
+- Procesamiento en lote de bibliotecas de video: encolar videos o directorios, omitir los fallidos y reintentar solo esos archivos, con estimacion previa de espacio en disco para planificar el almacenamiento.
+- Flujos accesibles en GPU de consumo: ejecutar la aplicacion de escritorio en equipos Windows con al menos 16 GB de RAM y descarga bajo demanda de un runtime CUDA o AMD relativamente pequeno, evitando configuraciones manuales de entorno.
+- Evaluacion de calidad antes de exportar: usar la vista previa de cinco segundos en la aplicacion para comparar la entrada de baja resolucion con el resultado y decidir el preset (Max frente a Balanced).
+- Despliegue en entornos con GPU AMD: usar el soporte experimental Radeon (por ejemplo RX 7600, RX 7700 XT, RX 7800) probando el perfil AMD A y cambiando a AMD B si aparecen errores de renderizado.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente incluye comparaciones visuales cualitativas (vídeos de ejemplo con manos y pies) entre el original, la entrada de baja resolución, la edición Open Source y la edición Latest, sin métricas numéricas como PSNR, SSIM, LPIPS o tiempos de procesado.
+
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo ofrece comparativas visuales (videos de ejemplo de manos y pies, y clips de prueba de 8,45 MiB con cinco tipos de perdida de detalle y regiones pequenas, medianas y grandes) entre original, entrada de baja resolucion, Open Source y Latest, sin metricas numericas (PSNR, SSIM, VMAF u otras).
 
 ## Requisitos de hardware
-- RAM del sistema: al menos 16 GB para la aplicación de Windows, según la documentación del cliente.
-- Espacio en disco: unos 24 GiB para la instalación y los modelos, más el espacio necesario para los vídeos de entrada y salida. El propio Studio estima el tamaño de salida y el pico de disco antes de exportar.
-- Runtimes: el cliente detecta la GPU e instala el runtime correspondiente; se citan 2,14 GiB para CUDA (NVIDIA) y entre 1,40 y 1,57 GiB para una arquitectura AMD concreta.
-- GPU NVIDIA: el runtime CUDA está soportado; no se enumeran modelos concretos ni VRAM mínima.
-- GPU AMD: soporte experimental en RX 7600, 7700 XT, 7800 XT, 7900, 9060 y 9070, además de 8050S y 8060S. El autor indica que las exportaciones completas en hardware Radeon físico aún están pendientes de validación y que el modo B recurre a la CPU para detección y proyecciones de la edición Latest.
-- VRAM estimada: no disponible. El repositorio de 32,1 GB sugiere pesos de gran tamaño, pero al no conocerse la arquitectura ni las opciones de cuantización no se puede derivar una cifra fiable.
-- Despliegue: aplicación de escritorio para Windows x64 (ZIP de 298,4 MiB que descarga los modelos por separado) y ComfyUI. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a esta tarea.
-- Latencia y throughput: no disponibles.
+
+- Sistema operativo: Windows x64 en la aplicacion de escritorio; ComfyUI como via alternativa.
+- RAM de sistema: al menos 16 GB.
+- Espacio en disco: aproximadamente 24 GiB para instalacion y modelos, mas espacio para los videos; la aplicacion estima tamano de salida y pico de uso de disco.
+- Runtime por GPU: 2,14 GiB para NVIDIA CUDA; 1,40-1,57 GiB para una arquitectura AMD soportada.
+- GPU: NVIDIA CUDA y AMD Radeon en modo experimental; se mencionan como modelos Radeon a probar RX 7600 series, RX 7700 XT y RX 7800 (la lista queda truncada en la informacion disponible).
+- Cliente: ZIP de 302,3 MiB con instalacion bajo demanda del runtime y de los modelos.
+- VRAM estimada: no disponible.
+- GPU recomendadas de gama alta (A100, H100): no disponibles en la documentacion.
+- Opciones de despliegue: aplicacion de escritorio PH-SR Studio y flujo de ComfyUI; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput: no disponibles, aunque se menciona un limite de procesamiento configurable (768 px en Max, 512 px en Balanced) y la posibilidad de vista previa de cinco segundos.
 
 ## Comparativa con modelos similares
-No disponible. La información proporcionada no incluye comparaciones con otros modelos de superresolución de vídeo ni datos que permitan establecer equivalencias con alternativas de la misma categoría.
+
+No se han proporcionado datos de modelos comparables en la informacion disponible. La unica comparativa interna documentada es entre las dos ediciones del propio modelo: Open Source frente a Latest, donde Latest separa mejor contornos muy proximos y reproduce con mayor fidelidad el sombreado sutil alrededor de puntas de dedos y articulaciones, con resultados mas consistentes en distintos niveles de perdida de detalle y tamanos de region.
+
+| Criterio | PH-SR Studio Open Source | PH-SR Studio Latest |
+|---|---|---|
+| Acceso | Gratuito en la app de Windows y en ComfyUI, sin activacion | Requiere activacion en la app de Windows |
+| Modelo base y VAE | Compartidos | Compartidos |
+| Detalle fino | Base | Mayor separacion de contornos y mejor sombreado |
+| Consistencia entre entradas | Base | Mayor consistencia en distintos niveles de detalle perdido |
+| Licencia | ltx-2.x-community | ltx-2.x-community |
 
 ## Limitaciones y advertencias
-- Los detalles generados por IA pueden diferir del original: el propio autor advierte de que la reconstrucción no es fiel a la escena real, lo que desaconseja su uso en contextos forenses o de evidencia.
-- La edición Latest no es de uso libre: requiere un código de licencia, activación en línea en el equipo y verificación posterior sin conexión en el mismo PC y cuenta de Windows, lo que introduce una dependencia de activación en producción.
-- La licencia `ltx-2.x-community` figura como `other` en Hugging Face; no se detallan en la información disponible las restricciones concretas de uso comercial, distribución o atribución, por lo que conviene revisar el archivo `LICENSE` antes de integrar el modelo.
-- El soporte para GPU AMD es experimental y, según el autor, las exportaciones completas en hardware Radeon físico aún no están validadas; puede ser necesario cambiar entre los modos A y B.
-- No hay información sobre sesgos del modelo, comportamiento en contenido sensible, composición del conjunto de entrenamiento ni límites de resolución de entrada.
-- El modelo no está diseñado para tareas de texto, código o razonamiento; su uso fuera de la superresolución de vídeo no está documentado.
-- El proyecto tiene 0 descargas y 0 likes en el momento de la consulta y se publicó hace cinco días, por lo que no existe validación independiente de la comunidad.
-- La documentación y la interfaz están orientadas a Windows x64; no se describe procedimiento para Linux o macOS.
+
+- La licencia es «ltx-2.x-community» dentro de la categoria «other»; no se detallan en la informacion disponible los terminos concretos de uso comercial, redistribucion ni atribucion, por lo que hay que revisar el archivo LICENSE antes de usarlo en produccion.
+- La edicion Latest exige activacion en la aplicacion de Windows; solo Open Source funciona sin activacion, lo que condiciona el uso automatizado.
+- El soporte para GPU AMD es experimental: pueden aparecer errores de renderizado y hay que alternar manualmente entre los perfiles AMD A y AMD B.
+- Los detalles generados por IA pueden diferir del original; la model card lo advierte explicitamente.
+- La aplicacion de escritorio esta limitada a Windows x64; no se documentan clientes para Linux ni macOS.
+- El requisito minimo de 16 GB de RAM y unos 24 GiB de disco puede excluir equipos modestos.
+- No hay informacion sobre sesgos, idiomas soportados, calidad en escenas nocturnas, videos a color frente a escala de grises, ni sobre el comportamiento con resoluciones de entrada muy bajas fuera de los ejemplos publicados.
+- No se publican metricas objetivas de rendimiento, por lo que la evaluacion de calidad debe hacerse con los clips de prueba y la vista previa.
+- El repositorio registra 0 descargas en el momento de la consulta, lo que limita la validacion por parte de la comunidad.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/ppphhh26/PH-SR-Studio
-- Model card en chino simplificado: https://huggingface.co/ppphhh26/PH-SR-Studio/blob/main/README.zh.md
-- Licencia: https://huggingface.co/ppphhh26/PH-SR-Studio/blob/main/LICENSE
-- Descarga del cliente para Windows (v1.2.0): https://huggingface.co/ppphhh26/PH-SR-Studio/resolve/main/client/PH-SR-Studio-Windows.zip?download=true&v=1.2.0
-- Integración con ComfyUI: https://huggingface.co/ppphhh26/PH-SR-Studio/tree/main/ComfyUI/PH-SR-Hand-ComfyUI
-- Vídeos de prueba (manos y pies): https://huggingface.co/ppphhh26/PH-SR-Studio/resolve/main/samples/PH-SR-test-inputs.zip?download=true
-- Tutorial en inglés (1080p, 2 min 23 s): https://huggingface.co/ppphhh26/PH-SR-Studio/resolve/main/tutorial/PH-SR-Studio-EN.mp4?v=040b45b12b
-- Espejo en China (hf-mirror): https://hf-mirror.com/ppphhh26/PH-SR-Studio
+
+- Repositorio en Hugging Face: https://huggingface.co/ppphhh26/PH-SR-Studio
+- README en chino simplificado: https://huggingface.co/ppphhh26/PH-SR-Studio/blob/main/README.zh.md
+- Cliente para Windows (v1.2.3, ZIP 302,3 MiB): https://huggingface.co/ppphhh26/PH-SR-Studio/resolve/main/client/PH-SR-Studio-Windows.zip?download=true&v=1.2.3
+- Flujo de ComfyUI: https://huggingface.co/ppphhh26/PH-SR-Studio/tree/main/ComfyUI/PH-SR-Hand-ComfyUI
+- Videos de prueba de entrada (ZIP, 8,45 MiB): https://huggingface.co/ppphhh26/PH-SR-Studio/resolve/main/samples/PH-SR-test-inputs.zip?download=true
+- Ejemplo de manos (video): https://huggingface.co/ppphhh26/PH-SR-Studio/resolve/main/web/examples/hand.mp4?v=3426ca69a0
+- Ejemplo de manos (resolucion completa): https://huggingface.co/ppphhh26/PH-SR-Studio/resolve/main/examples/hand.mp4?v=497ffb73b5
+- Ejemplo de pies (video): https://huggingface.co/ppphhh26/PH-SR-Studio/resolve/main/web/examples/testcase.mp4?v=fe293f1a58
+- Ejemplo de pies (resolucion completa): https://huggingface.co/ppphhh26/PH-SR-Studio/resolve/main/examples/testcase.mp4?v=bf7dabc9fc
+- Tutorial en ingles 1080p (2 min 23 s): https://huggingface.co/ppphhh26/PH-SR-Studio/resolve/main/tutorial/PH-SR-Studio-EN.mp4?v=040b45b12b
+- Espejo para China: https://hf-mirror.com/ppphhh26/PH-SR-Studio

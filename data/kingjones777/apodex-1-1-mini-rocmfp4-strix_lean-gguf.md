@@ -2,115 +2,109 @@
 
 ## Resumen
 
-Apodex-1.1-mini-ROCmFP4-STRIX_LEAN-GGUF es una cuantizacion comunitaria en formato GGUF del modelo apodex/Apodex-1.1-mini, publicada por el usuario kingjones777. El modelo base es un MoE hibrido derivado de Qwen3.5, con 40 capas que combinan atencion lineal y atencion completa cada cuatro capas, 256 expertos enrutados con 8 activos por token y una ventana de contexto de 262.144 tokens. El repositorio pesa 18,7 GB y declara 34.660.610.688 parametros en los metadatos del Hub.
+Apodex-1.1-mini-ROCmFP4-STRIX_LEAN-GGUF es una cuantización en formato GGUF del modelo apodex/Apodex-1.1-mini, publicada por el usuario kingjones777. El modelo base es un MoE híbrido derivado de Qwen3.5, con 40 capas que combinan atención lineal con atención completa cada cuarta capa, 256 expertos enrutados (8 activos por token) más un experto compartido, y una ventana de contexto nativa de 262.144 tokens. Los pesos completos declarados en el Hub suman 34.660.610.688 parámetros.
 
-La aportacion principal de esta variante es la cuantizacion de 4 bits optimizada para GPUs AMD Strix Halo (gfx1151, Ryzen AI Max+ 395) mediante el formato ROCmFP4 y el motor de inferencia Super Roc. El autor reporta 1.786,7 tok/s de procesamiento de prompt y 73,7 tok/s de generacion en una maquina con 128 GB de memoria unificada, cifras relevantes para despliegues locales en hardware AMD de consumo profesional.
+La cuantización está diseñada específicamente para acelerar la inferencia en GPUs AMD integradas en el Ryzen AI Max+ 395 (Strix Halo, arquitectura gfx1151) mediante el formato ROCmFP4 del proyecto ROCmFPX. El archivo ocupa 18,74 GB (17,46 GiB) con una media de 4,32 bits por peso y está pensado para ejecutarse con el motor Super Roc y, opcionalmente, a través de Lemonade.
 
-Es relevante ahora porque cubre un nicho poco atendido: inferencia de modelos MoE grandes en GPUs integradas AMD con memoria unificada, un escenario donde las cuantizaciones estandar de llama.cpp no aprovechan los formatos de bajo bit especificos de ROCm. La ficha debe leerse teniendo en cuenta que es un artefacto de cuantizacion, no un modelo nuevo: la arquitectura, el entrenamiento y las capacidades son las del modelo base.
+La relevancia de esta publicación reside en que permite ejecutar un modelo MoE de más de 34.000 millones de parámetros con un contexto de 131.072 tokens en una máquina con 128 GB de memoria unificada, alcanzando 1.786,7 tok/s en procesamiento de prompt y 73,7 tok/s en generación según las mediciones del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen3_5_moe (MoE hibrido: atencion lineal + atencion completa cada 4 capas) |
-| Parametros totales | 34.660.610.688 (metadatos del Hub); 69.376.638.528 bytes en BF16 antes de cuantizar |
-| Parametros activos | No disponible (256 expertos enrutados, 8 activos por token + experto compartido) |
-| Longitud de contexto | 262.144 tokens (131.072 cargados en la medicion del autor) |
-| Tipos de cuantizacion | Q4_0_ROCMFP4_FAST, Q4_0_ROCMFP4, Q5_K, Q6_K, F32 (ftype 106: Q4_0_ROCMFP4_STRIX_LEAN) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (733 tensores, 18.744.343.808 bytes, 17,46 GiB, 4,32 bpw) |
+| Arquitectura | qwen3_5_moe (MoE híbrido: atención lineal + atención completa cada cuarta capa, 40 capas) |
+| Parametros totales | 34.660.610.688 |
+| Parametros activos | 8 expertos enrutados por token de 256 + experto compartido |
+| Longitud de contexto | 262.144 nativa; 131.072 cargados en las pruebas del autor |
+| Tipos de cuantizacion | Q4_0_ROCMFP4_FAST (x380), Q4_0_ROCMFP4 (x50), F32 (x301), Q6_K (x1, head), Q5_K (x1, embedding); ftype 106 |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (733 tensores, 18.744.343.808 bytes, 17,46 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura MoE hibrida de 40 capas: la mayoria de capas usan atencion lineal y cada cuarta capa usa atencion completa, lo que reduce el coste computacional del contexto largo manteniendo capacidad de recuperacion. El bloque MoE tiene 256 expertos enrutados con 8 activos por token mas un experto compartido. El checkpoint tiene `tie_word_embeddings: false`, de modo que `output.weight` es un tensor independiente.
+El modelo base es un transformer MoE híbrido de tipo qwen3_5_moe: 40 capas que alternan atención lineal con atención completa cada cuatro capas, y una capa MoE con 256 expertos enrutados de los que se activan 8 por token, más un experto compartido. El checkpoint es de tipo trunk-only: no incluye torre de visión (el repositorio original es multimodal, pero no se distribuye mmproj) ni cabeza MTP, ya que el conversor falló al fusionar los tensores de-fused mtp.layers.0.mlp.experts.* y se optó por convertir con --no-mtp. El modelo tiene tie_word_embeddings: false, por lo que output.weight es un tensor independiente.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El modelo base es multimodal en su repositorio original, pero esta cuantizacion incluye solo el tronco de lenguaje: no hay torre de vision ni archivo mmproj. Tampoco se incluye la cabeza MTP (multi-token prediction), porque el conversor fallo al fusionar los tensores `mtp.layers.0.mlp.experts.*` del checkpoint y se convirtio con `--no-mtp`; por tanto, no hay decodificacion especulativa MTP disponible desde este archivo.
-
-El proceso de cuantizacion, documentado por el autor, partio de 15 shards safetensors (71.903.869.048 bytes), se convirtio a BF16 con `convert_hf_to_gguf.py` y se cuantizo con `llama-quantize` usando `--output-tensor-type q6_K`. La tabla de embeddings se rebajo a Q5_K (la parte "LEAN") mientras que la cabeza LM se mantuvo en Q6_K para no degradar los logits. El histograma final es: Q4_0_ROCMFP4_FAST x380, F32 x301, Q4_0_ROCMFP4 x50, Q6_K x1, Q5_K x1.
+La cuantización aplica el formato ROCmFP4 del proyecto ROCmFPX: 4,25 bits por peso con una escala por cada 32 pesos, o 4,5 bits con dos escalas por cada 32. Cuerpo principal (expertos, atención, capas recurrentes, expertos compartidos) en ROCmFP4 (17,88 GB); tabla de embeddings en Q5_K (0,35 GB); cabeza de salida protegida en Q6_K (0,42 GB); y routers y capas recurrentes en FP32 (89 MB). Esta es la variante LEAN, que recorta el embedding respecto a la variante COHERENT (Q6_K en embeddings). No se dispone de datos sobre el proceso de entrenamiento del modelo base: número de tokens, composición del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en un solo turno y multi-turno, con plantilla de chat compatible.
-- Modo de razonamiento opcional mediante etiquetas think, activable por peticion con `chat_template_kwargs.enable_thinking` (desactivado por defecto en el comando de ejemplo).
-- Soporte de tool calling / function calling: el autor reporta 7/8 en modo requerido y 7/8 en modo automatico.
-- Contexto largo de hasta 262.144 tokens, con cache de prompt funcional (6.962 de 6.986 tokens reutilizados en el segundo turno).
-- Generacion de codigo: medido a 74,0 tok/s de media en dos prompts de codigo.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Sin vision ni audio: el archivo es solo texto y solo tronco de lenguaje.
-- Sin decodificacion especulativa MTP: el drafter esta desactivado y no hay cabeza MTP en el archivo.
+- Generación de texto conversacional y de propósito general.
+- Modo de razonamiento opcional mediante etiquetas think, activable por petición con chat_template_kwargs.enable_thinking (desactivado por defecto en el comando de ejemplo).
+- Soporte de tool calling / function calling: las pruebas del autor reportan 7/8 llamadas correctas en modo required y 7/8 en modo auto.
+- Caché de prompt: en la segunda vuelta se reutilizaron 6.962 de 6.986 tokens de prompt.
+- Capacidad de generación de código (evaluada con dos prompts de código, 74,0 tok/s de media).
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Sin capacidades de visión: el archivo es text-only, sin torre multimodal ni mmproj.
+- Sin decodificación especulativa MTP: el drafter está desactivado y el archivo no incluye cabeza MTP.
 
 ## Casos de uso
 
-- Asistente de codigo local en estacion de trabajo AMD: con 74 tok/s de generacion y 1.786 tok/s de prompt, el modelo es util para autocompletado y refactorizacion interactiva en un Ryzen AI Max+ 395 sin GPU dedicada, aprovechando el contexto de 131.072 tokens para incluir varios archivos del repositorio en el prompt.
-- Atencion al cliente automatizada: la ventana de 262.144 tokens y la cache de prompt permiten mantener historiales largos y documentos de producto en contexto, reduciendo el coste de reprocesar el prompt en cada turno.
-- Agentes con tool calling: el soporte de function calling (7/8 en las pruebas del autor) permite integrar el modelo en bucles de agente que consultan APIs, bases de datos o herramientas internas, con razonamiento multi-paso activable mediante etiquetas think.
-- Analisis de documentos extensos: resumen y extraccion de informacion sobre contratos, informes o expedientes de decenas de miles de tokens, ejecutado en local para evitar enviar datos sensibles a la nube.
-- Entorno de desarrollo con Lemonade: el autor documenta integracion directa con Lemonade (`lemonade pull` y `lemonade chat`), lo que facilita prototipado rapido y pruebas de chat en escritorio.
-- Servidor de inferencia local compatible con OpenAI: el comando `superroc serve` expone un endpoint HTTP con `--served-model-name`, adecuado para conectar clientes existentes compatibles con la API de OpenAI en una red local.
-- Evaluacion de cuantizaciones de bajo bit en AMD: util para investigadores que comparan ROCmFP4 frente a Q4_0 o Q4_K_M en el mismo modelo base, con metricas de velocidad y calidad de tool calling ya publicadas.
+- Asistente conversacional local en estaciones de trabajo AMD: el modelo puede mantener conversaciones multi-turno con un contexto de 131.072 tokens cargado, aprovechando la caché de prompt (6.962/6.986 tokens reutilizados en la segunda vuelta) para evitar recalcular el historial.
+- Generación de código en entorno de desarrollo local: con 74,0 tok/s de media en prompts de código, es viable como autocompletado y generación de fragmentos en un IDE sobre un Ryzen AI Max+ 395 sin depender de la nube.
+- Automatización de agentes con llamadas a herramientas: el soporte de tool calling (7/8 aciertos en las pruebas del autor) permite integrarlo en flujos de agente con múltiples pasos y ejecución de funciones externas.
+- Análisis de documentos extensos: la ventana de 262.144 tokens permite procesar contratos, informes o expedientes completos en una sola pasada, con procesamiento de prompt a 1.786,7–1.860,6 tok/s.
+- Razonamiento asistido por lotes: el modo de razonamiento activable por petición permite alternar entre respuestas rápidas y respuestas con cadena de pensamiento según el tipo de consulta.
+- Servidor de inferencia local multiusuario: desplegado con superroc serve en 127.0.0.1:8080 y modelo servido como apodex-1.1-mini-lean, puede atender una cola de peticiones secuenciales con penalización de presencia configurable a cero.
+- Integración en flujos Lemonade: mediante lemonade pull y lemonade chat el modelo se incorpora a un entorno de chat local gestionado, útil para equipos que ya usan esa herramienta.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor solo publica metricas de velocidad y de tool calling en hardware concreto:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la información disponible. Las únicas métricas son las del autor sobre su propio hardware:
 
 | Metrica | Valor |
 |---|---|
 | Tiempo de carga | 10 s |
-| Prompt tok/s (p1k) | 1.786,7 |
-| Prompt tok/s (p8k) | 1.860,6 |
-| Generacion tok/s (p1k) | 73,7 |
-| Generacion tok/s (p8k) | 67,37 |
-| Generacion de codigo tok/s | 74,0 (media de 2 prompts) |
-| Tool calls (requerido / automatico) | 7/8 / 7/8 |
-| Cache de prompt, turno 2 (cacheado / total) | 6.962 / 6.986 |
+| Procesamiento de prompt, p1k | 1.786,7 tok/s |
+| Procesamiento de prompt, p8k | 1.860,6 tok/s |
+| Generación, p1k | 73,7 tok/s |
+| Generación, p8k | 67,37 tok/s |
+| Generación de código (media de 2 prompts) | 74,0 tok/s |
+| Llamadas a herramientas (required / auto) | 7/8 / 7/8 |
+| Caché de prompt, vuelta 2 | 6.962 / 6.986 tokens |
 | Contexto cargado | 131.072 tokens |
 | Drafter | desactivado |
 
-Medido en Ryzen AI Max+ 395 con 128 GB, Super Roc 0.20.0 (release candidate), una peticion simultanea, el 23 de noviembre de 2026.
+Medido en Ryzen AI Max+ 395 con 128 GB, Super Roc 0.20.0 (release candidate), una petición a la vez, el 23-11-2026.
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada estimada: 17,46 GiB para el archivo de pesos; con cache KV para 131.072 tokens y overhead del runtime, el autor lo ejecuta en 128 GB de memoria unificada. No se publica el consumo exacto de memoria en ejecucion.
-- GPU recomendadas: Ryzen AI Max+ 395 (gfx1151, Strix Halo) es el objetivo principal y el unico con velocidades publicadas.
-- Otras GPU AMD: build de vista previa para RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201), sin velocidades publicadas. Si la GPU tiene menos memoria que el modelo, algunas capas pueden quedar en memoria del sistema a menor velocidad.
-- GPU NVIDIA: no se menciona soporte; el artefacto esta orientado a ROCm y al runtime Super Roc.
-- Cabe en GPU de consumo: si, en equipos con memoria unificada de 64 GB o superior (no confirmado por el autor); en GPUs dedicadas de 24 GB no cabe completo y requeriria offload parcial.
-- Opciones de despliegue: Super Roc (`superroc serve`), Lemonade como cliente, y llama.cpp como base tecnica (el autor indica que Super Roc se construye sobre llama.cpp/ggml). No se documenta compatibilidad con vLLM, TGI u Ollama.
-- Latencia y throughput: ver tabla de benchmarks; 73,7 tok/s de generacion y 1.786,7 tok/s de prompt en Strix Halo con una peticion simultanea.
+- VRAM/memoria unificada: el archivo pesa 18,74 GB (17,46 GiB) y en las pruebas se cargó con 131.072 tokens de contexto en una máquina de 128 GB de memoria unificada.
+- GPU objetivo: Ryzen AI Max+ 395 / Strix Halo (gfx1151), la plataforma para la que está tuneado.
+- Otras AMD (preview): RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), RDNA 3.5 adicional (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201) mediante la build AMD Preview 1; sin velocidades publicadas para esos chips.
+- Si el modelo no cabe entero en la GPU, algunas capas pueden quedarse en memoria de sistema a menor velocidad.
+- Despliegue: Super Roc (motor principal), Lemonade (integración) y llama.cpp/ggml como base. No se mencionan vLLM, TGI ni Ollama.
+- Latencia y throughput: 10 s de carga; 1.786,7 tok/s en prompt p1k; 73,7 tok/s en generación p1k; 67,37 tok/s en generación p8k.
+- No se especifican requisitos para GPUs NVIDIA ni se aportan datos sobre uso de VRAM discreta.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos publicados para este artefacto frente a otras cuantizaciones del mismo modelo base ni frente a modelos de la misma categoria. La comparativa se limita a caracteristicas verificables del archivo:
-
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Apodex-1.1-mini-ROCmFP4-STRIX_LEAN (este) | 34.660.610.688 (MoE, 8 activos) | 262.144 | Q4_0_ROCMFP4 con embeddings Q5_K y cabeza Q6_K, 4,32 bpw | Apache 2.0 | GGUF en HF, runtime Super Roc |
-| apodex/Apodex-1.1-mini (base) | No disponible en la informacion | 262.144 | BF16 (15 shards safetensors, 71,9 GB) | Apache 2.0 | HF |
-| Cuantizacion COHERENT del mismo autor | No disponible | 262.144 | ROCmFP4 con embeddings Q6_K (mencionada en la model card) | Apache 2.0 | Mencionada, sin enlace en la informacion |
-| Otras cuantizaciones GGUF de la comunidad del mismo base | No disponible | No disponible | No disponible | Apache 2.0 (heredada) | No disponible |
+| Apodex-1.1-mini-ROCmFP4-STRIX_LEAN | 34,66 B (MoE, 8 de 256 activos) | 262.144 | GGUF ROCmFP4/Q5_K/Q6_K, 18,74 GB | Apache 2.0 | Tuneado para Strix Halo/gfx1151; trunk-only sin visión ni MTP |
+| apodex/Apodex-1.1-mini (base) | 34,66 B | 262.144 | Safetensors (repo original) | Apache 2.0 | Multimodal en origen; base de la cuantización |
+| Variante COHERENT del mismo autor | 34,66 B | 262.144 | GGUF | Apache 2.0 | Mantiene embeddings en Q6_K; mayor tamaño que la LEAN |
+
+No se dispone de datos de comparación con modelos de terceros de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Artefacto de cuantizacion, no modelo nuevo: la calidad final depende del modelo base y de la perdida introducida por los 4,32 bits por peso; el autor no publica evaluaciones de perplejidad ni de calidad frente a BF16.
-- Solo texto y solo tronco: no hay torre de vision ni mmproj, por lo que no puede procesar imagenes aunque el modelo base sea multimodal.
-- Sin cabeza MTP: no hay decodificacion especulativa disponible desde este archivo; el rendimiento de generacion es el del decodificado estandar.
-- Rendimiento medido en un unico hardware: las cifras de tok/s corresponden a Strix Halo con Super Roc 0.20.0 y una sola peticion; no hay datos para otras GPU AMD ni para concurrencia.
-- Tool calling imperfecto: 7/8 en las pruebas del autor, lo que implica que aproximadamente una de cada ocho llamadas puede fallar; en produccion conviene validar y reintentar.
-- Compatibilidad limitada de runtime: el modelo esta empaquetado para Super Roc y Lemonade; no se documenta funcionamiento con vLLM, TGI u Ollama, y otros motores GGUF pueden no reconocer el tipo ftype 106.
-- Idiomas no documentados: la model card no declara la lista de idiomas soportados, por lo que no se puede garantizar calidad en castellano u otros idiomas sin evaluacion previa.
-- Riesgo de alucinacion: no hay evaluaciones de fidelidad publicadas; en tareas de extraccion o resumen conviene verificar las salidas.
-- Licencia Apache 2.0: permite uso comercial, pero al ser un derivado conviene revisar tambien las condiciones del modelo base y de los componentes de llama.cpp/ROCmFPX citados en los creditos.
-- Repositorio con 0 likes y 476 descargas en el momento de la consulta: poco rodaje comunitario, sin validacion independiente de las metricas declaradas.
-- El autor advierte explicitamente de que no publica lo que no ha verificado; las velocidades de otras GPU AMD son de vista previa y sin mediciones.
+- Es un archivo text-only: no incluye torre de visión ni mmproj, por lo que no puede procesar imágenes aunque el modelo base sea multimodal.
+- No incluye cabeza MTP: no hay decodificación especulativa disponible desde este archivo.
+- Requiere un motor específico (Super Roc) o la build AMD Preview 1 para el rendimiento medido; llama.cpp genérico puede no reconocer los tipos ROCmFP4 y mostrar un tamaño mal etiquetado en el Hub.
+- Las velocidades publicadas solo valen para Strix Halo (gfx1151); en otras GPUs AMD no hay mediciones oficiales.
+- El modo de razonamiento está desactivado por defecto en el ejemplo; hay que activarlo por petición con chat_template_kwargs.enable_thinking.
+- Los idiomas soportados no se declaran en la información disponible, por lo que se recomienda validar la calidad en castellano antes de producción.
+- No hay benchmarks públicos de terceros que verifiquen las métricas del autor; las cifras son autoinformadas.
+- Riesgo de alucinación y sesgos conocidos: no disponibles en la información proporcionada.
+- Licencia Apache 2.0: permite uso comercial, pero debe comprobarse la atribución y los términos al redistribuir el archivo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kingjones777/Apodex-1.1-mini-ROCmFP4-STRIX_LEAN-GGUF
-- Modelo base: https://huggingface.co/apodex/Apodex-1.1-mini
-- Repositorio Super Roc: https://github.com/kingjones30/superroc
-- Release AMD Preview 1: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
-- Issue de reportes de compatibilidad AMD: https://github.com/kingjones30/superroc/issues/4
-- Documentacion de Lemonade: https://github.com/kingjones30/superroc/blob/main/docs/LEMONADE.md
+- Modelo base: apodex/Apodex-1.1-mini (referencia en la model card)
+- Motor Super Roc: https://github.com/kingjones30/superroc
+- Build AMD Preview 1: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
+- Issue de reporte de otros GPUs: https://github.com/kingjones30/superroc/issues/4
+- Documentación de Lemonade: https://github.com/kingjones30/superroc/blob/main/docs/LEMONADE.md
 - ROCmFPX: https://github.com/charlie12345/ROCmFPX
-- llama.cpp / ggml (base tecnica): no se incluye enlace en la informacion proporcionada

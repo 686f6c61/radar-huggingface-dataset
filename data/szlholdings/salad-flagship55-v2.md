@@ -2,92 +2,90 @@
 
 ## Resumen
 
-salad-flagship55-v2 es un adaptador PEFT (LoRA) publicado por SZLHOLDINGS sobre el modelo base nvidia/Nemotron-Mini-4B-Instruct, un transformer denso de 4.000 millones de parametros orientado a generacion de texto e instrucciones. El adaptador se distribuye en formato safetensors dentro de la carpeta `final/` y se carga con la libreria `peft` de Hugging Face, sumandose al modelo base en lugar de sustituirlo.
+salad-flagship55-v2 es un adaptador PEFT (LoRA) publicado por SZLHOLDINGS, un "estate" interno de modelos, que se monta sobre el modelo base nvidia/Nemotron-Mini-4B-Instruct. No es un modelo entrenado desde cero: es un conjunto de pesos de adaptación que modifica el comportamiento del base de 4.000 millones de parámetros de NVIDIA, orientado a generación de texto en inglés. El repositorio ocupa 3,4 GB y contiene 489 archivos, de los cuales 201 son ficheros de pesos según la auditoría del propio autor.
 
-La model card lo describe explicitamente como un artefacto historico y superado ("historical/superseded frontier artifact"), parte de un linaje interno del denominado "SZL Holdings estate". No hay evidencia de entrenamiento publicado, dataset, hiperparametros ni evaluacion de capacidades: la unica verificacion documentada es una ejecucion de carga y generacion en CPU con fecha 2026-12-08, cuyo resultado literal fue la cadena `'operational\n\nExplanation:'`.
+El interés práctico de este artefacto es limitado fuera de su ecosistema. La model card lo marca explícitamente como "historical/superseded frontier artifact" (reemplazado por la línea actual del estate), con cero descargas y cero likes en el momento de la consulta. La propia documentación contiene inconsistencias: la sección de carga añadida el 2026-12-21 sugiere como base Qwen/Qwen3.5-9B, mientras que el metadato `base_model` y el quickstart original apuntan a nvidia/Nemotron-Mini-4B-Instruct.
 
-Su relevancia practica es muy limitada: cero descargas y cero likes en el momento de la consulta, sin idiomas declarados y con una licencia heredada del modelo base (nvidia-open-model-license). Se documenta aqui como ficha tecnica de referencia, no como modelo recomendado para produccion.
+Aun así, resulta relevante como caso de estudio de gobernanza de artefactos de IA: incluye trazabilidad de auditoría, escaneo de secretos y verificación de ejecución en CPU con recibo de fecha. Para un desarrollador que evalúe modelos, conviene tratarlo como un adaptador experimental sin evaluación pública de capacidades.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (modelo base Nemotron-Mini-4B-Instruct) + adaptador PEFT/LoRA |
-| Parametros totales | 4B en el modelo base; parametros del adaptador no disponibles |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | no disponible (pesos del adaptador en safetensors; el base admite bfloat16 segun el quickstart) |
-| Idiomas soportados | no disponibles |
-| Licencia | nvidia-open-model-license (heredada del base) |
-| Formato de pesos | safetensors (adaptador PEFT en subcarpeta `final/`); requiere el base en safetensors/transformers |
-| Tamano del repositorio | 3,4 GB |
-| Libreria | peft |
-| Modelo base | nvidia/Nemotron-Mini-4B-Instruct |
-| Pipeline | text-generation |
+| Arquitectura | Adaptador PEFT (LoRA) sobre transformer decoder-only; arquitectura del base no detallada en la información disponible |
+| Parametros totales | 4B en el modelo base (nvidia/Nemotron-Mini-4B-Instruct); parámetros del adaptador no disponibles |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el quickstart usa bfloat16; no se documentan GGUF ni AWQ/GPTQ) |
+| Idiomas soportados | No disponibles en metadatos del repo |
+| Licencia | nvidia-open-model-license (etiqueta `other` en el campo license) |
+| Formato de pesos | safetensors (formato PEFT), ficheros en subcarpetas `final/` y `checkpoint-10000/` |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador PEFT (previsiblemente LoRA, aunque el rango y los modulos objetivo no se detallan) montado sobre Nemotron-Mini-4B-Instruct, un transformer denso de 4B parametros de NVIDIA disenado para instrucciones y generacion de texto. El quickstart oficial carga el base en `bfloat16` con `AutoModelForCausalLM` y despues aplica el adaptador con `PeftModel.from_pretrained(..., subfolder="final")`, junto con el tokenizer alojado en el mismo repositorio.
+El artefacto es un adaptador PEFT de tipo LoRA que se superpone al modelo nvidia/Nemotron-Mini-4B-Instruct. La librería declarada es `peft`, el pipeline es `text-generation` y los pesos se distribuyen en safetensors dentro de dos subcarpetas: `final/` (referenciada en el quickstart original) y `checkpoint-10000/` (referenciada en la nota de carga del 2026-12-21). El repositorio pesa 3,4 GB e incluye 201 ficheros de pesos, lo que sugiere la presencia de múltiples checkpoints además del adaptador final.
 
-No se proporciona informacion sobre el dataset de entrenamiento del adaptador, el numero de tokens, la composicion de datos, ni si hubo RLHF, DPO o ajuste supervisado. La unica evidencia operativa es una verificacion en CPU (recibo 2026-12-08T03:09:01Z) que confirma que el adaptador y el tokenizer cargan y generan texto; la salida registrada es `'operational\n\nExplanation:'`. El repositorio contiene 489 archivos y 201 ficheros de pesos segun la auditoria interna citada en la model card, lo que sugiere multiples checkpoints o artefactos auxiliares no descritos.
+No hay información sobre el dataset de entrenamiento, número de tokens, composición de datos, uso de RLHF o DPO, ni hiperparámetros del adaptador (rango, alpha, módulos objetivo). La model card no documenta ninguna innovación técnica: no menciona decodificación especulativa, atención lineal ni mecanismos híbridos. El único dato de entrenamiento implícito es que el modelo se declara "TRAINED ESTATE ARTIFACT" con linaje interno y que pasó un escaneo de secretos sobre todos los ficheros de texto y el historial de git completo, sin hallazgos (lap108).
 
 ## Capacidades
 
-- Generacion de texto autoregresiva mediante el modelo base Nemotron-Mini-4B-Instruct.
-- Carga y ejecucion verificadas en CPU con `transformers` + `peft` (receipt lap108).
-- Capacidades de instruccion heredadas del base (no verificadas de forma independiente en el adaptador).
-- Soporte de tool calling, agentes, razonamiento multi-paso o modo thinking: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles (el campo de idiomas esta vacio).
-- Vision, audio u otras modalidades: no disponibles.
+- Generación de texto autoregresiva en inglés, heredada del modelo base Nemotron-Mini-4B-Instruct.
+- Capacidad de razonamiento, código y matemáticas: no verificada ni documentada para este adaptador; el base no detalla sus habilidades en la información disponible.
+- Tool calling y function calling: no disponible, no se documenta soporte.
+- Soporte de agentes y razonamiento multi-paso: no disponible, no se documenta.
+- Capacidades multilingües: no disponibles; el campo de idiomas del repo está vacío.
+- Modo thinking o razonamiento extendido: no disponible.
+- Vision y audio: no disponibles, el artefacto es solo de texto.
+- Ejecución verificada en CPU: el quickstart se ejecutó literalmente en CPU el 2026-12-08 y produjo la generación de muestra `'operational\n\nExplanation:'`.
 
 ## Casos de uso
 
-- Evaluacion de adaptadores PEFT sobre Nemotron-Mini-4B-Instruct: el repositorio sirve como ejemplo reproducible de carga de un adaptador en subcarpeta `final/` con `PeftModel.from_pretrained`, util para validar pipelines de despliegue de LoRA.
-- Pruebas de integracion en CPU: el quickstart documentado se ejecuto en CPU, por lo que puede emplearse como smoke test de un entorno `transformers` + `peft` sin GPU.
-- Arqueologia de modelos y auditoria de linaje: util para estudiar practicas de governance y trazabilidad de artefactos internos (estate index, wave-logs), no para inferencia en produccion.
-- Experimentos academicos sobre adaptadores de bajo rango: permite comparar el efecto de un adaptador concreto frente al base en tareas de generacion, siempre que se documente que no hay metricas publicadas.
-- Base para fine-tuning posterior: al ser un adaptador pequeno sobre un base de 4B, puede servir como punto de partida para experimentos de ajuste adicional en entornos con recursos limitados.
-- Reproducibilidad de recibos: el sample de generacion registrado (`'operational\n\nExplanation:'`) permite comprobar que la carga del adaptador y del tokenizer produce el comportamiento esperado en un entorno dado.
+- Evaluación de adaptadores LoRA sobre Nemotron-Mini-4B-Instruct: permite montar el adaptador con PEFT y comparar su salida frente al base para medir el efecto del ajuste, algo útil para quien investigue el propio ecosistema SZL.
+- Estudio de gobernanza y trazabilidad de artefactos: el repo incorpora auditoría de ficheros, escaneo de secretos y recibos con marca temporal, por lo que sirve como ejemplo de plantilla de documentación reproducible.
+- Reproducción de pipelines PEFT con subcarpetas: la necesidad de pasar `subfolder="final"` o `subfolder="checkpoint-10000"` lo convierte en un caso práctico de cómo no estructurar un repo de adaptador y cómo cargarlo correctamente.
+- Generación de texto corto en entornos con CPU: el quickstart ya se ejecutó en CPU con bfloat16, así que puede usarse como prueba de humo en máquinas sin GPU.
+- Investigación académica sobre adaptadores de bajo rango: interesa como instancia adicional de un adaptador de 4B para comparar en estudios de degradación o olvido catastrófico.
+- Base para pruebas de integración en pipelines de Hugging Face: útil para validar que un código de carga genérico de PEFT maneja correctamente subcarpetas antes de pasar a modelos en producción, dado que su estado es superseeded y no debería desplegarse.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K ni ninguna otra metrica; solo consta la verificacion de carga y una generacion de ejemplo en CPU.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el base de 4B en `bfloat16` requiere aproximadamente 8-10 GB de VRAM (pesos mas overhead de activaciones y KV cache); el adaptador anade una cantidad marginal. No hay mediciones publicadas.
-- GPU recomendadas: cualquier GPU con 10 GB o mas de VRAM (RTX 3080/4080/4090, A10, L4, A100, H100). En `bfloat16` cabe en consumer GPU de gama alta; con cuantizacion del base (no documentada para este adaptador) podria reducirse.
-- Cabe en consumer GPU: si, previsiblemente en RTX 3080 10 GB o superiores, aunque no hay confirmacion oficial.
-- Opciones de despliegue: `transformers` + `peft` (unico flujo documentado). vLLM, llama.cpp, Ollama o TGI no estan documentados para este adaptador; requeririan fusionar el adaptador con el base o soporte especifico de PEFT.
-- Latencia y throughput: no disponibles. La unica referencia es una ejecucion en CPU sin metricas de tiempo.
+- VRAM estimada para inferencia en bf16: alrededor de 8-9 GB para el modelo base de 4B más el adaptador; el adaptador en sí añade poco, pero el repo completo pesa 3,4 GB en disco, de los cuales hay que prever espacio para los checkpoints.
+- GPU recomendadas: cualquier GPU con 12 GB o más (RTX 3060 12GB, RTX 4080, RTX 4090, A10G, L4, A100, H100). Para bf16 puro, una RTX 3090 o RTX 4090 de 24 GB da margen holgado.
+- Cabe en GPU de consumo: sí, en tarjetas con 8-12 GB si se usa cuantización (aunque el repo no publica versiones cuantizadas) o bf16 con margen ajustado en 12 GB.
+- Opciones de despliegue: transformers + peft (única ruta documentada); llama.cpp, Ollama, vLLM y TGI no se mencionan, y al ser un adaptador PEFT habrá que fusionarlo antes para usarlo con la mayoría de servidores.
+- Latencia y throughput: no disponibles. Solo existe el registro de una ejecución en CPU el 2026-12-08 sin mediciones de tokens por segundo.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| salad-flagship55-v2 (adaptador sobre Nemotron-Mini-4B-Instruct) | 4B (base) + adaptador | no disponible | nvidia-open-model-license | Publico en HF, 0 descargas | Artefacto historico/superado, sin benchmarks |
-| nvidia/Nemotron-Mini-4B-Instruct | 4B | no disponible en esta ficha | nvidia-open-model-license | Publico en HF | Modelo base; el adaptador depende de el |
-| Alternativas de 4B (p. ej. familias Llama-3.2-3B, Qwen2.5-3B) | 3-4B | 128K en algunos casos | licencias variables | Publicas en HF | No se dispone de comparativa oficial con este adaptador |
+| SZLHOLDINGS/salad-flagship55-v2 | 4B base + adaptador PEFT | No disponible | nvidia-open-model-license | 0 descargas | Adaptador LoRA, estado superseeded |
+| nvidia/Nemotron-Mini-4B-Instruct | 4B | No disponible en esta información | nvidia-open-model-license | Público en Hugging Face | Modelo base original, sin adaptador |
+| Otros adaptadores PEFT sobre 4B | Variable | No disponible | Variable | Variable | No hay comparables documentados en la información proporcionada |
 
-No se dispone de datos de rendimiento del adaptador que permitan una comparativa cuantitativa con alternativas de la misma categoria.
+La única comparación razonable es con el modelo base original de NVIDIA, del cual este artefacto es un derivado; no se dispone de datos de la comunidad que permitan contrastar con otros adaptadores de 4B.
 
 ## Limitaciones y advertencias
 
-- Estado declarado como "historical/superseded frontier artifact": el propio autor indica que esta superado por la linea actual.
-- Cero descargas y cero likes en el momento de la consulta; sin comunidad ni validacion externa.
-- Sin benchmarks, sin dataset de entrenamiento documentado y sin hiperparametros del adaptador: imposible evaluar su calidad de forma objetiva.
-- Idiomas no declarados; no se puede asumir soporte multilingue.
-- Riesgo de alucinacion inherente al modelo base de 4B, agravado por la ausencia de evaluacion del adaptador.
-- Licencia nvidia-open-model-license: revisar los terminos del acuerdo de NVIDIA antes de cualquier uso comercial; el adaptador hereda las restricciones del base.
-- Requiere descargar el modelo base (nvidia/Nemotron-Mini-4B-Instruct) ademas del adaptador; no es un modelo autonomo.
-- La model card mezcla contenido de governance interno (estate, wave-logs, lap105/lap108) con informacion tecnica, lo que dificulta distinguir afirmaciones verificables de narrativa interna.
-- El sample de generacion documentado (`'operational\n\nExplanation:'`) sugiere una calidad muy limitada o un adaptador orientado a un dominio muy especifico no descrito.
+- Estado oficial: la propia tarjeta lo declara "historical/superseded frontier artifact", reemplazado por la línea actual del estate de SZL Holdings. No debe usarse en producción.
+- Cero descargas y cero likes: sin validación de la comunidad ni informes independientes de calidad.
+- Inconsistencia en la base: el metadato `base_model` y el quickstart apuntan a nvidia/Nemotron-Mini-4B-Instruct, pero la nota de carga del 2026-12-21 sugiere Qwen/Qwen3.5-9B. Hay que leer `adapter_config.json` antes de montar el adaptador.
+- Estructura anómala: los pesos están en subcarpetas (`final/`, `checkpoint-10000/`) y la carga en la raíz del repo falla; hay que especificar `subfolder` explícitamente.
+- Riesgo de alucinación: no medida ni evaluada; no hay benchmarks ni conjunto de pruebas.
+- Idiomas: no se listan idiomas soportados en los metadatos; se espera inglés heredado del base, pero no está verificado.
+- Sesgos: no documentados por el autor ni evaluados.
+- Licencia: nvidia-open-model-license; hay que revisar el enlace oficial para los términos de uso comercial y de redistribución, que pueden restringir la publicación de versiones derivadas.
+- Trazabilidad interna: la documentación remite a repositorios privados del autor (SZLHOLDINGS/wave-logs, SZLHOLDINGS/commander-bridge, github.com/szl-holdings) que pueden no ser accesibles públicamente.
+- Número de ficheros elevado: 201 ficheros de pesos en 3,4 GB; conviene verificar integridad antes de usar en pipelines automatizados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SZLHOLDINGS/salad-flagship55-v2
+- Repositorio Hugging Face: https://huggingface.co/SZLHOLDINGS/salad-flagship55-v2
 - Modelo base: https://huggingface.co/nvidia/Nemotron-Mini-4B-Instruct
 - Licencia NVIDIA Open Model License: https://developer.download.nvidia.com/licenses/nvidia-open-model-license-agreement-june-2024.pdf
-- Estate index (dataset): https://huggingface.co/datasets/SZLHOLDINGS/commander-bridge
-- Organizacion en GitHub: https://github.com/szl-holdings
-- Wave-logs (referenciado en la model card): https://huggingface.co/SZLHOLDINGS/wave-logs
+- Índice del estate (dataset): https://huggingface.co/datasets/SZLHOLDINGS/commander-bridge
+- Organización en GitHub: https://github.com/szl-holdings

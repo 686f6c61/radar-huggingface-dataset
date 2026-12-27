@@ -2,104 +2,136 @@
 
 ## Resumen
 
-Qwen3.6-35B-A3B-DFlash2 es un modelo borrador (draft model) de decodificación especulativa desarrollado por Inco AI para acelerar la inferencia de Qwen/Qwen3.6-35B-A3B, el modelo objetivo del equipo Qwen de Alibaba. No es un modelo de lenguaje autónomo: se ejecuta dentro de un servidor de decodificación especulativa y propone tokens que el modelo objetivo verifica después. El repositorio aloja 526.251.520 parámetros en safetensors bf16 (1,05 GB, 1,1 GB de repositorio) y se distribuye bajo licencia Apache-2.0.
+Qwen3.6-35B-A3B-DFlash2 es un modelo borrador (*draft model*) de decodificación especulativa desarrollado por Inco AI para acelerar la inferencia de Qwen/Qwen3.6-35B-A3B. No es un modelo de lenguaje autónomo: se ejecuta dentro de un servidor de decodificación especulativa (SGLang o vLLM) y propone bloques de tokens que el modelo objetivo verifica, manteniendo la salida idéntica a la del modelo base.
 
-Técnicamente es un borrador de difusión por bloques (block diffusion) de segunda generación: predice un bloque completo de 8 tokens en una sola pasada, conserva los mejores candidatos en cada posición y un selector de rango 256 traza una trayectoria coherente entre ellos. La decodificación es sin pérdida (lossless): la salida greedy coincide exactamente con la del modelo objetivo y el muestreo preserva su distribución.
+La innovación principal es su enfoque de *block diffusion*: en lugar de predecir tokens uno a uno, predice un bloque completo en una sola pasada y conserva los mejores candidatos en cada posición; un selector ligero traza después una ruta coherente a través de ellos. Además, incorpora convoluciones dinámicas de dos tomas en el *backbone* para evitar la degradación de la calidad del borrador hacia el final del bloque.
 
-Su relevancia actual está en el coste de servir un modelo MoE de 35B parámetros totales: el borrador añade solo ~0,5B parámetros y, según el post de lanzamiento de Splash, permite 210 tokens/s de decodificación en un Apple M5 Pro de 48 GB, 1,7 veces el siguiente motor más rápido medido. El checkpoint publicado proviene del paso 11.600 de un run planificado de 31.935 pasos, detenido de forma temprana.
+Con 526 millones de parámetros (frente a los 35B totales del modelo objetivo) y un tamaño de repositorio de 1,1 GB, ofrece aceleraciones de hasta 2,09× en concurrencia 1 y 1,89× en concurrencia 32 sobre decodificación autorregresiva, superando también al mecanismo MTP integrado de Qwen3.6. Su licencia Apache 2.0 y sus más de 60.000 descargas lo convierten en una pieza práctica para desplegar el modelo objetivo con menor latencia.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Borrador de difusión por bloques (block diffusion) para decodificación especulativa; 6 capas de atención de ventana deslizante (ventana 2048), hidden size 2048, 32 cabezas de consulta, 8 cabezas KV, dimensión de cabeza 128, no causal; convoluciones dinámicas de dos taps (kernel 2, group size 16); selector de rango 256 con top-16 candidatos por posición |
-| Parametros totales | 526.251.520 (dato real de safetensors, ~0,53B) |
-| Parametros activos | No aplica: el borrador no es MoE. El modelo objetivo Qwen3.6-35B-A3B es un MoE cuya nomenclatura indica 35B totales y 3B activos (cifra no confirmada en la información disponible) |
-| Longitud de contexto | No especificada como ventana de inferencia. Entrenado con secuencias de hasta 40.960 tokens; ventana de atención deslizante de 2048 por capa |
-| Tipos de cuantizacion | bf16 en el checkpoint publicado; el paquete Splash lo empaqueta en 4 bits junto a su modelo objetivo. GGUF: no disponible |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (bf16, config.json + model.safetensors, 1,05 GB, incluye los codebooks del selector) |
+| Arquitectura | Borrador de block diffusion con selector de rutas candidatas y convoluciones dinamicas de dos tomas |
+| Parametros totales | 526.251.520 (metadatos del Hub) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
+| Modelo base | Qwen/Qwen3.6-35B-A3B |
+| Tamano del repositorio | 1,1 GB |
+| Libreria | transformers |
+| Motores compatibles | SGLang, vLLM |
 
 ## Arquitectura y entrenamiento
 
-El borrador es un transformer no causal de 6 capas con atención de ventana deslizante de 2048 tokens. En lugar de generar tokens de uno en uno, predice un bloque de 8 posiciones por pasada (un ancla más siete tokens predichos) y mantiene los mejores candidatos en cada posición; un selector de rango 256 elige después una única trayectoria coherente sobre esos candidatos. Las convoluciones dinámicas de dos taps (kernel 2, group size 16) en el backbone evitan la degradación de la calidad del borrador hacia el final del bloque. El modelo lee los estados ocultos del objetivo en las capas 1, 6, 11, 16, 22, 27, 32 y 37 de un total de 40, lo que lo ata a la arquitectura concreta de Qwen3.6-35B-A3B.
+DFlash 2 es un borrador de difusión por bloques para decodificación especulativa. Su arquitectura predice en una sola pasada un bloque completo de tokens y mantiene los candidatos más probables en cada posición del bloque; a continuación, un selector ligero elige una trayectoria coherente entre esos candidatos. Como refuerzo estructural, el *backbone* utiliza convoluciones dinámicas de dos tomas que evitan que la calidad de la predicción decaiga hacia el final del bloque, un problema habitual en borradores que predicen varios tokens en paralelo.
 
-El entrenamiento lo realizó Inco AI contra Qwen3.6-35B-A3B con aproximadamente 1,5 millones de secuencias de hasta 40.960 tokens, 512 anclas por secuencia y un objetivo combinado de entropía cruzada y L1. El checkpoint publicado corresponde al paso 11.600 de un run de continuación planificado de 31.935 pasos, interrumpido de forma temprana; según el autor, es el que se distribuye con Splash. La innovación principal sobre DFlash (Chen, Liang y Liu, ICML 2026) es el esquema de difusión por bloques con selector y las convoluciones dinámicas, que permiten mantener la aceptación a lo largo de todo el bloque. La decodificación resultante es sin pérdida respecto al objetivo.
+La decodificación es sin pérdida (*lossless*): la salida con decodificación voraz coincide exactamente con la del modelo objetivo y el muestreo preserva su distribución. El modelo está diseñado para proponer bloques de 8 tokens (7 tokens de borrador por paso de verificación), lo que se traduce en longitudes de aceptación medias de 4,41 a 5,34 tokens según la tarea. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO; al ser un borrador, su entrenamiento se orienta a la predicción de tokens del modelo objetivo y no a la alineación conversacional.
 
 ## Capacidades
 
-- Generación de tokens especulativa: redacta bloques de 8 tokens que el modelo objetivo Qwen3.6-35B-A3B verifica, con coincidencia exacta en modo greedy y preservación de la distribución en muestreo.
-- Aceleración de inferencia del objetivo: reduce el número de pasos de decodificación necesarios sobre Qwen3.6-35B-A3B.
-- Predicción paralela de bloques: difusión por bloques en una sola pasada, con selector de trayectoria sobre los top-16 candidatos por posición.
-- Integración con motores de servicio: soporte descrito en el blog para SGLang, vLLM, TensorRT-LLM y llama.cpp.
-- Empaquetado para Apple silicon: distribuido en 4 bits dentro del paquete Splash, instalable con `brew install incoai/tap/splash` y servible con `splash serve --model incoai/Qwen3.6-35B-A3B-Splash`.
-- No dispone de capacidades propias de generación autónoma, tool calling, agentes, visión, audio ni multilingüismo: hereda el comportamiento final del modelo objetivo, que es quien emite la respuesta verificada.
+- Generación de borradores de tokens en paralelo por bloque (block diffusion) para el modelo objetivo Qwen/Qwen3.6-35B-A3B.
+- Preservación exacta de la distribución del modelo objetivo: decodificación voraz idéntica y muestreo equivalente.
+- Aceleración de inferencia mediante verificación especulativa en 7 tokens por paso.
+- Integración nativa con SGLang (algoritmo `DFLASH`) y vLLM (método `dflash`, requiere una rama concreta).
+- Compatible con decodificación con razonamiento activado (*thinking*) del modelo objetivo, según la configuración de evaluación del autor.
+- Soporte de concurrencia elevada: los benchmarks cubren concurrencia 1, 8 y 32.
+- No es un modelo autónomo: no genera respuestas por sí mismo, no soporta tool calling, agentes, visión ni audio de forma directa.
 
 ## Casos de uso
 
-- Servicio de alto rendimiento de Qwen3.6-35B-A3B: desplegar el objetivo junto a este borrador en SGLang, vLLM o TensorRT-LLM para elevar el throughput de decodificación sin alterar la salida del modelo grande.
-- Inferencia local en Apple silicon: ejecutar el paquete Splash (objetivo en 4 bits + borrador) en un Mac con M5 Pro de 48 GB, donde el autor reporta 210 tokens/s de decodificación en prompts cortos.
-- Despliegue en GPUs de consumo: el borrador ocupa ~1,05 GB en bf16, de modo que la limitación de VRAM la marca el objetivo (un MoE de 35B), no el borrador.
-- Atención al cliente y chat multi-turno: al reducir el coste por token generado, permite mantener conversaciones largas con el objetivo sin disparar el coste de cómputo por petición.
-- Generación de código asistida: el borrador acelera la producción de código del objetivo en IDE o pipelines, manteniendo la salida idéntica a la del modelo grande en modo greedy.
-- Procesado por lotes y tareas de resumen: en cargas con muchos documentos y respuestas largas, la ganancia de decodificación se acumula, y el autor reporta 357 tokens/s agregados con cuatro peticiones concurrentes en un M5 Pro.
-- Experimentación en decodificación especulativa: servir como referencia reproducible para comparar estrategias de drafting (block diffusion frente a drafters autorregresivos) sobre un mismo objetivo MoE.
-- Reducción de coste en endpoints con SLA de latencia: al bajar el número de pasos de decodificación, se puede cumplir un presupuesto de latencia con menos réplicas o GPUs más pequeñas, siempre que el objetivo quepa en memoria.
+- Servicio de chat de baja latencia: desplegar Qwen3.6-35B-A3B con DFlash 2 como borrador reduce el tiempo por respuesta hasta 2,09× en peticiones individuales, útil en interfaces conversacionales donde la latencia percibida es crítica.
+- Generación de código asistida: en tareas HumanEval y MBPP el borrador logra longitudes de aceptación de 4,90 y 4,76 y aceleraciones de 1,90× y 1,83× (concurrencia 1), lo que acelera autocompletado y generación de código en IDE.
+- Razonamiento matemático en producción: con GSM8K y MATH-500 el modelo alcanza 5,21 y 5,34 tokens aceptados por paso, ideal para pipelines que resuelven problemas paso a paso con cadenas de razonamiento largas.
+- Inferencia de alto rendimiento en GPU de centro de datos: en concurrencia 32 sobre MATH-500 se alcanzan 6.483 tokens/s frente a 3.432 autorregresivos, adecuado para plataformas de inferencia que atienden muchas peticiones simultáneas con una sola GPU (el autor usó una NVIDIA GB300).
+- Reducción de coste por token en servidores existentes: al ser un borrador de 526M parámetros y 1,1 GB, se acopla al modelo de 35B sin aumentar sustancialmente la huella de memoria y aporta ganancias de throughput de 1,46× a 1,89× según tarea y concurrencia.
+- Sustitución del MTP integrado: en todos los escenarios medidos DFlash 2 supera al MTP nativo de Qwen3.6 (por ejemplo, 5,21 frente a 4,92 de longitud de aceptación en GSM8K), por lo que es un reemplazo directo en despliegues que ya usan especulación.
+- Evaluación comparativa de motores: permite medir el efecto de SGLang frente a vLLM usando la misma configuración de especulación en pruebas de rendimiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible (ni MMLU, ni HumanEval, ni GSM8K, ni tablas de longitud de aceptación del borrador).
+Las mediciones del autor se realizaron con SGLang sobre una NVIDIA GB300, con FlashInfer para la atención del modelo objetivo y FlashAttention 4 para la del borrador, bloque de especulación de 8 (7 tokens de borrador), temperatura 1,0, top-p 0,95, top-k 20, máximo de 4096 tokens nuevos, razonamiento activado y 32 peticiones por dataset y concurrencia con semilla 42.
 
-Los únicos datos de rendimiento publicados corresponden al post de lanzamiento de Splash y miden el modelo empaquetado completo (objetivo + borrador), no el borrador aislado:
+### Longitud de aceptación (concurrencia 1)
 
-| Metrica | Valor | Contexto |
-|---|---|---|
-| Decodificación en prompts cortos | 210 tokens/s | Apple M5 Pro de 48 GB |
-| Comparación con el siguiente motor más rápido | 1,7× | Apple M5 Pro de 48 GB |
-| Throughput agregado con 4 peticiones concurrentes | 357 tokens/s | Apple M5 Pro de 48 GB |
-| Longitud de aceptación | No disponible | El autor no publica tabla |
+| Tarea | MTP | DFlash 2 |
+|---|---:|---:|
+| GSM8K | 4,92 | 5,21 |
+| MATH-500 | 5,02 | 5,34 |
+| HumanEval | 4,44 | 4,90 |
+| MBPP | 4,36 | 4,76 |
+| MT-Bench | 4,26 | 4,41 |
+
+### Throughput a concurrencia 1 (tokens/s y aceleración frente a autorregresivo)
+
+| Tarea | Autorregresivo | MTP | DFlash 2 |
+|---|---:|---:|---:|
+| GSM8K | 358,6 | 505,1 (1,41×) | 670,0 (1,87×) |
+| MATH-500 | 358,8 | 542,1 (1,51×) | 749,4 (2,09×) |
+| HumanEval | 358,7 | 480,1 (1,34×) | 680,3 (1,90×) |
+| MBPP | 361,0 | 474,2 (1,31×) | 660,1 (1,83×) |
+| MT-Bench | 360,5 | 425,4 (1,18×) | 550,0 (1,53×) |
+
+### Throughput a concurrencia 8
+
+| Tarea | Autorregresivo | MTP | DFlash 2 |
+|---|---:|---:|---:|
+| GSM8K | 1.524,0 | 1.850,0 (1,21×) | 2.323,7 (1,52×) |
+| MATH-500 | 1.600,0 | 2.391,2 (1,49×) | 3.018,2 (1,89×) |
+| HumanEval | 1.595,9 | 2.126,1 (1,33×) | 2.814,4 (1,76×) |
+| MBPP | 1.503,4 | 2.024,6 (1,35×) | 2.532,5 (1,68×) |
+| MT-Bench | 1.460,6 | 1.727,4 (1,18×) | 2.146,2 (1,47×) |
+
+### Throughput a concurrencia 32
+
+| Tarea | Autorregresivo | MTP | DFlash 2 |
+|---|---:|---:|---:|
+| GSM8K | 2.499,4 | 2.957,5 (1,18×) | 3.971,2 (1,59×) |
+| MATH-500 | 3.432,0 | 5.201,4 (1,52×) | 6.483,1 (1,89×) |
+| HumanEval | 3.060,7 | 4.361,9 (1,43×) | 5.621,9 (1,84×) |
+| MBPP | 2.777,0 | 3.700,0 (1,33×) | 5.025,9 (1,81×) |
+| MT-Bench | 2.535,3 | 3.082,5 (1,22×) | 3.705,5 (1,46×) |
 
 ## Requisitos de hardware
 
-- VRAM del borrador: ~1,05 GB de pesos en bf16 (dato del repositorio); con activaciones y caché, en torno a 1,5-2 GB estimados. En 4 bits dentro de Splash, ~0,3 GB estimados solo de pesos.
-- VRAM del modelo objetivo: Qwen3.6-35B-A3B tiene 35B parámetros totales, lo que implica del orden de 70 GB en bf16 y 18-20 GB en 4 bits (estimaciones a partir del recuento de parámetros, no datos oficiales publicados). El borrador no cambia estos requisitos.
-- GPU recomendadas para el objetivo: GPUs de datacenter tipo A100 80 GB o H100 para bf16; para 4 bits, tarjetas de 24 GB o más. El borrador cabe en cualquier GPU que aloje al objetivo.
-- Consumer GPU: el borrador sí cabe en cualquier GPU de consumo (incluso integradas); el objetivo en 4 bits puede caber en una RTX 4090 de 24 GB, con el margen de contexto correspondiente.
-- Apple silicon: plataforma validada por el autor, con M5 Pro de 48 GB y el paquete Splash en 4 bits.
-- Opciones de despliegue: SGLang, vLLM, TensorRT-LLM y llama.cpp según el blog de DFlash 2; Splash como paquete específico para Apple silicon (`brew install incoai/tap/splash`). El repositorio declara `inference: false`, es decir, no está pensado para cargarse como modelo independiente en transformers.
-- Latencia y throughput: no publicados para el borrador aislado; los valores end-to-end del paquete completo son los de la tabla anterior (210 tokens/s y 1,7× en M5 Pro de 48 GB).
+- El borrador pesa 1,1 GB en safetensors (526M parámetros), por lo que la memoria adicional en VRAM es marginal frente a los aproximadamente 35B del modelo objetivo.
+- Las mediciones publicadas se hicieron sobre una NVIDIA GB300. No se han publicado cifras para A100, H100, RTX 4090 u otras GPU.
+- No cabe como modelo independiente: si se ejecuta solo no produce respuestas, pero sí cabe cómodamente en cualquier GPU consumer junto al modelo objetivo cuantizado.
+- Despliegue soportado en SGLang (versión 1.0.1, algoritmo `DFLASH`) y vLLM (requiere la rama del PR 52816, método `dflash`). Otros motores se detallan en el blog del autor.
+- Configuración de atención usada por el autor: FlashInfer para el modelo objetivo y FlashAttention 4 para el borrador (GPU de generación Blackwell).
+- Throughput estimado: de 550 tokens/s (MT-Bench, concurrencia 1) a 6.483 tokens/s (MATH-500, concurrencia 32) en GB300, con aceleraciones de 1,46× a 1,89× sobre autorregresivo.
+- Latencia: no se publican valores de TTFT ni latencia por petición; la longitud de aceptación media (4,41–5,34 tokens por paso de verificación) es el principal indicador indirecto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Rendimiento reportado |
-|---|---|---|---|---|---|
-| Qwen3.6-35B-A3B-DFlash2 | Borrador de difusión por bloques para decodificación especulativa | 526.251.520 | Entrenado con secuencias de hasta 40.960 tokens; ventana deslizante de 2048 | Apache-2.0 | Sin tabla propia de aceptación; 210 tokens/s end-to-end del paquete completo en M5 Pro de 48 GB |
-| DFlash (original) | Borrador de difusión por bloques para decodificación especulativa (ICML 2026) | No disponible | No disponible | No disponible | No disponible en la información proporcionada |
-| EAGLE-3 | No disponible | No disponible | No disponible | No disponible | No disponible en la información proporcionada |
-| Medusa | No disponible | No disponible | No disponible | No disponible | No disponible en la información proporcionada |
-
-La información proporcionada no incluye datos comparativos de otros borradores (EAGLE-3, Medusa u otras variantes de DFlash), por lo que no es posible establecer una comparación cuantitativa rigurosa de parámetros, contexto, rendimiento, licencia o disponibilidad.
+| Modelo | Tipo | Parametros | Contexto | Throughput publicado (concurrencia 1, MATH-500) | Licencia | Disponibilidad |
+|---|---|---|---:|---:|---|---|
+| Qwen3.6-35B-A3B-DFlash2 | Borrador de especulacion (block diffusion) | 526M | no disponible | 749,4 tok/s (2,09×) | Apache 2.0 | Hugging Face |
+| Qwen3.6-35B-A3B (MTP integrado) | Especulacion nativa (multi-token prediction) | no disponible | no disponible | 542,1 tok/s (1,51×) | no disponible en la informacion | Integrado en el modelo base |
+| Qwen3.6-35B-A3B sin especulacion | Decodificacion autorregresiva pura | 35B totales / A3B activos | no disponible | 358,8 tok/s (1,00×) | no disponible en la informacion | Hugging Face |
+| DFlash (version original) | Borrador de especulacion (block diffusion) | no disponible | no disponible | no disponible | no disponible en la informacion | Articulo ICML 2026 y repositorio z-lab/dflash |
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: requiere el modelo objetivo Qwen3.6-35B-A3B y un servidor de decodificación especulativa que soporte su formato; el repositorio marca `inference: false` y no puede usarse con un pipeline estándar de transformers.
-- Acoplamiento arquitectónico: el borrador lee los estados ocultos de las capas 1, 6, 11, 16, 22, 27, 32 y 37 del objetivo, por lo que solo funciona con esa arquitectura concreta y no es reutilizable con otros modelos.
-- Checkpoint incompleto: el export corresponde al paso 11.600 de un run planificado de 31.935 pasos, detenido de forma temprana; la longitud de aceptación podría mejorar con un entrenamiento completo.
-- Ausencia de métricas: no hay tablas publicadas de longitud de aceptación ni de throughput del borrador aislado, lo que dificulta estimar la ganancia real en otros entornos distintos del M5 Pro de 48 GB medido.
-- Rendimiento dependiente del hardware y del motor: los 210 tokens/s y el factor 1,7× se midieron en Apple silicon con el paquete Splash; no hay garantía de que se trasladen a GPUs de datacenter u otros motores.
-- Idiomas: no se declara lista de idiomas para el borrador; cualquier comportamiento lingüístico (sesgos, cobertura) proviene del modelo objetivo y de sus propios riesgos de alucinación, que el borrador no corrige ni filtra.
-- Alucinación y sesgos: al ser decodificación sin pérdida, el borrador no introduce errores adicionales en modo greedy, pero tampoco mitiga los sesgos ni las alucinaciones del objetivo.
-- Licencia: Apache-2.0 permite uso comercial del borrador; conviene verificar por separado los términos del modelo objetivo Qwen3.6-35B-A3B y de los motores de inferencia utilizados.
-- Requisitos de memoria del objetivo: aunque el borrador es pequeño, el despliegue real sigue necesitando alojar un MoE de 35B parámetros, lo que domina el coste de VRAM.
-- Madurez: repositorio con 0 descargas y 0 likes en el momento de la consulta; el ecosistema de soporte (Splash, kernels para SGLang/vLLM/TensorRT-LLM/llama.cpp) es reciente y puede cambiar.
+- No es un modelo autónomo: requiere el modelo objetivo Qwen3.6-35B-A3B y un motor con soporte de especulación. En la model card figura `inference: false`.
+- Riesgo de alucinación heredado del modelo objetivo; el borrador no lo incrementa porque la verificación es sin pérdida, pero tampoco lo corrige.
+- El soporte en vLLM depende de una rama concreta del repositorio (PR 52816), lo que implica riesgo de incompatibilidad con versiones estables futuras.
+- Requiere configuraciones de atención específicas (FlashInfer y FlashAttention 4) en el entorno medido; el rendimiento puede variar en GPU sin soporte de FlashAttention 4 (Blackwell).
+- No se dispone de datos sobre idiomas soportados, sesgos, contexto máximo ni cuantizaciones disponibles; la ficha del borrador no los documenta.
+- Licencia Apache 2.0: permite uso comercial, pero las condiciones del modelo objetivo dependen de la licencia de Qwen/Qwen3.6-35B-A3B, no del borrador.
+- En producción conviene fijar el bloque de especulación (7 tokens de borrador, bloque de 8) porque los resultados dependen de esa configuración; valores distintos pueden reducir la tasa de aceptación.
+- La medición se hace con razonamiento activado y límite de 4096 tokens nuevos; tareas de salida muy corta o muy larga pueden alterar las aceleraciones.
+- El rendimiento publicado corresponde a una sola GPU GB300; extrapolar a otras arquitecturas sin medir es arriesgado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/incoai/Qwen3.6-35B-A3B-DFlash2
-- Modelo objetivo: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- Paquete Splash para Apple silicon: https://huggingface.co/incoai/Qwen3.6-35B-A3B-Splash
-- Blog de DFlash 2: https://inco.ai/blog/dflash2/
-- Post de lanzamiento de Splash: https://inco.ai/blog/splash/
-- Paper original de DFlash (Chen, Liang y Liu, ICML 2026): sin URL en la información disponible. Cita: DFlash: Block Diffusion for Flash Speculative Decoding.
-- Instalación: `brew install incoai/tap/splash`
+- Pagina del modelo en Hugging Face: https://huggingface.co/incoai/Qwen3.6-35B-A3B-DFlash2
+- Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
+- Blog del autor: https://inco.ai/blog/dflash2/
+- Repositorio GitHub: https://github.com/z-lab/dflash
+- SGLang: https://github.com/sgl-project/sglang
+- vLLM: https://github.com/vllm-project/vllm (PR 52816: https://github.com/vllm-project/vllm/pull/52816)
+- Paper original DFlash (ICML 2026, Chen, Liang, Liu): no se proporciona URL directa en la informacion disponible.

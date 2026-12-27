@@ -2,107 +2,100 @@
 
 ## Resumen
 
-Ministral-3-14B-Instruct-2512-tt-model es un paquete de despliegue publicado por Xylolabs que permite ejecutar el modelo Mistral Ministral-3-14B-Instruct-2512-BF16 sobre aceleradores Tenstorrent Blackhole (una o varias chips). No es un modelo entrenado desde cero: es un bundle de manifiestos, scripts y pesos cuantizados en bfp8 (formato de punto flotante en bloque de Tenstorrent) para la pila TT-NN, servido mediante tensix-runner con un servidor HTTP compatible con la API de OpenAI.
+`Xylolabs/Ministral-3-14B-Instruct-2512-tt-model` es un paquete de despliegue (bundle) que permite ejecutar el modelo `mistralai/Ministral-3-14B-Instruct-2512-BF16` sobre hardware Tenstorrent Blackhole, concretamente sobre una o varias chips P150/P300, mediante el runtime `tensix-runner` y el servidor HTTP compatible con la API de OpenAI que expone `tt-model`. Lo publica Xylolabs, un proyecto comunitario independiente no afiliado a Tenstorrent Inc., y combina scripts, manifiesto de configuracion y pesos cuantizados en formato `text-bfp8-packed` (15,63 GB) alojados en el repositorio hermano `Xylolabs/Ministral-3-14B-Instruct-2512-Tenstorrent-Tensix`.
 
-El problema que resuelve es la portabilidad de un modelo de 14B parámetros de la familia Mistral a hardware no convencional (Tenstorrent Blackhole P150, P300 y configuraciones multi-chip como QuietBox 2 con 4x p300c), evitando la dependencia de GPUs NVIDIA. Los pesos se cargan desde el repositorio hermano Xylolabs/Ministral-3-14B-Instruct-2512-Tenstorrent-Tensix en formato `text-bfp8-packed` con un peso total de 15,63 GB.
+El modelo subyacente es un Mistral de 14.000 millones de parametros en variante Instruct (fecha 2512), orientado a generacion de texto y con soporte de tool calling, que aqui se sirve en bloques de punto flotante de 8 bits (bfp8) optimizados para los nucleos Tensix. El bundle esta pensado para despliegues en QuietBox 2 con cuatro chips Blackhole `p300c` (180 W TDP), y reporta un throughput de generacion de entre 20,77 y 28,72 tokens/s segun el perfil de chips utilizado.
 
-Es relevante porque demuestra una ruta práctica de inference serving de un LLM instructivo de 14B sobre silicio abierto de Tenstorrent, con métricas de TTFT, throughput y potencia publicadas para configuraciones de 1, 2 y 4 chips en un QuietBox 2. La licencia es Apache-2.0 tanto para los scripts como para los pesos heredados del modelo base.
+Su relevancia ahora es doble: por un lado, demuestra que un modelo de 14B puede servirse en aceleradores Tenstorrent con una unica peticion concurrente y latencias de primer token de 121-161 ms; por otro, ofrece una via reproducible (pull, serve, check) para evaluar stack TT-NN (`ttnn==0.83.0`) sin depender de GPU NVIDIA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (modelo base Ministral-3-14B-Instruct-2512); el bundle esta adaptado a TT-NN/Blackhole |
-| Parametros totales | 14B (segun nomenclatura del modelo base) |
+| Arquitectura | Transformer tipo Mistral (base `mistralai/Ministral-3-14B-Instruct-2512-BF16`); empaquetado para Tenstorrent Tensix |
+| Parametros totales | 14B (segun designacion del modelo base) |
 | Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 4224 tokens en el servidor OpenAI del bundle (`max_model_len = 4224`); el modelo base puede soportar mas, pero no esta documentado aqui |
-| Tipos de cuantizacion | bfp8 (text-bfp8-packed); pesos del bundle en BF16-packed segun tags |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | bfp8 empaquetado (repositorio Tenstorrent-Tensix, carpeta `text-bfp8-packed/`, 15,63 GB); formato nativo de TT-NN, no safetensors estandar |
-| Hardware objetivo | Tenstorrent Blackhole P150 (1 chip), P300 (2 chips), p300x2 (4 chips) |
-| Pila de ejecucion | tensix-runner (TT-NN 0.83.0) + tt-model-manager |
-| Servidor | HTTP compatible con OpenAI, `max_num_seqs = 1` |
+| Longitud de contexto | 4.224 tokens (`max_model_len = 4224` en el servidor) |
+| Tipos de cuantizacion | bfp8 (bloques floating point de 8 bits empacados, `text-bfp8-packed`, 15,63 GB) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 (scripts y manifiesto: Apache-2.0, (c) 2026 Jiyong Youn y Xylolabs Inc.; pesos: Apache-2.0, siguiendo al modelo base) |
+| Formato de pesos | `text-bfp8-packed/` empaquetado para Tenstorrent; base original en BF16 |
+
+Notas adicionales del manifiesto: pipeline `text-generation`, tags `blackhole`, `p150`, `quietbox2`, `tenstorrent`, `thin`, `tt-model-cache`, `tt-model-catalog`, `tt-model-manager`, `vllm`. El bundle carga pesos del repo `Xylolabs/Ministral-3-14B-Instruct-2512-Tenstorrent-Tensix` (commit `c4564449c628`).
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es mistralai/Ministral-3-14B-Instruct-2512-BF16, un transformer decoder-only de la familia Ministral de Mistral AI afinado para instrucciones (etiquetas de chat instruct). El bundle de Xylolabs no reentrena el modelo: proporciona los pesos convertidos a bfp8 (block floating point de 8 bits, formato nativo de los núcleos Tensix de Tenstorrent) y los scripts/manifiestos necesarios para cargarlos en TT-NN mediante tensix-runner.
+El modelo base sigue la familia Mistral de 14B en su variante Instruct de diciembre de 2025, con decodificacion autoregresiva sobre una arquitectura transformer densa. El bundle no reentrena el modelo: el aporte tecnico de Xylolabs es el empaquetado en bloques `bfp8` para los nucleos Tensix de Blackhole y la integracion con `tensix-runner` sobre `ttnn==0.83.0`, que ejecuta el grafo TT-NN de serie (stock TT-NN path) y expone un servidor HTTP compatible con la API de OpenAI.
 
-La innovación técnica del paquete es la integración con la pila TT-Model de Tenstorrent: comandos `tt-model pull`, `tt-model serve`, `tt-model check` y `tt-model check --tools` que provisionan el entorno (SFPI 7.96.0 en el venv del bundle si hace falta), descargan los pesos desde el repositorio Tenstorrent-Tensix (revisión `c4564449c628`) y levantan un servidor OpenAI-compatible. La compilación de kernels TT-NN la primera vez tardó 6 minutos en 4 núcleos de un Ryzen 9 9950X; arranques posteriores, 57 segundos. No se documentan detalles del dataset de entrenamiento, RLHF o DPO del modelo base en esta información.
+Los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF/DPO) no se documentan en la informacion proporcionada. En cuanto a innovaciones del paquete: la cuantizacion bfp8 reduce los pesos a 15,63 GB, el primer arranque compila los kernels TT-NN (un segundo arranque tardo 57 s en 4 cores de un Ryzen 9 9950X), y el servidor devuelve errores explicitos para peticiones invalidas manteniendo las etiquetas de tool tags en las respuestas.
 
 ## Capacidades
 
-- Generación de texto instructivo en estilo chat (pipeline `text-generation`).
-- Soporte de tool calling, validado por el comando `tt-model check --tools` del bundle.
-- Compatibilidad con la API HTTP de OpenAI, lo que permite integrarlo con clientes y frameworks estándar.
-- Ejecución sobre Blackhole P150/P300 con distintas configuraciones de chips (1, 2 o 4), con escalado de throughput al añadir chips.
-- Razonamiento de instrucciones heredado del modelo base Ministral-3-Instruct.
-- Multilingüismo: no disponible en la información proporcionada (el modelo base puede tenerlo, pero no se documenta en este bundle).
-- Visión, audio y modos "thinking": no disponibles en la información; el bundle se etiqueta como `text-generation`.
-- Rendimiento energético monitorizado: el bundle publica potencia en watios y energía por token (J/tok).
+- Generacion de texto en modo Instruct (`pipeline_tag: text-generation`).
+- Soporte de tool calling / function calling: la model card incluye `tt-model check --tools` y menciona explicitamente que las tool tags se conservan en las respuestas (`tool tags in answers kept`).
+- Capacidad de razonamiento y follow-up de instrucciones propia de la variante Instruct de Mistral (no detallada en la card).
+- No se documentan capacidades de vision, audio ni thinking mode especifico en la informacion disponible.
+- No se documenta soporte multilingue especifico (idiomas no disponibles).
+- Restriccion operativa relevante: el servidor es de peticion unica (`max_num_seqs = 1`) y contexto maximo de 4.224 tokens.
 
 ## Casos de uso
 
-- Inferencia local en hardware Tenstorrent Blackhole: permite desplegar un modelo instructivo de 14B en un QuietBox 2 o en una P150 sin GPUs NVIDIA, útil para laboratorios y entornos con requisitos de soberanía de hardware.
-- Chatbot interno de baja concurrencia: con `max_num_seqs = 1` el servidor está pensado para un usuario simultáneo, así que encaja en asistentes personales o herramientas de un solo operador, no en servicios públicos concurrentes.
-- Asistentes con tool calling: el bundle valida `tt-model check --tools`, por lo que se puede conectar a funciones locales (consulta de bases de datos, ejecución de comandos) mediante la API OpenAI-compatible.
-- Evaluación de la pila TT-NN/TT-Model: como ejemplo de referencia para medir TTFT, throughput (pp/tg) y eficiencia energética de un LLM en Blackhole, útil para investigación sobre aceleradores abiertos.
-- Prototipado de pipelines de generación con contexto medio (hasta 4224 tokens): casos de resumen de documentos cortos, clasificación con few-shot y redacción guiada.
-- Benchmark de conversión bfp8: sirve como punto de partida para cuantizar otros modelos Mistral o similares a bfp8 con la herramienta tensix-bfp-gptq de Xylolabs.
-- Demostraciones y pruebas de concepto en entornos de borde con presupuesto energético controlado (70,6 W en P150, 203,3 W en 4 chips).
+- Asistente local en una QuietBox 2: el bundle permite levantar un endpoint OpenAI-compatible dentro de un nodo con 4 chips Blackhole `p300c` y servir chat con contexto de hasta 4.224 tokens sin GPU NVIDIA, con TTFT de 121,6 ms en configuracion `p300x2`.
+- Prototipado de tool calling en agentes: `tt-model check --tools` y la conservacion de tool tags permiten validar llamadas a funciones en pipelines experimentales de agentes antes de llevarlos a produccion.
+- Inferencia deterministicamente acotada por hardware: con `max_num_seqs = 1` y un modelo de 14B empaquetado en 15,63 GB, encaja en escenarios de servidor de documento unico o turnos de chat de un solo usuario en laboratorios con aceleradores Tenstorrent.
+- Evaluacion de stack TT-NN y tensix-runner: el bundle sirve como banco de pruebas reproducible (pull, serve, check, stop) para medir throughput y latencia sobre `ttnn==0.83.0`, con perfiles documentados para `p150`, `p300` y `p300x2`.
+- Flujos de codigo y texto con contexto medio (hasta 4.224 tokens): generacion de respuestas instructivas, resumenes y asistencia de codigo en entornos con limite de hardware pero requisito de licencia Apache-2.0.
+- Despliegue en entornos de baja potencia: los perfiles medidos consumen 70,6 W (1 chip), 120,2 W (2 chips) y 203,3 W (4 chips) con 3,4 a 7,1 J/token, util para evaluaciones de eficiencia energetica y despliegues en borde con presupuesto termico.
 
 ## Benchmarks y rendimiento
 
-Tabla de rendimiento publicada por el autor (medido en QuietBox 2, 4x Blackhole p300c, 180 W TDP, ttnn 0.83.0, ISL 512, OSL 128, 1 usuario):
+No se han publicado resultados de benchmarks en la informacion disponible (ni MMLU, HumanEval ni GSM8K). La model card si aporta metricas de inferencia del bundle:
 
-| Perfil | ISL | OSL | Usuarios | TTFT (ms) | pp (tok/s) | tg (tok/s) | Potencia (W) | J/tok | Notas |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| p150 | 512 | 128 | 1 | 161,3 | 3.173,3 | 20,77 | 70,6 | 3,420 | 1 chip, text-bfp8-packed (d4096: 19,78) |
-| p300 | 512 | 128 | 1 | 130,3 | 3.929,3 | 25,03 | 120,2 | 4,826 | 2 chips, text-bfp8-packed (d4096: 23,65) |
-| p300x2 | 512 | 128 | 1 | 121,6 | 4.211,8 | 28,72 | 203,3 | 7,123 | 4 chips, text-bfp8-packed (d4096: 26,89) |
+| Profile | ISL | OSL | Users | TTFT (ms) | pp (t/s) | tg (t/s) | W | J/tok |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| p150 (1 chip) | 512 | 128 | 1 | 161,3 | 3.173,3 | 20,77 | 70,6 | 3,420 |
+| p300 (2 chips) | 512 | 128 | 1 | 130,3 | 3.929,3 | 25,03 | 120,2 | 4,826 |
+| p300x2 (4 chips) | 512 | 128 | 1 | 121,6 | 4.211,8 | 28,72 | 203,3 | 7,123 |
 
-No se publican resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible; el autor remite a su repositorio Tenstorrent-Tensix para divergencia KL y precisión de answer-check.
+Medido en QuietBox 2 (4x Blackhole `p300c`, 180 W TDP, `ttnn==0.83.0`). Las notas de perfil indican tambien valores para `d4096` de 19,78, 23,65 y 26,89 t/s respectivamente. La card remite al repo `Xylolabs/Ministral-3-14B-Instruct-2512-Tenstorrent-Tensix` para divergencia KL y precision de answer-check.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica (no es GPU); el bundle ocupa 15,63 GB de pesos `text-bfp8-packed`.
-- Hardware: Tenstorrent Blackhole P150 (1 chip), P300 (2 chips) o p300x2 (4 chips, p. ej. QuietBox 2 con 4x p300c).
-- Consumo medido: 70,6 W en P150, 120,2 W en P300 y 203,3 W en configuración de 4 chips, a 180 W TDP por chip p300c.
-- Sistema operativo: Linux x86_64 con TT-KMD >= 2.11 y tt-model-manager instalado.
-- No cabe en GPU de consumo convencional: no está soportado por RTX, A100, H100, etc. (el bundle es específico de TT-NN).
-- Despliegue: tensix-runner + tt-model-manager + ttnn 0.83.0; el servidor expone API HTTP compatible con OpenAI en el puerto configurado (p. ej. 20000).
-- Concurrencia: `max_num_seqs = 1`, un solo request a la vez; `max_model_len = 4224`.
-- Latencia de arranque: primera ejecución 6 minutos (compilación de kernels TT-NN) en 4 núcleos de Ryzen 9 9950X; arranques posteriores 57 segundos.
-- Throughput: 20,77 tok/s (tg) en p150, 25,03 tok/s en p300 y 28,72 tok/s en p300x2, con TTFT de 121 a 161 ms en ISL 512.
+- Hardware requerido: chip Tenstorrent Blackhole `P150` (perfil minimo), `p300` o 4x `p300c` (QuietBox 2). No es desplegable en GPU consumer.
+- Sistema: Linux x86_64, TT-KMD >= 2.11 y `tt-model` (tt-model-manager); `install.sh` aprovisiona SFPI 7.96.0 en el venv del bundle si es necesario.
+- Pesos: 15,63 GB en `text-bfp8-packed/`, el dato de memoria que fija el perfil de chips.
+- Despliegue: `tensix-runner` (stock TT-NN path) sobre `ttnn==0.83.0`, con servidor HTTP OpenAI-compatible (`tt-model serve ... --port 20000`).
+- Latencia y throughput: TTFT 121,6-161,3 ms, prefill 3.173-4.212 t/s y generacion 20,77-28,72 t/s segun perfil (ISL 512, OSL 128, 1 usuario).
+- Arranque: primera ejecucion compila kernels TT-NN; segundo arranque medido en 57 s (Ryzen 9 9950X, 4 cores).
+- No soportado: GPU NVIDIA/AMD, vLLM fuera del stack Tenstorrent, concurrencia mayor que 1 peticion.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con modelos similares en la información disponible. Como referencia indirecta, el modelo base Ministral-3-14B-Instruct-2512-BF16 (Mistral AI) es el punto de partida; este bundle se diferencia en la pila de ejecución (Tenstorrent TT-NN vs. CUDA/ROCm) y en la cuantización bfp8, no en la arquitectura ni en los parámetros.
-
-| Modelo | Parámetros | Contexto | Licencia | Hardware | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/Ministral-3-14B-Instruct-2512-tt-model | 14B | 4224 tok (servidor) | Apache-2.0 | Tenstorrent Blackhole | HF (bundle) |
-| mistralai/Ministral-3-14B-Instruct-2512-BF16 | 14B | no disponible aquí | Apache-2.0 | GPU/CPU convencionales | HF (modelo base) |
-| Xylolabs/Ministral-3-14B-Instruct-2512-Tenstorrent-Tensix | 14B | no disponible | Apache-2.0 | Tenstorrent Blackhole | HF (pesos) |
+| Xylolabs/Ministral-3-14B-Instruct-2512-tt-model | 14B | 4.224 tokens | 20,77-28,72 t/s en Blackhole (perfiles p150/p300/p300x2) | Apache-2.0 | HF, bundle para tt-model |
+| mistralai/Ministral-3-14B-Instruct-2512-BF16 | 14B | No disponible | No disponible en la info | Apache-2.0 | HF (modelo base, BF16) |
+| Xylolabs/Ministral-3-14B-Instruct-2512-Tenstorrent-Tensix | 14B | No disponible | KL y answer-check referenciados, no en esta info | Apache-2.0 | HF (pesos bfp8) |
+
+No se dispone en la informacion proporcionada de otros modelos de 14B con despliegue en Tenstorrent ni de benchmarks de calidad que permitan comparacion numerica.
 
 ## Limitaciones y advertencias
 
-- Servidor de un solo request (`max_num_seqs = 1`): no apto para producción con concurrencia real.
-- Contexto efectivo limitado a 4224 tokens por configuración del servidor, aunque el modelo base admita más.
-- Cuantización bfp8: puede degradar la calidad respecto a BF16; el autor remite a KL divergence y answer-check para evaluar la pérdida, pero no se incluyen cifras aquí.
-- Primera puesta en marcha lenta (6 minutos compilando kernels TT-NN); planifica el arranque en pipelines de despliegue.
-- Requiere Linux x86_64, TT-KMD >= 2.11 y Blackhole; no funciona en GPUs convencionales ni en Windows/macOS.
-- Proyecto de comunidad independiente: no está afiliado, respaldado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
-- Idiomas soportados: no disponibles; conviene validar comportamiento multilingüe antes de usarlo fuera de inglés.
-- Sin benchmarks de calidad publicados en la información disponible; las métricas son únicamente de rendimiento (TTFT, pp, tg, W, J/tok).
-- Licencia Apache-2.0 en scripts y en pesos heredados del modelo base; revisar NOTICE y LICENSE del bundle antes de redistribuir.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: disponibilidad aún no contrastada por la comunidad.
+- Servidor de una sola peticion concurrente (`max_num_seqs = 1`): no apto para produccion con usuarios simultaneos.
+- Ventana de contexto limitada a 4.224 tokens (`max_model_len = 4224`), notablemente inferior a la de modelos contemporaneos que superan 32k.
+- Primera ejecucion lenta por compilacion de kernels TT-NN; tiempos de arranque no triviales en cada reinstalacion.
+- Riesgo de alucinacion no evaluado en la informacion disponible; los datos de KL y answer-check se remiten a otro repositorio.
+- Idioma no declarado: el soporte multilingue no esta garantizado.
+- Atado a hardware Tenstorrent Blackhole (P150/P300) y a versiones especificas del stack (`ttnn==0.83.0`, TT-KMD >= 2.11, SFPI 7.96.0); no hay ruta GPU estandar.
+- Licencia Apache-2.0 permisiva para uso comercial, pero el proyecto es comunitario y no cuenta con respaldo de Tenstorrent Inc.; las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.
+- El repo tiene 0 descargas y 0 likes en el momento de la consulta, sin senales de adopcion ni soporte de terceros.
+- El README menciona que las tool tags se mantienen en las respuestas; los clientes pueden necesitar post-procesado para interpretarlas.
 
 ## Enlaces
 
-- Hugging Face (bundle): https://huggingface.co/Xylolabs/Ministral-3-14B-Instruct-2512-tt-model
+- Bundle en Hugging Face: https://huggingface.co/Xylolabs/Ministral-3-14B-Instruct-2512-tt-model
 - Modelo base: https://huggingface.co/mistralai/Ministral-3-14B-Instruct-2512-BF16
-- Pesos Tenstorrent-Tensix: https://huggingface.co/Xylolabs/Ministral-3-14B-Instruct-2512-Tenstorrent-Tensix
-- tensix-runner: https://github.com/XylolabsInc/tensix-runner
-- tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- tt-model-manager (Tenstorrent): https://github.com/tenstorrent/tt-model-manager
+- Pesos bfp8 empaquetados: https://huggingface.co/Xylolabs/Ministral-3-14B-Instruct-2512-Tenstorrent-Tensix
+- Runtime tensix-runner: https://github.com/XylolabsInc/tensix-runner
+- Repo de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Gestor de modelos tt-model: https://github.com/tenstorrent/tt-model-manager

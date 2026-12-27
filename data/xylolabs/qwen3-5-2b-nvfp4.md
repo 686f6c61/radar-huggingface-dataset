@@ -2,108 +2,107 @@
 
 ## Resumen
 
-Xylolabs/Qwen3.5-2B-NVFP4 es una version cuantizada en NVFP4 del modelo Qwen/Qwen3.5-2B, publicada por Xylolabs el 8 de diciembre de 2026 sobre la revision fijada 15852e8c1636 del modelo original. La cuantizacion se ha realizado con ModelOpt (OBS/GPTQ) en grupos de 16 pesos, dejando los pesos de vision y el proyector en precision BF16. El resultado ocupa 2,57 GB en disco, con un regimen efectivo W4A16 (pesos de 4 bits y activaciones de 16 bits) al aplicarse los escalados que emplea vLLM.
+Xylolabs/Qwen3.5-2B-NVFP4 es una versión cuantizada en NVFP4 (4 bits) del modelo multimodal Qwen/Qwen3.5-2B, publicada por Xylolabs sobre una revisión concreta del modelo base (commit 15852e8c1636). La cuantización se ha realizado con ModelOpt mediante OBS/GPTQ en grupos de 16 pesos, manteniendo los pesos de visión y el proyector en precisión BF16. El resultado es un checkpoint de 2,57 GB en formato safetensors, con arquitectura compatible con transformers y con el pipeline image-text-to-text.
 
-El modelo conserva la modalidad image-text-to-text del modelo base, por lo que mantiene capacidad de procesar imagenes junto a texto, aunque no se detalla en la ficha que tareas visuales especificas cubre. La relevancia de esta publicacion radica en que permite desplegar un modelo multimodal de 2B parametros en GPUs NVIDIA con soporte NVFP4 nativo (H200, DGX Spark), reduciendo el peso en memoria a cambio de una perdida de calidad medida en KL divergence de 0,03165 de media y una concordancia top-1 del 91,18% frente a BF16.
+El modelo resuelve el problema de desplegar un modelo de 2B parámetros con capacidades de imagen y texto en GPUs NVIDIA con soporte de FP4 (Blackwell/Hopper con vLLM), reduciendo el tamaño de pesos respecto al BF16 a cambio de una pérdida de calidad medida y documentada. La model card reporta una divergencia KL media de 0,03165 frente a BF16 sobre ventanas de 512 tokens (80 de WikiText-2, 39 de chat y 40 held-out), con un 91,18% de acuerdo top-1.
 
-La ficha se centra en los datos proporcionados por Xylolabs; la informacion arquitectonica y de entrenamiento del modelo base Qwen3.5-2B no esta detallada en la informacion disponible y se indica explicitamente en cada campo.
+Es relevante ahora porque permite servir el modelo con `vllm serve ... --quantization modelopt_fp4` en una sola GPU (la card cita NVIDIA H200 y NVIDIA DGX Spark), con una ventana de contexto configurada de 32768 tokens, y porque la tarjeta publica números reproducibles de perplejidad y KL en lugar de solo afirmar que la cuantización es "sin pérdida".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Qwen/Qwen3.5-2B; cuantizacion NVFP4 W4A16 con ModelOpt OBS/GPTQ en grupos de 16 pesos; pesos de vision y proyector en BF16) |
-| Parametros totales | no disponible (nombre del modelo sugiere 2B; recuento sin verificar) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | 32768 tokens (valor usado en el comando de vLLM recomendado por el autor) |
-| Tipos de cuantizacion | NVFP4 (W4A16) mediante ModelOpt; el autor indica que en pruebas tambien se evaluo con activaciones de 4 bits (W4A4), sin publicar como variante |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 (heredada de la revision fijada del modelo base) |
-| Formato de pesos | safetensors (libreria transformers; tag nvfp4 y modelopt) |
+| Arquitectura | Transformer multimodal (image-text-to-text) del modelo base Qwen3.5-2B; cuantización NVFP4 con capas de visión y proyector en BF16 |
+| Parametros totales | No disponible en la información proporcionada (el conteo de parámetros de Hugging Face figura sin verificar; el modelo base se denomina Qwen3.5-2B) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 32768 tokens (valor usado en el comando de ejemplo `--max-model-len 32768`) |
+| Tipos de cuantizacion | NVFP4 W4A16 (4 bits de pesos, grupos de 16 pesos, OBS/GPTQ); el tag del repo indica 8-bit/modelopt; la card advierte que este fichero solo redondea los pesos y no incluye escalas de activación |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (transformers); tamaño de repo 2,6 GB, pesos 2,57 GB |
 
 ## Arquitectura y entrenamiento
 
-La informacion proporcionada no detalla la arquitectura interna del modelo base Qwen/Qwen3.5-2B (tipo de transformer, atencion, datos de entrenamiento o si hubo RLHF/DPO). Lo unico documentado es el proceso de cuantizacion: se ha aplicado cuantizacion NVFP4 con ModelOpt usando GPTQ basado en observacion (OBS) en grupos de 16 pesos, manteniendo los pesos de vision y el proyector en BF16. La revision del 22 de diciembre de 2026 reemplazo los pesos para que las capas que vLLM fusiona compartan una unica escala y para eliminar las escalas de activacion de los ficheros.
+Se trata de una cuantización póstrica del modelo base Qwen/Qwen3.5-2B, no de un modelo entrenado desde cero. La cuantización aplica NVFP4 (formato de 4 bits de NVIDIA) mediante ModelOpt con cuantización OBS/GPTQ en grupos de 16 pesos, dejando los pesos del encoder de visión y del proyector en BF16 para preservar la parte multimodal. El fichero suministrado redondea únicamente los pesos; no contiene escalas de activación, lo que lo hace apto para el camino W4A16 de vLLM (en la card se indica que, con activaciones también en 4 bits, la perplejidad en DGX Spark empeoraba de 20,1/25,1 a 21,5/27,3).
 
-No se describe ninguna innovacion tecnica adicional ni datos del proceso de entrenamiento del modelo base. La cuantizacion esta orientada a GPU NVIDIA con aceleracion NVFP4 y se sirve mediante vLLM con el backend modelopt_fp4.
+La evaluación de fidelidad se hace frente al modelo BF16 de referencia con las escalas de peso que aplica vLLM: KL media de 0,02650 en WikiText-2, 0,03332 en chat y 0,03512 en held-out, con 91,18% de acuerdo top-1 y 6/7 respuestas iguales al BF16. Por lo que respecta a los datos de entrenamiento del modelo base (tokens, composición del dataset, existencia de RLHF/DPO), no se detallan en la información proporcionada; la tarjeta remite a la model card de Qwen para esos datos. Tampoco se documentan innovaciones de decodificación (por ejemplo, decodificación especulativa) ni modos de razonamiento en el material disponible.
 
 ## Capacidades
 
-- Generacion de texto y conversacion (pipeline text-generation, tag conversational).
-- Procesamiento image-text-to-text: el modelo base es multimodal; los pesos de vision y el proyector se conservan en BF16 durante la cuantizacion.
-- Razonamiento y generacion de codigo: no disponible en la informacion proporcionada.
-- Tool calling / function calling: no disponible.
-- Agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, audio, etc.): no disponible.
+- Generación de texto conversacional (`conversational`) sobre el checkpoint base Qwen3.5-2B.
+- Procesamiento multimodal de entrada imagen-texto: el pipeline declarado es `image-text-to-text`, con pesos de visión y proyector conservados en BF16.
+- Compatibilidad con el motor de inferencia vLLM (`endpoints_compatible`, cuantización `modelopt_fp4`).
+- Inferencia con contexto configurable hasta 32768 tokens según el comando de referencia de la tarjeta.
+- Capacidades de tool calling, agentes y razonamiento multi-paso del modelo base: no disponible en la información proporcionada.
+- Cobertura multilingüe: no disponible.
+- Modos especiales (thinking, audio, vídeo): no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue multimodal en GPU NVIDIA con soporte NVFP4 (H200, DGX Spark): el modelo se sirve con `vllm serve ... --quantization modelopt_fp4 --max-model-len 32768`, reduciendo el peso en disco a 2,57 GB frente al BF16 completo, lo que permite mayor numero de instancias concurrentes por GPU.
-- Asistentes conversacionales con contexto de hasta 32768 tokens: la ventana de 32K y la modalidad conversacional permiten mantener hilos largos; es adecuado para prototipos rapidos por su tamano reducido.
-- Analisis de imagenes en entornos con GPU de generacion Blackwell: la conservacion de pesos de vision y proyector en BF16 evita la degradacion de la componente visual, util para tareas de descripcion y OCR asistido.
-- Servicios de inferencia en produccion con requisitos de baja latencia en H200: al usar NVFP4 nativo en vLLM 0.35.0 se obtiene un modelo ligero con calidad controlada (top-1 del 91,18% frente a BF16).
-- Evaluacion comparativa de tecnicas de cuantizacion: el autor publica BENCHMARKS.md y accuracy-by-size.csv con KL divergence y perplejidad, utiles para decidir el trade-off tamano/calidad.
-- Experimentacion en DGX Spark: segun el autor, la perplejidad en DGX Spark es identica a la de H200 (20,1 en WikiText-2 y 25,1 en held-out), lo que facilita reproducir resultados entre estaciones de trabajo.
+- Servicio de chat multimodal en producción: desplegando el checkpoint con vLLM y `--quantization modelopt_fp4 --max-model-len 32768`, se puede atender un endpoint de conversación con entrada de imagen y texto usando una sola GPU compatible con FP4, con una ventana de 32k tokens suficiente para historiales largos.
+- Análisis documental con imágenes: descripción y extracción de información de capturas, facturas o informes escaneados, aprovechando que el encoder de visión permanece en BF16 y no sufre la cuantización a 4 bits.
+- Asistente de accesibilidad: generación de descripciones textuales de imágenes y respuestas conversacionales sobre ellas en aplicaciones de escritorio o móvil con backend GPU de baja VRAM.
+- Evaluación comparativa de cuantizaciones: el checkpoint sirve como referencia reproducible para medir KL y perplejidad frente a BF16 y frente a otras cuantizaciones (la tarjeta publica gráficas de KL y top-1 por tamaño de fichero y un CSV con números brutos).
+- Prototipado de agentes sobre imágenes: integración en flujos con una sola llamada por paso usando la API de vLLM, donde el tamaño de 2,57 GB de pesos simplifica el despliegue en nodos periféricos.
+- Investigación sobre cuantización NVFP4: análisis de la degradación introducida por cuantizar en grupos de 16 pesos en un modelo pequeño (~2B) con componentes multimodales, usando los conjuntos de evaluación publicados (80 ventanas de WikiText-2, 39 de chat, 40 held-out).
+- Despliegue en dispositivos tanto de centro de datos (H200) como locales (DGX Spark): la tarjeta reporta la misma perplejidad en ambos entornos (20,1 WikiText-2 y 25,1 held-out), lo que permite réplicas de desarrollo y producción con resultados equivalentes.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por Xylolabs frente a BF16, usando los escalados de peso que aplica vLLM:
+Resultados publicados en la model card frente al modelo BF16 de referencia (ventanas de 512 tokens, escalas de peso aplicadas por vLLM):
 
 | Metrica | NVFP4 (W4A16) | BF16 |
 |---|---:|---:|
-| Tamano | 2,57 GB | no disponible |
-| WikiText-2 KL | 0,02650 | referencia |
-| Chat KL | 0,03332 | referencia |
-| Held-out KL | 0,03512 | referencia |
-| Mean KL | 0,03165 | referencia |
-| Top-1 agreement | 91,18% | 100% |
-| Answers (6/7) | 6/7 | 6/7 |
+| Tamano de pesos | 2,57 GB | no disponible |
+| WikiText-2 KL | 0,02650 | referencia (0) |
+| Chat KL | 0,03332 | referencia (0) |
+| Held-out KL | 0,03512 | referencia (0) |
+| Media KL | 0,03165 | referencia (0) |
+| Acuerdo top-1 | 91,18% | 100% |
+| Respuestas correctas | 6/7 | 6/7 |
 | Perplejidad WikiText-2 (H200) | 20,1 | 19,2 |
 | Perplejidad held-out (H200) | 25,1 | 24,2 |
 | Perplejidad WikiText-2 (DGX Spark) | 20,1 | 19,3 |
 | Perplejidad held-out (DGX Spark) | 25,1 | 24,2 |
 
-Las metricas de KL se midieron sobre 80 ventanas de WikiText-2, 39 de chat y 40 ventanas held-out de 512 tokens. Con activaciones de 4 bits (W4A4) en DGX Spark, la perplejidad sube a 21,5 y 27,3 respectivamente.
-
-No se han publicado resultados de benchmarks en la informacion disponible (no hay datos de MMLU, HumanEval, GSM8K ni similares).
+Nota de la tarjeta: el fichero solo redondea pesos; con activaciones también en 4 bits la perplejidad en DGX Spark subía a 21,5 (WikiText-2) y 27,3 (held-out) en lugar de 20,1 y 25,1. No se publican resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: pesos de 2,57 GB; con overhead de activaciones, KV cache y runtime de vLLM se requiere aproximadamente 4-6 GB de VRAM para contexto moderado, y mas para 32768 tokens (no disponible cifra exacta del autor).
-- GPUs recomendadas: NVIDIA H200 (validado por el autor en vLLM 0.35.0) y NVIDIA DGX Spark (validado en benchmarks); requiere soporte NVFP4 (generacion Blackwell).
-- GPUs consumer: no disponible si cabe en RTX 4090 u otras; NVFP4 no es nativo en arquitecturas anteriores a Blackwell, aunque existen emulaciones no documentadas aqui.
-- Opciones de despliegue: vLLM con `--quantization modelopt_fp4` (vLLM 0.35.0 en adelante); llama.cpp, Ollama y TGI no estan documentados en la informacion disponible para este formato.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: los pesos ocupan 2,57 GB; sumando el estado KV para 32768 tokens y el overhead de vLLM, el consumo real depende del batch y de la configuración, pero el checkpoint está pensado para ejecutarse en una única GPU. No se proporciona una cifra exacta de VRAM total.
+- GPU recomendadas según la model card: NVIDIA H200 (vLLM 0.35.0, un solo dispositivo) y NVIDIA DGX Spark. El formato NVFP4 requiere GPUs con soporte de FP4/Blackwell o configuraciones compatibles del motor.
+- GPU de consumo: no se indica compatibilidad con RTX 4090 u otras tarjetas sin soporte nativo de FP4; no disponible.
+- Opciones de despliegue: vLLM con `--quantization modelopt_fp4` (opción documentada en la tarjeta) y transformers como librería declarada. No se mencionan llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no se publican cifras de tokens por segundo en la información proporcionada. Los datos de perplejidad son idénticos en H200 y DGX Spark (20,1 en WikiText-2, 25,1 en held-out), lo que indica que la degradación por cuantización no depende del dispositivo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato/cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| Xylolabs/Qwen3.5-2B-NVFP4 | no disponible (nombre: 2B) | 32768 | NVFP4 W4A16 (2,57 GB) | apache-2.0 | Hugging Face, vLLM |
-| Qwen/Qwen3.5-2B (base) | no disponible | no disponible | BF16 (tamano no disponible) | apache-2.0 | Hugging Face |
-| Qwen3.5-2B cuantizado en otras precisiones | no disponible | no disponible | otros (autor menciona "Other quants") | apache-2.0 | BENCHMARKS.md del autor |
+| Xylolabs/Qwen3.5-2B-NVFP4 | 2B (base Qwen3.5-2B, no verificado) | 32768 | NVFP4 W4A16, 2,57 GB | Apache-2.0 | Cuantización póstrica con métricas KL y perplejidad publicadas |
+| Qwen/Qwen3.5-2B (BF16 original) | 2B | no disponible | BF16 safetensors | Apache-2.0 | Referencia de calidad (perplejidad 19,2 / 24,2 en H200) |
+| Otras cuantizaciones de Qwen3.5-2B | 2B | no disponible | Comparadas en `BENCHMARKS.md` y `accuracy-by-size.csv` | no disponible | La tarjeta incluye gráficas de KL y top-1 por tamaño |
 
-No se dispone de otros modelos comparables con datos en la informacion proporcionada.
+No se han identificado en la información proporcionada otros modelos comparables de terceros con el mismo formato NVFP4 y estas métricas.
 
 ## Limitaciones y advertencias
 
-- Perdida de calidad cuantificada: KL media de 0,03165 frente a BF16 y concordancia top-1 del 91,18%; la perplejidad aumenta de 19,2 a 20,1 en WikiText-2 y de 24,2 a 25,1 en held-out.
-- La variante con activaciones de 4 bits (W4A4) degrada la perplejidad a 21,5 y 27,3; no se distribuye como variante, pero conviene no activarla sin reevaluar.
-- Requiere hardware NVIDIA con soporte NVFP4 (Blackwell); no funciona en arquitecturas anteriores sin emulacion cuya calidad no esta documentada.
-- La licencia apache-2.0 se hereda de la revision fijada del upstream; no se enumeran restricciones adicionales, pero debe verificarse el termino de la model card de Qwen/Qwen3.5-2B.
-- Idiomas soportados no documentados; no se puede asumir cobertura multilingue sin verificacion.
-- Riesgo de alucinacion y sesgos: no documentados; presente en modelos de 2B en produccion.
-- Los pesos se actualizaron el 22 de diciembre de 2026 (escalas compartidas en capas fusionadas por vLLM y sin escalas de activacion); fijar la revision al desplegar.
-- El recuento de parametros no esta verificado; la cita 2B procede del nombre y del modelo base, no de un conteo oficial.
+- Riesgo de alucinación: inherente al modelo base; la cuantización agrava la pérdida de fidelidad (acuerdo top-1 del 91,18% respecto a BF16, no 100%).
+- La cuantización se realizó en grupos de 16 pesos con OBS/GPTQ; los pesos de visión y el proyector permanecen en BF16, por lo que el comportamiento multimodal no está cubierto por las métricas de texto publicadas.
+- El fichero no incluye escalas de activación; usar activaciones en 4 bits degrada notablemente la perplejidad (21,5/27,3 frente a 20,1/25,1 en DGX Spark según la tarjeta).
+- La tarjeta advierte de que el 2026-12-22 se reemplazó `model.safetensors` (capas fusionadas comparten una única escala); descargas anteriores deben repetirse para obtener la versión actual.
+- Compatibilidad limitada al soporte de FP4 en el hardware y en el motor de inferencia: la tarjeta cita vLLM 0.35.0 sobre NVIDIA H200, y otras configuraciones no están verificadas.
+- Idiomas soportados y restricciones adicionales de la licencia del modelo base: no disponibles; la licencia apache-2.0 proviene de la revisión fijada del modelo upstream.
+- El recuento de parámetros de Hugging Face está sin verificar; no se debe deducir el tamaño del modelo a partir de ese campo.
+- No se documentan sesgos conocidos ni evaluación de seguridad en la información proporcionada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/Qwen3.5-2B-NVFP4
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- Revision fijada del base: https://huggingface.co/Qwen/Qwen3.5-2B/tree/15852e8c16360a2fea060d615a32b45270f8a8fc
-- Guia de ejecucion (Model Zoo): https://modelzoo.xylolabs.com/m/qwen3.5-2b-nvfp4/
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B/tree/15852e8c16360a2fea060d615a32b45270f8a8fc
+- Model card upstream: https://huggingface.co/Qwen/Qwen3.5-2B/blob/15852e8c16360a2fea060d615a32b45270f8a8fc/README.md
+- Guía de ejecución de Xylolabs: https://modelzoo.xylolabs.com/m/qwen3.5-2b-nvfp4/
 - vLLM: https://github.com/vllm-project/vllm
-- Repositorio de Xylolabs (tensix-bfp-gptq): https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks del autor: [BENCHMARKS.md](https://huggingface.co/Xylolabs/Qwen3.5-2B-NVFP4/blob/main/BENCHMARKS.md)
-- Datos de precision por tamano: [accuracy-by-size.csv](https://huggingface.co/Xylolabs/Qwen3.5-2B-NVFP4/blob/main/accuracy-by-size.csv)
+- Repositorio de herramientas Xylolabs (referenciado en los assets): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Benchmarks: https://huggingface.co/Xylolabs/Qwen3.5-2B-NVFP4/blob/main/BENCHMARKS.md
+- Datos brutos de precisión por tamaño: https://huggingface.co/Xylolabs/Qwen3.5-2B-NVFP4/blob/main/accuracy-by-size.csv

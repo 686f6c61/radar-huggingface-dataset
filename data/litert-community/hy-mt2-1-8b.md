@@ -1,108 +1,109 @@
 # litert-community/Hy-MT2-1.8B
 
 ## Resumen
+Hy-MT2-1.8B es un modelo de traduccion automatica multilingue desarrollado por Tencent, distribuido como base `tencent/Hy-MT2-1.8B` y convertido aqui por la comunidad `litert-community` al formato LiteRT-LM (`.litertlm`) para inferencia on-device con el runtime LiteRT-LM de Google. Cubre 33 idiomas y esta afinado para seguir instrucciones de traduccion en lugar de mantener conversacion, por lo que su uso previsto es traducir un texto con una instruccion concreta en un unico turno.
 
-Hy-MT2-1.8B es un modelo de traduccion multilingue desarrollado por Tencent, publicado originalmente en formato nativo bajo el identificador `tencent/Hy-MT2-1.8B`. La ficha que nos ocupa, `litert-community/Hy-MT2-1.8B`, es la conversion de ese modelo al formato LiteRT-LM (`.litertlm`) realizada por la comunidad LiteRT para ejecucion local en dispositivos (on-device / edge) con el runtime LiteRT-LM de Google.
+Arquitectonicamente es un transformer denso de la familia `hunyuan_v1_dense`: 32 capas, dimension oculta 2048, 16 cabezas de consulta y 4 de clave/valor (GQA) con QK-norm, `head_dim` 128, vocabulario de 120.818 tokens y embeddings atados, con 2,04.000 millones de parametros totales. La version publicada en este repositorio aplica cuantizacion int8 dinamica en el momento de la exportacion (capas lineales y embedding), reduciendo los pesos a un fichero de 1,83 GB.
 
-El modelo es un transformer denso de la familia `hunyuan_v1_dense` con 2.040 millones de parametros, 32 capas, dimension oculta de 2048, 16 cabezas de consulta y 4 de clave/valor (GQA), head_dim 128 y vocabulario de 120.818 tokens con embeddings atados. Cubre 33 idiomas y esta afinado especificamente para seguir instrucciones de traduccion en lugar de mantener conversacion libre.
-
-Su relevancia actual radica en que demuestra que se puede llevar un modelo de traduccion de 2B a moviles y portatiles mediante cuantizacion int8 dinamica en tiempo de exportacion (pesos de 1,83 GB), con velocidades medidas de 150,7 tokens/s en un Mac Studio M4 Max y 27,4 tokens/s en un Galaxy S26. La model card incluye ademas un aviso relevante sobre un fallo conocido en prompts largos en GPU y proporciona una variante corregida del fichero.
+Su relevancia ahora es que lleva un modelo de traduccion de calidad a dispositivos con recursos limitados (telefonos, portatiles, CPUs) sin depender de servidores, con licencia Apache 2.0 y dos variantes de fichero: una generica y otra con correccion para prompts largos en GPU. La model card documenta metricas reales de velocidad en Galaxy S26 (GPU: 27,4 tok/s de decodificacion, 579 tok/s de prefill, TTFT de 1,80 s) y Mac Studio M4 Max (GPU: 150,7 tok/s de decodificacion, 2.332 tok/s de prefill, TTFT de 116 ms).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (`hunyuan_v1_dense`), 32 capas, hidden 2048, GQA (16 cabezas query / 4 KV) con QK-norm, head_dim 128, embeddings atados |
-| Parametros totales | 2,04 B (2.040 millones) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 4.096 tokens (segun la model card) |
-| Tipos de cuantizacion | int8 dinamica en tiempo de exportacion (lineares y embedding); activaciones fp16 por defecto o fp32 |
+| Arquitectura | Transformer denso (`hunyuan_v1_dense`): 32 capas, hidden 2048, 16 query / 4 KV heads (GQA) con QK-norm, `head_dim` 128, embeddings atados |
+| Parametros totales | 2,04.000 millones (2,04 B segun la model card) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 4.096 tokens (mencionado en la model card) |
+| Tipos de cuantizacion | int8 dinamica en exportacion (capas lineales + embedding); en este repositorio solo se publican ficheros `.litertlm` int8 |
 | Idiomas soportados | 33: zh, en, fr, pt, es, ja, tr, ru, ar, ko, th, it, de, vi, ms, id, tl, hi, pl, cs, nl, km, my, fa, gu, ur, te, mr, he, bn, ta, uk, bo, kk, mn, ug |
-| Licencia | Apache-2.0 |
-| Formato de pesos | LiteRT-LM (`.litertlm`), 1,83 GB por fichero |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.litertlm` (LiteRT-LM); el modelo base en Hugging Face es `tencent/Hy-MT2-1.8B` |
 
-Ficheros publicados:
+Ficheros disponibles en el repositorio:
 
 | Fichero | Receta | Tamano |
 |---|---|---|
-| `Hy-MT2-1.8B_int8.litertlm` | int8 dinamica en exportacion (lineares + embedding) | 1,83 GB |
-| `Hy-MT2-1.8B_int8_long_prompt_fix.litertlm` | mismos pesos que el anterior; recomendado para prompts de mas de aproximadamente 2.048 tokens en GPU | 1,83 GB |
+| `Hy-MT2-1.8B_int8.litertlm` | int8 dinamica en exportacion; GPU de telefono, prompts de hasta 2.048 tokens, o CPU | 1,83 GB |
+| `Hy-MT2-1.8B_int8_long_prompt_fix.litertlm` | mismos pesos, tokenizador y plantilla de chat; recomendado en GPU de Mac con prompts largos | 1,83 GB |
 
 ## Arquitectura y entrenamiento
+El modelo base es un transformer denso `hunyuan_v1_dense` de 2,04 B de parametros con 32 capas, hidden size 2048, atencion GQA (16 cabezas de consulta, 4 de clave/valor), QK-norm y `head_dim` 128. El vocabulario tiene 120.818 tokens y los embeddings estan atados a la capa de salida. La model card lo describe como un modelo de traduccion "fast-thinking": esta afinado para seguir instrucciones de traduccion, no para conversacion general, y recomienda iniciar un chat nuevo por cada traduccion.
 
-Hy-MT2-1.8B es un transformer denso de 32 capas con atencion por grupos de consultas (16 cabezas query, 4 cabezas key/value), head_dim de 128, normalizacion QK y embeddings atados con un vocabulario de 120.818 tokens. La model card solo describe la arquitectura y las cifras de parametros; no se especifican en la informacion disponible ni el volumen de tokens de entrenamiento ni la composicion del dataset ni si hubo etapas de RLHF o DPO.
+La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. Si se documenta la conversion a LiteRT-LM: los pesos se exportan con cuantizacion int8 dinamica en lineales y embedding, y el 2026-10-06 se aplico una reescritura del grafo GPU (`--apply_gpu_composites`) que sustituye las dos escrituras `DYNAMIC_UPDATE_SLICE` de cache KV por capa por un `STABLEHLO_COMPOSITE odml.cache_update`, convierte los productos de atencion `BATCH_MATMUL(adjY)` en `odml.runtime_bmm`, anade una entrada de firma `param_tensor` INT32[1,1,1,7] y una firma de prefill de 16 tokens (`prefill_16`) reutilizando los mismos buffers de pesos. Todos los demas bytes del bundle son identicos al fichero anterior.
 
-La innovacion principal de esta ficha comunitaria no reside en el entrenamiento del modelo, sino en su exportacion a LiteRT-LM para inferencia en dispositivo con cuantizacion int8 dinamica aplicada en tiempo de exportacion. La version del 6 de octubre de 2026 incluye una reescritura del grafo de prefill/decode para GPU: las dos escrituras `DYNAMIC_UPDATE_SLICE` de KV-cache por capa se consolidan en una unica `odml.cache_update` (STABLEHLO_COMPOSITE), los productos de atencion `BATCH_MATMUL(adjY)` pasan a `odml.runtime_bmm`, se anade una entrada de firma `param_tensor` de tipo INT32[1,1,1,7] que el runtime rellena con inicio y fin, y se incorpora una firma `prefill_16` (copia de `prefill_128` que comparte todos los buffers de pesos). Segun la model card, estos cambios no alteran las respuestas: en GPU sobre Mac las respuestas resultaron identicas byte a byte entre versiones.
+La diferencia entre las dos variantes reside en el manejo de prompts largos en GPU: con el fichero generico, en pruebas sobre Mac Studio M4 Max con LiteRT-LM 0.21.0, un numero de 48 digitos no se conservo en ninguna de 9 pruebas de aproximadamente 2.300 a 3.500 tokens, y un numero de 12 digitos se conservo en 1 de 9; con `Hy-MT2-1.8B_int8_long_prompt_fix.litertlm` ambos numeros se conservaron sin cambios en 9 de 9. En nueve textos largos de 2.300 a 2.500 tokens, el fichero corregido escribio un nombre de persona de dos formas distintas en 4 de 302 parrafos, frente a 23 con el generico.
 
 ## Capacidades
-
-- Traduccion multilingue entre 33 idiomas, incluyendo chino, ingles, espanol, frances, portugues, aleman, japones, coreano, arabe, ruso, hindi, turco y un largo etcetera de idiomas de distintos alfabetos y familias.
-- Seguimiento de instrucciones de traduccion: admite instrucciones en el prompt, texto de contexto y listas de terminos dados (glosarios) que deben respetarse en la traduccion.
-- Modelo de traduccion, no de chat: la instruccion y el texto a traducir se envian en un unico mensaje y cada texto requiere una conversacion nueva.
-- Ejecucion en dispositivo (edge) mediante el runtime LiteRT-LM, con delegacion de operaciones a GPU (1518 operaciones delegadas segun las mediciones de la model card) o ejecucion en CPU.
-- Inferencia web: la model card enlaza una demo de chat LiteRT-LM que carga el fichero int8 y lo ejecuta con WebGPU.
-- No se documentan capacidades de razonamiento general, generacion de codigo, uso de herramientas (tool calling), vision, audio ni agentes multi-paso; el pipeline declarado es `translation`.
+- Traduccion automatica multilingue en 33 idiomas, incluidos chino, ingles, espanol, frances, portugues, japones, coreano, arabe, tailandes, vietnamita, hindi, urdu, bengali, tamil, persa, hebreo, ucraniano, tibetano, kazajo, mongol y uigur.
+- Seguimiento de instrucciones de traduccion con contexto y listas de terminos dados (glosarios) en el prompt.
+- Procesamiento de un unico turno con instruccion y texto en el mismo mensaje; inicia un chat nuevo por cada traduccion.
+- Preservacion de numeros largos y nombres en prompts de hasta aproximadamente 2.048 tokens con el fichero generico, y con correccion documentada hasta 3.500 tokens con la variante `long_prompt_fix` en GPU.
+- Ejecucion on-device via LiteRT-LM en GPU y CPU de telefono y ordenador, y demo web con WebGPU.
+- Sin soporte documentado de tool calling, function calling, agentes, vision ni audio.
+- No es un modelo de chat: un segundo mensaje en el mismo chat falla segun la model card.
 
 ## Casos de uso
-
-- Traduccion offline en movil: el modelo cabe en un telefono con una huella de 1,83 GB y ofrece 27,4 tokens/s en decode sobre GPU (Galaxy S26) y 14,4 tokens/s en CPU, lo que permite subtitular o traducir textos sin conexion y sin salida de datos del dispositivo.
-- Localizacion de productos e interfaces en 33 idiomas: con soporte para instrucciones de traduccion y glosarios, se pueden mantener terminos de marca y cadenas de interfaz consistentes entre idiomas dentro de un pipeline de localizacion.
-- Traduccion con terminologia controlada: la capacidad de recibir una lista de terminos en el prompt permite forzar traducciones especificas de terminologia tecnica o legal, un requisito habitual en documentacion regulatoria.
-- Procesamiento por lotes en portatiles sin GPU dedicada: las cifras medidas en Mac Studio M4 Max (prefill 2.332 tokens/s, decode 150,7 tokens/s, TTFT de 31 ms con prefill de 16 tokens) lo hacen apto para traducir volumenes medios de texto en equipos de escritorio.
-- Traduccion en navegadores mediante WebGPU: la demo oficial de LiteRT-LM permite ejecutar el modelo cliente-side, util para herramientas web de traduccion sin backend ni coste de servidor.
-- Traduccion en dispositivos industriales o embebidos: la ejecucion sobre Raspberry Pi 5 tambien esta documentada en la model card (aunque las cifras corresponden al fichero anterior), lo que abre el uso en kioscos, terminales o equipos con conectividad limitada.
-- Preprocesado multilingue en pipelines RAG o de analisis de datos cuando no se necesita un LLM general: un traductor pequeno y rapido puede normalizar contenidos a un idioma comun antes de pasarlos a otro modelo.
+- Traduccion en el telefono sin conexion: app movil que traduce textos de hasta 2.048 tokens usando `Hy-MT2-1.8B_int8.litertlm` en la GPU del dispositivo (27,4 tok/s de decodificacion y TTFT de 1,80 s en Galaxy S26), sin enviar datos a servidores.
+- Traduccion de documentos tecnicos con glosario: el modelo sigue instrucciones que incluyen una lista de terminos obligatorios, lo que permite mantener terminologia coherente en manuales y fichas de producto.
+- Traduccion asistida en portatiles: ejecucion en la GPU de un Mac con LiteRT-LM 0.21.0 (150,7 tok/s en M4 Max) para traducir articulos o correos en lote, empleando la variante `long_prompt_fix` cuando el prompt supere 2.048 tokens.
+- Localizacion de interfaz y cadenas cortas: traduccion de tuits, mensajes de UI o notificaciones en 33 idiomas dentro de una app movil, con una llamada por texto.
+- Traduccion en entornos con CPU: despliegue en dispositivos sin GPU (14,4 tok/s y TTFT de 4,43 s en Galaxy S26 con CPU), adecuado para traducir fragmentos breves en segundo plano.
+- Procesamiento de correspondencia multilingue con datos sensibles: traduccion local de identificadores, numeros de referencia o datos personales sin salida a la red; la variante `long_prompt_fix` conserva numeros de 48 y 12 digitos sin cambios en pruebas de 2.300 a 3.500 tokens.
+- Demo y evaluacion rapida: uso del chat web de LiteRT-LM con WebGPU para probar traducciones en navegador con una descarga de 1,83 GB.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks de calidad (BLEU, COMET, MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card si documenta mediciones de rendimiento en dispositivo:
 
-No se han publicado resultados de benchmarks academicos (MMLU, FLORES, WMT, etc.) en la informacion disponible. La model card si incluye mediciones de rendimiento en dispositivo y una evaluacion cualitativa:
+| Dispositivo | Runtime y hardware | Decode (tok/s) | Prefill (tok/s) | TTFT | Notas |
+|---|---|---:|---:|---:|---|
+| Galaxy S26 | LiteRT-LM prebuilt 2026-09-18, GPU | 27,4 | 579 | 1,80 s | 1.518 ops delegadas (2026-10-05) |
+| Mac Studio M4 Max | LiteRT-LM 0.17.1, GPU | 150,7 | 2.332 | 116 ms | 1.518 ops delegadas (2026-10-05) |
+| Galaxy S26 | LiteRT-LM prebuilt 2026-09-18, CPU | 14,4 | 237 | 4,43 s | (2026-10-05) |
 
-| Plataforma | Modo | Prefill (tok/s) | Decode (tok/s) | TTFT | Notas |
-|---|---|---|---|---|---|
-| Mac Studio M4 Max (fichero nuevo) | GPU, fp16 | 2.332 | 150,7 | 31 ms (prefill 16 tokens) | 1.518 operaciones delegadas; 6/8 respuestas finales correctas |
-| Mac Studio M4 Max (fichero anterior) | GPU, fp16 | 2.014 | 103,5 | 76 ms (prefill 16 tokens) | 6/8 respuestas finales correctas |
-| Galaxy S26 | GPU | 579 | 27,4 | 1,80 s | 1.518 operaciones delegadas |
-| Galaxy S26 | CPU | 237 | 14,4 | 4,43 s | — |
+Pruebas de robustez en prompts largos (Mac Studio M4 Max, LiteRT-LM 0.21.0, 2026-12-24; no ejecutadas en telefono, sin medir velocidad):
 
-Prueba cualitativa de prompts largos (Mac Studio M4 Max, LiteRT-LM 0.21.0, 2026-12-24): con 9 prompts de entre 2.300 y 3.500 tokens, la variante `long_prompt_fix` devolvio intactos el numero de 48 digitos y el de 12 digitos en las 9 pruebas, mientras que `Hy-MT2-1.8B_int8.litertlm` no acerto el numero de 48 digitos en ninguna y el de 12 en una. En 9 textos largos (2.300-2.500 tokens, demasiado largos para traducirse completos dentro del contexto de 4.096 tokens), la variante corregida mostro incoherencias en el nombre de una persona en 4 de los 302 parrafos terminados por ambos ficheros, frente a 23 con la variante original.
+| Prueba | `_int8.litertlm` | `_int8_long_prompt_fix.litertlm` |
+|---|---:|---:|
+| Numero de 48 digitos conservado (9 prompts de 2.300 a 3.500 tokens) | 0/9 | 9/9 |
+| Numero de 12 digitos conservado (9 prompts de 2.300 a 3.500 tokens) | 1/9 | 9/9 |
+| Nombre de persona escrito de dos formas en un parrafo (9 textos de 2.300 a 2.500 tokens) | 23 de 302 parrafos | 4 de 302 parrafos |
+
+Verificacion de equivalencia tras la reescritura del grafo GPU del 2026-10-06: respuestas identicas byte a byte entre ficheros con activaciones fp32 y fp16 (8/8 preguntas y 9/9 prompts en GPU de Mac; 9/9 prompts en CPU), y `prefill_16` da salida identica bit a bit a `prefill_128` en 2 de 2 casos. El nuevo fichero ocupa 1.827.026.224 bytes (sha256 `275ff52bf04c4d577e1bf48733daa77d873d78b0637841574d7a10e1560a011a`) frente a 1.815.622.960 bytes del anterior (sha256 `529e6d378df5869d89a5a08717c06604105a32d8a4dab4800175d6baabc4da50`). En CPU de Mac sin cache de pesos, el fichero nuevo tarda mas en cargar y usa mas memoria.
 
 ## Requisitos de hardware
-
-- VRAM/espacio de almacenamiento para inferencia: cada fichero `.litertlm` ocupa 1,83 GB en int8. El repo completo pesa 9,1 GB (incluye ambos ficheros y otros artefactos).
-- GPU de escritorio y workstation: Mac Studio M4 Max es la referencia medida (GPU, 150,7 tokens/s en decode). No hay cifras publicadas para A100, H100 o RTX 4090.
-- GPU de movil: Galaxy S26 con delegacion completa de 1.518 operaciones y 27,4 tokens/s en decode.
-- CPU: Galaxy S26 en CPU alcanza 14,4 tokens/s en decode; tambien hay mediciones en Raspberry Pi 5 con el fichero anterior (sin cifras en la informacion disponible).
-- Cabe en GPU consumer y en telefonos: si, con 1,83 GB de pesos en int8; las cifras reales medidas son moviles de gama alta y Mac con M4 Max.
-- Opciones de despliegue: runtime LiteRT-LM (`.litertlm`), demo web con WebGPU, y conversiones derivadas del modelo base `tencent/Hy-MT2-1.8B` si se opta por el formato nativo.
-- Latencia y throughput: TTFT de 31 ms a 76 ms en Mac (prefill de 16 tokens) y 1,80 s en Galaxy S26 con GPU; prefill de 2.332 tokens/s en Mac GPU.
-- Nota: la model card advierte de que en Mac CPU sin cache de pesos el fichero nuevo tarda mas en cargar y usa mas memoria que el anterior.
+- VRAM o memoria necesaria: los ficheros int8 pesan 1,83 GB (1.827.026.224 bytes en la revision del 2026-10-06); la memoria total en ejecucion sera mayor por la cache KV y las activaciones, aunque la model card no da una cifra exacta.
+- GPU recomendadas: cualquier GPU movil o de sobremesa soportada por LiteRT-LM. Se documentan Galaxy S26 (GPU y CPU) y Mac Studio con M4 Max (GPU y CPU).
+- Cabe en GPU de consumo: si, al tratarse de un fichero de 1,83 GB compatible con telefono; la model card no lista tarjetas concretas como RTX 4090.
+- Opciones de despliegue: runtime LiteRT-LM (binario prebuilt o version 0.21.0 para GPU de Mac), demo web de LiteRT-LM con WebGPU, y el modelo base `tencent/Hy-MT2-1.8B` para otros runtimes no detallados. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput documentados: Galaxy S26 GPU 27,4 tok/s decode, 579 tok/s prefill, TTFT 1,80 s; Galaxy S26 CPU 14,4 tok/s decode, 237 tok/s prefill, TTFT 4,43 s; Mac Studio M4 Max GPU 150,7 tok/s decode, 2.332 tok/s prefill, TTFT 116 ms. No se midio velocidad en las pruebas de prompts largos.
+- Caveat de hardware: en CPU de Mac sin cache de pesos, la revision con reescritura del grafo GPU tarda mas en cargar y consume mas memoria.
 
 ## Comparativa con modelos similares
+No se han proporcionado datos de modelos comparables (mismo tamano o misma tarea) en la informacion disponible; no hay cifras de calidad que permitan comparar con alternativas de traduccion multilingue.
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Ejecucion en dispositivo | Benchmarks publicados en la ficha |
+| Modelo | Parametros | Contexto | Formato | Licencia | Rendimiento | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Hy-MT2-1.8B (LiteRT-LM, esta ficha) | 2,04 B densos | 4.096 | 33 | Apache-2.0 | Si (LiteRT-LM, WebGPU, Android) | No disponibles |
-| tencent/Hy-MT2-1.8B (original) | 2,04 B densos | No disponible | 33 | Apache-2.0 | Requiere conversion | No disponibles en esta informacion |
-| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone en la informacion proporcionada de datos sobre traductores comparables (NLLB, MADLAD, Tower, SeamlessM4T u otros) que permitan una comparativa numerica rigurosa; unicamente se confirma que el modelo base y esta conversion comparten arquitectura y licencia.
+| Hy-MT2-1.8B (`litert-community/Hy-MT2-1.8B`) | 2,04 B (denso) | 4.096 | `.litertlm` int8, 1,83 GB | Apache 2.0 | 27,4 tok/s en Galaxy S26 GPU; 150,7 tok/s en M4 Max GPU | Hugging Face, demo web |
+| `tencent/Hy-MT2-1.8B` (modelo base) | 2,04 B (denso) | no disponible | no disponible | Apache 2.0 | no disponible | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- Fallo conocido en GPU con prompts largos: `Hy-MT2-1.8B_int8.litertlm` puede alterar nombres y numeros largos, sin lanzar error, cuando el prompt (instruccion, texto de fondo, terminos y texto a traducir) supera aproximadamente 2.048 tokens. Para esos casos hay que usar `Hy-MT2-1.8B_int8_long_prompt_fix.litertlm`.
-- Incluso la variante corregida mostro incoherencias en nombres propios en 4 de 302 parrafos con textos de 2.300 a 2.500 tokens; la coherencia de entidades en textos largos no es perfecta.
-- Contexto limitado a 4.096 tokens: los textos largos no pueden traducirse completos en una sola pasada y requieren troceado.
-- No es un modelo de chat: un segundo mensaje en la misma conversacion falla; cada texto requiere una conversacion nueva y la instruccion y el texto deben ir en un unico mensaje.
-- Riesgo de alucinacion y de errores en cifras y nombres propios, documentado explicitamente por el autor en el aviso de la model card.
-- Las mediciones de rendimiento corresponden a plataformas concretas (Galaxy S26, Mac Studio M4 Max, Raspberry Pi 5) y a versiones concretas del runtime (LiteRT-LM 0.17.1, 0.21.0, prebuilt-adac974b); no hay garantia de extrapolacion a otros hardware o versiones.
-- No se han publicado benchmarks academicos; la idoneidad frente a otras opciones debe validarse con una evaluacion propia en el dominio objetivo.
-- Licencia Apache-2.0, permisiva para uso comercial, pero conviene verificar los terminos del modelo base `tencent/Hy-MT2-1.8B` y del runtime LiteRT-LM antes de distribuir productos.
-- Las dos entradas de la tabla de ficheros tienen el mismo tamano (1,83 GB) pero distinto sha256; hay que fijar el hash en despliegue reproducible. El fichero actual (2026-10-06) tiene sha256 `275ff52bf04c4d577e1bf48733daa77d873d78b0637841574d7a10e1560a011a` y 1.827.026.224 bytes.
+- No es un modelo de chat: la model card indica que un segundo mensaje en el mismo chat falla; debe iniciarse un chat nuevo por cada traduccion.
+- El fichero `Hy-MT2-1.8B_int8.litertlm` puede alterar nombres y numeros largos sin dar error en GPU cuando el prompt (instruccion, contexto o terminos y texto a traducir) supera aproximadamente 2.048 tokens. Para prompts mas largos debe usarse `Hy-MT2-1.8B_int8_long_prompt_fix.litertlm`.
+- Incluso con la variante corregida se observaron inconsistencias en nombres propios: 4 de 302 parrafos con un nombre escrito de dos formas, frente a 23 con el fichero generico.
+- El contexto maximo es de 4.096 tokens; textos de 2.300 a 2.500 tokens ya no pueden traducirse completos dentro de esa ventana.
+- La model card no documenta sesgos, tasas de alucinacion ni calidad por par de idiomas; el riesgo de error en numeros y nombres esta evidenciado en las pruebas citadas.
+- La variante `long_prompt_fix` se probo solo en Mac Studio M4 Max con LiteRT-LM 0.21.0; los resultados en telefono no estan verificados.
+- En CPU de Mac sin cache de pesos, la revision nueva carga mas despacio y usa mas memoria.
+- Licencia Apache 2.0: permite uso comercial con atribucion y avisos correspondientes; el repositorio no anade restricciones documentadas adicionales.
+- El fichero y algunos resultados de prueba son recientes (diciembre de 2026) y las cifras de velocidad corresponden a versiones concretas de LiteRT-LM (0.17.1 y binario prebuilt de 2026-09-18), por lo que pueden variar entre versiones.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/litert-community/Hy-MT2-1.8B
+- Repositorio Hugging Face: https://huggingface.co/litert-community/Hy-MT2-1.8B
 - Modelo base: https://huggingface.co/tencent/Hy-MT2-1.8B
+- Demo web de LiteRT-LM: https://google-ai-edge.github.io/LiteRT-LM/web_demos/chat/index.html?model=litert-community/Hy-MT2-1.8B
 - Runtime LiteRT-LM: https://github.com/google-ai-edge/litert-lm
-- Demo web LiteRT-LM: https://google-ai-edge.github.io/LiteRT-LM/web_demos/chat/index.html?model=litert-community/Hy-MT2-1.8B
-- Ficha de compatibilidad en dispositivo (edge-compat): https://github.com/john-rocky/edge-compat/blob/main/cards/hy-mt2-1.8b-int8/CARD.md
+- Registro de pruebas edge-compat: https://github.com/john-rocky/edge-compat/blob/main/cards/hy-mt2-1.8b-int8/CARD.md
+- Fichero `Hy-MT2-1.8B_int8_long_prompt_fix.litertlm`: https://huggingface.co/litert-community/Hy-MT2-1.8B/blob/main/Hy-MT2-1.8B_int8_long_prompt_fix.litertlm
+- Fichero `Hy-MT2-1.8B_int8.litertlm`: https://huggingface.co/litert-community/Hy-MT2-1.8B/blob/main/Hy-MT2-1.8B_int8.litertlm

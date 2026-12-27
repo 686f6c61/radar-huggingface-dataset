@@ -5,7 +5,7 @@
   "author": "Preemus",
   "url": "https://huggingface.co/Preemus/marinemetrics-phone-models",
   "created_at": "2026-12-26T22:35:48.000Z",
-  "updated_at": "2026-12-26T22:45:26.000Z",
+  "updated_at": "2026-12-27T00:35:43.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "zero-shot-image-classification",
@@ -13,14 +13,6 @@
   "languages": [],
   "tags": [
     "onnx",
-    "biology",
-    "fish",
-    "hawaii",
-    "species-identification",
-    "mobile",
-    "zero-shot-image-classification",
-    "base_model:imageomics/bioclip-2.5-vith14",
-    "base_model:quantized:imageomics/bioclip-2.5-vith14",
     "license:mit",
     "region:us"
   ],

@@ -2,87 +2,86 @@
 
 ## Resumen
 
-VibeVoice-1.5B-nbx es un modelo de sintesis de voz (text-to-speech) publicado por Neurobrix como adaptacion del modelo base microsoft/VibeVoice-1.5B, con licencia MIT y acceso restringido en Hugging Face. Segun los metadatos disponibles, la ficha no aporta informacion sobre arquitectura, datos de entrenamiento ni evaluaciones propias: es un modelo de la categoria text-to-speech con un tamano nominal de 1.5B parametros derivado del identificador.
+VibeVoice-1.5B-nbx es un paquete de inferencia local del modelo de texto a voz VibeVoice-1.5B de Microsoft, publicado por Neurobrix bajo el identificador `Neurobrix/VibeVoice-1.5B-nbx`. No es un modelo nuevo: es una reempaquetado y optimizacion del checkpoint oficial `microsoft/VibeVoice-1.5B` que sustituye la ruta de ejecucion original por kernels Triton y una libreria propia (`neurobrix`), pensada para ejecucion local sin depender de los servicios gestionados del modelo base.
 
-La particularidad de esta variante es el empaquetado: los tags indican integracion con Triton y con la libreria neurobrix (campo "library: neurobrix"), orientada a inferencia local. Esto sugiere un formato de pesos optimizado para ejecucion en GPU mediante kernels Triton, en lugar de los formatos convencionales safetensors, GGUF o TensorRT.
+El interes practico esta en que traslada un sistema TTS de 1.500 millones de parametros a entornos de desarrollo e investigacion donde se quiere control total del pipeline y no se desea mantener dependencias pesadas de frameworks propietarios. El repositorio ocupa 5,9 GB, lo que indica pesos almacenados en precision de 16 bits sin cuantizacion adicional.
 
-Es relevante para desarrolladores que evaluan alternativas de TTS ejecutables en local con pila de inferencia propia de Neurobrix, pero conviene advertir que la informacion publicada es muy escasa: no hay idiomas declarados, ni cuantizaciones documentadas, ni benchmarks, y el acceso requiere aceptar condiciones en Hugging Face. El repositorio ocupa 23.1 GB, lo que es coherente con multiples precisiones de un modelo de 1.5B.
+El modelo base esta asociado al pipeline `text-to-speech` de Hugging Face y se distribuye con licencia MIT, aunque el acceso al repositorio esta restringido (gated) y requiere aceptar condiciones en la plataforma antes de la descarga. La informacion publicada no detalla la arquitectura interna mas alla de la inferencia Triton, ni los idiomas soportados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 1.5B (segun el identificador del modelo; no confirmado en especificaciones publicadas) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (envuelve el modelo base text-to-speech de Microsoft; inferencia acelerada con kernels Triton) |
+| Parametros totales | 1.500 millones (segun el nombre del checkpoint) |
+| Parametros activos | no aplica (no es un modelo MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (el repositorio ocupa 5,9 GB, coherente con pesos sin cuantizar en 16 bits) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible en detalle; empaquetado para la libreria neurobrix con kernels Triton, tamano de repo 23.1 GB |
-
-Otros metadatos: pipeline declarado text-to-speech, modelo base microsoft/VibeVoice-1.5B (finetune), region us, acceso restringido (gated), 701 descargas y 0 likes en el momento de la consulta.
+| Formato de pesos | safetensors no confirmado; el repo se distribuye mediante la libreria `neurobrix` (contiene pesos y artefactos de inferencia) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la informacion disponible. El modelo se presenta como un finetune del base microsoft/VibeVoice-1.5B, por lo que hereda la arquitectura del original, pero esta ficha no documenta si es un transformer autoregresivo, un modelo de difusion, un modelo hibrido ni el mecanismo de generacion de audio empleado.
+La ficha del repositorio no publica detalles sobre la arquitectura del transformer ni sobre el proceso de entrenamiento: no se indica numero de tokens de entrenamiento, composicion del dataset, ni si se aplico RLHF o DPO. La unica informacion tecnica verificable es que el proyecto se integra mediante la libreria `neurobrix`, con kernels Triton para la ejecucion local de inferencia, y que el modelo base es `microsoft/VibeVoice-1.5B`, un sistema de texto a voz.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens, la composicion del dataset, el uso de RLHF o DPO, ni sobre la naturaleza del ajuste realizado por Neurobrix (posiblemente un cambio de formato o de motores de ejecucion, no necesariamente de pesos). La unica innovacion observable en los metadatos es el soporte de inferencia con Triton dentro de la libreria neurobrix.
+El valor anadido de esta version es de infraestructura, no de modelado: empaqueta el checkpoint con una ruta de ejecucion optimizada para GPU locales. La portada del repo no aclara si el proceso de exportacion altero pesos, precision numerica o tokenizador respecto al original.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) a partir de texto, segun el pipeline declarado.
-- Inferencia local con la libreria neurobrix y kernels Triton.
-- Capacidades multilingues: no disponible, no se declaran idiomas.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes o razonamiento multi-paso: no disponible y no esperable en un modelo de TTS.
-- Capacidades de vision, audio de entrada o modo de pensamiento: no disponible.
-- Control de hablante, emocion, prosodia o clonacion de voz: no disponible en la informacion proporcionada.
+- Sintesis de voz a partir de texto (pipeline `text-to-speech`).
+- Generacion de audio a partir de secuencias de texto: es la unica capacidad declarada explicitamente en el repo.
+- Inferencia local con aceleracion Triton sobre GPU.
+- Integracion con la libreria `neurobrix` como interfaz de carga del modelo.
+- Capacidad de tool calling, uso de agentes, razonamiento multi-paso o vision: no disponible; el modelo es exclusivamente TTS.
+- Capacidad multilingue: no disponible (el campo de idiomas no esta informado).
+- Modo thinking, vision o audio de entrada: no disponible; solo salida de audio sintetizado.
 
 ## Casos de uso
 
-- Audiolibros y narracion de contenido largo: un TTS de 1.5B parametros permite generar locucion en local para articulos y libros, evitando costes por llamada de APIs de terceros.
-- Generacion de voz para video y podcasts en produccion editorial: el empaquetado con Triton y neurobrix apunta a despliegue en servidor GPU propio, util cuando hay que procesar volumenes altos de guion.
-- Accesibilidad: lectura de textos y documentos para personas con discapacidad visual, ejecutada en infraestructura local con control total de los datos.
-- Prototipado de asistentes conversacionales: el modelo actua como capa de salida de voz en pipelines donde el texto lo genera un LLM aparte, manteniendo el modelo de lenguaje y el TTS desacoplados.
-- Sistemas offline o con requisitos de privacidad: al ser inferencia local con licencia MIT, encaja en entornos sin salida a internet o con datos subjectos a normativa estricta de proteccion.
-- Investigacion en sintesis de voz: sirve como punto de partida para benchmarking de motores de ejecucion (Triton frente a otras pilas) y para estudios comparativos con VibeVoice-1.5B en su formato original.
-- Generacion de avisos y locuciones dinamicas: en plataformas de transporte, retail o telefonia, sintetizar mensajes variables en tiempo de ejecucion sin depender de servicios externos.
+- Narracion automatizada de contenidos largos: el modelo genera audios a partir de articulos, guiones o documentacion tecnica, y la ventaja de su ruta Triton es que reduce la friccion para ejecutarlo en la propia maquina del creador sin APIs externas.
+- Accesibilidad: conversion a voz de textos academicos o administrativos para lectores con discapacidad visual, con un coste marginal nulo por caracter una vez montado el entorno local.
+- Prototipado de asistentes conversacionales: la salida de texto de un LLM se pasa a VibeVoice para obtener respuestas habladas en entornos cerrados o sin conexion.
+- Sistemas de avisos y mensajes dinamicos: generacion bajo demanda de locuciones con variables (nombres, cifras, fechas) en plataformas internas, evitando almacenar cada clip preestablecido.
+- Investigacion en TTS y evaluacion comparativa: al poder modificar y medir la ruta de inferencia con Triton, sirve como banco de pruebas para experimentos de latencia, precision numerica y throughput frente al repo original de Microsoft.
+- Doblaje y maquetacion de video en entornos de estudio: como pieza del pipeline de produccion local, donde el material no puede salir a servicios en la nube por motivos contractuales o de derechos.
+- Generacion de podcasts o material didactico automatizado a partir de guiones JSON, con la ventaja de licencia MIT para redistribuir el resultado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye tablas de WER, MOS, latencia ni comparativas con otros sistemas TTS.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible oficialmente. Orientativamente, un modelo de 1.5B parametros requiere del orden de 3 GB en FP16/BF16 y en torno a 1 GB en cuantizacion de 4 bits, pero el repositorio de 23.1 GB sugiere que se distribuyen multiples precisiones o artefactos, por lo que hay que verificar el peso real de los ficheros antes de dimensionar.
-- GPU recomendadas: no disponible en la informacion proporcionada. La integracion con Triton implica GPU NVIDIA; no se documentan modelos concretos.
-- Cabida en GPU consumer: probable en tarjetas recientes con al menos 8-12 GB de VRAM para FP16 y suplemento de audio, pero no confirmado por documentacion.
-- Opciones de despliegue: libreria neurobrix con Triton. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, y el formato de pesos no parece ser GGUF ni safetensors estandar.
-- Latencia y throughput: no disponible.
+- VRAM estimada: el repo ocupa 5,9 GB y el checkpoint tiene 1.500 millones de parametros, por lo que en precision 16 bits se espera una huella de pesos en torno a 3-3,5 GB, mas buffers de activacion y de decodificacion de audio. No hay cifras oficiales publicadas en la ficha.
+- GPU recomendadas: modelos con al menos 8 GB de VRAM para ejecucion en 16 bits; GPU de data center (A100, H100) resultan adecuadas para lotes mayores, aunque no hay requisitos oficiales informados.
+- GPU de consumo: previsiblemente cabe en GPUs de gama alta como la RTX 4090 y en tarjetas de 8 GB o mas en uso unitario; no confirmado por el autor.
+- Opciones de despliegue: la unica via documentada es la libreria `neurobrix` con backend Triton. No se indica soporte de vLLM, llama.cpp, Ollama, TGI ni formatos GGUF.
+- Latencia y throughput: no disponible. Al ser un modelo TTS, el rendimiento relevante sera el factor de tiempo real (RTF) y la latencia por peticion, pero el repo no aporta medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| VibeVoice-1.5B-nbx (Neurobrix) | 1.5B | no disponible | no disponible | MIT | Gated en Hugging Face, libreria neurobrix |
-| microsoft/VibeVoice-1.5B (base) | 1.5B | no disponible | no disponible en esta ficha | no disponible | no disponible |
-| Otros TTS open source de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Neurobrix/VibeVoice-1.5B-nbx | 1.500 M (segun nombre) | no disponible | no disponible | MIT | Gated en Hugging Face |
+| microsoft/VibeVoice-1.5B | 1.500 M | no disponible | no disponible | no disponible en esta ficha | Modelo base referenciado |
+| Otras alternativas TTS open source (XTTS, Bark, etc.) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos alternativos en la informacion proporcionada para establecer una comparativa cuantitativa.
+No hay datos suficientes para una comparativa cuantitativa; se han omitido cifras no verificadas.
 
 ## Limitaciones y advertencias
 
-- Informacion muy escasa: no hay arquitectura, idiomas, cuantizaciones, contexto ni benchmarks publicados; evaluar antes de usar en produccion.
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face, lo que anade friccion a la descarga automatizada en CI.
-- Licencia MIT: permisiva para uso comercial, pero debe verificarse que el modelo base microsoft/VibeVoice-1.5B tenga condiciones compatibles al ser un finetune.
-- Dependencia de herramienta propietaria: la libreria neurobrix y los kernels Triton limitan la portabilidad frente a formatos estandar como GGUF o safetensors.
-- Riesgo de alucinacion y artefactos de audio: no documentado; en TTS suelen aparecer errores de pronunciacion, saltos y prosodia inestable, y no hay datos para acotarlos.
-- Sesgos de voz: no se documentan sesgos por idioma, acento, genero o hablante, ni si el modelo permite clonacion de voz, con las implicaciones legales y eticas que ello tendria.
-- Sin informacion de idiomas: no se puede asumir soporte de castellano sin pruebas previas.
-- Tamano del repositorio (23.1 GB) implica costes de almacenamiento y descarga considerables; revisar que fracciones son necesarias.
+- Sesgos conocidos: no informados en el repositorio. Al ser un sistema TTS, cabe esperar sesgos de prosodia, timbre y cobertura linguistica heredados del modelo base, pero no hay documentacion aqui.
+- Riesgo de alucinacion: no es un modelo de texto generativo, pero la sintesis de voz puede presentar artefactos, glitches o pronunciaciones incorrectas que deben validarse antes de su publicacion.
+- Idiomas: el campo de idiomas no esta informado; no se puede asumir soporte multilingue sin revisar la definicion del modelo original.
+- Acceso restringido: el repo es gated y requiere aceptar condiciones en Hugging Face, por lo que no es accesible por descarga directa de la URL.
+- Licencia MIT en el wrapper: la licencia del modelo de Microsoft debe revisarse por separado antes de uso comercial; la MIT de este repo no necesariamente cubre los pesos base.
+- Dependencia de la libreria `neurobrix`: al no haber formatos alternativos (GGUF, safetensors estandar documentado), la portabilidad fuera de ese ecosistema no esta garantizada.
+- Riesgo de produccion: al no haber benchmarks publicados ni documentacion de latencia, se recomienda medir throughput y calidad (MOS, WER) en el entorno final antes de desplegar.
+- Descargas y likes bajos (730 descargas, 0 likes en la fecha de consulta) indican escasa validacion por la comunidad; conviene tratarlo como un artefacto experimental.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Neurobrix/VibeVoice-1.5B-nbx
-- Modelo base: microsoft/VibeVoice-1.5B (referenciado en los metadatos, sin URL directa en la informacion disponible)
+- Hugging Face: https://huggingface.co/Neurobrix/VibeVoice-1.5B-nbx
+- Modelo base referenciado: https://huggingface.co/microsoft/VibeVoice-1.5B (enlace derivado del campo `base_model`; no se ha verificado su contenido en la busqueda)
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.

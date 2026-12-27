@@ -1,92 +1,80 @@
 # Suarify/kuih-tts-yiklun-rojak-1mb-fast-0.1
 
 ## Resumen
+Yiklun · Rojak · Kuih TTS 1MB Fast 0.1 es un modelo de síntesis de voz (text-to-speech) publicado por Suarify en Hugging Face, orientado a la generación de audio a 24 kHz en formato mono a partir de texto en inglés, malayo, mandarín y variantes mixtas como Singlish y Manglish. El modelo se distribuye como un grafo ONNX compacto de 987.449 bytes (aproximadamente 1 MB), lo que lo convierte en una opción muy ligera para inferencia en dispositivos con pocos recursos.
 
-Yiklun · Rojak · Kuih TTS 1MB Fast 0.1 es un modelo de sintesis de voz (text-to-speech) desarrollado por Suarify, diseñado para generar audio a 24 kHz mono a partir de texto en inglés, malayo y mandarín, con enfasis especial en Singlish, Manglish y texto mezclado entre idiomas. El modelo se publica en formato ONNX y su grafo pesa apenas 987.449 bytes, lo que lo convierte en una solucion extremadamente compacta para sintesis en entornos con recursos muy limitados.
+La versión Fast 0.1 deriva de Suarify/kuih-tts-yiklun-rojak-1mb-v0.1 y se centra en la optimización del grafo: mantiene los pesos del hablante, sustituye el banco harmónico explícito por una suma de forma cerrada, precalcula la normalización de solapamiento y simplifica la interpolación del limitador. El repositorio incluye además el código de ejecución (synth.py), los requisitos y los recursos de pronunciación, que requieren almacenamiento adicional.
 
-Deriva de Suarify/kuih-tts-yiklun-rojak-1mb-v0.1 y se centra en la eficiencia: la version Fast retiene los pesos del hablante, sustituye un banco armonico explicito por una suma en forma cerrada, precalcula la normalizacion de solapamiento y simplifica la interpolacion del limitador. Esta orientacion hacia el despliegue ligero lo hace relevante para aplicaciones embebidas, navegador o movil, donde el tamano del modelo y la latencia son restricciones criticas.
-
-El repositorio tiene un tamano de 0.0 GB y, en el momento de la consulta, registra 0 descargas y 0 likes, lo que indica un lanzamiento muy reciente y poco difundido. La licencia no esta disponible publicamente en la informacion proporcionada.
+El proyecto es relevante por su enfoque en modelos TTS ultraligeros de código abierto (Apache-2.0) y por su cobertura de registros lingüísticos mixtos del sudeste asiático (Singlish, Manglish, malayo y mandarín), un nicho poco cubierto por los sistemas TTS comerciales habituales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TTS basado en sintesis armonica con banco armonico sustituido por suma en forma cerrada; grafo ONNX |
-| Parametros totales | 987.449 bytes de pesos en ONNX (numero de parametros no disponible) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo TTS condicionado por texto de entrada) |
-| Tipos de cuantizacion | No disponible (se distribuye unicamente el grafo ONNX Fast 0.1) |
-| Idiomas soportados | en (inglés), ms (malayo), zh (mandarín); incluye Singlish y Manglish |
-| Licencia | No disponible |
-| Formato de pesos | ONNX |
+| Arquitectura | Red neuronal exportada a ONNX (arquitectura interna no detallada en la información disponible) |
+| Parametros totales | No disponible (peso del grafo ONNX: 987.449 bytes) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible (no es un modelo de contexto de texto; genera audio por fragmentos) |
+| Tipos de cuantizacion | No disponible (se distribuye directamente como grafo ONNX de tamaño reducido) |
+| Idiomas soportados | en, ms, zh; además Singlish y Manglish (texto mixto) |
+| Licencia | Apache-2.0 (salvo fuentes con licencias propias declaradas, p. ej. Wiktionary CC BY-SA 4.0, fuentes CC BY 4.0 de cantonés) |
+| Formato de pesos | ONNX (kuih-tts-yiklun-rojak-1mb-fast-0.1.onnx) |
 
 ## Arquitectura y entrenamiento
+No se proporciona una descripción detallada de la arquitectura neuronal interna (tipo de capas, mecanismo de atención, vocoder o banco harmónico). Los datos disponibles indican que el modelo se exporta en formato ONNX y que la versión Fast 0.1 se construyó a partir de Suarify/kuih-tts-yiklun-rojak-1mb-v0.1 mediante optimizaciones de grafo: sustitución del banco harmónico explícito por una suma de forma cerrada, precomputación de la normalización de solapamiento y simplificación de la interpolación del limitador, manteniendo los pesos del hablante.
 
-El modelo es un sistema de sintesis de voz construido sobre un sintetizador armonico: genera el habla combinando componentes armonicos cuya envolvente de amplitud se normaliza de forma precalculada. El grafo Fast 0.1 retiene los pesos de hablante del modelo base (kuih-tts-yiklun-rojak-1mb-v0.1) y aplica tres optimizaciones: reemplaza el banco armonico explicito por una suma en forma cerrada, precomputa la normalizacion de solapamiento entre tramas y simplifica la interpolacion del limitador de escala. El resultado es un archivo ONNX de 987.449 bytes que sintetiza audio a 24 kHz en un solo canal.
-
-No se dispone de informacion sobre el numero de tokens o horas de audio utilizado en el entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de ajuste como RLHF o DPO. El model card indica que la version Fast (0.1) es independiente de la version de entrenamiento, y que el runtime y los recursos de pronunciacion requieren almacenamiento adicional fuera del grafo de pesos.
+No se especifican en la información disponible el número de tokens de entrenamiento, la composición del conjunto de datos ni si se emplearon técnicas de alineación como RLHF o DPO. La validación reportada por el autor se limita a 60 comprobaciones de síntesis que produjeron salidas finitas, no silenciosas y por debajo de escala completa; el propio autor indica que estas comprobaciones no establecen exactitud de pronunciación, equivalencia perceptiva ni velocidad específica por dispositivo.
 
 ## Capacidades
-
-- Sintesis de texto a voz a 24 kHz mono desde texto en inglés, malayo y mandarín.
-- Soporte de Singlish y Manglish, incluyendo texto mezclado (code-switching) entre inglés, malayo y mandarín.
-- Control de prosodia mediante parametros de pitch (en semitonos), range (escala del movimiento de pitch) y speed (velocidad de lectura).
-- Generacion de audio con normalizacion de solapamiento y limitacion de escala; las 60 comprobaciones de sintesis produjeron salida finita y no silenciosa por debajo del nivel maximo.
-- Integracion via ONNX, con un script `synth.py` que acepta el texto de entrada y el archivo WAV de salida.
-- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso ni agentes (no aplica a un modelo TTS).
-- No se documentan capacidades de vision ni de audio de entrada.
+- Generación de texto a voz a 24 kHz en formato mono.
+- Soporte de inglés, malayo y mandarín, además de entradas mixtas Singlish y Manglish.
+- Control de parámetros de síntesis: tono (pitch en semitonos), rango (amplitud del movimiento de tono) y velocidad.
+- Ejecución local mediante script Python (synth.py) con requisitos instalables vía pip y recurso spacy en_core_web_sm.
+- Posibilidad de ejecutarse sin token ni autenticación de Hugging Face (descarga pública).
+- No se indican capacidades de tool calling, agentes, visión, audio de entrada ni modo de razonamiento extendido.
+- El demo de navegador gestiona el streaming de forma separada, según la model card.
 
 ## Casos de uso
-
-- **Sintesis en navegador o movil**: el grafo ONNX de menos de 1 MB permite cargar el modelo en clientes web o aplicaciones moviles para leer anuncios, notificaciones o respuestas de forma local, sin depender de la red y con un coste de memoria minimo.
-- **Asistentes de voz para mercados de Malasia y Singapur**: el soporte nativo de Singlish y Manglish lo hace idoneo para asistentes conversacionales que atienden en el registro linguistico local, donde otros TTS multi-idioma fallan al mezclar inglés y malayo en la misma frase.
-- **Sistemas embebidos y kioscos fisicos**: la ligereza del modelo permite ejecutar sintesis de voz en dispositivos con CPU limitada (mostradores de atencion, paneles informativos, terminales de transporte) sin GPU.
-- **Lectura de contenido multilingue**: para aplicaciones de noticias o boletines que alternan frases en mandarín, malayo e inglés, el modelo puede leer el texto tal cual sin segmentarlo por idioma.
-- **Generacion de audios para pruebas y desarrollo de UX**: la sintesis local y rapida facilita prototipados de interacciones de voz, pruebas de accesibilidad (lectura de pantalla) y generacion de ficheros WAV de prueba en pipelines de desarrollo.
-- **Aplicaciones educativas de idiomas**: puede emplearse para producir muestras de pronunciacion en malayo, mandarín y Singlish, utiles en ejercicios de escucha o aplicaciones de aprendizaje de idiomas locales.
-- **Locuciones de relleno en produccion de contenido**: para videos y podcast con mezcla de idiomas, el modelo permite generar locuciones de demostracion o sustitucion con coste de computo minimo.
+- Prototipado rápido de voces en aplicaciones de accesibilidad: el modelo pesa ~1 MB y puede integrarse en apps locales para leer texto en inglés, malayo o mandarín sin depender de servicios en la nube.
+- Asistentes de voz embebidos en dispositivos con almacenamiento y cómputo limitados (Raspberry Pi, móviles): el grafo ONNX compacto y el runtime de Python permiten inferencia local con control de tono y velocidad.
+- Generación de avisos o anuncios en Singlish y Manglish: adecuado para contenidos de atención al público en Singapur o Malasia donde se mezclan inglés y malayo en una misma frase.
+- Narración de contenidos multilingües en otome/culturales: conversión de guiones en mandarín, malayo e inglés con ajuste de rango y tono para diferenciar locuciones.
+- Pruebas de pipeline de TTS en CI: al ser un modelo pequeño con validación automatizada (validation.json), sirve para comprobar que un entorno de síntesis produce audio válido y no silencioso.
+- Educación y aprendizaje de idiomas: generación de frases de ejemplo en inglés, malayo y mandarín con velocidad ajustable para practicar la pronunciación.
+- Integración en demos web con streaming separado: la model card menciona que el demo de navegador gestiona el streaming, por lo que puede usarse como base para interfaces de lectura de texto en tiempo real.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. El model card solo informa de una validacion de 60 comprobaciones de sintesis que produjeron salida finita y no silenciosa por debajo del nivel maximo, con longitudes de demostracion coincidentes con la fuente compacta; el propio autor aclara que estas comprobaciones no establecen precision de pronunciacion, equivalencia perceptiva ni velocidad especifica por dispositivo.
+No se han publicado resultados de benchmarks en la información disponible. La única validación reportada son 60 comprobaciones de síntesis que generaron salidas finitas, no silenciosas y por debajo de escala completa, sin métricas perceptuales ni de inteligibilidad (MOS, WER, etc.).
 
 ## Requisitos de hardware
-
-- **VRAM estimada para inferencia**: el grafo de pesos ocupa 987.449 bytes, de modo que la huella de memoria es minima; puede ejecutarse en CPU sin necesidad de GPU.
-- **GPU recomendadas**: no se especifican GPU concretas; dado el tamano, cualquier GPU o incluso una CPU moderna es suficiente.
-- **Consumer GPU**: cabe con holgura en cualquier GPU consumer (e incluso en dispositivos sin GPU dedicada), aunque no se han publicado datos de latencia por hardware.
-- **Opciones de despliegue**: ONNX Runtime (via `synth.py`), integraciones en navegador y movil basadas en ONNX; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplica a un modelo TTS).
-- **Latencia y throughput estimados**: no disponibles; el autor indica que la velocidad depende del dispositivo y no cuenta con mediciones publicadas.
-- **Dependencias**: requiere `requirements.txt` del repositorio y el modelo de spaCy `en_core_web_sm`, ademas de recursos de runtime y pronunciacion con almacenamiento adicional.
+- VRAM estimada para inferencia: no disponible; el grafo ONNX ocupa menos de 1 MB y el repositorio declara 0.0 GB, por lo que la huella de memoria es mínima.
+- GPU recomendadas: no disponible; no se requiere GPU específica y es probable que funcione en CPU dado el tamaño del grafo.
+- Cabe en GPU de consumo (RTX 4090, RTX 3060, etc.) y en dispositivos de bajo consumo como Raspberry Pi, siempre que el runtime ONNX y el entorno Python estén disponibles.
+- Opciones de despliegue: ONNX Runtime (el modelo se distribuye en ONNX) y script Python synth.py; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no son aplicables a un modelo TTS con este formato).
+- Latencia y throughput estimados: no disponibles; el autor advierte que las comprobaciones no establecen la velocidad específica por dispositivo.
 
 ## Comparativa con modelos similares
+No se dispone de datos de rendimiento ni comparativas en la información proporcionada. Se indica únicamente como referencia la existencia del modelo base Suarify/kuih-tts-yiklun-rojak-1mb-v0.1, del que esta versión Fast 0.1 deriva mediante optimizaciones de grafo.
 
-No disponible. No se han publicado datos de parametros, contexto, rendimiento, licencia ni disponibilidad de modelos comparables en la informacion proporcionada, mas alla de la referencia al modelo base Suarify/kuih-tts-yiklun-rojak-1mb-v0.1 del que deriva esta version.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| kuih-tts-yiklun-rojak-1mb-fast-0.1 | 987.449 bytes en ONNX | No aplica (TTS) | No disponible | https://huggingface.co/Suarify/kuih-tts-yiklun-rojak-1mb-fast-0.1 |
-| kuih-tts-yiklun-rojak-1mb-v0.1 | No disponible | No aplica (TTS) | No disponible | https://huggingface.co/Suarify/kuih-tts-yiklun-rojak-1mb-v0.1 |
-| Otros modelos comparables | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Yiklun · Rojak · Kuih TTS 1MB Fast 0.1 | ~1 MB ONNX (no disponible en param.) | no aplica | No disponible | Apache-2.0 | Hugging Face y GitHub |
+| Suarify/kuih-tts-yiklun-rojak-1mb-v0.1 | No disponible | no aplica | No disponible | Apache-2.0 | Hugging Face |
+| Otros modelos TTS comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- **Licencia no disponible**: el model card no declara licencia, por lo que no se puede confirmar la autorizacion para uso comercial ni para redistribucion; conviene contactar con el autor antes de integrarlo en produccion.
-- **Validacion limitada**: las 60 comprobaciones automaticas solo verifican que la salida sea finita, no silenciosa y por debajo del nivel maximo; no se ha demostrado precision de pronunciacion ni equivalencia perceptiva frente al modelo base.
-- **Alcance de idiomas**: aunque soporta inglés, malayo y mandarín, el model card no detalla cobertura por dialecto ni patrones de pronunciacion; la calidad en Singlish y Manglish no esta cuantificada.
-- **Sin benchmark publico**: no hay cifras de MOS, WER perceptual, latencia ni throughput, lo que impide comparar con alternativas sin evaluacion propia.
-- **Dependencias adicionales**: el archivo ONNX de 987.449 bytes no es autosuficiente; el runtime y los recursos de pronunciacion ocupan almacenamiento extra, y el repositorio (0.0 GB en total) debe descargarse completo para ejecutar `synth.py`.
-- **Riesgo de alucinacion de pronunciacion**: al tratarse de un sintetizador armonico ligero sin validacion linguistica publicada, pueden aparecer errores de entonacion o de silabas en textos no vistos, especialmente en mezclas de idioma densas.
-- **Procedencia de los datos**: no se informa del dataset de entrenamiento, por lo que no se pueden evaluar sesgos de hablante, tono o cobertura demografica.
-- **Uso de etiquetas de sintesis**: el model card no describe control avanzado de expresividad mas alla de pitch, range y speed; no hay SSML ni control por fonemas documentado.
+- No hay evaluación de exactitud de pronunciación ni de equivalencia perceptiva frente al modelo base; el autor lo advierte explícitamente.
+- La validación de 60 comprobaciones solo garantiza salidas finitas, no silenciosas y dentro de escala, no calidad subjetiva.
+- No se especifica el comportamiento con idiomas distintos de en, ms y zh; el soporte de Singlish y Manglish es de tipo mixto y no se detalla su cobertura.
+- Licencia Apache-2.0 en el código y pesos, pero con excepciones por fuentes de terceros (Wiktionary CC BY-SA 4.0, léxicos Hokkien, fuentes de cantonés CC BY 4.0); es necesario revisar LICENSE y NOTICE del repositorio de GitHub antes de un uso comercial.
+- El runtime y los recursos de pronunciación requieren almacenamiento adicional más allá del archivo ONNX.
+- No se documenta la arquitectura interna ni el proceso de entrenamiento, lo que dificulta evaluar sesgos del modelo.
+- Sin datos de latencia por dispositivo, no se puede garantizar el cumplimiento de requisitos de tiempo real en producción.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/Suarify/kuih-tts-yiklun-rojak-1mb-fast-0.1
+- Modelo en Hugging Face: https://huggingface.co/Suarify/kuih-tts-yiklun-rojak-1mb-fast-0.1
 - Modelo base: https://huggingface.co/Suarify/kuih-tts-yiklun-rojak-1mb-v0.1/tree/cf40dd2a78c5c85b251059ccbb4a60b1e1c8fadc
-- Grafo ONNX: kuih-tts-yiklun-rojak-1mb-fast-0.1.onnx (dentro del repositorio)
-- Previsualizacion de audio: samples/preview.wav (dentro del repositorio)
-- Comparativa de audio: samples/comparison.wav (dentro del repositorio)
-- Datos de validacion: validation.json (dentro del repositorio)
-- Script de ejecucion local: synth.py y requirements.txt (dentro del repositorio)
+- Repositorio GitHub (código y licencias): https://github.com/suarify/kuih-tts
+- Archivo ONNX: kuih-tts-yiklun-rojak-1mb-fast-0.1.onnx (en el repositorio de Hugging Face)
+- Muestras de audio: samples/preview.wav y samples/comparison.wav (en el repositorio)
+- Validación: validation.json (en el repositorio)

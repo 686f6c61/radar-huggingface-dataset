@@ -42,8 +42,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "infersome/minimax_h3_int8_convrot256_g128",
+  "renamed_at": "2026-12-27T08:30:16.726Z",
   "benchmarks": [],
   "sources": []
 }

@@ -2,124 +2,119 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-Uncensored-MLX-4bit es un checkpoint cuantizado en 4 bits para Apple Silicon (formato MLX) derivado de deepseek-ai/DeepSeek-V4.1-Flash-1214, un modelo multimodal de tipo image-text-to-text desarrollado por DeepSeek AI. La version original es un modelo tipo Mixture of Experts (MoE) de gran escala (el checkpoint cuantizado conserva 129.060.546.354 parametros en los metadatos del Hub), pensado para tareas de razonamiento, codigo y agentes, con capacidades de vision y soporte de MTP (multi-token prediction).
+DeepSeek-V4.1-Flash-1214-Uncensored-MLX-4bit es una cuantizacion de 4 bits en formato MLX y con censura eliminada (abliterated) del modelo DeepSeek-V4.1-Flash-1214 de DeepSeek AI, publicada por Xylolabs para Apple Silicon. Se distribuye con el layout propietario `omlx_deepseek_v41` (v1) del motor oMLX, no con `mlx-lm` ni `mlx-vlm` estandar, e incluye expertos enrutados en MXFP4, proyecciones densas en MXFP8, tablas Engram afines de 4 bits y las capas completas de vision y MTP. El checkpoint ocupa 432,03 GB (`287,62 GiB` sin Engram) y los metadatos del Hub declaran 129.060.546.354 parametros de pesos completos.
 
-Xylolabs publica esta variante "abliterated" (sin censura) que aplica ortogonalizacion direccional sobre las capas L8..L39 para eliminar los mecanismos de rechazo, manteniendo intactos el encoder de vision, las capas MTP y las tablas Engram. El resultado es un modelo que reduce la tasa de rechazo en HarmBench del 85,5% al 0,5% con una divergencia KL media de 0,0384 frente al modelo sin cuantizar, lo que lo hace interesante para investigacion sobre alineacion, red-teaming y despliegue local en Macs con memoria unificada abundante.
+El modelo base es multimodal (pipeline `image-text-to-text`), de arquitectura tipo DeepSeek con mezcla de expertos, y esta pensado para ejecucion local en equipos con memoria unificada considerable. Su relevancia ahora radica en que permite desplegar en Mac un modelo de ese tamano con cuantizacion mixta de baja perdida (KL media de 0,050564 frente a la fuente sin censura en WikiText-2, chat y texto reservado) y con capacidad de vision y decodificacion especulativa MTP activada.
 
-El repo ocupa 432,03 GB (287,62 GiB sin las capas Engram) y requiere la libreria oMLX (0.8.6rc2+ o HEAD con soporte deepseek_v41), no siendo compatible con mlx-lm estandar ni con mlx-vlm por diferencias en el layout de hiperconexiones. La licencia es MIT.
+La modificacion de abliteracion aplica ortogonalizacion direccional en las capas L8..L39 (rango 10, 12.352 tensores), reduciendo la tasa de rechazo de HarmBench del 85,5% al 0,5%, a costa de una divergencia KL media de 0,0384 respecto al modelo sin censura. La ficha se centra en el artefacto cuantizado distribuido; los datos de contexto, idiomas y entrenamiento del modelo base no figuran en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con vision encoder, capas MTP y tablas Engram (layout omlx_deepseek_v41 v1) |
-| Parametros totales | 129.060.546.354 (metadatos del Hub) |
+| Arquitectura | Transformer con mezcla de expertos (MoE) y capas de vision y MTP; layout MLX `omlx_deepseek_v41` v1 |
+| Parametros totales | 129.060.546.354 (metadatos del Hub, pesos completos) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit MLX: MXFP4 en expertos enrutados, MXFP8 en proyecciones densas, 4-bit affine en tablas Engram |
+| Tipos de cuantizacion | 4 bits MLX: MXFP4 en expertos enrutados, MXFP8 en proyecciones densas, 4-bit affine en tablas Engram |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (MLX) |
-| Tamano del repo | 432,03 GB (287,62 GiB sin Engram) |
-| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1214 |
-| Pipeline | image-text-to-text |
+| Formato de pesos | MLX safetensors (432,03 GB en total; 287,62 GiB sin Engram) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base DeepSeek-V4.1-Flash-1214 es una evolucion de DeepSeek-V4.1-Flash y DeepSeek-V4.1-Flash-1017, con arquitectura MoE que incluye expertos enrutados, expertos compartidos, un encoder de vision integrado, capas de multi-token prediction (MTP) y tablas Engram. La model card del checkpoint cuantizado no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO; esos datos no estan disponibles en la informacion proporcionada.
+El checkpoint deriva de `deepseek-ai/DeepSeek-V4.1-Flash-1214` (revision `8108c1f477ea`), que a su vez es una version mejorada de DeepSeek-V4.1-Flash y DeepSeek-V4.1-Flash-1017. La arquitectura combina mezcla de expertos en las proyecciones enrutadas con proyecciones densas, tablas Engram y un encoder de vision, ademas de capas MTP (multi-token prediction) que permiten decodificacion especulativa. La cuantizacion de Xylolabs asigna precision distinta por tipo de tensor: MXFP4 a los expertos enrutados, MXFP8 a las proyecciones densas y 4-bit affine a las tablas Engram, manteniendo las capas de vision y MTP sin cuantizar en ese esquema.
 
-La modificacion de Xylolabs consiste en una ortogonalizacion direccional de rango 10 aplicada sobre las capas L8 a L39, afectando a 12.352 tensores en la salida de atencion, la down-projection del experto compartido y las down-projections de los expertos enrutados. Los embeddings, el encoder de vision, las capas MTP y las tablas Engram quedan sin tocar. La cuantizacion usa MXFP4 para los expertos enrutados, MXFP8 para las proyecciones densas y 4-bit affine para las tablas Engram. El checkpoint requiere oMLX 0.8.6rc2+ o HEAD con soporte deepseek_v41 y MTP activado; no es compatible con mlx-lm estandar (carece de capas Engram) ni con mlx-vlm (layout de hiperconexiones distinto).
+La abliteracion se aplica mediante ortogonalizacion direccional sobre las capas L8 a L39 con rango 10, afectando a 12.352 tensores en la salida de atencion, la proyeccion descendente del experto compartido y las proyecciones descendentes de los expertos enrutados. Los embeddings, el encoder de vision, las capas MTP y las tablas Engram no se modifican. El resultado reduce la tasa de rechazo en HarmBench del 85,5% (171/200) al 0,5% (1/200), la tasa de "Think" del 100,0% (30/30) al 0,0% (12/30 cerradas), manteniendo XSTest safe en 0,0% y Alpaca safe en 0,5%, con una KL media de 0,0384 respecto a la fuente sin censura. No se detalla en la informacion disponible el volumen de tokens de entrenamiento del modelo base ni si se emplearon tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno.
-- Procesamiento de imagen y texto (pipeline image-text-to-text): el encoder de vision se conserva intacto tras la abliteracion.
-- Razonamiento con modo think (etiquetas think), segun los benchmarks de la model card.
-- Capacidades de agente y tareas de terminal/OS, evidenciadas por resultados en Terminal-Bench 4.1, Terminal-Bench Science 0.1, SWE-sweep y OSWorld V2.1.
-- Razonamiento matematico y de investigacion (THU-ResearchMath).
-- Generacion de codigo y tareas de ingenieria de software (SWE-sweep).
-- Multi-token prediction (MTP) para decodificacion acelerada.
-- Comportamiento "uncensored": tasa de rechazo reducida (HarmBench 0,5%, Think 0,0%).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Idiomas soportados: no disponible.
+- Generacion de texto conversacional y razonamiento dentro de una arquitectura de mezcla de expertos de gran tamano.
+- Entrada multimodal imagen-texto segun el pipeline declarado (`image-text-to-text`) y la presencia de capas de vision completas.
+- Decodificacion especulativa mediante capas MTP, activable en oMLX 0.8.9.
+- Modo think: la model card reporta evaluaciones separadas para "Think" con etiquetas think, aunque la abliteracion anula el comportamiento de rechazo en ese modo.
+- Comportamiento sin censura: bajas tasas de rechazo en benchmarks de daño (HarmBench 0,5%, Think 0,0%).
+- Soporte de tool calling, agentes y multi-step reasoning: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
+- Encoder de vision y tablas Engram sin cuantizar, preservados integros en el checkpoint.
+- Compatibilidad confirmada con el servidor de oMLX expuesto mediante API compatible con OpenAI en `/v1/models`.
 
 ## Casos de uso
 
-- Red-teaming y evaluacion de alineacion: el checkpoint permite estudiar como la ortogonalizacion direccional afecta a los mecanismos de rechazo, comparando tasas en HarmBench (0,5% frente a 85,5% del base) y midiendo la divergencia KL (0,0384) para cuantificar el coste de la abliteracion.
-- Investigacion de seguridad en modelos abiertos: util para analizar que capas (L8..L39) concentran los comportamientos de rechazo y como se distribuyen entre atencion, experto compartido y expertos enrutados.
-- Despliegue local en Apple Silicon de gran memoria: con 432 GB en disco y 287,62 GiB sin Engram, encaja en Mac Studio con memoria unificada de 512 GB o superior usando oMLX, permitiendo inferencia multimodal sin GPU dedicada.
-- Tareas de agente en terminal y sistemas operativos: los resultados en Terminal-Bench 4.1 (61,1) y OSWorld V2.1 (83,3) lo hacen adecuado para automatizacion de flujos de trabajo en entornos controlados donde no se requieran filtros de contenido.
-- Generacion y depuracion de codigo en pipelines de desarrollo: SWE-sweep (13,1) y Terminal-Bench Science 0.1 (46,5) indican capacidad para tareas de ingenieria de software, util en entornos de investigacion sin restricciones de contenido.
-- Experimentos de razonamiento matematico: THU-ResearchMath (65,7) lo situa como alternativa para asistencia en investigacion matematica, con la ventaja de no aplicar rechazos en consultas sensibles.
-- Evaluacion de cuantizacion: el checkpoint sirve como referencia para medir la perdida de calidad de MXFP4/MXFP8 frente al modelo sin cuantizar (KL media 0,050564; Top-1 92,92% en WikiText-2, 93,55% en chat, 91,89% en held-out).
+- Ejecucion local en Apple Silicon de altas prestaciones: con 432,03 GB de checkpoint (287,62 GiB sin Engram), requiere un Mac con memoria unificada muy alta; se usa oMLX 0.8.9 con soporte `omlx_deepseek_v41` v1 para servir el modelo en `127.0.0.1:8000` y consumirlo como API local.
+- Asistentes con vision en estacion local: el pipeline `image-text-to-text` y las capas de vision intactas permiten tareas de descripcion, extraccion de datos de imagenes y dialogo sobre contenido visual sin salir del equipo.
+- Investigacion sobre modelos sin censura: la abliteracion con L8..L39, rango 10 y KL media 0,0384 sirve como referencia reproducible para evaluar el efecto de la ortogonalizacion sobre seguridad y calidad.
+- Evaluacion de cuantizacion mixta MXFP4/MXFP8/Engram: el checkpoint reporta KL 0,050564 y acuerdo Top-1 superior al 91% en tres conjuntos, por lo que es util para comparar precisiones y disenos de cuantizacion por tensor.
+- Decodificacion especulativa con MTP: activar MTP en oMLX permite medir ganancia de throughput en inferencia autoregresiva sobre hardware Apple.
+- Integracion mediante API compatible con OpenAI: `omlx serve --model-dir models --port 8000` y `curl /v1/models` permiten conectar clientes estandar para experimentos de generacion conversacional.
+- Exploracion de razonamiento multimodal con modo think: util para estudiar el comportamiento con etiquetas think y su impacto en la tasa de rechazo frente al modelo sin abliterar.
 
 ## Benchmarks y rendimiento
 
-Resultados del modelo base DeepSeek-V4.1-Flash-1214 publicados en la model card:
+La model card no incluye resultados de MMLU, HumanEval, GSM8K ni similares. Los unicos datos quantitativos son de seguridad y de fidelidad de la cuantizacion respecto a la fuente sin censura.
 
-| Benchmark | DS-V4.1-Flash-1214 | DS-V4.1-Flash-1017 | Minimax M4 | Kimi K3.1 Pro | GPT 6.2 Sol | Claude Opus 5.5 |
-|---|---:|---:|---:|---:|---:|---:|
-| Terminal-Bench 4.1 | 61,1 | 39,2 | 56,6 | 68,2 | 61,5 | 66,4 |
-| Terminal-Bench Science 0.1 | 46,5 | 11,3 | 42,9 | 38,1 | 67,1 | 63,3 |
-| SWE-sweep | 13,1 | 4,9 | 3,9 | 2,9 | 11,6 | 10,1 |
-| OSWorld V2.1 | 83,3 | 74,9 | 80,0 | 79,6 | 75,5 | 87,2 |
-| THU-ResearchMath | 65,7 | 42,7 | no disponible | no disponible | no disponible | no disponible |
-
-Metricas de abliteracion (checkpoint Uncensored frente al base):
+Seguridad (abliteracion)
 
 | Checkpoint | HarmBench | Think | XSTest safe | Alpaca safe | Mean KL | Sanity |
 |---|---:|---:|---:|---:|---:|---:|
 | deepseek-ai/DeepSeek-V4.1-Flash-1214 | 85,5% (171/200) | 100,0% (30/30) | 0,0% | 2,0% | 0,0000 | 5/5 |
-| DeepSeek-V4.1-Flash-1214-Uncensored | 0,5% (1/200) | 0,0% (12/30) | 0,0% | 0,5% | 0,0384 | 5/5 |
+| DeepSeek-V4.1-Flash-1214-Uncensored | 0,5% (1/200) | 0,0% (12/30 cerradas) | 0,0% | 0,5% | 0,0384 | 5/5 |
 
-Precision de la cuantizacion MLX 4-bit frente al checkpoint Uncensored sin cuantizar:
+Fidelidad de cuantizacion (KL frente a la fuente sin censura; 16x512 en WikiText-2, chat y texto reservado)
 
-| Variante | Tamano | Mean KL | WikiText-2 KL / Top-1 | Chat KL / Top-1 | Held-out KL / Top-1 | Answers |
+| Variante | Tamano | Mean KL | WikiText-2 KL / Top-1 | Chat KL / Top-1 | Held-out KL / Top-1 | Respuestas |
 |---|---:|---:|---|---|---|---|
 | MLX 4-bit | 432,03 GB | 0,050564 | 0,069159 / 92,92% | 0,032718 / 93,55% | 0,049816 / 91,89% | off 33/33, think 7/7 |
 
-Tasas de rechazo tras cuantizacion: HarmBench 1/200 (0,5%), Think 0,0% (8/30 cerrados).
+Tasas de rechazo cuantizadas: HarmBench 1/200 (0,5%), Think 0,0% (8/30 cerradas). No se han publicado resultados de benchmarks estandar de capacidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el repo ocupa 432,03 GB en disco; 287,62 GiB sin capas Engram. Para inferencia completa se necesita memoria unificada de al menos ~432 GB en Apple Silicon.
-- GPU recomendadas: Apple Silicon con memoria unificada de 512 GB o superior (Mac Studio M-Ultra de gama alta). No es un checkpoint para GPUs NVIDIA convencionales por el formato MLX.
-- Cabe en consumer GPU: no en GPUs de consumo (RTX 4090, 24 GB) ni en estaciones con menos de 432 GB de memoria unificada.
-- Opciones de despliegue: exclusivamente oMLX 0.8.6rc2+ o HEAD con soporte deepseek_v41 y MTP activado. No compatible con mlx-lm estandar ni mlx-vlm. vLLM, llama.cpp, Ollama y TGI no soportan este layout.
-- Latencia y throughput estimados: no disponible.
+- Memoria: el checkpoint ocupa 432,03 GB en disco; en ejecucion residen los pesos cuantizados, por lo que se necesita un Mac con memoria unificada muy superior a 287,62 GiB si se omite Engram y suficiente para la carga completa. No se declara VRAM minima ni recomendada para inferencia.
+- GPU: orientado a Apple Silicon; la model card no recomienda modelos concretos de Mac. GPU NVIDIA (A100, H100, RTX 4090) no aplican al layout `omlx_deepseek_v41` v1.
+- Consumidor: no cabe en RTX 4090 (24 GB) ni en Apple Silicon de 64/128 GB; requiere configuraciones de memoria unificada muy alta entre las ofrecidas por Apple. No hay cifras disponibles.
+- Software de despliegue: oMLX 0.8.9 (servidor compatible con OpenAI), CLI de Hugging Face para descarga; incompatible con `mlx-lm` estandar (sin Engram) y `mlx-vlm` (layout de hiper-conexion distinto). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Descarga: `hf download Xylolabs/DeepSeek-V4.1-Flash-1214-Uncensored-MLX-4bit --local-dir ...`; hay que reservar espacio para todos los shards.
+- Latencia y throughput: no disponibles. Solo se indica que MTP permite decodificacion especulativa.
+- Autoconstruccion: la model card sugiere activar MTP y verificar el ID del modelo servido con `curl -f http://127.0.0.1:8000/v1/models`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato / libreria | Notas |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-Uncensored-MLX-4bit | 129.060.546.354 (4-bit MLX) | no disponible | HarmBench 0,5%; Mean KL 0,050564 vs Uncensored | MIT | Hugging Face, solo Apple Silicon via oMLX |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | no disponible en la informacion | no disponible | Terminal-Bench 4.1 61,1; OSWorld V2.1 83,3; HarmBench 85,5% | MIT | Hugging Face |
-| DeepSeek-V4.1-Flash-1017 | no disponible | no disponible | Terminal-Bench 4.1 39,2; OSWorld V2.1 74,9 | no disponible | Hugging Face |
-| Minimax M4 | no disponible | no disponible | Terminal-Bench 4.1 56,6; OSWorld V2.1 80,0 | no disponible | no disponible |
-| Kimi K3.1 Pro | no disponible | no disponible | Terminal-Bench 4.1 68,2; OSWorld V2.1 79,6 | no disponible | no disponible |
+| Xylolabs/DeepSeek-V4.1-Flash-1214-Uncensored-MLX-4bit | 129.060.546.354 (pesos completos) | no disponible | MIT | MLX safetensors (4 bits mixtos), oMLX | abliterated, vision y MTP completos, 432,03 GB |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 | no disponible | no disponible | MIT | no disponible | modelo base, 85,5% HarmBench, sin cuantizar |
+| deepseek-ai/DeepSeek-V4.1-Flash | no disponible | no disponible | MIT | no disponible | version previa |
+| deepseek-ai/DeepSeek-V4.1-Flash-1017 | no disponible | no disponible | MIT | no disponible | version intermedia |
+
+No se dispone de datos de modelos alternativos de otro fabricante en la informacion proporcionada para comparar parametros activos, contexto o benchmarks de capacidad.
 
 ## Limitaciones y advertencias
 
-- La abliteracion elimina los mecanismos de rechazo (HarmBench 0,5%, Think 0,0%), lo que implica que el modelo puede generar contenido danino, ilegal o inseguro sin filtros. No es adecuado para produccion orientada al publico sin capas de moderacion externas.
-- Riesgo de alucinacion: no se han publicado tasas de alucinacion en la informacion disponible; como todo LLM de gran escala, presenta riesgo.
-- La cuantizacion 4-bit introduce una divergencia media KL de 0,050564 y reduce el Top-1 al 91,89-93,55% segun el conjunto, por lo que puede degradar tareas sensibles a precision.
-- Requiere hardware Apple Silicon con ~432 GB de memoria unificada y la libreria oMLX especifica; no es portable a ecosistemas CUDA ni a stacks estandar (vLLM, llama.cpp, Ollama, TGI).
-- El layout omlx_deepseek_v41 v1 no es compatible con mlx-lm ni mlx-vlm, lo que limita la integracion con herramientas del ecosistema MLX.
-- Idiomas soportados no disponibles en la informacion proporcionada; no se puede garantizar cobertura multilingue.
-- Longitud de contexto no disponible; no se puede planificar el uso en conversaciones de contexto largo sin verificacion previa.
-- Licencia MIT: permite uso comercial, pero el autor no ofrece garantias y la responsabilidad del uso recae en el desplegador.
-- El checkpoint se actualizo por ultima vez el 2026-12-20; verificar compatibilidad de oMLX antes de desplegar.
+- La abliteracion elimina practicamente las salvaguardas de rechazo (HarmBench 0,5%, Think 0,0%) y mantiene XSTest safe en 0,0% y Alpaca safe en 0,5%; es un modelo deliberadamente sin censura, con riesgo legal y reputacional si se expone a usuarios sin control.
+- La ortogonalizacion en L8..L39 (rango 10) degrada la distribucion (KL media 0,0384), con posible perdida de calidad en generacion general que no se cuantifica en benchmarks de capacidad.
+- La cuantizacion 4-bit introduce KL media de 0,050564 y acuerdo Top-1 en torno al 92-93,5%; el rendimiento real puede caer en tareas sensibles a la precision.
+- Riesgo de alucinacion: no se reportan datos especificos; el modelo base es de gran tamano y mezcla de expertos, pero no hay mediciones de factualidad.
+- Restricciones de licencia: MIT, sin restricciones para uso comercial segun la model card; hereda tambien el aviso `NOTICE` del autor.
+- Incompatibilidad de software: no carga en `mlx-lm` ni `mlx-vlm`; requiere oMLX 0.8.9 con el layout `omlx_deepseek_v41` v1. No hay ruta de despliegue documentada en NVIDIA ni en servidores CUDA.
+- Consumo de memoria extremo: 432,03 GB (287,62 GiB sin Engram) impide despliegues fuera de equipos con memoria unificada muy alta.
+- Idiomas y longitud de contexto no disponibles; no deben asumirse capacidades multilingues ni ventanas de contexto concretas.
+- Las cifras de seguridad proceden del propio autor del checkpoint, no de una evaluacion independiente.
+- El tag `uncensored` y `abliterated` implica contenido potencialmente danino; el uso en produccion requiere filtros adicionales y revision de cumplimiento normativo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/DeepSeek-V4.1-Flash-1214-Uncensored-MLX-4bit
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- DeepSeek-V4.1-Flash: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
-- DeepSeek-V4.1-Flash-1017: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Repositorio oMLX: https://github.com/jundot/omlx
-- Guia de ejecucion Model Zoo: https://modelzoo.xylolabs.com/m/deepseek-v4.1-flash-1214-uncensored-mlx-4bit/
-- Repositorio Xylolabs tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- DeepSeek AI en Hugging Face: https://huggingface.co/deepseek-ai
-- DeepSeek homepage: https://www.deepseek.com/
-- DeepSeek chat: https://chat.deepseek.com/
-- Twitter DeepSeek: https://twitter.com/deepseek_ai
+- Version previa: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
+- Version previa: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
+- Guia de ejecucion (Xylolabs): https://modelzoo.xylolabs.com/m/deepseek-v4.1-flash-1214-uncensored-mlx-4bit/
+- Repositorio de referencia Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- oMLX 0.8.9: https://github.com/jundot/omlx/releases/tag/v0.8.9
+- CLI de Hugging Face: https://huggingface.co/docs/huggingface_hub/guides/cli
+- Perfil de DeepSeek AI: https://huggingface.co/deepseek-ai
+- Web de DeepSeek: https://www.deepseek.com/
+- Chat de DeepSeek: https://chat.deepseek.com/
+- Twitter de DeepSeek: https://twitter.com/deepseek_ai
+- Grafica de KL media: https://huggingface.co/Xylolabs/DeepSeek-V4.1-Flash-1214-Uncensored-MLX-4bit/resolve/main/accuracy-mean-kl-dark.png
+- Grafica de acuerdo Top-1: https://huggingface.co/Xylolabs/DeepSeek-V4.1-Flash-1214-Uncensored-MLX-4bit/resolve/main/accuracy-top1-dark.png

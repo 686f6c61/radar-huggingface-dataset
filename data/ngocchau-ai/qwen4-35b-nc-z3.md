@@ -2,111 +2,105 @@
 
 ## Resumen
 
-Qwen4-35b-NC-z3 es una distribucion experimental de Qwen4-35B-A3B, un modelo MoE de la familia Qwen4 publicado por el equipo Qwen. La prepara el usuario ngocchau-ai y aplica un proceso propio de "compresion asimetrica" sobre la tabla n-gram (`per_layer_token_embd`, 20.5 mil millones de valores) del modelo base, reduciendola de 40.96 GB en BF16 (o 11.52 GB en la version IQ4_NL de Unsloth) a 7.68 GB con 3 bits por valor. El nucleo del modelo es el GGUF UD-IQ1_S publicado por Unsloth y copiado byte a byte sin cambios; solo se modifica la tabla.
+Qwen4-35b-NC-z3 es una release experimental de NgocChau-AI que aplica un proceso propio de compresión asimétrica sobre Qwen4-35B-A3B, el modelo base de Qwen. El objetivo es reducir la tabla de embeddings por capa (`per_layer_token_embd`, 20.500 millones de valores, 40,96 GB en BF16) a entre 6,40 GB y 7,68 GB, manteniendo el núcleo del modelo en formato GGUF y sin modificar llama.cpp.
 
-El resultado es un paquete de 17.4 GB que se ejecuta con llama.cpp sin modificar mediante un pequeno programa auxiliar (`z3run`, distribuido como binario compilado para Linux x64 y Windows) que presenta la tabla comprimida como un archivo normal y descodifica solo las filas leidas. Segun el autor, la perdida de perplejidad respecto a la misma version con tabla IQ4_NL es del 0.49% (media geometrica, 32 ventanas, Linux). Se trata de una prueba de concepto para evaluar el metodo de compresion, no de un build recomendado para produccion.
+El repositorio incluye tres builds: 6.4x (tabla de 6,40 GB, total 26,95 GB), 6.1x (tabla de 6,72 GB, total 27,27 GB) y 5.3x (total 17,43 GB, con núcleo IQ1_S de Unsloth). Para leer la tabla comprimida se usan los programas `z3run` (Linux y Windows), del proyecto Tam, que presentan la tabla como un fichero ordinario y decodifican solo las filas solicitadas.
 
-La relevancia es doble: por un lado, muestra una tecnica de compresion de tablas de embeddings n-gram en modelos MoE de gran tamano activo reducido; por otro, ejemplifica el ecosistema de cuantizaciones comunitarias sobre modelos Qwen, con licencia Apache-2.0.
+Es relevante porque demuestra una vía para desplegar un modelo de 35.000 millones de parámetros con tabla de embeddings masiva en hardware con poca VRAM o incluso solo CPU, aunque el autor la califica explícitamente como experimental y no apta para producción. Es un modelo solo de texto: no incluye la parte de visión ni las capas de predicción multi-token del original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (derivado de Qwen4-35B-A3B) con tabla n-gram `per_layer_token_embd` por capa; no se detalla mas en la informacion disponible |
-| Parametros totales | 35 mil millones en el modelo base (35B); 20.5 mil millones de valores en la tabla n-gram |
-| Parametros activos | 3 mil millones (A3B) segun el nombre del modelo base |
-| Longitud de contexto | No disponible en la ficha; los ejemplos de ejecucion usan `-c 4096` |
-| Tipos de cuantizacion | Nucleo GGUF UD-IQ1_S (Unsloth, IQ1_S con dynamic quantization); tabla n-gram a 3 bits por valor; tabla de referencia IQ4_NL |
-| Idiomas soportados | No disponibles (la model card menciona evaluaciones en vietnamita, matematicas, codigo y Wikitext) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (shards de 2 partes) + archivo `.z3` para la tabla n-gram |
+| Arquitectura | Transformer (base Qwen4-35B-A3B), con tabla de embeddings por capa comprimida |
+| Parametros totales | 35.037.607.040 |
+| Parametros activos | no disponible |
+| Longitud de contexto | no especificada por el autor; los ejemplos de uso emplean `-c 4096` |
+| Tipos de cuantizacion | Núcleo Q4 GGUF (NC-Q4, 20,55 GB) en 6.4x y 6.1x; IQ1_S de Unsloth (9,75 GB) en 5.3x; tabla comprimida en formato `.z3` |
+| Idiomas soportados | no disponible (la model card menciona vietnamita e inglés implícitamente en las pruebas) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF para el núcleo + fichero de tabla `.z3` (requiere `z3run`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion del Qwen4-35B-A3B original, un transformer MoE con 35 mil millones de parametros totales y 3 mil millones activos por token, segun la nomenclatura del ID. La particularidad de esta distribucion es la tabla n-gram `per_layer_token_embd`, compuesta por 20.5 mil millones de valores que se almacenan en BF16 en el modelo original. Ngocchau-ai la recompone a partir de la tabla BF16 leida del repositorio de Unsloth y la recomprime a 3 bits por valor, pasando de 11.52 GB en IQ4_NL a 7.68 GB. El nucleo UD-IQ1_S de Unsloth no se toca.
+El modelo no se ha entrenado desde cero: es una cuantización del modelo base Qwen4-35B-A3B. La innovación está en la tabla `per_layer_token_embd`, que con 20.500 millones de valores supone 40,96 GB en BF16. NgocChau-AI aplica un esquema de compresión asimétrica que la reduce 6,4x, 6,1x o 5,3x según la build, empacando las filas con ajustes distintos. Un lector FUSE en espacio de usuario (`z3run`) expone esa tabla comprimida a llama.cpp como si fuese un fichero normal, decodificando únicamente las filas consultadas y sin volcarla a disco.
 
-No hay datos de entrenamiento propios: es un build derivado, no se ha reentrenado. El metodo de compresion no esta publicado; `z3run` se entrega como binario. En Linux se apoya en FUSE (`fusermount3`, paquete `fuse3`) y en Windows en el driver Dokan 2 (2.3.1 probado, LGPL, instalacion separada). El helper anade la opcion `--ple <tabla>` a llama.cpp y desmonta al finalizar; el binario requiere un build de llama.cpp con soporte de Qwen4 y la opcion `--ple`. El autor indica que `--check` verifica la tabla completa y que la huella debe ser `04641588df158ebb`.
+El núcleo se mantiene en GGUF Q4 para las builds 6.4x y 6.1x; la build 5.3x reutiliza el núcleo IQ1_S de Unsloth sin cambios. Según la documentación, la parte de visión y las capas de predicción multi-token del modelo original se eliminan, por lo que el resultado es exclusivamente de texto. No se detalla la composición del dataset de entrenamiento ni si hubo RLHF o DPO, porque el autor no reentrena el modelo: solo comprime la tabla y cuantiza el núcleo.
 
 ## Capacidades
 
-- Generacion de texto con llama.cpp (`llama-server`, `llama-cli`, etc.) y pipeline de text-generation.
-- Razonamiento, matematicas y codigo: la model card reporta evaluaciones de perplejidad en esos dominios, aunque no se ejecutaron benchmarks de tareas.
-- Capacidades multilingues, incluido vietnamita, segun las pruebas del autor.
-- Integracion con llama.cpp mediante el flag `--ple` del helper `z3run`, sin parchear el runtime.
-- Descodificacion bajo demanda de filas de la tabla n-gram, sin desempaquetar a disco.
-- No se documentan tool calling, function calling, modo thinking, vision ni audio en la informacion disponible, aunque el modelo base Qwen4-35B-A3B podria soportarlos.
+- Generación de texto autorregresiva, con textos en inglés, vietnamita, código y matemáticas en las evaluaciones.
+- Modelo conversacional según los metadatos del Hub, aunque el autor advierte que no es apto para producción.
+- Compatible con llama.cpp (con soporte para Qwen4 y la opción `--ple`) y con `llama-server`.
+- Ejecución en CPU con parámetros del ejemplo (`-ngl 0`), y soporte de GPU no validado por el autor.
+- No incluye herramientas como tool calling, agentes o razonamiento multi-paso verificadas en la documentación.
+- Sin modalidad de visión, sin audio y sin capas de predicción multi-token del modelo original.
 
 ## Casos de uso
 
-- Evaluacion de metodos de compresion de tablas n-gram: usar el modelo como banco de pruebas para medir la perdida de perplejidad de la compresion a 3 bits en tareas de matematicas, codigo, vietnamita y Wikitext antes de adoptar el metodo en otros modelos.
-- Inferencia en CPU con memoria ajustada: el paquete cabe en 17.4 GB de disco y 16 GB de RAM, permitiendo ejecutar un MoE de 35B en portatiles o VMs sin GPU (por ejemplo, con `-ngl 0 -c 4096` y 4 hilos).
-- Experimentacion con modelos Qwen4 en entornos de investigacion: probar el comportamiento de Qwen4-35B-A3B en local con llama.cpp sin necesidad de GPU ni de descargar los 21.27 GB de la version completa con tabla IQ4_NL.
-- Reproducir los datos de perplejidad publicados: el autor da la configuracion exacta (contexto 256, 32 ventanas, 4 hilos) para replicar las cifras en Linux y Windows.
-- Prototipos de generacion de texto multilingue (en especial vietnamita) en CPU, con conocimiento de que existe una tasa baja de palabras chinas espurias.
-- Formacion y validacion de tecnicas de almacenamiento comprimido presentado como archivo estandar a un runtime: el patron de `z3run` + FUSE/Dokan sirve como referencia para integrar tablas comprimidas en otros motores.
-- Uso educativo sobre cuantizacion UD-IQ1_S y tablas de embeddings de gran tamano en arquitecturas MoE.
+- Evaluación de técnicas de compresión: investigadores que analizan el impacto de reducir tablas de embeddings por capa, puesto que el autor publica cambios de perplejidad en matemáticas, vietnamita, código y wikitext.
+- Despliegue en equipos con poca memoria: permite probar un modelo de 35.000 millones de parámetros en una máquina con 31 GB de RAM y CPU, sin GPU, gracias a que la tabla comprimida ocupa 6,4 GB y se lee bajo demanda.
+- Prototipado de aplicaciones conversacionales en local: compatible con `llama-server` y los endpoints locales de llama.cpp, útil para experimentar sin coste de inferencia en la nube.
+- Generación de código en pruebas internas: la tabla 6.4x pierde solo un 0,92 % de perplejidad en el texto de código, lo que la convierte en la variante más indicada para experimentos con código.
+- Investigación sobre compresión de memoria en modelos grandes: el mecanismo FUSE de `z3run` sirve como estudio de caso de lectura por filas sin descomprimir en disco.
+- Experimentos multilingües con vietnamita: el autor incluye este idioma en los benchmarks, aunque el dato de pérdida (1,58 %) debe interpretarse con cautela por el tamaño reducido de las pruebas.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados miden la perdida de perplejidad anadida por la tabla comprimida respecto a la misma version con tabla IQ4_NL, no el rendimiento frente al modelo original. Contexto 256, solo CPU.
+Perplejidad de las builds frente a la referencia (mismo núcleo con la tabla BF16 original), en máquina virtual Linux de 8 vCPU y 31 GB de RAM, solo CPU, contexto 256 y 32 ventanas por texto:
 
-| Cambio de perplejidad (menor es mejor) | Linux, 32 ventanas | Linux, 8 ventanas | Windows, 32 ventanas | Windows, 8 ventanas |
-|---|---|---|---|---|
-| Matematicas | +0.62% | +2.33% | +0.80% | +2.48% |
-| Vietnamita | -0.01% | +0.07% | -0.15% | -0.21% |
-| Codigo | +0.72% | +0.06% | +0.78% | +0.53% |
-| Wikitext | +0.62% | +0.10% | +0.96% | +0.05% |
-| **Media geometrica** | **+0.49%** | **+0.63%** | **+0.60%** | **+0.70%** |
+| Texto | Referencia | Tabla 6.4x | Cambio | Tabla 6.1x | Cambio |
+|---|---|---|---|---|---|
+| Matemáticas | 1,5679 | 1,6212 | +3,40 % | 1,6410 | +4,66 % |
+| Vietnamita | 4,1984 | 4,2646 | +1,58 % | 4,2844 | +2,05 % |
+| Código | 2,9298 | 2,9567 | +0,92 % | 2,9393 | +0,32 % |
+| Wikitext | 9,2196 | 9,1183 | -1,10 % | 9,2675 | +0,52 % |
+| Media geométrica | no disponible | no disponible | +1,19 % (IC 95 %: +0,25 % a +2,17 %) | no disponible | +1,87 % (IC 95 %: +1,05 % a +2,79 %) |
 
-El intervalo de confianza del 95% para la media Linux con 32 ventanas es de +0.11% a +0.86%. Las 8 ventanas son el primer cuarto de las 32.
+Velocidad con 8 hilos (media de 6 ejecuciones intercaladas para la 6.4x:
 
-Comparativa de tamano y velocidad frente a Unsloth UD-IQ1_S con su tabla IQ4_NL:
-
-| | Unsloth UD-IQ1_S | Este modelo |
+| Build | Prompt (tok/s) | Generación (tok/s) |
 |---|---|---|
-| Tabla | 11.52 GB | 7.68 GB |
-| Total en disco | 21.27 GB | 17.43 GB |
-| Generacion, VM Linux, 4 hilos (media de 4 ejecuciones) | 5.53 tok/s | 5.44 tok/s |
-| Generacion, portatil Windows, 4 hilos (media de 9 ejecuciones) | 11.42 tok/s | 11.04 tok/s |
+| Tabla sin comprimir | 41,4 | 9,40 |
+| Tabla 6.4x | 41,3 | 9,28 |
+| Tabla 6.1x (4 ejecuciones) | 41,3 | 9,39 |
 
-Limitaciones declaradas por el autor: los datos muestran la perdida de la tabla, no la del nucleo UD-IQ1_S frente al modelo original; los textos son cortos (8,192 tokens por dominio); solo se midio este nucleo; no se ejecutaron benchmarks de tareas. Las pruebas en Linux usaron el commit oficial `d5805a3` de llama.cpp; las de Windows, un build basado en `9b63a3c` con un formato de tabla adicional no relacionado. No hay resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estandar en la informacion disponible.
+Una segunda serie de textos (portátil con Windows, misma configuración) dio media geométrica +0,26 % para la 6.4x. El autor advierte de que estos números miden la pérdida añadida por la tabla, no la pérdida del núcleo frente al Qwen original, y que no ejecutó benchmarks de tareas, por lo que no deben asumirse las puntuaciones publicadas por Qwen.
 
 ## Requisitos de hardware
 
-- Disco: 17.4 GB libres (18 GB recomendados), idealmente SSD.
-- RAM: 16 GB minimo recomendado; el autor indica 32 GB en el portatil de pruebas (Core i5-12450H, Windows 10).
-- CPU: 64 bits Intel o AMD con AVX2, FMA y F16C, 4 nucleos o mas. macOS y ARM no estan soportados todavia.
-- GPU: no se documenta uso de GPU; los ejemplos usan `-ngl 0` (todo en CPU). No hay datos de VRAM estimada ni de ejecucion en A100, H100 o RTX 4090.
-- Despliegue: llama.cpp con soporte de Qwen4 y la opcion `--ple`, mediante `z3run-linux-x64` (FUSE, `fusermount3`) o `z3run.exe` (Dokan 2, 2.3.1). Se puede lanzar `llama-server`, `llama-cli` u otros binarios de llama.cpp a traves del helper.
-- Rendimiento: 5.44 tok/s en VM Linux con 4 hilos y 11.04 tok/s en portatil Windows con 4 hilos, medias de 4 y 9 ejecuciones respectivamente, con contexto 256.
-- Opciones de vLLM, TGI, Ollama u otros no se mencionan en la informacion disponible.
+- Memoria: la build 6.4x ocupa 26,95 GB (20,55 GB de núcleo + 6,40 GB de tabla); la 6.1x, 27,27 GB; la 5.3x, 17,43 GB. Las pruebas se hicieron en una VM con 31 GB de RAM y solo CPU.
+- GPU recomendadas: no especificadas por el autor; los ejemplos usan `-ngl 0` (offload desactivado).
+- GPU consumidoras: no consta compatibilidad validada; el proyecto Tam solicita ayuda para soporte de GPU, macOS y ARM.
+- Despliegue: llama.cpp con soporte para Qwen4 y la opción `--ple`; en Linux requiere `fusermount3` (paquete `fuse3`) y en Windows el controlador Dokan 2.
+- Throughput medido en CPU de 8 hilos: 41,3 tok/s de prompt y entre 9,28 y 9,39 tok/s de generación.
+- La build 6.4x requiere `z3run` del 25-12-2026 o posterior; la huella de control con `--check` debe ser `0fd836375e661af4`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tamano en disco | Rendimiento relevante | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Qwen4-35b-NC-z3 (este) | 35B totales / 3B activos | No disponible (ejemplos con 4096) | 17.43 GB (nucleo UD-IQ1_S + tabla 3 bits) | +0.49% perplejidad vs tabla IQ4_NL; 5.44 tok/s Linux VM, 11.04 tok/s Windows | Apache-2.0 | Hugging Face, llama.cpp con `z3run` |
-| Unsloth UD-IQ1_S (Qwen4-35B-A3B-GGUF) | 35B totales / 3B activos | No disponible | 21.27 GB con tabla IQ4_NL | Referencia base; 5.53 tok/s Linux VM, 11.42 tok/s Windows | Apache-2.0 | Hugging Face, llama.cpp estandar |
-| Qwen/Qwen4-35B-A3B (original) | 35B totales / 3B activos | No disponible | No disponible (tabla BF16 de 40.96 GB) | No medido en esta ficha | Apache-2.0 | Hugging Face, transformers |
-
-Las tres variantes comparten arquitectura y licencia; difieren en el formato de la tabla n-gram y en el runtime necesario. No hay datos de benchmarks de tareas para ninguna de ellas en la informacion disponible.
+| Modelo | Parámetros | Contexto | Formato | Licencia | Estado |
+|---|---|---|---|---|---|
+| Qwen4-35b-NC-z3 (6.4x) | 35.037.607.040 | no disponible | GGUF + tabla `.z3` | apache-2.0 | Experimental, solo texto |
+| Qwen/Qwen4-35B-A3B (base) | no disponible | no disponible | BF16 | no disponible | Original completo, con visión y predicción multi-token |
+| Qwen4-35B-A3B-GGUF (Unsloth) | no disponible | no disponible | GGUF | no disponible | Cuantización estándar, sin compresión de tabla |
+| Qwen4-35b-NC-z3 (5.3x) | 35.037.607.040 | no disponible | GGUF (IQ1_S) + tabla `.z3` | apache-2.0 | Primera release, 17,43 GB totales |
 
 ## Limitaciones y advertencias
 
-- Release experimental: el propio autor indica que no es para produccion y que sirve para evaluar el proceso de compresion.
-- Procedimiento no reproducible: el metodo de compresion no esta publicado y `z3run` se distribuye solo como binario compilado, lo que impide auditar su correccion.
-- Dependencias de sistema: Linux requiere FUSE (`fusermount3`); Windows requiere el driver Dokan (LGPL, instalacion separada con permisos de administrador). macOS y ARM no estan soportados.
-- Perdida de calidad medida solo en perplejidad y en textos cortos (8,192 tokens por dominio), con un nucleo concreto; no hay benchmarks de tareas ni evaluacion frente al modelo original.
-- Problema conocido: en vietnamita aparecen ocasionalmente palabras chinas espurias. En 60 prompts, 3 respuestas con este modelo y 2 con el UD-IQ1_S original; la muestra es demasiado pequena para distinguirlos estadisticamente.
-- El nuclo UD-IQ1_S ya es una cuantizacion muy agresiva (IQ1_S), con la perdida de precision que ello implica frente al modelo BF16.
-- La licencia Apache-2.0 se hereda de Qwen y Unsloth, pero la tabla modificada y el helper son obra de ngocchau-ai; conviene revisar atribuciones antes de redistribuir.
-- Recepcion practicamente nula en Hugging Face (0 descargas, 0 likes) y tamano del repo de 17.4 GB; no hay historial de mantenimiento.
-- Riesgo de alucinacion tipico de un modelo de lenguaje cuantizado de 35B/3B activos: no se han publicado evaluaciones especificas en la informacion disponible.
+- El autor la califica como release experimental, no apta para producción.
+- Sesgos conocidos: no disponibles; hereda los del modelo base y no se documentan.
+- Riesgo de alucinación: no evaluado; no se ejecutaron benchmarks de tareas, por lo que no se pueden asumir las puntuaciones de Qwen.
+- El aumento de perplejidad es mayor en matemáticas (+3,40 % en la 6.4x), donde el modelo es menos fiable.
+- Los textos de evaluación son cortos (8.192 tokens), el contexto de prueba fue 256 y las cifras son orientativas.
+- Solo texto: se omiten visión y capas de predicción multi-token del original.
+- La build 6.4x exige una versión reciente de `z3run`; las antiguas devuelven "not a table file".
+- Windows solo se probó con una muestra pequeña de la tabla; la build completa solo se ejecutó en Linux.
+- Licencia apache-2.0, pero el modelo base debe verificarse antes de uso comercial; no hay declaración explícita sobre restricciones adicionales.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ngocchau-ai/Qwen4-35b-NC-z3
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- GGUF de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Driver Dokan para Windows: https://github.com/dokan-dev/dokany/releases
-- llama.cpp (commit de referencia Linux): `d5805a3`; build Windows: `9b63a3c`
+- Cuantización GGUF de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Proyecto Tam (lector de tablas comprimidas): https://github.com/ngocchau-ai/tam
+- Dokan 2 para Windows: https://github.com/dokan-dev/dokany/releases

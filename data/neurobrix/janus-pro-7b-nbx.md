@@ -2,52 +2,51 @@
 
 ## Resumen
 
-Janus-Pro-7B-nbx es una adaptacion del modelo multimodal any-to-any Janus-Pro-7B de DeepSeek, publicada por Neurobrix bajo su propio formato y runtime denominado "nbx". El pipeline declarado es any-to-any, lo que implica capacidad de procesar y generar tanto texto como imagenes dentro de un mismo modelo unificado. El repositorio ocupa 59,4 GB, un tamano coherente con un modelo de 7B de parametros en precision alta mas los componentes de generacion visual (tokenizador de imagenes y cabezales de decodificacion).
+Janus-Pro-7B-nbx es una redistribución y reempaquetado del modelo multimodal any-to-any Janus-Pro-7B de DeepSeek, publicado por el usuario Neurobrix bajo la librería `neurobrix` y el formato propietario `nbx`. El modelo base combina comprensión y generación de imágenes con generación de texto en una arquitectura unificada de transformers desacoplados, con aproximadamente 7.000 millones de parámetros totales. Su propósito es habilitar inferencia local multimodal acelerada con kernels Triton, reduciendo la dependencia de stacks de despliegue convencionales.
 
-La relevancia de esta ficha radica en que no es un modelo nuevo entrenado desde cero, sino un fine-tune del Janus-Pro-7B original de DeepSeek orientado a inferencia local con Triton (la etiqueta "triton" aparece explicitamente en los tags). Esto lo posiciona como una alternativa para despliegue en GPU de consumo o servidores propios sin depender de la infraestructura de DeepSeek. La licencia es la de DeepSeek, con acceso restringido (gated) en Hugging Face, lo que anade una capa de control de uso.
+La versión nbx mantiene el pipeline `any-to-any` del original, de modo que acepta y produce tanto texto como imágenes. El repositorio ocupa 14,9 GB y está sujeto a acceso restringido: es necesario aceptar las condiciones de DeepSeek en Hugging Face antes de poder descargarlo. La licencia heredada es la DeepSeek Model License, por lo que las condiciones de uso comercial y redistribución dependen de dicho acuerdo.
 
-El modelo cuenta con 705 descargas y 0 likes en el momento de la consulta, y fue creado el 13 de noviembre de 2026 con actualizacion el 24 de diciembre de 2026. No hay informacion publicada sobre idiomas soportados ni sobre benchmarks especificos de esta variante.
+Su relevancia ahora radica en que ofrece una vía alternativa de despliegue local para Janus-Pro-7B con soporte Triton explícito, algo útil para entornos donde no se quiere depender de vLLM o de cuantizaciones GGUF estándar. Aun así, la documentación publicada en la ficha de Hugging Face es escasa y no incluye especificaciones detalladas de entrenamiento, benchmarks ni requisitos de hardware.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Multimodal any-to-any (base: deepseek-ai/Janus-Pro-7B) |
-| Parametros totales | 7B (segun el nombre del modelo base) |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | deepseek (acceso restringido / gated) |
-| Formato de pesos | no disponible (libreria: neurobrix; tamano de repo 59,4 GB) |
+| Arquitectura | Transformer multimodal unificado any-to-any (base: deepseek-ai/Janus-Pro-7B), con ejecución acelerada mediante Triton en el empaquetado nbx |
+| Parametros totales | Aproximadamente 7B (heredados del modelo base Janus-Pro-7B); cifra exacta no disponible en la ficha |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible; el repo distribuye pesos en formato nbx sin cuantizaciones publicadas |
+| Idiomas soportados | No disponible |
+| Licencia | DeepSeek Model License (etiquetada como "other" en Hugging Face) |
+| Formato de pesos | `nbx` (formato propietario de la librería Neurobrix); safetensors y GGUF no disponibles en este repo |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura heredada es la de Janus-Pro-7B de DeepSeek, un modelo any-to-any que unifica la comprension y la generacion de imagenes y texto mediante un tokenizador de imagenes separado y un transformer unificado. La variante nbx de Neurobrix es un fine-tune de ese modelo base, segun los tags `base_model:finetune:deepseek-ai/Janus-Pro-7B`, y se distribuye para ejecutarse con el runtime de Neurobrix basado en Triton para inferencia local.
+El modelo hereda la arquitectura de Janus-Pro-7B de DeepSeek, un diseño multimodal any-to-any que desacopla la codificación visual para comprensión y para generación mediante dos adaptadores independientes, evitando la interferencia entre ambas tareas. El empaquetado nbx añade kernels Triton para acelerar la inferencia local, según indican las etiquetas `triton` y `local-inference` del repositorio.
 
-No se dispone de informacion en la ficha sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO en el fine-tune. Tampoco se detallan innovaciones tecnicas adicionales mas alla de la optimizacion de inferencia mediante Triton que sugiere el tagging. El tamano del repositorio (59,4 GB) indica que los pesos se distribuyen en precision alta y que probablemente incluyen los componentes completos del modelo multimodal, aunque no se especifica el formato exacto de los ficheros.
+No hay información disponible en la ficha sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni sobre innovaciones técnicas adicionales introducidas por Neurobrix más allá del empaquetado con Triton. El modelo es un fine-tune derivado directamente de `deepseek-ai/Janus-Pro-7B`, según los tags `base_model:deepseek-ai/Janus-Pro-7B` y `base_model:finetune`.
 
 ## Capacidades
 
-- Generacion de texto multimodal any-to-any: el pipeline declarado permite entrada y salida combinada de texto e imagen.
-- Comprension de imagenes: al derivar de Janus-Pro, se espera soporte de visual question answering y descripcion de imagenes.
-- Generacion de imagenes: el componente generativo de Janus-Pro esta presente en el modelo base.
-- Razonamiento textual y generacion de codigo: capacidades heredadas del modelo base de 7B, aunque no se documentan resultados especificos en esta ficha.
-- Inferencia local optimizada: la etiqueta "triton" y el runtime neurobrix apuntan a ejecucion acelerada en GPU sin servicios externos.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible (idiomas no especificados).
-- Modo thinking o razonamiento extendido: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento multimodal en un único pipeline `any-to-any`.
+- Comprensión de imágenes: descripción, respuesta a preguntas visuales y análisis de contenido gráfico.
+- Generación de imágenes a partir de texto o de instrucciones multimodales.
+- Generación de código y matemáticas (capacidades heredadas del backbone de lenguaje del modelo base).
+- Soporte de conversaciones multi-turno con entradas de texto e imagen combinadas.
+- Capacidades multilingües: no confirmadas en la ficha; dependen del modelo base.
+- Tool calling y function calling: no confirmado en la información disponible.
+- Modo de razonamiento extendido (etiquetas think): no confirmado en la información disponible.
 
 ## Casos de uso
 
-- Generacion de descripciones de producto a partir de imagenes: el modelo any-to-any puede recibir una fotografia y producir texto descriptivo, util en catalogos de comercio electronico donde se necesita automatizar fichas de producto.
-- Creacion de ilustraciones a partir de prompts textuales: la capacidad de generacion de imagen permite producir assets visuales para prototipos, banners o material de marketing en entornos locales sin depender de APIs externas.
-- Asistente visual para accesibilidad: conversion de imagenes en descripciones textuales para personas con discapacidad visual, aprovechando la comprension visual del modelo base.
-- Moderacion de contenido multimodal: analisis de imagenes y texto combinados para detectar contenido no deseado en plataformas que reciben ambos tipos de entrada.
-- Prototipado rapido de aplicaciones any-to-any: equipos que necesitan un endpoint local para experimentar con entradas y salidas mixtas sin costes de API, usando el runtime Triton de Neurobrix.
-- Investigacion en modelos multimodales: evaluacion de fine-tunes sobre Janus-Pro-7B para estudiar efectos de optimizaciones de inferencia en tareas de vision-lenguaje.
-- Generacion de datos sinteticos multimodal: produccion de pares imagen-texto para aumento de datasets de entrenamiento en pipelines internos.
+- Generación de ilustraciones a partir de descripciones textuales en entornos locales: el modelo produce imágenes directamente sin depender de servicios en la nube, útil para prototipado de apps creativas y documentación técnica.
+- Análisis de capturas de pantalla y diagramas: el pipeline any-to-any puede recibir una imagen y devolver una descripción o explicación textual, aplicable a documentación de software y QA visual.
+- Asistentes multimodales para atención al cliente que reciben fotos de producto o capturas de error y responden con instrucciones paso a paso.
+- Enriquecimiento automático de contenidos: generar imágenes ilustrativas para artículos o fichas de producto a partir de resúmenes textuales.
+- Educación y accesibilidad: convertir imágenes complejas en descripciones textuales detalladas para usuarios con discapacidad visual.
+- Prototipado de agentes multimodal: validar flujos que combinan entrada de imagen, razonamiento y generación de nuevos contenidos antes de pasar a modelos mayores.
+- Investigación sobre despliegue local con Triton: comparar rendimiento del empaquetado nbx frente a rutas estándar (vLLM, llama.cpp) en el mismo hardware.
 
 ## Benchmarks y rendimiento
 
@@ -55,38 +54,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible explicitamente; un modelo de 7B en precision alta requiere del orden de 14-16 GB solo para pesos, y el repositorio de 59,4 GB sugiere que podrian necesitarse 20-40 GB segun el formato y el componente de generacion de imagen.
-- GPU recomendadas: no disponible; por tamano, cabria esperar GPUs con al menos 16-24 GB de VRAM (RTX 4090, A6000, A100).
-- Compatibilidad con GPU de consumo: plausible en RTX 4090 (24 GB) si se dispone de cuantizacion, aunque no se documenta.
-- Opciones de despliegue: runtime neurobrix con Triton (segun tags y libreria); vLLM, llama.cpp, Ollama o TGI no estan confirmados en la informacion disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para el modelo base de ~7B: aproximadamente 14–16 GB en precisión FP16/BF16; el formato nbx podría requerir memoria adicional para los búferes de Triton, pero no hay cifras publicadas.
+- GPU recomendadas: no disponibles en la ficha; por tamaño del modelo encajan A100 40GB, H100, L40S, RTX A6000 y similares.
+- GPU de consumo: modelos de 24 GB (RTX 4090, RTX 3090) pueden ser insuficientes en FP16 si se añaden los búferes de imagen; no confirmado sin cuantización.
+- Opciones de despliegue: la librería `neurobrix` con soporte Triton es la vía oficial indicada por el repo; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Janus-Pro-7B-nbx (este) | 7B | no disponible | Si (any-to-any) | deepseek (gated) | Hugging Face, acceso restringido |
-| deepseek-ai/Janus-Pro-7B (base) | 7B | no disponible en esta ficha | Si (any-to-any) | deepseek | Hugging Face |
-| Alternativas de 7B multimodales | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Janus-Pro-7B-nbx (este) | ~7B | No disponible | DeepSeek Model License | Gated, formato nbx |
+| deepseek-ai/Janus-Pro-7B | ~7B | No disponible en ficha | DeepSeek Model License | Público en HF, safetensors |
+| Janus-Pro-1B | ~1B | No disponible | DeepSeek Model License | Público en HF |
 
-La comparativa se limita al modelo base del que deriva, ya que no se dispone de datos verificados de alternativas en la informacion proporcionada. La diferencia principal frente al base es el fine-tune y el runtime neurobrix con Triton, orientado a inferencia local.
+El referente directo es el propio Janus-Pro-7B original, que ofrece pesos estándar y mayor compatibilidad de despliegue; nbx se diferencia por el empaquetado Triton para inferencia local y una licencia con acceso restringido. Frente a Janus-Pro-1B, el 7B escala capacidad multimodal a cambio de mayores requisitos de memoria.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de descargar, lo que limita su uso automatizado en pipelines.
-- Licencia DeepSeek: las condiciones de uso comercial dependen de la licencia del modelo base; es necesario revisar los terminos de DeepSeek antes de desplegarlo en produccion.
-- Riesgo de alucinacion: heredado de un modelo de 7B, con probabilidad de errores factuales y de descripciones inexactas en tareas visuales.
-- Idiomas no documentados: no se especifica que idiomas soporta, por lo que el rendimiento en castellano u otros idiomas distintos del ingles no esta garantizado.
-- Contexto no documentado: se desconoce la longitud de ventana, lo que impide planificar casos de uso con conversaciones o documentos largos.
-- Benchmarks ausentes: no hay resultados publicados que permitan comparar el fine-tune con el modelo base ni con alternativas.
-- Formato de pesos no especificado: la integracion con herramientas estandar (vLLM, llama.cpp, Ollama) no esta confirmada.
-- Runtime propietario: la dependencia de la libreria neurobrix y de Triton puede requerir soporte hardware especifico y complicar la portabilidad.
-- Repositorio de gran tamano (59,4 GB): la descarga y el almacenamiento pueden ser un cuello de botella en entornos con espacio limitado.
+- Documentación muy escasa en la ficha: sin especificaciones de contexto, cuantizaciones ni benchmarks verificables.
+- Riesgo de alucinaciones heredado de un modelo de 7B en tareas abiertas, especialmente en descripciones visuales detalladas.
+- Sesgos desconocidos: no hay información sobre evaluación de sesgos en el modelo base ni en este reempaquetado.
+- Licencia DeepSeek Model License: usos comerciales sujetos a condiciones; consultar el acuerdo antes de producción.
+- Acceso restringido (gated): requiere aceptar los términos en Hugging Face, lo que puede complicar integraciones automáticas.
+- Formato nbx no estándar: dependencia de la librería `neurobrix` y de kernels Triton; interoperabilidad con otras herramientas no confirmada.
+- Cifras publicadas de idiomas no disponibles: el rendimiento multilingüe no se puede garantizar sin validación propia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Neurobrix/Janus-Pro-7B-nbx
+- Modelo en Hugging Face: https://huggingface.co/Neurobrix/Janus-Pro-7B-nbx
 - Modelo base: https://huggingface.co/deepseek-ai/Janus-Pro-7B
-- Repositorio de DeepSeek Janus (referencia del modelo base): no disponible en la informacion proporcionada
-- Paper de Janus-Pro: no disponible en la informacion proporcionada
-- Blog o demo de Neurobrix: no disponible en la informacion proporcionada
+- Librería neurobrix: no disponible en la información proporcionada
+- Paper y repositorio del modelo base: no disponibles en la información proporcionada

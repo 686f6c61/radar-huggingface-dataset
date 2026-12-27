@@ -5,7 +5,7 @@
   "author": "hypermnesic",
   "url": "https://huggingface.co/hypermnesic/Qwen3-8B-TS2",
   "created_at": "2026-12-24T12:27:13.000Z",
-  "updated_at": "2026-12-24T12:45:17.000Z",
+  "updated_at": "2026-12-27T08:12:09.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

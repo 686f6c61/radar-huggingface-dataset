@@ -35,12 +35,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 189,
+  "downloads_30d": 188,
   "trending_score": 0,
   "parameters": 1226368,
   "parameters_human": "1.2M",
-  "storage_bytes": 14769022,
-  "storage_human": "15 MB",
+  "storage_bytes": 19726578,
+  "storage_human": "20 MB",
   "context_length": null,
   "base_model": null,
   "formats": [

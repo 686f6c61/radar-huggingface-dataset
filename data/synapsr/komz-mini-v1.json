@@ -4,8 +4,8 @@
   "slug": "synapsr-komz-mini-v1",
   "author": "Synapsr",
   "url": "https://huggingface.co/Synapsr/komz-mini-v1",
-  "created_at": "2026-12-04T14:36:24.000Z",
-  "updated_at": "2026-12-08T13:52:42.000Z",
+  "created_at": "2026-12-20T12:04:14.000Z",
+  "updated_at": "2026-12-20T14:17:36.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -17,15 +17,21 @@
   "tags": [
     "sherpa-onnx",
     "onnx",
+    "nemo",
     "breton",
     "br",
+    "gwenedeg",
+    "vannetais",
+    "french",
+    "fr",
     "automatic-speech-recognition",
     "asr",
     "speech-to-text",
     "komz",
-    "nemo",
     "fastconformer",
-    "fr",
+    "mobile",
+    "edge",
+    "offline",
     "base_model:nvidia/stt_fr_fastconformer_hybrid_large_pc",
     "base_model:quantized:nvidia/stt_fr_fastconformer_hybrid_large_pc",
     "license:cc-by-4.0",
@@ -33,12 +39,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 50,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 136477667,
-  "storage_human": "136 MB",
+  "storage_bytes": 652896434,
+  "storage_human": "653 MB",
   "context_length": null,
   "base_model": "nvidia/stt_fr_fastconformer_hybrid_large_pc",
   "formats": [
@@ -54,28 +60,40 @@
   "renamed_at": "2026-12-09T05:16:19.137Z",
   "benchmarks": [
     {
-      "task": "Automatic Speech Recognition",
-      "dataset": "Selaou Gold Breton Radio Test (410 segs)",
-      "metric": "WER (INT8)",
-      "value": 21.7
+      "task": null,
+      "dataset": "Public Gold Breton Rural Test (1,902 disjoint clips)",
+      "metric": "WER (Sherpa CPU INT8)",
+      "value": 40.04
     },
     {
-      "task": "Automatic Speech Recognition",
-      "dataset": "Selaou Gold Breton Radio Test (410 segs)",
-      "metric": "CER (INT8)",
-      "value": 11.91
+      "task": null,
+      "dataset": "Public Gold Breton Rural Test (1,902 disjoint clips)",
+      "metric": "WER (NeMo GPU)",
+      "value": 39.82
     },
     {
-      "task": "Automatic Speech Recognition",
-      "dataset": "Public Gold Breton Dev (600 segs)",
-      "metric": "WER",
-      "value": 50.62
+      "task": null,
+      "dataset": "Selaou Expert Verified Breton Radio (363 clips)",
+      "metric": "WER (Sherpa CPU INT8)",
+      "value": 16.67
     },
     {
-      "task": "Automatic Speech Recognition",
-      "dataset": "Mozilla Common Voice 22.0 Breton Test (1,000 segs)",
-      "metric": "WER",
-      "value": 27.25
+      "task": null,
+      "dataset": "Vannetais / Gwenedeg Blind Test (559 clips)",
+      "metric": "WER (Sherpa CPU INT8)",
+      "value": 14.05
+    },
+    {
+      "task": null,
+      "dataset": "Vannetais / Gwenedeg Blind Test (559 clips)",
+      "metric": "WER (NeMo GPU)",
+      "value": 13.77
+    },
+    {
+      "task": null,
+      "dataset": "Mozilla Common Voice 22.0 Breton Test (2,865 clips, 0% leak)",
+      "metric": "WER (Sherpa CPU INT8)",
+      "value": 16.26
     }
   ],
   "sources": []

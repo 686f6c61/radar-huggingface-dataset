@@ -2,108 +2,127 @@
 
 ## Resumen
 
-SEP-gemma-4-E2B-it es una sonda de entropía semántica (Semantic Entropy Probe, SEP) desarrollada por eladlaor para el modelo `google/gemma-4-E2B-it`. No se trata de un modelo generativo, sino de un clasificador lineal (regresión logística) que lee un estado oculto del backbone y predice si la entropía semántica del modelo sobre una pregunta sería alta. Sustituye el muestreo de N respuestas y la comparación pairwise de significados que requiere la entropía semántica clásica por un único forward pass sobre el prompt.
+SEP-gemma-4-E2B-it es una sonda de entropía semántica (semantic entropy probe, SEP) publicada por eladlaor: un clasificador lineal (regresión logística) que lee un estado oculto de `google/gemma-4-E2B-it` en un único pase hacia delante sobre el prompt y predice si la entropía semántica (SE) de la respuesta sería alta. Sustituye el procedimiento clásico de SE —muestrear N respuestas y comparar su significado por pares— por una sola inferencia, lo que reduce el coste de la detección de alucinaciones de forma drástica.
 
-El artefacto se enmarca en la línea de trabajo de Kossen et al. (2024) sobre detección de alucinaciones mediante entropía semántica, con desviaciones documentadas respecto al paper original (D1-D13). La sonda devuelve p(high SE): la probabilidad de que la entropía semántica discreta de 10 respuestas muestreadas supere el punto de corte γ* = 0.850 nats. El autor advierte explícitamente de que esta puntuación no es una probabilidad de alucinación ni está expresada en nats.
+La sonda está entrenada sobre el backbone `google/gemma-4-E2B-it` (revisión `4adf15748de9e1a0097b6274cee9c15836c41c37`, bfloat16), de 35 capas de decodificador y dimensión oculta 1536, y lee los estados concatenados de las capas 10 a 30 en el último token del prompt con formato de chat (posición TBG, token before generation). Su salida es p(high SE): la probabilidad de que la SE discreta de 10 respuestas muestreadas supere el punto de corte γ* = 0.850 nats. No es una probabilidad de alucinación ni está expresada en nats.
 
-El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, un tamaño de 0.0 GB y fue creado el 2026-11-18. Su relevancia es metodológica: propone un detector de bajo coste computacional para pipelines de escalado selectivo (escalation) en sistemas que ya corren Gemma-4-E2B-it, condicionado a que el backbone, la revisión, el chat template y la instrucción de respuesta coincidan exactamente.
+Su relevancia actual radica en que ofrece una alternativa barata y calibrable a los métodos de detección por muestreo múltiple, con una AUROC de 0.810 (IC 95 %: 0.791–0.828) frente a alucinación en 2000 preguntas de validación, por encima de la entropía predictiva (0.792) y de la entropía semántica completa (0.789) medidas sobre el mismo conjunto. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamaño de 0.0 GB, lo que sugiere que los pesos de la sonda podrían no estar publicados en el repositorio o que el contenido es mínimo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Regresion logistica (clasificador lineal) sobre estados ocultos de un transformer decoder |
-| Parametros totales | no disponible (clasificador lineal; el backbone subyacente es google/gemma-4-E2B-it) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada del backbone Gemma-4-E2B-it) |
-| Tipos de cuantizacion | no disponible (el backbone se lee en bfloat16) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible (artefacto de sonda; el repo pesa 0.0 GB) |
+| Arquitectura | Sonda lineal (regresión logística sobre estados ocultos concatenados); backbone transformer `google/gemma-4-E2B-it` |
+| Parametros totales | No disponible (no se especifica el tamaño de la sonda; el backbone es `gemma-4-E2B-it`, número exacto de parámetros no disponible) |
+| Parametros activos | No disponible (no se indica que el backbone sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (la sonda se sirve frente a un backbone en bfloat16) |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache 2.0 (con enlace a la licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license) |
+| Formato de pesos | No disponible (el repositorio figura con tamaño 0.0 GB; se referencia como `hf://eladlaor/SEP-gemma-4-E2B-it@v3`) |
+
+Otros datos técnicos de la sonda:
+
+| Parametro | Valor |
+|---|---|
+| Backbone | `google/gemma-4-E2B-it`, revisión `4adf15748de9e1a0097b6274cee9c15836c41c37` (bfloat16) |
+| Capas del decodificador (L) | 35 |
+| Dimensión oculta | 1536 |
+| Posición del token | TBG (último token del prompt antes de generar) |
+| Capas leídas (numeración del repo) | 10 a 30 (21 capas) |
+| Capas leídas (numeración del paper, probable, no verificado) | 11 a 31 |
+| Selección de capas | fija |
+| Instrucción de respuesta | "Answer the following question as briefly as possible." |
+| SHA-256 de la plantilla de chat | `0a2c8073c878ab1da004bee933a998606537bbb62016310352c7285c3f01c5b5` |
+| Clasificador | Regresión logística, C = 3.1001984126984125e-05, penalización L2, solver lbfgs, max_iter = 1000 (convergió en 20 iteraciones) |
+| Escalado de características | folded_into_weights |
+| Conjunto de calibración | `eladlaor/SEP-gemma-4-E2B-it-calibration` (500 preguntas) |
+| Etiquetas | 187 high SE / 313 low SE; 10 respuestas muestreadas a temperatura 1.0 (top-p 0.95, top-k 64), máx. 64 tokens; agrupación por significado con `microsoft/deberta-large-mnli` (revisión `7296194b9009373def4f7c5dad292651e4b5cf4e`); corte γ* = 0.850 nats |
+| Umbral recomendado | 0.2769025186889115 (Youden's J sobre probabilidades out-of-fold frente a error del modelo); TPR 0.788, FPR 0.291, tasa de escalado 0.614 |
+| Software de entrenamiento | transformers 5.19.0, torch 2.14.1+cu130 (CUDA 13.0), scikit-learn 1.9.1; ajuste el 2026-12-26T16:50:14 UTC |
+| Repositorio de código | hallucinations-math-lab, commit `970b7d684e52e74e35c647f1cfe27825ad36ba87` |
 
 ## Arquitectura y entrenamiento
 
-La sonda es una regresión logística con penalización L2 (C = 1.0, solver lbfgs, max_iter = 1000, convergió en 157 iteraciones, sin escalado de features) que consume la concatenación de los estados ocultos de las capas 19, 20, 21, 22 y 23 (numeración del repo) en la posición TBG ("token before generation": el último token del prompt formateado con chat template, leído antes de generar cualquier respuesta). Con 35 capas decoder y hidden size 1536, la selección de capas se realizó mediante nested cross-validation. El backbone se fija en la revisión `4adf15748de9e1a0097b6274cee9c15836c41c37` en bfloat16.
+La sonda no es un modelo generativo: es un clasificador lineal entrenado sobre representaciones internas del backbone. Durante la recolección de características, se pasa el prompt con formato de chat por `gemma-4-E2B-it`, se toma el estado oculto del último token del prompt (TBG, antes de generar cualquier respuesta) en las capas 10 a 30, y se concatenan en orden creciente. Ese vector de características se introduce en una regresión logística con penalización L2 y una C muy pequeña (3.1e-05), lo que implica una regularización fuerte. La sonda está ligada rígidamente al backbone: el detector que la consume rechaza puntuar si el modelo evaluado no es el mismo backbone, en la misma revisión, con el mismo número de capas, tamaño oculto, plantilla de chat e instrucción de respuesta.
 
-Los datos de entrenamiento son 500 preguntas de calibración (187 etiquetadas high SE y 313 low SE). Las etiquetas se obtuvieron muestreando 10 respuestas a temperatura 1.0 (top-p 0.95, top-k 64), con un máximo de 64 tokens cada una, agrupadas por significado con `microsoft/deberta-large-mnli` en la revisión `7296194b9009373def4f7c5dad292651e4b5cf4e`. La entropía semántica discreta se binariza en γ* = 0.850 nats, el mejor punto de corte sobre los puntos medios entre valores distintos de SE. El ajuste se realizó con scikit-learn 1.9.1 el 2026-11-18, recogiendo los estados ocultos con transformers 5.19.0 y torch 2.14.1+cu130 (CUDA 13.0), a través del repositorio `hallucinations-math-lab` en el commit `38eded82b18454189356373e465ed1c6cb034290`.
+Las etiquetas provienen de entropía semántica discreta: para cada una de las 500 preguntas de calibración, se muestrearon 10 respuestas a temperatura 1.0 (top-p 0.95, top-k 64) de hasta 64 tokens, se agruparon por significado con `microsoft/deberta-large-mnli` y se calculó la SE discreta. El corte γ* = 0.850 nats se eligió como el mejor punto de separación entre los valores distintos de SE. De las 500 preguntas, 187 quedaron con SE alta y 313 con SE baja. La sonda se entrenó para imitar la SE binarizada, no para detectar errores de forma directa, por lo que su AUROC debe leerse en paralelo al de SE sobre las mismas preguntas. En validación cruzada de 5 pliegues con capas fijas de antemano, la AUROC media contra SE binarizada fue de 0.824 ± 0.018 en TBG y de 0.834 ± 0.041 en SLT; una sonda entrenada solo sobre la capa L obtuvo 0.817 ± 0.034 y 0.766 ± 0.043, respectivamente. La numeración de capas del repo es dudosa frente a la del paper original (Kossen et al., arXiv:2406.15927): la capa k de este repo sería probablemente la k+1 del paper, aunque el autor indica que no está verificado y proviene de leer el código.
 
 ## Capacidades
 
-- Predicción de p(high SE) para una pregunta dada, mediante un único forward pass sobre el prompt en lugar de N muestreos y comparaciones de significado.
-- Detección de incertidumbre semántica orientada a escalado selectivo: el score se usa como señal para derivar consultas a un modelo mayor o a un verificador.
-- Integración como detector `semantic_entropy_probe` dentro de `hallucinations-math-lab`, configurable mediante la variable de entorno `SEP_PROBE_PATH`.
-- Verificación de compatibilidad estricta: el detector rechaza puntuar si el modelo bajo prueba no comparte backbone, revisión, número de capas, hidden size, chat template y instrucción de respuesta.
-- No soporta tool calling, agentes, visión, audio ni generación de texto: es exclusivamente un clasificador de incertidumbre.
-- Idiomas soportados: no disponible.
+- Detección de entropía semántica alta en un único pase hacia delante, sustituyendo el muestreo de N respuestas y la comparación de significados por pares.
+- Predicción de p(high SE), interpretable como indicador de incertidumbre en la respuesta dada una pregunta.
+- Capacidad de escalado (escalation) cuando p(high SE) supera el umbral configurado, integrable en un pipeline de análisis de alucinaciones.
+- Integración con la librería `hallucinations-math-lab` mediante el detector `semantic_entropy_probe` y la variable de entorno `SEP_PROBE_PATH=hf://eladlaor/SEP-gemma-4-E2B-it@v3`.
+- Comprobación de compatibilidad estricta con el backbone (revisión, número de capas, tamaño oculto, plantilla de chat e instrucción de respuesta).
+- Calibración de umbral en un conjunto de desarrollo propio con `eval.calibrate_threshold`, además del umbral de referencia 0.2769025186889115.
+- No se documentan capacidades de generación de texto, código, matemáticas, visión, tool calling ni multilingüismo en la sonda: estas dependen del backbone `gemma-4-E2B-it`.
 
 ## Casos de uso
 
-- Escalado selectivo en producción: usar p(high SE) como señal para derivar preguntas a un modelo mayor o a un verificador humano cuando la sonda supera `SEP_THRESHOLD`, reduciendo el coste frente a muestrear 10 respuestas por consulta.
-- Monitorización de pipelines RAG: puntuar cada pregunta del usuario antes de generar la respuesta y registrar la tasa de high SE por colección documental para detectar huecos de cobertura.
-- Enrutado dinámico de consultas: clasificar preguntas entrantes por incertidumbre semántica y asignar las de mayor p(high SE) a un flujo con verificación adicional o a un modelo con más capacidad.
-- Evaluación de calidad de datasets: aplicar la sonda sobre conjuntos de preguntas de calibración para identificar subconjuntos donde el backbone Gemma-4-E2B-it muestra alta entropía semántica antes de usarlos en entrenamiento.
-- Investigación en detección de alucinaciones: servir como baseline ligero frente a `predictive_entropy`, `semantic_entropy` y `discrete_semantic_entropy` en experimentos comparativos con el mismo backbone y prompt.
-- Control de coste en inferencia: sustituir el muestreo múltiple de la entropía semántica clásica por un solo forward pass en entornos donde el presupuesto de cómputo por consulta es limitado.
-- Guardrail en asistentes conversacionales: activar respuestas de abstención o mensajes de cautela cuando p(high SE) supere el umbral calibrado, siempre que el sistema acepte el coste de falsos positivos documentado.
+- Enrutamiento por incertidumbre en sistemas de respuesta automatizada: la sonda se evalúa sobre cada prompt; si p(high SE) supera `SEP_THRESHOLD`, la petición se deriva a un modelo mayor o a revisión humana, reduciendo el porcentaje de respuestas poco fiables a coste de un solo pase por prompt en lugar de 10 muestras más la agrupación por NLI.
+- Ahorro de cómputo en la monitorización de alucinaciones: en lugar de ejecutar la entropía semántica completa (10 respuestas y comparaciones de significado por pares), la sonda da una señal de riesgo equivalente en tiempo y memoria de un único forward pass, lo que permite puntuar cada respuesta en producción sin disparar el coste de inferencia.
+- Investigación en detección de alucinaciones: permite reproducir y comparar el detector `semantic_entropy_probe` frente a `predictive_entropy` y `semantic_entropy` dentro de `hallucinations-math-lab`, con las cifras de AUROC y validación cruzada publicadas en la model card, para evaluar si la aproximación barata conserva la señal de detección.
+- Evaluación de modelos pequeños: el backbone `gemma-4-E2B-it` tiene 35 capas y 1536 de dimensión oculta, por lo que la sonda se puede ejecutar en una GPU de consumo o incluso en CPU con cuantización, lo que permite hacer hincapié en modelos pequeños para despliegues locales con monitorización básica de fiabilidad.
+- Control de calidad en búsqueda aumentada (RAG): la sonda se inserta en el punto de generación de respuesta y marca los casos en los que el modelo podría estar contestando con baja certeza, para excluir o señalar esas respuestas antes de mostrarlas al usuario.
+- Estudios de calibración por dominio: dado que `SEP_THRESHOLD` debe reajustarse con `eval.calibrate_threshold` sobre un conjunto de desarrollo, la sonda permite medir la curva de calibración por dominio y elegir el umbral que cumpla una tasa de escalado propia.
+- Auditoría interna de pipelines de LLM: como la sonda rechaza puntuar salvo que el backbone coincida en revisión, capas, tamaño oculto, plantilla de chat e instrucción de respuesta, también sirve como comprobación de que el modelo servido es exactamente el esperado en producción.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 200 preguntas de benchmark, ninguna de ellas de entrenamiento (verificado por id de pregunta en el momento de publicación), de las cuales 133 fueron alucinadas (la respuesta greedy no contiene ningún alias de la verdad de referencia). AUROC frente a alucinación con intervalo de confianza bootstrap al 95%:
+En 2000 preguntas de evaluación no solapadas con el entrenamiento (comprobado por ID de pregunta en el momento de publicar), de las cuales 1157 fueron alucinaciones (la respuesta greedy no contiene ningún alias de la verdad), cada detector arroja esta AUROC frente a alucinación, con intervalo de confianza al 95 % bootstrap:
 
-| Detector | AUROC | IC 95% |
+| Detector | AUROC | IC 95 % |
 |---|---|---|
-| `predictive_entropy` | 0.750 | 0.679–0.817 |
-| `semantic_entropy_probe` | 0.780 | 0.707–0.847 |
-| `semantic_entropy` | 0.790 | 0.733–0.847 |
-| `discrete_semantic_entropy` | 0.791 | 0.735–0.848 |
+| `predictive_entropy` | 0.792 | 0.772–0.811 |
+| `semantic_entropy_probe` | 0.810 | 0.791–0.828 |
+| `semantic_entropy` | 0.789 | 0.770–0.807 |
 
-Validación cruzada anidada (5 folds en bucle externo e interno) frente a SE binarizada, media ± desviación típica entre folds:
+Validación cruzada de 5 pliegues sobre el conjunto de entrenamiento, contra SE binarizada (media ± desviación típica entre pliegues):
 
-| Posición de token | Capas (repo) | Capas (paper, probable) | AUROC CV anidada vs SE binarizada | AUROC capa L sola vs SE binarizada |
+| Posición del token | Capas (repo) | Capas (paper, probable) | CV AUROC vs SE binarizada | AUROC capa L sola vs SE binarizada |
 |---|---|---|---|---|
-| TBG (servida) | 19, 20, 21, 22, 23 | 20, 21, 22, 23, 24 | 0.800 ± 0.026 | 0.792 ± 0.041 |
-| SLT | 15, 16, 17, 18, 19 | 16, 17, 18, 19, 20 | 0.804 ± 0.036 | 0.712 ± 0.047 |
+| TBG (servida) | 10–30 | 11–31 | 0.824 ± 0.018 | 0.817 ± 0.034 |
+| SLT | 10–30 | 11–31 | 0.834 ± 0.041 | 0.766 ± 0.043 |
 
-Umbral recomendado por el entrenamiento: 0.0002279091383144719 (Youden's J sobre probabilidades out-of-fold frente a error del modelo). Sobre las filas de entrenamiento, este umbral detecta errores con TPR 0.886 y FPR 0.434, con una tasa de escalado de 0.728. El valor por defecto de `SEP_THRESHOLD` es 0.5, un placeholder no calibrado para escalado.
+Las AUROC de cada capa individual en ambas posiciones están en `metrics.json` bajo `layer_sweep`; el informe de validación held-out está bajo `heldout_benchmark`. No se han publicado resultados de benchmarks de propósito general (MMLU, HumanEval, GSM8K) en la información disponible: la sonda es un detector de incertidumbre, no un modelo de propósito general.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el backbone se lee en bfloat16, por lo que los requisitos dominantes son los de `google/gemma-4-E2B-it` en bfloat16 más el clasificador lineal, de tamaño despreciable.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no disponible; depende del backbone Gemma-4-E2B-it, cuyos requisitos no se detallan en la model card.
-- Opciones de despliegue: integración con `hallucinations-math-lab` mediante `SEP_PROBE_PATH=hf://eladlaor/SEP-gemma-4-E2B-it@v2`; el detector descarga la sonda y exige coincidencia exacta de backbone, revisión, capas, hidden size, chat template e instrucción de respuesta.
-- Latencia y throughput: no disponibles; la ventaja declarada frente a entropía semántica clásica es un único forward pass en lugar de 10 muestreos con comparaciones pairwise.
+- VRAM estimada para inferencia: no disponible de forma explícita. Requiere cargar `google/gemma-4-E2B-it` en bfloat16 para extraer los estados ocultos de las capas 10–30 durante un único pase; el coste dominante es la inferencia del backbone, no la sonda, que es una regresión logística sobre un vector concatenado de 21 capas × 1536 dimensiones.
+- GPU recomendadas: no disponibles en la información proporcionada. El propósito de la sonda es evitar el muestreo múltiple (10 respuestas por pregunta) que exige la SE completa, reduciendo el pico de memoria y de tiempo de inferencia a un solo pase.
+- GPU de consumo: no se indica explícitamente; el backbone `gemma-4-E2B-it` (35 capas, 1536 de dimensión oculta) es de tamaño pequeño, pero no se publica una tabla de requisitos de VRAM ni una lista de GPU compatibles.
+- Opciones de despliegue: `hallucinations-math-lab` con el detector `semantic_entropy_probe`, configuración `SEP_PROBE_PATH=hf://eladlaor/SEP-gemma-4-E2B-it@v3` y `SEP_THRESHOLD`. No se documentan opciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La model card solo afirma que la sonda sustituye 10 respuestas muestreadas y sus comprobaciones de significado por pares con un único pase sobre el prompt, sin dar cifras de rendimiento.
 
 ## Comparativa con modelos similares
 
-| Artefacto | Tipo | Backbone | Coste de inferencia | AUROC vs alucinación | Licencia |
-|---|---|---|---|---|---|
-| `semantic_entropy_probe` (este repo) | Clasificador lineal sobre estados ocultos | Gemma-4-E2B-it (revisión fija) | 1 forward pass | 0.780 (IC 0.707–0.847) | apache-2.0 |
-| `semantic_entropy` | Muestreo + clustering semántico | Cualquiera | 10 muestreos + pairwise NLI | 0.790 (IC 0.733–0.847) | no aplica |
-| `discrete_semantic_entropy` | Muestreo + clustering semántico discreto | Cualquiera | 10 muestreos + pairwise NLI | 0.791 (IC 0.735–0.848) | no aplica |
-| `predictive_entropy` | Entropía de la distribución de tokens | Cualquiera | 1 forward pass | 0.750 (IC 0.679–0.817) | no aplica |
+| Modelo / detector | Tipo | Base | AUROC vs alucinación (2000 preguntas) | Licencia |
+|---|---|---|---|---|
+| `semantic_entropy_probe` (esta ficha) | Sonda logística sobre 1 pase | `gemma-4-E2B-it` | 0.810 (0.791–0.828) | Apache 2.0 |
+| `predictive_entropy` | Entropía de tokens del mismo backbone | `gemma-4-E2B-it` | 0.792 (0.772–0.811) | — |
+| `semantic_entropy` | 10 respuestas + NLI NLI `deberta-large-mnli` | `gemma-4-E2B-it` | 0.789 (0.770–0.807) | — |
 
-La sonda no supera a la entropía semántica clásica en AUROC (0.780 frente a 0.790–0.791), pero reduce el coste de 10 muestreos más comparaciones de significado a un único forward pass. Su ventaja práctica es el coste; su desventaja, la dependencia estricta de un backbone y una revisión concretos.
+No se han proporcionado resultados que comparen esta sonda con detectores de otros backbones o con otros métodos publicados; no disponible.
 
 ## Limitaciones y advertencias
 
-- La puntuación es p(high SE), no una probabilidad de alucinación; el autor lo advierte de forma explícita. No debe interpretarse como tal ni presentarse en nats.
-- La sonda fue entrenada para imitar SE binarizada, no para detectar errores directamente; su AUROC debe leerse junto al de SE sobre las mismas preguntas.
-- Dependencia estricta del backbone: solo funciona con `google/gemma-4-E2B-it` en la revisión `4adf15748de9e1a0097b6274cee9c15836c41c37`, con 35 capas, hidden size 1536, el chat template con SHA-256 `0a2c8073c878ab1da004bee933a998606537bbb62016310352c7285c3f01c5b5` y la instrucción "Answer the following question as briefly as possible.". Cualquier cambio invalida la sonda.
-- El umbral por defecto (0.5) no está calibrado para escalado; el umbral recomendado por el entrenamiento (0.0002279091383144719) produce FPR 0.434 y tasa de escalado 0.728, lo que implica un volumen alto de falsos positivos.
-- El conjunto de calibración es pequeño (500 preguntas) y el benchmark de evaluación, de 200 preguntas con 133 alucinadas; los intervalos de confianza son amplios y solapan entre detectores.
-- La numeración de capas respecto al paper de Kossen et al. es probable pero no verificada (el autor indica que se leyó del código, sin confirmación).
-- El repositorio registra 0 descargas y 0 likes, y un tamaño de 0.0 GB; no hay evidencia de uso en producción ni validación independiente.
-- Idiomas soportados: no disponible; no se documenta el comportamiento multilingüe de la sonda.
-- Licencia apache-2.0 para la sonda, con enlace a la licencia de Gemma 4 (`https://ai.google.dev/gemma/docs/gemma_4_license`) que rige el backbone; verificar los términos de uso comercial de Gemma 4 antes de desplegar.
-- Sesgos conocidos: no disponibles en la información proporcionada.
+- p(high SE) no es una probabilidad de alucinación ni está en nats: es la probabilidad de que la SE discreta de 10 respuestas muestreadas supere γ* = 0.850 nats. Interpretarla como "probabilidad de error" es incorrecto.
+- La sonda se entrenó para imitar SE binarizada, no para detectar errores directamente; su AUROC debe leerse junto al de SE sobre las mismas preguntas (0.810 frente a 0.789 en el conjunto de 2000).
+- El umbral `SEP_THRESHOLD` por defecto es 0.5, un valor de relleno no calibrado para escalado. El umbral recomendado por el entrenamiento es 0.2769025186889115, calculado con Youden's J sobre 500 preguntas de entrenamiento (TPR 0.788, FPR 0.291, tasa de escalado 0.614), y debe recalibrarse con `eval.calibrate_threshold` en un conjunto de desarrollo propio.
+- La sonda está rígidamente acoplada al backbone `gemma-4-E2B-it` en la revisión `4adf15748de9e1a0097b6274cee9c15836c41c37`; el detector rechaza puntuar si cambian el número de capas, el tamaño oculto, la plantilla de chat o la instrucción de respuesta.
+- La numeración de capas del paper (Kossen et al.) no está verificada; el autor indica que probablemente sea un desplazamiento de uno respecto a la numeración del repo.
+- No hay datos sobre sesgos, idiomas soportados ni comportamiento fuera de dominio. La evaluación se basa en 500 preguntas de entrenamiento y 2000 de validación, sin detalle de su composición.
+- El conjunto de calibración es pequeño (500 preguntas) y con desequilibrio de clases (187 high SE, 313 low SE); la estimación del umbral y de las métricas de escalado puede ser inestable en otros dominios.
+- El repositorio figura con tamaño 0.0 GB y con 0 descargas y 0 likes en el momento de la consulta; no está confirmado que los pesos de la sonda estén realmente disponibles en el repo más allá de la referencia `hf://eladlaor/SEP-gemma-4-E2B-it@v3`.
+- Licencia Apache 2.0, pero con enlace a la licencia de Gemma 4 para el modelo base: conviene revisar los términos de Gemma antes de uso comercial, ya que el backbone impone sus propios condicionantes.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/eladlaor/SEP-gemma-4-E2B-it
-- Modelo base: https://huggingface.co/google/gemma-4-E2B-it
+- Hugging Face del modelo: https://huggingface.co/eladlaor/SEP-gemma-4-E2B-it
+- Backbone: https://huggingface.co/google/gemma-4-E2B-it
 - Dataset de calibración: https://huggingface.co/datasets/eladlaor/SEP-gemma-4-E2B-it-calibration
-- Repositorio de software: https://github.com/eladlaor/hallucinations-math-lab
-- Commit de ajuste: https://github.com/eladlaor/hallucinations-math-lab/tree/38eded82b18454189356373e465ed1c6cb034290
-- Paper de referencia (Kossen et al., 2024): https://arxiv.org/abs/2406.15927
+- Repositorio de código: https://github.com/eladlaor/hallucinations-math-lab (commit `970b7d684e52e74e35c647f1cfe27825ad36ba87`)
+- Paper de referencia: https://arxiv.org/abs/2406.15927
 - Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Modelo NLI utilizado para el clustering semántico: https://huggingface.co/microsoft/deberta-large-mnli

@@ -1,100 +1,100 @@
 # kingjones777/Nex-N2.5-mini-ROCmFP4-GGUF
 
 ## Resumen
+Nex-N2.5-mini-ROCmFP4-GGUF es la cuantización en formato GGUF con precisión ROCmFP4 del modelo Nex-N2.5-mini, desarrollado por nex-agi y cuantizado por el usuario kingjones777. El modelo base es un transformer MoE de arquitectura Qwen3.5 con 35.107 millones de parámetros en BF16, 40 capas (30 de atención lineal Gated DeltaNet y 10 de atención completa), 256 expertos enrutados con 8 activos y una ventana de contexto de 262.144 tokens. Es multimodal (texto e imagen) y admite razonamiento con etiquetas think.
 
-Nex-N2.5-mini-ROCmFP4-GGUF es una cuantización en formato GGUF del modelo multimodal nex-agi/Nex-N2.5-mini, publicada por el usuario kingjones777 y optimizada específicamente para GPUs AMD Strix Halo (arquitectura gfx1151, presente en el Ryzen AI Max+ 395 y la Radeon 8060S). El modelo base es un transformer MoE de 40 capas basado en Qwen3.5, con 30 capas de atención lineal Gated DeltaNet y 10 capas de atención completa, 256 expertos enrutados con 8 activos, una ventana de contexto de 262.144 tokens y soporte de texto e imagen.
+Esta cuantización está específicamente optimizada para las GPU de AMD, en especial Strix Halo (Ryzen AI Max+ 395, Radeon 8060S, gfx1151), donde se han medido velocidades de procesamiento de prompt de 1801,9 tok/s y generación de 73,98 tok/s. Incluye el proyector de visión en un fichero separado `mmproj-Nex-N2.5-mini-BF16.gguf`.
 
-La relevancia de esta ficha radica en que el autor upstream (nex-agi) no publica versiones GGUF, por lo que esta cuantización cubre un hueco para despliegue local en hardware AMD. El repositorio incluye el proyector de visión y ofrece tres niveles de cuantización de 4 bits (STRIX_LEAN, COHERENT y FAST) con el tensor `output.weight` mantenido en Q6_K, además de builds separados con matriz de importancia (imatrix).
+Su relevancia actual radica en que el upstream no publica GGUF y esta versión permite ejecutar un MoE de 35 millardos con 262.144 tokens de contexto en un único equipo con memoria unificada de 128 GB, usando cuantización de 4 bits compatible con el stack ROCm/llama.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE basado en Qwen3.5: 40 capas (30 Gated DeltaNet de atención lineal + 10 de atención completa) |
-| Parametros totales | 34.660.610.688 (metadatos Hub); 35.107.181.936 en BF16 según la model card |
-| Parametros activos | 8 de 256 expertos enrutados activos (cifra exacta de parámetros activos no disponible) |
-| Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | ROCmFP4 (Q4_0_ROCMFP4_FAST, Q4_0_ROCMFP4_STRIX_LEAN, Q4_0_ROCMFP4_COHERENT); `output.weight` en Q6_K; proyector de visión en BF16 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE Qwen3.5 (30 capas Gated DeltaNet + 10 capas de atención completa, 40 capas) |
+| Parametros totales | 35.107.181.936 (BF16); 34.660.610.688 según metadatos Hub |
+| Parametros activos | No disponible (256 expertos enrutados, 8 activos) |
+| Longitud de contexto | 262.144 tokens (cargado 131.072 en la medición) |
+| Tipos de cuantizacion | ROCmFP4 (4,25 y 4,5 bits), Q6_K (cabeza de salida), FP32 (routers), BF16 (mmproj) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp / Super Roc) |
+| Formato de pesos | GGUF |
+
+Otras especificaciones relevantes: tamaño del repositorio 58,1 GB. Tres ficheros GGUF de 4 bits: `Nex-N2.5-mini-Q4_0-ROCmFP4-FAST.gguf` (18,64 GB, 4,3 bits/peso), `Nex-N2.5-mini-Q4_0-ROCmFP4-STRIX_LEAN.gguf` (18,73 GB, 4,32 bits/peso) y `Nex-N2.5-mini-Q4_0-ROCmFP4-COHERENT.gguf` (19,84 GB, 4,58 bits/peso). Proyector de visión `mmproj-Nex-N2.5-mini-BF16.gguf` (0,9 GB, BF16).
 
 ## Arquitectura y entrenamiento
+La arquitectura es un MoE de 40 capas con esquema híbrido de atención: 30 capas de atención lineal Gated DeltaNet y 10 capas de atención completa. Dispone de 256 expertos enrutados con 8 activos por token. Los routers se mantienen en FP32 mientras que el resto de pesos se almacenan en ROCmFP4 o Q6_K según el tensor. La cabeza de salida (`output.weight`) se conserva en `Q6_K` en todas las variantes del repositorio, mientras que la incrustación de entrada varía según el nivel (ROCmFP4 en FAST y STRIX_LEAN, Q6_K en COHERENT).
 
-El modelo base es un transformer MoE de 40 capas que combina 30 capas de atención lineal Gated DeltaNet con 10 capas de atención completa, una configuración híbrida típica de la familia Qwen3.5 que reduce el coste computacional en contextos largos. Dispone de 256 expertos enrutados con 8 activos por token, lo que permite un modelo de ~35.000 millones de parámetros con un coste de inferencia mucho menor. La ventana de contexto alcanza 262.144 tokens y el modelo es multimodal texto-imagen.
-
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. El `config.json` declara `mtp_num_hidden_layers: 1`, pero el checkpoint no incluye pesos `mtp.*` (el GGUF convertido a BF16 lee 0 tensores `nextn`), por lo que no hay decodificación especulativa disponible en estos archivos. La cuantización ROCmFP4 es un trabajo de terceros (kingjones777) sobre el modelo original, con tres variantes de 4 bits y builds adicionales con matriz de importancia en un repositorio separado.
+No se dispone en la información proporcionada de datos sobre número de tokens de entrenamiento, composición del dataset ni si se utilizó RLHF o DPO. Destaca que el checkpoint, aunque declara en `config.json` `mtp_num_hidden_layers: 1`, no incluye pesos `mtp.*` (el GGUF BF16 convertido lee 0 tensores `nextn`), por lo que no hay decodificación especulativa en estos ficheros. La cuantización ROCmFP4 emplea una escala por cada 32 pesos (4,25 bits) o dos escalas por cada 32 pesos (4,5 bits), y está pensada para las GPU de AMD.
 
 ## Capacidades
-
-- Generación de texto y razonamiento, con modo de pensamiento (thinking) activable por petición mediante `chat_template_kwargs.enable_thinking`.
-- Capacidades multimodales de imagen a texto: el repositorio incluye el proyector de visión (`mmproj-Nex-N2.5-mini-BF16.gguf`).
-- Soporte de tool calling / function calling: la model card reporta 7/8 en tool calls requeridos y 7/8 en automáticos.
-- Generación de código: se midieron 73,3 tok/s en prompts de código.
-- Razonamiento multi-paso y uso en agentes, gracias a la ventana de 262.144 tokens y al modo thinking.
-- Capacidades multilingües: no disponible (los idiomas no están declarados en el Hub).
-- Caché de prompt: la model card reporta 6.962 tokens cacheados de 6.986 en el segundo turno.
+- Generación de texto multimodal (image-text-to-text): entrada de texto e imágenes.
+- Razonamiento activable mediante etiquetas think. En el ejemplo de arranque de Super Roc se desactiva por defecto (`--think off`) y se activa por petición con `chat_template_kwargs.enable_thinking`.
+- Generación de código (medida en 73,3 tok/s sobre dos prompts de código).
+- Soporte de tool calling / function calling: en las pruebas se midieron 7/8 en modo required y 7/8 en modo auto.
+- Soporte de agentes y razonamiento multi-paso mediante el estándar de herramientas de llama.cpp/Super Roc.
+- Capacidad visión: la prueba de visión se marcó como "pass".
+- Capacidad multiidioma: no disponible.
 
 ## Casos de uso
-
-- Asistente de código local en estación de trabajo AMD: con 73,3 tok/s de generación de código y soporte de tool calling, el modelo puede integrarse en flujos de autocompletado y refactorización ejecutados íntegramente en una Ryzen AI Max+ 395 sin depender de la nube.
-- Análisis de documentos largos: la ventana de 262.144 tokens permite procesar contratos, informes o bases de código completas en una sola pasada, con prefill de ~1.800 tok/s en Strix Halo.
-- Atención al cliente multimodal: el proyector de visión incluido permite recibir capturas o imágenes junto con texto en conversaciones multi-turno, con caché de prompt para reducir latencia entre turnos.
-- Agentes autónomos con tool calling: el modelo reporta 7/8 en llamadas a herramientas requeridas y automáticas, adecuado para pipelines de agentes que consultan APIs o bases de datos.
-- Razonamiento con modo thinking para tareas de análisis: activable por petición, útil para depuración de código, matemáticas o planificación multi-paso donde se prioriza precisión sobre latencia.
-- Despliegue en entornos con requisitos de privacidad: al ejecutarse localmente con licencia Apache 2.0, encaja en escenarios donde los datos no pueden salir de la infraestructura propia.
-- Prototipado de visión por computador con LLM: el pipeline image-text-to-text permite describir imágenes, extraer información de capturas o generar resúmenes visuales sin modelos adicionales.
+- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de 131.072 tokens cargados en la configuración de ejemplo, permitiendo incluir historiales largos e incluso imágenes de tickets.
+- Análisis de documentos con imágenes: al ser multimodal (texto + imagen), admite lectura de capturas, diagramas o scanned pages dentro del mismo pipeline de generación.
+- Generación de código en producción: integrable en pipelines de CI/CD a través de llama-server/Super Roc exponiendo una API compatible con chat completions; la medición de 73,3 tok/s en salida de código valida su uso interactivo.
+- Agentes locales basados en tool calling: con 7/8 en las pruebas de invocación de herramientas, es apto para prototipos de agentes que consultan APIs o bases de datos locales.
+- Razonamiento con modo think bajo demanda: activando `enable_thinking`, se puede usar para tareas matemáticas o de análisis donde se requiera razonamiento extendido.
+- Despliegue en estaciones de trabajo con GPU AMD: gracias a ROCmFP4, el modelo de 35 millardos en 4 bits cabe en una Ryzen AI Max+ 395 con 128 GB de memoria unificada, permitiendo inferencia local sin servidores externos.
+- Resumen y análisis de repositorios de código: la ventana de 262.144 tokens cubre repositorios medianos completos en una sola pasada.
 
 ## Benchmarks y rendimiento
 
-La model card no publica benchmarks estándar (MMLU, HumanEval, GSM8K). Sí incluye métricas de calidad de cuantización y de rendimiento de inferencia medidas en Ryzen AI Max+ 395 (128 GB, ROCm 7.2.4, llama-server):
+Datos medidos en la model card sobre Ryzen AI Max+ 395, 128 GB, Super Roc 0.20.0 (release candidate), una petición a la vez, 2026-11-23:
 
-| Archivo | Tamaño | BPW | KLD vs BF16 | Same top-1 | PPL (× BF16) | TG ROCm | TG Vulkan | PP ROCm |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Q4_0-ROCmFP4-STRIX_LEAN | 17,46 GiB | 4,32 | 0,1044 ± 0,0014 | 86,66 % | 6,4740 (×1,0393) | 63,94 | 68,16 | 1158 |
-| Q4_0-ROCmFP4-COHERENT | 18,48 GiB | 4,58 | 0,0971 ± 0,0013 | 87,29 % | 6,5617 (×1,0534) | 61,74 | 68,00 | 1187 |
-| Q4_0-ROCmFP4-FAST | 17,37 GiB | 4,30 | 0,1088 ± 0,0014 | 86,41 % | 6,5498 (×1,0515) | 63,31 | 68,62 | 1157 |
-| BF16 referencia | 64,61 GiB | 16,01 | 0 | 100 % | 6,2290 ± 0,0753 | — | — | — |
+| Metrica | Valor |
+|---|---|
+| Tiempo de carga (s) | 20 |
+| Procesamiento de prompt p1k (tok/s) | 1801,9 |
+| Procesamiento de prompt p8k (tok/s) | 1883,0 |
+| Generación p1k (tok/s) | 73,98 |
+| Generación p8k (tok/s) | 67,45 |
+| Generación de código (tok/s) | 73,3 (media de 2 prompts) |
+| Tool calls (required / auto) | 7/8 / 7/8 |
+| Caché de prompt turno 2 (cached / prompt) | 6962 / 6986 |
+| Contexto cargado | 131.072 tokens |
+| Visión | pass |
+| Drafter | off |
 
-Mediciones adicionales en Super Roc 0.20.0 (Ryzen AI Max+ 395, 128 GB, contexto 131.072): carga en 20 s, prompt 1.801,9 tok/s (p1k) y 1.883,0 tok/s (p8k), generación 73,98 tok/s (p1k) y 67,45 tok/s (p8k), visión superada (pass). No hay resultados de benchmarks académicos publicados.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: 17,37–18,48 GiB para los GGUF de 4 bits (más el proyector de visión BF16); 64,61 GiB para la referencia BF16.
-- GPU recomendadas: AMD Ryzen AI Max+ 395 con Radeon 8060S (gfx1151, Strix Halo) es el objetivo principal y donde se midieron los rendimientos. Builds de vista previa funcionan en RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201), sin velocidades publicadas.
-- Cabe en GPU de consumo: sí, en GPUs con al menos ~18 GiB de VRAM o en sistemas con memoria unificada como Strix Halo (128 GB). Si la memoria es insuficiente, Super Roc puede mantener capas en memoria del sistema a menor velocidad.
-- Opciones de despliegue: Super Roc (motor local para Strix Halo), llama.cpp / llama-server (los archivos son GGUF estándar), Lemonade (configuración documentada en el repositorio).
-- Latencia y throughput: ~64–74 tok/s de generación y ~1.158–1.887 tok/s de prefill en Ryzen AI Max+ 395 según archivo y contexto; caché de prompt reduce latencia en turnos sucesivos.
+- VRAM estimada para inferencia: los GGUF de 4 bits ocupan entre 18,64 GB (FAST) y 19,84 GB (COHERENT), más 0,9 GB del proyector de visión BF16.
+- GPU recomendadas: Ryzen AI Max+ 395 con Radeon 8060S (gfx1151) es el objetivo principal y donde se han medido velocidades. Existe una build preliminar para RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), otras RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201) en el release "AMD Preview 1", sin velocidades publicadas.
+- Cabe en consumer GPU: sí, en GPU AMD de gama alta con 24 GB o más pueden caber los tres ficheros; en GPU con menos memoria, el motor puede mantener algunas capas en memoria del sistema a menor velocidad.
+- Opciones de despliegue: Super Roc (`superroc serve`) es el motor recomendado para Strix Halo; Lemonade con llamacpp.rocm_bin apuntando a `/opt/superroc/lemonade`; llama.cpp/llama-server (la medición compara con un build "unpatched" en el commit d3ca537); Ollama y vLLM no aparecen como validados en la información disponible. También hay una variante de estos tres niveles cuantizados con imatrix en el repositorio kingjones777/Nex-N2.5-mini-ROCmFP4-imatrix-GGUF.
+- Latencia y throughput estimados: ver tabla de la sección anterior; en el equipo de referencia, generación de ~74 tok/s a p1k y ~67 tok/s a 8k.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Nex-N2.5-mini-ROCmFP4-GGUF (esta ficha) | ~34,7–35,1 B (MoE, 8/256 activos) | 262.144 | Apache 2.0 | GGUF en Hugging Face |
-| nex-agi/Nex-N2.5-mini (base) | ~35,1 B BF16 | 262.144 | Apache 2.0 | Pesos originales; sin GGUF upstream |
-| julianmb/Nex-N2.5-mini-ROCmFP4-GGUF | ~35 B | 262.144 | Apache 2.0 | GGUF alternativo; `output.weight` en Q4_0_ROCMFP4_FAST y sin imatrix |
-| kingjones777/Nex-N2.5-mini-ROCmFP4-imatrix-GGUF | ~35 B | 262.144 | Apache 2.0 | GGUF con matriz de importancia (builds separados) |
-
-No se dispone de comparativa con modelos de otros desarrolladores (mismo tamaño o misma tarea) en la información proporcionada.
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Notas |
+|---|---|---|---|---|---|
+| Nex-N2.5-mini-ROCmFP4-GGUF (este) | 35,1 B (BF16) | 262.144 | Texto + imagen | Apache 2.0 | ROCmFP4, cabeza en Q6_K, sin speculative decoding |
+| nex-agi/Nex-N2.5-mini (upstream) | 35,1 B (BF16) | 262.144 | Texto + imagen | Apache 2.0 | Sin GGUF publicado; pesos BF16 |
+| julianmb/Nex-N2.5-mini-ROCmFP4-GGUF | 35,1 B (BF16) | 262.144 | Texto + imagen | Apache 2.0 | `output.weight` en Q4_0_ROCMFP4_FAST, sin metadatos imatrix |
+| kingjones777/Nex-N2.5-mini-ROCmFP4-imatrix-GGUF | 35,1 B (BF16) | 262.144 | Texto + imagen | Apache 2.0 | Mismos tres niveles 4-bit con imatrix |
 
 ## Limitaciones y advertencias
-
-- Sin decodificación especulativa: el checkpoint no incluye pesos MTP, aunque el `config.json` declare `mtp_num_hidden_layers: 1`.
-- Calidad de cuantización: la pérdida frente a BF16 es medible (KLD ~0,097–0,109; same top-1 ~86–87 %; PPL ×1,04–1,05). Para tareas sensibles a precisión conviene evaluar el tier COHERENT o usar BF16.
-- Hardware objetivo restringido: los rendimientos publicados son exclusivos de Strix Halo; en otras GPUs AMD solo hay builds de vista previa sin métricas.
-- Sesgos conocidos y riesgo de alucinación: no disponible en la información proporcionada.
-- Idiomas soportados: no declarados; no se puede garantizar cobertura multilingüe.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las obligaciones de atribución del modelo base y de los componentes de terceros (ROCmFPX, llama.cpp/ggml).
-- Dependencia de un motor específico (Super Roc) para los rendimientos anunciados; con llama-server estándar las cifras pueden variar.
-- El repositorio ocupa 58,1 GB porque incluye varias cuantizaciones; descargar solo el archivo GGUF deseado.
+- Sesgos conocidos: no se documentan en la información disponible; al ser un modelo de base Qwen3.5, se heredan los sesgos conocidos del mismo.
+- Alucinación: no hay evaluación publicada de tasas de alucinación en la información disponible; se recomienda validación humana en usos sensibles.
+- Contexto e idioma: la ventana declarada es de 262.144 tokens, pero la configuración medida carga 131.072; los idiomas soportados no están indicados en la información disponible.
+- Licencia: Apache 2.0, por lo que el uso comercial está permitido en principio, pero conviene verificar que la cuantización mantiene todos los requisitos de la licencia del modelo base.
+- Advertencias de producción: no hay cabeza MTP en el checkpoint, por lo que no se puede usar decodificación especulativa; las velocidades publicadas corresponden únicamente a Strix Halo (gfx1151) y a una única petición simultánea; en otras GPU AMD las velocidades no están validadas. El etiquetado de precisión de Hugging Face no reconoce los tipos de tensor ROCmFP4 y puede mostrar un número distinto al real. El formato ROCmFP4 requiere kernels específicos (Super Roc, forks de llama.cpp con soporte ROCmFPX); no emplea los GGUF estándar de llama.cpp sin esas extensiones.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/kingjones777/Nex-N2.5-mini-ROCmFP4-GGUF
+- Página del modelo: https://huggingface.co/kingjones777/Nex-N2.5-mini-ROCmFP4-GGUF
 - Modelo base: https://huggingface.co/nex-agi/Nex-N2.5-mini
-- Build alternativo de terceros: https://huggingface.co/julianmb/Nex-N2.5-mini-ROCmFP4-GGUF
-- Builds con imatrix: https://huggingface.co/kingjones777/Nex-N2.5-mini-ROCmFP4-imatrix-GGUF
+- Repo de imatrix: https://huggingface.co/kingjones777/Nex-N2.5-mini-ROCmFP4-imatrix-GGUF
+- Otra build pública ROCmFP4 (julianmb): https://huggingface.co/julianmb/Nex-N2.5-mini-ROCmFP4-GGUF
 - Motor Super Roc: https://github.com/kingjones30/superroc
-- Build de vista previa para otras GPUs AMD: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
-- Documentación de Lemonade: https://github.com/kingjones30/superroc/blob/main/docs/LEMONADE.md
-- ROCmFPX: https://github.com/charlie12345/ROCmFPX
+- Release AMD Preview 1: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
+- Issue para otros chips AMD: https://github.com/kingjones30/superroc/issues/4
+- Guía de Lemonade: https://github.com/kingjones30/superroc/blob/main/docs/LEMONADE.md
+- ROCmFPX (formato y kernels): https://github.com/charlie12345/ROCmFPX

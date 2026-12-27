@@ -5,7 +5,7 @@
   "author": "precisit",
   "url": "https://huggingface.co/precisit/Dory2.0-4B-MLX-Mixed-5.65bpw",
   "created_at": "2026-12-26T05:45:32.000Z",
-  "updated_at": "2026-12-26T05:45:42.000Z",
+  "updated_at": "2026-12-26T12:45:48.000Z",
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

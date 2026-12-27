@@ -2,100 +2,98 @@
 
 ## Resumen
 
-2DSD DFlash-2 drafter para Dory1.0-4B es un modelo borrador (drafter) disenado para decodificacion especulativa sobre el modelo objetivo NVIDIA-Nemotron-Labs-Dory1.0-4B, un modelo de lenguaje con arquitectura de bucles (looped language model). Lo desarrolla el SqueezeAILab en el marco del trabajo "2DSD: Two-Dimensional Speculative Decoding for Looped Language Models". Su proposito no es generar texto de forma autonoma, sino acelerar la inferencia del modelo objetivo prediciendo bloques de tokens que el modelo grande verifica despues.
+2dsd-dory1.0-4b-dflash2-drafter es un modelo "drafter" disenado para decodificacion especulativa bidimensional (2D speculative decoding) sobre el modelo objetivo Dory1.0-4B de NVIDIA. Lo publica el usuario minseo25 en el marco del proyecto de investigacion 2DSD (SqueezeAILab) y acompana al paper "2DSD: Two-Dimensional Speculative Decoding for Looped Language Models" (arXiv:2612.35772). No es un modelo generalista de generacion, sino un componente acoplado a un target concreto: propone borradores de tokens que el modelo objetivo verifica, acelerando la inferencia sin alterar su distribucion de salida.
 
-El drafter emplea una columna vertebral DFlash de 5 capas Transformer con el ancho oculto del objetivo (2560), convoluciones causales dentro de bloque y un selector de candidatos (rango 256, top 16 tokens) con tamano de bloque k = 16. Un unico drafter sirve para todas las profundidades de bucle r = 1, ..., R (R = 4), lo que simplifica el despliegue frente a soluciones que requieren un borrador por profundidad.
-
-La relevancia del modelo es practica: segun la model card, permite multiplicar por 4,90 de media el throughput de decodificacion del objetivo (de 86,8 a 425,3 tok/s en H100 NVL) manteniendo las salidas greedy y la distribucion de muestreo del modelo objetivo. Se distribuye bajo licencia OpenMDW 1.1, la misma que Dory1.0-4B.
+La arquitectura deriva de DFlash-2: un backbone de 5 capas Transformer con el ancho oculto del objetivo (2560), convoluciones causales dentro de bloque y un selector de candidatos de rango 256 y top-16, con tamano de bloque k = 16. El checkpoint contiene 858.919.424 parametros de pesos completos (metadatos del Hub) y el repositorio ocupa 1.7 GB en formato safetensors. Su relevancia radica en la ganancia medida de velocidad: en H100 NVL y decodificacion greedy con objetivo Dory1.0-4B en configuracion de 4 loops (R = 4), alcanza 425.3 tok/s de media, un 4.90x frente a la decodificacion autorregresiva base (86.8 tok/s).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DFlash: 5 capas Transformer con convoluciones causales en bloque y selector de candidatos |
+| Arquitectura | Transformer de 5 capas (backbone DFlash-2) con convoluciones causales intra-bloque y selector de candidatos |
 | Parametros totales | 858.919.424 (metadatos del Hub) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; la model card no documenta cuantizaciones) |
-| Idiomas soportados | no disponible |
-| Licencia | OpenMDW 1.1 (openmdw-1.1) |
-| Formato de pesos | safetensors (mas `target_head_scale.pt`) |
+| Tipos de cuantizacion | no disponible (checkpoint publicado en BF16/safetensors) |
+| Idiomas soportados | no disponible (heredados del modelo objetivo Dory1.0-4B) |
+| Licencia | OpenMDW 1.1 (identificador Hub: other) |
+| Formato de pesos | safetensors (repo de 1.7 GB) |
 
 ## Arquitectura y entrenamiento
 
-El drafter es un DFlash de 5 capas Transformer con ancho oculto 2560 (el del objetivo), convoluciones causales dentro de bloque y un selector de candidatos de rango 256 que elige los 16 tokens mas probables por bloque, con tamano de bloque k = 16. Recibe como entrada contexto de bucle procedente de cinco subcapas del objetivo (indices fisicos 0-based 3, 19, 35, 51 y 67 de 72): al borrador en el bucle r se combinan caracteristicas del bucle R de los tokens confirmados con caracteristicas del bucle r de los tokens en vuelo. Reutiliza los embeddings congelados y la LM head del objetivo, incluida su escala de logits por entrada de vocabulario; el embedding de mascara si es aprendido. Un unico drafter sirve para todas las profundidades r = 1..R con R = 4.
+El drafter es un backbone de 5 capas Transformer con el ancho oculto del objetivo (2560), convoluciones causales dentro de cada bloque y un selector de candidatos con rango 256 y top-16 tokens, con tamano de bloque k = 16. Un unico drafter sirve a todas las profundidades de loop r = 1, ..., R (R = 4). Ademas, consume contexto de loop procedente de cinco subcapas del objetivo (atencion o MLP; indices fisicos 0-based 3, 19, 35, 51 y 67 de 72): al generar un borrador en el loop r, el contexto combina caracteristicas del loop R de tokens ya confirmados con caracteristicas del loop r de tokens en vuelo. Reutiliza las embeddings y la LM head congeladas del objetivo, junto con su escala de logits por entrada de vocabulario; la embedding de mascara es aprendida.
 
-El entrenamiento se realizo sobre rollouts de 13.000 prompts durante veinte epocas con tamano de bloque 16, muestreando profundidades r en {1, 2, 3, 4} con probabilidades (0,5, 0,125, 0,125, 0,25). El modelo objetivo se ejecuta con R = 4 bucles, ya sea con comparticion de KV del ultimo bucle (W = 64, aplicada sin adaptacion) o con KV por bucle; el mismo drafter sirve para ambos modos. La verificacion se hace con el ultimo bucle, de modo que se preservan las salidas greedy y la distribucion de muestreo del objetivo.
+El entrenamiento se realizo sobre rollouts de 13.000 prompts durante veinte epocas con tamano de bloque 16, muestreando las profundidades r en {1, 2, 3, 4} con probabilidades (0.5, 0.125, 0.125, 0.25). La verificacion en 2DSD se hace con el ultimo loop, por lo que se preservan las salidas greedy del objetivo y su distribucion de muestreo. No se detalla en la informacion disponible el uso de RLHF o DPO, ni el numero de tokens de entrenamiento.
 
 ## Capacidades
 
-- Aceleracion de decodificacion especulativa: predice bloques de hasta 16 tokens que el modelo objetivo Dory1.0-4B verifica, multiplicando el throughput por 4-5,6 segun la tarea.
-- Servicio a multiples profundidades de bucle: un unico drafter cubre r = 1 a 4, tanto con KV por bucle como con comparticion de KV del ultimo bucle.
-- Preservacion de la distribucion del objetivo: al verificar con el ultimo bucle, mantiene las salidas greedy y el muestreo (por ejemplo, temperature 0.6, top-p 0.95).
-- Compatibilidad con tareas de razonamiento, matematicas y codigo del modelo objetivo (GSM8K, MATH-500, HumanEval+, MBPP+, AIME, GPQA-Diamond, OlympiadBench).
-- No es un modelo generativo autonomo: no se documentan capacidades propias de tool calling, agentes, vision ni audio.
-- Capacidades multilingues: no disponibles.
+- Generacion de borradores (drafting) para decodificacion especulativa acoplada a Dory1.0-4B con R = 4 loops.
+- Servicio a todas las profundidades de loop (r = 1, 2, 3, 4) con un unico checkpoint.
+- Soporte de bloque de tamano k = 16 con selector de candidatos top-16 para reducir verificaciones fallidas.
+- Verificacion mediante el ultimo loop del objetivo, manteniendo salidas greedy y distribucion de muestreo.
+- Compatibilidad con muestreo: decodificacion greedy por defecto y muestreo con temperatura 0.6 y top-p 0.95.
+- No es un modelo conversacional autonomo: su funcion es acelerar otro modelo, no sustituirlo.
+- Capacidades multilingues, vision, audio y tool calling: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Servicio de inferencia de baja latencia: desplegar Dory1.0-4B con este drafter para reducir el tiempo por token en produccion, aprovechando el incremento de 4,90x de media en tok/s medido en H100 NVL.
-- Razonamiento matematico interactivo: en aplicaciones tipo tutor o resolutor de problemas (GSM8K, MATH-500), el drafter eleva el throughput a unos 490 tok/s, lo que reduce la espera en respuestas con cadenas de razonamiento largas.
-- Generacion de codigo en pipelines: con HumanEval+ y MBPP+ como tareas de referencia, el drafter permite servir completados de codigo a mayor velocidad manteniendo las salidas greedy del objetivo.
-- Evaluacion de benchmarks a gran escala: al multiplicar por 4-5,6 la velocidad de decodificacion, reduce el coste de ejecutar suites como AIME24/25, GPQA-Diamond u OlympiadBench sobre Dory1.0-4B.
-- Investigacion en decodificacion especulativa: sirve como referencia reproducible del metodo 2DSD, con el repositorio SqueezeAILab/2DSD y scripts de generacion y benchmark.
-- Despliegue con comparticion de KV: en escenarios con memoria limitada, usar el modo de comparticion de KV del ultimo bucle (W = 64) con el mismo drafter, a costa de un throughput algo menor (425,3 frente a 403,0 tok/s de media).
-- Experimentacion con muestreo: mantener la distribucion del objetivo con temperature 0.6 y top-p 0.95 para aplicaciones creativas o de dialogo donde no se desea decodificacion greedy.
+- Aceleracion de inferencia en produccion sobre Dory1.0-4B: usar 2DSD con `--model dory1.0-4b` para reducir la latencia de decodificacion de un modelo con razonamiento en loops, obteniendo hasta 4.90x de media segun el paper.
+- Servicio de razonamiento matematico de alta concurrencia: en cargas similares a GSM8K y MATH-500, el pipeline pasa de aproximadamente 87 tok/s a unos 490 tok/s en H100 NVL con concurrencia 1, lo que permite atender mas peticiones con el mismo hardware.
+- Generacion de codigo en pipelines internos: los benchmarks HumanEval+ y MBPP+ muestran 5.60x y 4.81x respectivamente, util para herramientas de autocompletado o revision con requisitos de latencia estrictos.
+- Evaluacion y benchmarking de tecnicas de speculative decoding: `scripts/benchmark.py --method dflash --target original` permite comparar el drafter frente a la linea base DFlash-2 y frente a decodificacion autorregresiva sobre los mismos prompts.
+- Reduccion de coste de inferencia en despliegues vLLM: al mantener la distribucion del objetivo, el servicio puede sustituir el decoding autorregresivo sin cambios en la calidad de las respuestas comprobadas del modelo base.
+- Investigacion sobre decodificacion especulativa en modelos con loops: la publicacion de los pesos y codigo facilita reproducir los resultados del paper 2DSD en configuraciones con last-loop KV sharing o per-loop KV.
 
 ## Benchmarks y rendimiento
 
-Throughput de decodificacion en tok/s (salida), con respuestas repetitivas filtradas, concurrencia 1, decodificacion greedy, R = 4, H100 NVL. La columna 2DSD usa comparticion de KV del ultimo bucle con r1 = 1 y r2 = 2.
+No se han publicado resultados de benchmarks de calidad de respuesta en la informacion disponible. La model card proporciona datos de throughput en H100 NVL, concurrencia 1, greedy y R = 4:
 
-| Tarea | Autoregresivo | 2DSD |
+| Tarea | Autorregresivo (tok/s) | 2DSD (tok/s, speedup) |
 |---|---:|---:|
-| GSM8K | 87,4 | 490,5 (5,62x) |
-| MATH-500 | 87,1 | 492,6 (5,65x) |
-| HumanEval+ | 88,4 | 495,1 (5,60x) |
-| MBPP+ | 88,6 | 426,6 (4,81x) |
-| AIME24/25 | 85,2 | 388,1 (4,56x) |
-| GPQA-Diamond | 85,5 | 341,9 (4,00x) |
-| OlympiadBench | 85,5 | 371,6 (4,35x) |
-| Media (geometrica) | 86,8 | 425,3 (4,90x) |
+| GSM8K | 87.4 | 490.5 (5.62x) |
+| MATH-500 | 87.1 | 492.6 (5.65x) |
+| HumanEval+ | 88.4 | 495.1 (5.60x) |
+| MBPP+ | 88.6 | 426.6 (4.81x) |
+| AIME24/25 | 85.2 | 388.1 (4.56x) |
+| GPQA-Diamond | 85.5 | 341.9 (4.00x) |
+| OlympiadBench | 85.5 | 371.6 (4.35x) |
+| Media (media geometrica) | 86.8 | 425.3 (4.90x) |
 
-Con KV por bucle (`--target original`), la media de 2DSD es de 403,0 tok/s (4,64x). La referencia autoregresiva es el modelo base con KV por bucle en vLLM. No se publican resultados de precision (calidad) en la informacion disponible; la model card indica que se preservan las salidas greedy y la distribucion de muestreo del objetivo.
+La media autorregresiva corresponde al modelo base con per-loop KV en vLLM. Con per-loop KV (`--target original`), 2DSD alcanza 403.0 tok/s de media (4.64x). Se filtran las respuestas repetitivas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repo ocupa 1,7 GB e incluye una copia de la LM head del objetivo. El drafter se ejecuta junto al modelo objetivo Dory1.0-4B, por lo que el consumo dominante es el del objetivo.
-- GPU recomendadas: los benchmarks se realizaron en H100 NVL; no se documentan pruebas en otras GPU.
-- GPU de consumo: no disponible; no se indica si cabe en RTX 4090 u otras GPU consumer.
-- Opciones de despliegue: repositorio SqueezeAILab/2DSD mediante `scripts/generate.py` y `scripts/benchmark.py`; la referencia autoregresiva usa vLLM. No se documenta soporte en llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 425,3 tok/s de media (4,90x) con comparticion de KV del ultimo bucle y 403,0 tok/s (4,64x) con KV por bucle, en H100 NVL, concurrencia 1 y decodificacion greedy.
+- VRAM: el repositorio pesa 1.7 GB en safetensors (BF16), pero el drafter comparte LM head y embeddings con Dory1.0-4B, por lo que la huella en inferencia es mayor que la del checkpoint; no se dispone de una medicion aislada de VRAM.
+- GPU de referencia medida: H100 NVL, con 425.3 tok/s de media en 2DSD y 86.8 tok/s en autorregresivo.
+- GPU consumer: no disponible en la informacion proporcionada.
+- Despliegue: repositorio `SqueezeAILab/2DSD` (`scripts/generate.py`, `scripts/benchmark.py`); la linea autorregresiva de referencia se ejecuta en vLLM. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ver tabla de rendimiento (rango de 341.9 a 495.1 tok/s segun tarea en H100 NVL, concurrencia 1).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Funcion | Licencia |
-|---|---|---|---|---|---|
-| 2DSD DFlash-2 drafter (este) | Drafter especulativo DFlash | 858,9 M | no disponible | Acelerar Dory1.0-4B con bucles | OpenMDW 1.1 |
-| DFlash-2 baseline | Drafter especulativo | no disponible | no disponible | Referencia de comparacion en el paper | no disponible |
-| Decodificacion autoregresiva del objetivo | Modelo completo | 4B (Dory1.0-4B) | no disponible | Generacion sin especulacion | OpenMDW 1.1 |
+| Modelo | Rol | Parametros | Contexto | Rendimiento relevante | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| 2dsd-dory1.0-4b-dflash2-drafter | Drafter especulativo para Dory1.0-4B | 858.919.424 | no disponible | 425.3 tok/s medios en H100 NVL (4.90x) | OpenMDW 1.1 | Hugging Face + repo 2DSD |
+| DFlash-2 (linea base citada) | Drafter especulativo comparado en el paper | no disponible | no disponible | Medido via `--method dflash --target original` | no disponible | repo 2DSD |
+| Dory1.0-4B BF16 | Modelo objetivo (NVIDIA) | no disponible en esta ficha | no disponible | 86.8 tok/s medios autorregresivos en H100 NVL | OpenMDW 1.1 | Hugging Face (`nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16`) |
 
-No se dispone de datos de otros drafters comparables (por ejemplo, EAGLE o Medusa) en la informacion proporcionada, por lo que la comparativa se limita a las alternativas documentadas en la model card.
+Otros drafters comparables de la misma categoria: no disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: solo funciona como drafter de Dory1.0-4B y requiere el repositorio 2DSD y el modelo objetivo para producir texto.
-- Dependencia estricta del objetivo: reutiliza embeddings, LM head y escala de logits del checkpoint de NVIDIA; cambios en el objetivo pueden invalidar el drafter.
-- Cobertura de profundidades limitada a R = 4 y a las configuraciones de KV documentadas (ultimo bucle con W = 64 o KV por bucle).
-- Sin datos publicados de sesgos, alucinacion o comportamiento multilingue propios; hereda las caracteristicas del modelo objetivo.
-- Rendimiento medido unicamente en H100 NVL, concurrencia 1 y decodificacion greedy; el throughput en otros entornos no esta documentado.
-- Licencia OpenMDW 1.1: incluye copias sin modificar de la LM head y la escala de logits de NVIDIA, con aviso de origen; revisar los terminos antes de uso comercial.
-- Modelo con 0 descargas y 0 likes en el Hub en el momento de la consulta; sin validacion comunitaria.
-- La fecha de creacion del repositorio (2026-12-14) es posterior a la de la mayoria de referencias; verificar la vigencia del paper y del codigo.
+- Acoplamiento estricto al objetivo: esta entrenado y validado solo con Dory1.0-4B con R = 4 loops; no debe esperarse que funcione como drafter de otros modelos.
+- No es un modelo generador autonomo: no produce respuestas finales validas por si mismo sin el objetivo.
+- Licencia OpenMDW 1.1, heredada de Dory1.0-4B; el repo incluye copias sin modificar de `lm_head.weight` y `logit_scale` propiedad de NVIDIA. Revisar el acuerdo completo en `LICENSE` antes de uso comercial.
+- Rendimiento dependiente de configuracion: los speedups medidos usan greedy, concurrencia 1, R = 4 y H100 NVL; con muestreo o mayor concurrencia no se han publicado cifras.
+- Se filtran respuestas repetitivas en las mediciones de throughput, lo que debe tenerse en cuenta al extrapolar cifras.
+- Sesgos, riesgo de alucinacion y cobertura idiomatica no disponibles en la informacion proporcionada; en la practica dependen del modelo objetivo Dory1.0-4B.
+- Longitud de contexto y opciones de cuantizacion no disponibles; el repo solo publica pesos safetensors en BF16.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/minseo25/2dsd-dory1.0-4b-dflash2-drafter
-- Paper 2DSD: https://github.com/SqueezeAILab/2DSD/blob/main/paper/2DSD.pdf
+- Hugging Face: https://huggingface.co/minseo25/2dsd-dory1.0-4b-dflash2-drafter
+- Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16
 - Codigo: https://github.com/SqueezeAILab/2DSD
-- Modelo objetivo: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16
-- Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
+- Paper (PDF): https://github.com/SqueezeAILab/2DSD/blob/main/paper/2DSD.pdf
+- arXiv: 2612.35772
+- Licencia: https://openmdw.ai/license/1-1/

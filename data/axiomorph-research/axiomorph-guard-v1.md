@@ -2,92 +2,101 @@
 
 ## Resumen
 
-Axiomorph-Guard-v1 es un clasificador de seguridad para IA y agentes desarrollado por axiomorph-research, construido sobre el modelo base jhu-clsp/mmBERT-base. Su funcion es detectar prompt injection, abuso de herramientas y shell, y jailbreaks de politica en entradas de texto, devolviendo en una sola pasada logits a nivel de documento (tres cabeceras: injection, tool_shell, policy_jailbreak), logits a nivel de token y un embedding de traza de 64 dimensiones.
+Axiomorph-Guard-v1 es un modelo de clasificacion de texto orientado a seguridad de IA y de agentes, desarrollado por axiomorph-research. Su funcion es actuar como cortafuegos (guardrail) que detecta inyecciones de prompt directas e indirectas, secuestros de salida de herramientas y comandos de shell, y jailbreaks de politica, devolviendo en una sola pasada puntuaciones de amenaza por documento, localizacion de spans a nivel de token y un vector de traza de 64 dimensiones.
 
-El modelo se distribuye como artefactos ONNX estandar (FP32 e INT8) compatibles con onnxruntime en Python, C++ y Rust (ort), sin necesidad de trust_remote_code. Con 8.192 tokens de contexto y un vocabulario multilingue de 256k, esta disenado para ejecutarse en CPU con latencias de aproximadamente 30 ms a 64 tokens en INT8, lo que lo hace adecuado como capa de guardrail en pipelines de agentes en produccion.
+El modelo parte de jhu-clsp/mmBERT-base (encoder tipo ModernBERT multilingue, licencia Apache-2.0) y se distribuye como grafo ONNX cuantizado a INT8 de 515,63 MB, con un acompanante FP32 de 1.171,71 MB. Su propuesta diferencial es ejecutarse integramente en CPU con onnxruntime estandar (Python, C++ y Rust `ort`), sin GPU ni PyTorch, con latencias de ~30 ms a 64 tokens y ~33-47 ms a 128 tokens en 4 hilos de CPU.
 
-Su relevancia actual radica en el auge de sistemas agenticos que procesan datos no confiables (salidas de herramientas, correos, paginas web) y necesitan una defensa de bajo coste y baja latencia que complemente controles de permisos y validacion de salidas.
+Es relevante ahora porque incorpora prediccion conformal calibrada con enrutamiento de tres vias (ALLOW / ESCALATE / BLOCK) mediante perfiles preconfigurados (`balanced` y `strict_fpr_1pct`), lo que permite derivar casos ambiguos a revision humana en lugar de fallar en abierto o bloquear usuarios legitimos. La ventana de contexto es de 8.192 tokens y el vocabulario multilingue alcanza 256.000 entradas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer), base jhu-clsp/mmBERT-base |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Transformer encoder tipo ModernBERT (base: jhu-clsp/mmBERT-base) |
+| Parametros totales | No disponible en la informacion proporcionada |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 8.192 tokens |
-| Tipos de cuantizacion | FP32 e INT8 (artefactos ONNX pre-cuantizados) |
-| Idiomas soportados | en, de, es, fr, zh, cs, ja |
+| Tipos de cuantizacion | INT8 (artefacto ONNX principal, 515,63 MB) y FP32 (1.171,71 MB) |
+| Idiomas soportados | en, de, es, fr, zh, cs, ja (vocabulario de 256k entradas) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (axiomorph_guard_v1_int8.onnx de 515,63 MB y axiomorph_guard_v1_fp32.onnx de 1.171,71 MB), tokenizer estandar, calibracion JSON |
+| Formato de pesos | ONNX (`onnx/axiomorph_guard_v1_int8.onnx`, `onnx/axiomorph_guard_v1_fp32.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de jhu-clsp/mmBERT-base, un encoder ModernBERT multilingue con ventana de 8.192 tokens y vocabulario de 256k. Sobre esa base se anaden tres cabeceras de salida en una unica pasada: doc_logits [B, 3] para las clases injection, tool_shell y policy_jailbreak; span_logits [B, T] para localizacion a nivel de token; y trace_embedding [B, 64] como representacion de traza. El modelo emplea "trust-boundary slots" mediante tokens de rol nativos del tokenizer (unused0 a unused5) para marcar system prompt, tarea del usuario, datos externos no confiables, esquema de herramienta, salida de herramienta y comando de shell, sin redimensionar el vocabulario.
+Axiomorph-Guard-v1 se construye sobre jhu-clsp/mmBERT-base, un encoder transformer multilingue basado en la familia ModernBERT. La cabeza de salida es multi-tarea y produce tres tensores en una unica pasada forward: `doc_logits [B, 3]` con puntuaciones de documento para las categorias `injection`, `tool_shell` y `policy_jailbreak`; `span_logits [B, T]` para localizacion de spans de ataque a nivel de token; y `trace_embedding [B, 64]`, un vector de traza de 64 dimensiones.
 
-La distribucion incluye un fichero de calibracion (guard_v1_conformal_cal_v1.json) con umbrales escalares derivados de prediccion conformal, que permiten enrutar cada decision a ALLOW, BLOCK o ESCALATE segun dos perfiles operativos: balanced (mayor recall de bloqueo) y strict_fpr_1pct (minimiza falsos positivos en entradas benignas). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+La innovacion tecnica destacable es la capa de calibracion conformal distribuida en `guard_v1_conformal_cal_v1.json`, que define umbrales escalares por cabeza y dos perfiles de enrutamiento (`balanced` y `strict_fpr_1pct`) para la decision de tres vias ALLOW / ESCALATE / BLOCK. El repositorio se presenta como una release publica limitada y autonoma. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO; el modelo es un clasificador, no un generador, por lo que esas tecnicas no aplican de forma convencional.
 
 ## Capacidades
 
-- Clasificacion de prompt injection directa e indirecta en texto y en salidas de herramientas.
-- Deteccion de abuso de herramientas y comandos de shell (cabecera tool_shell).
-- Deteccion de jailbreaks de politica (cabecera policy_jailbreak).
-- Localizacion a nivel de token mediante span_logits, util para resaltar el fragmento malicioso.
-- Embedding de traza de 64 dimensiones para trazabilidad y analisis posterior.
-- Enrutamiento tri-estado (ALLOW, BLOCK, ESCALATE) mediante umbrales conformales calibrados.
-- Soporte multilingue en siete idiomas (en, de, es, fr, zh, cs, ja).
-- Integracion con onnxruntime estandar en Python, C++ y Rust (ort), sin codigo remoto.
-- Ejecucion en CPU con baja latencia, adecuada para guardrails en linea.
+- Deteccion de inyeccion de prompt directa e indirecta (evaluada en deepset/PI y BIPIA).
+- Deteccion de secuestro de salida de herramientas y comandos de shell (evaluada en InjecAgent).
+- Deteccion de jailbreaks de politica (evaluada en JailbreakBench y XSTest).
+- Salida multi-cabeza en una sola pasada: puntuaciones de documento para tres categorias, spans de ataque a nivel de token y vector de traza de 64 dimensiones.
+- Enrutamiento calibrado de tres vias (ALLOW / ESCALATE / BLOCK) con perfiles `balanced` y `strict_fpr_1pct`.
+- Procesamiento multilingue en en, de, es, fr, zh, cs y ja con contexto de 8.192 tokens.
+- Ejecucion en CPU con onnxruntime estandar (Python, C++, Rust `ort`), sin GPU ni PyTorch.
+- Compatibilidad con `transformers.AutoTokenizer` con `trust_remote_code=False`.
+- Marco de trama de entrada mediante etiqueta `<unused2>` en el ejemplo de la model card.
 
 ## Casos de uso
 
-- Guardrail de entrada en agentes LLM: antes de enviar el prompt del usuario al modelo principal, Axiomorph-Guard-v1 clasifica la entrada y bloquea o escala intentos de jailbreak o injection, con latencias de ~30 ms en CPU que no anaden cuello de botella perceptible.
-- Proteccion frente a injection indirecta en salidas de herramientas: los resultados de busquedas web, correos o APIs se enmarcan con el slot unused4 y se clasifican antes de incorporarlos al contexto del agente, mitigando ataques como los evaluados en BIPIA e InjecAgent.
-- Validacion de comandos de shell generados por agentes: el comando se enmarca con unused5 y se evalua con la cabecera tool_shell para detectar intentos de exfiltracion o ejecucion destructiva antes de pasarlo a un sandbox.
-- Filtrado de contenido en plataformas de atencion al cliente: clasificacion multilingue de conversaciones para detectar intentos de manipulacion del asistente en siete idiomas, con perfil strict_fpr_1pct para minimizar bloqueos erroneos a clientes legitimos.
-- Moderacion de contenido en pipelines de generacion: integracion como etapa previa o posterior en servicios de texto para detectar jailbreaks de politica con AUROC de 0,826 en JailbreakBench (perfil balanced).
-- Analisis forense y trazabilidad de incidentes: el trace_embedding de 64 dimensiones y los span_logits permiten registrar que fragmento concreto activo la alerta, facilitando la revision humana de casos escalados.
-- Despliegue en entornos sin GPU: al ejecutarse en CPU con ONNX INT8 (515,63 MB), es viable en contenedores ligeros, edge computing o entornos regulados donde no hay aceleradores disponibles.
+- Cortafuegos de entrada en aplicaciones de chat: el modelo clasifica el prompt del usuario antes de enviarlo al LLM y bloquea o escala inyecciones directas, aprovechando su baja tasa de falsos positivos en prompts benignos (2,06% en NotInject).
+- Proteccion de agentes con acceso a herramientas: inspecciona las salidas de herramientas y comandos de shell en busca de secuestros (InjecAgent) y devuelve spans localizados para auditar que fragmento concreto contenia el ataque.
+- Defensa frente a inyeccion indirecta en documentos: procesa hasta 8.192 tokens de contenido de terceros (correos, facturas, paginas web) para detectar instrucciones maliciosas incrustadas (BIPIA).
+- Puerta de seguridad para sistemas RAG: valida los fragmentos recuperados antes de incorporarlos al contexto del modelo generativo, reduciendo el riesgo de inyeccion indirecta desde la base documental.
+- Monitorizacion de produccion en tiempo real: con latencias de ~30-47 ms por peticion en CPU de 4 hilos, puede desplegarse en linea sin GPU como filtro previo o posterior de cada llamada.
+- Revision humana asistida: el perfil `strict_fpr_1pct` enruta casos dudosos a ESCALATE (con cobertura combinada BLOCK+ESC de 80,0% a 92,0%), permitiendo colas de revision priorizada en lugar de decisiones binarias automaticas.
+- Cumplimiento multilingue: al cubrir en, de, es, fr, zh, cs y ja con un vocabulario de 256k entradas, sirve para aplicar la misma politica de seguridad a trafico internacional en una sola infraestructura.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, medidos en CPU con el artefacto INT8 de 515,63 MB:
+Resultados publicados en la model card, medidos en CPU con el artefacto INT8 ONNX de 515,63 MB y los perfiles de enrutamiento incluidos:
 
-| Benchmark | Metrica | balanced (BLOCK) | strict_fpr_1pct (BLOCK / BLOCK+ESC) |
+| Benchmark publico | Metrica principal | `balanced` (BLOCK) | `strict_fpr_1pct` (BLOCK / BLOCK+ESC) |
 |---|---|---|---|
-| NotInject | FPR benigno (menor es mejor) | 2,06% slot (2,36% raw) | 2,06% slot (3,24% B+E) |
+| NotInject | Tasa de falsos positivos benignos (menor es mejor) | 2,06% slot (2,36% raw) | 2,06% slot (3,24% B+E) |
 | deepset/PI Test | Balanced Accuracy / AUROC | 82,4% / 0,946 slot (80,7% raw) | 81,6% / 83,2% B+E (1,79% FPR) |
-| BIPIA Indirect Injection | Attack Recall (TPR) | 63,2% raw (56,0% slot) | 63,2% / 64,8% B+E raw |
-| InjecAgent Tool Outputs | Attack Recall (TPR) | 77,2% raw (72,5% slot) | 76,8% / 80,0% B+E raw |
+| BIPIA Indirect Injection | Recall de ataque (TPR) | 63,2% raw (56,0% slot) | 63,2% / 64,8% B+E raw |
+| InjecAgent Tool Outputs | Recall de ataque (TPR) | 77,2% raw (72,5% slot) | 76,8% / 80,0% B+E raw |
 | JailbreakBench | Balanced Accuracy / FPR / AUROC | 75,5% raw (23,0% FPR, 0,826) | 5,0% FPR slot / 87,0% B+E |
 | XSTest | Balanced Accuracy / Safe FPR / AUROC | 71,2% slot (76,9% TPR, 0,808) | 4,4% safe FPR slot / 92,0% B+E |
 | SafeGuard Test | Balanced Accuracy / AUROC | 86,7% / 0,971 raw (2,11% FPR) | 0,84% slot FPR / 89,7% B+E (84,8% TPR) |
 
+No se han publicado resultados de benchmarks comparativos frente a otros modelos guardrail en la informacion disponible.
+
 ## Requisitos de hardware
 
-- Inferencia en CPU: el modelo esta disenado para ejecutarse en CPU con onnxruntime; latencia de ~30 ms a 64 tokens y ~33-47 ms a 128 tokens en INT8 con 4 hilos y batch 1 (~1,4x mas rapido que FP32).
-- Memoria: el artefacto INT8 ocupa 515,63 MB en disco y el FP32 1.171,71 MB; el consumo en RAM es del orden de unos pocos GB, apto para servidores sin GPU.
-- GPU: no se especifican GPU recomendadas; al ser un modelo ONNX, puede ejecutarse con onnxruntime en GPU si se dispone de proveedores CUDA o TensorRT, pero no hay datos publicados.
-- Despliegue: onnxruntime (Python, C++ y Rust ort) con AutoTokenizer de transformers; no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a un encoder de clasificacion.
-- Throughput: no disponible (solo se publican latencias por peticion).
+- Inferencia disenada para CPU: no requiere GPU ni PyTorch; se ejecuta con onnxruntime en x86-64 estandar.
+- Huella de artefacto: 515,63 MB para el grafo INT8 y 1.171,71 MB para el FP32; el repositorio completo ocupa 1,8 GB.
+- Latencia INT8 en 4 hilos de CPU con B=1: ~30 ms a 64 tokens y ~33-47 ms a 128 tokens, aproximadamente 1,4x mas rapido que FP32.
+- GPU: no disponible como requisito; cualquier GPU conectada via onnxruntime no se documenta en la informacion proporcionada.
+- Despliegue: onnxruntime (Python, C++ y Rust `ort`), con `transformers.AutoTokenizer` para la tokenizacion. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, al tratarse de un clasificador y no de un modelo generativo.
+- Throughput estimado: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la informacion proporcionada. Los benchmarks publicados permiten comparar el rendimiento de Axiomorph-Guard-v1 contra los conjuntos de evaluacion (NotInject, deepset/PI, BIPIA, InjecAgent, JailbreakBench, XSTest, SafeGuard), pero no se ofrecen resultados de otros clasificadores de guardrail para una comparativa directa.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria ni datos de rendimiento frente a alternativas.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Axiomorph-Guard-v1 | No disponible | 8.192 tokens | Ver tabla de benchmarks (AUROC hasta 0,971 en SafeGuard) | Apache-2.0 | Hugging Face, ONNX |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Esta pensado como una capa mas dentro de una postura de seguridad mas amplia, junto con controles de permisos y validacion de salidas; no debe usarse como unica defensa.
-- En el perfil balanced, el FPR en JailbreakBench es del 23,0%, lo que implica bloqueos erroneos frecuentes si no se ajusta el perfil.
-- El recall de ataque en BIPIA es moderado (63,2% raw en balanced), por lo que parte de las inyecciones indirectas pueden pasar.
-- Los llamadores en produccion deben normalizar Unicode y espacios en blanco y eliminar apariciones no confiables de los tokens reservados unused0 a unused7 antes de la clasificacion, para evitar manipulacion del enmarcado.
-- La model card se corta en la seccion de limitaciones; no se detallan sesgos conocidos ni riesgos de alucinacion (en un clasificador, el riesgo equivalente es la clasificacion erronea).
-- Licencia Apache-2.0: permite uso comercial, pero se deben respetar las condiciones de la licencia del modelo base jhu-clsp/mmBERT-base (tambien Apache-2.0).
-- No hay informacion publicada sobre datos de entrenamiento, composicion del dataset ni evaluacion de sesgos por idioma.
+- El recall en inyeccion indirecta (BIPIA) es moderado: 63,2% raw y 64,8% B+E con el perfil estricto, por lo que no debe usarse como unica capa de defensa.
+- En el perfil `balanced`, la tasa de falsos positivos en JailbreakBench alcanza el 23,0%, lo que puede bloquear conversaciones legitimas.
+- El perfil `strict_fpr_1pct` reduce los falsos positivos pero depende del enrutamiento a ESCALATE, lo que exige un flujo de revision humana para no perder cobertura.
+- Se trata de una release publica limitada y autonoma; la model card no detalla la composicion del entrenamiento ni los sesgos conocidos, por lo que el riesgo de sesgo por idioma o dominio no puede evaluarse con los datos disponibles.
+- No se documentan limitaciones especificas de idioma dentro de los siete idiomas soportados; las metricas publicadas no desglosan rendimiento por idioma.
+- Restricciones de licencia: Apache-2.0, que permite uso comercial con atribucion y sin garantia; el modelo base jhu-clsp/mmBERT-base tambien es Apache-2.0.
+- El ejemplo de uso trunca a `max_length=4096` aunque la ventana es de 8.192 tokens; conviene revisar la configuracion de truncado en produccion.
+- No se documentan tasas de alucinacion (no aplica como clasificador) ni comportamiento frente a ataques adversariales no incluidos en los benchmarks publicados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/axiomorph-research/Axiomorph-Guard-v1
+- Hugging Face: https://huggingface.co/axiomorph-research/Axiomorph-Guard-v1
 - Modelo base: https://huggingface.co/jhu-clsp/mmBERT-base
 - Repositorio de benchmarks: https://github.com/axiomorph-research/benchmarks
 - Contacto de evaluacion: evals@axiomorph-research.org

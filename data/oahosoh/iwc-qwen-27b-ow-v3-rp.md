@@ -2,103 +2,107 @@
 
 ## Resumen
 
-IWC-Qwen-27B-OW-V3-RP es una *research preview* de oahosoh (Y.Y.N. Li) que explora la computación en el espacio de pesos (*in-weight computing*): en lugar de que el modelo seleccione un identificador discreto de estado de pesos, emite cinco numeradores enteros que un host combina con tensores congelados compartidos para sintetizar y aplicar un tensor de pesos siguiente. Se construye sobre Qwen 27B y la release fijada OW-V2, manteniendo el mismo prompt, las mismas Q/K y solo cambiando el tensor de pesos escribible entre estados.
+IWC-Qwen-27B-OW-V3-RP es un artefacto de investigación publicado por Y.Y.N. Li (usuario oahosoh) que explora el *weight-space programming*: la idea de que los pesos congelados de una red preentrenada puedan actuar como operadores computacionales reutilizables capaces de seleccionar una instrucción lógica sin modificar el prompt. El trabajo se construye sobre un experimento controlado con un Qwen de 27B de parámetros, en el que un estado de pesos compartido y congelado (capas L7–L47) consigue 375/432 aciertos de dirección–operando (86,81 %) frente a 56/432 (12,96 %) de una línea base histórica R179 y 64/432 (14,81 %) de un control aleatorio emparejado.
 
-El runtime publicado soporta exclusivamente dos estados certificados de referencia, A′ y B, con coeficientes (3,0,0,0,0) y (0,2,2,0,0) respectivamente, validados contra SHA-256 de los tensores crudos antes de aplicarse. El repositorio ocupa 1,1 GB, con licencia Apache 2.0 y documentación centrada en reproducibilidad.
+El modelo no es un modelo generativo nuevo ni un ajuste fino convencional: el repositorio contiene pesos y documentación asociados a un experimento de edición de pesos con estado congelado, orientado a la reproducibilidad científica. Los propios autores advierten de que el criterio M3 no está certificado (solo 3/36 grupos de mapeo superan todas las condiciones, frente al umbral preregistrado de 22/36) y que el rendimiento depende del contexto lingüístico, por lo que no debe interpretarse como una mejora de razonamiento general.
 
-Es relevante como ejercicio acotado y verificable de edición de modelos y transiciones composicionales de estado, no como un modelo de propósito general: el propio autor advierte que no implementa computación libre en el espacio de coeficientes, autopcambios sin host, HALT general ni ejecución de programas generalistas.
+Su relevancia actual es metodológica: propone una vía distinta de condicionar el comportamiento de un LLM (mediante estados de pesos instalados por el host) frente al condicionamiento por prompt o por LoRA, y publica el protocolo, las mediciones y un script de verificación en CPU para que terceros puedan auditar las afirmaciones. El tamaño del repositorio es de 1,1 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivada de Qwen 27B con edicion en espacio de pesos (weight-space programming); no disponible el detalle de capas |
-| Parametros totales | Base Qwen 27B; numero exacto no disponible |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | BF16 (mezcla cuantizada a BF16 con correcciones calculadas en FP32); otros no disponibles |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Transformer derivado de Qwen (27B); edición de pesos en espacio de pesos con selector congelado L7 y estado compartido L7–L47 |
+| Parametros totales | 27B (según la denominación del modelo base Qwen 27B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | inglés (`en` en la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (el repo incluye tensores congelados y correcciones HC y J5; checkpoint completo no detallado) |
+| Formato de pesos | no disponible (repositorio de 1,1 GB; no se detalla el formato de los ficheros) |
 
 ## Arquitectura y entrenamiento
 
-El mecanismo parte de seis tensores endpoint heredados y congelados de OW-V2, denotados W₀ a W₅, con ΔWᵢ = Wᵢ − W₀. El modelo emite q = (q₁,…,q₅) como cinco decisiones de dígito a vocabulario completo sobre prompts renderizados. El host calcula una mezcla W_mix(q) = Q_BF16(W₀ + Σ (qᵢ/4)(Wᵢ − W₀)) y añade dos componentes de corrección congelados, HC y J5, en FP32 antes de volver a BF16: W(q) = Q_BF16(FP32(W_mix(q)) + ((q₂+q₃)/4)·HC + (q₁/3)·J5). Esta fórmula solo describe los dos casos liberados y no constituye evidencia de corrección para valores arbitrarios de q.
+El artefacto se apoya en un modelo Qwen de 27B de parámetros sobre el que se aplica una técnica de *weight-space programming*: en lugar de modificar el prompt o aplicar un adaptador LoRA, el host instala un estado de pesos congelado preseleccionado que condiciona qué instrucción lógica debe ejecutar el modelo. En la ejecución R229, el estado compartido congelado abarca las capas L7–L47 e incluye un componente selector congelado en L7, mientras que las matrices Q/K permanecen congeladas dentro del alcance medido. La única variable que cambia entre comparaciones emparejadas es el estado de pesos escribible designado.
 
-El estado A′ corresponde a q = (3,0,0,0,0) con corrección J5 y el estado B a q = (0,2,2,0,0) con corrección HC. Ambos tensores finales deben coincidir exactamente con sus referencias y superar comprobaciones SHA-256 antes de aplicarse. El host gestiona validación de coeficientes, renderizado de prompts, síntesis de tensor, aplicación de estado, planificación de pasos y reinicio; el modelo solo produce las decisiones de coeficiente. Las entradas son tablas de seis filas y el campo NEXT se acepta en el formato pero el prompt indica explícitamente al modelo que lo ignore; el runtime usa transiciones fijas de 1 a 4 por brazo, sin bucle autónomo de contador de programa ni HALT.
-
-No se detallan datos de entrenamiento (tokens, composición del dataset, RLHF/DPO) en la información disponible. Las exportaciones de correcciones se construyeron con optimización histórica (1.551 forwards y 210 gradientes de reconstrucción históricos, 0 gradientes nuevos ajustados), mientras que el runtime en vivo no realiza ajuste en línea; la comprobación de lectura en frío reporta 246 forwards y 0 gradientes.
+La tarea evaluada consiste en tablas de instrucciones de seis filas con una dirección activa no especificada (`?`); dos estados externos instalados direccionan los ID lógicos 1 y 4, y el modelo debe emitir como token de máxima probabilidad en todo el vocabulario el dígito asociado a esa dirección. El protocolo comprende 36 mapeos generados de forma independiente × 2 órdenes de filas × 2 direcciones × 3 condiciones de contexto en inglés, es decir, 432 decisiones por brazo medido. No se realizaron ajustes en línea ni evaluaciones de gradiente durante la ejecución registrada, y se documentan 14 reinicios exactos. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Emisión de cinco decisiones enteras de coeficiente sobre prompts renderizados para seleccionar entre dos composiciones de peso congeladas.
-- Transiciones de estado de pesos dentro de un dominio restringido a dos vectores permitidos (A′ y B) con transiciones fijas de 1 a 4 pasos por brazo.
-- Inferencia BF16 en GPU con validación exacta de tensores por SHA-256.
-- Verificación reproducible mediante notebooks de CPU y reproducción local en GPU.
-- Capacidad multilingüe: solo inglés.
-- No dispone de tool calling, function calling, modo pensamiento, visión, audio ni agentes autónomos según la información disponible.
+- Selección de dirección lógica condicionada por un estado de pesos congelado instalado externamente, sin cambiar el prompt.
+- Producción del operando asociado a la dirección seleccionada como token top de vocabulario completo (criterio de margen estrictamente positivo; los empates fallan).
+- Robustez parcial frente a la reordenación de filas (cuando las filas se reordenan, la respuesta persigue la dirección lógica y no la posición física).
+- Evaluación bajo tres condiciones de contexto en inglés (U, W y N), con resultados fuertes en U (144/144) y W (143/144) y débiles en N (88/144).
+- Capacidades de tool calling, agentes, visión, audio o modo de razonamiento extendido: no disponibles en la información proporcionada.
+- Multilingüismo: limitado al inglés según la model card; no se documenta generalización entre idiomas.
 
 ## Casos de uso
 
-- **Investigación en edición de modelos en el espacio de pesos**: el modelo sirve para estudiar transiciones composicionales entre estados de pesos congelados y verificar el efecto de la edición bajo condiciones controladas (mismo prompt, mismas Q/K, solo cambia el tensor escribible).
-- **Reproducción de experimentos de computación en pesos**: el notebook de verificación en CPU permite comprobar la integridad de trazas y archivos congelados sin coste de GPU, útil para replicar resultados en laboratorios con presupuesto limitado.
-- **Prototipado de interfaces de control de estado**: como referencia de una interfaz en la que un modelo emite coeficientes enteros y un host valida y aplica el resultado, aplicable al diseño de sistemas de control de estado en inferencia.
-- **Evaluación metodológica de controles de seguridad**: la naturaleza acotada de los dos estados permitidos y el rechazo de salidas fuera de la lista blanca permiten estudiar mecanismos de detención segura en modificaciones de pesos.
-- **Verificación de integridad de tensores**: el flujo de comprobación SHA-256 de tensores crudos sirve como plantilla para pipelines de despliegue que deben garantizar exactitud bit a bit de pesos aplicados.
-- **Docencia y divulgación técnica**: la documentación de arquitectura y la comparativa entre OW-V1, OW-V2 y OW-V3 ofrecen un caso de estudio de interfaces de control y sus límites operativos.
+- Reproducción de experimentos de weight-space programming: el repositorio incluye mediciones descargables (`evidence.json`) y un script de verificación en CPU (`verify.py`), lo que permite a un grupo de investigación auditar las cifras de 375/432 sin infraestructura de GPU.
+- Estudio de mecanismos internos de selección de instrucciones: los resultados por capa (selector en L7, estado compartido L7–L47) sirven para diseñar experimentos de interpretabilidad sobre cómo un transformer codifica direcciones lógicas en sus pesos.
+- Investigación sobre edición de modelos: comparar la edición de pesos congelados frente a líneas base como R179 y controles aleatorios emparejados permite dimensionar el efecto real de la técnica antes de llevarla a producción.
+- Docencia y divulgación técnica: el ejemplo de la tabla de seis filas con dirección activa `?` y dos estados W₁/W₄ ilustra de forma compacta la diferencia entre condicionamiento por prompt y condicionamiento por pesos.
+- Referencia metodológica para preregistro: el diseño con umbral fijo (22/36 grupos y tres tests exactos emparejados de una cola con p ≤ 0,05/3) sirve de plantilla para evaluaciones controladas que eviten el sesgo de selección.
+- Evaluación de protección de capacidades históricas: el shard A publica márgenes positivos protegidos (208/212 en R179 frente a 207/212 en estado congelado) y KL ≤ 0,05 (274/288 frente a 275/288), útil como protocolo de comprobación de regresiones al editar pesos.
+- Base para experimentos de dirección lógica en agentes de tabla: el escenario de tablas de instrucciones con direccionamiento indirecto es análogo a la resolución de referencias en sistemas de despacho, aunque en su estado actual (M3 no certificado) no es apto para despliegue productivo.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados en benchmarks estándar (MMLU, HumanEval, GSM8K, etc.). Reporta únicamente resultados de cohortes de decisión divulgadas en la exportación congelada R29 y la lectura en frío en proceso independiente:
+Resultados de la ejecución R229 (432 decisiones por brazo; criterio de margen positivo en vocabulario completo):
 
-| Cohorte de decision divulgada | Correctas | Igual o por encima del margen minimo | Guards del ambito |
-|---|---:|---:|---:|
-| A′ | 104/107 | 100/107 | 8/8 |
-| B | 107/107 | 107/107 | 8/8 |
-| Combinada | 211/214 (98,60 %) | 207/214 (96,73 %) | 16/16 |
+| Condición | U (144) | W (144) | N (144) | Total (432) | Grupos válidos en todo contexto (36) |
+|---|---:|---:|---:|---:|---:|
+| Estado compartido congelado L7–L47 | 144/144 | 143/144 | 88/144 | 375/432 (86,81 %) | 3/36 |
+| Línea base R179 | 31/144 | 12/144 | 13/144 | 56/432 (12,96 %) | 0/36 |
+| Control aleatorio emparejado | 34/144 | 19/144 | 11/144 | 64/432 (14,81 %) | 0/36 |
+| Dirección incorrecta (derivada) | 0/144 | 0/144 | 0/144 | 0/432 (0 %) | 0/36 |
 
-El propio autor advierte que el 98,60 % es un resultado de cohorte de decisiones a nivel divulgado y no una tasa de completitud de programas en datos reservados. La *strict local scientific gate* original se marca como **FAIL** y la certificación de generalización prospectiva como **false**. La comprobación en frío fue ejecutada en proceso independiente por el propio autor, no por revisores externos con GPU propia.
+Protección histórica (shard A; el shard B no se ejecutó):
+
+| Métrica | R179 | Estado congelado compartido |
+|---|---:|---:|
+| Márgenes positivos protegidos | 208/212 | 207/212 |
+| KL ≤ 0,05 | 274/288 | 275/288 |
+| Filas «keep» | 60/60 | 60/60 |
+| Todos los márgenes positivos | 310/384 | 303/384 |
+
+Puertas científicas: M3-Core **FAIL** (3/36 frente a ≥ 22/36 requeridos; p = 0,125 en cada comparación). El shard A de protección histórica no se superó y el shard B no se ejecutó. R231 cargó estados congelados pero se detuvo antes del diagnóstico por límite de tiempo. No hay datos de MMLU, HumanEval, GSM8K ni de otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en detalle; el espacio en vivo utiliza GPU A100 financiada por el propietario, con carga en frío en la primera petición.
-- GPU recomendadas: A100 (utilizada en el laboratorio en vivo). No se indican otras referencias.
-- Consumer GPU: no disponible confirmación; el modelo base de 27B unido a las operaciones de síntesis de tensor en el host sugiere requisitos altos.
-- Opciones de despliegue: runtime fijado propio con host de síntesis de tensor; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; se reportan recuentos de forwards para tareas de verificación (246 forwards en lectura en frío, 1.551 forwards en exportación).
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el modelo base es de 27B parámetros y el repositorio ocupa 1,1 GB, lo que sugiere que no se distribuyen pesos completos en el repositorio.
+- GPU recomendadas: no disponibles; no se documenta ningún entorno de ejecución.
+- Cabe en GPU de consumo: no disponible; no se especifican requisitos ni cuantizaciones.
+- Opciones de despliegue: no se documentan (vLLM, llama.cpp, Ollama, TGI no aparecen en la model card). Sí se menciona un script de verificación ejecutable en CPU para las mediciones.
+- Latencia y throughput: no disponibles. La model card señala únicamente que R231 se detuvo antes del diagnóstico por límite de tiempo presupuestario.
 
 ## Comparativa con modelos similares
 
-Los tres modelos de la familia son versiones comparables dentro del mismo proyecto; se compara en interfaz de control y frontera, no en puntuaciones de inteligencia:
+| Modelo | Parámetros | Contexto | Resultado en la tarea medida | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| IWC-Qwen-27B-OW-V3-RP | 27B (base Qwen) | no disponible | 375/432 (86,81 %) en R229 | Apache 2.0 | Hugging Face, espacio interactivo y script de verificación |
+| Línea base histórica R179 | no disponible | no disponible | 56/432 (12,96 %) | no disponible | Solo como referencia interna del experimento |
+| Control aleatorio emparejado | no disponible | no disponible | 64/432 (14,81 %) | no disponible | Solo como referencia interna del experimento |
 
-| Modelo | Interfaz de control | Frontera | Licencia |
-|---|---|---|---|
-| IWC-Qwen-27B (OW-V1) | El host selecciona estado escribible congelado; la salida cambia | Selección externa de estado | No disponible en esta ficha |
-| IWC-Qwen-27B-OW-V2-RP | El modelo predice un PC siguiente discreto; el host aplica endpoint | Dominio de programa acotado | No disponible en esta ficha |
-| IWC-Qwen-27B-OW-V3-RP | El modelo predice cinco numeradores enteros; el host sintetiza y aplica el tensor siguiente aceptado | Solo dos composiciones congeladas nombradas | Apache 2.0 |
-
-No se dispone de comparativas con modelos externos de propósito general del mismo tamaño; un baseline de identificador discreto podría reproducir la interfaz de transición de dos estados, y la release no demuestra que la predicción composicional sea superior a dicho baseline, a LoRA ni al condicionamiento de estado por prompt.
+No se han proporcionado datos de modelos comparables de terceros (por ejemplo, Qwen base sin edición, LoRA o condicionamiento por prompt) en la información disponible, por lo que no es posible establecer una comparativa externa con cifras verificables.
 
 ## Limitaciones y advertencias
 
-- El rango de estados está restringido a dos composiciones congeladas (A′ y B); fuera de la lista blanca de dos vectores nativos, el brazo se detiene.
-- La fórmula de composición no es evidencia de corrección para valores arbitrarios de q.
-- El campo NEXT se acepta en las entradas pero se instruye al modelo a ignorarlo; no hay bucle autónomo de contador de programa ni HALT.
-- No implementa computación no restringida en el espacio de coeficientes ni autopcambios sin host.
-- La validación científica estricta local figura como FAIL y la certificación de generalización prospectiva es falsa.
-- El resultado del 98,60 % corresponde a cohorte divulgada, no a prueba en datos reservados.
-- El espacio en vivo depende de GPU financiada por el autor y puede dormirse o no estar disponible; no autentica el servidor de GPU.
-- El modelo solo declara inglés; no hay datos sobre sesgos ni tasas de alucinación en esta información.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo es una vista previa de investigación sin garantías de idoneidad para producción.
+- M3 **no está certificado**: solo 3 de 36 grupos de mapeo superan todas las condiciones, muy por debajo del umbral preregistrado de 22/36. Los resultados agregados no deben presentarse como certificación.
+- El rendimiento depende del contexto lingüístico: en la condición N el acierto cae a 88/144, frente a 144/144 en U y 143/144 en W. No se sostiene una interpretación de invariancia universal al contexto.
+- La protección histórica es incompleta: el shard A no se superó, el shard B no se ejecutó y no se demuestra la preservación de todas las capacidades del modelo base.
+- El experimento no establece programas arbitrarios, HALT general, enrutamiento autónomo, composición arbitraria de operadores ni inteligencia general; tampoco reclama certificación M4 ni invariancia semántica universal.
+- Los resultados son decisiones dirección–operando, no puntuaciones de ejecución completa de programas.
+- La comparación con dirección incorrecta reutiliza el otro *forward* registrado del mismo prompt y no constituye un cuarto brazo medido independiente.
+- El cambio de orden de filas constituye un renderizado distinto del prompt, no una comparación solo de pesos.
+- No hay evidencia de generalización a otros idiomas distintos del inglés.
+- Riesgo de alucinación y sesgos conocidos: no disponibles en la información proporcionada.
+- No debe desplegarse en producción como sustituto de un modelo de razonamiento general, dado el estado de investigación y la advertencia explícita de los autores.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/oahosoh/IWC-Qwen-27B-OW-V3-RP
-- Portal estático de investigación: https://huggingface.co/spaces/oahosoh/iwc-qwen-27b-ow-v3-portal
-- Laboratorio en vivo A100: https://huggingface.co/spaces/oahosoh/iwc-qwen-27b-ow-v3-rp
-- Notebook de verificación en CPU: reproduce/CPU_VERIFY.ipynb (en el repositorio del modelo)
-- Notebook de replay anónimo: reproduce/ANONYMOUS_LIVE.ipynb (en el repositorio del modelo)
-- Guía de reproducción local: REPRODUCIBILITY.md (en el repositorio del modelo)
-- Apéndice técnico: TECHNICAL_APPENDIX.md (en el repositorio del modelo)
-- Versión previa OW-V1: https://huggingface.co/oahosoh/IWC-Qwen-27B
-- Versión previa OW-V2: https://huggingface.co/oahosoh/IWC-Qwen-27B-OW-V2-RP
+- Espacio interactivo de evidencia: https://huggingface.co/spaces/oahosoh/iwc-qwen-27b-ow-v3-m3-preview
+- Mediciones descargables (`evidence.json`): https://oahosoh-iwc-qwen-27b-ow-v3-m3-preview.static.hf.space/evidence.json
+- Script de verificación en CPU (`verify.py`): https://oahosoh-iwc-qwen-27b-ow-v3-m3-preview.static.hf.space/verify.py
+- Paper, blog o repositorio adicional: no disponible en la información proporcionada.

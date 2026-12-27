@@ -29,12 +29,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 328,
+  "downloads_30d": 509,
   "trending_score": 0,
   "parameters": 92813824,
   "parameters_human": "92.8M",
-  "storage_bytes": 742828224,
-  "storage_human": "743 MB",
+  "storage_bytes": 1115056894,
+  "storage_human": "1.1 GB",
   "context_length": null,
   "base_model": "MannasAI/pratibha-2",
   "formats": [

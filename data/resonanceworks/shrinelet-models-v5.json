@@ -5,7 +5,7 @@
   "author": "ResonanceWorks",
   "url": "https://huggingface.co/ResonanceWorks/shrinelet-models-v5",
   "created_at": "2026-12-24T18:13:38.000Z",
-  "updated_at": "2026-12-24T18:29:11.000Z",
+  "updated_at": "2026-12-26T11:06:50.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 37,
+  "downloads_30d": 137,
   "trending_score": 0,
   "parameters": 10911744,
   "parameters_human": "10.9M",

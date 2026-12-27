@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "off-grid-ai/all-MiniLM-L6-v2-Hexagon",
+  "slug": "off-grid-ai-all-minilm-l6-v2-hexagon",
+  "author": "off-grid-ai",
+  "url": "https://huggingface.co/off-grid-ai/all-MiniLM-L6-v2-Hexagon",
+  "created_at": "2026-12-27T06:22:23.000Z",
+  "updated_at": "2026-12-27T06:22:35.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "sentence-similarity",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "qnn",
+    "hexagon",
+    "npu",
+    "sentence-similarity",
+    "off-grid",
+    "en",
+    "base_model:sentence-transformers/all-MiniLM-L6-v2",
+    "base_model:quantized:sentence-transformers/all-MiniLM-L6-v2",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 35370205,
+  "storage_human": "35 MB",
+  "context_length": null,
+  "base_model": "sentence-transformers/all-MiniLM-L6-v2",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

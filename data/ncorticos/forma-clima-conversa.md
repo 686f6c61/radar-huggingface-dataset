@@ -2,87 +2,98 @@
 
 ## Resumen
 
-`forma-clima-conversa` es un modelo de generacion de texto en portugues derivado de Qwen2.5-0.5B-Instruct, publicado por el usuario `ncorticos` en Hugging Face. Su proposito no es conversacional en sentido amplio: se trata de un clasificador de intenciones afinado con LoRA y exportado a ONNX de 8 bits para funcionar con transformers.js en el navegador. Dada una peticion escrita en portugues, devuelve una cadena con el formato `función|argumento`, que identifica que funcion debe invocar la aplicacion web "Forma e Clima" y con que parametro.
+Forma e clima · conversa (ID `ncorticos/forma-clima-conversa`) es un ajuste fino por LoRA de Qwen2.5-0.5B-Instruct, publicado por el usuario ncorticos, orientado a una tarea muy concreta: clasificar peticiones escritas en portugues y mapearlas a una funcion y un argumento de la aplicacion web "Forma e Clima". El modelo no mantiene conversacion ni realiza calculos: emite una unica salida con el formato `funcion|argumento`.
 
-El modelo responde a una necesidad muy concreta: enrutado local de peticiones hacia funciones de una aplicacion de clima sin depender de un servidor ni de una API externa. Su tamano reducido (0,5 mil millones de parametros del progenitor, repo de 0,5 GB) y su cuantizacion a 8 bits lo hacen viable en inferencia en cliente via WebAssembly/WebGPU.
+El caso es relevante por el enfoque: un modelo de 0,5B de parametros cuantizado a 4 bits y distribuido como ONNX para ejecutarse en el navegador con transformers.js. El repositorio ocupa aproximadamente 1,0 GB y el autor indica que la version de 8 bits (`model_quantized.onnx`) falla en el navegador, por lo que la ruta operativa es el dtype q4.
 
-Es relevante porque muestra un patron creciente de modelos ultra-pequenos especializados en una unica tarea de enrutado, distribuidos en formatos ONNX listos para entornos sin GPU dedicada. La model card declara una tasa de acierto del 90 % (246 de 274 frases de prueba), aunque el propio autor advierte que tanto el entrenamiento como la evaluacion se hicieron con frases generadas por un modelo de lenguaje, lo que limita la generalizacion.
+La evaluacion que aporta el autor es de 238 aciertos sobre 274 frases de prueba (87 %), generadas por el mismo modelo de frase con el que se genero el conjunto de entrenamiento, por lo que la cifra puede ser optimista. Se conoce el fallo en algunas faltas de ortografia y en peticiones que contienen dos acciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2), afinado con LoRA y exportado a ONNX |
-| Parametros totales | 0,5B (heredados de Qwen2.5-0.5B-Instruct) |
+| Arquitectura | Transformer decoder-only (Qwen2), exportado a ONNX |
+| Parametros totales | 0,5B (modelo base Qwen2.5-0.5B-Instruct) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | ONNX 8 bits (INT8) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base, no especificada) |
+| Tipos de cuantizacion | ONNX 4 bits (dtype q4, ruta recomendada) y fichero `model_quantized.onnx` de 8 bits (falla en navegador segun el autor) |
 | Idiomas soportados | portugues (pt) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (repo en transformers.js) |
+| Formato de pesos | ONNX, distribuido para transformers.js |
+| Tamano del repositorio | 1,0 GB |
+| Libreria | transformers.js |
+| Pipeline | text-generation (uso real: clasificacion de intencion) |
+| Modelo base | Qwen/Qwen2.5-0.5B-Instruct |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-0.5B-Instruct, un transformer decoder-only con atencion causal y mecanismo de RoPE, al que se aplico un ajuste fino supervisado con LoRA para una tarea muy acotada: mapear una frase en portugues a la cadena `función|argumento`. El resultado se exporto a ONNX y se cuantizo a 8 bits, con el objetivo de poder ejecutarse con transformers.js en un entorno web.
+Arquitectura heredada de Qwen2.5-0.5B-Instruct: transformer decoder-only con atencion causal, adaptado mediante LoRA y posteriormente convertido a ONNX y cuantizado a 4 bits para su ejecucion en navegador. El autor no detalla hiperparametros del ajuste (rank de LoRA, epochs, learning rate) ni el numero de tokens de entrenamiento.
 
-El conjunto de entrenamiento se genero de forma sintetica con un modelo de frases. La evaluacion declarada por el autor es de 246 aciertos sobre 274 frases de prueba (aproximadamente un 90 %), pero esas frases de prueba proceden del mismo asistente que genero el entrenamiento, por lo que la cifra debe interpretarse como una medida de ajuste a la distribucion sintetica y no como un rendimiento en lenguaje real. No se detalla el numero de pasos de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni hiperparametros de LoRA. El autor advierte que el modelo falla en algunas erratas y en peticiones que contienen dos acciones simultaneas.
+El conjunto de entrenamiento se compuso con frases generadas por un modelo de frase y salidas supervisadas en formato estricto `funcion|argumento`, con el objetivo de que el modelo solo copie ese patron y no genere texto adicional. La evaluacion se realizo sobre 274 frases de prueba escritas por el mismo asistente que genero el entrenamiento, con 238 aciertos (87 %). No se documenta ni RLHF ni DPO en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de texto corta en formato estricto `función|argumento`.
-- Enrutado de intenciones hacia funciones de una aplicacion de clima en portugues.
-- Inferencia en cliente via transformers.js y ONNX (8 bits).
-- Capacidad multilingue: limitada a portugues segun la model card.
-- No dispone de tool calling generico, agentes, razonamiento multi-paso ni modo denken.
-- No realiza calculos ni mantiene conversaciones: el autor lo indica explicitamente en la model card.
+- Clasificacion de intencion en portugues: mapea una peticion a una funcion de la aplicacion "Forma e Clima" con un argumento.
+- Salida determinista y restringida: genera exclusivamente el formato `funcion|argumento`.
+- Ejecucion en cliente: el peso ONNX permite inferencia en navegador con transformers.js sin backend.
+- Multi-turno: no soportado, el modelo "no conversa" segun el autor.
+- Razonamiento o calculos: no soportados.
+- Tool calling generico: no disponible; la seleccion de funcion esta escrita en el ajuste, no via esquema de herramientas.
+- Capacidades multilingues: solo portugues segun la etiqueta de idioma.
+- Capacidades especiales: ninguna adicional declarada.
 
 ## Casos de uso
 
-- Enrutado de peticiones en una aplicacion web de clima: el modelo recibe, por ejemplo, "que tiempo hara manana en Lisboa" y devuelve `previsao|Lisboa`, permitiendo que el front-end llame a la funcion correspondiente con el argumento extraido.
-- Clasificacion de intenciones offline en el navegador: al ejecutarse via transformers.js con ONNX de 8 bits, no requiere backend y puede desplegarse como un modelo estatico dentro del propio sitio.
-- Asistente de voz o chat acotado: el parser `función|argumento` sirve como capa de entrada antes de un bot que responde a partir de datos ya precalculados.
-- Demostraciones educativas de ajuste fino con LoRA: el modelo es un ejemplo de como adaptar un base model de 0,5B a una tarea de enrutado y exportarlo a ONNX para la web.
-- Filtrado de comandos en herramientas internas: usado como clasificador ligero para decidir que funcion invocar en microservicios con un catalogo pequeno de acciones.
-- Prototipado de pipelines de intenciones en portugues: base para construir un conjunto de datos propio y aplicar el mismo procedimiento de LoRA + exportacion ONNX a otras tareas concretas.
+- Automatizacion de la barra de busqueda de la aplicacion Forma e Clima: el modelo convierte una frase libre del usuario en `funcion|argumento` que la interfaz ejecuta directamente, gracias a la salida formalizada del ajuste.
+- Enrutado de intenciones en asistentes de dominio cerrado: con un catalogo pequeno y bien definido de acciones, un modelo de 0,5B cuantizado ejecutado en el navegador cubre la clasificacion sin enviar la entrada a un servidor.
+- Procesamiento local en navegador de bajo consumo: al distribuirse como ONNX de 4 bits con transformers.js, permite privacidad por diseno y funcionamiento offline con un peso del orden de cientos de MB.
+- Evaluacion de ajustes LoRA ligeros para tareas de etiquetado: sirve como plantilla reproducible (Qwen2.5 + LoRA + ONNX 4 bits) para proyectos que no pueden costear inferencia en servidor.
+- Pruebas de robustez ortografica: el fallo documentado en faltas permite generar casos de prueba y decidir si se anade normalizacion previa o mas datos.
+- Prototipado rapido de clasificadores de dominio en portugues: con 274 frases de validacion se obtiene senal suficiente para decidir la viabilidad antes de escalar a un modelo mayor.
+- Filtro de seguridad de entrada: detectar peticiones que contienen dos acciones y rechazarlas o desambiguarlas, aprovechando la limitacion conocida del modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica | Resultado | Comentario |
+|---|---|---|
+| Precision de prueba (autor) | 238/274 (87 %) | Frases de prueba generadas por el mismo asistente que creo el entrenamiento |
+| Fallos documentados | Faltas de ortografia, peticiones con dos acciones | Segun model card |
 
-El unico dato de rendimiento que aparece en la model card es la tasa de acierto interna sobre frases sinteticas: 246/274 (aproximadamente 90 %). No hay resultados de MMLU, HumanEval, GSM8K ni de comparativas publicas.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La cifra de 87 % procede del autor y no es directamente comparable con evaluaciones de terceros.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en torno a 0,5-1 GB con pesos ONNX de 8 bits; menos en ejecucion en CPU/WebGPU.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU en el navegador via WebAssembly o WebGPU.
-- Cabe en GPU consumer: si, incluso en integradas, dado el tamano de 0,5B cuantizado a INT8.
-- Opciones de despliegue: transformers.js (formato declarado), ONNX Runtime; el repositorio no documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada; el autor no publica mediciones.
+- Inferencia en navegador: ONNX 4 bits con dtype q4; el autor advierte que el fichero de 8 bits (`model_quantized.onnx`) falla en navegador, por lo que hay que usar q4.
+- VRAM estimada: no disponible de forma explicita; para un modelo de 0,5B en 4 bits el peso es del orden de cientos de MB.
+- Cabe en cualquier GPU consumer: RTX 3060, RTX 4060, RTX 4090 y tarjetas de gama previa sin problema por tamano; tambien en CPU y en WebGPU/WASM en navegador.
+- Despliegue: transformers.js (ruta documentada); el mismo ONNX puede servir en otros runtimes ONNX. No se documentan configuraciones con vLLM, llama.cpp, Ollama o TGI para este repositorio.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| ncorticos/forma-clima-conversa | 0,5B (base Qwen2.5-0.5B-Instruct) | no disponible | 90 % interno en frases sinteticas | Apache 2.0 | transformers.js / ONNX |
-| Qwen/Qwen2.5-0.5B-Instruct | 0,5B | no disponible en la informacion proporcionada | benchmarks publicados por Qwen (no consultados aqui) | Apache 2.0 | Hugging Face, transformers |
-| Otros parsers de intencion especializados | no disponible | no disponible | no disponible | variable | no disponible |
+| ncorticos/forma-clima-conversa | 0,5B | no disponible | Apache 2.0 | Hugging Face, ONNX para transformers.js | Ajuste LoRA de dominio, salida `funcion|argumento` |
+| Qwen/Qwen2.5-0.5B-Instruct | 0,5B | no disponible en esta ficha | Apache 2.0 | Hugging Face | Base generalista, sin la restriccion de salida |
+| Clasificadores de intencion basados en encoder (creados a partir de BERT/DeBERTa) | tipicamente 100M-300M | 512 tokens habituales | variable | amplia | Suelen superar a los 0,5B en clasificacion pura, pero no generan formato de salida |
 
-La comparacion relevante es con el modelo base Qwen2.5-0.5B-Instruct, del que deriva y del que hereda arquitectura, tamano y licencia. La diferencia es que `forma-clima-conversa` ha sido afinado para una unica tarea y exportado a ONNX 8 bits, lo que reduce el tamano y permite ejecucion en navegador. No se dispone de comparativas con otros modelos parsers de intencion en portugues.
+No se dispone de datos comparativos de rendimiento en la informacion proporcionada; las diferencias se limitan a parametros, licencia y formato de distribucion.
 
 ## Limitaciones y advertencias
 
-- El modelo responde solo con `función|argumento`; no conversa ni calcula, por diseno. Usarlo fuera de ese formato produce salidas no validas.
-- El conjunto de entrenamiento y el de evaluacion son sinteticos y generados por un mismo asistente, lo que introduce un sesgo de evaluacion y limita la generalizacion a lenguaje real.
-- El autor reconoce fallos en erratas y en peticiones con dos acciones simultaneas.
-- Soporte de idiomas limitado a portugues; no se garantiza comportamiento en castellano u otras lenguas.
-- La cuantizacion a 8 bits y el ajuste fino con LoRA pueden degradar la fluidez o la precision frente al modelo base.
-- Riesgo de alucinacion en argumentos: al no verificar entidades, puede devolver nombres de ciudad o parametros inventados.
-- Riesgo de sobreajuste al catalogo de funciones de "Forma e Clima": las funciones y argumentos fuera de ese catalogo no estan cubiertos.
-- Licencia Apache 2.0 permite uso comercial siempre que se mantengan los avisos de licencia; al derivar de Qwen2.5-0.5B-Instruct, se deben respetar tambien las condiciones del modelo base.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de validacion por parte de la comunidad.
+- Riesgo de alucinacion: controlado por la salida restringida, pero el modelo puede devolver una funcion o un argumento inexistente ante entradas fuera de distribucion.
+- Entrenado y evaluado con frases generadas artificialmente por el mismo asistente: el 87 % puede sobreestimar el rendimiento con usuarios reales.
+- Fallos documentados en faltas de ortografia y en peticiones que combinan dos acciones.
+- Solo portugues: cualquier entrada en otro idioma o tejido tecnico no cubierto carece de garantia.
+- No conversa ni interpreta: es un clasificador de intencion con formato estricto; no debe usarse como asistente.
+- Licencia Apache 2.0: permite uso comercial y modificaciones con atribucion; el modelo base Qwen2.5-0.5B-Instruct tambien esta bajo Apache 2.0, por lo que no hay conflicto en la informacion disponible.
+- Cuantizacion de 4 bits: reduce precision; el propio autor indica que la variante de 8 bits falla en navegador, lo que sugiere dependencia del export ONNX.
+- El repositorio ocupa ~1,0 GB por contener varias exportaciones; conviene fijar la variante q4 en la aplicacion.
+- Metadatos: solo 46 descargas y 0 likes en el momento de la consulta; conviene fijar revision de forma explicita en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ncorticos/forma-clima-conversa
 - Aplicacion "Forma e Clima": https://ncorticos.github.io/forma-clima/
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
+- Repositorio de transformers.js: https://github.com/huggingface/transformers.js

@@ -5,7 +5,7 @@
   "author": "mangaba-ai",
   "url": "https://huggingface.co/mangaba-ai/Mangaba-Ling-Ferramentas-8B",
   "created_at": "2026-11-23T14:47:46.000Z",
-  "updated_at": "2026-12-20T21:41:24.000Z",
+  "updated_at": "2026-12-26T22:54:46.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -55,5 +55,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "How To Portion Control For Weight Loss (Without Starving!)",
+      "url": "https://www.asweetpeachef.com/how-to-portion-control/",
+      "snippet": "Nov 15, 2024 · Are you struggling to lose weight or looking for an easier way to eat healthy without feeling hungry all the time? …Read more"
+    }
+  ]
 }

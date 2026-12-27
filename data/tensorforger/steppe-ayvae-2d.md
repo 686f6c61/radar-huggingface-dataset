@@ -2,94 +2,97 @@
 
 ## Resumen
 
-Steppe-AyVAE-2D es un modelo de reescalado (upscaling) de imágenes en espacio latente, desarrollado por TensorForger, que duplica la anchura y altura de una imagen en una sola pasada trabajando sobre los códigos latentes de 48 canales del códec AyVAE-2D. A diferencia de los upscalers clásicos en espacio de píxeles, genera detalle directamente en el latente, incluyendo los bordes de capas transparentes, lo que permite tratar imágenes RGB y RGBA (con canal alfa) sin pasos adicionales de muestreo ni prompt de texto.
+Steppe-AyVAE-2D es un modelo de superresolucion de imagenes en espacio latente desarrollado por TensorForger, disenado para duplicar la resolucion (ancho y alto) de imagenes codificadas en el espacio latente de AyVAE-2D en una sola pasada. A diferencia de los upscalers clasicos que operan en espacio de pixeles, este modelo genera detalle directamente en el latente, incluyendo los bordes de capas transparentes, lo que lo hace adecuado para flujos de trabajo con imagenes RGBA.
 
-El repositorio distribuye cuatro variantes de pesos con arquitectura de flow matching rectificado: un modelo base de 502,3 M de parámetros entrenado con 6 pasos, y tres modelos destilados para inferencia en un solo paso (502,7 M, 102,6 M y 20,3 M). Todas comparten el mismo espacio latente `ayvae_v1`, por lo que son intercambiables entre sí y compatibles con el códec AyVAE-2D.
+La relevancia del modelo radica en su integracion con el ecosistema ComfyUI mediante el nodo Steppe Upscale Latent y los traductores de latentes de otros modelos generativos (H3-Image, FLUX.2, Wan 2.1). Esto permite encadenar la generacion y el reescalado sin volver a decodificar y codificar la imagen entre pasos, reduciendo el coste computacional y la perdida de informacion. El modelo se distribuye en tres tamanos (500M, 100M y 20M parametros) y en variantes "recursive" que aprenden de los errores del traductor y de sus propias ampliaciones previas.
 
-Su relevancia práctica radica en la integración con ComfyUI mediante el nodo Steppe Upscale Latent y en la posibilidad de encadenar dos pasadas para obtener un factor 4×. El modelo está pensado para flujos de trabajo de generación de imágenes donde el reescalado debe preservar transparencia y fidelidad de bordes, un caso habitual en pipelines de diseño gráfico y assets con alfa.
+La version "recursive 500M" reduce el patch FID un 28% a 2x y un 49% a 4x respecto al modelo original de un paso sobre 1.000 fotografias del conjunto Axis-V1, segun los datos publicados en la model card. El repositorio ocupa 3.9 GB y se publica bajo licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Flow matching rectificado en espacio latente (operando sobre códigos `ayvae_v1` de 48 canales); no se detalla la topología interna de la red |
-| Parametros totales | 502,7 M (variante 500M 1-step); 502,3 M (500M base); 102,6 M (100M 1-step); 20,3 M (20M 1-step) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de imagen) |
-| Tipos de cuantizacion | No disponible; los pesos se distribuyen en safetensors |
-| Idiomas soportados | No aplica (modelo de imagen) |
+| Arquitectura | Flow matching sobre latentes AyVAE-2D (codigos de 48 canales); modelos one-step destilados para inferencia en una sola llamada |
+| Parametros totales | 502.7M (variante 500M), 102.6M (100M), 20.3M (20M) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no aplica (modelo de imagen) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de imagen, sin componente textual) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo opera como un upscaler latente que genera un residuo sobre la entrada alineada mediante flow matching rectificado. El modelo base de 502,3 M de parámetros requiere 6 pasos de muestreo, mientras que las tres variantes restantes están destiladas para inferencia en una sola llamada. Todos los ficheros leen los mismos códigos latentes de 48 canales del códec AyVAE-2D y funcionan únicamente sobre imágenes; el upscaler lee la calibración de opacidad del VAE, incluso para entradas RGB opacas, lo que permite tratar correctamente el canal alfa.
+El modelo opera sobre los codigos latentes de 48 canales de AyVAE-2D (`ayvae_v1`) y genera un residuo sobre la entrada alineada mediante rectified flow. Los modelos one-step estan destilados para inferencia en una sola llamada, mientras que la variante `steppe_ayvae_2d_500M_base` utiliza seis pasos. La familia "recursive" se entrena aprendiendo de los errores del traductor y de sus propias ampliaciones anteriores, lo que reduce el error acumulado al encadenar pasadas para alcanzar 4x. Todos los archivos leen la misma calibracion de opacidad del VAE, incluso para entradas RGB opacas.
 
-No se proporcionan en la información disponible datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La documentación menciona que el modelo 500M base obtiene el menor patch FID sobre el conjunto Axis-V1, pero no se detallan las características de dicho conjunto. Tampoco se especifica la topología interna de la red (transformer, U-Net u otra).
+Los datos de entrenamiento no se detallan en la informacion disponible: no se especifica el numero de tokens, la composicion del dataset ni si hubo etapas de RLHF o DPO (poco habitual en un modelo de imagen). Los benchmarks publicados se evaluan sobre 1.000 fotografias del conjunto Axis-V1, partiendo de 512² o 256² y terminando en 1024² con el decodificador AyVAE High, HFF automatico y guidance 1. El sampler de investigacion utilizo ruido independiente en cada pasada, y la model card advierte de que las imagenes generadas pueden comportarse de forma distinta, especialmente en regiones suaves de entradas H3 con ruido.
 
 ## Capacidades
 
-- Reescalado de imágenes RGB y RGBA en espacio latente, duplicando anchura y altura en una sola pasada (2×), con opción de encadenar dos pasadas para 4×.
-- Generación de detalle directamente en el latente, incluyendo los bordes de capas transparentes (canal alfa).
-- Funcionamiento sin prompt de texto y sin necesidad de volver a muestrear con el generador original.
-- Compatibilidad con imágenes generadas por otros modelos (la documentación cita FLUX.1 Schnell, FLUX.2 Klein 4B, MOSS-Image SFT y Ming-Image 0.2 Design) y con fotografías.
-- Integración con ComfyUI mediante los nodos AyVAE Encode, Steppe Upscale Latent, AyVAE Decode y Steppe Translate Latent para partir de latentes de otros VAE.
-- Cuatro variantes de pesos intercambiables (500M base de 6 pasos, 500M 1-step, 100M 1-step y 20M 1-step) para ajustar calidad y coste computacional.
-- No dispone de capacidades de generación de texto, razonamiento, código, tool calling, agentes ni procesamiento de audio o vídeo.
+- Superresolucion de imagenes RGB y RGBA en espacio latente, duplicando ancho y alto en una pasada.
+- Encadenamiento de dos pasadas para alcanzar un factor 4x con la misma semilla y ajustes.
+- Generacion de detalle en los bordes de capas transparentes (alpha recto), con soporte de `encode_alpha` y `decode_alpha`.
+- Operacion sin prompt: el reescalado no requiere texto ni muestreo adicional del generador original.
+- Compatibilidad con latentes traducidos desde H3-Image, FLUX.2 y Wan 2.1 mediante traductores de Steppe.
+- Integracion con ComfyUI a traves de los nodos AyVAE Encode, Steppe Upscale Latent, AyVAE Decode y Steppe Translate Latent.
+- Ejecucion en imagenes unicamente (sin componente textual ni multimodal).
 
 ## Casos de uso
 
-- Reescalado de assets con transparencia en pipelines de diseño gráfico: el modelo trata el canal alfa de forma nativa mediante `encode_alpha` y `decode_alpha`, generando los bordes de las capas transparentes directamente en el latente, lo que evita halos y artefactos típicos de los upscalers en espacio de píxeles.
-- Ampliación de imágenes generadas por modelos de difusión: al partir de un PNG o de un latente traducido con Steppe Translate Latent, se duplica la resolución sin volver a muestrear con el generador original, preservando la composición y el estilo de la imagen fuente.
-- Superresolución de fotografías: la documentación incluye ejemplos con fotografías reales, donde el modelo reconstruye texturas finas (tejidos, pelo, detalles de la piel) en una sola pasada con la variante 500M 1-step.
-- Flujos de trabajo en ComfyUI: el nodo Steppe Upscale Latent se inserta entre AyVAE Encode y AyVAE Decode, y se pueden encadenar dos nodos para obtener 4×, lo que facilita su uso en grafos existentes sin reentrenar ni cambiar el modelo generador.
-- Generación de versiones de alta resolución para impresión o producción: con la variante 20M 1-step, pensada para salidas grandes, se puede aplicar un 2× o 4× con un coste de memoria reducido al operar sobre latentes de 48 canales en lugar de píxeles.
-- Procesado por lotes de catálogos de imágenes: al ser un modelo pequeño (20,3 M a 502,7 M de parámetros) y de un solo paso en tres de sus variantes, es adecuado para reescalar lotes grandes de imágenes en entornos con recursos limitados.
-- Integración en cadenas de postprocesado tras modelos de imagen: la compatibilidad con latentes de otros VAE mediante el traductor permite insertar el upscaler al final de pipelines que ya generan imágenes con FLUX u otros modelos citados.
+- **Reescalado de ilustraciones con transparencia en pipelines de diseno**: el modelo procesa imagenes RGBA y genera detalle en los bordes alpha, por lo que resulta adecuado para assets de interfaz, sprites o ilustraciones con capas transparentes que deben duplicarse de resolucion sin halos.
+- **Ampliacion 4x de salidas de generadores en ComfyUI**: con `repeats=2` en ComfyUI-Steppe 2.1 o dos nodos de upscale en la version 2.0, se obtiene un 4x encadenando dos pasadas con la misma semilla, evitando decodificaciones intermedias.
+- **Optimizacion de latentes antes de la decodificacion final**: al codificar o traducir una sola vez y decodificar unicamente al final, se reduce el coste frente a flujos que reescalan en espacio de pixeles.
+- **Restauracion de fotografias de baja resolucion**: los resultados sobre Axis-V1 muestran una reduccion del patch FID del 49% a 4x con la variante recursive 500M frente al modelo original de un paso.
+- **Produccion con restricciones de memoria**: la variante de 20M parametros (3.127 de patch FID a 2x en modo recursive) permite reescalar imagenes grandes en equipos con VRAM limitada.
+- **Traduccion de latentes entre generadores**: el flujo Sampler -> Steppe Translate Latent -> Steppe Upscale Latent permite ampliar muestras de H3-Image, FLUX.2 o Wan 2.1 sin recodificar en pixeles.
 
 ## Benchmarks y rendimiento
 
-La documentación menciona que el modelo 500M base obtiene el menor patch FID sobre el conjunto Axis-V1, y que el ejemplo de la babosa marina sobre coral se midió con velocidades comparadas entre las cuatro variantes. Sin embargo, no se publican en la información disponible tablas con valores numéricos de benchmarks (FID, PSNR, SSIM u otros) ni comparaciones cuantitativas con modelos similares.
+Patch FID (menor es mejor) sobre 1.000 fotografias de Axis-V1, media geometrica de los traductores one-step H3-Image, FLUX.2 y Wan 2.1, con decodificador AyVAE High, HFF automatico y guidance 1:
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Modelo one-step | 2x original | 2x recursive | 4x original | 4x recursive |
+|---|---:|---:|---:|---:|
+| 500M | 3.371 | **2.436** | 13.621 | **6.968** |
+| 100M | 3.349 | 2.636 | 13.102 | 7.429 |
+| 20M | 4.384 | 3.127 | 17.380 | 9.168 |
+
+La variante recursive 500M reduce el patch FID un 28% a 2x y un 49% a 4x respecto al modelo original de un paso.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. El repositorio ocupa 2,5 GB e incluye los cuatro ficheros de pesos; la variante más grande tiene 502,7 M de parámetros, lo que en precisión de 16 bits supone aproximadamente 1 GB de pesos, más el códec AyVAE-2D y los latentes de 48 canales.
-- GPU recomendadas: no disponible. Por el tamaño de los pesos, el modelo es susceptible de ejecutarse en GPU de consumo, pero la documentación no especifica modelos concretos.
-- Cabe en GPU de consumo: previsiblemente sí para todas las variantes, dado que el mayor de los upscalers tiene 502,7 M de parámetros, aunque no se confirma en la información disponible.
-- Opciones de despliegue: ComfyUI (mediante ComfyUI-Steppe 2.0, instalable con `comfy node install steppe` o desde ComfyUI-Manager), con loaders que descargan los ficheros en el primer uso. La documentación menciona instalación manual en `ComfyUI/models/latent_upscale_models/` para el upscaler y `ComfyUI/models/vae/` para `ayvae_2d.safetensors`. También se ofrece una demo en Hugging Face Spaces. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de imagen.
-- Latencia y throughput estimados: la documentación indica que se compararon las velocidades medidas de las cuatro variantes en el ejemplo de la babosa marina, pero los valores no están incluidos en la información disponible.
+- VRAM estimada para inferencia: el archivo mas grande (500M parametros, 502.7M) ocupa del orden de 2 GB en fp16 solo en pesos; el repositorio completo son 3.9 GB. Para la variante de 20M el peso es minimo (decenas de MB).
+- GPU recomendadas: no se especifican en la informacion disponible. Por tamano, cualquier GPU consumer con 4-8 GB de VRAM deberia poder ejecutar la variante 500M; las variantes 100M y 20M caben en GPUs de gama baja.
+- Cabe en GPU consumer: si, previsiblemente en tarjetas con 4 GB o mas para la variante 500M; no se publican requisitos minimos exactos.
+- Opciones de despliegue: ComfyUI (via ComfyUI-Steppe, instalable con `comfy node install steppe` o desde ComfyUI-Manager); Spaces de Hugging Face (galeria interactiva y demo de upscale). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles en la informacion proporcionada (la model card enlaza a una seccion de velocidades medidas no incluida en el texto extraido).
 
 ## Comparativa con modelos similares
 
-No se dispone de datos cuantitativos de modelos comparables en la información proporcionada. Como referencia cualitativa, dentro del propio repositorio se comparan cuatro variantes del mismo modelo:
+| Modelo | Parametros | Contexto / factor | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Steppe-AyVAE-2D recursive 500M | 502.7M | Latente AyVAE 48 canales, 2x por pasada, 4x encadenado | Patch FID 2.436 (2x) / 6.968 (4x) en Axis-V1 | MIT | Hugging Face + ComfyUI |
+| Steppe-AyVAE-2D recursive 100M | 102.6M | Igual | Patch FID 2.636 (2x) / 7.429 (4x) | MIT | Hugging Face + ComfyUI |
+| Steppe-AyVAE-2D recursive 20M | 20.3M | Igual | Patch FID 3.127 (2x) / 9.168 (4x) | MIT | Hugging Face + ComfyUI |
+| Steppe-AyVAE-2D 500M original one-step | 502.7M | Igual | Patch FID 3.371 (2x) / 13.621 (4x) | MIT | Hugging Face + ComfyUI |
 
-| Variante | Pasos | Parámetros | Uso previsto |
-|---|---:|---:|---|
-| `steppe_ayvae_2d_500M_1step.safetensors` | 1 | 502,7 M | Predeterminada para imágenes finales |
-| `steppe_ayvae_2d_500M_base.safetensors` | 6 | 502,3 M | Menor patch FID en Axis-V1 |
-| `steppe_ayvae_2d_100M_1step.safetensors` | 1 | 102,6 M | Modelo de un paso más pequeño |
-| `steppe_ayvae_2d_20M_1step.safetensors` | 1 | 20,3 M | El más pequeño, útil para salidas grandes |
-
-No se identifican en la información disponible alternativas externas de la misma categoría (upscalers latentes con soporte RGBA) con las que establecer una comparación de parámetros, contexto, rendimiento y licencia.
+No se dispone de datos de modelos externos comparables (upscalers en espacio latente de otros autores) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo funciona únicamente sobre imágenes y sobre los códigos latentes del códec AyVAE-2D; no es un modelo de texto y no admite prompts.
-- El reescalado es de 2× por pasada; para 4× es necesario encadenar dos pasadas, lo que acumula posibles artefactos.
-- La documentación advierte de que las diferencias entre las tres variantes más grandes (20M, 100M y 500M one-step) son sutiles, por lo que la elección entre ellas depende más del coste computacional que de la calidad percibida.
-- El modelo 500M base requiere 6 pasos, frente a 1 paso de las variantes destiladas, lo que implica mayor coste de inferencia a cambio de un menor patch FID en Axis-V1.
-- No se dispone de información sobre sesgos, tasas de alucinación ni comportamiento en dominios fuera de los ejemplos mostrados (imágenes generadas y fotografías).
-- La licencia MIT permite uso comercial sin restricciones conocidas, pero no se documentan condiciones adicionales ni avisos sobre datos de entrenamiento.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, y el repositorio se creó y actualizó el 21 de diciembre de 2026, por lo que no hay evidencia pública de uso en producción.
-- No se especifican requisitos de VRAM ni latencias medidas en la información disponible, lo que dificulta planificar el despliegue.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al ser un modelo de superresolucion, hereda el contenido de la imagen de entrada.
+- Riesgo de alucinacion de detalle: el modelo genera detalle nuevo directamente en el latente, por lo que puede introducir texturas o estructuras no presentes en la entrada.
+- Comportamiento distinto en imagenes generadas: la model card advierte de que las imagenes generadas pueden comportarse de forma diferente a las fotografias, especialmente en regiones suaves de entradas H3 con ruido.
+- Dependencia de AyVAE-2D y de sus traductores: el modelo solo procesa latentes `ayvae_v1` de 48 canales y requiere el VAE `ayvae_2d.safetensors` para codificar y decodificar.
+- Solo imagenes: no acepta prompts ni texto; no es un modelo multimodal.
+- Restricciones de licencia: licencia MIT, sin restricciones conocidas para uso comercial.
+- Caveats de produccion: el sampler de investigacion uso ruido independiente por pasada, mientras que en ComfyUI las dos pasadas comparten semilla y ajustes; los resultados pueden diferir de los benchmarks publicados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/TensorForger/Steppe-AyVAE-2D
-- Códec AyVAE-2D: https://huggingface.co/TensorForger/AyVAE-2D
-- Galería interactiva: https://huggingface.co/spaces/TensorForger/Steppe-2-Gallery
-- Demo de reescalado: https://huggingface.co/spaces/TensorForger/Steppe
-- Colección Steppe 2: https://huggingface.co/collections/TensorForger/steppe-2-6b28d25d42795f912a66bdd2
+- Galeria interactiva: https://huggingface.co/spaces/TensorForger/Steppe-2-Gallery
+- Demo de upscale: https://huggingface.co/spaces/TensorForger/Steppe
+- Coleccion Steppe 2: https://huggingface.co/collections/TensorForger/steppe-2-6b28d25d42795f912a66bdd2
 - Repositorio ComfyUI-Steppe: https://github.com/TensorForger/ComfyUI-Steppe
+- AyVAE-2D: https://huggingface.co/TensorForger/AyVAE-2D
+- Pesos AyVAE-2D: https://huggingface.co/TensorForger/AyVAE-2D/blob/main/ayvae_2d.safetensors

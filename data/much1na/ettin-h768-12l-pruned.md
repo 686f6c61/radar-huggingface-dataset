@@ -1,89 +1,87 @@
 # much1na/ettin-h768-12L-pruned
 
 ## Resumen
-El modelo much1na/ettin-h768-12L-pruned es un modelo de la familia Ettin de tipo encoder (ModernBERT) con 768 dimensiones de hidden y 12 capas, afinado para la tarea de fill-mask y publicado por el usuario much1na en el Hub de Hugging Face. Segun los metadatos del Hub, cuenta con 99.504.832 parametros totales y el repositorio ocupa 0,4 GB en formato safetensors. El nombre indica que se trata de una version podada (pruned) del modelo base, aunque la model card no documenta el procedimiento de poda ni los resultados obtenidos.
 
-La model card esta generada automaticamente con la plantilla estandar de transformers y no contiene informacion tecnica especifica: todos los campos aparecen como "[More Information Needed]". Aunque la arquitectura declarada es ModernBERT y el pipeline es fill-mask, no se especifican datos de entrenamiento, idiomas, licencia ni benchmarks, por lo que la evaluacion practical del modelo queda limitada a lo que pueden inferir los desarrolladores a partir de los metadatos del Hub y de la documentacion publica de ModernBERT.
+Ettin-h768-12L-pruned es una versión podada del codificador jhu-clsp/ettin-encoder-150m, un modelo de tipo encoder de arquitectura ModernBERT desarrollado originalmente por JHU-CLSP. El autor del repositorio (much1na) ha reducido el número de capas de 22 a 12 seleccionando las capas [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 19, 20], lo que deja un codificador de aproximadamente 99,5 millones de parámetros. No se ha reentrenado tras la poda, por lo que mantiene los pesos originales de las capas conservadas.
 
-Es relevante por dos motivos: primero, los modelos encoder estilo ModernBERT ofrecen una alternativa eficiente y de contexto largo para tareas de comprension y enmascaramiento frente a los decodificadores; segundo, al tratarse de un modelo podado de 12 capas y 0,4 GB, puede ejecutarse en hardware modesto, aunque la falta de documentacion exige cautela antes de usarlo en produccion.
+El modelo está orientado a la tarea fill-mask (predicción de tokens enmascarados) en inglés y se publica bajo licencia MIT. Su interés principal es como experimento de compresión de un encoder ModernBERT: reduce alrededor de un 34 % de parámetros respecto al modelo base de 150M, lo que permite evaluar el impacto de la poda por capas en tareas de comprensión de lenguaje sin coste adicional de entrenamiento.
 
-## Especificaciones tecnicas
+Con 27 descargas y 0 likes en el momento de la ficha, se trata de un artefacto de investigación reciente (creado el 24 de diciembre de 2026) más que de un modelo listo para producción.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder, fill-mask) |
-| Parametros totales | 99.504.832 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Arquitectura | ModernBERT (encoder transformer con RoPE y atención eficiente) |
+| Parámetros totales | 99.504.832 (metadatos del Hub) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | Inglés (`en` según la model card) |
+| Licencia | MIT |
 | Formato de pesos | safetensors |
-| Tamano del repositorio | 0,4 GB |
-| Libreria | transformers |
-| Pipeline | fill-mask |
-| Autor | much1na |
-| Fecha de creacion | 2026-12-24 |
-| Fecha de actualizacion | 2026-12-24 |
-| Descargas | 0 |
-| Likes | 0 |
 
 ## Arquitectura y entrenamiento
-La arquitectura es ModernBERT, un transformer encoder con atencion bidireccional disenado para longitud de contexto extendida (hasta 8192 tokens en las versiones publicadas de la familia) y mejoras como Rotary Positional Embeddings (RoPE), atencion alternada local/global y preprocesado estandarizado. El tag arxiv:1910.09700 corresponde al paper de Machine Learning Impact calculator (Lacoste et al., 2019), no a un paper propio del modelo, y aparece unicamente como referencia de calculo de emisiones.
 
-No hay informacion sobre el dataset de entrenamiento, el numero de tokens, si hubo RLHF/DPO (en un encoder de fill-mask no es habitual) ni sobre el procedimiento de poda. El sufijo "pruned" sugiere una reduccion de capas o dimensiones respecto a un checkpoint base mayor, pero no se documenta que checkpoint fue la fuente, que criterio de poda se aplico ni si hubo recuperacion de rendimiento posterior. No se dispone de detalles sobre decodificacion especulativa ni otras innovaciones de inferencia.
+El modelo deriva de jhu-clsp/ettin-encoder-150m, un encoder de la familia ModernBERT de JHU-CLSP (tamaño de oculto 768, 22 capas en el original). La poda estructural reduce las capas a 12 conservando las capas [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 19, 20], lo que da un codificador de 768 dimensiones y 12 capas con aproximadamente 99,5M de parámetros.
+
+No hubo reentrenamiento ni ajuste fino posterior a la poda según la model card. Se trata, por tanto, de una cirugía de red sin destilación ni recuperación de rendimiento, con el objetivo de medir cuánto se degrada la representación al eliminar capas intermedias y finales. No hay datos disponibles sobre el corpus de entrenamiento, número de tokens, composición del dataset ni técnicas de RLHF o DPO aplicadas al modelo base.
 
 ## Capacidades
-- Enmascaramiento y prediccion de tokens (fill-mask): tarea principal declarada en el pipeline del Hub.
-- Representaciones de texto bidireccionales: util para clasificacion, extraccion de caracteristicas y recuperacion de similitud semantica.
-- Contexto largo: la arquitectura ModernBERT soporta ventanas extendidas, aunque el valor concreto del modelo no esta documentado.
-- Multilingue: no confirmado, ya que la model card no declara idiomas.
-- Tool calling / function calling: no disponible (no es una capacidad tipica de un encoder fill-mask).
-- Agentes y razonamiento multi-paso: no disponible.
-- Modo thinking: no disponible.
-- Vision o audio: no disponible.
+
+- Predicción de tokens enmascarados (fill-mask) en inglés.
+- Representaciones contextuales para tareas downstream de NLP (clasificación, NER, extracción de información) tras ajuste fino.
+- Procesamiento bidireccional de secuencias mediante encoder ModernBERT.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: limitadas al inglés según la model card.
+- Capacidades especiales (modo pensamiento, visión, audio): no disponible.
 
 ## Casos de uso
-- Correccion ortografica y autocompletado: el modelo puede predecir el token enmascarado en una frase, por lo que sirve como base para detectar errores de escritura o sugerir palabras en editores y formularios.
-- Clasificacion de texto por afinamiento: al ser un encoder de ~100M de parametros, se puede ajustar con un cabezal de clasificacion para analisis de sentimiento, spam o moderacion sin requerir grandes recursos.
-- Recuperacion semantica y busqueda: sus embeddings bidireccionales permiten calcular similitud entre consultas y documentos, util como retriever en pipelines RAG.
-- Extraccion de entidades nombradas: afinandolo con datos etiquetados se puede usar para NER en documentos estructurados o textos administrativos.
-- Reranking en sistemas de busqueda: como encoder de 12 capas y 0,4 GB, puede puntuar pares consulta-documento en tiempo real en entornos con GPU modesta.
-- Filtrado y deduplicacion de corpus: las representaciones del encoder permiten agrupar y deduplicar grandes colecciones de documentos con latencia baja.
-- Prototipado en portatil o CPU: el tamano reducido (99,5M de parametros, 0,4 GB) permite experimentar en hardware consumer antes de escalar a modelos mayores.
+
+- Investigación sobre poda de redes: evaluar el compromiso entre parámetros eliminados y calidad de la representación comparando este modelo con el ettin-encoder-150m completo en tasks de GLUE.
+- Prototipado rápido de clasificadores de texto en inglés: el codificador de 99M puede ajustarse para clasificación de reseñas, detección de spam o análisis de sentimiento en entornos con recursos limitados.
+- Extracción de información y NER en inglés: usar las representaciones contextuales del encoder para etiquetado de entidades tras fine-tuning supervisado.
+- Búsqueda semántica y recuperación densa: generar embeddings (con pooling adecuado) para indexación de documentos en inglés cuando se prioriza latencia baja sobre precisión máxima.
+- Predicción de tokens enmascarados para validación lingüística o autocompletado en herramientas de escritura en inglés.
+- Benchmark de referencia en estudios de compresión de modelos: como línea base de una poda no recuperada frente a estrategias de distilación o reentrenamiento.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia en fp32: ~0,4 GB de pesos mÃ¡s activaciones y overhead, aproximadamente 1-1,5 GB en practica.
-- VRAM estimada en fp16/bf16: ~0,2 GB de pesos, menos de 1 GB en total con overhead.
-- GPU recomendadas: cualquier GPU con >=2 GB de VRAM es suficiente; RTX 3050, RTX 4060, RTX 4090, A100 y H100 funcionan sin problema.
-- Cabe en consumer GPU y en CPU: si, incluso en CPU con buen throughput para un encoder de 12 capas.
-- Opciones de despliegue: transformers, vLLM (si se usa como encoder/embeddings), llama.cpp requieren conversion a GGUF (no incluida en el repo), Ollama no aplica directamente, TGI no es la ruta principal para fill-mask.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+
+- VRAM estimada para inferencia en fp32: aproximadamente 0,4 GB de pesos, alineado con el tamaño del repo de 0,4 GB.
+- VRAM estimada en fp16/bf16: aproximadamente 200 MB de pesos.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre; cabe en GPUs de consumo como RTX 3060, RTX 4060, RTX 4090 y en Apple Silicon.
+- Cabe en consumer GPU y en CPU.
+- Opciones de despliegue: transformers, vLLM, TGI, ONNX Runtime; llama.cpp y Ollama no son el formato natural para un encoder fill-mask.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| much1na/ettin-h768-12L-pruned | 99,5M | no disponible | fill-mask | no disponible | Hugging Face |
-| ModernBERT-base (publico) | 149M | 8192 tokens | encoder general | Apache 2.0 (segun documentacion publica) | Hugging Face |
-| DeBERTa-v3-base | 184M | 512 tokens | encoder general | MIT (segun documentacion publica) | Hugging Face |
+| much1na/ettin-h768-12L-pruned | 99,5M | No disponible | fill-mask | MIT | Hub de Hugging Face |
+| jhu-clsp/ettin-encoder-150m | ~150M (según nombre) | No disponible | encoder | MIT | Hub de Hugging Face |
+| ModernBERT-base | ~149M | No disponible en la información | encoder | MIT | Hub de Hugging Face |
 
-La comparativa se limita a arquitecturas encoder de tamano similar; los datos de rendimiento del modelo pruned no estan publicados, por lo que no se puede establecer una comparacion cuantitativa. Las cifras de los modelos de referencia corresponden a su documentacion publica y deben verificarse en sus respectivas model cards.
+La ventaja de esta variante es el menor tamaño (99,5M frente a ~150M del base) a cambio de un posible deterioro no medido en las tareas. La licencia MIT es permisiva en todos los casos.
 
 ## Limitaciones y advertencias
-- Sesgos conocidos: no disponibles; al no haber informacion sobre datos de entrenamiento no se pueden evaluar sesgos.
-- Riesgo de alucinacion: bajo en sentido estricto porque es un fill-mask, pero las predicciones de tokens pueden ser incorrectas o reflejar patrones de los datos de entrenamiento.
-- Limitaciones de contexto o idioma: no documentadas; no se puede confirmar la ventana de contexto real tras la poda ni los idiomas soportados.
-- Restricciones de licencia: licencia no disponible; antes de cualquier uso comercial es imprescindible aclarar los terminos con el autor o consultar el repositorio base.
-- Caveats para produccion: modelo sin descargas ni likes, con model card automatica y sin documentacion tecnica; no debe desplegarse en produccion sin una evaluacion propia en el dominio objetivo.
-- Al tratarse de un modelo podado sin documentacion del procedimiento, es posible que haya degradacion de rendimiento frente al checkpoint original; se recomienda validar en tareas concretas antes de adoptarlo.
-- Los metadatos indican 99.504.832 parametros, cifra coherente con un encoder de 12 capas y hidden 768, pero no se publican arquitectura exacta ni hiperparametros.
+
+- El modelo no se ha reentrenado tras la poda: la representación puede degradarse significativamente respecto al base.
+- No hay benchmarks publicados que cuantifiquen la pérdida de calidad; cualquier uso en producción debe validarse empíricamente.
+- Solo soporta inglés según la model card.
+- Únicamente tareas de fill-mask y representación; no genera texto autoregresivamente, no admite chat ni tool calling.
+- Riesgo de sesgos heredados del corpus de preentrenamiento del modelo base, no documentados.
+- Riesgo de alucinación en tareas de generación: no aplica de forma directa, pero sí puede producir predicciones de enmascarado incorrectas.
+- Licencia MIT: uso comercial permitido con atribución.
+- Contexto máximo no documentado en la ficha; no asumir ventanas largas sin verificar la configuración del tokenizador del base.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/much1na/ettin-h768-12L-pruned
-- Paper de referencia citado en la model card (Machine Learning Impact calculator): https://arxiv.org/abs/1910.09700
-- Documentacion de ModernBERT (familia base, no del modelo pruned): no disponible en la informacion proporcionada
-- Repositorio o demo adicionales: no disponibles en la informacion proporcionada
+- Modelo base: https://huggingface.co/jhu-clsp/ettin-encoder-150m
+- Repositorio de ModernBERT: no disponible en la información proporcionada

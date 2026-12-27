@@ -2,68 +2,64 @@
 
 ## Resumen
 
-`click-asr-omni-300m` es un modelo de reconocimiento automático de voz (ASR) basado en CTC, desarrollado por el usuario Olaotse07 y ajustado a partir de `hf-audio/omniasr-ctc-300m-v2` (~326 M de parámetros). Su objetivo es transcribir de forma conjunta 13 lenguas del sur de África —incluidos los 11 idiomas oficiales de Sudáfrica, Khoekhoegowab (`naq`) y ndebele septentrional (`nde`)— usando una única cabeza CTC compartida, sin identificador de idioma ni cambio de adaptadores.
+click-asr-omni-300m es un modelo de reconocimiento automático del habla (ASR) con arquitectura CTC que cubre 13 lenguas del sur de África en una única cabeza compartida, sin necesidad de indicación de idioma ni adaptadores por lengua. Lo desarrolla el usuario Olaotse07 y deriva por ajuste fino de `hf-audio/omniasr-ctc-300m-v2`, con unos 326 millones de parámetros. Su relevancia radica en cubrir las 11 lenguas oficiales de Sudáfrica más Khoekhoegowab (`naq`) y ndebele septentrional (`nde`), incluyendo lenguas con clics consonánticos que los modelos multilingües genéricos suelen transcribir con errores severos.
 
-La relevancia principal del modelo reside en los **idiomas con clics consonánticos** (Khoekhoegowab, xhosa, zulú, swati), que los sistemas multilingües genéricos suelen transcribir mal: el modelo base en modo zero-shot obtiene un 0 % de recall de clics sobre `naq`, mientras que esta versión alcanza un 84,53 %. Se distribuye con un artefacto ONNX INT8 autocontenido de 312 MB pensado para inferencia en CPU, y está orientado a telefonía de banda estrecha (8 kHz), un escenario habitual en la región.
+El modelo se distribuye con un artefacto ONNX INT8 autocontenido de 312 MB pensado para inferencia en CPU, lo que facilita el despliegue en entornos con recursos limitados como centralitas telefónicas o dispositivos de borde. Además incluye un modelo de lenguaje de palabras de 3-gramas sobre 10 lenguas para decodificación beam offline.
 
-La arquitectura es un encoder de reconocimiento de voz con frontend convolucional congelado de 7 capas y una cabeza CTC; el entrenamiento se realizó con un currículo de tres etapas sobre una única RTX 4090. La licencia es Apache-2.0.
+La versión v1.1 se publica bajo licencia Apache-2.0 y está orientada a transcripción de audio telefónico (8 kHz) y de corpus de habla general del sur de África.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder de ASR con frontend CNN de 7 capas (congelado) y cabeza CTC compartida (`OmniASRForCTC`) |
+| Arquitectura | Transformer CTC (OmniASRForCTC) con frontend CNN congelado de 7 capas |
 | Parametros totales | 325.982.768 (~326 M) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible (duración máxima de entrenamiento: 40,0 s por segmento) |
-| Tipos de cuantizacion | Dinámica QUInt8 (ONNX INT8); checkpoint original en FP32/BF16 |
-| Idiomas soportados | 13 variantes: afr, eng, nbl, nde, nso, sot, ssw, tsn, tso, ven, xho, zul y naq (Khoekhoegowab) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (entrada de audio hasta 40 s durante entrenamiento) |
+| Tipos de cuantizacion | INT8 dinámica (QUInt8 ONNX); pesos FP32/BF16 en PyTorch |
+| Idiomas soportados | af, en, nr, nd, nso, ss, st, tn, ts, ve, xh, zu, naq (13 lenguas del sur de África) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (checkpoint `transformers`), ONNX (INT8 y FP32) |
+| Formato de pesos | safetensors (PyTorch), ONNX (FP32 e INT8), tokenizador y vocabulario JSON/TXT |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del checkpoint `hf-audio/omniasr-ctc-300m-v2` y conserva su frontend convolucional de 7 capas y subsampling (`subsampling.conv_layers`), que se mantiene congelado durante el ajuste fino. La cabeza CTC es única y compartida entre las 13 lenguas, de modo que el modelo no requiere indicar el idioma al transcribir. El entrenamiento empleó `ctc_zero_infinity=True`, un esquema de balanceo por temperatura (`alpha=0.5`) y una duración máxima por segmento de 40,0 s, todo en `bf16` sobre una sola NVIDIA RTX 4090.
+El modelo es una red CTC basada en transformer con un extractor de características convolucional de 7 capas congelado y una cabeza CTC única compartida entre las 13 lenguas. No emplea indicación explícita de idioma ni adaptadores por lengua, por lo que la identificación del idioma es implícita a través de la salida del modelo. El tamaño de pesos (~326 M parámetros) es coherente con un modelo compacto optimizado para CPU.
 
-El currículo consta de tres etapas. La etapa 1 (v0.1, 3.564 pasos, `lr=4e-5`) usó `basis-click-speech` (93,7 h, 5 lenguas con clics). La etapa 2 (v1.0, 29.235 pasos, `lr=3e-5`) empleó 374.184 enunciados (~515 h) en las 13 lenguas, combinando `basis-click-speech`, NCHLT limitado, `Swivuriso` (~12 h por idioma en streaming) y 37.345 clips reales de 8 kHz de Lwazi, con un 20 % de datos de banda estrecha de 8 kHz y G.711 μ-law generados al vuelo. La etapa 3 corresponde a la versión v1.1 publicada. El conjunto de test es disjunto a nivel de hablante y FLEURS se usó exclusivamente para evaluación, sin datos ni de audio ni de texto en el entrenamiento o en la construcción del modelo de lenguaje.
-
-Se incluye además un modelo de lenguaje opcional de 3-gramas de palabras sobre Wikipedia en 10 lenguas (`lm/sa_multilingual_3gram.json.gz`, 1,18 MB) para decodificación beam offline. Los artefactos publicados son el checkpoint `transformers` (1,24 GB), el ONNX INT8 (312,18 MB), el ONNX FP32 (1.243,77 MB) y el vocabulario con el informe de paridad numérica.
+El entrenamiento se realizó en una RTX 4090 con precisión bf16, usando `ctc_zero_infinity=True`, equilibrado de temperaturas (`alpha=0.5`) y una duración máxima de audio de 40 segundos. El currículo fue en tres etapas: Stage 1 (v0.1, 3.564 pasos, lr=4e-5) sobre `basis-click-speech`, Stage 2 (v1.0) y Stage 3 (v1.1) con datos adicionales de NCHLT, Lwazi-8k, FLEURS (solo evaluación), entre otros. No se detallan en la información disponible el número total de tokens, la composición exacta del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Transcripción automática de voz en 13 lenguas del sur de África con una sola pasada y sin indicación de idioma.
-- Reconocimiento de consonantes con clic (clicks), con un 84,53 % de recall en Khoekhoegowab frente al 0 % del modelo base en zero-shot.
-- Inferencia orientada a CPU mediante el artefacto ONNX INT8 autocontenido, con paridad de agregación por fotograma (`frame_argmax_agreement = 1.0`).
-- Robustez ante audio telefónico de banda estrecha (8 kHz, G.711 μ-law).
-- Decodificación beam opcional con un modelo de 3-gramas offline de 10 lenguas.
-- Distinción explícita entre ndebele sudafricano (`nbl`) y ndebele septentrional/zimbabuense (`nde`).
-- No incluye tool calling, capacidades de agente, visión, audio generativo ni modo de razonamiento: es exclusivamente un modelo ASR CTC.
+- Reconocimiento automático del habla multilingüe en 13 lenguas del sur de África (inglesa, afrikáans, zulú, xhosa, sesotho, setsuana, siSwati, isiNdebele, xitsonga, tshivenda, ndebele septentrional, Khoekhoegowab y ndebele sudafricano distinguido del septentrional).
+- Transcripción de audio telefónico (8 kHz) y de corpus de habla general.
+- Manejo específico de consonantes de clic: el modelo mejora ampliamente la precisión en clics frente al modelo base zero-shot (recall de clics del 84-88% en varios corpus frente a 0% del base).
+- Salida CTC (sin modelo de lenguaje integrado por defecto); puede combinarse con el LM de 3-gramas incluido para decodificación beam.
+- No incluye, según la información disponible, capacidades de visión, audio entendimiento (solo ASR), tool calling, agentes ni razonamiento multi-paso.
+- Capacidades multilingües con cambio implícito de idioma (no se requiere especificar idioma por utterance).
 
 ## Casos de uso
 
-- **Sistemas de atención ciudadana en Sudáfrica**: permite transcribir llamadas entrantes en cualquiera de los 11 idiomas oficiales sin configurar el idioma del interlocutor, gracias a la cabeza CTC compartida y a la gestión de 8 kHz de las líneas telefónicas.
-- **Transcripción de centros de llamadas (contact centers)**: el artefacto ONNX INT8 de 312 MB permite desplegar transcripción sobre CPU en servidores sin GPU, con un RTF de 0,0296 (~33,8× tiempo real) en púberes de 5 s con 4 hilos.
-- **Subtitulado y accesibilidad para contenido en lenguas locales**: los plazos de duración de entrenamiento (hasta 40 s por segmento) encajan con segmentos de vídeo o audio de radio; el modelo puede integrarse en un pipeline de transcripción por lotes.
-- **Preservación y documentación de Khoekhoegowab y sonidos con clic**: el recall de clics del 84,53 % sobre `naq` lo hace viable para proyectos lingüísticos que transcripción audio para archivo, siempre que se valide terminología especializada.
-- **Procesamiento de grabaciones de archivo de banda estrecha**: los clips reales de 8 kHz de Lwazi en el entrenamiento (37.345 clips) y el 20 % de datos sintéticos narrowband permiten transcribir corpus radiofónicos y telefónicos históricos.
-- **Integración en aplicaciones de movilidad o salud en zonas con cobertura móvil limitada**: al ejecutarse en CPU y admitir inferencia offline con el modelo de 3-gramas, puede desplegarse en equipos locales sin conectividad.
-- **Búsqueda por voz en archivos institucionales multilingües**: transcripción previa de audio para generar índices de búsqueda en inglés y lenguas locales combinados, con el mismo checkpoint.
+- Transcripción de llamadas telefónicas en Sudáfrica y países vecinos: el modelo está entrenado y evaluado sobre el corpus Lwazi-8k (audio telefónico de 8 kHz) con 9 lenguas, y su artefacto INT8 de 312 MB permite ejecutarlo en servidores de CPU sin GPU, ideal para centralitas VoIP o centros de atención al cliente.
+- Subtitulado y transcripción de contenido audiovisual en lenguas oficiales sudafricanas: el modelo cubre las 11 lenguas oficiales más Khoekhoegowab, lo que permite un único checkpoint para servicios de accesibilidad multilingües.
+- Investigación lingüística y documentación de lenguas con clics: el modelo alcanza ~84-88% de recall en clics en varios corpus (Basis `naq`, `xho`, `zul`, `ssw`), lo que lo hace útil para digitalización de corpus orales de lenguas con clics.
+- Integración en dispositivos de borde o embebidos: el artefacto ONNX INT8 de 312 MB con un pico de RSS de 1,25 GB (4 hilos, x86_64) permite ejecutarse en mini-PC o servidores modestos; con RTF ≈ 0,03 para audio de 5 s (~33,8× tiempo real).
+- Evaluación académica y benchmarking de lenguas de bajos recursos: los splits de test son speaker-disjoint y FLEURS se mantuvo estrictamente fuera de entrenamiento, lo que proporciona una base reproducible para comparar modelos ASR en lenguas del sur de África.
+- Sistemas de transcripción para servicios públicos en Sudáfrica (sanidad, educación, administración): el modelo puede transcodificar audio y generar texto en múltiples lenguas sin cambios de infraestructura.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 65.312 enunciados de test disjuntos por hablante (FLEURS estrictamente eval-only):
+Los resultados publicados en la model card son los siguientes (todos sobre splits speaker-disjoint, 65.312 utterances):
 
-| Benchmark | Zero-shot (omniasr-300m-v2) | v1.0 | v1.1 (esta versión) |
+| Benchmark | Zero-Shot (omniasr-300m-v2) | Stage 2 v1.0 | Stage 3 v1.1 |
 |---|---|---|---|
-| Basis Click Speech (n=3.482, 5 lenguas) | 57,31 % WER / 16,89 % CER / 39,79 % Click | 33,87 % / 7,10 % / 17,22 % | 33,51 % / 7,08 % / 16,77 % |
-| Lwazi-8k Telephony (n=10.647, 9 lenguas) | 65,29 % WER / 23,99 % CER / 61,83 % Click | 33,47 % / 7,61 % / 25,61 % | 32,95 % / 7,48 % / 25,60 % |
-| FLEURS (n=3.596, 5 lenguas) | 33,24 % WER / 8,25 % CER / 28,61 % Click | 55,64 % / 14,61 % / 32,98 % | 40,17 % / 11,02 % / 32,94 % |
-| NCHLT (n=42.198, 10 lenguas SA) | 53,74 % WER / 11,99 % CER / 48,77 % Click | 17,78 % / 3,27 % / 21,86 % | 21,25 % / 3,63 % / 23,87 % |
-| NCHLT English (n=5.607) | 40,97 % WER / 11,40 % CER | 14,24 % / 3,03 % | 17,54 % / 3,66 % |
+| Basis Click Speech (n=3.482, 5 lenguas) | 57,31% WER / 16,89% CER / 39,79% Click | 33,87% / 7,10% / 17,22% | 33,51% / 7,08% / 16,77% |
+| Lwazi-8k Telephony (n=10.647, 9 lenguas) | 65,29% WER / 23,99% CER / 61,83% Click | 33,47% / 7,61% / 25,61% | 32,95% / 7,48% / 25,60% |
+| FLEURS (n=3.596, 5 lenguas, eval-only) | 33,24% WER / 8,25% CER / 28,61% Click | 55,64% / 14,61% / 32,98% | 40,17% / 11,02% / 32,94% |
+| NCHLT (n=42.198, 10 lenguas SA) | 53,74% WER / 11,99% CER / 48,77% Click | 17,78% / 3,27% / 21,86% | 21,25% / 3,63% / 23,87% |
+| NCHLT English (n=5.607, eng) | 40,97% WER / 11,40% CER | 14,24% / 3,03% | 17,54% / 3,66% |
 
-Precisión en consonantes con clic (v1.1):
+Precisión en clics (v1.1):
 
-| Corpus / lengua | Enunciados | WER (%) | CER (%) | Click-Cluster CER (%) | Click-Place CER (%) | Click recall (%) |
+| Corpus / Lengua | Utterances | WER (%) | CER (%) | Click-Cluster CER (%) | Click-Place CER (%) | Click Recall (%) |
 |---|---:|---:|---:|---:|---:|---:|
 | Basis `naq` | 515 | 40,26 | 11,43 | 17,95 | 6,89 | 84,53 |
 | Basis `nde` | 287 | 24,26 | 4,39 | 16,29 | 11,74 | 87,88 |
@@ -76,50 +72,45 @@ Precisión en consonantes con clic (v1.1):
 | Lwazi-8k `xho` | 1.231 | 30,92 | 5,63 | 13,96 | 6,77 | 87,50 |
 | Lwazi-8k `zul` | 1.136 | 41,85 | 10,00 | 28,07 | 19,20 | 75,63 |
 
-Velocidad en CPU (4 hilos, x86_64 Linux):
+Datos de velocidad y paridad CPU (v1.1, 4 hilos, x86_64 Linux):
 
-| Artefacto | Tamaño | Peak RSS | 5 s p50/p95 (RTF) | 15 s p50/p95 (RTF) |
+| Artifacto | Tamaño | Peak RSS | 5 s p50/p95 (RTF) | 15 s p50/p95 (RTF) |
 |---|---:|---:|---:|---:|
-| ONNX FP32 | 1.243,77 MB | 2.025,54 MB | 203,2 / 204,0 ms (0,0406) | 740,9 / 742,2 ms (0,0494) |
-| ONNX INT8 | 312,18 MB | 1.256,21 MB | 147,9 / 148,1 ms (0,0296, ~33,8× RT) | 612,2 / 613,8 ms (0,0408, ~24,5× RT) |
+| FP32 ONNX | 1.243,77 MB | 2.025,54 MB | 203,2 / 204,0 ms (0,0406) | 740,9 / 742,2 ms (0,0494) |
+| INT8 ONNX | 312,18 MB | 1.256,21 MB | 147,9 / 148,1 ms (0,0296 ≈ 33,8× RT) | 612,2 / 613,8 ms (0,0408 ≈ 24,5× RT) |
 
-Paridad numérica: `frame_argmax_agreement = 1.0` en FP32 (`max_abs_diff = 5,1e-5`) e INT8 (`max_abs_diff = 3,08`). En 300 enunciados estratificados de Basis, PyTorch BF16 obtiene 29,76 % WER / 6,22 % CER / 17,54 % Click-Cluster frente a 31,05 % / 6,64 % / 18,55 % en ONNX INT8 (+0,42 % de CER).
+Paridad verificada: `frame_argmax_agreement = 1,0` en FP32 (`max_abs_diff = 5,1e-5`) y en INT8 (`max_abs_diff = 3,08`). En 300 utterances estratificadas de Basis, PyTorch BF16 obtuvo 29,76% WER / 6,22% CER / 17,54% Click-Cluster frente a INT8 ONNX 31,05% WER / 6,64% CER (+0,42%) / 18,55% Click-Cluster.
 
 ## Requisitos de hardware
 
-- **VRAM**: no disponible de forma explícita; el checkpoint FP32/BF16 de 1,24 GB en disco sugiere unos 2 GB de memoria en GPU, mientras que el ONNX INT8 ejecuta en CPU con un Peak RSS de 1.256,21 MB.
-- **GPU recomendadas**: el entrenamiento se realizó en una RTX 4090 con BF16; no se publican pruebas en A100, H100 u otras GPU.
-- **Consumer GPU**: los ~326 M de parámetros y los 1,24 GB de pesos permiten ejecutar el checkpoint `transformers` en GPUs de consumo con al menos ~3 GB de memoria libre; el autor no publica mediciones de latencia en GPU.
-- **Despliegue**: `transformers` (checkpoint `OmniASRForCTC`), ONNX Runtime CPU (artefacto INT8 y FP32) y decodificación beam con el 3-grama incluido. No se indica soporte probado de vLLM, llama.cpp, Ollama ni TGI.
-- **Latencia y throughput**: CPU x86_64 con 4 hilos, RTF de 0,0296 (~33,8× tiempo real) en púberes de 5 s y 0,0408 (~24,5×) en púberes de 15 s con INT8; FP32 usa RTF 0,0406 y 0,0494 respectivamente.
+- Inferencia en CPU: artefacto ONNX INT8 de 312 MB con pico de RSS de 1,25 GB (4 hilos, x86_64). RTF de ~0,03 para audio de 5 s y ~0,04 para audio de 15 s, lo que supone ~24-34× tiempo real.
+- Inferencia en GPU: no se especifican requisitos; los pesos completos en safetensors ocupan ~1,24 GB, por lo que caben en GPUs convencionales (RTX 3090/4090, A10, L4, etc.).
+- Cabe en GPU de consumo (sí): cualquier GPU con al menos ~2 GB de VRAM libre puede cargar el checkpoint en BF16/FP16; no se han publicado cifras específicas.
+- Opciones de despliegue: `transformers` (modelo PyTorch) y ONNX Runtime (artefacto INT8/FP32). No se mencionan vLLM, llama.cpp, Ollama ni TGI en la documentación disponible.
+- Latencia/throughput: ~33,8× RT (5 s) y ~24,5× RT (15 s) en CPU x86_64 con 4 hilos usando ONNX INT8.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas / contexto | Rendimiento relevante | Licencia |
-|---|---|---|---|---|
-| `Olaotse07/click-asr-omni-300m` v1.1 | ~326 M | 13 lenguas del sur de África, segmentos hasta 40 s | NCHLT 21,25 % WER; `naq` 84,53 % click recall | Apache-2.0 |
-| `hf-audio/omniasr-ctc-300m-v2` (base) | ~326 M | multilingüe (sin conciencia de clics) | NCHLT 53,74 % WER; `naq` 0 % click recall | No disponible en la información |
-| v1.0 del autor | ~326 M | 13 lenguas | NCHLT 17,78 % WER; FLEURS 55,64 % WER | Apache-2.0 |
-| Otros modelos ASR de ~300 M (p. ej. Whisper-small) | no disponible | no disponible | no disponible | no disponible |
-
-No se aportan comparaciones frente a Whisper u otros motores ASR en la información disponible; las únicas referencias son el modelo base y la versión anterior del propio autor.
+| Modelo | Parametros | Contexto/entrada | Idiomas | Licencia | Rendimiento de referencia |
+|---|---|---|---|---|---|
+| Olaotse07/click-asr-omni-300m (v1.1) | ~326 M | audio hasta ~40 s (entrenamiento) | 13 lenguas del sur de África | Apache-2.0 | 33,5% WER Basis / 33,0% WER Lwazi / 40,2% FLEURS / 21,3% NCHLT |
+| hf-audio/omniasr-ctc-300m-v2 (base zero-shot) | ~300 M | no disponible | multilingüe (amplio) | no disponible en la información | 57,3% WER Basis / 65,3% WER Lwazi / 33,2% FLEURS / 53,7% NCHLT |
+| Olaotse07/clickformer-mini-v1 | no disponible | streaming 320 ms (offline + live) | no disponible | no disponible | no disponible en la información |
+| Whisper Large-v3 (referencia externa, no en la información) | no disponible | no disponible | multilingüe | MIT | no disponible |
 
 ## Limitaciones y advertencias
 
-- **WER alto en condiciones reales**: los WER absolutos siguen siendo elevados (21,25 % en NCHLT, 32,95 % en Lwazi-8k). No es adecuado para transcripción literal sin revisión humana en dominios críticos.
-- **Regresión en algunos benchmarks**: v1.1 empeora ligeramente respecto a v1.0 en NCHLT (21,25 % frente a 17,78 % WER) y en inglés NCHLT (17,54 % frente a 14,24 %). Si el dominio principal es NCHLT general, conviene evaluar v1.0.
-- **Recursos con clics con menor recall**: en `nbl` (Lwazi-8k) el recall de clics baja al 69,80 % y el Click-Cluster CER sube al 35,64 %; los clics en nsindeble sudafricano y sesoto son puntos débiles.
-- **Segmentos limitados**: la duración máxima de entrenamiento es de 40,0 s; no hay evidencia de comportamiento correcto en audios más largos.
-- **Dependencia de datos y licencias de terceros**: el modelo se entrenó con `Swivuriso`, `basis-click-speech`, NCHLT y Lwazi; el autor señala que no redistribuye el audio crudo y que respeta las restricciones de los datasets de origen, incluidos términos no-TTS de Swivuriso. Quien reutilice los pesos debe comprobar la compatibilidad de esos términos con su uso comercial.
-- **FLEURS y NCHLT**: FLEURS se usó solo como evaluación; NCHLT aparece con un límite en el entrenamiento. Esto no exime de comprobar la licencia y condiciones de uso de los datos de evaluación en aplicaciones de producción.
-- **Sesgos**: no se reportan análisis de sesgo por género, edad o variante dialectal; el único control es la disjunción por hablante en test.
-- **No es un modelo de propósito general**: no soporta tool calling, agentes, visión ni generación; solo ASR CTC. El modelo de 3-gramas cubre 10 de las 13 lenguas, por lo que la decodificación beam es asimétrica.
-- **Diferencia numérica ONNX INT8**: `max_abs_diff = 3,08` a nivel de fotograma y un deterioro de +0,42 % de CER en Basis; debe validarse la degradación en el dominio de despliegue antes de sustituir FP32.
+- Sesgos conocidos: no se documentan sesgos específicos, pero el rendimiento varía notablemente entre lenguas (por ejemplo, WER del 24,26% en `nde` frente a 41,85% en `zul`).
+- Riesgo de alucinación: como todo modelo ASR CTC, puede generar transcripciones plausibles pero incorrectas en audio ruidoso o fuera de dominio; no se cuantifica en la información disponible.
+- Limitaciones de contexto/idioma: aunque el modelo es multilingüe, no cubre lenguas fuera del conjunto de 13; en FLEURS el WER sube al 40,17% (peor que el base zero-shot, 33,24%), lo que indica posible pérdida de generalización en dominios no sudafricanos.
+- En NCHLT, v1.1 (21,25% WER) empeora respecto a v1.0 (17,78%); en NCHLT English también sube (17,54% frente a 14,24%). Advertencia importante si se usa en esos dominios.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero la model card señala que el audio de entrenamiento no se redistribuye y que se respetan restricciones de datasets upstream (incluidas condiciones no-TTS de Swivuriso). Verificar esos términos antes de uso comercial.
+- Caveat de producción: el modelo es solo CTC ASR (sin modelo de lenguaje integrado por defecto); el LM de 3-gramas incluido es opcional y offline. No se documentan salvaguardas ni filtrado de contenido.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Olaotse07/click-asr-omni-300m
-- Código, configuración, scripts de evaluación e informes JSON: https://github.com/Olaotse07/Click-asr-omni-300m
 - Modelo base: https://huggingface.co/hf-audio/omniasr-ctc-300m-v2
-- Datasets citados en la model card: `basis-ai/basis-click-speech`, `dsfsi-anv/multilingual-nchlt-dataset`, `danielshaps/nchlt_speech_eng`, `dsfsi-anv/za-african-next-voices`, `rareRabbit/lwazi-asr-corpus-compressed`, `voice-biomarkers/openslr-32-hq-SA-languages-Afrikaans`, `openslr/librispeech_asr`, `google/fleurs` (todos en Hugging Face).
-- Paper, blog o demo adicionales: no disponibles en la información proporcionada.
+- Hermano con streaming TDT: https://huggingface.co/Olaotse07/clickformer-mini-v1
+- Código fuente y scripts: https://github.com/Olaotse07/Click-asr-omni-300m
+- Datasets referenciados en la model card: `basis-ai/basis-click-speech`, `dsfsi-anv/multilingual-nchlt-dataset`, `danielshaps/nchlt_speech_eng`, `dsfsi-anv/za-african-next-voices`, `rareRabbit/lwazi-asr-corpus-compressed`, `voice-biomarkers/openslr-32-hq-SA-languages-Afrikaans`, `openslr/librispeech_asr`, `google/fleurs`.

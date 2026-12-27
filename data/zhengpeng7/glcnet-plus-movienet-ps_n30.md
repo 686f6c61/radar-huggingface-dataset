@@ -2,95 +2,101 @@
 
 ## Resumen
 
-GLCNet-Plus-MovieNet-PS_N30 es un modelo de búsqueda de personas (person search) desarrollado por ZhengPeng7, construido sobre la arquitectura GLCNet+ con un backbone DINOv3-L. Resuelve una tarea concreta: dada una persona consultada (una caja delimitadora sobre una imagen de consulta) y una galería de imágenes de escenas, detecta a todas las personas de la galería y ordena las imágenes según el parecido de su mejor coincidencia con la persona consultada. Se trata, por tanto, de un modelo de extracción de características y re-identificación de personas, no de un modelo generativo de lenguaje.
+GLCNet-Plus-MovieNet-PS_N30 es un modelo de búsqueda de personas (person search) desarrollado por ZhengPeng7. Combina detección de personas y reidentificación (re-ID) en una única pasada: dada una consulta (una caja sobre una imagen) y una galería de escenas, detecta a todas las personas presentes en cada imagen y ordena las imágenes de la galería según el parecido de su mejor coincidencia con la persona consultada.
 
-El modelo cuenta con 258.033.277 parámetros y se distribuye en formato safetensors con código personalizado (`trust_remote_code=True`). Está entrenado sobre la partición de entrenamiento de MovieNet-PS con un máximo de 30 instancias por identidad (N = 30), un conjunto de datos de 160K imágenes, 274K cajas delimitadoras y 3K identidades. Su relevancia radica en que ofrece un pipeline completo de búsqueda de personas (detección y ranking) en un único repositorio, con pesos bf16 listos para inferencia y resultados publicados sobre el protocolo de test de MovieNet-PS con galerías de 2.000 imágenes.
+La arquitectura se basa en GLCNet+, con un backbone DINOv3-L y 258.033.277 parámetros totales. Se ha entrenado durante 10 épocas sobre el split de entrenamiento de MovieNet-PS con N = 30 (48.974 imágenes) y se evalúa sobre el protocolo de test de MovieNet-PS con galerías de 2.000 imágenes.
 
-La licencia del modelo es MIT, aunque el conjunto de datos de entrenamiento y evaluación (MovieNet-PS) está bajo CC BY-NC-SA 4.0, restringido a investigación y educación no comercial, lo que condiciona el uso en producción.
+Su relevancia radica en que unifica detección y re-ID en un pipeline de un solo modelo, con pesos completos en safetensors (2,0 GB) que incluyen el backbone, y en que ofrece una API de alto nivel (`search`, `detect_people`, `rank`) lista para usar vía `transformers` con `trust_remote_code`. Está publicado bajo licencia MIT, aunque el dataset de entrenamiento y evaluación tiene licencia CC BY-NC-SA 4.0 (solo investigación o educación no comercial).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GLCNet+ con backbone DINOv3-L |
+| Arquitectura | GLCNet+ con backbone DINOv3-L (detección de personas + re-ID) |
 | Parametros totales | 258.033.277 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | bf16 (pesos de inferencia); no se documentan otras cuantizaciones |
-| Idiomas soportados | no disponible (modelo de visión, sin capacidades lingüísticas) |
-| Licencia | MIT (modelo); datos MovieNet-PS bajo CC BY-NC-SA 4.0 |
-| Formato de pesos | safetensors (model.safetensors, incluye el backbone DINOv3) |
+| Longitud de contexto | no disponible (modelo de visión, no de texto) |
+| Tipos de cuantizacion | no disponible; el autor usa pesos bf16 para inferencia (`use_bf16_weights_for_inference()`) |
+| Idiomas soportados | no disponible (modelo de visión) |
+| Licencia | MIT (los datos de entrenamiento/evaluación son CC BY-NC-SA 4.0) |
+| Formato de pesos | safetensors (`model.safetensors`, 2,0 GB, incluye el backbone DINOv3) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura GLCNet+ con un backbone DINOv3-L (DINOv3 Large) para la extracción de características visuales. El pipeline integra detección de personas en imágenes de galería y extracción de embeddings de re-identificación (re-ID) para la persona consultada, de modo que la similitud entre consulta y candidatos se calcula como el producto interno de sus embeddings de re-ID. La API expone métodos `search`, `detect_people`, `embed_query` y `rank`, lo que permite detectar una vez las personas de la galería y reutilizar las detecciones para múltiples consultas.
+GLCNet-Plus-MovieNet-PS_N30 emplea GLCNet+ con un backbone DINOv3-L. El modelo integra un RPN (region proposal network), cabeceras RoI y proyecciones de embeddings, de modo que en una sola pasada detecta personas en las imágenes de la galería y genera embeddings de re-ID comparables con la consulta. La puntuación de coincidencia es el producto interno de los embeddings de re-ID de la persona consultada y de la mejor persona detectada en cada imagen de la galería.
 
-El entrenamiento se realizó sobre MovieNet-PS train (N = 30), con 48.974 imágenes y un máximo de 30 instancias por identidad, durante 10 épocas con el schedule del código GLCNet+. Los pesos publicados corresponden a la época 9. El repositorio incluye el backbone DINOv3 dentro de `model.safetensors`, por lo que no se descargan pesos adicionales y el modelo funciona sin conexión una vez descargado. La evaluación se realizó con pesos bf16 en el ajuste de inferencia por defecto del código, sin re-ranking en tiempo de test (como CBGM). El log de evaluación guardado durante el entrenamiento se generó con pesos float32 bajo autocast bf16 y con la opción `ctx_confirm_only_gating_test = True` (distinta del valor por defecto `False`), por lo que sus cifras pueden diferir hasta en 0,5 puntos respecto a la tabla publicada.
+El entrenamiento se realizó sobre el split de entrenamiento de MovieNet-PS con N = 30 (48.974 imágenes, hasta 30 instancias por identidad) durante 10 épocas, siguiendo el calendario del código GLCNet+ para este dataset; los pesos publicados son los guardados en la época 10. El autor indica que el log de evaluación guardado con los pesos se escribió durante el entrenamiento con pesos float32 bajo autocast bf16, por lo que sus cifras pueden diferir hasta 0,5 puntos respecto a la tabla de resultados. No se informa de RLHF, DPO ni de detalles adicionales sobre composición del dataset o número total de tokens (no aplica en un modelo de visión).
 
 ## Capacidades
 
-- Detección de personas en imágenes de escena (object detection con pipeline `object-detection`).
-- Extracción de embeddings de re-identificación de personas a partir de una caja delimitadora de consulta.
-- Búsqueda y ranking de personas: ordena imágenes de galería según la similitud de su mejor coincidencia con la persona consultada.
-- Detección reutilizable: `detect_people` permite calcular las detecciones una vez y aplicar `rank` con múltiples consultas.
-- Salida estructurada por coincidencia: índice de imagen, caja delimitadora (x1, y1, x2, y2), puntuación de similitud (producto interno de embeddings) y puntuación de detección.
-- Inferencia en bf16 mediante `use_bf16_weights_for_inference()`.
-- No dispone de capacidades de generación de texto, razonamiento, código, matemáticas, visión generativa, tool calling ni agentes.
+- Detección de personas en imágenes de escena mediante `detect_people` y la red de propuestas de regiones.
+- Reidentificación de personas: genera embeddings de re-ID para una persona consultada y para las personas detectadas en la galería.
+- Búsqueda de personas (person search): `search(query, box, gallery)` devuelve, por cada imagen de galería con personas, la mejor coincidencia ordenada de mayor a menor puntuación.
+- Ranking sobre detecciones precalculadas: `rank(model.embed_query(query, box), detections)` permite reutilizar las detecciones de una galería para múltiples consultas.
+- Salida estructurada por coincidencia: índice de imagen, caja de la persona más parecida (x1, y1, x2, y2), puntuación de similitud (producto interno de embeddings) y puntuación de detección.
+- Inferencia en GPU con pesos bf16 para las partes más intensivas en cómputo (backbone DINOv3, RPN, cabeceras RoI y proyecciones).
+- Ejecución offline una vez descargado el repositorio, ya que `model.safetensors` contiene el backbone DINOv3 incluido.
+- No dispone de capacidades de generación de texto, tool calling, agentes, multilingüismo ni audio: es un modelo de visión para búsqueda y reidentificación de personas.
 
 ## Casos de uso
 
-- Búsqueda de personas en archivos audiovisuales: dado un fotograma con una persona de interés, el modelo detecta y ordena los fotogramas de una galería de escenas por parecido, lo que permite localizar apariciones de un personaje en material de vídeo o cine.
-- Indexación y recuperación en catálogos de cine y televisión: con galerías de hasta 2.000 imágenes (protocolo evaluado), se puede construir un índice de embeddings de personas para recuperar escenas por identidad.
-- Análisis de reparto y trazabilidad de personajes: extracción de detecciones por escena con `detect_people` y ranking posterior con `rank` para estudiar la presencia de una identidad a lo largo de una secuencia.
-- Investigación en re-identificación de personas: el modelo sirve como línea base reproducible sobre MovieNet-PS con pesos bf16 y código de evaluación documentado.
-- Prototipado de sistemas de vigilancia o análisis de multitudes en entornos controlados: el pipeline de detección más ranking cubre el flujo completo sin necesidad de integrar un detector externo.
-- Demostraciones interactivas: el modelo se usa en el Space `needle-in-the-crowd` con imágenes de ejemplo de PRW, lo que facilita la validación cualitativa antes de integrarlo en un pipeline propio.
-- Evaluación comparativa de métodos de person search: al publicar mAP y top-1 sobre un protocolo concreto (galería de 2.000 imágenes, 1.000 consultas), permite comparar variantes de GLCNet+ y otros métodos bajo las mismas condiciones.
+- Búsqueda de una persona concreta en un catálogo de fotogramas o escenas: dada una caja de consulta sobre una imagen, el modelo detecta todas las personas de la galería y devuelve las imágenes ordenadas por similitud, con la caja de la mejor coincidencia en cada una.
+- Indexación y recuperación en archivos audiovisuales: aplicar `detect_people` a los fotogramas de un vídeo para construir un índice de detecciones y luego ejecutar `rank` para múltiples consultas sin volver a detectar.
+- Análisis de personajes en cine y televisión: localizar apariciones de un personaje a lo largo de una película o serie usando el protocolo y los datos de MovieNet-PS.
+- Evaluación de sistemas de re-ID: usar los pesos y el protocolo de MovieNet-PS (galería de 2.000 imágenes, 1.000 consultas) como línea base reproducible para comparar métodos de búsqueda de personas.
+- Selección de fotogramas para edición o montaje: ordenar un conjunto de imágenes por parecido con una persona de referencia para escoger planos candidatos.
+- Investigación en visión por computador: servir de punto de partida para estudiar la combinación de detección y re-ID en un único modelo, o para comparar con enfoques que aplican re-ranking en test (por ejemplo CBGM).
+- Prototipado de aplicaciones de búsqueda visual de personas en entornos controlados: la API sencilla de `transformers` con `trust_remote_code` permite integrar el modelo en un script de pocas líneas.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre el conjunto de test de MovieNet-PS (galería de 2.000 imágenes, 1.000 consultas, una por identidad de test), en porcentaje, sin re-ranking en tiempo de test y con pesos bf16 en el ajuste de inferencia por defecto:
+Resultados declarados por el autor sobre el conjunto de test de MovieNet-PS (galería de 2.000 imágenes), en porcentaje, sin re-ranking en test, con pesos bf16 en la configuración de inferencia predeterminada:
 
 | Conjunto de test | mAP | top-1 |
 |---|---:|---:|
-| MovieNet-PS (gallery size 2000) | 65.2 | 93.1 |
+| MovieNet-PS (gallery size 2000) | 65,8 | 93,0 |
 
-Los valores no están verificados (`verified: false` en el model-index). El log de evaluación guardado durante el entrenamiento se generó con pesos float32 bajo autocast bf16 y con `ctx_confirm_only_gating_test = True`, por lo que puede diferir hasta en 0,5 puntos respecto a la tabla.
+El autor advierte de que el log de evaluación guardado con los pesos se generó durante el entrenamiento (float32 con autocast bf16) y puede diferir hasta 0,5 puntos respecto a la tabla. No se han publicado resultados de benchmarks adicionales en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Con 258 millones de parámetros, los pesos en bf16 ocupan aproximadamente 0,5 GB; el pico de memoria depende del tamaño de las imágenes de galería y del número de detecciones procesadas.
-- GPU recomendadas: no disponible. El código soporta ejecución en CUDA (`model.to('cuda')`) y en CPU; se recomienda GPU con soporte bf16 para el modo de inferencia documentado.
-- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño del modelo (aproximadamente 0,5 GB en bf16), aunque no se documentan modelos concretos ni mediciones de VRAM.
-- Opciones de despliegue: `transformers` con `AutoModel.from_pretrained(..., trust_remote_code=True)`; compatible con Hugging Face Inference Endpoints (que instala automáticamente `requirements.txt`). No se documentan soportes para vLLM, llama.cpp, Ollama ni TGI.
-- Dependencias verificadas: `torch==2.14.1`, `torchvision==0.29.1`, `timm==1.0.30`, `transformers==5.25.1`, `numpy==2.5.5`, `pillow==13.0.0`.
+- VRAM estimada: no disponible de forma explícita. Con 258 millones de parámetros y pesos bf16 (2 bytes por parámetro), los pesos ocupan aproximadamente 0,5 GB; el consumo real depende del tamaño y número de imágenes de la galería procesadas y de las activaciones del backbone DINOv3-L.
+- GPU recomendadas: no disponibles. El modelo admite GPU CUDA (el ejemplo usa `model.to('cuda')`) y también ejecución en CPU.
+- ¿Cabe en GPU de consumo? No se indica; por el tamaño de pesos en bf16 (en torno a 0,5 GB) es compatible con GPUs de consumo con memoria modesta, aunque el requisito real depende del tamaño de la galería.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True`, `torch`, `torchvision`, `timm` y `transformers`; el repositorio incluye un `requirements.txt` con versiones fijadas (`torch==2.14.1`, `torchvision==0.29.1`, `timm==1.0.30`, `transformers==5.25.1`, `numpy==2.5.5`, `pillow==13.0.0`) que solo instala automáticamente Hugging Face Inference Endpoints. También hay una demo online en Hugging Face Spaces. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han publicado en la información disponible comparativas con otros modelos de person search. Los únicos datos comparables son los resultados del propio modelo sobre MovieNet-PS (mAP 65.2, top-1 93.1), sin cifras de referencia de alternativas.
+No se dispone de datos de otros modelos en la información proporcionada para construir una comparativa. Se indican únicamente los datos del propio modelo:
 
-| Modelo | Parametros | Contexto | mAP (MovieNet-PS, galería 2000) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| GLCNet-Plus-MovieNet-PS_N30 | 258.033.277 | no disponible | 65.2 | MIT (modelo) / CC BY-NC-SA 4.0 (datos) | Hugging Face |
-| Alternativas de person search | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | mAP (MovieNet-PS, galería 2000) | top-1 | Licencia | Disponibilidad |
+|---|---|---:|---:|---:|---|---|
+| GLCNet-Plus-MovieNet-PS_N30 | 258.033.277 | no disponible | 65,8 | 93,0 | MIT (datos CC BY-NC-SA 4.0) | Hugging Face, demo en Spaces |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La model card enlaza el código del proyecto y el resto de pesos de la familia GLCNet+ (`https://huggingface.co/models?search=ZhengPeng7/GLCNet-Plus`), pero no se incluyen datos comparativos de esos modelos en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la información proporcionada; el modelo se entrena con datos de cine (MovieNet-PS), por lo que su generalización a otros dominios visuales no está documentada.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero el ranking puede producir falsos positivos cuando ninguna persona de la galería coincide con la consulta; la puntuación de similitud es un producto interno de embeddings sin calibración documentada.
-- Limitaciones de contexto o idioma: el modelo no procesa texto ni lenguaje; no tiene ventana de contexto lingüística. El rendimiento se evalúa con galerías de 2.000 imágenes y 1.000 consultas, y no se documenta comportamiento fuera de ese protocolo.
-- Restricciones de licencia: el modelo es MIT, pero el conjunto de datos MovieNet-PS está bajo CC BY-NC-SA 4.0, restringido a investigación y educación no comercial. El uso comercial derivado de datos de entrenamiento o evaluación debe revisarse con cautela.
-- Caveats para producción: requiere `trust_remote_code=True` y versiones específicas de dependencias; el log de evaluación del entrenamiento no coincide exactamente con la tabla publicada (diferencias de hasta 0,5 puntos y opción `ctx_confirm_only_gating_test` distinta del valor por defecto); los resultados del model-index no están verificados; el paper de GLCNet+ no estaba público en el momento de la model card.
-- El repositorio ocupa 1,0 GB, aunque los pesos en bf16 son de aproximadamente 0,5 GB; el resto corresponde a artefactos del repositorio.
+- Licencia de los datos: aunque los pesos se publican bajo MIT, el dataset MovieNet-PS tiene licencia CC BY-NC-SA 4.0, restringida a investigación o educación no comercial; cualquier uso comercial debe revisarse con cautela.
+- Diferencia de métricas: las cifras del log guardado durante el entrenamiento pueden diferir hasta 0,5 puntos de la tabla oficial, según advierte el autor.
+- Resultados medidos en un protocolo concreto (MovieNet-PS, galería de 2.000 imágenes, 1.000 consultas) y sin re-ranking en test; no hay datos publicados de generalización a otros dominios o datasets.
+- Sesgos no documentados: no se informa de análisis de sesgos ni de equidad en la información disponible.
+- Riesgo de falsos positivos o emparejamientos erróneos en escenas con oclusiones, cambios de apariencia o personas poco visibles: es intrínseco a la tarea de re-ID y no se cuantifica en la model card.
+- Repositorio con código personalizado (`custom_code` y `trust_remote_code=True`): la carga ejecuta código del autor, por lo que conviene revisarlo antes de usar en producción.
+- Dependencias de versión: el `requirements.txt` fija versiones concretas; solo los Inference Endpoints las instalan automáticamente, de modo que en local pueden aparecer incompatibilidades.
+- La memoria de la galería crece con el número de imágenes procesadas; para galerías grandes conviene precalcular detecciones con `detect_people` y reutilizarlas con `rank`.
+- Modelo orientado exclusivamente a visión (detección y re-ID de personas); no procesa texto, audio ni tareas generativas.
+- El enlace al paper de GLCNet+ no estaba público en el momento de la publicación de la model card.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ZhengPeng7/GLCNet-Plus-MovieNet-PS_N30
-- Código: https://github.com/ZhengPeng7/GLCNet-Plus
-- Demo online: https://huggingface.co/spaces/ZhengPeng7/needle-in-the-crowd
+- Dataset MovieNet-PS: https://huggingface.co/datasets/ZhengPeng7/MovieNet-PS
+- Código GLCNet+: https://github.com/ZhengPeng7/GLCNet-Plus
+- Demo online (Spaces): https://huggingface.co/spaces/ZhengPeng7/needle-in-the-crowd
 - Todos los pesos GLCNet+: https://huggingface.co/models?search=ZhengPeng7/GLCNet-Plus
-- Conjunto de datos MovieNet-PS: https://huggingface.co/datasets/ZhengPeng7/MovieNet-PS
 - Backbone DINOv3: https://github.com/facebookresearch/dinov3
 - Paper de MovieNet-PS (ICASSP 2023): https://ieeexplore.ieee.org/document/10096010
-- arXiv referenciado en tags: https://arxiv.org/abs/2112.02500
+- arXiv referenciado en los tags: https://arxiv.org/abs/2112.02500

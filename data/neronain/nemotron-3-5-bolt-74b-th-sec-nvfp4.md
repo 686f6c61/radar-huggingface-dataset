@@ -2,48 +2,53 @@
 
 ## Resumen
 
-Nemotron-3.5-Bolt-74B-TH-Sec-NVFP4 es un modelo multimodal de tipo imagen-texto a texto, derivado de NVIDIA Nemotron-3.5-Bolt-74B-A9B, adaptado al tailandes por iApp Technology (OpenThai 2.1 Bolt) y ajustado posteriormente por el usuario neronain para tareas de ciberseguridad con enfoque "Thai-first". El modelo combina arquitectura hibrida Mamba-2/Transformer con mezcla de expertos latente (MoE): 74.000 millones de parametros totales y aproximadamente 9.000 millones activos por token, con un codificador de vision RADIO. Esta disenado para trabajo de seguridad autorizado: planificacion de pruebas de penetracion, analisis de incidentes, endurecimiento de sistemas, estandares de seguridad y normativa tailandesa de ciberseguridad y proteccion de datos.
+Nemotron-3.5-Bolt-74B-TH-Sec NVFP4 es un asistente de ciberseguridad orientado al tailandes, publicado por el usuario neronain, que parte de OpenThai 2.1 Bolt (iApp Technology), adaptacion tailandesa del NVIDIA Nemotron-3.5-Bolt-74B-A9B. El modelo esta afinado para trabajo de seguridad autorizado: planificacion de pruebas de penetracion, analisis de incidentes, hardening, estandares de seguridad y legislacion tailandesa de ciberseguridad y proteccion de datos.
 
-Su relevancia actual radica en dos aspectos. Por un lado, es un checkpoint NVFP4 autocontenido de 47,0 GB que ya incorpora el ajuste fino en los pesos, por lo que no requiere descargar el modelo base ni adaptadores. Por otro lado, esta validado para ejecutarse con vLLM en una unica NVIDIA DGX Spark (GB10, 128 GB de memoria unificada), lo que permite servir un modelo de 74B con ventana de contexto de 131.072 tokens (ampliable a 262.144) en hardware de escritorio de NVIDIA. El modo de razonamiento esta desactivado por defecto.
+Tecnicamente se trata de un modelo hibrido Mamba-2 / Transformer con mezcla de expertos latente (MoE) de 74 000 millones de parametros totales y unos 9 000 millones activos por token, equipado con un codificador de vision RADIO, lo que le permite procesar imagen y texto. La ventana de contexto es de 131 072 tokens por defecto y hasta 262 144 en configuraciones validadas.
+
+Su relevancia practica reside en la distribucion: es un checkpoint NVFP4 autocontenido de 47 GB con el fine-tune ya fusionado en los pesos, validado sobre una unica NVIDIA DGX Spark (GB10, 128 GB de memoria unificada) con vLLM. Esto permite servir un modelo de 74B en un equipo de escritorio con memoria unificada en lugar de un clúster multi-GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida Mamba-2 / Transformer con mezcla de expertos latente (MoE); codificador de vision RADIO |
-| Parametros totales | 74B (74.000 millones) |
-| Parametros activos | ~9B activos por token |
-| Longitud de contexto | 131.072 tokens por defecto; hasta 262.144 tokens (tambien probado) |
-| Tipos de cuantizacion | NVFP4 en expertos enrutados y compartidos; FP8 en proyecciones de entrada/salida de Mamba, q/k/v/o de atencion y LM head; BF16 en proyecciones latentes, router, embeddings y torre de vision; etiquetado como "8-bit" y "modelopt" en los tags |
+| Arquitectura | Hibrida Mamba-2 / Transformer con mezcla de expertos (MoE) latente; codificador de vision RADIO |
+| Parametros totales | 74 000 millones (recuento del autor, no verificado) |
+| Parametros activos | ~9 000 millones por token |
+| Longitud de contexto | 131 072 tokens por defecto; hasta 262 144 en configuracion probada |
+| Tipos de cuantizacion | NVFP4 para expertos enrutados y compartidos; FP8 para proyecciones de entrada/salida de Mamba, attention q/k/v/o y LM head; BF16 para proyecciones latentes, router, embeddings y torre de vision |
 | Idiomas soportados | Tailandes (th) e ingles (en) |
-| Licencia | OpenMDW-1.1 (etiqueta `license: other`) |
-| Formato de pesos | Safetensors (repo de 47,0 GB); cargable en vLLM con `--trust-remote-code` |
+| Licencia | OpenMDW-1.1 (licencia "other", enlace https://openmdw.ai/license/1-1/) |
+| Formato de pesos | safetensors (NVFP4), libreria vllm, requiere trust_remote_code |
+
+Datos adicionales relevantes: tamano del repositorio 47,0 GB; backend de inferencia vLLM; hardware validado 1 x NVIDIA DGX Spark (GB10, memoria unificada de 128 GB); pipeline image-text-to-text; modo de razonamiento desactivado por defecto.
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la linea de NVIDIA Nemotron-3.5-Bolt-74B-A9B, una arquitectura hibrida que combina capas Mamba-2 con capas de atencion Transformer y una mezcla de expertos latente. El modelo tiene 74B de parametros totales, de los que unos 9B se activan por token, lo que reduce el coste de inferencia respecto a un modelo denso del mismo tamano. Para entrada de imagen incorpora un codificador de vision RADIO con proyecciones en BF16.
+La arquitectura combina capas Mamba-2 con capas de atencion Transformer y una mezcla de expertos latente que activa aproximadamente 9B de los 74B parametros por token, lo que reduce el coste por token frente a un modelo denso de tamano equivalente. El codificador de vision RADIO habilita la entrada multimodal imagen+texto, y el modelo incluye un parser de razonamiento propio (`ultra_v3_reasoning_parser.py`) que gestiona el modo de razonamiento opcional del modelo.
 
-Los detalles del proceso de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada. La model card indica que el modelo recibe entrenamiento especifico para trabajo de seguridad autorizado y para tener en cuenta el contexto y la autorizacion de la tarea, lo que sugiere un ajuste fino orientado a esa materia sobre el modelo OpenThai 2.1 Bolt, pero no se documentan hiperparametros ni fases de entrenamiento. La precision efectiva es mixta: NVFP4 en los expertos, FP8 en varias proyecciones y BF16 en embeddings, router, proyecciones latentes y torre de vision.
+La precision es mixta por componente: expertos en NVFP4, proyecciones Mamba y de atencion en FP8, y router, embeddings, proyecciones latentes y torre de vision en BF16. El fine-tuning para ciberseguridad tailandesa se realizo sobre la adaptacion OpenThai 2.1 Bolt y esta fusionado directamente en los pesos del checkpoint. El modelo card no especifica el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF, DPO u otras etapas de alineacion posteriores: no disponible.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en tailandes e ingles, con modo de razonamiento opcional (desactivado por defecto y activable mediante parser de razonamiento en vLLM).
-- Comprension multimodal imagen-texto: acepta imagenes como entrada gracias al pipeline `image-text-to-text` y al codificador de vision RADIO.
-- Asistencia en ciberseguridad: planificacion de pruebas de penetracion, analisis de incidentes, endurecimiento de sistemas, interpretacion de estandares de seguridad y explicacion de normativa tailandesa de ciberseguridad y proteccion de datos.
-- Soporte de tool calling y function calling, con parser `qwen3_coder` en la configuracion de vLLM.
-- Capacidad de proceso en varios pasos y uso como agente dentro de flujos con herramientas externas.
-- Contexto largo: 128K por defecto y hasta 256K, adecuado para analisis de registros, informes o documentacion extensa.
-- Compatibilidad con API OpenAI mediante el servidor vLLM.
+- Generacion de texto conversacional en tailandes e ingles, con especializacion en dominios de seguridad.
+- Entrada multimodal imagen-texto mediante el codificador RADIO (pipeline image-text-to-text).
+- Planificacion de pruebas de penetracion, analisis de incidentes, guias de hardening y consultas sobre estandares de seguridad.
+- Conocimiento de legislacion tailandesa de ciberseguridad y proteccion de datos, con consideracion del contexto y la autorizacion declarados por el usuario.
+- Modo de razonamiento opcional (desactivado por defecto), gestionado mediante un parser de razonamiento dedicado en vLLM.
+- Tool calling / function calling: el comando de despliegue habilita `--enable-auto-tool-choice` con `--tool-call-parser qwen3_coder`.
+- Capacidad de contexto largo (128K por defecto, 256K probado) para documentos extensos, registros de incidentes o analisis de trafico.
+- Soporte de prefix caching en vLLM para reducir latencia en conversaciones multi-turno.
 
 ## Casos de uso
 
-- Planificacion de pruebas de penetracion: el modelo puede redactar un plan estructurado (fases, alcance, herramientas, criterios de exito) a partir del contexto y la autorizacion declarados, apoyandose en la ventana de 128K para adjuntar informes previos y documentacion de la organizacion.
-- Analisis de incidentes y triaje de registros: con 131.072 tokens de contexto puede ingerir volcados de registros o alertas y resumir cronologia, indicadores de compromiso y pasos de contencion, en tailandes o en ingles.
-- Guia de endurecimiento de sistemas: genera listas de comprobacion y comandos de configuracion para servidores y aplicaciones, con soporte de function calling para invocar herramientas de validacion desde un flujo automatizado.
-- Consulta de normativa tailandesa de ciberseguridad y proteccion de datos: responde preguntas sobre requisitos legales en tailandes, util para equipos legales y de cumplimiento que trabajan en ese idioma.
-- Apoyo en formacion y CTF: ayuda a explicar vulnerabilidades y tecnicas dentro de un entorno de entrenamiento o competicion autorizado, con el modo de razonamiento activado cuando se necesita una explicacion paso a paso.
-- Asistente interno de operaciones de seguridad: integrado tras la API compatible con OpenAI de vLLM, puede atender consultas repetitivas de un equipo SOC en una red interna, con la clave de API y el enlace restringido a 127.0.0.1 o a la red local.
-- Analisis de capturas o documentacion escaneada: la entrada de imagen permite incorporar diagramas de red o capturas de pantalla en el diagnostico, siempre que la tarea lo requiera.
+- Planificacion de pruebas de penetracion autorizadas: el modelo genera planes, vectores y checklists de evaluacion considerando el alcance y la autorizacion proporcionados en el contexto, con hasta 128K tokens para incluir contratos y arquitecturas completas del objetivo.
+- Analisis de incidentes y triaje de registros: con ventana de 128K y soporte de prefix caching, se pueden cargar logs extensos junto con la cronologia del incidente y mantener conversaciones multi-turno sobre la investigacion.
+- Hardening y revisiones de configuracion: el modelo puede acompanar guias de endurecimiento de sistemas con entrada de imagen (capturas de paneles de administracion) o texto (ficheros de configuracion), dado su codificador de vision.
+- Consultoria en cumplimiento normativo tailandes: responder consultas sobre legislacion de ciberseguridad y proteccion de datos de Tailandia integrando el texto legal en el contexto.
+- Asistente para operaciones de seguridad (SOC): integrado via API compatible con OpenAI en vLLM, con tool calling habilitado para invocar funciones internas de enriquecimiento de alertas.
+- Entrenamiento y CTF: asistencia en ejercicios formativos y competiciones dentro del alcance permitido, incluyendo explicaciones en tailandes para publico local.
+- Despliegue en campo con hardware unico: su ajuste en una DGX Spark (73 GB de memoria unificada reservada) permite usarlo en entornos aislados sin acceso a la nube, algo relevante en escenarios de seguridad.
 
 ## Benchmarks y rendimiento
 
@@ -51,40 +56,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada: el servidor necesita unos 73 GB libres en el pool de memoria unificada de la DGX Spark; el repo pesa 47,0 GB en disco y la imagen de vLLM otros 29 GB (unos 76 GB de descarga total en la primera puesta en marcha).
-- GPU recomendada: 1 x NVIDIA DGX Spark (GB10, 128 GB de memoria unificada), unica configuracion validada por el autor.
-- GPU de consumo: no hay datos sobre ejecucion en RTX 4090 u otras tarjetas consumer; el formato NVFP4 y el tamano de pesos hacen poco probable su ejecucion en GPU consumer sin mas validacion.
-- Despliegue: vLLM con la imagen comunitaria `eugr/spark-vllm:nightly-20261211` (arm64, sm_121), `--tensor-parallel-size 1`, `--max-model-len 131072`, backend Mamba `flashinfer`, backend de atencion `FLASHINFER`, `--enable-prefix-caching`, `--gpu-memory-utilization 0.6`, `--trust-remote-code`. Con esas opciones vLLM informa de una cache KV de unos 1,56 millones de tokens, suficiente para aproximadamente 12 peticiones simultaneas a 128K.
-- Latencia y throughput: no disponibles. El primer arranque tarda varios minutos por la compilacion de nucleos; los arranques posteriores reutilizan la cache y tardan unos 3 minutos.
-- Descarga inicial: en una DGX Spark con linea de ~180 Mbps, pesos e imagen tardaron unos 45 minutos.
+- VRAM/memoria estimada: un servidor vLLM necesita aproximadamente 73 GB libres en el pool de memoria unificada de la DGX Spark; los pesos ocupan 47,0 GB en disco.
+- GPU recomendadas: entorno validado 1 x NVIDIA DGX Spark (GB10, arm64, sm_121, 128 GB de memoria unificada). El modelo esta empaquetado para NVFP4 y FP8, por lo que no es ejecutable en GPUs consumer sin soporte de esos formatos.
+- GPU consumer: no disponible; la validacion publicada es unicamente sobre DGX Spark, y el modelo NVFP4/FP8 con codigo personalizado requiere hardware con soporte de esas precisiones.
+- Opciones de despliegue: vLLM mediante la imagen comunitaria `eugr/spark-vllm:nightly-20261211` (build para Spark arm64, sm_121). Se usan `--tensor-parallel-size 1`, `--max-model-len 131072`, `--mamba-backend flashinfer`, `--attention-backend FLASHINFER`, `--enable-prefix-caching` y `--gpu-memory-utilization 0.6`. No se mencionan soporte de llama.cpp, Ollama, TGI ni otras alternativas.
+- Latencia y throughput: no se publican cifras exactas. Se indica que la primera carga paga un calentamiento de varios minutos (compilacion de kernels) y que los reinicios posteriores con cache de kernels tardan unos 3 minutos. Con `--gpu-memory-utilization 0.6` vLLM reporta una cache KV de aproximadamente 1,56 millones de tokens, suficiente para unas 12 peticiones concurrentes a contexto completo de 128K.
+- Disco: 47 GB de pesos mas unos 29 GB de imagen vLLM (unos 76 GB de descarga inicial). Un enlace de ~180 Mbps tardo unas 45 minutos en un Spark recien instalado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Precision / formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Nemotron-3.5-Bolt-74B-TH-Sec-NVFP4 | 74B totales, ~9B activos | 131.072 (hasta 262.144) | OpenMDW-1.1 | NVFP4/FP8/BF16, safetensors | Hugging Face publico |
-| OpenThai 2.1 Nemotron-3.5-Bolt-74B-A9B-NVFP4 (modelo base) | 74B totales, ~9B activos | No disponible en la informacion proporcionada | No disponible en la informacion proporcionada | NVFP4, safetensors | Hugging Face publico |
-| NVIDIA Nemotron-3.5-Bolt-74B-A9B (origen de la linea) | 74B totales, ~9B activos | No disponible en la informacion proporcionada | No disponible en la informacion proporcionada | No disponible en la informacion proporcionada | No disponible en la informacion proporcionada |
+| Nemotron-3.5-Bolt-74B-TH-Sec NVFP4 (este) | 74B totales / ~9B activos | 128K (hasta 256K) | OpenMDW-1.1 | Publico en Hugging Face, checkpoint NVFP4 | Fine-tune en tailandes para ciberseguridad, multimodal |
+| OpenThai2.1-Nemotron-3.5-Bolt-74B-A9B-NVFP4 (modelo base) | 74B totales / ~9B activos | no disponible | no disponible | Publico en Hugging Face | Adaptacion tailandesa sin el fine-tune de ciberseguridad; no es multimodal declarado |
+| NVIDIA Nemotron-3.5-Bolt-74B-A9B (origen) | 74B totales / ~9B activos | no disponible | no disponible | Publico | Modelo original en ingles sobre el que se construye la linea |
 
-No se dispone de datos de rendimiento comparativo ni de otros modelos de ciberseguridad en tailandes en la informacion proporcionada.
+No se dispone de datos de benchmarks ni de modelos comparables adicionales en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Alcance de uso restringido: la model card indica explicitamente que el modelo esta destinado solo a trabajo de seguridad autorizado (pruebas contratadas, red team con alcance acordado, CTF, formacion, operaciones de seguridad y defensa de sistemas propios o administrados). El usuario es responsable del cumplimiento legal y de los terminos de su encargo.
-- Idiomas limitados a tailandes e ingles; no se documenta soporte para castellano ni otros idiomas.
-- Riesgo de alucinacion: como cualquier modelo generativo de 74B, puede producir contenido plausibly incorrecto en analisis de incidentes, normativa o comandos tecnicos; se recomienda verificacion humana, especialmente en ambito legal y de seguridad.
-- Sesgos: no se han publicado evaluaciones de sesgo en la informacion disponible.
-- Licencia OpenMDW-1.1: las condiciones concretas para uso comercial no estan detalladas en la informacion proporcionada; debe consultarse el texto en openmdw.ai antes de un despliegue en produccion.
-- Sin validacion fuera de la DGX Spark: el autor solo ha probado el modelo en esa plataforma, con una imagen comunitaria de vLLM; otros entornos y versiones de vLLM no estan validados.
-- Servidor sin autenticacion por defecto: la configuracion de arranque escucha en 0.0.0.0 sin contrasena; en redes compartidas debe restringirse a 127.0.0.1 o anadir `--api-key`.
-- El modelo usa `--trust-remote-code`, lo que implica ejecutar codigo del repositorio; debe revisarse antes de su uso en entornos sensibles.
-- El recuento de parametros no esta verificado y no debe usarse para inferir el tamano exacto de los pesos ni la VRAM necesaria.
-- Tamano de repositorio de 47,0 GB y ~76 GB de descarga total en el primer despliegue, lo que exige planificar el espacio en disco.
-- No se han publicado resultados de benchmarks, por lo que no hay evidencia cuantitativa de rendimiento frente a alternativas.
+- Uso restringido a seguridad autorizada: el modelo esta entrenado para pruebas de penetracion con contrato, ejercicios red-team dentro de alcance, CTF, formacion y defensa de sistemas propios. El usuario es responsable del cumplimiento legal y de los terminos del encargo.
+- Riesgo de alucinacion en un dominio sensible: puede producir comandos, referencias legales o procedimientos incorrectos; los resultados deben verificarse, especialmente en materia normativa tailandesa.
+- Sesgo linguistico y de dominio: solo se declaran tailandes e ingles; el rendimiento en otros idiomas no esta documentado y puede degradarse.
+- Licencia OpenMDW-1.1: revisar el texto en https://openmdw.ai/license/1-1/ antes de uso comercial o redistribucion; el campo `license` aparece como "other".
+- Dependencia de codigo personalizado: requiere `--trust-remote-code` y un plugin de parser de razonamiento (`ultra_v3_reasoning_parser.py`) presente en el repositorio, lo que implica confiar en codigo de terceros.
+- Compatibilidad de software limitada: validado sobre un build comunitario de vLLM para Spark (`eugr/spark-vllm:nightly-20261211`); versiones mas recientes "se espera que funcionen" pero no se han probado.
+- Servidor expuesto por defecto: el ejemplo de despliegue usa `--host 0.0.0.0` sin clave de API; en redes compartidas hay que restringir a `127.0.0.1` o anadir `--api-key`.
+- Memoria ajustada: necesita unos 73 GB libres de memoria unificada, obligando a detener otros modelos grandes en la DGX Spark.
+- Recuento de parametros no verificado: el propio repositorio advierte de que el recuento de parametros no esta verificado.
+- Sin datos de benchmarks publicados: no es posible comparar su rendimiento real con otras alternativas a partir de la informacion disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/neronain/Nemotron-3.5-Bolt-74B-TH-Sec-NVFP4
-- Modelo base (OpenThai 2.1 Bolt): https://huggingface.co/iapp/OpenThai2.1-Nemotron-3.5-Bolt-74B-A9B-NVFP4
+- Modelo base: https://huggingface.co/iapp/OpenThai2.1-Nemotron-3.5-Bolt-74B-A9B-NVFP4
 - Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/
-- Imagen de vLLM para DGX Spark: `eugr/spark-vllm:nightly-20261211` (Docker)
+- Imagen vLLM para Spark: `eugr/spark-vllm:nightly-20261211` (Docker)

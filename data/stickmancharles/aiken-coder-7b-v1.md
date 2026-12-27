@@ -2,111 +2,111 @@
 
 ## Resumen
 
-Aiken-Coder-7B-v1 es un ajuste fino del modelo Qwen2.5-Coder-7B-Instruct orientado a la generación de contratos inteligentes en Aiken, el lenguaje de contratos de la blockchain Cardano. Lo desarrolla Charles Tao (StickmanCharles) como proyecto de investigación personal, y se distribuye con licencia Apache 2.0. El modelo parte de una base de 7.615.616.512 parámetros y se ha entrenado mediante QLoRA (cuantización NF4, rango 16, alpha 32) sobre 10.319 ejemplos de preguntas y respuestas de Aiken, apuntando a Aiken v1.1 y a la biblioteca estándar v2.2.1.
+Aiken-Coder-7B-v1 es un ajuste fino (fine-tune) del modelo Qwen/Qwen2.5-Coder-7B-Instruct, desarrollado por StickmanCharles (Charles Tao), orientado a la generación de código en Aiken, el lenguaje de contratos inteligentes de la blockchain de Cardano. El modelo se ha entrenado mediante QLoRA con 10.319 ejemplos de preguntas y respuestas sobre Aiken procedentes del dataset AmiBening/cardano-aiken-stdlib-v2-1 (licencia MIT), y apunta a Aiken v1.1 con librería estándar v2.2.1.
 
-El problema que aborda es la escasez de modelos abiertos competentes en un lenguaje de nicho: los modelos generalistas fallan sistemáticamente en Aiken porque desconocen su biblioteca estándar y sus convenciones de importación. El autor publica junto al modelo los números de entrenamiento y los resultados de un examen privado de 30 tareas con tests ocultos, incluidos los fallos, lo que lo convierte en una referencia útil para quien quiera evaluar la viabilidad de especializar modelos pequeños en lenguajes de dominio muy concreto.
+El modelo resuelve un nicho muy específico: la generación y asistencia en la escritura de validadores y funciones en Aiken, un lenguaje poco representado en los corpus de entrenamiento de los modelos generalistas. Su relevancia radica en que, aunque parte de una base de 7B parámetros, consigue 9 aprobados de 30 en el examen de Aiken (frente a 0 del Qwen2.5-Coder-7B-Instruct sin ajustar), lo que lo convierte en una alternativa ligera y desplegable localmente para tareas de desarrollo en Cardano.
 
-Es relevante ahora porque demuestra que un ajuste QLoRA de una sola época sobre un corpus reducido puede llevar a un modelo de 7B de cero aciertos a 9 sobre 30 en un examen de compilación real, superando en ese examen concreto a modelos mucho mayores en modo agente cerrado. No obstante, sus cifras absolutas siguen siendo modestas y el propio autor lo marca como versión de investigación no apta para producción con fondos reales.
+Se trata de una release de investigación publicada el 1 de diciembre de 2026, con resultados del examen publicados de forma transparente, incluidos los fracasos. El autor advierte explícitamente de que no se debe desplegar en producción para contratos que manejen fondos reales sin revisión y auditoría.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen2.5-Coder-7B-Instruct) |
-| Parametros totales | 7.615.616.512 |
+| Arquitectura | Transformer (base Qwen2.5-Coder-7B-Instruct, ajuste QLoRA) |
+| Parametros totales | 7B (según el modelo base; recuento de parámetros no verificado por el autor) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base, no confirmada) |
-| Tipos de cuantizacion | GGUF Q4_K_M (4,68 GB); adaptador LoRA en PEFT; pesos base en safetensors |
-| Idiomas soportados | en (ingles) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M (4,68 GB); adaptador LoRA (PEFT) |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, GGUF, adaptador LoRA (PEFT) |
+| Formato de pesos | safetensors, GGUF Q4_K_M, adaptador LoRA/PEFT |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de 7B parámetros que hereda la arquitectura de Qwen2.5-Coder-7B-Instruct. El ajuste se realizó con QLoRA en cuantización NF4, rango 16 y alpha 32, aplicado a todas las proyecciones de atención y MLP. Se entrenó durante una sola época con la pérdida calculada únicamente sobre las respuestas (loss on answers only), lo que evita que el modelo aprenda a reproducir los enunciados de las preguntas. El corpus de entrenamiento es el dataset AmiBening/cardano-aiken-stdlib-v2-1 (licencia MIT), con 10.319 ejemplos de preguntas y respuestas, y el objetivo declarado es Aiken v1.1 con biblioteca estándar v2.2.1.
+El modelo se construye sobre Qwen2.5-Coder-7B-Instruct, un transformer denso de 7B parámetros. El ajuste se realizó con QLoRA en cuantización NF4, con rango 16, alpha 32, aplicado a todas las proyecciones de atención y MLP. La pérdida se calculó únicamente sobre las respuestas (loss on answers only) y se entrenó durante 1 época.
 
-No se documentan en la información disponible detalles sobre el volumen total de tokens, la composición exacta del dataset más allá de su origen, ni si hubo etapas de RLHF o DPO posteriores al ajuste supervisado. Tampoco se especifican innovaciones técnicas de inferencia como decodificación especulativa o atención lineal; el modelo se apoya en las capacidades del base Qwen2.5-Coder. El repositorio incluye la curva de pérdida (loss_curve.png) como parte de la documentación del entrenamiento.
+Los datos de entrenamiento son 10.319 ejemplos de preguntas y respuestas sobre Aiken procedentes del dataset AmiBening/cardano-aiken-stdlib-v2-1 (MIT). El objetivo es Aiken v1.1 y la librería estándar v2.2.1. No se menciona uso de RLHF, DPO ni técnicas como decodificación especulativa o atención lineal. El autor publica el archivo `loss_curve.png` y los resultados del examen de forma abierta, por lo que el entrenamiento y su evaluación son reproducibles.
 
 ## Capacidades
 
-- Generación de código en Aiken para contratos inteligentes de Cardano, incluyendo funciones simples, validadores y validadores con múltiples comprobaciones (firmas, tiempo, tokens, salidas).
-- Conocimiento de la biblioteca estándar de Aiken v2.2.1 y de las rutas de importación correctas (por ejemplo, `aiken/crypto` para `VerificationKeyHash` y `ScriptHash`).
-- Generación de texto y código general heredada del base Qwen2.5-Coder-7B-Instruct.
-- Soporte conversacional (pipeline text-generation con formato de chat del modelo base).
-- Capacidad de razonamiento multi-paso limitada: el examen se resolvió en modo de prompt único, sin acceso al compilador ni a documentación.
-- Capacidades multilingües limitadas al inglés según la model card.
-- No se documentan capacidades de visión, audio, tool calling explícito ni modo de razonamiento extendido en la información disponible.
+- Generación de código en Aiken para contratos inteligentes de Cardano.
+- Orientado al formato conversacional (pipeline `text-generation`, etiqueta `conversational`).
+- Capacidad de escribir funciones (nivel 1), validadores simples (nivel 2) y validadores complejos que comprueban firmas, tiempo, tokens y salidas (nivel 3).
+- Ajuste específico en Aiken v1.1 con librería estándar v2.2.1.
+- No se dispone de información sobre soporte de tool calling, function calling, agentes, modo razonamiento (thinking), visión o audio.
 
 ## Casos de uso
 
-- Asistencia a desarrolladores de Cardano: el modelo puede generar borradores de validadores Aiken a partir de una descripción en lenguaje natural, que el desarrollador revisa y compila localmente para corregir errores con el compilador real.
-- Generación de funciones auxiliares y utilidades: tareas de nivel 1 del examen (funciones planas) son donde el modelo rinde mejor (8 de 10), por lo que encaja en la producción de helpers y fragmentos de lógica acotada.
-- Prototipado rápido de contratos: permite pasar de una idea a un esqueleto de validador compilable en segundos en una GPU de consumo, acelerando la exploración inicial antes de una revisión manual.
-- Formación y material didáctico: al estar entrenado sobre la biblioteca estándar v2.2.1, puede servir para explicar convenciones de importación y estructuras típicas de Aiken en entornos de aprendizaje.
-- Automatización de revisiones preliminares: integrado en un pipeline que compile y ejecute tests, puede generar propuestas de corrección ante errores del compilador, siempre con validación humana posterior.
-- Investigación sobre especialización de modelos pequeños: sirve como caso de estudio reproducible de ajuste QLoRA en un lenguaje de dominio, con dataset, hiperparámetros y resultados publicados.
-- Generación de tests y ejemplos de uso: puede producir casos de prueba en Aiken que el desarrollador adapte, aprovechando su conocimiento del estilo del lenguaje.
+- Asistencia local para desarrolladores de Cardano: el modelo puede generar esqueletos de funciones y validadores en Aiken para revisión manual antes de compilar, gracias a que está ajustado sobre la cadena de versiones Aiken v1.1 / stdlib v2.2.1.
+- Generación de código offline en entorno controlado: al desplegarse con el GGUF Q4_K_M (4,68 GB) en Ollama, funciona sin conexión en máquinas de 8-16 GB de VRAM, útil para equipos que no pueden subir código a terceros.
+- Educación y tutoring sobre Aiken: como el modelo responde a preguntas y respuestas (10.319 ejemplos de entrenamiento), puede servir como base para practicar la escritura de validadores en un entorno de estudio.
+- Prototipado rápido de validadores: dada su capacidad en tareas de nivel 1 (8 aciertos de 10 en el examen), es apropiado para generar funciones simples que luego el desarrollador valida y termina con el compilador real.
+- Pipeline de revisión previa al compilador: el modelo puede integrarse en un asistente que proponga código en Aiken y el desarrollador aplique las correcciones que señale el compilador Aiken v1.1.24.
+- Comparación de modelos y investigación: por ser una release de investigación con benchmark transparente, sirve como baseline de fine-tuning LoRA de bajo coste sobre un modelo denso de 7B para un dominio de lenguaje escaso.
+- Evaluación de técnicas QLoRA: el repositorio expone el adaptador LoRA y la curva de pérdida, lo que permite estudiar el efecto de un ajuste con pérdida solo en respuestas sobre un dominio concreto.
 
 ## Benchmarks y rendimiento
 
-Resultados en el examen privado de Aiken (30 tareas con tests ocultos, compilador Aiken v1.1.24, stdlib v2.2.1, evaluado el 2026-11-30). Un modelo aprueba una tarea solo si compila y supera todos los tests ocultos.
+El autor publica un examen de Aiken de 30 tareas de programación con tests ocultos, corregidos por el compilador real (Aiken v1.1.24, stdlib v2.2.1). Una respuesta cuenta como aprobada solo si compila y pasa todos los tests de la tarea. Los resultados comparados con otros modelos:
 
-| Modelo | Modo | Aprobadas (de 30) | Nivel 1 / 2 / 3 |
+| Modelo | Modo de respuesta | Aprobados (de 30) | Nivel 1 / 2 / 3 |
 |---|---|---|---|
 | Claude Sonnet 5.5 | agente, Medium | 30 | 10 / 10 / 10 |
 | Gemini 4 Hy | agente, Medium | 30 | 10 / 10 / 10 |
 | Gemini 3.8 Flash | agente, Medium | 19 | 10 / 5 / 4 |
 | Claude Haiku 5.5 | agente, Medium | 15 | 10 / 4 / 1 |
 | GPT-5.6 Terra | agente, Medium | 12 | 7 / 4 / 1 |
-| Aiken-Coder 7B v1 | prompt único | 9 | 8 / 1 / 0 |
+| **Aiken-Coder 7B v1** | single prompt | **9** | 8 / 1 / 0 |
 | GPT-5.6 luna | agente, Medium | 8 | 6 / 2 / 0 |
 | DeepSeek v4.1 Flash (high) | agente | 8 | 8 / 0 / 0 |
 | DeepSeek v4.1 Flash (low) | agente | 8 | 8 / 0 / 0 |
-| Aiken-Coder 7B v1-clean | prompt único | 4 | 4 / 0 / 0 |
-| v0 (3B, marzo 2026) | prompt único | 2 entrenado, 0 publicado | no disponible |
+| Aiken-Coder 7B v1-clean | single prompt | 4 | 4 / 0 / 0 |
+| v0 (3B, marzo 2026) | single prompt | 2 entrenado / 0 publicado | no disponible |
 | gpt-oss-120B | agente, Medium | 0 | 0 / 0 / 0 |
-| Qwen2.5-Coder-7B-Instruct, Qwen3-8B, Qwen3.5-9B (sin ajuste) | prompt único | 0 | 0 / 0 / 0 |
+| Qwen2.5-Coder-7B-Instruct, Qwen3-8B, Qwen3.5-9B (sin ajustar) | single prompt | 0 | 0 / 0 / 0 |
 
-El autor señala que la comparación no es un ranking general: los modelos externos operaron en modo agente cerrado (sin terminal ni navegador) y el modelo propio en prompt único con decodificación greedy. Un diagnóstico adicional mostró que corregir una sola importación (`aiken/crypto`) elevaría a Gemini 3.8 Flash de 19 a 29, a Claude Haiku 5.5 de 15 a 24 y a GPT-5.6 Terra de 12 a 22, lo que indica que buena parte del fallo en el nivel 2 y 3 se debe a errores de importación más que a la lógica del validador.
+Notas del autor sobre la comparación: los modelos externos se ejecutaron en modo agente (Google Antigravity, closed book, sin terminal ni navegador), mientras que Aiken-Coder y los Qwen respondían de forma independiente a cada prompt en Colab con decodificación greedy. El autor aclara que la tabla es una instantánea de una habilidad muy concreta y no un ranking generalista. La corrección se realizó el 30 de noviembre de 2026.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en Q4_K_M (4,68 GB de pesos) cabe en GPUs de consumo con 8 GB de VRAM; en FP16 los 7,6B parámetros requieren aproximadamente 15-16 GB.
-- GPU recomendadas: RTX 4090, RTX 3090 o superiores para FP16; RTX 4060 Ti 16 GB, RTX 4070 o RTX 3060 12 GB para la cuantización Q4_K_M; A100 y H100 para despliegues de mayor throughput o FP16 sin cuantizar.
-- Cabe en GPU de consumo: sí, en Q4_K_M desde 8 GB de VRAM.
-- Opciones de despliegue: llama.cpp y Ollama (se incluye Modelfile), vLLM y TGI para safetensors en FP16, y carga del adaptador LoRA con PEFT sobre el modelo base.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada: para el GGUF Q4_K_M (4,68 GB) se necesitan aproximadamente entre 6 y 8 GB de VRAM si se carga completo en GPU; para el ajuste en bf16/fp16 completo se necesita alrededor de 14-16 GB.
+- GPU recomendadas: no disponibles en la información proporcionada; la ficha no detalla modelos concretos, aunque por tamaño del GGUF cabe en GPUs consumer como RTX 3060 (12 GB), RTX 4070 (12 GB) y superiores.
+- Cabe en consumer GPU: sí, con el GGUF Q4_K_M de 4,68 GB cabe en GPUs de 8 GB o más en cuantización Q4_K_M.
+- Opciones de despliegue: Ollama (con el `Modelfile` incluido en el repositorio), llama.cpp para el GGUF, vLLM/TGI para el modelo base/adapter PEFT (no se confirma compatibilidad explícita). El repositorio incluye `adapter/` (LoRA/PEFT) y `Modelfile`.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Aiken (examen) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Examen Aiken (de 30) | Disponibilidad |
 |---|---|---|---|---|---|
-| Aiken-Coder-7B-v1 | 7,6B | no disponible | 9/30 (prompt único) | Apache 2.0 | Hugging Face, GGUF y LoRA |
-| Qwen2.5-Coder-7B-Instruct (base) | 7,6B | no disponible | 0/30 (prompt único) | Apache 2.0 | Hugging Face |
-| Aiken-Coder-7B-v1-clean | 7,6B | no disponible | 4/30 (prompt único) | Apache 2.0 | Hugging Face |
-| Cardano-Aiken-by-Charles-Tao-v0 | 3B | no disponible | 2 entrenado, 0 publicado | no disponible | Hugging Face |
+| Aiken-Coder-7B-v1 (este) | 7B (base) | no disponible | Apache 2.0 | 9 (single prompt) | HF + GGUF + Ollama |
+| Qwen2.5-Coder-7B-Instruct (base sin ajustar) | 7B | no disponible en la ficha | Apache 2.0 | 0 | HF |
+| Aiken-Coder-7B-v1-clean | 7B | no disponible | no disponible en esta ficha | 4 | HF |
+| Cardano-Aiken-by-Charles-Tao-v0 | 3B | no disponible | no disponible | 2/0 | HF |
+| DeepSeek v4.1 Flash | no disponible | no disponible | no disponible | 8 | API |
+| Gemini 3.8 Flash | no disponible | no disponible | no disponible | 19 | API |
 
-La comparativa directa con el base y con la variante clean muestra que el ajuste aporta una mejora medible en Aiken, aunque el resultado absoluto sigue siendo bajo frente a modelos frontera en modo agente. No se dispone de datos de benchmarks generales (MMLU, HumanEval, GSM8K) para este modelo en la información proporcionada.
+No hay datos de MMLU, HumanEval o GSM8K en la información proporcionada. La comparación se centra en el examen específico de Aiken; los modelos de la nube (Claude, Gemini, GPT) quedan fuera del mismo modo de evaluación (agente vs single prompt), por lo que la comparación directa debe interpretarse con cautela.
 
 ## Limitaciones y advertencias
 
-- Versión de investigación: el propio autor advierte de que no debe desplegarse lo que genere en contratos que custodien fondos reales sin revisión y auditoría.
-- Rendimiento débil en tareas complejas: 1 de 10 en nivel 2 y 0 de 10 en nivel 3 del examen, es decir, falla en validadores que comprueban varias condiciones a la vez.
-- Errores de importación frecuentes en la biblioteca estándar v2, que impiden compilar módulos aunque la lógica sea correcta.
-- Riesgo de alucinación en APIs, módulos y firmas de funciones de Aiken no presentes en el corpus de entrenamiento.
-- Entrenado únicamente en inglés; no se garantiza calidad en castellano ni en otros idiomas.
-- Contexto: no se confirma en la información disponible la longitud de contexto efectiva tras el ajuste.
-- Sesgos: no se documentan análisis de sesgo en la model card.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen2.5-Coder-7B-Instruct conserva su propia licencia, que debe verificarse por separado.
-- Dataset de entrenamiento de 10.319 ejemplos y una sola época: cobertura limitada de patrones y posible sobreajuste al estilo del corpus.
+- Release de investigación: el autor advierte explícitamente de no desplegar el código generado en contratos con fondos reales sin revisión y auditoría.
+- Bajo rendimiento en tareas complejas: en el examen de Aiken solo pasa 8 de 10 en nivel 1, 1 de 10 en nivel 2 y 0 de 10 en nivel 3, por lo que no es fiable para validadores complejos.
+- Idiomas: el modelo solo soporta inglés (en) según la metadata; no se garantiza cobertura multilingüe.
+- Longitud de contexto: no disponible en la información proporcionada; no se puede asumir la del modelo base sin verificación.
+- Alucinación de imports: según la propia tabla del autor, modelos como Gemini o Claude fallaron por importaciones incorrectas (por ejemplo, `VerificationKeyHash` y `ScriptHash` importados de `cardano/address` en lugar de `aiken/crypto`). Este tipo de error de imports provoca que el módulo no compile aunque el validator sea correcto.
+- Evaluación comparativa no homogénea: los modelos externos se evaluaron en modo agente (con herramientas cerradas), mientras que Aiken-Coder respondió en modo single prompt; esto no es una comparación directa de igual a igual.
+- Sesgos: no se han publicado análisis específicos de sesgo en la información disponible.
+- Recuento de parámetros sin verificar: la ficha advierte de que el alcance del recuento de parámetros no está verificado, por lo que no se debe inferir tamaño de pesos ni VRAM del mismo.
+- Licencia Apache 2.0 permite uso comercial, pero el estado de "research release" y la falta de auditoría desaconsejan su uso en producción sensible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/StickmanCharles/Aiken-Coder-7B-v1
-- Variante clean: https://huggingface.co/StickmanCharles/Aiken-Coder-7B-v1-clean
-- Versión anterior v0 (3B): https://huggingface.co/StickmanCharles/Cardano-Aiken-by-Charles-Tao-v0
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct
 - Dataset de entrenamiento: https://huggingface.co/datasets/AmiBening/cardano-aiken-stdlib-v2-1
-- Lenguaje Aiken: https://aiken-lang.org
+- Variante v1-clean: https://huggingface.co/StickmanCharles/Aiken-Coder-7B-v1-clean
+- Versión v0 (3B): https://huggingface.co/StickmanCharles/Cardano-Aiken-by-Charles-Tao-v0
 - Sitio del autor: https://stickmancharles.com
-- Sitio del proyecto: https://echoforgeef.com
+- Sitio EchoForge: https://echoforgeef.com
+- Documentación de Aiken: https://aiken-lang.org

@@ -2,108 +2,103 @@
 
 ## Resumen
 
-Llama-3.1-8B-Instruct-NVFP4 es una version cuantizada en formato NVFP4 del modelo meta-llama/Llama-3.1-8B-Instruct, publicada por Xylolabs. La cuantizacion cubre 224 proyecciones lineales del transformer y produce un repositorio de 6,0 GB, aproximadamente la mitad del peso en BF16 del modelo original. El objetivo es reducir el coste de memoria y de ancho de banda para servir el modelo en GPUs Blackwell o en aceleradores compatibles con FP4 como NVIDIA H200 o NVIDIA DGX Spark.
+Llama-3.1-8B-Instruct-NVFP4 es una version cuantizada en formato NVFP4 (punto flotante de 4 bits de NVIDIA) del modelo meta-llama/Llama-3.1-8B-Instruct, publicada por Xylolabs. La cuantizacion se ha realizado con los flujos de ModelOpt de NVIDIA y el metodo OBS/GPTQ, cuantizando 224 proyecciones lineales del transformer y manteniendo las escalas de pesos que aplica vLLM. El objetivo es reducir el peso en disco del modelo a 6,03 GB frente a los aproximadamente 16 GB del checkpoint BF16 original, con una degradacion medible y acotada de la calidad.
 
-La relevancia de esta ficha radica en que el formato NVFP4 es un paso mas agresivo que las cuantizaciones INT8/INT4 habituales (GGUF, AWQ, GPTQ clasico) y viene acompanado de datos de fidelidad medidos frente a BF16: divergencia KL media de 0,03255 y una coincidencia top-1 del 91,67% sobre ventanas de 512 tokens. El modelo mantiene la licencia Llama 3.1 Community y esta pensado para despliegue con vLLM, no para inferencia en CPU.
+El modelo hereda de Llama 3.1 8B Instruct una arquitectura transformer decoder-only de 8.000 millones de parametros con ventana de contexto de 128.000 tokens y licencia Llama 3.1 Community. Es relevante ahora porque permite servir un modelo instructivo de 8B en GPU NVIDIA con soporte nativo de NVFP4 en vLLM (cuantizacion `modelopt_fp4`), lo que reduce los requisitos de memoria y facilita el despliegue en hardware Hopper y Blackwell como H200 o DGX Spark.
 
-Al tratarse de una cuantizacion del modelo base, hereda su arquitectura, contexto y capacidades de generacion de texto e instrucciones; la unica diferencia sustancial es la precision numerica de los pesos y la necesidad de hardware y software concretos para ejecutarlo.
+La model card reporta metricas de fidelidad frente al BF16 original sobre 80 ventanas de WikiText-2, 39 de chat y 40 de held-out de 512 tokens: KL media de 0,03255 y acuerdo top-1 del 91,67%.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3.1), cuantizado en NVFP4 (W4A16) sobre 224 proyecciones lineales |
-| Parametros totales | No disponible de forma verificada (modelo base de 8.000 millones; el recuento de este repositorio no esta verificado) |
+| Arquitectura | Transformer decoder-only (base Llama 3.1 8B); 224 proyecciones lineales cuantizadas |
+| Parametros totales | 8.000 millones (modelo base; recuento sin verificar en el repo) |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | NVFP4, etiquetado como 8-bit / nvfp4 / modelopt; pesos en formato FP4 (W4A16) |
-| Idiomas soportados | No disponible |
-| Licencia | Llama 3.1 Community License (con Acceptable Use Policy) |
-| Formato de pesos | safetensors, compatible con transformers y vLLM (`--quantization modelopt_fp4`) |
+| Longitud de contexto | 128.000 tokens (heredada de Llama 3.1 8B Instruct) |
+| Tipos de cuantizacion | NVFP4 (pesos de 4 bits en formato punto flotante de NVIDIA), cuantizacion W4A16 con escalas de pesos; etiquetado como 8-bit en el repo |
+| Idiomas soportados | No disponibles (heredados del modelo base: ingles principal, multilingue segun Llama 3.1) |
+| Licencia | Llama 3.1 Community License |
+| Formato de pesos | safetensors (repositorio de 6,0 GB, dos shards) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion del checkpoint meta-llama/Llama-3.1-8B-Instruct (revision `0e9e39f2`). El proceso consiste en convertir los pesos originales a numeros de 4 bits optimizados para NVIDIA FP4 (NVFP4) mediante ModelOpt, con escalas de peso compartidas en las capas que vLLM fusiona. El repositorio no incluye escalas de activacion: la cuantizacion se ha realizado como W4A16 (pesos a 4 bits, activaciones en BF16/FP16), no como W4A4, y la model card advierte que si se activan activaciones de 4 bits la perplejidad empeora.
+El modelo es una cuantizacion post-entrenamiento del checkpoint meta-llama/Llama-3.1-8B-Instruct (revision 0e9e39f2). Se cuantizaron 224 proyecciones lineales mediante OBS/GPTQ con herramientas de NVIDIA ModelOpt, generando pesos NVFP4 que vLLM sirve con la opcion `--quantization modelopt_fp4`. Esta version cuantiza solo los pesos (W4A16): las activaciones se mantienen en 16 bits, y el archivo incorpora las escalas de pesos necesarias para vLLM. La model card advierte que si tambien se usan activaciones de 4 bits, la perplejidad empeora (12,2 y 13,8 en DGX Spark frente a 11,6 y 13,0 con solo pesos cuantizados).
 
-El pipeline concreto fue "OBS/GPTQ" segun la propia model card: cuantizacion post-entrenamiento mediante observacion de activaciones y GPTQ. No hay entrenamiento adicional ni ajuste fino, por lo que las capacidades del modelo cuantizado son las del original Llama 3.1 8B Instruct, con la perdida de precision inherente.
-
-Los datos de validacion publicados miden la divergencia KL y la coincidencia top-1 frente a BF16 sobre 80 ventanas de WikiText-2, 39 ventanas de chat y 40 ventanas de retencion (held-out) de 512 tokens. Con los pesos cuantizados servidos en vLLM, la perplejidad sobre WikiText-2 pasa de 11,3 (BF16) a 11,7 (NVFP4) y en held-out de 12,7 a 13,0 en NVIDIA H200; en DGX Spark los valores con NVFP4 son 11,6 y 13,0.
+La arquitectura, los datos de entrenamiento y el proceso de alineacion (RLHF/DPO) son los del modelo original Llama 3.1 8B Instruct; estos datos no se detallan en la informacion proporcionada. La actualizacion del 22 de diciembre de 2026 reemplazo ambos shards para que las capas que vLLM fusiona compartan una unica escala y para eliminar escalas de activacion de los archivos.
 
 ## Capacidades
 
-- Generacion de texto y de respuestas conversacionales siguiendo instrucciones, heredadas del modelo base Llama 3.1 8B Instruct.
-- Razonamiento, matematicas y codigo en la medida en que los soporta el modelo base de 8B (exprimir aqui el detalle no esta documentado en esta ficha).
-- Capacidades multilingues del modelo base, aunque el autor no detalla el conjunto de idiomas.
-- Integracion con servidores TGI y con endpoints compatibles con la API de OpenAI via vLLM.
-- Formato compatible con transformers y con `vllm serve ... --quantization modelopt_fp4`.
-
-No se mencionan en la informacion disponible capacidades de vision, audio, tool calling explicito ni agentes multi-paso para esta cuantizacion en concreto.
+- Generacion de texto e instrucciones conversacionales (pipeline text-generation, tag conversational).
+- Razonamiento, generacion de codigo y matematicas inherentes al modelo base Llama 3.1 8B Instruct (no se aportan datos especificos en la ficha).
+- Contexto largo de hasta 128.000 tokens para tareas de resumen, extraccion y conversacion multi-turno.
+- Compatibilidad con endpoints y text-generation-inference, segun los tags del repo.
+- Capacidades multilingues heredadas del modelo base (no detalladas en la informacion disponible).
+- No se documenta soporte explicito de tool calling, agentes, vision, audio ni modo thinking en la ficha proporcionada.
 
 ## Casos de uso
 
-- Servicio de chat de bajo coste en produccion: se despliega con `vllm serve Xylolabs/Llama-3.1-8B-Instruct-NVFP4 --quantization modelopt_fp4` sobre una NVIDIA H200 o DGX Spark, ocupando 6,0 GB de pesos y liberando memoria para batches grandes o cache KV.
-- Evaluacion comparativa de precision de cuantizaciones: uso como punto de referencia NVFP4 frente a BF16, GGUF Q4 y otras variantes, gracias a los datos de divergencia KL y top-1 ya publicados en el repositorio.
-- Infraestructura con GPUs Blackwell: despliegue donde el soporte de FP4 es nativo y se busca el mayor throughput por vatio para un modelo de 8B.
-- Prototipado de aplicaciones conversacionales de bajo presupuesto de VRAM: permitir multiples instancias del modelo (por ejemplo, varias copias para A/B testing de prompts) en una sola GPU.
-- Serving compatible con OpenAI: exponer el modelo como endpoint chat completions para consumo desde aplicaciones backend o SDK estándar.
-- Pruebas de reentrenamiento ligero (LoRA/QLoRA): el repositorio usa safetensors y transformers, por lo que puede cargarse en pipelines de ajuste, aunque el soporte de LoRA sobre NVFP4 no esta documentado y requiere verificacion.
+- Despliegue economico de un asistente conversacional en una unica GPU NVIDIA Hopper o Blackwell: al ocupar 6,03 GB, cabe junto a otros modelos o con margen amplio de memoria, y se sirve con `vllm serve --quantization modelopt_fp4`.
+- Atencion al cliente automatizada con conversaciones multi-turno extensas: el contexto de 128.000 tokens permite mantener historiales largos y documentos de referencia en el mismo prompt.
+- Procesado de documentacion tecnica y extraccion de informacion: el contexto largo y la cuantizacion reducida abaratan el coste de memoria en tareas por lotes.
+- Generacion y revision de codigo en pipelines de CI/CD: un modelo instructivo de 8B con 91,67% de acuerdo top-1 frente a BF16 mantiene calidad cercana al original con menos memoria.
+- Prototipado y evaluacion en DGX Spark: la model card reporta perplejidad de 11,6 y 13,0 en WikiText-2 y held-out sobre DGX Spark, lo que permite ejecutar evaluaciones locales sin servidor dedicado.
+- Servicio multi-modelo en endpoints compartidos: el tamano reducido permite coexistir con otros modelos en una plataforma de inferencia compatible con endpoints y text-generation-inference.
+- Investigacion sobre cuantizacion NVFP4: el repositorio incluye BENCHMARKS.md, accuracy-by-size.csv y graficas de KL y top-1 por tamano de archivo, utiles para comparar cuantizaciones.
 
 ## Benchmarks y rendimiento
 
-Los datos de fidelidad publicados por el autor (comparacion frente a BF16 con las escalas que aplica vLLM):
+Metricas de fidelidad frente a BF16 reportadas en la model card (80 ventanas WikiText-2, 39 de chat y 40 de held-out, 512 tokens, con las escalas de pesos que aplica vLLM):
 
-| Metrica | NVFP4 (Xylolabs) | BF16 |
-|---|---|---|
-| Tamano del modelo | 6,03 GB | No disponible |
-| Divergencia KL WikiText-2 | 0,03424 | 0 (referencia) |
-| Divergencia KL chat | 0,03006 | 0 (referencia) |
-| Divergencia KL held-out | 0,03335 | 0 (referencia) |
-| Divergencia KL media | 0,03255 | 0 (referencia) |
-| Coincidencia top-1 | 91,67% | 100% (referencia) |
-| Respuestas correctas | 6/7 (BF16: 6/7) | 6/7 |
-| Perplejidad WikiText-2 (H200) | 11,7 | 11,3 |
-| Perplejidad WikiText-2 (DGX Spark) | 11,6 | 11,3 |
-| Perplejidad held-out (H200) | 13,0 | 12,7 |
-| Perplejidad held-out (DGX Spark) | 13,0 | 12,7 |
+| Cuantizacion | Tamano | WikiText-2 KL | Chat KL | Held-out KL | KL media | Top-1 | Respuestas |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Xylolabs NVFP4 (W4A16) | 6,03 GB | 0,03424 | 0,03006 | 0,03335 | 0,03255 | 91,67% | 6/7 (BF16: 6/7) |
 
-No se han publicado resultados de benchmarks de tareas estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Perplejidad servida en vLLM:
+
+| Modelo y hardware | Redondeo | Perplejidad WikiText-2 | Perplejidad held-out |
+|---|---|---:|---:|
+| Xylolabs NVFP4, NVIDIA H200 | solo pesos | 11,7 | 13,0 |
+| BF16, NVIDIA H200 | - | 11,3 | 12,7 |
+| Xylolabs NVFP4, NVIDIA DGX Spark | solo pesos | 11,6 | 13,0 |
+| BF16, NVIDIA DGX Spark | - | 11,3 | 12,7 |
+
+Con activaciones de 4 bits adicionales, la perplejidad en DGX Spark sube a 12,2 (WikiText-2) y 13,8 (held-out). No se reportan MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio pesa 6,0 GB en safetensors; a eso hay que sumar cache KV y overhead del runtime. Con 512 tokens de contexto y batch pequeno, un presupuesto razonable es de 8 a 12 GB, aunque no se han publicado cifras de VRAM en inferencia.
-- GPU recomendadas: NVIDIA H200 (verificado por el autor), NVIDIA DGX Spark (verificado por el autor) y, en general, GPUs Blackwell con soporte de FP4. La ejecucion con `--quantization modelopt_fp4` en vLLM 0.35.0 esta probada en H200.
-- Cabe en GPUs consumer: no confirmado. El tamaño de pesos (6 GB) sugiere que podria caber en GPUs con 8 GB o mas, pero el kernel FP4 no esta documentado para Ampere/Ada (RTX 4090) en esta ficha; habria que validarlo. No hay soporte documentado de llama.cpp/Ollama para NVFP4.
-- Opciones de despliegue: vLLM con `--quantization modelopt_fp4`; carga directa con transformers; TGI listado en tags; compatible con endpoints estilo OpenAI.
-- Latencia y throughput: no disponible. No se publican cifras de tokens por segundo.
+- VRAM estimada para inferencia: el repositorio ocupa 6,03 GB en disco; la VRAM en ejecucion es algo mayor por el cache KV y el overhead de vLLM, aunque no se proporciona una cifra exacta.
+- GPU compatibles: la model card cita NVIDIA H200 (vLLM 0.35.0, un solo H200) y NVIDIA DGX Spark; el formato NVFP4 esta asociado a arquitecturas Hopper y Blackwell.
+- Cabe en GPU consumer: no se especifica; NVFP4 con `modelopt_fp4` en vLLM no esta documentado para RTX 4090 en la informacion disponible.
+- Opciones de despliegue: vLLM es la unica ruta documentada (`vllm serve Xylolabs/Llama-3.1-8B-Instruct-NVFP4 --quantization modelopt_fp4`). El repo esta etiquetado como compatible con endpoints y text-generation-inference. No se documenta soporte de llama.cpp, Ollama ni TGI para este formato.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Peso |
+| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Estado |
 |---|---|---|---|---|---|
-| Llama-3.1-8B-Instruct-NVFP4 (Xylolabs) | ~8B (no verificado) | No disponible | Llama 3.1 Community | Hugging Face, vLLM | 6,03 GB (FP4) |
-| Llama-3.1-8B-Instruct (Meta, BF16) | 8B | No disponible en esta ficha | Llama 3.1 Community | Hugging Face, amplio ecosistema | Safetensors BF16 (mayor que 6 GB) |
-| Cuantizaciones GGUF (Q4/Q8) de Llama 3.1 8B | 8B | Depende del runner | Llama 3.1 Community | llama.cpp, Ollama, LM Studio | Tamanos variables, ejecutables en CPU |
-| Cuantizaciones AWQ/GPTQ INT4 de Llama 3.1 8B | 8B | Depende del runner | Llama 3.1 Community | vLLM, TGI | Tamanos variables, sin soporte nativo FP4 |
+| Xylolabs Llama-3.1-8B-Instruct-NVFP4 | 8.000M (base) | 128.000 tokens (base) | NVFP4 W4A16, 6,03 GB, safetensors | Llama 3.1 Community | Publicado en HF, 612 descargas |
+| meta-llama/Llama-3.1-8B-Instruct | 8.000M | 128.000 tokens | BF16 safetensors, ~16 GB | Llama 3.1 Community | Modelo base oficial |
+| Otras cuantizaciones del mismo base (4 bits) | 8.000M | 128.000 tokens | P.ej. GGUF/INT4 | Segun autor | No disponibles en la informacion |
 
-La ventaja de este modelo es el uso de FP4 nativo en hardware Blackwell/Hopper con kernels optimizados en vLLM; la desventaja es la dependencia de hardware NVIDIA especifico y la falta de soporte en runtimes consumer como llama.cpp.
+No se dispone en la informacion proporcionada de datos comparativos con alternativas de otro autor ni de sus metricas de fidelidad.
 
 ## Limitaciones y advertencias
 
-- Es una cuantizacion W4A16: la perdida de precision, aunque pequena (KL media 0,03255), existe y puede acumularse en tareas largas o delicadas. La model card advierte que activar cuantizacion de activaciones a 4 bits degrada mas la perplejidad (12,2 y 13,8 en DGX Spark en lugar de 11,6 y 13,0).
-- Riesgo de alucinacion: heredado del Llama 3.1 8B Instruct base; no hay mitigacion especifica en la cuantizacion.
-- Licencia Llama 3.1 Community: uso comercial permitido bajo condiciones, con Acceptable Use Policy (archivo `USE_POLICY.md`) y requisito de mencion "Built with Llama"; conviene revisar las clausulas antes de produccion.
-- El recuento de parametros y el tamano del modelo no estan verificados oficialmente; no se deben inferir cifras de VRAM a partir de ellos sin validacion.
-- La ultima actualizacion (2026-12-22) reemplaza los pesos y elimina escalas de activacion; versiones anteriores del repositorio pueden ser incompatibles.
-- Hardware requerido: no hay garantia de funcionamiento en GPUs sin soporte FP4 nativo (Ampere/Ada) ni en CPU.
-- No se documentan idiomas soportados ni evaluaciones multilingues especificas.
-- No hay benchmarks de tareas de razonamiento, codigo o matematicas en la informacion disponible; no se debe asumir rendimiento superior al modelo base.
+- Riesgo de alucinacion y sesgos: hereda los del modelo base Llama 3.1 8B Instruct, que no se detallan en la ficha.
+- Idiomas: la ficha no enumera idiomas soportados; el rendimiento en idiomas distintos del ingles puede degradarse respecto al BF16 original y no se han publicado metricas por idioma.
+- Cuantizacion: W4A16 degrada ligeramente la calidad (KL media 0,03255 y 91,67% de acuerdo top-1); usar activaciones de 4 bits empeora la perplejidad en DGX Spark (12,2 y 13,8).
+- Restricciones de licencia: Llama 3.1 Community License con politica de uso aceptable (USE_POLICY.md); se deben cumplir sus condiciones para uso comercial.
+- Compatibilidad: solo documentada en vLLM con `--quantization modelopt_fp4` y hardware NVIDIA; no se garantiza su funcionamiento en otros motores ni en GPU sin soporte NVFP4.
+- Versiones de archivos: el 22 de diciembre de 2026 se reemplazaron ambos shards; descargas anteriores pueden contener escalas de activacion obsoletas.
+- Parametros: el recuento de parametros del repo no esta verificado y no debe usarse para inferir el tamano de los pesos ni la VRAM.
 
 ## Enlaces
 
-- [Hugging Face: Xylolabs/Llama-3.1-8B-Instruct-NVFP4](https://huggingface.co/Xylolabs/Llama-3.1-8B-Instruct-NVFP4)
-- [Modelo base: meta-llama/Llama-3.1-8B-Instruct](https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct)
-- [Guia de ejecucion en Model Zoo de Xylolabs](https://modelzoo.xylolabs.com/m/llama-3.1-8b-instruct-nvfp4/)
-- [Repositorio vllm-project/vllm](https://github.com/vllm-project/vllm)
-- [BENCHMARKS.md](https://huggingface.co/Xylolabs/Llama-3.1-8B-Instruct-NVFP4/blob/main/BENCHMARKS.md)
-- [accuracy-by-size.csv](https://huggingface.co/Xylolabs/Llama-3.1-8B-Instruct-NVFP4/blob/main/accuracy-by-size.csv)
-- [Repositorio tensix-bfp-gptq de Xylolabs](https://github.com/XylolabsInc/tensix-bfp-gptq)
+- Hugging Face: https://huggingface.co/Xylolabs/Llama-3.1-8B-Instruct-NVFP4
+- Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
+- Guia Model Zoo: https://modelzoo.xylolabs.com/m/llama-3.1-8b-instruct-nvfp4/
+- Repositorio vLLM: https://github.com/vllm-project/vllm
+- Repositorio tensix-bfp-gptq de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Benchmark completo: https://huggingface.co/Xylolabs/Llama-3.1-8B-Instruct-NVFP4/blob/main/BENCHMARKS.md
+- Datos de precision por tamano: https://huggingface.co/Xylolabs/Llama-3.1-8B-Instruct-NVFP4/blob/main/accuracy-by-size.csv

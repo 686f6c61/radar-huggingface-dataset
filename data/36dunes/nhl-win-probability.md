@@ -1,88 +1,93 @@
 # 36Dunes/nhl-win-probability
 
 ## Resumen
-`36Dunes/nhl-win-probability` es un modelo tabular de clasificacion binaria de scikit-learn que estima la probabilidad de que el equipo local gane un partido de la NHL, incluyendo prorroga y penaltis. Lo desarrolla el usuario 36Dunes (organizacion 36Dunes) y se distribuye como un pipeline serializado en `model.joblib` dentro de un repositorio de Hugging Face.
+`36Dunes/nhl-win-probability` (logit-v2) es un modelo de clasificación tabular publicado por el autor 36Dunes que estima la probabilidad de que el equipo local gane un partido de la NHL, incluyendo prórroga y tanda de penaltis. No es una red neuronal ni un modelo de lenguaje: se trata de una regresión logística regularizada implementada como pipeline de scikit-learn y serializada en un fichero `joblib`. Se reentrena cada mañana; la versión publicada está ajustada con 17.661 partidos hasta el 22 de diciembre de 2026.
 
-No es un modelo de lenguaje ni una red neuronal profunda: es una regresion logistica regularizada entrenada sobre 19 variables derivadas de estadisticas de equipo y de alineacion esperada (`elo_diff`, `xgd_10_diff`, `gsax_40_diff`, `roster_diff`, entre otras). El modelo se reentrena cada manana; la version publicada corresponde a un ajuste sobre 17.650 partidos hasta el 21 de diciembre de 2026.
-
-Su relevancia es practica: ofrece una linea base interpretable y ligera para modelar resultados de la NHL, con un backtest walk-forward documentado (log loss 0,6644 y precision del 59,2 % sobre unos 12.200 partidos desde la temporada 2017-18). Es una referencia util para comparar frente a modelos de mercado o aproximaciones de aprendizaje profundo.
+Su relevancia radica en ser un artefacto reproducible y transparente de analítica deportiva, con un backtest walk-forward documentado desde la temporada 2017-18 sobre unos 12.200 partidos (log loss 0.6644 y exactitud del 59,2%). Incorpora 19 características, entre ellas diferencias de Elo, descanso, back-to-back, indicadores de xG, goles y victorias en ventanas de 10 y 40 partidos, y una diferencia de alineación esperada (`roster_diff`). El repositorio no incluye pesos de red, ni tokenizador, ni ventana de contexto: es un estimador tabular de probabilidad binaria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Regresion logistica regularizada (pipeline de scikit-learn) |
-| Parametros totales | no disponible (coeficientes por variable; el numero exacto no se publica) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada tabular de 19 caracteristicas por partido) |
-| Tipos de cuantizacion | no disponible (serializacion joblib/pickle, sin cuantizacion) |
-| Idiomas soportados | no disponible (no procesa texto) |
+| Arquitectura | Regresión logística regularizada (pipeline de scikit-learn, clasificación tabular binaria) |
+| Parametros totales | No disponible (el número de coeficientes es igual al de características tras preprocesado en el pipeline; el autor no reporta la cifra) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (no aplica: modelo tabular, recibe una fila de 19 características) |
+| Tipos de cuantizacion | No disponible (no aplica) |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | `model.joblib` (pickle de joblib con diccionario: `model`, `features`, `version`, `trained_through`, `n_train`) |
+| Formato de pesos | Fichero `model.joblib` (pickle con un diccionario que contiene `model`, `features`, `version`, `trained_through` y `n_train`); biblioteca scikit-learn |
+| Fecha de ajuste | Hasta 2026-12-22 (17.661 partidos) |
+| Pipeline HF | tabular-classification |
+| Dataset de entrenamiento | jjerlee/nhl-analytics |
+| Tamaño del repositorio | 0.0 GB (indicado en Hugging Face) |
+| Descargas / likes | 0 / 0 |
 
 ## Arquitectura y entrenamiento
-El modelo es una regresion logistica con regularizacion implementada como pipeline de scikit-learn. La salida es una probabilidad de victoria del equipo local en un partido de la NHL, contabilizando prorroga y tanda de penaltis como resultado final del partido. Las 19 caracteristicas de entrada son: `elo_diff`, `rest_diff`, `home_b2b`, `away_b2b`, `playoff`, `season_progress`, `gd_10_diff`, `xgd_10_diff`, `xg_share_10_diff`, `hd_share_10_diff`, `gsax_10_diff`, `win_10_diff`, `gd_40_diff`, `xgd_40_diff`, `xg_share_40_diff`, `hd_share_40_diff`, `gsax_40_diff`, `win_40_diff` y `roster_diff`.
+El modelo es una regresión logística regularizada encapsulada en un pipeline de scikit-learn, orientada a predecir la probabilidad de victoria del equipo local en un partido de la NHL. La salida es una probabilidad en el intervalo [0, 1] sobre la variable binaria "gana el local", considerando también los resultados de prórroga y tanda de penaltis. El proceso de reentrenamiento es incremental y programado: el autor indica que el fichero se reajusta cada mañana, y la versión publicada se entrenó con 17.661 partidos hasta el 22 de diciembre de 2026.
 
-El entrenamiento se realiza con 17.650 partidos hasta el 21 de diciembre de 2026 y el proceso se ejecuta cada manana para actualizar el ajuste. El dataset de referencia declarado es `jjerlee/nhl-analytics`. No se documenta uso de validacion cruzada, calibracion adicional, RLHF ni tecnicas de aprendizaje profundo. La caracteristica `roster_diff` exige conocer la alineacion esperada de cada equipo, por lo que el modelo no puede inferirse solo con estadisticas agregadas de equipo.
+Las 19 características de entrada son `elo_diff`, `rest_diff`, `home_b2b`, `away_b2b`, `playoff`, `season_progress`, `gd_10_diff`, `xgd_10_diff`, `xg_share_10_diff`, `hd_share_10_diff`, `gsax_10_diff`, `win_10_diff`, `gd_40_diff`, `xgd_40_diff`, `xg_share_40_diff`, `hd_share_40_diff`, `gsax_40_diff`, `win_40_diff` y `roster_diff`. La especificación completa de su cálculo está en `nhlpred/features.py` del repositorio de código. El autor advierte de que `roster_diff` requiere la alineación esperada de cada equipo, por lo que el modelo no puede usarse únicamente con estadísticas agregadas de equipo. No se documenta el uso de refuerzo con feedback humano, DPO ni técnicas de RL; tampoco se detalla el esquema de regularización, los hiperparámetros concretos ni la composición exacta del conjunto de entrenamiento más allá del número total de partidos.
 
 ## Capacidades
-- Clasificacion binaria tabular: probabilidad de victoria del equipo local en un partido de la NHL.
-- Manejo explicito de contexto de calendario: diferencia de descanso (`rest_diff`), partidos en dias consecutivos (`home_b2b`, `away_b2b`), condicion de playoff y progreso de temporada.
-- Incorporacion de metricas avanzadas: diferencial de goles, goles esperados (xGD), cuota de xG, cuota de ocasiones de alta peligrosidad (HD share), goles salvados por encima de la expectativa (GSAx) y rachas de victorias en ventanas de 10 y 40 partidos.
-- Integracion de alineacion esperada mediante `roster_diff`.
-- No dispone de generacion de texto, razonamiento simbolico, codigo, vision, audio, tool calling ni capacidades de agente.
-- No tiene soporte multilingue ni procesamiento de lenguaje natural.
+- Clasificación tabular binaria: devuelve la probabilidad de victoria del equipo local a partir de 19 variables numéricas y binarias.
+- Cálculo de un diferencial de Elo entre local y visitante y su incorporación directa al modelo.
+- Modelado del efecto del descanso y de partidos en días consecutivos (back-to-back) por ambos equipos.
+- Indicador de partido de playoff y de progreso de la temporada (`season_progress`).
+- Uso de métricas avanzadas de rendimiento en ventanas de 10 y 40 partidos: diferencia de goles, xG, cuota de xG, cuota de tiros de alta peligrosidad, GSAx y victorias.
+- Uso de una diferencia de alineación esperada (`roster_diff`), que exige disponer de las alineaciones probables.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, generación de texto, visión ni audio.
+- No tiene capacidades multilingües declaradas, al no ser un modelo de lenguaje.
 
 ## Casos de uso
-- Analisis previo al partido en un panel web: consultar la probabilidad de victoria local para cada enfrentamiento del dia, alimentando un cuadro de mando similar al publicado en `nhl.36dunes.com`.
-- Comparacion frente a cuotas de mercado: dado que la model card reporta log loss del modelo (0,6722) frente al mercado (0,6687) en partidos con moneyline pre-partido, el modelo sirve para detectar discrepancias y estudiar eficiencia de mercados.
-- Backtesting de estrategias de apuestas o de trading deportivo: la salida probabilistica calibrada permite simular rendimiento con series historicas de cuotas.
-- Sistemas de alertas y notificaciones: generar avisos cuando la probabilidad supera un umbral configurable (por ejemplo, equipos locales con mas del 60 % de probabilidad).
-- Analisis de factores: al ser un modelo lineal con coeficientes interpretables, permite cuantificar el peso de variables como el Elo, el descanso o el GSAx en la probabilidad final.
-- Investigacion academica o didactica sobre modelos tabulares para deportes: sirve como linea base reproducible para comparar con GBDT, redes neuronales o modelos de series temporales.
-- Integracion en pipelines internos de analitica deportiva: el formato joblib y la licencia MIT facilitan su inclusion en servicios Python de baja latencia.
-- Evaluacion de efectos de la alineacion: el uso de `roster_diff` permite estudiar como las bajas o rotaciones afectan a la probabilidad de victoria, siempre que se disponga de alineaciones esperadas.
+- Evaluación de apuestas o mercados de predicción: el modelo produce una probabilidad implícita que puede compararse con la cuota del mercado; el autor reporta que, en partidos con línea de apuestas prepartido, el mercado obtiene 0.6687 de log loss frente a 0.6722 del modelo, lo que permite detectar discrepancias antes de decidir.
+- Analítica interna de un equipo o medio deportivo: estimar la probabilidad de victoria local partido a partido a partir de datos de xG, descanso y Elo para alimentar paneles o informes previos.
+- Backtesting de estrategias de trading deportivo: el repositorio documenta un backtest walk-forward desde 2017-18 con unos 12.200 partidos, útil como referencia reproducible para validar reglas de apuesta.
+- Sistemas de seguimiento en directo prepartido: al reentrenarse cada mañana, el modelo puede regenerar predicciones diarias para la cartelera del día con un coste computacional muy bajo.
+- Investigación académica sobre eficiencia de mercados deportivos: la calibración reportada (log loss 0.6644, exactitud 59,2%) permite contrastar hipótesis sobre la incorporación de información en las cuotas.
+- Integración en pipelines de datos deportivos: al ser un `joblib` de scikit-learn, se puede cargar en Python y exponer como servicio HTTP para alimentar aplicaciones de aficionados o medios.
+- Docencia sobre modelos de clasificación tabular y validación temporal: es un ejemplo compacto de pipeline de scikit-learn con backtest walk-forward y 19 variables explicativas.
 
 ## Benchmarks y rendimiento
-Datos reportados en la model card del autor, procedentes de un backtest walk-forward desde la temporada 2017-18 (aproximadamente 12.200 partidos):
+El autor solo publica métricas del backtest walk-forward desde la temporada 2017-18 (unos 12.200 partidos):
 
-| Metrica | Modelo | Mercado (en partidos con moneyline pre-partido) |
+| Metrica | Modelo (logit-v2) | Mercado (partidos con línea prepartido) |
 |---|---|---|
 | Log loss | 0,6644 | 0,6687 |
-| Precision (accuracy) | 59,2 % | no disponible |
-| Log loss en partidos con moneyline | 0,6722 | 0,6687 |
+| Log loss en partidos con línea | 0,6722 | 0,6687 |
+| Exactitud | 59,2 % | No disponible |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que no aplican a este tipo de modelo.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.), al no tratarse de un modelo de lenguaje.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: practicamente nula; el modelo es un pipeline de scikit-learn con 19 caracteristicas y puede ejecutarse en CPU.
-- GPU recomendadas: ninguna necesaria. Cualquier CPU moderna es suficiente para inferencia en lotes grandes.
-- Cabe en hardware consumer: si, en cualquier portatil o incluso en un entorno sin GPU.
-- Opciones de despliegue: carga directa con `joblib.load` en Python, servido mediante FastAPI o Flask, o integracion en pipelines de scikit-learn. No se soporta vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
-- Latencia y throughput estimados: no disponibles en la model card; por la naturaleza del modelo, se espera un coste de inferencia del orden de microsegundos por muestra en CPU.
+- VRAM: no requiere GPU; el modelo es un pipeline de regresión logística sobre 19 características y se ejecuta en CPU.
+- GPU recomendadas: no aplica; cualquier CPU sirve para inferencia en lote o en tiempo real.
+- ¿Cabe en GPU de consumo? No aplica: no necesita GPU.
+- Opciones de despliegue: carga directa con `joblib.load` desde scikit-learn en Python; exposición mediante FastAPI o Flask; integración en pipelines de datos; no es compatible con vLLM, llama.cpp, Ollama ni TGI, que son entornos para modelos de lenguaje.
+- Latencia y throughput: no publicados por el autor; por la naturaleza del modelo (pipeline lineal sobre 19 variables), la inferencia por fila es del orden de microsegundos a milisegundos en CPU.
+- Almacenamiento: el repositorio ocupa 0.0 GB según Hugging Face, lo que refleja el reducido tamaño del `joblib`.
 
 ## Comparativa con modelos similares
-No se dispone de informacion publica en la model card sobre modelos comparables especificos para probabilidad de victoria en la NHL. Como referencias genericas de la misma categoria (clasificacion tabular deportiva), podrian considerarse modelos GBDT como XGBoost o LightGBM y el propio mercado de apuestas como baseline, pero no se han encontrado datos numericos comparables en la informacion proporcionada.
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Caracteristicas de entrada | Backtest publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| 36Dunes/nhl-win-probability | no disponible (regresion logistica) | no aplica (tabular) | log loss 0,6644 / accuracy 59,2 % en backtest | MIT | Hugging Face, joblib |
-| Mercado (moneyline pre-partido) | no aplica | no aplica | log loss 0,6687 (referencia) | no aplica | Cuotas publicas |
-| Otros modelos NHL | no disponible | no disponible | no disponible | no disponible | no disponible |
+| 36Dunes/nhl-win-probability (logit-v2) | Regresión logística (scikit-learn) | 19 variables (Elo, descanso, xG, alineación) | Log loss 0,6644 y exactitud 59,2 % en unos 12.200 partidos | MIT | Hugging Face y GitHub |
+| Modelo de mercado (moneyline implícita) | Precio de mercado | No aplica | Log loss 0,6687 en partidos con línea | No aplica | Cuotas públicas de casas de apuestas |
+| Otros modelos de probabilidad NHL | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se han identificado otros modelos públicos comparables en la información proporcionada; la única referencia de comparación es la línea de apuestas prepartido empleada por el propio autor.
 
 ## Limitaciones y advertencias
-- Riesgo de seguridad en la carga: `model.joblib` es un pickle de joblib; debe cargarse unicamente si se confia en el repositorio de origen, tal como advierte el propio autor.
-- Dependencia de la alineacion esperada: la caracteristica `roster_diff` requiere conocer la alineacion prevista de cada equipo. Sin esa informacion, el modelo no puede aplicarse a partir de estadisticas de equipo.
-- Rendimiento inferior al mercado: en los partidos con moneyline pre-partido, el log loss del modelo (0,6722) es ligeramente peor que el del mercado (0,6687). No debe interpretarse como una fuente de ventaja sistematica.
-- Sin capacidades de lenguaje: no procesa texto, informes de lesionados ni noticias; toda la informacion debe llegar ya estructurada en las 19 caracteristicas.
-- Entrenamiento limitado a la NHL masculina y a la ventana documentada (hasta 2026-12-21); el rendimiento fuera de esa liga o en contextos no representados no esta validado.
-- Sin datos publicados sobre sesgos, calibracion por segmentos (por ejemplo, equipos concretos o fases de temporada) ni comportamiento en partidos con alineaciones incompletas.
-- Licencia MIT: permite uso comercial y modificaciones, pero no incluye garantias ni datos de entrenamiento adicionales mas alla de la referencia al dataset `jjerlee/nhl-analytics`.
+- `roster_diff` depende de la alineación esperada de cada equipo; el modelo no puede aplicarse solo con estadísticas agregadas, lo que limita su reutilización fuera de un pipeline que obtenga alineaciones probables.
+- El fichero `model.joblib` es un pickle: solo debe cargarse si se confía en el repositorio, por el riesgo de ejecución de código arbitrario al deserializarlo.
+- La exactitud reportada (59,2 %) y el log loss (0,6644) indican una capacidad predictiva modesta; el modelo no supera al mercado en los partidos con línea prepartido (0,6722 frente a 0,6687).
+- El backtest es walk-forward desde 2017-18, pero no se documentan intervalos de confianza ni análisis de calibración por segmentos (por ejemplo, playoffs o back-to-backs), lo que limita la evaluación del riesgo.
+- El autor no publica sesgos conocidos ni análisis de deriva; el reentrenamiento diario ayuda a mitigar la deriva, pero no hay información sobre monitorización.
+- Licencia MIT: permite uso comercial y modificación con atribución y sin garantía; no hay restricciones adicionales declaradas.
+- No es un modelo de lenguaje: no genera texto, no razona y no admite instrucciones en lenguaje natural. Cualquier caso de uso debe plantearse como clasificación tabular.
+- Los idiomas soportados figuran como no disponibles, coherentemente con la ausencia de capacidades lingüísticas.
 
 ## Enlaces
 - Hugging Face: https://huggingface.co/36Dunes/nhl-win-probability
-- Predicciones en vivo y registro de rendimiento: https://nhl.36dunes.com
-- Codigo fuente: https://github.com/seacoastcreates/nhl-predictor
-- Dataset de referencia: https://huggingface.co/datasets/jjerlee/nhl-analytics
-- Paper: no disponible
-- Blog o demo adicional: no disponible
+- Predicciones en vivo y registro de resultados: https://nhl.36dunes.com
+- Código fuente: https://github.com/seacoastcreates/nhl-predictor
+- Dataset de entrenamiento: https://huggingface.co/datasets/jjerlee/nhl-analytics

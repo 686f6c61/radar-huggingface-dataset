@@ -2,99 +2,121 @@
 
 ## Resumen
 
-mia-evidence-2b es un modelo de extraccion de evidencia linguistica para analisis de sentimiento en chino, desarrollado por el usuario leafiy dentro del proyecto Mia. Su tarea no es clasificar el sentimiento, sino recibir una frase corta en chino junto con una actitud global ya decidida (positiva, negativa o neutra, presumiblemente por otro componente de la serie llamado mia-decider-2b) y devolver las palabras concretas del texto que sustentan esa actitud, etiquetadas y con su polaridad.
+Mia Evidence 2B es un modelo de 2.000 millones de parámetros derivado de Qwen/Qwen3.5-2B mediante un ajuste fino con LoRA, desarrollado por el autor leafiy dentro de la serie Mia de modelos de análisis de sentimiento en chino. Su tarea no es clasificar el sentimiento global de un texto, sino localizar en el texto original los fragmentos que sustentan una valoración, indicar la polaridad propia de cada fragmento y determinar su dirección de contribución al conjunto de la frase, además de clasificar el patrón expresivo (por ejemplo, negación, inversión o concesión) en una de doce categorías.
 
-El modelo parte del base Qwen/Qwen3.5-2B, sobre el que se aplico un ajuste de baja jerarquia (LoRA) cuyos pesos se fusionaron posteriormente en el modelo final en bf16. Se distribuye con licencia Apache 2.0 y un tamano de repositorio de 4,4 GB, coherente con un modelo de aproximadamente 2.000 millones de parametros en precision bf16.
+El modelo resuelve un problema concreto del análisis de opiniones: una palabra positiva dentro de una estructura negativa puede contribuir negativamente a la frase, y un texto con sentimiento global neutro puede contener simultáneamente fragmentos positivos y negativos. Mia Evidence devuelve hasta cinco fragmentos de evidencia en formato estructurado, con campos como `evidence[].word`, `evidence[].reason.polarity`, `evidence[].contribution` y `logic.pattern`.
 
-La relevancia de esta ficha es acotada: se trata de un modelo muy especializado, de nicho, solo para chino, sin descargas ni interacciones en el momento de la consulta, y cuya utilidad practica depende de integrarse en una cadena mas amplia de procesamiento. Aporta, eso si, un enfoque poco habitual: explicabilidad a nivel de token en lugar de una simple etiqueta de sentimiento.
+Es relevante por su eficiencia y su enfoque de generación directa: frente a una aproximación inicial basada en selección entre candidatos (unos 12.500 tokens de entrada y 0,9 textos por segundo), la versión publicada genera la salida estructurada de forma directa y alcanza unos 15 textos por segundo en una RTX 4090. El modelo se publica con licencia Apache-2.0 y pesos en BF16 de aproximadamente 4,4 GB. La model card no indica la longitud de contexto del modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen3.5-2B) con adaptacion LoRA fusionada |
-| Parametros totales | aproximadamente 2.000 millones (derivado del modelo base; no confirmado en la model card) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en bf16) |
-| Idiomas soportados | chino (zh) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer decoder-only generativo (base Qwen/Qwen3.5-2B), clase `Qwen3_5ForConditionalGeneration` |
+| Parametros totales | 2B (modelo base Qwen3.5-2B); no disponible el recuento exacto tras el ajuste |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos publicados en BF16; no se documentan cuantizaciones GGUF/AWQ/GPTQ) |
+| Idiomas soportados | Chino (zh) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (BF16, ~4,4 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del base Qwen/Qwen3.5-2B, un transformer decoder-only de la familia Qwen, y se ha especializado mediante un ajuste de baja jerarquia (LoRA) cuyos pesos se fusionaron en el modelo final, exportado en bf16. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; solo indica que la tarea se aprende por adaptacion sobre el base.
+El modelo parte de Qwen/Qwen3.5-2B, un transformer generativo decoder-only, y se especializa mediante ajuste fino supervisado con adaptadores de bajo rango. Según la model card, se entrenó LoRA de rango 32 sobre 186 capas lineales del tronco de texto, con aproximadamente 33 millones de parámetros entrenables, tasa de aprendizaje 1e-4 y 3 épocas (714 pasos en total, unos 219 segundos en una RTX 4090). Tras el entrenamiento, el incremento LoRA se fusionó en los pesos publicados, por lo que la inferencia no requiere cargar adaptadores.
 
-La innovacion principal no es arquitectonica sino de formulacion del problema: el modelo produce una salida estructurada con hasta 5 palabras de evidencia extraidas literalmente del texto original, cada una con direccion de contribucion, una de 28 etiquetas de categoria lexica y su polaridad intrinseca, mas un patron expresivo entre 12 clases (afirmacion directa, inversion por negacion, inversion ironica, refuerzo de grado, contraste emocional, enunciado neutro, concesion, pregunta retorica, urgencia condicional, marcador discursivo, expresion idiomatica global y descripcion de estado objetivo), junto con un indicador de negacion veritativa y la frase detonante clave. La configuracion de plantilla de entrada y tabla de etiquetas esta en `final/evidence-config.json`.
+Los datos de entrenamiento proceden del conjunto de entrenamiento de clasificación de la serie Mia: 1.400 muestras negativas, 1.400 positivas y 1.200 neutras, anotadas por el sistema Luna; 3.800 se usaron para entrenamiento y 200 para desarrollo, con un conjunto de test de 400 textos extraído de forma independiente (826 fragmentos de referencia). La entrada combina el texto original y la actitud global prevista (positiva, negativa o neutra), formateada mediante la plantilla definida en `final/evidence-config.json`. La salida es un objeto estructurado con hasta cinco fragmentos, categoría de palabra, polaridad léxica, dirección de contribución y patrón lógico de la frase (incluyendo marcadores de negación y de giro). La model card no menciona RLHF ni DPO; el procedimiento descrito es un ajuste supervisado sobre anotaciones.
 
 ## Capacidades
 
-- Extraccion de palabras de evidencia: identifica hasta 5 terminos del texto de entrada que sustentan la actitud global, siempre copiados literalmente del original.
-- Etiquetado lexico fino: asigna a cada evidencia una de 28 categorias de palabra y su polaridad intrinseca.
-- Clasificacion de patron expresivo: distingue 12 patrones retoricos y pragmaticos, incluidos ironia, negacion, concesion y refuerzo de grado.
-- Deteccion de negacion veritativa y de frase detonante clave.
-- Generacion de salida estructurada consumible por programas (formato definido por la configuracion del proyecto).
-- Inferencia determinista con decodificacion greedy (do_sample=False) segun el ejemplo de uso.
-- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento extendido.
+- Extracción de fragmentos de evidencia: localiza hasta cinco segmentos literales del texto que sustentan la valoración global.
+- Anotación de polaridad léxica frente a dirección de contribución: distingue la carga propia de una palabra (`reason.polarity`) de su efecto en el contexto (`contribution`), lo que permite tratar negaciones e inversiones.
+- Clasificación de patrones expresivos en 12 categorías (`logic.pattern`), con marcadores de negación (`logic.negation`) y de giro (`logic.pivot`).
+- Identificación de textos con evaluaciones mixtas (positivas y negativas coexistiendo en la misma frase).
+- Generación estructurada directa en formato JSON a partir de la plantilla del modelo.
+- Ajuste condicionado por la actitud global: admite como entrada la etiqueta positiva, negativa o neutra.
+- Capacidad multilingüe: no disponible; la model card solo declara chino.
+- Soporte de tool calling y de agentes: no disponible en la documentación.
+- Modo de razonamiento: el ejemplo de la model card desactiva las etiquetas think en la plantilla de chat (`enable_thinking=False`), por lo que el uso previsto es sin razonamiento explícito.
 
 ## Casos de uso
 
-- Analisis de resenas de comercio electronico: dado un comentario corto y su polaridad global, extraer que terminos concretos ("envio", "calidad", "precio") justifican la valoracion, permitiendo agregar motivos de queja o elogio por categoria.
-- Moderacion de opiniones en foros y redes: localizar la frase detonante de un mensaje negativo para revision humana, con la ventaja de que la evidencia se copia literalmente del texto y es verificable.
-- Paneles de voz del cliente: procesar encuestas abiertas en chino y agrupar las evidencias por las 28 etiquetas lexicas para construir taxonomias de friccion.
-- Deteccion de ironia y negacion: el patron expresivo permite separar criticas sarcasticas ("menuda maravilla de servicio") de elogios reales, un fallo habitual de los clasificadores de polaridad planos.
-- Auditoria de modelos de sentimiento: usar mia-evidence-2b como capa de explicabilidad sobre un clasificador existente (por ejemplo mia-decider-2b) para justificar cada prediccion ante un revisor.
-- Investigacion linguistica: anotacion asistida de corpus chinos con evidencia lexica y patrones retoricos para estudios de pragmatica o construccion de datasets etiquetados.
-- Enriquecimiento de datos de entrenamiento: generar pares texto-evidencia que sirvan para entrenar modelos de atribucion o de explicacion de sentimiento.
+- Análisis de opiniones a nivel de aspecto en reseñas de productos o servicios: el modelo devuelve fragmentos literales con su dirección de contribución, lo que permite atribuir cada queja o elogio a un aspecto concreto (por ejemplo, «管理太差了» como contribución negativa o «风景是真的好» como positiva).
+- Monitorización de reputación en redes sociales: al procesar textos con sentimiento global neutro pero con mezcla de valoraciones, el modelo extrae los segmentos positivos y negativos por separado, facilitando informes de crisis sin revisar manualmente cada publicación.
+- Revisión humana asistida: la model card muestra un caso cada 400 textos donde el modelo propone 21 textos para revisión con 16 aciertos y 5 falsos positivos, frente a 117 propuestas y 100 falsos positivos del modelo de 0,8B; reduce el volumen de revisión manual en 96 textos.
+- Enriquecimiento de pipelines de analítica de encuestas abiertas: al acoplar la salida estructurada a un almacén de datos, se obtienen fragmentos citables y etiquetas de patrón lógico para trazar negaciones y giros en respuestas abiertas.
+- Detección de negación e inversión en textos publicitarios o contractuales: `logic.negation` y `logic.pivot` permiten filtrar frases donde una palabra positiva aparece bajo negación y, por tanto, no debe contabilizarse como elogio.
+- Procesamiento por lotes en GPU de gama media: con un rendimiento de unos 15 textos por segundo en RTX 4090 (batch 32) y de 7,54 textos por segundo en RTX 3080 (batch 32, BF16), es viable procesar conjuntos de decenas de miles de textos al día en una sola tarjeta.
+- Generación de datos de entrenamiento para modelos de sentimiento: los fragmentos y etiquetas estructuradas sirven como pseudoetiquetas supervisadas en corpus chinos no anotados.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre 400 textos reservados, comparando con el modelo de anotacion de referencia:
+Evaluación sobre 400 textos chinos cortos anotados por Luna, con 826 fragmentos de referencia y hasta 5 fragmentos por texto. La coincidencia de fragmentos es exacta carácter a carácter y la F1 se calcula en micro-promedio sobre el total de aciertos, predicciones y referencias.
 
-| Metrica | Resultado |
-|---|---|
-| Evidencias copiadas literalmente del original | 98,9 % |
-| Precision de extraccion de palabras | 0,806 |
-| Exhaustividad (recall) de extraccion de palabras | 0,795 |
-| Concordancia de patron expresivo (actitud global del anotador) | 0,677 |
-| Concordancia de patron expresivo (actitud global propia del anotador) | 0,784 |
-| Concordancia del anotador consigo mismo (dos pasadas) | 0,790 |
+| Modelo y ajuste | Precisión | Recall | F1 de coincidencia exacta | F1 con dirección |
+|---|---:|---:|---:|---:|
+| Mia Evidence 2B | 59,18 % | 57,75 % | 58,46 % | 51,96 % |
+| Chinese Decision Unified 0,8B, desplazamiento por defecto (0,75) | 41,67 % | 4,84 % | 8,68 % | 6,07 % |
+| Chinese Decision Unified 0,8B, ajuste de desarrollo | 20,71 % | 29,54 % | 24,35 % | 14,17 % |
+| Chinese Decision Unified 0,8B, ajuste de desarrollo + actitud global | 22,22 % | 22,03 % | 22,13 % | 16,66 % |
 
-No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Sobre textos con evaluación mixta (30 casos de referencia con contribuciones positivas y negativas simultáneas):
+
+| Modelo | Propuestos para revisión | Aciertos | Falsos positivos | Omitidos |
+|---|---:|---:|---:|---:|
+| Mia Evidence 2B | 21 | 16 | 5 | 14 |
+| Chinese Decision Unified 0,8B, ajuste de desarrollo | 117 | 17 | 100 | 13 |
+
+Rendimiento medido (precalentamiento incluido, contando tokenización, inferencia y análisis de la salida):
+
+| Entorno | Modelo | Lote | Throughput |
+|---|---|---:|---:|
+| RTX 3080, BF16 | Mia Evidence 2B | 32 | 7,54 textos/s |
+| RTX 3080, BF16 | Chinese Decision Unified 0,8B | Hasta 16 (6.144 tokens) | 62,33 textos/s |
+| RTX 4090 | Mia Evidence 2B | 32 | ~15 textos/s |
+
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en bf16: en torno a 4-5 GB solo para pesos, mas memoria para el contexto y el cache KV; con 8 GB de VRAM deberia ser suficiente para secuencias cortas.
-- GPU recomendadas: cualquier GPU consumer moderna con 8 GB o mas (RTX 3060 Ti, RTX 4060, RTX 4070, RTX 4090); en centro de datos, A100 o H100 resultan sobredimensionadas para este tamano.
-- Cabe en GPU consumer: si, en la mayoria de tarjetas con 8 GB o mas; en cuantizacion de 4 bits podria caber en 4-6 GB.
-- Opciones de despliegue: transformers (metodo documentado por el autor), y previsiblemente vLLM, TGI o llama.cpp/Ollama tras conversion a GGUF, aunque el autor no las documenta.
-- Latencia y throughput: no disponibles.
+- Memoria para inferencia: pesos en BF16 de ~4,4 GB; en la práctica se recomienda al menos 8 GB de VRAM para cargar el modelo en BF16 con margen para activaciones y lote.
+- GPUs de referencia: la model card reporta inferencia correcta en RTX 3080 (BF16, lote 32) y en RTX 4090 (lote 32, ~15 textos/s). No se documentan despliegues en A100 ni H100.
+- Cabe en GPU de consumo: sí, en modelos con 8 GB de VRAM o más (por ejemplo, RTX 3060 Ti/3070/3080/4080/4090). El entrenamiento LoRA descrito se realizó en una RTX 4090.
+- Opciones de despliegue: la documentación oficial solo describe el uso con `transformers` (AutoTokenizer, `Qwen3_5ForConditionalGeneration`) y `torch`, con dependencias `torch>=2.14` y `transformers>=5.17`. No se documentan soporte de vLLM, llama.cpp, Ollama ni TGI, ni cuantizaciones GGUF/AWQ/GPTQ.
+- Latencia y throughput: 7,54 textos/s en RTX 3080 (BF16, lote 32) y ~15 textos/s en RTX 4090 (lote 32). La carga puede verificar la integridad con `sha256sum -c final.sha256`.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos directamente comparables en la misma tarea (extraccion de evidencia de sentimiento en chino). Como referencia de categoria por tamano y familia:
+| Modelo | Parámetros | Contexto | F1 coincidencia exacta (400 textos) | F1 con dirección | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Mia Evidence 2B | 2B | No disponible | 58,46 % | 51,96 % | Apache-2.0 | Hugging Face y ModelScope |
+| Chinese Decision Unified 0,8B | 0,8B | No disponible | 24,35 % (mejor ajuste) | 16,66 % (con actitud) | No disponible | ModelScope |
+| Mia Decider 2B (misma serie) | 2B | No disponible | No disponible (tarea de clasificación global, no de extracción) | No disponible | No disponible | GitHub de la serie Mia |
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| mia-evidence-2b | aproximadamente 2B | no disponible | Apache 2.0 | Especializado en evidencia de sentimiento, solo chino |
-| Qwen3.5-2B (base) | aproximadamente 2B | no disponible | Apache 2.0 | Modelo generalista del que deriva |
-| Modelos de analisis de sentimiento chinos (p. ej. variantes de Qwen o ChatGLM pequenos) | 1-7B | variable | variable | Suelen dar solo etiqueta de polaridad, sin evidencia |
-
-Los datos de rendimiento de los alternativas no estan disponibles en la informacion proporcionada.
+La comparación directa solo está disponible frente a Chinese Decision Unified 0,8B, modelo de un cuarto de tamaño que prioriza throughput (62,33 frente a 7,54 textos/s en RTX 3080) a costa de una precisión notablemente inferior.
 
 ## Limitaciones y advertencias
 
-- Modelo de nicho extremo: solo procesa chino y solo resuelve una subtarea concreta; no es un asistente general.
-- Depende de una actitud global previa correcta; si el clasificador de entrada se equivoca, la evidencia extraida puede ser incoherente.
-- Precision y exhaustividad de extraccion en torno a 0,80: aproximadamente una de cada cinco palabras relevantes puede faltar o ser incorrecta.
-- La concordancia de patron expresivo (0,677-0,784) esta cerca del techo impuesto por la variabilidad del propio anotador (0,790), lo que limita la mejora esperable.
-- Riesgo de alucinacion en la parte generativa de la salida (etiquetas, polaridad, patron), aunque la copia literal de evidencias reduce el riesgo en ese campo concreto.
-- Sin descargas ni validacion externa en el momento de la consulta; no hay evidencia de uso en produccion por terceros.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.5-2B.
-- No se documentan sesgos especificos; al entrenarse sobre datos de anotacion, puede heredar los sesgos del anotador de referencia.
+- Dominio y idioma: el modelo solo declara soporte de chino y está entrenado con textos cortos y anotaciones de un único sistema (Luna); no hay evidencia de generalización a otros géneros, dominios o idiomas.
+- Sesgos: no se documentan análisis de sesgos en la model card. Los datos de entrenamiento son de tamaño reducido (3.800 muestras), lo que aumenta el riesgo de sobreajustar al estilo de anotación de Luna.
+- Alucinación: al generar los fragmentos de forma directa, el modelo puede producir segmentos que no existan literalmente en el texto o alterar su redacción; conviene validar que cada `evidence[].word` sea una subcadena del texto original.
+- Depende de la actitud global: la entrada requiere una etiqueta global (positiva, negativa o neutra) que debe provenir de otro modelo, como Mia Decider; errores en esa etiqueta pueden propagarse a la extracción.
+- Límite de evidencia: se devuelven como máximo cinco fragmentos, por lo que textos con más de cinco segmentos relevantes quedan truncados (recall del 57,75 % en la evaluación reportada).
+- Rendimiento en textos mixtos: en los 30 casos de referencia con contribuciones contrapuestas, omite 14; conviene usar la salida como propuesta de revisión, no como verificación definitiva.
+- Licencia: Apache-2.0 permite uso comercial, pero no se documenta una cláusula sobre reclamaciones ni sobre la trazabilidad de los datos de anotación; el modelo base Qwen3.5-2B debe revisarse por separado antes de su uso en producción.
+- Madurez y soporte: repositorio con 0 descargas y 0 «likes» en el momento de la consulta, publicación reciente (diciembre de 2026) y ausencia de resultados en plataformas de despliegue estándar (vLLM, llama.cpp, Ollama); la dependencia de `transformers>=5.17` y `torch>=2.14` puede limitar la integración en entornos estables.
+- Riesgo de que la salida estructurada no siga el formato JSON esperado, ya que se trata de un modelo generativo sin gramática forzada documentada; se recomienda validación sintáctica.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/leafiy/mia-evidence-2b
-- Repositorio del proyecto: https://github.com/leafiy/mia
+- Hugging Face: https://huggingface.co/leafiy/mia-evidence-2b
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
+- ModelScope: https://modelscope.cn/models/leafiy2/mia-evidence-2b
+- Repositorio GitHub (modelo): https://github.com/leafiy/mia/tree/main/models/mia-evidence-2b
+- Repositorio GitHub (informes de evaluación): https://github.com/leafiy/mia/tree/main/reports/mia-evidence-2b
+- Repositorio GitHub (raíz de la serie Mia): https://github.com/leafiy/mia
+- Ejemplo de uso de Decider y Evidence: https://github.com/leafiy/mia#五整体判为中性怎样提取里面的正负评价
+- Notas de entrenamiento de la serie: https://github.com/leafiy/mia/blob/main/docs/mia-series.md
+- Evaluation JSON: https://github.com/leafiy/mia/blob/main/reports/mia-evidence-2b/eval.json
+- Modelo de comparación: https://modelscope.cn/models/quincyqiang/chinese-decision-unified-0.8b
+- Cabeza de spans del modelo de comparación: https://github.com/yanqiangmiffy/chinese-decision/tree/4708ede2c40e31fb8a851d58413c0e24e75f632

@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Cagliostro-v4-phaseB-ckpts es un repositorio de checkpoints de investigacion publicado por el usuario TobiasLogic en Hugging Face, etiquetado como "small-language-model" y "research-checkpoints". El repositorio contiene puntos de control intermedios de la fase B del entrenamiento de la version 4 de la familia Cagliostro, con un tamano total de 129,8 GB, lo que sugiere la presencia de multiples checkpoints serializados en precision completa o semi-precision a lo largo del entrenamiento. Se distribuye bajo licencia Apache 2.0 con acceso restringido (gated), de modo que cualquier descarga requiere aceptar las condiciones del autor en la plataforma.
+Cagliostro v4 phaseB ckpts es un repositorio de checkpoints de investigación publicados por el usuario TobiasLogic en Hugging Face. Se trata de una colección de pesos intermedios (checkpoints) de un modelo de lenguaje de categoría small-language-model, tal y como indican sus etiquetas, orientada a experimentación y no a un lanzamiento final de producto. El repositorio está bajo licencia Apache 2.0 y tiene acceso restringido (gated), por lo que requiere aceptar condiciones antes de descargar.
 
-El interes de este repositorio es principalmente de investigacion: al tratarse de checkpoints intermedios y no de un modelo final afinado, permite estudiar la dinamica de entrenamiento, la evolucion de las capacidades durante la fase B y reproducir experimentos sobre el proceso de optimizacion. No se dispone de model card descriptiva, pipeline declarado ni informacion sobre arquitectura, datos de entrenamiento o evaluaciones, por lo que la ficha recoge unicamente los metadatos verificables del repositorio y marca como "no disponible" todo aquello que no ha sido publicado.
+El interés del repositorio reside en su naturaleza de material de investigación: reúne checkpoints de la fase B del entrenamiento del modelo Cagliostro v4, lo que permite a investigadores analizar la evolución del entrenamiento, reanudar experimentos o realizar fine-tuning desde puntos intermedios. El tamaño del repositorio es de 129,8 GB, lo que sugiere checkpoints de un modelo de escala media con múltiples puntos de guardado, aunque la distribución exacta por checkpoint no está detallada en la información disponible.
 
-La relevancia actual del repositorio es limitada para uso en produccion: no hay benchmarks, no hay idiomas declarados y el acceso esta restringido. Su valor es como material de estudio para quienes siguen el desarrollo de la familia Cagliostro o quieren inspeccionar checkpoints intermedios de un entrenamiento de gran escala (129,8 GB en el repositorio).
+No se dispone de datos públicos sobre arquitectura, número de parámetros, longitud de contexto, idiomas de entrenamiento ni resultados de benchmarks. Toda la documentación técnica deberá consultarse en la model card del repositorio en Hugging Face.
 
 ## Especificaciones tecnicas
 
@@ -14,63 +14,64 @@ La relevancia actual del repositorio es limitada para uso en produccion: no hay 
 |---|---|
 | Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica / no disponible |
+| Parametros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible (solo checkpoints de investigación) |
+| Idiomas soportados | no disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (repositorio de checkpoints; 129,8 GB en total) |
+| Formato de pesos | no disponible (tamaño del repo: 129,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en los metadatos del repositorio. La etiqueta "small-language-model" sugiere un modelo de lenguaje de parametros reducidos, pero no se especifica si emplea un transformer denso, una arquitectura MoE, un modelo hibrido o un SSM. Tampoco se indica el numero de parametros, la longitud de contexto ni el vocabulario.
+No hay información pública en la documentación proporcionada sobre la arquitectura del modelo (transformer, MoE, SSM o híbrida), el número de parámetros ni la composición del dataset de entrenamiento. Las etiquetas del repositorio lo clasifican como `small-language-model` y `research-checkpoints`, y la nomenclatura `phaseB` sugiere una fase intermedia de un plan de entrenamiento multi-fase, aunque esta interpretación no está confirmada por documentación técnica.
 
-El nombre del repositorio ("phaseB-ckpts") indica que contiene checkpoints de la fase B de un proceso de entrenamiento por fases de la version 4 de Cagliostro. No hay informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineacion, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. El tamano del repositorio (129,8 GB) es coherente con multiples checkpoints almacenados en precision completa o bfloat16, pero no permite inferir el tamano del modelo sin conocer cuantos checkpoints contiene.
+Tampoco se ha detallado el uso de técnicas de alineación (RLHF, DPO), datos de instrucción ni innovaciones técnicas como decodificación especulativa o atención lineal. La información debe verificarse en la model card del repositorio antes de cualquier uso.
 
 ## Capacidades
 
-- No se han publicado capacidades declaradas en la informacion disponible.
-- No hay datos sobre generacion de texto, razonamiento, codigo, matematicas o vision.
-- No hay informacion sobre soporte de tool calling o function calling.
-- No hay informacion sobre capacidades de agentes o razonamiento multi-paso.
-- No hay idiomas declarados en los metadatos del repositorio.
-- No hay informacion sobre modos especiales (thinking, vision, audio).
+- Generación de texto: capacidades presumibles por su categoría de modelo de lenguaje, pero sin especificaciones verificadas en la información disponible.
+- Razonamiento, código y matemáticas: no disponible.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles (idiomas no declarados).
+- Capacidades especiales (vision, audio, modo thinking): no disponible.
 
 ## Casos de uso
 
-- Investigacion sobre dinamica de entrenamiento: los checkpoints intermedios de la fase B permiten analizar la evolucion de las metricas de perdida y de las capacidades a lo largo del entrenamiento, comparando estados sucesivos del modelo.
-- Reproducibilidad de experimentos: al conservar estados intermedios, un equipo de investigacion puede reanudar el entrenamiento desde distintos puntos o reproducir condiciones experimentales concretas de la fase B.
-- Analisis de estabilidad del entrenamiento: la inspeccion de checkpoints consecutivos permite detectar divergencias, picos de gradiente o degradaciones de capacidad antes de que el modelo final se publique.
-- Estudio de tecnicas de fusion de modelos: los checkpoints intermedios pueden emplearse como material para experimentos de model merging o interpolacion de pesos entre estados de entrenamiento.
-- Evaluacion comparativa interna: un equipo que desarrolle la familia Cagliostro puede usar estos checkpoints para medir el efecto de cambios en hiperparametros o en datos entre fases.
-- Docencia y formacion: como material didactico para ilustrar como se estructura un repositorio de checkpoints de un entrenamiento por fases y que metadatos deben acompanarlo.
+- Análisis de la dinámica de entrenamiento: investigadores pueden comparar checkpoints de la fase B para estudiar la estabilidad de la pérdida, la formación de capacidades y el sobreajuste a lo largo del entrenamiento.
+- Reanudación de experimentos: el repositorio permite continuar el entrenamiento desde un punto intermedio sin repetir cómputo previo, útil en entornos de investigación con presupuesto limitado.
+- Fine-tuning desde checkpoints intermedios: los checkpoints pueden servir como inicialización para experimentos de ajuste con datasets específicos, evaluando si un checkpoint temprano generaliza mejor en dominios concretos.
+- Estudios de representación interna: la disponibilidad de múltiples puntos de guardado facilita el análisis de embeddings y activaciones por capa a lo largo del tiempo de entrenamiento.
+- Reproducibilidad de experimentos: al publicar con licencia Apache 2.0 y acceso controlado, el repositorio permite reproducir resultados de la línea de investigación Cagliostro v4.
+- Material docente: los checkpoints intermedios son útiles para demostraciones sobre cómo evoluciona un modelo de lenguaje durante el entrenamiento en cursos o talleres.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, ya que se desconoce el numero de parametros del modelo. El repositorio completo ocupa 129,8 GB en disco, pero ese tamano corresponde a la suma de varios checkpoints, no a los pesos de un unico modelo cargado en memoria.
+- El repositorio ocupa 129,8 GB en total, correspondientes presumiblemente a varios checkpoints; el tamaño de un checkpoint individual no está especificado.
+- VRAM estimada: no disponible (depende del número de parámetros y de la precisión de los pesos, ambos desconocidos).
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible; no se declara pipeline ni formato de pesos compatible con vLLM, llama.cpp, Ollama o TGI.
+- Encaje en GPU de consumo: no disponible.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; al tratarse de checkpoints de investigación no se garantiza su compatibilidad directa con estos motores.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se ha publicado informacion suficiente sobre parametros, contexto, rendimiento ni formato para establecer una comparativa con alternativas de la misma categoria.
+No disponible: la información proporcionada no permite identificar modelos comparables de la misma categoría ni el tamaño exacto del modelo, por lo que no es posible construir una comparativa fiable.
 
 ## Limitaciones y advertencias
 
-- Ausencia de model card: no hay descripcion de arquitectura, datos de entrenamiento ni evaluaciones, lo que impide valorar su calidad o su idoneidad para tareas concretas.
-- Acceso restringido (gated): la descarga requiere aceptar las condiciones del autor en Hugging Face, lo que anade una dependencia externa para cualquier uso.
-- Checkpoints intermedios: al tratarse de estados de la fase B y no de un modelo final, es previsible que no incorporen el ajuste final ni la alineacion completa; no deben tratarse como modelos listos para produccion.
-- Riesgo de alucinacion: no evaluado ni documentado.
-- Sesgos conocidos: no documentados.
-- Limitaciones de contexto o idioma: no disponibles; no se declaran idiomas soportados.
-- Licencia: Apache 2.0 permite uso comercial y modificacion con atribucion, pero se recomienda revisar las condiciones adicionales del acceso restringido en la plataforma.
-- Uso en produccion: no recomendado sin una evaluacion propia previa, dado que no existen benchmarks ni documentacion tecnica publicada.
+- Es un repositorio de checkpoints de investigación, no un modelo final afinado para producción: no cabe esperar comportamiento estable ni alineado con instrucciones.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinación: no evaluado; al ser checkpoints intermedios de entrenamiento, la probabilidad de salidas incoherentes o incompletas es alta.
+- Idiomas y contexto: no declarados; no se puede asumir soporte multilingüe ni una ventana de contexto concreta.
+- Acceso restringido: la descarga requiere aceptar condiciones en Hugging Face, por lo que el acceso está controlado.
+- Licencia Apache 2.0: permite uso comercial y modificación, pero se recomienda revisar la model card para condiciones adicionales del autor.
+- Tamaño de descarga elevado (129,8 GB), que exige capacidad de almacenamiento y ancho de banda significativos.
+- No existe confirmación de que los pesos estén en formatos estándar (safetensors, GGUF); verificar antes de integrar en pipelines de despliegue.
 
 ## Enlaces
 

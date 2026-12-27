@@ -2,99 +2,117 @@
 
 ## Resumen
 
-AskTheDatabase es un modelo de generación de texto especializado en traducción de lenguaje natural a SQL (text-to-SQL) sobre SQLite, desarrollado por el usuario chrisjcc. Se trata de un ajuste fino del modelo base Qwen2.5-Coder-7B-Instruct, entrenado mediante aprendizaje por refuerzo con recompensas verificables (RLVR) y una variante de GRPO denominada harness_zero_grpo. El modelo aborda el problema de la generación de consultas SQL frágiles en esquemas desconocidos, evitando alucinaciones de esquema, fanouts de joins y derivas de dialecto mediante un enfoque agéntico de exploración interactiva.
+AskTheDatabase (`chrisjcc/ask-the-database`) es un adaptador LoRA sobre `Qwen/Qwen2.5-Coder-7B-Instruct` entrenado para traduccion de lenguaje natural a SQL (text-to-SQL) en modo agente multi-turno. Lo desarrolla el usuario de Hugging Face chrisjcc y resuelve un problema concreto de entornos empresariales: generar consultas SQL correctas sobre esquemas relacionales desconocidos, evitando alucinaciones de esquema, fanouts de joins y errores de dialecto.
 
-En lugar de producir una consulta en un único paso greedy, el modelo intercala razonamiento con llamadas a herramientas: inspecciona esquemas DDL, muestrea valores de columnas y ejecuta consultas de prueba en un sandbox SQLite antes de comprometer la respuesta final. Esta capacidad de autocorrección basada en errores de ejecución es la innovación principal del ajuste.
+A diferencia de un enfoque de generacion greedy en un solo paso, el modelo intercala razonamiento con llamadas a herramientas (`inspect_schema`, `sample_data`, `execute_sql`) para explorar el DDL, muestrear valores categoricos y ejecutar consultas de prueba en un sandbox SQLite antes de emitir la consulta final. El entrenamiento combina SFT, RL con recompensas verificables de ejecucion (RLVR/GRPO) y una fase posterior de GRPD con un oraculo privilegiado de DDL sobre esquemas Spider 2.0-DBT.
 
-El modelo tiene 7B parámetros (heredados del base), licencia Apache 2.0, soporte exclusivo de inglés y un tamaño de repositorio de 0.5 GB. Su relevancia radica en la combinación de RLVR con retroalimentación verificable de entorno, y en la publicación de un harness de evaluación de presupuesto cero con puertas de decisión pre-registradas. Los resultados en Spider Dev (20.99% EX) son modestos en términos absolutos, pero el modelo documenta exhaustivamente su proceso de validación.
+Es relevante ahora porque demuestra que un adaptador de 0.6 GB sobre un modelo de 7B puede acercarse (98.37%) a la exactitud de un modelo de 14B en Spider 1.0 Dev, manteniendo una tasa de ejecucion valida del 95.55% y una adaptacion empresarial sin olvido catastrófico en Spider 2.0-SQLite.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Qwen2.5-Coder-7B-Instruct) |
-| Parametros totales | 7B (heredados del modelo base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer decoder-only (Qwen2.5-Coder) con adaptador PEFT LoRA (r=16, alpha=32) |
+| Parametros totales | 7B en el modelo base; adaptador LoRA de ~0.6 GB en el repo |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (los pesos del adaptador se publican en safetensors) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-Coder-7B-Instruct, un transformer decoder-only de 7B parámetros, y se ajusta mediante un paradigma de exploración agéntica multi-turno con retroalimentación verificable del entorno. La variante de entrenamiento se denomina harness_zero_grpo, una política GRPO (Group Relative Policy Optimization) con recompensas verificables (RLVR). El dataset principal es chrisjcc/ask-the-database, y el modelo se evalúa sobre Spider.
+El modelo es un adaptador LoRA de rango 16 y alpha 32 montado sobre `Qwen/Qwen2.5-Coder-7B-Instruct`, un transformer decoder-only. El entrenamiento se organiza en fases: un baseline SFT zero-shot (`C0 Harness-Zero`, 47.10% TS / 49.71% EX / 68.67% VA en Spider 1.0 Dev), una fase de RL puro con recompensas verificables de ejecucion (`C1 Pure RLVR` con GRPO, 68.47% TS / 72.92% EX / 94.68% VA) y una fase iterativa con oraculo privilegiado (`C6-Iter-R2`, 70.02% TS / 73.89% EX / 95.16% VA).
 
-La innovación técnica central es el entrenamiento para intercalar pensamientos de razonamiento con llamadas a herramientas procedurales: `\schema [table_name]` para inspeccionar DDL, claves primarias y relaciones de clave foránea; `\sample [table_name] [column_name]` para inspeccionar valores categóricos distintos y evitar alucinaciones de valores; y `\sql [query]` para ejecutar consultas de prueba en un sandbox SQLite en proceso e inspeccionar planes de ejecución. El modelo aprende a autocorregir errores de ejecución antes de la respuesta final. No se especifica en la información disponible el número de tokens de entrenamiento ni la composición detallada del dataset.
+La variante `enterprise_grpd` se inicializa en caliente desde `c6_iter_r2_grpd` con `lr=5e-6`, mezcla de anclaje del 40% de Spider 1.0 y 300 pasos de entrenamiento, usando como docente un adaptador congelado de oraculo de DDL Gold-Subgraph sobre 605 tareas verificadas por mutacion de Spider 2.0-DBT (47 de 49 esquemas, 85.79% de plantillas AST unicas, 89.75% de SQL empresarial complejo). El modelo emite llamadas a herramientas con las etiquetas `<tool>` y `<final_answer>` intercaladas con el razonamiento interno.
 
 ## Capacidades
 
-- Generación de SQL a partir de lenguaje natural sobre esquemas SQLite.
-- Exploración autónoma de esquemas relacionales mediante la herramienta `\schema`.
-- Muestreo de valores de columnas para prevenir alucinaciones de valores mediante `\sample`.
-- Ejecución de consultas de prueba en sandbox SQLite y autocorrección de errores de ejecución mediante `\sql`.
-- Razonamiento multi-paso agéntico con intercalación de pensamiento y llamadas a herramientas.
-- Inspección de planes de ejecución (`EXPLAIN QUERY PLAN`) para detectar joins cartesianos no restringidos.
-- Generación de texto conversacional en inglés.
-- No se documenta soporte de tool calling genérico, visión, audio, ni modo thinking explícito más allá del razonamiento intercalado descrito.
+- Generacion de consultas SQL a partir de preguntas en lenguaje natural sobre esquemas SQLite.
+- Exploracion autonoma de esquemas mediante `inspect_schema` (DDL, claves primarias y foraneas).
+- Muestreo de datos con `sample_data` para obtener valores categoricos distintos y evitar alucinaciones de valores.
+- Ejecucion de consultas de prueba con `execute_sql` en un sandbox SQLite en proceso para detectar errores en tiempo de ejecucion antes de la respuesta final.
+- Razonamiento multi-paso en modo agente: el pipeline de inferencia limita la interaccion a `max_turns=5`.
+- Planificacion de consultas e inspeccion de planes de ejecucion (`EXPLAIN QUERY PLAN`).
+- Autocorreccion de errores de ejecucion.
+- Soporte de tool calling estructurado con etiquetas de herramienta y de respuesta final.
+- Capacidades conversacionales multi-turno dentro de la trayectoria de exploracion.
 
 ## Casos de uso
 
-- Asistente de analítica de negocio: el modelo traduce preguntas analíticas en lenguaje natural a consultas SQLite ejecutables, inspeccionando previamente el esquema para evitar alucinaciones de tablas y columnas.
-- Integración en pipelines de BI: puede conectarse a bases de datos SQLite de producción para generar consultas de informes, con validación previa mediante ejecución en sandbox antes de comprometer la consulta final.
-- Depuración de consultas existentes: el modelo puede ejecutar consultas de prueba y detectar errores de ejecución o joins cartesianos no restringidos antes de la entrega final.
-- Educación en SQL: sirve como herramienta didáctica que muestra el proceso de exploración de esquema y validación de consultas paso a paso.
-- Automatización de tareas de extracción de datos: para preguntas acotadas sobre bases de datos conocidas, el modelo puede generar y validar consultas de forma autónoma.
-- Evaluación de investigación en RLVR: el harness de evaluación de presupuesto cero y las puertas de decisión pre-registradas permiten reproducir el proceso de validación del modelo en entornos de investigación.
-- Prototipado de agentes text-to-SQL: sirve como política base para experimentar con exploración agéntica y recompensas verificables en dominios SQLite.
+- Analitica de negocio sobre esquemas desconocidos: el modelo inspecciona el DDL y muestrea columnas categoricas para generar consultas correctas sin conocer el esquema de antemano.
+- Asistentes de BI integrados: se conecta un catalogo SQLite y el modelo traduce preguntas de usuarios finales en SQLite ejecutable, con validacion en sandbox antes de devolver la consulta.
+- Migracion y depuracion de consultas: el modelo ejecuta trial queries en SQLite para verificar sintaxis y semantica, util en pipelines de validacion de queries heredadas.
+- Sistemas agenticos de exploracion de datos: con un limite de 5 turnos, el modelo encadena inspeccion, muestreo y ejecucion para resolver preguntas analiticas complejas por etapas.
+- Generacion de SQL en entornos empresariales con esquemas tipo DBT: entrenado sobre 605 tareas verificadas de Spider 2.0-DBT, cubre consultas complejas (89.75% del dataset de entrenamiento) con joins y agregaciones.
+- Evaluacion de agentes en entornos con recompensas verificables: sirve como referencia para reproducir pipelines RLVR/GRPD o como modelo de investigacion en text-to-SQL agente.
+- Ensenanza y evaluacion de text-to-SQL: su licencia permisiva y el conjunto Spider hacen del modelo una referencia didactica y de benchmarking reproducible.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Muestras totales | Execution Accuracy (EX) | Test Suite Accuracy (TS) | Valid Execution Rate (VA) |
-|---|---|---|---|---|
-| Spider Dev | 1034 | 20.99% | 19.92% | 30.56% |
+### Exactitud de ejecucion
 
-Puertas de decisión del harness de evaluación de presupuesto cero (telemetría del clúster):
-- Puerta 1 (presupuesto de latencia): 0.1268 s (126.80 ms) en 5 pasadas (objetivo ≤ 3.0 s) → superada.
-- Puerta 2 (correlación de rangos): Spearman ρ = 1.0000 frente a Spider Dev (objetivo ρ ≥ 0.88) → superada.
-- Puerta 3 (resolución diagnóstica): 100.0% de atribución, 100.0% de reducción de alucinaciones (de 10 a 0 fallos) → superada.
-- Puerta 4 (sensibilidad a mutaciones): 100.0% de tasa de detección de bugs, 0.0% de tasa de escape en dos fixtures → superada.
+| Benchmark | Muestras | Test-Suite Acc (TS) | Execution Acc (EX) | Valid Exec Rate (VA) | Recovery Rate (MRR) | Notas |
+|---|---|---|---|---|---|---|
+| Spider 1.0 Dev | 1034 | 70.02% | 73.69% | 95.55% | 1.10% | 98.37% del GRPO de 14B de referencia (71.18%) |
+| Spider 2.0-SQLite | 135 | 2.96% | 2.96% | 68.89% | 0.00% | Adaptacion empresarial sin olvido (+4.45 pp frente al 64.44% zero-shot) |
+
+### Progresion de entrenamiento (Qwen2.5-Coder-7B-Instruct, PEFT LoRA r=16)
+
+| Variante | TS | EX | VA |
+|---|---|---|---|
+| C0 Harness-Zero SFT | 47.10% | 49.71% | 68.67% |
+| C1 Pure RLVR (GRPO) | 68.47% | 72.92% | 94.68% |
+| C6-Iter-R2 (GRPD iterada, fase 5B) | 70.02% | 73.89% | 95.16% |
+| Enterprise GRPD (`enterprise_grpd`) | 70.02% | — | 95.55% (Spider 1.0 Dev) / 68.89% (Spider 2.0-SQLite) |
+
+### Decision gates zero-budget
+
+| Gate | Metrica | Resultado | Umbral | Veredicto |
+|---|---|---|---|---|
+| 1 | Latencia | 0.1268 s (126.80 ms) en 5 pasadas | ≤ 3.0 s | PASSED |
+| 2 | Spearman rho vs Spider Dev | 1.0000 | ≥ 0.88 | PASSED |
+| 3 | Resolucion de diagnostico | 100.0% atribucion, 100.0% reduccion de alucinaciones (10 → 0) | — | PASSED |
+| 4 | Sensibilidad a mutaciones | 100.0% deteccion, 0.0% escape | — | PASSED |
 
 Veredicto oficial: `MVE ADJUDICATION DECISION: GO`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; para un modelo de 7B en precisión completa se requieren aproximadamente 14-16 GB, y en cuantización de 8 bits alrededor de 8 GB, aunque estos valores no están confirmados por el autor.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: la model card documenta uso con la librería transformers (`AutoModelForCausalLM`, `AutoTokenizer`) y un pipeline propio (`ask_the_database.inference.pipeline.TextToSQLPipeline`). No se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: latencia de 0.1268 s (126.80 ms) en 5 pasadas según la Puerta 1 del harness de evaluación. No se documenta throughput.
+- VRAM estimada: no disponible como cifra oficial. Al ser un adaptador LoRA sobre un modelo de 7B, la inferencia necesaria es la del modelo base; en fp16/bf16 el orden de magnitud es de ~14-16 GB de VRAM, y en cuantizacion de 4 u 8 bits (del base) cabe en GPUs de consumo con 8-12 GB.
+- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano del base Qwen2.5-Coder-7B-Instruct, son razonables A100 40/80 GB, H100, L40S o RTX 4090 para fp16/bf16.
+- Cabe en GPU consumer: si, siempre que se cuantice el modelo base (no hay cuantizaciones del adaptador publicadas en el repo, solo safetensors PEFT).
+- Opciones de despliegue: carga directa con `transformers` + `peft` (ejemplo en la model card), pipeline propio `NL2SQLPipeline` con `max_turns=5`, e integracion en sandbox SQLite read-only con timeout < 2.0 s y `EXPLAIN QUERY PLAN`. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: la unica cifra reportada es 0.1268 s (126.80 ms) en el harness zero-budget para el gate de latencia, sin detallar el hardware ni el throughput.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con modelos similares en la información disponible. El modelo base es Qwen/Qwen2.5-Coder-7B-Instruct, pero no se proporcionan datos comparativos de rendimiento frente a alternativas text-to-SQL.
+| Modelo | Base | Tamano | Contexto | Licencia | Spider 1.0 Dev EX | Disponibilidad |
+|---|---|---|---|---|---|---|
+| AskTheDatabase (`enterprise_grpd`) | Qwen2.5-Coder-7B-Instruct + LoRA r=16 | 7B base, adaptador 0.6 GB | No disponible | Apache 2.0 | 73.69% | Hugging Face, peft/transformers |
+| GRPO de 14B de referencia (mencionado en la model card) | No disponible | 14B | No disponible | No disponible | 71.18% (TS) | No disponible |
+| Baseline zero-shot Spider 2.0-SQLite | No disponible | No disponible | No disponible | No disponible | 2.96% (EX) | No disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| chrisjcc/ask-the-database | 7B | no disponible | apache-2.0 | Hugging Face |
-| Qwen/Qwen2.5-Coder-7B-Instruct (base) | 7B | no disponible | no disponible en la información | Hugging Face |
-| Alternativas text-to-SQL | no disponible | no disponible | no disponible | no disponible |
+Alternativas de la misma categoria (adaptadores LoRA o modelos 7B para text-to-SQL) no estan comparadas en la informacion disponible; se indica aqui como "no disponible" para cualquier modelo externo concreto.
 
 ## Limitaciones y advertencias
 
-- Rendimiento modesto en Spider Dev: 20.99% de Execution Accuracy, 19.92% de Test Suite Accuracy y 30.56% de Valid Execution Rate, lo que indica que la mayoría de consultas generadas no son correctas en un benchmark estándar.
-- Soporte exclusivo de inglés: el modelo no está entrenado para otros idiomas.
-- Dominio restringido a SQLite: el entrenamiento y las herramientas están orientados a SQLite, por lo que el rendimiento en otros dialectos SQL no está documentado.
-- Riesgo de alucinación de esquema y valores: aunque el entrenamiento busca mitigarlo mediante herramientas de inspección, persiste el riesgo en esquemas no vistos.
-- Dependencia de herramientas externas: el flujo agéntico requiere el sandbox SQLite y el pipeline de inferencia, lo que limita su uso en entornos sin esa infraestructura.
-- Sin datos sobre sesgos: no se documentan sesgos conocidos.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero no se documentan garantías ni soporte.
-- Sin datos sobre contexto máximo ni cuantizaciones soportadas: no se puede confirmar su viabilidad en hardware de consumo sin pruebas adicionales.
-- El modelo tiene 0 descargas y 1 like en el momento de la ficha, lo que indica escasa validación por parte de la comunidad.
+- Licencia Apache 2.0: permite uso comercial, pero se aplica tambien la licencia y politicas de Qwen2.5-Coder-7B-Instruct como modelo base.
+- Idioma: entrenado unicamente en ingles (`language: en`); el rendimiento en castellano u otros idiomas no esta evaluado.
+- Beneficio empresarial limitado: en Spider 2.0-SQLite la exactitud de ejecucion es del 2.96% pese a una tasa de ejecucion valida del 68.89%; el modelo genera SQL ejecutable pero con frecuencia no semanticamente correcto en esquemas empresariales complejos.
+- Tasa de recuperacion (MRR) muy baja: 1.10% en Spider 1.0 Dev y 0.00% en Spider 2.0-SQLite, lo que indica dificultades para recuperar cuando las primeras consultas fallan.
+- Riesgo de alucinacion: la model card cita explicitamente alucinaciones de esquema, fanouts de joins y deriva de dialecto como problemas que el entrenamiento mitiga (reportan 10 → 0 misses en el gate de diagnostico), pero no los elimina de forma generica.
+- Sandbox: la ejecucion de consultas se realiza en SQLite read-only con timeout < 2.0 s y proteccion AST de escritura; la inferencia directa fuera de este sandbox no tiene esas garantias.
+- Longitud de contexto: no disponible; el pipeline de ejemplo usa `max_new_tokens=512` y `max_turns=5`.
+- Cuantizaciones no publicadas: solo se distribuye el adaptador LoRA en safetensors; cualquier implementacion en produccion debe cuantizar el modelo base por separado.
+- Rendimiento en tareas fuera de text-to-SQL: no disponible; el adaptador puede degradar capacidades generales del base no evaluadas en la model card.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/chrisjcc/ask-the-database
+- Hugging Face: https://huggingface.co/chrisjcc/ask-the-database
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct
 - Dataset: https://huggingface.co/datasets/chrisjcc/ask-the-database
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.
+- Spider 1.0: https://yale-lily.github.io/spider
+- Spider 2.0: https://spider2-sql.github.io
+- Paper original de LoRA: https://arxiv.org/abs/2106.09685

@@ -2,112 +2,98 @@
 
 ## Resumen
 
-FinemaOCR-V1 es un modelo OCR compacto para documentos en tailandés e inglés desarrollado por Finema. Se distribuye como dos ficheros ONNX que suman 8,4 MB: un detector de líneas de texto (`det.onnx`, PP-OCRv6 tiny de PaddlePaddle, 1,8 MB, sin modificar) y un reconocedor propio (`model.onnx`, 1,64 M de parámetros, 6,6 MB) que usa decodificación CTC sobre 530 clases definidas en `charset.json`.
+FinemaOCR-V1 es un modelo de reconocimiento óptico de caracteres (OCR) para documentos en tailandés e inglés, desarrollado por Finema. Se distribuye como dos archivos ONNX muy compactos (8,8 MB en total) y está pensado para ejecutarse en CPU con baja latencia. El flujo completo consta de un detector de líneas de texto (PP-OCRv6 tiny, basado en PaddlePaddle) y un reconocedor propio de 1,73 M de parámetros entrenado con decodificación CTC sobre 530 clases.
 
-El modelo resuelve la lectura de páginas completas: detecta las líneas, las recorta con perspective warp, las reconoce y devuelve el texto en orden de lectura junto con la caja de cada línea y una puntuación de confianza. Su relevancia principal es la eficiencia: funciona en CPU con ONNX Runtime, con soporte de batch y tamaño dinámicos, y está entrenado exclusivamente con datos sintéticos (2,84 millones de líneas renderizadas), lo que evita depender de escaneos reales para el entrenamiento.
+El modelo devuelve, para una imagen de página completa, el texto en orden de lectura junto con una caja delimitadora de cuatro esquinas y una puntuación de confianza por línea. También puede invocarse directamente sobre recortes de línea, lo que lo hace útil tanto en pipelines de digitalización completos como en tareas de reconocimiento aislado.
 
-La versión publicada sustituye al primer reconocedor de FinemaOCR-V1 (300.000 updates) por el mismo modelo entrenado durante 600.000 updates, manteniendo sin cambios el detector, el charset, la configuración y el formato de entrada/salida, por lo que es un reemplazo directo.
+Su relevancia actual radica en la combinación de tamaño mínimo y soporte nativo para tailandés, un idioma con relativamente pocas alternativas abiertas de OCR de calidad. La versión actual (reconocedor Finema v10.4) amplía el entrenamiento sintético a 6,35 M de líneas e introduce mejoras en texto de escena, escaneos legales y manuscritos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Detector PP-OCRv6 tiny (PaddlePaddle) + reconocedor CNN con cabeza CTC (arquitectura exacta no disponible) |
-| Parametros totales | 1,64 M en el reconocedor; el detector no detalla recuento (1,8 MB) |
+| Arquitectura | Reconocedor CNN + CTC (1,73 M de parámetros); detector PP-OCRv6 tiny (PaddlePaddle) |
+| Parametros totales | 1,73 M en el reconocedor; el detector no especifica el recuento, 1,8 MB |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de visión); entrada de imagen con altura 48 px y anchura entre 16 y 3200 px, múltiplo de 16 |
-| Tipos de cuantizacion | No disponible (se distribuye en ONNX float32) |
-| Idiomas soportados | Tailandés, inglés, dígitos tailandeses y arábigos, símbolos comunes |
-| Licencia | finema-model-license (licencia propia, categoría "other") |
-| Formato de pesos | ONNX (`model.onnx`, `det.onnx`); inferencia con ONNX Runtime en CPU o GPU |
+| Longitud de contexto | No aplica (modelo de imagen a texto; entrada de línea con altura 48 px y anchura hasta 3200 px) |
+| Tipos de cuantizacion | No disponible (pesos ya en ONNX, sin variantes cuantizadas publicadas) |
+| Idiomas soportados | Tailandés, inglés, dígitos tailandeses y árabes, símbolos comunes |
+| Licencia | finema-model-license (categoría "other") |
+| Formato de pesos | ONNX (model.onnx y det.onnx) |
 
 ## Arquitectura y entrenamiento
 
-El pipeline es de dos etapas. Primero, `det.onnx` (detector PP-OCRv6 tiny sin modificar) predice un mapa de probabilidad de texto sobre la página: se añade margen blanco, se escala el lado largo a 1280 px y las regiones por encima de 0,3 se convierten en cajas rotadas; las cajas con puntuación inferior a 0,6 se descartan y el resto se expanden con DB unclip ratio 1,5. Después, cada caja se recorta con perspective warp (las cajas mucho más altas que anchas se tratan como texto vertical y se giran) y se pasa al reconocedor en lotes de anchuras similares.
+El sistema es un pipeline en dos etapas. Primero, `det.onnx`, un detector de texto PP-OCRv6 tiny sin modificar, predice un mapa de probabilidad de texto que se convierte en cajas rotadas mediante DB (umbral 0,3, descarte por debajo de 0,6 y unclip ratio 1,5). Las cajas se recortan con transformación de perspectiva y se ordenan en orden de lectura agrupando líneas por su centro vertical. Segundo, `model.onnx` reconoce cada recorte mediante CTC sobre 530 clases definidas en `charset.json`, con entrada `float32 [batch, 3, 48, width]` y salida `float32 [batch, width/4, 530]`.
 
-El reconocedor toma una línea recortada ajustada, la redimensiona a altura 48 manteniendo proporción (anchura redondeada al alza a múltiplo de 16, mínimo 16, máximo 3200), convierte a escala de grises, aplana el fondo estimándolo por columnas a partir de los márgenes superior e inferior (para ver siempre texto oscuro sobre fondo blanco), vuelve a 3 canales, normaliza a [-1, 1] con `(pixel / 255 - 0.5) / 0.5` en formato CHW y rellena con 0 a la derecha en los lotes. La salida es `float32 [batch, width / 4, 530]` de probabilidades por frame; la decodificación es CTC greedy (argmax por frame, fusión de ids repetidos, eliminación del blank id 0 y mapeo mediante `charset.json`). La confianza es la probabilidad media de los caracteres conservados.
-
-El entrenamiento usa exclusivamente datos sintéticos: aproximadamente 2,84 millones de líneas de texto renderizadas en diez grupos, con muestreo por grupo ajustado durante el entrenamiento. El grupo mayor es el de líneas de documentos escaneados simulados (593 k líneas, 24% de muestreo), generadas renderizando páginas, aplicando un escaneo simulado y recortándolas con el detector de líneas de producción. No se usan escaneos reales, fotos ni muestras de escritura manual en el entrenamiento. No se indica si hubo RLHF/DPO (no aplica a un modelo OCR) ni la composición completa de los diez grupos.
+El reconocedor se entrenó con 6,35 M de líneas sintéticas (frente a 2,84 M en la versión previa), incluyendo páginas de archivo escaneadas antiguas, 59 familias tipográficas adicionales, tailandés impreso arcaico, símbolos poco frecuentes, líneas largas y notas manuscritas y valores de formularios. El pipeline completo escala el lado largo de la página a 1280 px, aplica un margen blanco y realiza un aplanado de fondo (`flatten()`) para normalizar el contraste antes del reconocimiento. No se menciona uso de RLHF ni DPO, algo esperable en un modelo de OCR.
 
 ## Capacidades
 
-- OCR de página completa: devuelve el texto en orden de lectura, una línea por fila, con caja de cuatro esquinas y confianza por línea.
-- Reconocimiento de líneas ya recortadas sin pasar por el detector (`ocr.recognize()`).
-- Detección de texto con cajas rotadas y tratamiento de texto vertical.
-- Normalización automática de fondo y contraste mediante `flatten()`, válida para documentos con fondos de color.
-- Idiomas: tailandés e inglés, dígitos tailandeses y arábigos, símbolos comunes.
-- Filtrado de líneas por confianza mínima (`page.min_confidence`) para descartar sellos, firmas y ruido.
-- Ejecución en CPU o GPU con ONNX Runtime, con batch y tamaño dinámicos.
-- Interfaz de línea de comandos (`python inference.py page.jpg` o `--lines`) y API Python (`FinemaOCR`).
-- No dispone de tool calling, modo de razonamiento, visión general más allá de OCR ni capacidades de agente.
+- OCR de página completa a texto en orden de lectura, con caja y confianza por línea.
+- Reconocimiento aislado de recortes de línea (omitiendo la detección).
+- Reconocimiento de tailandés, inglés, dígitos en ambos sistemas y símbolos comunes.
+- Detección de texto en escenas naturales (rótulos, carteles) y en escaneos de documentos legales.
+- Manejo de texto vertical mediante rotación automática de cajas más altas que anchas.
+- Procesamiento por lotes con tamaño y batch dinámicos en ONNX Runtime (CPU o GPU).
+- Filtrado por umbral de confianza (`page.min_confidence`) para descartar sellos, firmas y ruido.
+- Interfaz de línea de comandos (`inference.py`) y API de Python (`FinemaOCR.read`, `FinemaOCR.recognize`).
+- Sin soporte de tool calling, agentes, visión general ni razonamiento multimodal: es exclusivamente OCR.
 
 ## Casos de uso
 
-- Digitalización de documentos legales y gubernamentales tailandeses: el modelo está evaluado sobre escaneos reales de este tipo (CER de 3,53% en 3.108 líneas), por lo que es adecuado para pipelines de archivo y extracción de texto en papel impreso.
-- Extracción de texto en servidores sin GPU: al ocupar 8,4 MB y ejecutarse en CPU con ONNX Runtime, permite desplegar OCR en contenedores ligeros o entornos con recursos limitados.
-- Procesamiento por lotes de formularios: el reconocedor admite batch de líneas de anchura similar, lo que reduce el coste por página en volúmenes altos de documentos estructurados.
-- OCR de documentos fotografiados y texto en escena: el conjunto de evaluación de líneas impresas incluye documentos digitales, escaneos legales, documentos fotografiados y texto en escena, con CER del 3,6% en esa porción.
-- Integración en aplicaciones de captura de documentos: la API devuelve cajas y confianza por línea, lo que permite filtrar regiones de baja confianza (sellos, firmas, ruido) antes de pasar el texto a un sistema posterior.
-- Preprocesado para búsqueda o indexación: el orden de lectura (filas agrupadas por altura y ordenadas de izquierda a derecha) facilita generar texto plano indexable a partir de páginas escaneadas.
+- Digitalización de documentos legales y boletines oficiales tailandeses: el modelo obtiene un CER de 6,98 en el conjunto wikisource de 3.413 páginas escaneadas, lo que permite alimentar bases de datos de texto a partir de archivos históricos.
+- Lectura de texto en escenas naturales para aplicaciones móviles: con un CER de 4,66 en el conjunto tems (carteles y escaparates), es adecuado para traducción in situ o asistencia visual en dispositivos sin GPU.
+- Extracción de datos de formularios e instancias manuscritas: el entrenamiento incluye notas manuscritas y valores de formulario, por lo que encaja en flujos de captura de datos administrativos.
+- Procesamiento por lotes en servidor de bajo coste: al ejecutarse en CPU con ONNX Runtime y ocupar 8,8 MB, permite desplegar OCR de alto volumen en contenedores sin acelerador.
+- Integración en pipelines de gestión documental: la salida estructurada (texto, caja y confianza por línea) permite aplicar reglas de validación y reenvío manual de líneas con confianza inferior a 0,8.
+- Preprocesado para sistemas RAG sobre corpus tailandeses: convertir PDFs escaneados en texto limpio y ordenado antes de la indexación semántica.
+- Moderación o búsqueda de texto en imágenes dentro de aplicaciones de comercio electrónico: detección y lectura de etiquetas de producto, facturas o comprobantes en tailandés e inglés.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre líneas de texto, con decodificación greedy, sin modelo de lenguaje y texto normalizado en NFC:
+La evaluación se realizó sobre benchmark-ocr-v4, un conjunto propio de Finema con 9.312 páginas e imágenes de 12 fuentes en tailandés e inglés. Las filas marcadas como CER (%) corresponden a tasa de error de caracteres, donde menor es mejor (se ignora el espacio en blanco). Se compara la versión previa (600.000 actualizaciones, disponible en FinemaOCR-V1-pre-release) con la versión actual.
 
-| Conjunto de prueba | Líneas | CER | Coincidencia exacta de línea | Tasa de error en marcas de tono |
-|---|---:|---:|---:|---:|
-| Escaneos reales: documentos gubernamentales y legales tailandeses (held out) | 3.108 | 3,53% | 56,0% | 9,45% |
-| Conjunto sintético held out (impreso, formularios, fotos, escritura manual) | 48.039 | 1,44% | 85,1% | No disponible |
+| Fuente | Descripción | Métrica | Anterior | Actual |
+|---|---|---|---:|---:|
+| wikisource | Escaneos legales y de gaceta real en tailandés (3.413 páginas) | CER ↓ | 8,07 | 6,98 |
+| tems | Texto de escena en tailandés: señales y escaparates (514) | CER ↓ | 6,81 | 4,66 |
+| ocr104 | Conjunto mixto (datos incompletos en la información disponible) | No disponible | No disponible | No disponible |
 
-Sobre 584 recortes reales de línea con etiquetas verificadas manualmente (también held out):
-
-| Porción | Líneas | CER |
-|---|---:|---:|
-| Impreso (documentos digitales, escaneos legales, documentos fotografiados, texto en escena) | 353 | 3,6% |
-| Escritura manual tailandesa real | 231 | 47,2% |
-
-Comparación con la versión anterior (300.000 updates):
-
-| Métrica | Anterior (300k) | Esta versión (600k) |
-|---|---:|---:|
-| CER en escaneos reales (3.108 líneas) | 3,57% | 3,53% |
-| Coincidencia exacta en escaneos reales | 55,4% | 56,0% |
-| Tasa de error en marcas de tono | 10,8% | 9,45% |
-| CER sintético held out | 1,64% | 1,44% |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, etc.) en la información disponible; las métricas anteriores son las únicas reportadas.
+El autor indica que la versión actual mejora en 12 de las 15 filas del benchmark y queda dentro de 0,25 puntos en las otras 3. No se han proporcionado en la información disponible el resto de filas ni comparaciones con modelos externos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. El reconocedor pesa 6,6 MB y el detector 1,8 MB, por lo que la huella en memoria es mínima y cabe en cualquier GPU consumer.
-- GPU recomendadas: el modelo está pensado para CPU con ONNX Runtime; también admite GPU mediante ONNX Runtime sin requisitos específicos indicados.
-- Cabe en GPU consumer: sí, en cualquier GPU, dado el tamaño de los ficheros (8,4 MB en total).
-- Opciones de despliegue: ONNX Runtime (CPU o GPU) con `inference.py` como implementación de referencia; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo OCR ONNX).
-- Latencia y throughput: no disponibles. La model card solo indica que "runs fast on CPU" sin cifras.
+- Memoria: los pesos suman 8,8 MB en ONNX; la VRAM o RAM necesaria para inferencia es mínima (del orden de decenas de MB incluyendo buffers de activación), aunque el dato exacto no está publicado.
+- GPU recomendadas: cualquier GPU compatible con ONNX Runtime, incluidas RTX 4090, A100 o H100; el modelo está optimizado para CPU y no requiere acelerador.
+- GPU de consumo: cabe holgadamente en cualquier GPU de consumo e, incluso, ejecuta en CPU sin problemas.
+- Opciones de despliegue: ONNX Runtime (CPU o GPU), `inference.py` como referencia autocontenida; no se documenta soporte nativo para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de OCR.
+- Latencia y throughput: el autor señala que la versión v10.4 es aproximadamente un 5 % más lenta por línea en CPU respecto a la anterior (1,64 M de parámetros), pero no publica cifras absolutas de latencia ni de líneas por segundo.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con otros modelos OCR en la información disponible. Los datos del propio modelo permiten situarlo frente a su versión anterior (300.000 updates), con mejoras de 0,04 puntos en CER real y 0,19 puntos en CER sintético, pero no hay cifras de alternativas como PP-OCR, Tesseract o TrOCR.
+No se han publicado en la información disponible comparaciones con modelos externos de OCR (como PaddleOCR, Tesseract o EasyOCR). La única comparación documentada es con la versión previa del propio modelo:
 
-| Modelo | Parámetros | Idiomas | Licencia | Datos de rendimiento |
-|---|---|---|---|---|
-| FinemaOCR-V1 (esta versión) | 1,64 M (reconocedor) | Tailandés, inglés | finema-model-license | CER 3,53% en escaneos reales tailandeses |
-| FinemaOCR-V1 (versión anterior, 300k) | 1,64 M (reconocedor) | Tailandés, inglés | finema-model-license | CER 3,57% en escaneos reales tailandeses |
-| Alternativas OCR (PP-OCR, Tesseract, TrOCR) | No disponible | No disponible | No disponible | No disponible en la información proporcionada |
+| Modelo | Parámetros | Idiomas | CER tems | CER wikisource | Licencia |
+|---|---|---:|---:|---:|---|
+| FinemaOCR-V1 (v10.4) | 1,73 M | th, en | 4,66 | 6,98 | finema-model-license |
+| FinemaOCR-V1-pre-release | 1,64 M | th, en | 6,81 | 8,07 | finema-model-license |
+
+No disponible para otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Escritura manual: el CER en escritura manual tailandesa real es del 47,2% (231 líneas), muy superior al de texto impreso (3,6%); no es adecuado para manuscritos.
-- Marcas de tono: la tasa de error en marcas de tono tailandesas es del 9,45% en escaneos reales, un punto débil relevante para texto tailandés con significado dependiente de tonos.
-- Coincidencia exacta: solo el 56,0% de las líneas de escaneos reales se transcriben de forma exacta; para aplicaciones que exigen texto perfecto se necesita revisión o un modelo de lenguaje posterior.
-- Confianza baja: valores por debajo de aproximadamente 0,8 suelen indicar un recorte defectuoso o texto ilegible; el filtrado por `page.min_confidence` descarta esas líneas pero también puede eliminar texto válido.
-- Dependencia del preprocesado: llamar a `model.onnx` directamente exige replicar exactamente el redimensionado, el aplanado de fondo y la normalización, o la precisión cae.
-- Entrenamiento solo sintético: no se usaron escaneos reales, fotos ni escritura manual, lo que puede limitar la generalización a dominios reales no representados en la síntesis.
-- Licencia: la licencia es `finema-model-license` (categoría "other"); no se detallan en la información disponible las restricciones para uso comercial, por lo que debe revisarse el texto de la licencia antes de desplegar en producción.
-- Idiomas: solo tailandés e inglés; no hay soporte declarado para otros idiomas.
-- Sesgos conocidos: no disponibles en la información proporcionada.
+- La licencia es `finema-model-license` (categoría "other"); no se especifican en la información disponible las condiciones exactas para uso comercial, por lo que debe revisarse el texto completo de la licencia antes de desplegar en producción.
+- El modelo reconoce únicamente tailandés, inglés, dígitos y símbolos comunes; no es multilingüe más allá de esos idiomas.
+- El reconocedor espera recortes ajustados a la línea con altura 48 px, anchura múltiplo de 16 (máximo 3200) y fondo aplanado; desviarse del preprocesado reduce la precisión.
+- Las confidencias bajas (por debajo de aproximadamente 0,8) suelen indicar recortes defectuosos o texto ilegible y deben gestionarse con filtrado o revisión manual.
+- Riesgo de alucinación de caracteres en texto muy degradado, manuscrito difícil o tipografías no vistas; los CER publicados (4,66-8,07 %) implican errores residuales no despreciables.
+- El detector procede de PP-OCRv6 tiny sin modificar y hereda sus limitaciones en escenas muy complejas o texto vertical extremo.
+- El conjunto de evaluación es propio de Finema (benchmark-ocr-v4), por lo que los resultados pueden no generalizar a dominios distintos.
+- No se documentan sesgos específicos ni evaluaciones de robustez frente a dominios ajenos al entrenamiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/finema-lab/FinemaOCR-V1
-- Web de Finema: https://finema.co
+- [finema-lab/FinemaOCR-V1 en Hugging Face](https://huggingface.co/finema-lab/FinemaOCR-V1)
+- [FinemaOCR-V1-pre-release (reconocedor anterior)](https://huggingface.co/finema-lab/FinemaOCR-V1-pre-release)
+- [Sitio de Finema](https://finema.co)
+- No se han encontrado en la información disponible papers, blogs, repositorios adicionales ni demos.

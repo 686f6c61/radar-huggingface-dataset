@@ -2,87 +2,115 @@
 
 ## Resumen
 
-Conversión a GGUF del modelo NemoChonk-Nano-95B-A7B-Preview de Mistral, publicada por el desarrollador Salvatore Sanfilippo (antirez) para su runtime DwarfStar (ds4). Se trata de un modelo multimodal de tipo image-text-to-text con arquitectura MoE de 98.492.739.295 parámetros totales y, según el nombre del checkpoint base, aproximadamente 7.000 millones de parámetros activos (95B-A7B). El objetivo de esta publicación no es el modelo en sí, sino ofrecer pesos cuantizados listos para ejecutarse en DwarfStar con soporte de visión y predictor MTP integrados en un único archivo.
+`antirez/mistral-5-nano-gguf` es un repositorio de cuantizaciones GGUF del modelo `mistralai/NemoChonk-Nano-95B-A7B-Preview`, un modelo multimodal de tipo imagen-texto-a-texto desarrollado por Mistral. El repositorio lo mantiene antirez y publica conversiones empaquetadas en un único archivo que incluye el modelo de lenguaje, un predictor MTP (multi-token prediction) y el codificador de imagen en BF16, sin necesidad de un proyector separado.
 
-La relevancia práctica reside en que permite ejecutar un modelo MoE de casi 100.000 millones de parámetros en equipos con 64-128 GB de memoria unificada (por ejemplo, Macs con Apple Silicon) gracias a cuantizaciones agresivas (MXFP4, Q2_K, IQ2_XXS) que reducen el archivo a entre 33,76 GiB y 54,49 GiB incluyendo el codificador de imagen. Cada GGUF incluye el modelo de lenguaje, su predictor MTP y el codificador de imagen BF16, sin necesidad de un proyector separado.
+La relevancia de estas cuantizaciones radica en el formato propietario de empaquetado y los tipos tensoriales de DwarfStar (`ds4`), que permiten ejecutar el modelo en equipos de consumo con 64 GB y 128 GB de memoria unificada. El nombre sugiere una arquitectura MoE de unos 95B de parámetros totales con 7B activos, si bien el recuento de parámetros no está verificado en la información disponible y no debe inferirse tamaño de pesos o VRAM a partir de él. El repositorio ocupa 219,6 GB y acumula 77.162 descargas y 23 likes.
 
-La publicación tiene 0 descargas y 1 like en el momento de la consulta, con fecha de creación de 2026-12-18, y se distribuye bajo la licencia Mistral 5 Ecosystem Open-Weight License.
+Los archivos están pensados para DwarfStar y el soporte en otros lectores GGUF no ha sido probado, por lo que su interés practico queda limitado al ecosistema específico para el que fueron generados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (según nomenclatura 95B-A7B del modelo base); arquitectura interna detallada no disponible |
-| Parametros totales | 98.492.739.295 |
-| Parametros activos | ~7B (inferido de la nomenclatura A7B; no confirmado en la información) |
-| Longitud de contexto | No disponible (el ejemplo de ejecución usa `--ctx 8192`) |
-| Tipos de cuantizacion | Q8_0 para proyecciones densas; MXFP4, Q2_K, IQ2_XXS para expertos enrutados (combinaciones MXFP4, MXFP4-Q2_K, IQ2_XXS-Q2_K, Q2_K) |
-| Idiomas soportados | No disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license |
-| Formato de pesos | GGUF (layout de archivo único de DwarfStar con visión y MTP) |
+| Arquitectura | MoE (indicada en el nombre del modelo base; detalles no disponibles) |
+| Parametros totales | Segun el identificador del modelo base, 95B (recuento sin verificar; no disponible como dato confirmado) |
+| Parametros activos | Segun el identificador del modelo base, 7B (sin verificar; no disponible como dato confirmado) |
+| Longitud de contexto | No disponible; el ejemplo de ejecución emplea `--ctx 8192` |
+| Tipos de cuantizacion | Q8_0 (proyecciones densas), MXFP4, MXFP4-Q2_K, TQ2-TQ2_5-block, IQ2_XXS-Q2_K, Q2_K (expertos enrutados); codificador de imagen en BF16 |
+| Idiomas soportados | No disponibles |
+| Licencia | mistral-5-ecosystem-open-weight-license (categoría "other" en Hugging Face) |
+| Formato de pesos | GGUF, con diseño de archivo único que incluye modelo de lenguaje, predictor MTP y codificador de imagen |
+
+Tamaños de archivo publicados:
+
+| Archivo | Tamano con vision |
+|---|---:|
+| `NemoChonk-Nano-95B-A7B-Preview-Q8_0-MXFP4.gguf` | 54,49 GiB |
+| `NemoChonk-Nano-95B-A7B-Preview-Q8_0-MXFP4-Q2_K.gguf` | 45,66 GiB |
+| `NemoChonk-Nano-95B-A7B-Preview-Q8_0-TQ2-TQ2_5-block.gguf` | 33,76 GiB |
+| `NemoChonk-Nano-95B-A7B-Preview-Q8_0-IQ2_XXS-Q2_K.gguf` | 33,76 GiB |
+| `NemoChonk-Nano-95B-A7B-Preview-Q8_0-Q2_K.gguf` | 36,82 GiB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es mistralai/NemoChonk-Nano-95B-A7B-Preview, un modelo multimodal image-text-to-text con arquitectura de mezcla de expertos (MoE), a juzgar por el sufijo "A7B" y la descripción de "expertos enrutados" en la model card. Las proyecciones densas se cuantizan a Q8_0 y los expertos enrutados a formatos de menor precisión (MXFP4, Q2_K, IQ2_XXS). La conversión incluye un predictor MTP (multi-token prediction) que puede activarse con la bandera `--mtp` para decodificación especulativa, y un codificador de imagen BF16 embebido en el mismo archivo GGUF.
+La arquitectura del modelo subyacente corresponde a un modelo MoE multimodal de Mistral con soporte de imagen y texto, según se deduce del identificador `NemoChonk-Nano-95B-A7B-Preview` y de la etiqueta `image-text-to-text`. El repositorio no documenta detalles sobre capas, número de expertos, dimensiones ni datos de entrenamiento (tokens, composición del dataset, RLHF o DPO), por lo que esa información debe considerarse no disponible.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. Tampoco se detalla la arquitectura interna del transformer (número de capas, dimensión, número de expertos). Las proyecciones de dos bits "up" se calibraron sobre texto y código, y la model card advierte que la cuantización a dos bits de las proyecciones up penaliza más a Nano que a Flash.
+Lo especifico de estas conversiones es la cuantización: las proyecciones densas se mantienen en Q8_0 y los expertos enrutados se cuantizan con distintos formatos, donde las dos indicaciones sucesivas a Q8_0 se refieren a las proyecciones up y down respectivamente. Las proyecciones up de dos bits se calibraron sobre texto y código, y el archivo TQ2 añade un ajuste adicional a las escalas de la proyección down por bloque. El autor indica que TQ2 obtuvo una perplejidad menor que IQ2_XXS-Q2_K con el mismo tamaño y que el archivo TQ2 emplea los tipos tensoriales 128 y 129 de DwarfStar. También advierte de que las proyecciones up de dos bits perjudican más a Nano que a Flash.
+
+Cada archivo incluye además el predictor MTP, activable con `--mtp`, y el codificador de imagen BF16 con un diseño de visión en archivo único. No se publica información sobre el entrenamiento del predictor ni sobre su tasa de aceptación en decodificación especulativa.
 
 ## Capacidades
 
-- Generación de texto y razonamiento (modelo de lenguaje de 95B-A7B).
-- Procesamiento de imagen y texto (pipeline image-text-to-text), con codificador de imagen BF16 incluido en el archivo.
-- Decodificación especulativa mediante predictor MTP integrado (bandera `--mtp`).
-- Ejecución en un único archivo GGUF sin proyector separado.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Soporte de tool calling y agentes: no disponible en la información proporcionada.
-- Modo de razonamiento extendido (etiquetas think): no disponible en la información proporcionada.
+- Generación de texto en modelo de lenguaje, con soporte de ventana de contexto configurable mediante `--ctx`.
+- Entrada de imagen y texto: el pipeline declarado es `image-text-to-text` y el archivo incorpora el codificador de imagen, invocable con `--image`.
+- Predictor MTP para decodificación multi-token, activable con `--mtp`.
+- Conversión a través de cuantizaciones que priorizan ahorro de memoria en expertos enrutados.
+- Soporte de tool calling o function calling: no disponible.
+- Modo de razonamiento o etiquetas think: no disponible.
+- Capacidades de agentes y razonamiento multi-paso: no disponible.
+- Idiomas soportados: no disponibles.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Inferencia local en Mac con Apple Silicon: los archivos de 33,76-54,49 GiB permiten ejecutar un MoE de ~95B parámetros en equipos con 64-128 GB de memoria unificada usando DwarfStar, sin depender de GPU dedicadas.
-- Análisis de imágenes con descripción textual: gracias al codificador de imagen BF16 embebido, se puede pasar una fotografía con `--image photo.jpg` y obtener descripciones, respuestas a preguntas visuales o extracción de información.
-- Prototipado de agentes con decodificación especulativa: el predictor MTP integrado permite experimentar con generación acelerada en local antes de desplegar en infraestructura mayor.
-- Evaluación de cuantizaciones agresivas: los cuatro archivos con distintos niveles de cuantización (MXFP4, MXFP4-Q2_K, IQ2_XXS-Q2_K, Q2_K) permiten medir el impacto de la precisión en la calidad de salida para texto y código.
-- Investigación en modelos MoE de gran escala: útil para estudiar el comportamiento de expertos enrutados cuantizados a 2-4 bits en tareas de lenguaje e imagen.
-- Desarrollo y pruebas de DwarfStar (ds4): estos GGUF sirven como referencia para validar el soporte de visión y MTP del runtime de antirez.
+- Despliegue local en Mac con 128 GB de memoria unificada: usar `NemoChonk-Nano-95B-A7B-Preview-Q8_0-MXFP4.gguf` (54,49 GiB) con DwarfStar es la configuración recomendada por el autor para ese tipo de máquina.
+- Despliegue local en Mac con 64 GB: el archivo mixto MXFP4-Q2_K (45,66 GiB) mantiene las proyecciones up en MXFP4 y ahorra casi 9 GiB, lo que hace viable el modelo en ese perfil de memoria, con el coste de perplejidad asociado.
+- Servicios de razonamiento sobre imágenes en entornos con 32-40 GB de memoria: los archivos de 33,76 GiB (TQ2 o IQ2_XXS-Q2_K) permiten ejecutar el modelo multimodal con codificador de imagen incluido en un solo archivo, evitando gestionar un proyector aparte.
+- Experimentación en investigación con decodificación especulativa: la activación del predictor MTP con `--mtp` permite evaluar el impacto del multi-token prediction sobre latencia frente a la generación autoregresiva estándar.
+- Integración en flujos de inferencia con cliente HTTP compatible con endpoints: la etiqueta `endpoints_compatible` sugiere que los archivos pueden servirse mediante ese tipo de interfaz, útil para prototipado de aplicaciones web.
+- Evaluación comparativa de cuantizaciones: los cinco archivos permiten medir en la misma máquina el compromiso entre tamaño (33,76 GiB frente a 54,49 GiB) y calidad, ya que el autor documenta comparaciones de perplejidad entre TQ2 e IQ2_XXS-Q2_K.
+- Procesamiento multimodal de bajo coste en estaciones de trabajo individuales: el uso de `--image photo.jpg` junto con una pregunta de texto permite tareas de descripción o respuesta sobre imagen sin infraestructura dedicada.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la información disponible.
 
+El único dato de rendimiento documentado por el autor es una comparación cualitativa de perplejidad: TQ2 obtiene menor perplejidad que IQ2_XXS-Q2_K con el mismo tamaño de archivo (33,76 GiB). No se publican cifras concretas de MMLU, HumanEval, GSM8K ni de latencia o throughput.
+
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: entre 33,76 GiB (IQ2_XXS-Q2_K) y 54,49 GiB (MXFP4) para el archivo con visión incluida; el repo completo ocupa 183,3 GB.
-- Recomendación del autor: MXFP4 para máquinas con 128 GB; MXFP4-Q2_K (45,66 GiB) para Macs de 64 GB.
-- GPU recomendadas: no especificadas en la información; el runtime DwarfStar se compila para la GPU del usuario.
-- Cabe en GPU de consumo: no confirmado; los tamaños de archivo exceden la VRAM de GPUs de consumo típicas (24 GB), por lo que el caso realista es memoria unificada de 64-128 GB o GPUs de datacenter.
-- Opciones de despliegue: DwarfStar (ds4) con soporte de visión Mistral 5; otros lectores GGUF no están probados según la model card.
+- VRAM/ memoria requerida según archivo: 54,49 GiB (MXFP4), 45,66 GiB (MXFP4-Q2_K), 36,82 GiB (Q2_K) y 33,76 GiB (TQ2 y IQ2_XXS-Q2_K). Hay que añadir la memoria del contexto y de las capas de visión.
+- El propio autor recomienda MXFP4 para una máquina con 128 GB y señala que el archivo mixto de 45,66 GiB resulta interesante en una Mac de 64 GB.
+- Para el archivo de 33,76 GiB, la orden indicada es `./download_model.sh mistral5-nano-tq2`, que usa los tipos tensoriales 128 y 129 de DwarfStar; si `./download_model.sh --help` no lista `mistral5-nano-tq2`, hay que actualizar y recompilar DwarfStar o usar IQ2_XXS-Q2_K.
+- GPU concretas recomendadas (A100, H100, RTX 4090 y otras): no disponible en la información publicada.
+- Compatibilidad con GPU de consumo tipo RTX 4090: no disponible; el único perfil de hardware mencionado por el autor son máquinas Mac con 64 GB y 128 GB de memoria unificada.
+- Opciones de despliegue: DwarfStar (`ds4`) con soporte de visión Mistral 5 integrado, compilado para la GPU del equipo. La compatibilidad con otros lectores GGUF no ha sido probada, por lo que vLLM, llama.cpp, Ollama y TGI no están confirmados.
 - Latencia y throughput: no disponibles.
+
+Flujo de ejecución de referencia:
+
+```sh
+hf download antirez/mistral-5-nano-gguf NemoChonk-Nano-95B-A7B-Preview-Q8_0-MXFP4.gguf --local-dir gguf
+./ds4 -m gguf/NemoChonk-Nano-95B-A7B-Preview-Q8_0-MXFP4.gguf --ctx 8192 -p 'Explain a radix tree.'
+```
+
+Opciones adicionales: `--image photo.jpg` para imagen y `--mtp` para el predictor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| antirez/mistral-5-nano-gguf (esta ficha) | 98,49B totales (~7B activos) | No disponible | Mistral 5 Ecosystem Open-Weight License | GGUF para DwarfStar |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview | ~95B totales (~7B activos) | No disponible | No disponible | Pesos originales en Hugging Face |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| antirez/mistral-5-nano-gguf | Según identificador del base: 95B totales / 7B activos (sin verificar) | No disponible (`--ctx 8192` en el ejemplo) | GGUF para DwarfStar, 33,76 a 54,49 GiB | mistral-5-ecosystem-open-weight-license | Hugging Face, 77.162 descargas |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | Según identificador: 95B / 7B A | No disponible | Pesos originales Mistral | No disponible en esta ficha | Hugging Face (modelo base) |
+| Mistral 5 Flash (mencionado por el autor) | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada.
+La única comparación documentada por el autor es frente a Mistral 5 Flash en el contexto de cuantización de las proyecciones up a dos bits, señalando que perjudica más a Nano que a Flash. No se dispone de más modelos comparables con datos verificables.
 
 ## Limitaciones y advertencias
 
-- La cuantización a dos bits de las proyecciones up degrada más a Nano que a Flash, según advierte el autor; la calidad puede resentirse en los archivos Q2_K e IQ2_XXS.
-- Soporte en lectores GGUF distintos de DwarfStar no está probado; el layout de archivo único con visión y MTP es específico de ds4.
-- Licencia "mistral-5-ecosystem-open-weight-license": es necesario revisar los términos del archivo LICENSE.md antes de uso comercial; no es una licencia permisiva estándar.
-- Idiomas soportados no documentados.
-- Longitud de contexto máxima no documentada (el ejemplo usa 8192 tokens).
-- Riesgo de alucinación y sesgos: no documentados en la información disponible.
-- Publicación con 0 descargas y 1 like: ecosistema de usuarios muy reducido, lo que implica poca validación comunitaria.
-- El modelo es una preview del modelo base, no una versión final.
+- Compatibilidad: los archivos usan el diseño de archivo único y los tipos tensoriales propietarios de DwarfStar; el soporte en otros lectores GGUF no ha sido probado. El uso de TQ2 exige una versión reciente de DwarfStar (tipos 128 y 129).
+- Degradación por cuantización: las proyecciones up a dos bits reducen la calidad del modelo; el propio autor indica que este efecto es más acusado en Nano que en Flash. Las cuantizaciones de 33,76 GiB implican un compromiso de calidad frente al archivo MXFP4 de 54,49 GiB.
+- Parámetros sin verificar: el número de parámetros no está confirmado en la información disponible y no debe usarse para inferir tamaño de pesos ni VRAM.
+- Idiomas: no se publica la lista de idiomas soportados, por lo que no se puede garantizar cobertura multilingüe.
+- Alucinación: no hay datos publicados sobre tasas de alucinación ni evaluaciones de fiabilidad.
+- Licencia: `mistral-5-ecosystem-open-weight-license` (categoría "other" en Hugging Face). Se deben consultar los términos en `LICENSE.md` antes de cualquier uso comercial; las condiciones concretas no están detalladas en la información disponible.
+- Modelo en estado preview: el identificador del modelo base indica "Preview", por lo que caben cambios de comportamiento o de formato entre versiones.
+- Rendimiento no documentado: no hay cifras de latencia, throughput ni benchmarks publicados.
+- Sesgos conocidos: no disponibles.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/antirez/mistral-5-nano-gguf
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
 - Repositorio DwarfStar: https://github.com/antirez/ds4
-- Licencia: LICENSE.md (referenciado en la model card del repositorio)
+- Licencia: `LICENSE.md` en el repositorio de Hugging Face (enlace relativo en la model card: https://huggingface.co/antirez/mistral-5-nano-gguf/blob/main/LICENSE.md)

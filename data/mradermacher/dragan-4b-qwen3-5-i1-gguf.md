@@ -1,83 +1,84 @@
 # mradermacher/Dragan-4B-Qwen3.5-i1-GGUF
 
 ## Resumen
+Dragan-4B-Qwen3.5-i1-GGUF es la recopilación de cuantizaciones GGUF generadas por mradermacher a partir del modelo xtools-at/Dragan-4B-Croatian-Qwen3.5, un modelo afiliado a la familia Qwen3.5 de aproximadamente 4.326 millones de parámetros orientado al croata (*hrvatski*) y con soporte multilingüe adicional (inglés, chino, español, ruso y japonés). El modelo base ha sido ajustado mediante instrucciones supervisadas (SFT) sobre datasets sintéticos de razonamiento, código, uso de herramientas y conversación, e incluye trazas de destilación de modelos propietarios (DeepSeek-V4, Claude Opus 4.6/4.7) y trazas de agentes.
 
-Dragan-4B-Qwen3.5-i1-GGUF es un repositorio de cuantizaciones GGUF del modelo base Dragan-4B-Qwen3.5, publicado por el usuario mradermacher en Hugging Face. El modelo original procede del usuario xtools-at y se distribuye aquí en una batería amplia de formatos cuantizados generados con el esquema de cuantización i1 (imatrix/weighted), orientado a reducir el tamaño en disco y la memoria necesaria para inferencia local sin reentrenar los pesos.
+La relevancia de esta publicación reside en ofrecer variantes con cuantización por imatrix (nomenclatura `i1`) que permiten ejecutar un modelo de 4.300 M de parámetros en GPU de consumo con tamaños desde 1,6 GB (IQ1_S) hasta 3,7 GB (Q6_K), manteniendo al menos en las cuantizaciones medias un equilibrio razonable entre calidad y velocidad. Es especialmente interesante para desarrolladores interesados en modelos de idiomas minoritarios europeos, ajustes desinhibidos (`uncensored`, `decensored`) y pipelines orientados a agentes con tool calling en contextos multilingües.
 
-La relevancia de este repositorio es práctica: permite ejecutar un modelo de la familia Qwen3.5 de aproximadamente 4B de parámetros en hardware de consumo mediante llama.cpp, Ollama u otros motores compatibles con GGUF. El repositorio incluye 25 variantes de cuantización, desde IQ1_S e IQ2_XXS hasta Q6_K, lo que cubre desde despliegues con muy poca memoria hasta configuraciones de mayor fidelidad numérica.
-
-La información pública disponible es muy limitada: no se han publicado especificaciones detalladas del modelo base, licencia, idiomas, benchmarks ni pipeline en la ficha del Hub. Los datos de descargas y likes son 0 en el momento de la consulta, y el tamaño del repositorio figura como 0.0 GB, lo que sugiere que los archivos de pesos podrían no estar presentes o no haberse indexado correctamente.
+Además, según la model card, el modelo base es un modelo de visión, por lo que los archivos `mmproj` correspondientes se distribuyen en el repositorio estático `Dragan-4B-Qwen3.5-GGUF`.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere base Qwen3.5, sin confirmar en la ficha) |
-| Parametros totales | no disponible (los metadatos del Hub indican 1.613.456 en el campo de parametros de pesos, cifra inconsistente con el nombre "4B") |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer basada en Qwen3.5 (modelo base `xtools-at/Dragan-4B-Croatian-Qwen3.5`); detalles internos no disponibles |
+| Parametros totales | 4.326.350.848 (metadatos del Hub) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF |
+| Tipos de cuantizacion | imatrix `i1`: IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, IQ3_XXS, Q2_K, Q3_K_S, IQ3_XS, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, Q4_0, IQ4_XS, Q4_K_S, IQ4_NL, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K |
+| Idiomas soportados | hr, en, zh, es, ru, ja |
+| Licencia | other (heredada del modelo base; no detallada) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
+El modelo hereda la arquitectura Qwen3.5 del modelo base `xtools-at/Dragan-4B-Croatian-Qwen3.5`, un transformer de aproximadamente 4.300 M de parámetros con capacidades multimodales de visión según la model card. El ajuste se realizó mediante SFT (instrucciones supervisadas) integrando datos sintéticos en croata, trazas de razonamiento y destilación de modelos como DeepSeek-V4 y Claude Opus 4.6/4.7, así como trazas de agentes Hermes. Los datasets declarados incluyen `xtools-at/Dragan-HR-Croatian-Synthetic-Reasoning-Gemini4-Neon-2200x`, `croguana/hy4-croatian-synthetic-v1`, `croguana/hr-wiki-instruct`, `croguana/hr-ner-chat`, `croguana/hr-arithmetic`, `Jackrong/DeepSeek-V4-Distill-8000x`, `Jackrong/Claude-opus-4.6-TraceInversion-9000x`, `Jackrong/Claude-opus-4.7-TraceInversion-5000x` y `lambda/hermes-agent-reasoning-traces`.
 
-No se ha publicado información sobre la arquitectura del modelo base Dragan-4B-Qwen3.5 en la ficha disponible. El nombre indica que se trata de un modelo de 4B de parámetros construido sobre la familia Qwen3.5, pero no se confirma si es un transformer denso o una variante MoE, ni se detallan datos de entrenamiento, número de tokens, composición del dataset o técnicas de alineación como RLHF o DPO.
-
-El repositorio en sí documenta únicamente el proceso de cuantización: se han generado cuantizaciones con el método i1 (imatrix/weighted) mediante un flujo de conversión de tipo "hf", con `quantize_version: 2` y `output_tensor_quantised: 1`. No se indica el número de tokens de calibración de la imatrix ni la herramienta exacta empleada, aunque el formato y la nomenclatura son compatibles con llama.cpp.
+Esta publicación no es un modelo entrenado desde cero, sino la cuantización GGUF del modelo base con `imatrix` (`quantize_version: 2`, `output_tensor_quantised: 1`, conversión desde formato Hugging Face). Las cuantizaciones `i1` de mradermacher emplean la matriz de importancia generada específicamente para este modelo, lo que suele mejorar la fidelidad frente a cuantizaciones estáticas de tamaño equivalente. No se dispone de detalles explícitos sobre composición exacta del dataset, número de tokens de entrenamiento ni uso de RLHF/DPO.
 
 ## Capacidades
-
-- Generación de texto: capacidad básica esperable en un modelo de la familia Qwen3.5, sin confirmación explícita en la ficha.
-- Razonamiento y matemáticas: no disponible.
-- Generación de código: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generación de texto conversacional en croata, inglés, chino, español, ruso y japonés.
+- Razonamiento multi-paso y destilación de trazas de modelos avanzados (DeepSeek-V4, Claude Opus).
+- Generación de código y tareas de programación.
+- Uso de herramientas y function calling, orientado a agentes.
+- Capacidades multimodales de visión (el base es un modelo de visión; los `mmproj` están en el repositorio estático).
+- Modo conversacional de múltiples turnos y estilo desinhibido (`uncensored`, `decensored`, etiquetado como `heretic`).
+- Relleno de NER y aritmética en croata (según los datasets de entrenamiento declarados).
+- Etiquetas `think` mencionadas implícitamente por los datasets de razonamiento (traza interna del modelo).
 
 ## Casos de uso
-
-- Inferencia local en portátil o estación de trabajo: las variantes IQ3_S, Q3_K_M o Q4_K_S permiten ejecutar el modelo en equipos con 8-16 GB de RAM o VRAM mediante llama.cpp, útil para prototipado y pruebas offline.
-- Despliegue en Raspberry Pi o dispositivos de borde: las cuantizaciones IQ1_S, IQ2_XXS o IQ2_XS reducen el peso a unos pocos GB, permitiendo ejecución en hardware con memoria limitada a costa de una pérdida notable de calidad.
-- Evaluación comparativa de cuantizaciones: el repositorio ofrece 25 variantes del mismo modelo, lo que facilita medir el impacto de la cuantización en calidad, latencia y consumo de memoria con un único modelo base.
-- Servidor de inferencia con Ollama o llama.cpp server: las variantes Q4_K_M y Q5_K_M son candidatas razonables para servir el modelo en producción ligera con un equilibrio entre calidad y rendimiento.
-- Integración en pipelines de generación aumentada por recuperación (RAG) locales: al ejecutarse sin dependencia de API externa, el modelo puede usarse en entornos con requisitos de privacidad, siempre que se valide su calidad real con benchmarks propios.
-- Experimentación académica con cuantización: útil para estudiar el efecto de distintos niveles de cuantización (Q2 frente a Q6) sobre tareas específicas de generación de texto.
+- Atención al cliente en croata: el modelo puede gestionar conversaciones multi-turno en el idioma local, algo poco frecuente entre modelos abiertos de 4.000 M.
+- Asistente de código multilingüe: generación y revisión de fragmentos de código con soporte de tool calling en pipelines de CI/CD.
+- Pipelines de agentes con function calling: al estar entrenado con trazas de agentes Hermes, resulta adecuado para orquestar herramientas en tareas cortas.
+- Procesamiento de NER en croata: extracción de entidades nombradas en textos en croata, aprovechando el dataset `croguana/hr-ner-chat`.
+- Educación y cálculo en croata: resolución de entrenamientos aritméticos y preguntas guiadas en contexto escolar.
+- Prototipado en local con cuantizaciones pequeñas: variantes IQ1_S/IQ2_XXS permiten probar el modelo en equipos con muy poca VRAM (menos de 2 GB de pesos).
+- Asistente multimodal ligero: si se añade el `mmproj` del repositorio estático, puede usarse para preguntas sobre imágenes en aplicaciones de escritorio.
+- Análisis de conversaciones multilingües: el soporte de seis idiomas habilita tareas de clasificación o resumen en contextos europeos y no europeos.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo de ~4B en GGUF, las variantes IQ1/IQ2 ocupan del orden de 1-2 GB, las Q3 del orden de 2-3 GB, las Q4 del orden de 2,5-3,5 GB y las Q6 del orden de 3,5-4,5 GB, sin contar el contexto KV cache.
-- GPU recomendadas: no disponible. Por tamaño, cabría esperar compatibilidad con RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090, A100 y H100, pero no hay datos publicados.
-- Compatibilidad con GPU de consumo: previsiblemente sí en la mayoría de tarjetas con 6 GB o más para cuantizaciones Q4 o inferiores, no confirmado.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier motor compatible con GGUF; vLLM y TGI requieren habitualmente pesos safetensors y no se ha confirmado soporte GGUF en este repositorio.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: entre ~2,1 GB (IQ1/IQ2) y ~4,3 GB (Q6_K o fp16 en el modelo base) solo para pesos; hay que añadir KV cache y overhead del runner.
+- GPU recomendadas: RTX 3060/4060/4090 (cualquiera con ≥6 GB de VRAM ejecuta cómodamente las variantes Q4_K_M o superiores); GPU de datacenter como A100, H100 o L40S para servir en producción con batching.
+- Cabe en GPU de consumo: sí, en tarjetas con 4-8 GB de VRAM usando cuantizaciones IQ2-IQ4; IQ1_S (1,6 GB) permite incluso GPUs integradas o CPU con suficiente RAM.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, servidores compatibles con GGUF (llama-server, text-generation-webui) y endpoints `endpoints_compatible` según la etiqueta del Hub.
+- Latencia y throughput: no se han publicado mediciones específicas en la información disponible; en una RTX 4090 con Q4_K_M se espera una generación de decenas de tokens por segundo, pero es una estimación general no confirmada por el autor.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Dragan-4B-Qwen3.5-i1-GGUF | no disponible (nombre indica 4B) | no disponible | no disponible | GGUF | Hugging Face, 0 descargas |
-| Qwen3.5 (familia base) | no disponible | no disponible | no disponible | safetensors / GGUF | no disponible en esta ficha |
-| Otros modelos GGUF de ~4B (p. ej. Llama 3.2 3B, Gemma 2 2B) | 2-3B | 8K-128K | licencias abiertas | GGUF | amplia disponibilidad |
+| Dragan-4B-Qwen3.5-i1 (este) | ~4,33 B | no disponible | hr, en, zh, es, ru, ja | Other | GGUF en HF |
+| xtools-at/Dragan-4B-Croatian-Qwen3.5 (base) | ~4,33 B | no disponible | hr, en, zh, es, ru, ja | Other | safetensors en HF |
+| mradermacher/Dragan-4B-Qwen3.5-GGUF (estático) | ~4,33 B | no disponible | hr, en, zh, es, ru, ja | Other | GGUF estático |
+| Qwen3/Qwen3.5 originales de 4B (referencia de familia) | ~4 B | no disponible en la información | multilingüe | Apache 2.0 (según Qwen, no confirmado) | HF |
 
-No se dispone de datos suficientes para una comparativa rigurosa; la tabla anterior es orientativa y refleja únicamente categorías generales.
+La comparación directa con otros modelos abiertos de ~4.000 M orientados al croata no está disponible en la información proporcionada. La diferencia principal frente al base y al repositorio estático es el método de cuantización (imatrix `i1` frente a estático y ausencia del archivo `mmproj` que se distribuye aparte).
 
 ## Limitaciones y advertencias
-
-- La ficha del repositorio no incluye licencia, lo que impide confirmar si el uso comercial está permitido; debe consultarse la licencia del modelo base en xtools-at/Dragan-4B-Qwen3.5 antes de cualquier uso en producción.
-- No hay información sobre sesgos conocidos, riesgo de alucinación ni limitaciones idiomáticas.
-- El repositorio figura con 0 descargas, 0 likes y tamaño 0.0 GB, lo que sugiere que los archivos pueden no estar subidos o no haberse indexado; conviene verificar la integridad antes de descargar.
-- Los metadatos del Hub indican 1.613.456 parámetros de pesos, cifra incompatible con un modelo de 4B; puede tratarse de un error de metadatos o de un modelo mucho más pequeño de lo que sugiere el nombre.
-- Las cuantizaciones IQ1/IQ2 introducen pérdida de calidad significativa; no se recomienda su uso en tareas sensibles sin evaluación previa.
-- No se han publicado benchmarks, por lo que no es posible validar el rendimiento real del modelo ni de sus cuantizaciones.
+- Licencia `other` sin condiciones detalladas: es imprescindible revisar la licencia del modelo base antes de un uso comercial.
+- Modelo etiquetado como `uncensored`, `decensored` y `heretic`: la alineación de seguridad es más laxa que en modelos comerciales; debe usarse con filtros adicionales en producción.
+- Riesgo de alucinación presente, como en cualquier modelo de 4.300 M; especialmente al cuantizar a IQ1 o IQ2, donde el autor advierte expresamente de calidad muy baja.
+- Contexto máximo y comportamiento en ventanas largas no documentados en la información disponible.
+- El soporte para español no está garantizado más allá de la etiqueta `es` en los metadatos; no hay evaluación publicada en castellano.
+- El modelo base es de visión; si se usa solo este repositorio GGUF sin el `mmproj` correspondiente del repositorio estático, se pierde la capacidad multimodal.
+- Repositorio de gran tamaño (55,8 GB por la suma de cuantizaciones); conviene descargar solo la variante elegida.
+- No se han publicado benchmarks independientes que validen las afirmaciones de razonamiento/código destiladas.
 
 ## Enlaces
-
-- Repositorio GGUF: https://huggingface.co/mradermacher/Dragan-4B-Qwen3.5-i1-GGUF
-- Modelo base referenciado: https://huggingface.co/xtools-at/Dragan-4B-Qwen3.5
+- Repositorio GGUF (imatrix): https://huggingface.co/mradermacher/Dragan-4B-Qwen3.5-i1-GGUF
+- Repositorio GGUF estático y `mmproj`: https://huggingface.co/mradermacher/Dragan-4B-Qwen3.5-GGUF
+- Modelo base: https://huggingface.co/xtools-at/Dragan-4B-Croatian-Qwen3.5
+- Página de descarga agregada del autor: https://hf.tst.eu/model#Dragan-4B-Qwen3.5-i1-GGUF
+- Referencia de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Datasets de entrenamiento: https://huggingface.co/datasets/xtools-at/Dragan-HR-Croatian-Synthetic-Reasoning-Gemini4-Neon-2200x, https://huggingface.co/datasets/croguana/hy4-croatian-synthetic-v1, https://huggingface.co/datasets/croguana/hr-wiki-instruct, https://huggingface.co/datasets/croguana/hr-ner-chat, https://huggingface.co/datasets/croguana/hr-arithmetic, https://huggingface.co/datasets/Jackrong/DeepSeek-V4-Distill-8000x, https://huggingface.co/datasets/Jackrong/Claude-opus-4.6-TraceInversion-9000x, https://huggingface.co/datasets/Jackrong/Claude-opus-4.7-TraceInversion-5000x, https://huggingface.co/datasets/lambda/hermes-agent-reasoning-traces

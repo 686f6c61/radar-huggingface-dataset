@@ -2,117 +2,104 @@
 
 ## Resumen
 
-MolAstria Chemical AI 1.1 es un sistema de regresion tabular para predecir la solubilidad acuosa de moleculas a partir de una cadena SMILES. Lo desarrolla el usuario felixfufu723 y se distribuye en Hugging Face como release 1.1. El pipeline declarado es `tabular-regression` y el modelo no es un LLM generativo: es un ensamblado de cuatro ramas (CatBoost, un kernel multivista, una red de fusion con gating y un modelo tabular tipo TabICLv2) que opera sobre descriptores moleculares calculados con RDKit.
+MolAstria Chemical AI 1.4 es un sistema de predicción de propiedades moleculares centrado en la solubilidad acuosa a partir de una cadena SMILES, desarrollado por FelixJiashengFu (usuario felixfufu723). No es un transformer generativo, sino un ensamblaje de modelos de regresión tabular (redes en PyTorch y modelos CatBoost) alimentados con descriptores químicos calculados con RDKit. El objetivo es estimar log₁₀(mol/L) de solubilidad en agua, con seis vistas convencionales (solubilidad acuosa general, agua, literatura con condiciones no especificadas, tampón casi neutro, S₀ intrínseca y solubilidad cinética), además de dos modos adicionales: probabilidad de superar un cribado a 10 mg/L en pH 7.4 y tendencias de temperatura en agua entre 10 y 60 °C.
 
-El problema que resuelve es concreto: estimar logS (y su equivalente en mol/L y mg/L) cerca de temperatura ambiente, junto con un intervalo de prediccion nominal al 90 % y valores medidos de moleculas similares. Esto es util en cribado inicial de compuestos, formulacion y logistica quimica, donde una estimacion rapida de solubilidad ahorra experimentos.
-
-La relevancia actual es de nicho pero real: el sistema combina arboles de decision con modelos tabulares de tipo in-context learning sobre 6.096 moleculas de referencia y alcanza, en la particion EPA S2 evaluada por el autor, un MAE de 0,765 logS y un R² de 0,727. El repositorio pesa 0,6 GB e incluye los pesos, un inspector de tensores y documentacion tecnica detallada del entrenamiento.
+La versión 1.4 amplía el conjunto a 55.368 estructuras conectadas ajustadas (35.355 añadidas respecto a 1.3) e incluye una distribución lista para Windows x64 con entorno de CPU embebido. Su relevancia práctica radica en que permite hacer cribados de solubilidad de forma local y offline sobre moléculas orgánicas neutras pequeñas, con estimaciones calibradas y vecinos experimentales de referencia. El repositorio ocupa 0,7 GB e incluye 72 artefactos principales más 19 archivos adicionales, entre código de inferencia y pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ensamblado hibrido de cuatro ramas: CatBoost (arboles), kernel multivista (Tanimoto, tendencia fisica, terminos lineal y racional-cuadratico), red de fusion con gating (MLP) y TabICLv2 (modelo tabular in-context) |
-| Parametros totales | 97.766.990 parametros neuronales en inferencia de precision (CheMeleon 8.714.240, Monroe 58.641.357, TabICLv2 28.544.991, redes de fusion 933.201 cada una). Los recuentos excluyen buffers, arboles, coeficientes de kernel y filas de referencia |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No aplica: no es un modelo de lenguaje |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | zh, en (documentacion y guias; la tarea no es linguistica) |
+| Arquitectura | Ensamblaje de modelos tabulares: redes neuronales en PyTorch (seis redes en continuacion y seis redes especificas de ensayo para el modo de cribado) y modelos gradient boosting CatBoost sobre descriptores RDKit |
+| Parametros totales | No disponible (no se publica un recuento de parametros; el modelo no es un transformer con tamano definido) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (cada inferencia procesa una molecula descrita por un SMILES; no gestiona secuencias) |
+| Tipos de cuantizacion | No disponible (se ejecuta en PyTorch en CPU, sin cuantizacion publicada) |
+| Idiomas soportados | zh, en (documentacion e interfaz; las entradas son SMILES) |
 | Licencia | No disponible |
-| Formato de pesos | No disponible en la informacion proporcionada; el repositorio contiene 987 tensores, 40 arrays y 5.810 arboles exportados segun la documentacion de parametros |
+| Formato de pesos | Checkpoints PyTorch y modelos CatBoost empaquetados en el snapshot de Hugging Face (v1.4.0). No se indica GGUF ni safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un ensamblado en la escala logaritmica de cuatro ramas especializadas. La rama CatBoost consume 121 descriptores y 414 bits de huella molecular y promedia dos estimadores (uno de 1.190 arboles y otro de 960). La rama de kernel multivista combina tendencia fisica, similitud de Tanimoto y terminos de regresion lineal y racional-cuadratica sobre 6.096 referencias. La red de fusion con gating tiene una capa de proyeccion de 2.889 entradas a 256, 192 y 128 neuronas, entrenada con dos semillas y ocho miembros por semilla. Finalmente, TabICLv2 recibe 37 descriptores y dos conjuntos de 24 componentes principales con 16 vistas de inferencia. Las cuatro ramas se ponderan (0,176394; 0,253531; 0,241408; 0,328668) y se combinan en el espacio logaritmico.
+MolAstria combina dos familias de modelos supervisados. Por un lado, redes neuronales implementadas en PyTorch que reciben representaciones tabulares derivadas de RDKit y producen estimaciones de logS para cada vista de solubilidad. Por otro, modelos CatBoost sobre descriptores tabulares. Para el modo de cribado a pH 7.4 colaboran seis redes de continuacion, seis redes entrenadas solo con datos de ensayo y un ajuste sobre logits centrales. El conjunto de datos de entrenamiento asciende a 55.368 estructuras conectadas en la versión 1.4, de las que 35.355 son nuevas respecto a la 1.3; se apoya en mediciones experimentales y referencias etiquetadas con procedencia trazada.
 
-El entrenamiento parte de un fit original de 4.923 casos y la version 1.1 anade 1.173 estructuras EPA S1, con 260 casos de desarrollo y 219 de calibracion de intervalos. Se cargan los pesos padre, se reinicia AdamW y se repiten 1.536 casos padre por epoca, seleccionando la epoca 34 de 36 para el modelo con gating. Cada ensamblado de arboles gana 240 arboles, los coeficientes de kernel se actualizan de forma incremental y TabICLv2 usa un contexto de referencia ampliado. No se menciona RLHF ni DPO; el ajuste es supervisado sobre datos de solubilidad.
+La calibración juega un papel importante. Los intervalos nominales del 90 % para Q se validan con una cobertura de 92,5 % en el protocolo original y del 86,1 % en un conjunto externo de NCATS. El modo de cribado corresponde a condiciones concretas (AID 1996, PBS a pH 7.4 con 2 % DMSO) y solo se admite para moléculas orgánicas neutras que contengan nitrógeno. El modo de temperatura estima cambios desde 25 °C usando como referencia una o dos mediciones experimentales de la misma serie de agua, con una pendiente poblacional compartida cuando solo hay una observación y una secante en kelvin recíproco cuando hay dos separadas al menos 10 °C. No se menciona RLHF ni DPO.
 
 ## Capacidades
 
-- Prediccion de solubilidad acuosa a temperatura ambiente a partir de una cadena SMILES unica.
-- Salida compuesta: logS, concentracion en mol/L, concentracion en mg/L, intervalo de prediccion nominal al 90 % y valores medidos de moleculas similares.
-- Calculo de descriptores moleculares e impresiones Morgan mediante RDKit.
-- Estimacion de error outsiders mediante diferencias de error emparejadas por scaffolds.
-- Aplicable a moleculas fuera del dominio de entrenamiento con rendimiento declarado (MAE 0,875 en 250 moleculas de scaffolds no vistos).
-- Sin soporte de tool calling, function calling, agentes ni razonamiento multi-paso: no es un modelo de lenguaje.
-- Sin capacidades de vision, audio ni generacion de texto.
-- Interfaz local mediante Python, CLI y aplicacion de escritorio, segun la documentacion del autor.
+- Prediccion de solubilidad acuosa (logS) para seis vistas convencionales: general acuosa, agua, literatura con condiciones no especificadas, tampon casi neutro, S0 intrinseca y solubilidad cinetica. Cada vista devuelve log10(mol/L), mol/L, mg/L, un intervalo nominal del 90 % y vecinos coincidentes por medicion.
+- Modo de cribado a pH 7.4 que estima la probabilidad de superar 10 mg/L en el ensayo AID 1996 (PBS, 2 % DMSO).
+- Estimacion de tendencias de temperatura en agua entre 10 y 60 °C, con o sin referencias experimentales.
+- Soporte para ejecucion offline en CPU tras la descarga, tanto en Python (API Predictor) como en CLI (python -m molsol.cli).
+- Interfaz de escritorio para Windows x64, con entorno de CPU embebido, ejecutable sin instalacion.
+- Entrada exclusivamente en SMILES y salida numerica: no es un modelo conversacional, no genera texto ni tiene modo de tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Cribado temprano de compuestos farmaceuticos: el sistema estima logS desde SMILES antes de sintesis o ensayos, ordenando bibliotecas de compuestos por probabilidad de alta solubilidad a partir de logS, mol/L y mg/L.
-- Formulacion industrial de disolventes y aditivos: permite descartar candidatos con solubilidad acuosa insuficiente usando el intervalo al 90 % para acotar el riesgo antes de validar en laboratorio.
-- Priorizacion en logistica de productos quimicos: transformar logS a mg/L ayuda a estimar concentraciones de trabajo y requisitos de dilucion en hojas de seguridad preliminares.
-- Control de calidad en quimica analitica: el modulo de moleculas similares devuelve valores medidos para compuestos parecidos, lo que sirve como comprobacion cruzada frente a una estimacion experimental de un nuevo lote.
-- Investigacion en modelos tabulares in-context learning: el ensamblado integra TabICLv2 y un kernel multivista con pesos documentados, util como referencia reproducible para comparar estrategias de fusion en regresion tabular cientifica.
-- Integracion en pipelines de descubrimiento conduzidos por scripts: la interfaz Python y CLI del inspector permiten encadenar la prediccion con RDKit y herramientas de gestion de compuestos en flujos automatisados.
-- Deteccion de moleculas problematicas en datasets: los 47 casos con errores superiores a 100 veces documentados en la evaluacion pueden usarse para definir reglas de exclusion o revision manual en pipelines de datos.
+- Filtrado preliminar en descubrimiento temprano de farmacos: aplicar el modo de cribado a pH 7.4 sobre librerias de moleculas neutras con nitrogeno para priorizar candidatos con solubilidad probable por encima de 10 mg/L antes de ensayos experimentales. El AUROC de 0,925 en AID 1996 respalda su uso como filtro de primera etapa.
+- Chequeo de solubilidad durante la optimizacion de compuestos lider: obtener las seis vistas (acuosa general, agua, tampon casi neutro, S0, cinetica) para un SMILES concreto y comprobar si la solubilidad empeora tras un cambio estructural.
+- Informes farmacocineticos internos: estimar mg/L y mol/L con intervalo del 90 % para incluir en fichas de compuestos internas, con vecinos experimentales como referencia trazable.
+- Sensibilidad a temperatura en formulaciones acuosas: usar el modo de temperatura para explorar el cambio de logS entre 10 y 60 °C cuando existen una o dos mediciones de referencia de la misma serie de agua.
+- Validacion interna de modelos QSAR propios: emplear MolAstria como linea base tabular (CatBoost + redes PyTorch sobre descriptores RDKit) y comparar el MAE obtenido contra una linea base publicada (0,696 en el panel retrospectivo de literatura reciente).
+- Despliegue en entornos sin GPU ni conexion a internet: ejecutar la version Windows x64 o la CLI en un equipo de investigacion para evaluaciones confidenciales, ya que la inferencia funciona offline en CPU.
+- Investigacion academica en quimica computacional: uso como herramienta auxiliar en articulos y cursos sobre solubilidad acuosa, siempre que se cite la procedencia y se respeten las limitaciones de dominio (moleculas neutras de 3 a 70 atomos pesados).
 
 ## Benchmarks y rendimiento
 
-La model card reporta resultados en la particion EPA S2 de 605 moleculas:
+Datos de benchmark publicados en la model card (comparados con linea base 1.3 en los modos de cribado y de temperatura):
 
-| Metrica | Version padre | Version 1.1 |
-|---|---|---|
-| MAE (logS) | 0,819 | 0,765 |
-| RMSE (logS) | 1,170 | 1,119 |
-| R² | 0,701 | 0,727 |
+| Comparacion en held-out | Tamano | Linea base | 1.4 |
+|---|---:|---:|---:|
+| AID 1996, AUROC a 10 mg/L | 4.368 | 0,838 | 0,925 |
+| NCATS, AUROC a 10 mg/L | 2.239 con puntuacion | 0,856 | 0,886 |
+| AID 1996, MAE de respuesta acotada | 4.368 | 0,351 | 0,224 |
+| Agua, una referencia medida, MAE de cambio | 435 moleculas | 0,255 | 0,100 |
+| Agua, dos referencias medidas, MAE de cambio | 435 moleculas | 0,087 | 0,028 |
 
-Datos adicionales publicados por el autor:
+Resultados menos favorables a tener en cuenta:
 
-| Metric | Valor |
-|---|---|
-| Intervalo bootstrap emparejado para el cambio de MAE al 95 % | [−0,076; −0,024] |
-| MAE en 250 moleculas con scaffolds no vistos | 0,875 |
-| Cobertura global de intervalos | 88,9 % |
-| Casos con error superior a 100 veces | 47 |
-| Diferencia de MAE entre fine-tuning simple y con gating | 0,00019 |
-
-No se han publicado resultados de benchmarks comparativos frente a otros modelos en la informacion disponible.
+- LogS convencional (panel retrospectivo de literatura reciente): MAE automatico de 0,696 frente a 0,694 en 1.3.
+- Opcion literatura experimental solo: MAE de 0,840 frente a 0,789 de la estimacion automatica antigua sobre 356 registros.
+- Intervalos de temperatura: calibrados con 14 moleculas; sin observacion de referencia el MAE absoluto es 0,926 logS con anchura media de intervalo de 9,67.
+- Cobertura empirica del intervalo nominal 90 % para Q: 92,5 % en el protocolo original y 86,1 % en NCATS externo.
+- Bootstrap emparejado por esqueleto: ganancia de AUROC de +0,073 a +0,103 en AID 1996 y de +0,016 a +0,046 en NCATS. Los controles de reinicializacion emparejada no demostraron que la ganancia venga solo de los warm starts.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El sistema pesa 0,6 GB en el repositorio e incluye 97,7 millones de parametros neuronales, 5.810 arboles y 6.096 filas de referencia; un consumo de memoria en el orden de unos pocos gigabytes es plausible, pero no hay cifra oficial.
-- GPU recomendadas: no disponibles. Las ramas CatBoost y de kernel pueden ejecutarse en CPU; las redes neuronales (CheMeleon, Monroe, TabICLv2 y fusiones) admiten ejecucion en GPU por PyTorch, sin especificacion de modelos concretos.
-- Cabe en GPU consumer: no confirmado en la informacion; el tamano agregado no sugiere impedimento, pero no hay requisitos publicados.
-- Opciones de despliegue: segun la documentacion, ejecucion local con Python, CLI y aplicacion de escritorio; el inspector de release en GitHub permite exportar tensores, arrays de kernel y umbrales de arboles. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible, pero el sistema esta pensado para ejecucion en CPU. El paquete de inferencia PyTorch mas CatBoost y descriptores RDKit cabe en el ordenador de sobremesa; el snapshot de Hugging Face ocupa 0,7 GB.
+- GPU recomendadas: ninguna obligatoria. No se publican requisitos ni aceleraciones especificas para GPU (A100, H100, RTX 4090, etc.).
+- Compatibilidad con GPU de consumo: irrelevante; se puede ejecutar en CPU sin problemas. La distribucion Windows x64 incluye un entorno de CPU embebido.
+- Opciones de despliegue: Python 3.12 con PyTorch compatible, CLI del paquete molsol (python -m molsol.cli), API Python (Predictor.latest), snapshot fijado a la revision v1.4.0 en Hugging Face, y aplicacion de escritorio Windows x64 sin instalacion. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no es un transformer generativo.
+- Latencia y throughput: no disponibles en la informacion proporcionada. La inferencia es por molecula y se ejecuta en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| MolAstria Chemical AI 1.1 | Ensamblado tabular (CatBoost + kernel + MLP gating + TabICLv2) | 97,7 M neuronales + 5.810 arboles | No aplica | MAE 0,765 logS; R² 0,727 en EPA S2 | No disponible | Hugging Face y GitHub del autor |
-| Otros predictores de solubilidad basados en modelos de lenguaje quimico | No disponible en la informacion | No disponible | No disponible | No disponible | No disponible | No disponible |
-| Librerias de descriptores RDKit con regresion clasica | No disponible | No aplica | No aplica | No disponible | No disponible | No disponible |
-
-No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas concretas de la misma tarea.
+No disponible. La model card no incluye comparaciones con otras herramientas de prediccion de solubilidad (por ejemplo, modelos QSAR publicos como AqSolDB, ESOL o DeepSol), solo con su propia version 1.3.
 
 ## Limitaciones y advertencias
 
-- Cobertura de intervalo: la cobertura nominal es del 90 % y la observada en la evaluacion es del 88,9 %, con 47 casos de error superior a 100 veces; el intervalo no garantiza precision en moleculas fuera de dominio.
-- Ambiguedad del ejemplo publicado: la model card indica que la prediccion se hace a temperatura ambiente pero no detalla la temperatura exacta ni el pH de referencia, por lo que las concentraciones son estimaciones, no resultados experimentales.
-- Uso de datos medidos: para concentraciones exactas, el propio autor recomienda consultar valores medidos; el modelo solo sirve como soporte a la estimacion.
-- Licencia no disponible: sin terminos claros no se puede verificar si se permite uso comercial; esto bloquea su adopcion en entornos de produccion regulados.
-- Alcance limitado: solo predice solubilidad acuosa; no cubre otras propiedades fisicoquimicas ni genera texto ni codigo.
-- Sesgos de dominio: el entrenamiento combina conjuntos EPA S1 y S2 y datos originales; el comportamiento en familias quimicas no representadas, scaffolds muy distintos o moleculas ionicas o polares pueden caer fuera de la distribucion analizada.
-- Idioma: la documentacion esta en zh y en, lo que puede limitar su adopcion en equipos hispanohablantes sin traduccion propia.
-- Riesgo de alucinacion: no aplica como tal, pero el modelo puede producir predicciones con intervalos demasiado confiados en zonas de baja cobertura de datos, como indican los errores extremos documentados.
-- Reproducibilidad: el repositorio incluye los 987 tensores, 40 arrays y 5.810 arboles, pero no consta un entorno de ejecucion con versiones fijadas en la informacion proporcionada.
+- Dominio restringido: solo moleculas organicas neutras de 3 a 70 atomos pesados. El modo de cribado a pH 7.4 exige ademas carga neta cero y al menos un nitrogeno en la molecula.
+- La ionizacion, la forma cristalina, los metodos de ensayo y la muy baja solubilidad afectan significativamente la precision.
+- El modo de cribado acota la lectura al rango 3-140 µmol/L (como logaritmo decimal de Q). Los objetivos fuera de rango en 1, 10 y 30 mg/L quedan en blanco. No es un sustituto de la solubilidad de equilibrio.
+- El rendimiento de logS convencional es mixto: el MAE modelado (0,696 o 0,840 segun la vista) es peor que el de la version 1.3 en algunos paneles, por lo que conviene contrastar con medidas experimentales antes de decisiones criticas.
+- Los intervalos de temperatura se calibraron con solo 14 moleculas y asumen referencias experimentales precisas; sin observacion, la incertidumbre es alta (MAE 0,926 logS).
+- Un solo resultado de referencia en agua obliga a usar una pendiente poblacional compartida; con dos observaciones separadas al menos 10 °C se usa una secante en kelvin reciproco.
+- La licencia no esta indicada; debe revisarse el archivo ATTRIBUTION.md del repositorio junto con los terminos de los componentes upstream antes de uso comercial.
+- Los archivos de ensayo originales, los registros privados de calibracion y los resultados por molecula no se publican.
+- Es un modelo tabular, no un LLM: no tiene capacidad de dialogar, razonar en lenguaje natural, ejecutar tool calling ni comprender instrucciones en texto.
+- Sesgos y alucinacion: sin datos publicados sobre sesgos quimicos especificos; en el terreno tabular, el equivalente al riesgo de alucinacion es predijo una solubilidad fuera del dominio de validez con intervalos mas estrechos de lo razonable.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/felixfufu723/MolAstria-Chemical-AI
-- Guia en ingles: https://huggingface.co/felixfufu723/MolAstria-Chemical-AI/blob/main/README.en.md
-- Guia en chino simplificado: https://huggingface.co/felixfufu723/MolAstria-Chemical-AI/blob/main/README.zh-CN.md
-- Pesos: https://huggingface.co/felixfufu723/MolAstria-Chemical-AI/tree/main
-- Repositorio GitHub: https://github.com/FelixJiashengFu/MolAstria-Chemical-AI
-- Space de demostracion: https://huggingface.co/spaces/felixfufu723/MolAstria
-- Creditos: https://huggingface.co/felixfufu723/MolAstria-Chemical-AI/blob/main/ATTRIBUTION.md
-- Documentacion de encoders: https://huggingface.co/felixfufu723/MolAstria-Chemical-AI/blob/main/docs/ENCODERS.md
-- Documentacion de entrenamiento: https://huggingface.co/felixfufu723/MolAstria-Chemical-AI/blob/main/docs/TRAINING.md
-- Documentacion de evaluacion: https://huggingface.co/felixfufu723/MolAstria-Chemical-AI/blob/main/docs/EVALUATION.md
-- Atlas de parametros: https://huggingface.co/felixfufu723/MolAstria-Chemical-AI/blob/main/docs/parameters/README.md
-- Configuracion exacta: https://huggingface.co/felixfufu723/MolAstria-Chemical-AI/blob/main/docs/parameters/inventory.json
-- Resultados emparejados: https://huggingface.co/felixfufu723/MolAstria-Chemical-AI/blob/main/results/comparison.json
-- Inspector de release (GitHub): https://github.com/FelixJiashengFu/MolAstria-Chemical-AI/blob/c9b49529183911dd0b6fa6193ae457a3fc1badce/tools/inspect_release.py
+- Repositorio de Hugging Face: https://huggingface.co/felixfufu723/MolAstria-Chemical-AI
+- Snapshot v1.4.0: https://huggingface.co/felixfufu723/MolAstria-Chemical-AI/tree/v1.4.0/v14
+- Version anterior 1.3: https://huggingface.co/felixfufu723/MolAstria-Chemical-AI/tree/v1.3.0
+- Repositorio GitHub y release v1.4.0: https://github.com/FelixJiashengFu/MolAstria-Chemical-AI/releases/tag/v1.4.0
+- Estudio de entrenamiento v1.4: https://github.com/FelixJiashengFu/MolAstria-Chemical-AI/tree/v1.4.0/research/v14
+- Distribucion Windows x64: https://github.com/FelixJiashengFu/MolAstria-Chemical-AI/releases/download/v1.4.0/MolAstria-Chemical-AI-1.4.0-Windows-x64.zip
+- Informe de validacion: https://github.com/FelixJiashengFu/MolAstria-Chemical-AI/releases/download/v1.4.0/MolAstria-Chemical-AI-1.4.0-validation.zh-CN.html
+- Guia en chino (README.zh-CN.md) y guia en ingles (README.en.md) en el propio repositorio
+- Metodos: docs/METHODS-1.4.zh-CN.md dentro del repositorio
+- Calibracion: results/v14/thresholds.csv; estimaciones convencionales: results/v14/traditional.csv; temperatura: results/v14/temperature.csv
+- Ensayo AID 1996 en PubChem: https://pubchem.ncbi.nlm.nih.gov/bioassay/1996
+- Ensayo de validacion NCATS en PubChem: https://pubchem.ncbi.nlm.nih.gov/bioassay/1645848

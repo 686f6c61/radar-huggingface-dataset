@@ -2,93 +2,105 @@
 
 ## Resumen
 
-Deskbud Mind es un ajuste fino (fine-tune) del modelo Qwen/Qwen3.5-2B, desarrollado por nmnijilkhan como el componente de inteligencia del asistente de escritorio open source Deskbud para Windows. El modelo está diseñado para ejecutarse completamente en local a través de llama.cpp sobre CPU, ocupando aproximadamente 1,3 GB de memoria, sin enviar datos del usuario fuera del equipo. Su propósito es interpretar el contexto completo del escritorio (ventana activa, pestañas abiertas, botones visibles, historial de conversación y notas aprendidas) y responder con comandos estructurados que la aplicación ejecuta.
+Deskbud Mind es un ajuste fino de Qwen/Qwen3.5-2B publicado por el usuario nmnijilkhan y pensado para funcionar como el modelo pequeno dentro de Deskbud, un asistente de escritorio open source para Windows. Su tarea no es el chat generalista, sino interpretar el contexto de escritorio (ventana activa, pestanas abiertas, botones visibles, historial reciente y notas aprendidas) y devolver acciones estructuradas linea a linea que la aplicacion ejecuta tras validarlas. Tambien resuelve tareas de escritura sobre texto seleccionado y automatizaciones expresadas en lenguaje natural.
 
-Con 1.881.825.088 parámetros totales y una ventana de contexto configurada en 4.096 tokens, el modelo se distribuye en formato GGUF cuantizado a Q4_K_M (1,29 GB) y se acompaña de un proyector de visión F16 heredado sin cambios del modelo base. La relevancia actual reside en su enfoque: un modelo pequeño, especializado y con licencia Apache-2.0 que demuestra que tareas de automatización de escritorio y asistencia de escritura pueden resolverse en local con hardware modesto, priorizando privacidad y control determinista sobre la generación abierta.
+El modelo deriva de una base de 2B parametros, se entrena con LoRA y se distribuye en GGUF cuantizado a 4 bits (Q4_K_M, 1,29 GB), por lo que puede ejecutarse enteramente en la CPU de un portatil con unos 1,3 GB de memoria y sin salida de datos al exterior. Se publica bajo licencia Apache-2.0 y esta orientado exclusivamente al ingles.
+
+Su relevancia practica esta en el angulo: un asistente "on-device" que prioriza el control del escritorio y la privacidad, con un modelo ligeramente fine-tuned en lugar de prompts gigantes. No obstante, es un modelo cerrado a su tarea, con datos de entrenamiento sinteticos y sin benchmark publico, por lo que debe tratarse como un componente especializado y no como un LLM de proposito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3.5-2B, ajustado con LoRA y fusionado) |
-| Parametros totales | 1.881.825.088 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 4.096 tokens (configuración de referencia con llama-server) |
-| Tipos de cuantizacion | Q4_K_M (4 bits), proyector de visión F16 |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Transformer derivado de Qwen/Qwen3.5-2B (base no describa en detalle en la model card; conversion a GGUF para llama.cpp) |
+| Parametros totales | No disponible (repositorio de 3,2 GB); el modelo base se identifica como Qwen3.5-2B |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 4096 tokens (valor usado en el comando de ejemplo con llama-server) |
+| Tipos de cuantizacion | Q4_K_M (archivo principal, 1,29 GB); proyector de vision en F16 |
+| Idiomas soportados | Ingles |
 | Licencia | Apache-2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
+| Otros | Enrutamiento de chat con la plantilla del modelo base y modo "thinking" desactivado (`enable_thinking: false`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-2B (Apache-2.0) y se ajusta mediante LoRA con rango 128, alpha 128, aplicado a todas las capas lineales, durante 1 época con tasa de aprendizaje 2e-4. Se emplea la plantilla de chat propia del modelo base con el modo de razonamiento desactivado (etiquetas think deshabilitadas). Posteriormente, los adaptadores se fusionan en los pesos, se convierte a GGUF y se cuantiza a Q4_K_M con llama.cpp. El proyector de visión no se modifica y procede de unsloth/Qwen3.5-2B-GGUF.
+El modelo parte de Qwen/Qwen3.5-2B y se ajusta mediante LoRA (r=128, alpha=128, aplicado a todas las capas lineales) sobre la plantilla de chat del modelo base, con el modo de razonamiento extendido desactivado. El ajuste se hizo en dos rondas: la ronda 9 se entrena desde la base y la ronda 10 continua desde la ronda 9 con 1 epoch y learning rate 1e-4. Los adaptadores se fusionan en los pesos y luego se convierten a GGUF y se cuantizan a Q4_K_M con llama.cpp. El proyector de vision es el del modelo base, sin cambios, tomado de unsloth/Qwen3.5-2B-GGUF.
 
-Los datos de entrenamiento no incluyen voz, pantallas ni texto de usuarios reales. Las situaciones de tareas de PC se generan a partir de patrones escritos a mano; las preguntas sobre contenido en pantalla combinan páginas de práctica generadas con preguntas y párrafos de SQuAD 2.0 (CC BY-SA 4.0); y los ejemplos de escritura los produce un modelo maestro más grande, Qwen3-14B (AWQ, Apache-2.0), sobre textos inventados, descartando respuestas que copiaban el texto, omitían hechos, añadían preámbulos o incumplían la longitud. El entrenamiento se realizó en GPUs gratuitas de Kaggle (2× T4).
+Los datos de entrenamiento son mayoritariamente sinteticos: situaciones de control del escritorio generadas a partir de patrones escritos a mano; preguntas sobre lo que se muestra en pantalla elaboradas con paginas de practica generadas y con el dataset SQuAD 2.0 (Rajpurkar et al., CC BY-SA 4.0); y ejemplos de escritura y respuestas habladas cortas producidas por un modelo maestro externo, Qwen3-14B (AWQ, Apache-2.0), sobre textos inventados, con filtrado de respuestas que copiaban el texto, omitian hechos, anadian preambulos o no cumplian la longitud. No se incluyen datos reales de usuarios. El entrenamiento se realizo en GPUs gratuitas de Kaggle (2 x T4). La ronda 10 anade una capacidad nueva respecto a la 9: interpretar automatizaciones del tipo "cuando X, haz Y", mediante una bandera (`auto`) en el archivo de configuracion de capacidades.
 
 ## Capacidades
 
-- Generación de comandos estructurados para controlar el PC a partir del contexto del escritorio, con pasos separados por líneas en formato `accion | clave=valor` (por ejemplo, `tab_close | app=brave | q=gmail`).
-- Interpretación de contexto amplio: ventana activa, ventanas y pestañas abiertas, botones visibles, últimas interacciones, notas previas y transcripciones de voz (incluso con errores).
-- Asistencia de escritura sobre texto seleccionado: corregir, reformular, hacer más cortés, acortar, explicar, resumir o instrucciones libres del usuario.
-- Lectura de imágenes mediante el proyector de visión del modelo base, orientada a ordenar y buscar archivos por contenido.
-- Modo conversacional con plantilla de chat de Qwen y razonamiento desactivado por defecto.
-- Capacidad multilingüe limitada al inglés.
+- Interpretacion de contexto de escritorio: recibe la ventana activa, el resto de ventanas y pestanas, los botones visibles, las ultimas frases del usuario y las notas aprendidas, y devuelve pasos ejecutables linea a linea (por ejemplo `tab_close | app=brave | q=gmail`).
+- Capacidad de "long task": continuar un flujo tras observar pantalla y estado, ejecutando un paso detras de otro.
+- Automatizaciones en lenguaje natural: traducir expresiones tipo "cuando abra Teams, baja el volumen al 30" en reglas ejecutables.
+- Ayuda en edicion de texto sobre seleccion: corregir, reformular, hacer educado, acortar, explicar y resumir.
+- Lectura de imagenes a traves del proyector de vision del modelo base, pensada para ordenar y buscar archivos por contenido. En la propia model card se reconoce que los digitos en imagen se leen con mas errores que el texto.
+- Respuestas conversacionales cortas mediante el orquestador externo; el modelo en si no esta destinado ni entrenado para razonamiento general ni para responder conocimiento enciclopedico.
 
 ## Casos de uso
 
-- Automatización de tareas de escritorio en Windows: el modelo recibe el estado del escritorio y devuelve comandos que Deskbud valida y ejecuta, lo que permite cerrar pestañas, abrir aplicaciones o navegar sin que el usuario escriba instrucciones técnicas.
-- Asistencia de escritura integrada: al seleccionar texto en cualquier aplicación, el modelo aplica correcciones, reformulaciones o resúmenes con instrucciones en lenguaje natural, aprovechando su ajuste específico en tareas de edición.
-- Búsqueda y organización de archivos por contenido visual: el proyector de visión permite clasificar imágenes y documentos escaneados, extrayendo texto y agrupando por temática.
-- Asistente por voz en local: combinado con un modelo de reconocimiento de voz, el modelo tolera transcripciones imprecisas y responde con acciones concretas, manteniendo todo el procesamiento en el equipo.
-- Preguntas sobre el contenido en pantalla: el ajuste con SQuAD 2.0 y páginas de práctica permite responder consultas sobre texto visible en documentos o páginas web sin salir del entorno local.
-- Despliegue en entornos con requisitos de privacidad: al ejecutarse en CPU con 1,3 GB de memoria y sin conexión, encaja en equipos corporativos o personales donde no se permite enviar datos a servicios en la nube.
-- Prototipado de agentes deterministas: su salida estructurada por líneas facilita la integración en pipelines donde cada acción se valida antes de ejecutarse, útil para experimentar con agentes de escritorio controlados.
+- Control del escritorio por voz o texto: el usuario dice "cierra la pestana de Gmail en Brave" y el modelo traduce de forma determinista a una accion que Deskbud valida antes de ejecutar.
+- Automatizaciones personales: "cuando abra Teams, baja el volumen al 30"; el modelo interpreta el disparador y la accion, y la aplicacion las registra.
+- Edicion asistida de texto seleccionado: corregir, acortar o hacer educado un parrafo sin enviar datos a la nube, aprovechando los 1,3 GB de memoria y la ejecucion en CPU.
+- Ordenacion y busqueda de archivos por contenido visual: utiliza el proyector de vision del Qwen3.5-2B para clasificar y buscar imagenes por su contenido, aunque la lectura de digitos es fragil.
+- Resumen y preguntas sobre paginas de practica o textos cortos abiertos en pantalla, apoyandose en ejemplos inspirados en SQuAD 2.0 y en el control del contexto proporcionado por Deskbud.
+- Asistente con privacidad estricta para usuarios que no quieren salida de datos: todo el procesamiento ocurre en local con llama.cpp y sin telemetria del modelo.
+- Integracion en pipelines de escritorio: al exponer una API compatible con endpoints y GGUF, puede usarse en prototipos de asistentes de escritorio con llama-server y una capa de validacion en codigo.
 
 ## Benchmarks y rendimiento
 
-El autor publica una evaluación cualitativa sobre situaciones retenidas escritas a mano y juicios ciegos de escritura, comparando con Qwen3.5-4B sin ajuste y con ejemplos en el prompt, en una ronda anterior (ronda 8) con la misma base y receta:
+La model card publica una evaluacion interna de la ronda 10 frente a la 9, ambas en el archivo 4-bit, sobre situaciones reservadas no vistas en entrenamiento, evaluadas por significado:
 
-| Tarea | Deskbud Mind (ronda 8) | Qwen3.5-4B (few-shot) |
+| Prueba | Ronda 9 | Ronda 10 |
 |---|---|---|
-| Tareas de PC | Por delante en todos los tipos de situación probados | Por detrás |
-| Escritura (juicios ciegos) | 52 de 66 | 58 de 66 |
-| Velocidad | Aproximadamente 3× más rápido | Referencia |
+| Frases completas (escritas o habladas) | 84/160 | 136/160 |
+| Automatizaciones ("cuando X, haz Y") | 15/150 | 137/150 |
+| Peticiones cotidianas mas dificiles | 117/180 | 139/180 |
+| Tareas largas, paso a paso | 31/120 | 90/120 |
+| Cosas aprendidas del usuario | 21/21 | 20/21 |
 
-No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K) en la información disponible. El propio autor advierte que las situaciones de prueba se escribieron igual que las de entrenamiento (inventadas), por lo que el rendimiento en uso real será inferior.
+Adicionalmente se indica que, cuando la ronda 10 estaba al menos 80 % segura en frases completas, acerto 123 de 136 veces; se identifica como puntos debiles el conocimiento general (7 de 15) y las preguntas sobre lo que hay en pantalla (9 de 15). La latencia declarada es de alrededor de 2 segundos por respuesta en CPU de portatil.
+
+No hay resultados publicados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: aproximadamente 1,3 GB en CPU con la cuantización Q4_K_M (1,29 GB de pesos) más el proyector de visión F16.
-- GPU recomendadas: no requiere GPU; el caso de uso principal es ejecución en CPU. Para el ajuste se usaron 2× T4.
-- Cabe en cualquier GPU de consumo con más de 2 GB de VRAM, aunque el diseño apunta a inferencia en CPU.
-- Opciones de despliegue: llama.cpp mediante `llama-server -m deskbud-mind-r9-Q4_K_M.gguf --mmproj deskbud-mind-mmproj-F16.gguf -c 4096`, con `"chat_template_kwargs": {"enable_thinking": false}` en cada petición. Compatible con endpoints de la API de Hugging Face.
-- Latencia y throughput: no disponibles de forma numérica; el autor indica que es aproximadamente 3× más rápido que Qwen3.5-4B en las pruebas de escritura.
+- Memoria estimada: unos 1,3 GB residentes en CPU usando el archivo Q4_K_M, segun la model card; el proyecto completo admite ejecucion solo en CPU con llama.cpp.
+- GPU recomendadas: no disponible; el proyecto esta orientado a ejecucion en CPU.
+- Cabe en GPU de consumo: no disponible como dato especifico, aunque el tamano 4-bit de ~1,3 GB encaja teoricamente en cualquier GPU con 4 GB o mas; no se aporta dato verificado.
+- Despliegue: llama.cpp (el ejemplo usa `llama-server` con `--mmproj` para el proyector de vision y `-c 4096`), biblioteca GGUF; la model card menciona tambien que las respuestas deben solicitarse con `chat_template_kwargs: {"enable_thinking": false}`.
+- Latencia y throughput: aproximadamente 2 s por respuesta en CPU de portatil; throughput en GPU no disponible.
+- Vision: requiere cargar adicionalmente `deskbud-mind-mmproj-F16.gguf`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Deskbud Mind | 1.881.825.088 | 4.096 tokens (configuración de referencia) | Asistente de escritorio especializado, GGUF | Apache-2.0 | Hugging Face (nmnijilkhan/deskbud-mind) |
-| Qwen3.5-2B (base) | ~2B | No disponible en la información | Modelo generalista con visión | Apache-2.0 | Hugging Face (Qwen/Qwen3.5-2B) |
-| Qwen3.5-4B | ~4B | No disponible en la información | Modelo generalista | No disponible en la información | Referenciado en la evaluación del autor |
+| Deskbud Mind (este) | Base Qwen3.5-2B, no disponible en el modelo final | 4096 (uso de ejemplo) | Apache-2.0 | GGUF Q4_K_M (1,29 GB) en HF | Fine-tune especializado en control de escritorio, solo ingles |
+| Qwen/Qwen3.5-2B | 2B (no se detalla en la card) | No disponible | Apache-2.0 | HF | Base generalista; admitido como modelo padre |
+| Qwen3-14B (AWQ) | 14B, cuantizado AWQ | No disponible | Apache-2.0 | HF | Usado solo como modelo maestro para generar datos |
+| Otros asistentes de escritorio con LLM local | No disponible | No disponible | Varia | No disponible | No hay datos publicados para comparar |
 
-El modelo se posiciona como una alternativa especializada frente al modelo base y a variantes más grandes: pierde generalidad y capacidades de chat abierto, pero gana en precisión para tareas de escritorio y en velocidad de inferencia (aproximadamente 3× frente al 4B).
+No se dispone de benchmarks comparativos frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- Al ser un modelo de 2B, comete errores de interpretación y puede equivocarse con seguridad; Deskbud solo actúa de forma autónoma cuando está seguro y siempre pregunta antes de acciones destructivas, de envío, de pago o de apagado.
-- La lectura de dígitos en imágenes es menos fiable que la de texto: en una prueba, el número de vuelo "SK 482" se leyó como "SK42".
-- Solo inglés; las situaciones de entrenamiento son inventadas, por lo que aplicaciones o formulaciones poco habituales rinden peor.
-- Riesgo de inyección de instrucciones: el texto de páginas web y documentos que lee puede intentar darle órdenes; la aplicación protege las acciones en código, no confiando en el modelo.
-- No es un modelo de chat general ni de conocimiento: fue entrenado solo para estas tareas y puede responder mal a preguntas ajenas.
-- La evaluación se realizó sobre situaciones inventadas similares a las de entrenamiento, por lo que el rendimiento en uso real será inferior.
-- La licencia Apache-2.0 permite uso comercial, pero los datos de entrenamiento incluyen texto de SQuAD 2.0 bajo CC BY-SA 4.0, cuyos términos de atribución deben respetarse.
+- Es un modelo de 2B parametros: comete errores de interpretacion y puede equivocarse con confianza; Deskbud solo actua autonomamente cuando esta seguro y siempre pide confirmacion en acciones de riesgo.
+- Solo ingles: no ha sido entrenado para castellano ni otros idiomas.
+- Entrenado con situaciones sinteticas e inventadas; el propio autor avisa de que el uso real rendira peor que las pruebas internas y que las aplicaciones o formulaciones poco frecuentes son mas debiles.
+- Lectura de digitos en imagenes mas fragilos que el texto; se cita el error "SK 482" leido como "SK42".
+- Conocimiento general y respuestas sobre lo que hay en pantalla son puntos debiles medidos (7/15 y 9/15 respectivamente en la evaluacion del autor).
+- Riesgo de prompt injection desde texto de paginas o documentos que lea; el proyecto mitiga esas acciones en codigo y no confiando en el modelo.
+- Licencia Apache-2.0 coherente con la base, aunque los datos provenientes de SQuAD 2.0 estan bajo CC BY-SA 4.0 (atribucion en la card).
+- Para uso en produccion se requiere un orquestador externo que valide comandos y confirme acciones destructivas, tal como hace Deskbud.
+- No apto como modelo de chat general, de conocimiento o de razonamiento abierto.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/nmnijilkhan/deskbud-mind
-- Repositorio Deskbud: https://github.com/nijil71/Deskbud
-- Modelo base Qwen3.5-2B: https://huggingface.co/Qwen/Qwen3.5-2B
-- Proyector de visión de origen: https://huggingface.co/unsloth/Qwen3.5-2B-GGUF
+- Modelo en Hugging Face: https://huggingface.co/nmnijilkhan/deskbud-mind
+- Aplicacion Deskbud: https://github.com/nijil71/Deskbud
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
+- GGUF del modelo base (proyector de vision): https://huggingface.co/unsloth/Qwen3.5-2B-GGUF
 - Dataset SQuAD 2.0: https://huggingface.co/datasets/rajpurkar/squad_v2
-- Modelo maestro Qwen3-14B: https://huggingface.co/Qwen/Qwen3-14B
+- Modelo maestro de datos: https://huggingface.co/Qwen/Qwen3-14B
+- Licencia: LICENSE (en el repositorio de Hugging Face)

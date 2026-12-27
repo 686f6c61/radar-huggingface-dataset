@@ -2,94 +2,98 @@
 
 ## Resumen
 
-Xylolabs/Qwen3-4B-Base-MLX-4bit es una cuantizacion en 4 bits del modelo base Qwen/Qwen3-4B-Base, preparada por Xylolabs para su ejecucion con MLX, el framework de arrays y aprendizaje automatico de Apple para silicio propio (series M). El problema que resuelve es el de desplegar un modelo de 4.000 millones de parametros en equipos Apple con memoria unificada limitada: los pesos cuantizados ocupan 2,48 GB frente a los 4,27 GB de la variante de 8 bits del mismo autor, lo que permite inferencia local en portatiles y equipos de sobremesa con Apple silicon.
+Xylolabs/Qwen3-4B-Base-MLX-4bit es una cuantizacion a 4 bits en formato MLX del modelo base Qwen/Qwen3-4B-Base, publicada por Xylolabs para ejecucion local en Apple Silicon mediante la libreria mlx-lm. No es un modelo entrenado desde cero: se trata de pesos derivados del modelo base de Qwen (familia Qwen3, ~4.000 millones de parametros) transformados a un formato de 4 bits compatible con el framework MLX de Apple, con un tamano de repositorio de 2,5 GB.
 
-El modelo conserva la arquitectura y el entrenamiento del Qwen3-4B-Base original, pero no es un modelo afinado para instrucciones: es un modelo base, pensado para generacion de texto y para servir como punto de partida de tareas de continuacion, evaluacion de perplejidad o ajuste posterior. La ficha del autor documenta una evaluacion de fidelidad frente a la referencia en BF16 mediante divergencia KL y acuerdo top-1 sobre WikiText-2 y un conjunto held-out, con resultados de 0,024561 y 91,70% en WikiText-2 respectivamente.
+El modelo resuelve un problema practico muy concreto: ejecutar un modelo de ~4.000 millones de parametros en ordenadores con chip de Apple sin necesidad de GPUs dedicadas, reduciendo la huella de memoria a unos 2,48 GB en lugar de los ~8 GB del original en BF16. El README incluye datos de fidelidad frente a la referencia BF16 (KL divergence y top-1 agreement) sobre WikiText-2 y un conjunto held-out, lo que permite estimar la perdida de calidad introducida por la cuantizacion.
 
-Su relevancia ahora es doble: por un lado, la cuantizacion en 4 bits con calidad medida permite ejecutar modelos de la familia Qwen3 en hardware de consumo Apple sin salir del ecosistema MLX; por otro, la licencia Apache-2.0 del modelo base facilita el uso comercial y la redistribucion, algo poco frecuente en modelos de este tamano con contexto de 32K.
+Su relevancia actual es limitada pero clara: es un artefacto de despliegue para desarrolladores que trabajan en macOS y quieren prototipar o servir generacion de texto en local sin infraestructura de nube. La licencia Apache-2.0 heredada del modelo base permite uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen/Qwen3-4B-Base) |
-| Parametros totales | no disponible (el autor del modelo base declara 4B en el nombre; el recuento de parametros del repo no esta verificado) |
-| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
-| Longitud de contexto | 32K segun la tabla de hardware de la model card |
-| Tipos de cuantizacion | 4-bit (MLX); existe variante 8-bit del mismo autor |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (libreria mlx) |
+| Arquitectura | Transformer (derivada de Qwen3-4B-Base; detalles internos no disponibles en la informacion proporcionada) |
+| Parametros totales | No disponible (la arquitectura base se denomina Qwen3-4B; el recuento de parametros de la ficha no esta verificado) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | 32K (segun la tabla de hardware del README) |
+| Tipos de cuantizacion | 4-bit (MLX); existe tambien una variante 8-bit del mismo autor |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors con cuantizacion MLX (libreria mlx) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna ni el proceso de entrenamiento del modelo base; la informacion disponible se limita a que se trata de una cuantizacion de Qwen/Qwen3-4B-Base con `base_model_relation: quantized`, empaquetada para `mlx-lm`. Por la nomenclatura del modelo base se trata de un transformer decoder-only de la familia Qwen3, pero no se detallan en la informacion proporcionada el numero de capas, dimensiones, atencion, composicion del dataset ni si hubo fases de RLHF o DPO.
+El artefacto es una cuantizacion post-entrenamiento del modelo base Qwen/Qwen3-4B-Base. El README no detalla la arquitectura interna del modelo base (numero de capas, dimensiones de atencion, tipo de atencion, regimen de entrenamiento ni datos utilizados), por lo que estos datos deben consultarse en la ficha de Qwen/Qwen3-4B-Base.
 
-La innovacion tecnica documentada es la propia cuantizacion en 4 bits y su evaluacion de fidelidad frente a la referencia en BF16. El autor publica divergencia KL y acuerdo top-1 sobre WikiText-2 y sobre un conjunto held-out, ademas de un CSV completo (`accuracy-by-size.csv`) y un `BENCHMARKS.md` con comparativas frente a otras cuantizaciones. El changelog indica que el 2026-12-02 se sustituyeron los pesos de 4 bits por una compilacion de 2,48 GB. No se documenta en la informacion disponible el metodo exacto de cuantizacion (por ejemplo, grupo de cuantizacion o calibracion).
+La innovacion tecnica relevante de esta publicacion esta en el proceso de cuantizacion y su evaluacion: el autor publica metricas de fidelidad frente a la referencia BF16, con KL divergence y top-1 agreement sobre WikiText-2 y un conjunto held-out (0,024561 / 91,70% y 0,019352 / 93,04% respectivamente para la version 4-bit), asi como una comparativa con su propia variante 8-bit (0,001638 / 97,18% y 0,001325 / 97,52%). El changelog indica que el 2026-12-02 se sustituyeron los pesos 4-bit por una build de 2,48 GB. No se proporciona informacion sobre RLHF, DPO ni proceso de alineacion, lo que es coherente con tratarse de un modelo base.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva y continuacion de prompts, tal como corresponde a un modelo base.
-- Contexto de hasta 32K tokens segun la tabla de la model card, adecuado para documentos largos y conversaciones multi-turno.
-- Ejecucion nativa en MLX sobre Apple silicon, con la libreria `mlx-lm` y el comando `mlx_lm.generate`.
-- Cuantizacion 4-bit con peso de 2,48 GB, lo que reduce la huella de memoria frente a la variante de 8 bits (4,27 GB).
-- Capacidad de ajuste posterior: al ser un modelo base con licencia Apache-2.0, puede servir de punto de partida para fine-tuning.
-- Soporte de tool calling, agentes, razonamiento multi-paso, vision o audio: no disponible en la informacion proporcionada (el modelo es base y no se documentan estas capacidades).
+- Generacion de texto autoregresiva (pipeline text-generation).
+- Modelo base, no instruido: no dispone de alineacion conversacional ni de plantilla de chat garantizada, aunque la ficha incluye la etiqueta "conversational".
+- Capacidad de continuacion de texto y tareas de modelado de lenguaje general.
+- Ventana de contexto de hasta 32K tokens segun la tabla de hardware del README.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Generacion local en portatiles Apple: con 2,5 GB de pesos en 4 bits, el modelo cabe comodamente en la memoria unificada de un Mac con 16-32 GB, lo que permite prototipar generacion de texto sin GPU dedicada ni conexion a la nube.
-- Continuacion de texto y autocompletado en documentos largos: el contexto de 32K permite procesar articulos, informes o transcripciones completas y generar continuaciones coherentes con el material previo.
-- Evaluacion de perplejidad y calidad de cuantizaciones: el autor publica divergencia KL y acuerdo top-1, de modo que el modelo sirve como referencia propia para comparar otras cuantizaciones del mismo Qwen3-4B-Base.
-- Ajuste fino posterior (fine-tuning) en pipelines de investigacion: al ser un modelo base, es un candidato natural para SFT o LoRA sobre dominios especificos, con la ventaja de una licencia Apache-2.0 y de pesos que caben en un solo equipo.
-- Banco de pruebas de despliegue MLX: permite validar el flujo `mlx-lm` (generacion, servidor, integracion en aplicaciones) antes de escalar a modelos mayores de la familia Qwen3.
-- Generacion de texto en el borde (edge) para dispositivos Apple: la combinacion de 2,48 GB y MLX lo hace viable en escenarios de inferencia local sin servidor, como aplicaciones de escritorio o asistencia off-line.
-- Comparacion de sistemas de cuantizacion: los datos de KL y top-1 frente a la referencia BF16 permiten medir el impacto de las cuantizaciones de 4 y 8 bits en tareas de lenguaje.
+- Prototipado en local en macOS: desarrolladores con Mac de Apple Silicon pueden ejecutar el modelo con `mlx_lm.generate` en unos 2,5 GB de memoria, lo que permite iterar sobre prompts y pipelines sin coste de nube.
+- Continuacion de texto y generacion de documentacion tecnica: al ser un modelo base, encaja en tareas de completado de texto, resumen extractivo o generacion de borradores donde no se requiere seguimiento estricto de instrucciones.
+- Evaluacion de impacto de cuantizacion: los datos de KL divergence y top-1 agreement permiten usar este checkpoint como referencia para comparar tecnicas de cuantizacion en un entorno reproducible.
+- Fine-tuning ligero en local: al ser un modelo base de ~4B en 4-bit, sirve como punto de partida para experimentos de ajuste con LoRA en Apple Silicon antes de escalar a infraestructura mayor.
+- Clasificacion y etiquetado de texto por perplejidad: el modelo puede puntuar secuencias para filtrar o priorizar contenido en pipelines de datos.
+- Servicio de generacion de bajo consumo en equipos de desarrollo: con 32K de contexto y 2,5 GB de pesos, es viable mantener una instancia local para pruebas de integracion de aplicaciones de texto.
+- Baseline en benchmarks internos: util para comparar frente a modelos mayores o cuantizaciones alternativas en tareas de lenguaje general.
 
 ## Benchmarks y rendimiento
+
+Datos de fidelidad frente a la referencia BF16 publicados en la model card:
 
 | Cuantizacion | Tamano | WikiText-2 KL | WikiText-2 top-1 | Held-out KL | Held-out top-1 |
 |---|---:|---:|---:|---:|---:|
 | Xylolabs MLX 4-bit | 2,48 GB | 0,024561 | 91,70% | 0,019352 | 93,04% |
-| Xylolabs MLX 8-bit | 4,27 GB | 0,001638 | 97,18% | 0,001325 | 97,52% |
+| Xylolabs MLX 8-bit | 4,274 GB | 0,001638 | 97,18% | 0,001325 | 97,52% |
 
-La referencia de comparacion es BF16. No se han publicado en la informacion disponible resultados de benchmarks de tareas estandar como MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Las metricas anteriores miden fidelidad respecto al modelo BF16, no capacidad absoluta.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: 2,48 GB de pesos en cuantizacion 4-bit; la model card recomienda equipos Apple silicon con 128 GB, 256 GB o 512 GB de memoria unificada, aunque por tamano de pesos el modelo cabria en equipos de mucha menor memoria; no se detallan los requisitos minimos.
-- GPU recomendadas: no se documentan GPU NVIDIA o AMD; el modelo esta pensado para Apple silicon con MLX.
-- Compatibilidad con GPU de consumo: el modelo cabe en Apple silicon de gama de consumo por tamano de pesos (2,48 GB), siempre que el formato MLX sea compatible; no se indica compatibilidad con RTX 4090 u otras GPU.
-- Opciones de despliegue: `mlx-lm` (comando `mlx_lm.generate`) y el ecosistema MLX. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/memoria unificada estimada: 2,5 GB de pesos en 4-bit; el README recomienda configuraciones de Apple Silicon con 128 GB, 256 GB o 512 GB de memoria unificada, aunque el modelo cabe en equipos con mucha menos memoria.
+- GPU recomendadas: no se indican GPU dedicadas; el formato MLX esta orientado a Apple Silicon (M-series).
+- Cabe en GPU de consumo: no aplica en el sentido habitual; el formato MLX no esta pensado para GPUs NVIDIA/AMD. En Apple Silicon cabe en cualquier equipo con al menos ~4-6 GB de memoria unificada libre, aunque el autor solo documenta configuraciones de 128 GB o superiores.
+- Opciones de despliegue: mlx-lm (libreria ml-explore/mlx-lm) sobre el framework MLX. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Rendimiento publicado |
 |---|---|---|---|---|---|
-| Xylolabs/Qwen3-4B-Base-MLX-4bit | 4B (segun el nombre del base) | 32K | apache-2.0 | safetensors (MLX, 4-bit) | Hugging Face, 431 descargas |
-| Xylolabs/Qwen3-4B-Base-MLX-8bit | 4B (segun el nombre del base) | 32K | apache-2.0 | safetensors (MLX, 8-bit) | Hugging Face |
-| Qwen/Qwen3-4B-Base | 4B (segun el nombre) | no disponible | apache-2.0 | safetensors | Hugging Face |
+| Xylolabs/Qwen3-4B-Base-MLX-4bit | Base Qwen3-4B | 32K | MLX 4-bit (2,48 GB) | Apache-2.0 | KL 0,0246 / top-1 91,70% (WikiText-2) |
+| Xylolabs/Qwen3-4B-Base-MLX-8bit | Base Qwen3-4B | 32K | MLX 8-bit (4,27 GB) | Apache-2.0 | KL 0,0016 / top-1 97,18% (WikiText-2) |
+| Qwen/Qwen3-4B-Base | Base Qwen3-4B | No disponible en esta ficha | BF16 original | Apache-2.0 | Referencia BF16 |
 
-La comparativa con otros modelos de 4B no cuantizados o de otros proveedores no esta disponible en la informacion proporcionada. En calidad de cuantizacion, la variante de 4 bits presenta mayor divergencia KL (0,024561 frente a 0,001638 en WikiText-2) y menor acuerdo top-1 (91,70% frente a 97,18%) que la de 8 bits, a cambio de reducir el tamano de 4,27 GB a 2,48 GB.
+No se dispone de comparativas con modelos de otros autores o formatos (GGUF, AWQ, GPTQ) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base, no afinado para instrucciones: no se debe esperar un comportamiento de asistente ni seguimiento fiable de instrucciones sin ajuste posterior o prompting muy controlado.
-- La cuantizacion 4-bit introduce perdida de calidad respecto a BF16: divergencia KL de 0,024561 y acuerdo top-1 del 91,70% en WikiText-2 implican que aproximadamente un 8,3% de las predicciones top-1 difieren de la referencia.
-- Riesgo de alucinacion: no se documentan evaluaciones de factualidad ni de generacion segura; al ser un modelo base, la coherencia no garantiza correccion.
-- Idiomas: la informacion sobre idiomas soportados no esta disponible.
-- Licencia Apache-2.0: permite uso comercial y redistribucion con atribucion; el autor indica que los cambios se listan en `NOTICE`, por lo que conviene revisar ese archivo antes de redistribuir.
-- Portabilidad: los pesos estan en formato MLX y requieren Apple silicon y `mlx-lm`; no se documenta conversion a GGUF ni soporte para otros frameworks.
-- Alucinacion y sesgos concretos del modelo base Qwen3-4B-Base: no disponibles en la informacion proporcionada.
-- El tamano del repo es de 2,5 GB y el recuento de parametros del repo no esta verificado; las cifras de parametros proceden del nombre del modelo base, no de un conteo confirmado.
+- Es un modelo base, no instruido: no sigue instrucciones de forma fiable ni mantiene formato conversacional sin plantilla o ajuste adicional.
+- La cuantizacion a 4 bits introduce perdida medible de calidad: top-1 agreement del 91,70% en WikiText-2 frente al BF16, con KL de 0,0246; para tareas sensibles a precision puede ser preferible la variante 8-bit.
+- Riesgo de alucinacion propio de un modelo de lenguaje sin alineacion; mayor en contexto largo o dominios especializados.
+- Idiomas soportados no documentados en esta ficha; conviene verificar la cobertura multilingue en la ficha del modelo base.
+- Compatibilidad restringida al ecosistema MLX/Apple Silicon; no es directamente portable a vLLM, llama.cpp u otros runtimes sin conversion.
+- El recuento de parametros de la ficha de Hugging Face no esta verificado y no debe usarse para inferir tamano de pesos o VRAM.
+- Licencia Apache-2.0 permite uso comercial, pero deben respetarse las obligaciones de atribucion y el archivo NOTICE incluido por el autor.
+- El changelog registra una sustitucion de pesos el 2026-12-02; conviene fijar una revision concreta en produccion para garantizar reproducibilidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/Qwen3-4B-Base-MLX-4bit
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Base
-- Variante 8-bit del mismo autor: https://huggingface.co/Xylolabs/Qwen3-4B-Base-MLX-8bit
+- Variante 8-bit: https://huggingface.co/Xylolabs/Qwen3-4B-Base-MLX-8bit
 - Guia de ejecucion del Model Zoo: https://modelzoo.xylolabs.com/m/qwen3-4b-base-mlx-4bit/
 - Repositorio mlx-lm: https://github.com/ml-explore/mlx-lm
 - Framework MLX: https://github.com/ml-explore/mlx
-- Repositorio del autor (tensix-bfp-gptq): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio del autor (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq

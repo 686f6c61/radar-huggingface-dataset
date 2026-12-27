@@ -1,92 +1,80 @@
 # lavendercomputing/LFM2.5-24B-A2B-Heretic-GSQ-RCO-GGUF
 
 ## Resumen
+LFM2.5-24B-A2B-Heretic-GSQ-RCO-GGUF es una coleccion de cuatro builds GGUF cuantizados en precision mixta del modelo MoE LFM2.5-24B-A2B de LiquidAI, previamente sometido a un proceso de abliteracion (eliminacion del mecanismo de rechazo) mediante la herramienta Heretic y publicado por OS-Software. El repositorio lo mantiene lavendercomputing y esta pensado para su uso directo con llama.cpp.
 
-LFM2.5-24B-A2B-Heretic-GSQ-RCO-GGUF es una coleccion de cuatro builds GGUF cuantizados en precision mixta del modelo `LiquidAI/LFM2.5-24B-A2B`, un transformer de mezcla de expertos (MoE) de aproximadamente 24 mil millones de parametros totales que activa unos 2 mil millones por token. El modelo base lo desarrolla Liquid AI dentro de su familia `lfm2_moe`, y esta version concreta ha sido publicada por el usuario lavendercomputing a partir de una variante "abliterated" (sin mecanismos de rechazo) producida por OS-Software mediante la herramienta Heretic.
+El modelo subyacente es un transformer de mezcla de expertos de aproximadamente 24B parametros totales con unos 2B parametros activos por token, 131.072 tokens de contexto y vocabulario de 128.000 tokens. Al eliminar la direccion de rechazo de las matrices de pesos, el modelo reduce sus negativas a responder, algo relevante para casos de investigacion sobre alineacion y para aplicaciones que requieren menor filtrado previo del modelo.
 
-El interes de esta ficha reside en dos factores. Por un lado, ofrece una via practica de ejecutar un MoE de ~24B con contexto de 131.072 tokens en hardware de consumo, gracias a cuantizaciones agresivas de 2,50 a 3,50 bits por peso que comprimen el modelo hasta 6,99-9,78 GiB. Por otro, la receta "GSQ-RCO-style" aplica una escalera de precision por tensor ponderada por aristas sobre los expertos enrutados, que concentran el 95,7% de los parametros, manteniendo en Q8_0 o Q6_K las capas criticas (embeddings, router, atencion).
-
-Es relevante ahora porque demuestra que la cuantizacion extrema por debajo de 3 bits es viable en arquitecturas MoE con expertos pequenos, un regimen donde las tecnicas tradicionales de cuantizacion suelen degradar la coherencia. No obstante, se trata de un artefacto de comunidad sin evaluacion de benchmarks publicada y con la licencia LFM Open License v1.0, que restringe el uso comercial a entidades por debajo de 10 millones de dolares de facturacion anual.
+Los cuatro archivos GGUF ocupan entre 6,99 y 9,78 GiB (2,50 a 3,50 bits por peso) gracias a una escalera de cuantizacion por expertos en la que los expertos enrutados, que concentran el 95,7% de los parametros, soportan la mayor parte de la compresion. Esto permite ejecutar un modelo de ~24B en GPU de consumo o incluso en CPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (`lfm2_moe`), 40 bloques: 38 MoE con 64 expertos, 30 con shortconv, 10 con atencion completa |
+| Arquitectura | Transformer de mezcla de expertos (MoE) con bloques de convolucion corta y bloques de atencion completa (familia lfm2_moe) |
 | Parametros totales | 23.971.587.712 (~24B) |
 | Parametros activos | ~2B por token |
 | Longitud de contexto | 131.072 tokens |
-| Tipos de cuantizacion | IQ2_XS (2,50 bpw), IQ2_S (2,70 bpw), IQ3_XXS (3,01 bpw), IQ3_S (3,50 bpw) |
+| Tipos de cuantizacion | IQ2_XS (2,50 BPW, 6,99 GiB), IQ2_S (2,70 BPW, 7,56 GiB), IQ3_XXS (3,01 BPW, 8,39 GiB), IQ3_S (3,50 BPW, 9,78 GiB); precision mixta por tensor (embeddings y router Q8_0, atencion Q6_K/Q8_0, shortconv Q6_K, MLP denso Q6_K, normas fp32) |
 | Idiomas soportados | no disponible |
-| Licencia | LFM Open License v1.0 (uso comercial permitido bajo umbral de 10M USD de facturacion anual) |
-| Formato de pesos | GGUF (llama.cpp); fuente Q8_0 y maestro BF16 enlazados externamente |
+| Licencia | LFM Open License v1.0 (nombre de licencia: lfm1.0) |
+| Formato de pesos | GGUF (tambien disponible el maestro BF16 y el Q8_0 en repositorios relacionados) |
 
 ## Arquitectura y entrenamiento
+El modelo base es un MoE de 40 bloques: 38 bloques MoE con 64 expertos cada uno de dimensiones 1536x2048, 30 bloques con una pila de convolucion corta (shortconv.in_proj, shortconv.out_proj y shortconv.conv) y 10 bloques con atencion completa (K/V de 2048x512). Los embeddings estan ligados (no existe output.weight), el vocabulario es de 128.000 tokens y los expertos enrutados representan el 95,7% de todos los parametros. El repositorio es solo texto: no incluye bloque draft MTP/NextN, torre de vision, proyector ni archivo mmproj.
 
-El modelo base es un transformer de mezcla de expertos con 40 bloques. De ellos, 38 son bloques MoE con 64 expertos cada uno de dimension 1536x2048; 30 bloques incorporan una pila de convolucion corta (`shortconv.in_proj/out_proj/conv`) y 10 bloques usan atencion completa con proyecciones K/V de 2048x512. Los embeddings estan atados (no existe `output.weight`), el vocabulario es de 128.000 tokens y los expertos enrutados suponen el 95,7% de los parametros totales. La arquitectura combina, por tanto, capas de atencion completa con capas de convolucion corta, un patron hibrido habitual en la familia LFM de Liquid AI.
-
-Sobre el entrenamiento del modelo base no se proporciona informacion en la documentacion disponible (numero de tokens, composicion del dataset, uso de RLHF o DPO: no disponible). La modificacion "Heretic" es un proceso de abliteration sin entrenamiento que estima la direccion de rechazo del modelo y la proyecta fuera de matrices de pesos seleccionadas, manteniendo las pruebas bajo una cota de divergencia KL con verificaciones de comportamiento. La cadena de procedencia es: BF16 del vendedor, abliteration de OS-Software en BF16, conversion a Q8_0 (practicamente sin perdida) y, finalmente, los cuatro builds IQ2/IQ3 de este repositorio, generados con una matriz de importancia que cubre 516 de 517 matrices 2-D significativas (la unica ausencia es el `token_embd.weight` atado, fijado en Q8_0). La receta "GSQ-RCO-style" es una equivalencia compatible en formato, ya que los motores GSQ/RCO publicados no pueden emitir GGUF.
+La variante Heretic se obtuvo mediante abliteracion sin entrenamiento: un proceso estima la direccion de rechazo del modelo, la proyecta fuera de matrices de pesos seleccionadas y acepta las iteraciones que cumplen una cota de divergencia KL junto con comprobaciones de comportamiento. La cadena de procedencia es BF16 del proveedor, abliteracion conservada en BF16 (OS-Software), un GGUF Q8_0 practicamente sin perdida y, por ultimo, los cuatro builds IQ2/IQ3 del presente repositorio. La cuantizacion se realizo con una matriz de importancia que cubre 516 de las 517 matrices 2-D significativas (la unica ausencia es token_embd.weight, fijada en Q8_0).
 
 ## Capacidades
-
-- Generacion de texto conversacional y razonamiento: los builds se probaron con llama.cpp en CPU y producen salida de razonamiento coherente.
-- Razonamiento multi-paso: la model card menciona explicitamente la generacion de "reasoning output".
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes: no disponible en la informacion proporcionada.
-- Vision, audio o torre multimodal: no incluidas; es un modelo exclusivamente de texto, sin bloque MTP/NextN, torre de vision ni tensores proyector, y no requiere fichero `mmproj`.
-- Modo "uncensored": la abliteration elimina la direccion de rechazo, lo que reduce las negativas a responder, pero no garantiza ausencia total de filtros.
+- Generacion de texto conversacional y de razonamiento, segun el model card se comprueba salida de razonamiento en las pruebas de humo.
+- Modelo solo texto en esta distribucion: sin torre de vision, audio ni proyector multimodal.
+- No se documentan en la informacion disponible capacidades de tool calling, function calling ni uso como agente.
+- Capacidades multilingues: no disponible (los idiomas del modelo base no constan en la ficha).
+- Sin filtrado de rechazo: la abliteracion reduce las negativas a responder respecto al modelo original.
+- Compatible con el ecosistema llama.cpp (familia lfm2_moe soportada de forma nativa).
 
 ## Casos de uso
-
-- Despliegue en hardware de consumo: con 6,99 GiB (IQ2_XS) o 9,78 GiB (IQ3_S), el modelo cabe en GPU de 12-16 GB de VRAM o incluso en equipos con CPU y RAM suficiente, permitiendo ejecutar localmente un MoE de ~24B con ~2B activos.
-- Prototipado de agentes conversacionales de contexto largo: los 131.072 tokens de ventana permiten mantener historiales extensos o documentos completos en memoria sin truncar, util para asistentes de documentacion tecnica.
-- Investigacion sobre cuantizacion extrema: el repositorio sirve como referencia para estudiar el impacto de escaleras IQ2/IQ3 ponderadas por aristas en modelos MoE, comparando contra el Q6_K o BF16 de OS-Software.
-- Generacion de texto creativo sin restricciones tematicas: la abliteration hace que el modelo sea adecuado para tareas de escritura donde los filtros de rechazo del modelo original resultan un obstaculo (ficcion, guiones, contenido para adultos), siempre respetando la legislacion aplicable.
-- Analisis de corpus largos en local: con contexto de 128K y una huella de 7-10 GiB, se puede procesar y resumir documentacion extensa en estaciones de trabajo sin GPU de datacenter.
-- Evaluacion comparativa de recetas de cuantizacion: al ofrecer cuatro niveles IQ2/IQ3 con la misma receta, permite medir la degradacion de calidad entre 2,50 y 3,50 bpw en un mismo modelo.
-- Inferencia en entornos con restricciones de memoria: despliegue en contenedores o dispositivos con poca VRAM donde un modelo de 24B en BF16 (unos 48 GB) seria inviable.
+- Investigacion sobre alineacion y refusal: el modelo permite estudiar como la abliteracion afecta a las trayectorias de activacion y a la coherencia general, con un maestro BF16 y un Q8_0 de referencia para comparar.
+- Experimentacion local en equipos sin GPU dedicada: los builds IQ2/IQ3 caben en 7-10 GiB de RAM y se han probado con llama.cpp en CPU, con 8-11 t/s como senal de humo, suficiente para pruebas interactivas.
+- Prototipos de chat conversacional en portatiles o estaciones de trabajo con una GPU de consumo de 8-16 GB: la cuantizacion IQ3_S reduce el peso a 9,78 GiB manteniendo el contexto de 131.072 tokens.
+- Evaluacion comparativa de recetas de cuantizacion: los cuatro niveles (IQ2_XS, IQ2_S, IQ3_XXS, IQ3_S) con la misma escalera por expertos permiten medir la curva calidad-tamano en un MoE de ~24B y 2B activos.
+- Despliegue de bajo coste con llama.cpp en contenedores o servidores CPU: al estar orientado a llama.cpp y ser text-only, el pipeline de servicio se simplifica sin mmproj ni componentes adicionales.
+- Generacion creativa sin rechazos en contextos de investigacion o contenido controlado: el modelo mantiene coherencia (comprobada en pruebas de humo) y reduce negativas frente al modelo base.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta una senal de humo de 8-11 tokens por segundo en CPU con llama.cpp, que el propio autor califica de indicador de prueba y no de cifra de serving.
+No se han publicado resultados de benchmarks en la informacion disponible. El model card solo menciona una prueba de humo con llama.cpp en CPU con 8-11 t/s y se aclara que esa cifra no es un dato de servicio.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: aproximadamente 7-8 GB para IQ2_XS, 8-9 GB para IQ2_S, 9-10 GB para IQ3_XXS y 10-11 GB para IQ3_S, mas overhead de contexto KV (que crece con los 131.072 tokens de ventana).
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 Ti Super, RTX 4080, RTX 4090, A100 y H100. Las GPU de 8 GB solo admiten IQ2_XS con contexto reducido.
-- Cabe en GPU de consumo: si, en modelos de 12 GB o mas con cuantizaciones IQ2/IQ3; en 8 GB solo con IQ2_XS y contexto corto.
-- Opciones de despliegue: llama.cpp (verificado por el autor), y por extension cualquier runtime compatible con GGUF como Ollama, llama-cpp-python o LM Studio. vLLM y TGI no estan verificados en la informacion disponible.
-- Latencia y throughput: 8-11 tokens/s en CPU segun la prueba de humo del autor; no hay cifras de GPU publicadas.
+- VRAM/RAM estimada de pesos: 6,99 GiB (IQ2_XS), 7,56 GiB (IQ2_S), 8,39 GiB (IQ3_XXS) y 9,78 GiB (IQ3_S).
+- GPU de consumo: los cuatro builds caben en tarjetas de 8-16 GB (por ejemplo, RTX 4060 Ti de 16 GB o RTX 4070/4080); el IQ3_S es el ajuste mas holgado. En tarjetas de 8 GB solo caben IQ2_XS e IQ2_S con poca holgura para la cache KV.
+- GPU profesionales: A100, H100 y L40S sobran en capacidad; el repositorio no ofrece datos de rendimiento en estas GPU.
+- Despliegue: llama.cpp (llama-cli, llama-server) es el entorno probado; no se documenta soporte en vLLM, TGI ni Ollama en la informacion disponible.
+- Latencia y throughput: 8-11 t/s en CPU como senal de humo, no como dato de servicio; no hay cifras de GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato |
-|---|---|---|---|---|---|
-| LFM2.5-24B-A2B-Heretic-GSQ-RCO-GGUF | ~24B | ~2B | 131.072 | LFM Open License v1.0 | GGUF IQ2/IQ3 |
-| LiquidAI/LFM2.5-24B-A2B (original) | ~24B | ~2B | 131.072 | LFM Open License v1.0 | safetensors BF16 |
-| OS-Software/LFM2.5-24B-A2B-Uncensored-Heretic | ~24B | ~2B | 131.072 | no disponible | BF16 / Q8_0 GGUF |
-| mradermacher/LFM2.5-24B-A2B-Uncensored-Heretic-i1-GGUF | ~24B | ~2B | 131.072 | no disponible | GGUF i1 (imatrix) |
-
-Las tres alternativas comparten la misma arquitectura y pesos de origen; la diferencia esta en el nivel de cuantizacion y en si aplican o no la abliteration. Este repositorio destaca por ofrecer los niveles IQ2/IQ3 mas agresivos, mientras que los otros preservan mayor fidelidad (Q8_0 o BF16). No se dispone de datos de rendimiento comparativo entre ellos.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| lavendercomputing/LFM2.5-24B-A2B-Heretic-GSQ-RCO-GGUF (este) | ~24B totales, ~2B activos | 131.072 | LFM Open License v1.0 | Cuatro builds GGUF IQ2/IQ3 con abliteracion |
+| LiquidAI/LFM2.5-24B-A2B | ~24B totales, ~2B activos | 131.072 | LFM Open License v1.0 | Modelo original de LiquidAI, sin abliterar |
+| OS-Software/LFM2.5-24B-A2B-Uncensored-Heretic | ~24B totales, ~2B activos | 131.072 | no disponible en la informacion proporcionada | Maestro BF16 abliterado del que derivan estos GGUF |
+| OS-Software/LFM2.5-24B-A2B-Uncensored-Heretic-GGUF | ~24B totales, ~2B activos | 131.072 | no disponible en la informacion proporcionada | Variante Q8_0 practicamente sin perdida |
 
 ## Limitaciones y advertencias
-
-- Las pruebas realizadas por el autor se limitan a carga, ejecucion y coherencia; la suite de comportamiento de Heretic pertenece al trabajo de la comunidad y no se ha replicado en este repositorio.
-- Los niveles IQ2/IQ3 heredan perdida de cuantizacion; para comparaciones estrictas de calidad debe usarse la ruta Q6_K o BF16 de OS-Software.
-- La abliteration altera el comportamiento del modelo y puede aumentar la probabilidad de generar contenido sensible; el autor no documenta evaluaciones de seguridad.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible, pero esperable en un modelo base sin evaluacion publicada.
-- Idiomas soportados: no disponibles; no se puede confirmar el rendimiento en castellano.
-- Licencia LFM Open License v1.0: uso comercial permitido solo a entidades por debajo de 10 millones de USD de facturacion anual; por encima se requiere licencia adicional de Liquid AI.
-- El contexto de 131.072 tokens exige memoria KV considerable; en GPU de 12 GB habra que reducir la ventana efectiva.
-- La receta "GSQ-RCO-style" es una equivalencia en formato, no una implementacion oficial de los motores GSQ/RCO.
-- No se incluye bloque MTP/NextN ni decodificacion especulativa, por lo que no se aprovechan aceleraciones de ese tipo.
+- La abliteracion no es una modificacion neutra: puede degradar la coherencia y aumentar la generacion de contenido sensible en comparacion con el modelo base, algo que el model card solo comprueba mediante pruebas de carga, ejecucion y coherencia.
+- El suite de pruebas de comportamiento de Heretic pertenece al trabajo comunitario, no a este repositorio; no se garantiza el cumplimiento de un conjunto de pruebas de refusal.
+- Los niveles IQ2/IQ3 heredan perdida de cuantizacion; el propio autor recomienda usar el Q8_0 o el BF16 de OS-Software para comparativas de calidad estrictas.
+- Licencia LFM Open License v1.0: uso local e investigacion libre; el uso comercial solo esta permitido para entidades con ingresos anuales inferiores a 10 millones de dolares. Verificar antes de desplegar en produccion.
+- El repositorio no incluye vision, audio, MTP/NextN, tool calling documentado ni informacion de idiomas soportados.
+- Riesgo de alucinacion no evaluado en la informacion disponible; aplicar las salvaguardas habituales de generacion de texto.
+- Las cifras de 8-11 t/s corresponden a CPU y a una prueba de humo, no deben interpretarse como rendimiento de servicio.
 
 ## Enlaces
-
 - Repositorio Hugging Face: https://huggingface.co/lavendercomputing/LFM2.5-24B-A2B-Heretic-GSQ-RCO-GGUF
 - Modelo base: https://huggingface.co/LiquidAI/LFM2.5-24B-A2B
-- Maestro BF16 sin censura: https://huggingface.co/OS-Software/LFM2.5-24B-A2B-Uncensored-Heretic
-- Fuente Q8_0: https://huggingface.co/OS-Software/LFM2.5-24B-A2B-Uncensored-Heretic-GGUF
-- Matriz de importancia: https://huggingface.co/mradermacher/LFM2.5-24B-A2B-Uncensored-Heretic-i1-GGUF
-- Heretic (herramienta de abliteration): https://github.com/p-e-w/heretic
+- Maestro BF16 abliterado: https://huggingface.co/OS-Software/LFM2.5-24B-A2B-Uncensored-Heretic
+- Fuente Q8_0: https://huggingface.co/OS-Software/LFM2.5-24B-A2B-Uncensored-Heretic-GGUF/blob/main/LFM2.5-24B-A2B-Uncensored-Heretic-Q8_0.gguf
+- Matriz de importancia: https://huggingface.co/mradermacher/LFM2.5-24B-A2B-Uncensored-Heretic-i1-GGUF/blob/main/LFM2.5-24B-A2B-Uncensored-Heretic.imatrix.gguf
+- Heretic (herramienta de abliteracion): https://github.com/p-e-w/heretic
+- Paper GSQ: https://huggingface.co/papers/2604.18556
+- Paper RCO: https://huggingface.co/papers/2605.00649

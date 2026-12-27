@@ -2,110 +2,114 @@
 
 ## Resumen
 
-Cosmos3-Nano-Text-Tensix-BFP4 es una cuantización del backbone de texto de nvidia/Cosmos3-Nano, empaquetada en tiles Tensix para su ejecución en NPUs de Tenstorrent (Wormhole y Blackhole). El proyecto lo desarrolla Xylolabs como proyecto comunitario independiente, sin afiliación con Tenstorrent Inc., y tiene como objetivo trasladar inferencia de un modelo transformador de gran contexto al hardware de aceleradores Tensix mediante formatos de bloque en coma flotante (`bfloat4_b` y `bfloat8_b`).
+Cosmos3-Nano-Text-Tensix-BFP4 es una cuantización del backbone de texto de nvidia/Cosmos3-Nano, empaquetada en tiles Tensix para aceleradores NPU de Tenstorrent (Wormhole y Blackhole). El modelo lo publica Xylolabs, un proyecto comunitario independiente no afiliado a Tenstorrent Inc., y su objetivo es permitir la ejecución de un modelo de generación de texto de la familia Cosmos 3 sobre hardware Tensix mediante el stack tt-metal, TT-NN y tt-forge.
 
-La versión BFP4 cuantiza las capas de atención y MLP en `bfloat4_b`, manteniendo el resto en `bf16`, lo que reduce el peso empaquetado a 6,409 GB frente a los 9,881 GB de la variante BFP8. Según la model card, la pérdida de calidad medida con KL sobre 16.272 posiciones de WikiText-2 y Wikipedia en coreano es de 0,03028 para BFP4 y 0,00078 para BFP8.
+La pieza central es un esquema de cuantización en bloque de tipo block floating point con formato `bfloat4_b` (BFP4) en las capas de atención y MLP, mientras que el resto de componentes permanecen en `bf16`. El paquete empaquetado ocupa 6,409 GB y presenta una divergencia media de 0,03028 en KL frente al modelo base, frente a 0,00078 del paquete BFP8 (9,881 GB).
 
-Es relevante porque demuestra una ruta práctica de cuantización de bloque (block floating point) sobre hardware NPU no convencional, con métricas de rendimiento y energía publicadas en Blackhole p300c (prefill y decodificación, escalado a 1, 2 y 4 chips) y con verificación de coincidencia greedy frente a la implementación de referencia en transformers.
+Su relevancia actual es doble: por un lado, ofrece una vía de despliegue de modelos NVIDIA de nueva generación sobre silicio no NVIDIA; por otro, publica métricas de rendimiento reproducibles en Blackhole (TT-QuietBox 2) con configuraciones de 1, 2 y 4 chips, incluyendo throughput, latencia y eficiencia energética en julios por token.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (backbone de texto de nvidia/Cosmos3-Nano, derivado de Qwen3-VL-8B segun la model card) |
-| Parametros totales | No disponible (el recuento de la model card senala que no esta verificado; no debe inferirse del tamano) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible (la model card no la declara; los benchmarks de decodificacion llegan a d4096) |
-| Tipos de cuantizacion | BFP4: atencion y MLP en `bfloat4_b`, resto en `bf16`; BFP8: atencion y MLP en `bfloat8_b`, resto en `bf16` |
-| Idiomas soportados | No disponible (evaluacion KL incluye WikiText-2 en ingles y Wikipedia en coreano) |
-| Licencia | OpenMDW-1.1 (con terminos Apache 2.0 heredados del upstream Qwen) |
-| Formato de pesos | Tiles Tensix empaquetados (`text-bfp4-packed/`, `text-bfp8-packed/`), con utilidad de desempaquetado a bf16; el repo tambien usa safetensors en la libreria `transformers` |
+| Arquitectura | Transformer del backbone de texto de nvidia/Cosmos3-Nano (detalles de capas no disponibles) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Block floating point: `bfloat4_b` (BFP4) en atención y MLP; `bfloat8_b` (BFP8) en la variante BFP8; resto en `bf16` |
+| Idiomas soportados | no disponible (los benchmarks de KL incluyen inglés y coreano) |
+| Licencia | OpenMDW-1.1, con términos Apache 2.0 heredados del upstream Qwen3-VL-8B |
+| Formato de pesos | safetensors empaquetados en tiles Tensix (`text-bfp4-packed/`); desempaquetado a `bf16` con `tensix_bfp.packed` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte del backbone de texto de nvidia/Cosmos3-Nano y aplica una cuantizacion de bloque en coma flotante (block floating point) orientada al pipeline `tt-metal`/`ttnn`/`tt-forge` de Tenstorrent. Las matrices de las capas de atención y MLP se almacenan en formato `bfloat4_b` (o `bfloat8_b` en la variante BFP8), y el resto de tensores permanece en `bf16`. Los pesos se empaquetan como tiles Tensix para ejecución directa mediante `tensix-runner`. La model card no detalla datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF/DPO o cuantizacion post-entrenamiento (GPTQ u otra), más allá del nombre del repositorio upstream `tensix-bfp-gptq`.
+El modelo no es un entrenamiento nuevo, sino una cuantización post-entrenamiento del backbone de texto de nvidia/Cosmos3-Nano. La cuantización es de tipo block floating point (BFP), un esquema en el que cada bloque de pesos comparte un exponente y almacena mantisas en 4 u 8 bits; aquí se aplica `bfloat4_b` a las proyecciones de atención y MLP y se mantienen en `bf16` el resto de tensores. Los pesos resultantes se empaquetan en tiles Tensix para que TT-NN los consuma directamente sobre los núcleos Tensix de Wormhole y Blackhole, evitando conversiones en tiempo de ejecución.
 
-Como referencia de origen, la model card indica que NVIDIA identifica Qwen3-VL-8B (Apache 2.0) como fuente de inicializacion en Cosmos 3, tabla 2. El proceso de cuantizacion se evalúa con divergencia KL sobre 16.272 posiciones, en modo plano y con plantilla de chat; la variante BFP8 alcanza KL 0,00078 y la BFP4 KL 0,03028. En Blackhole p300c con decodificacion greedy de 32 tokens, la coincidencia frente a `transformers` es de 32/32 en todos los casos BFP4 y BFP8 TP4, y 31+1/32 en BFP8 con 1 chip/TP2, con PCC mínimo >= 0,999987. La decodificacion es "plain traced decode" con MTP desactivado, sobre TT-NN 0.83.0.
+El pipeline de cuantización y empaquetado se publica en el repositorio XylolabsInc/tensix-bfp-gptq, y la ejecución se realiza con XylolabsInc/tensix-runner. Según la model card, la decodificación voraz de 32 tokens coincide con la implementación de `transformers` (32/32 en BFP4 y BFP8 con TP4, 31+1/32 en BFP8 con 1 chip o TP2, con PCC mínimo >= 0,999987). El modelo base es propiedad de NVIDIA; la model card indica que NVIDIA identifica Qwen3-VL-8B (Apache 2.0) como fuente de inicialización en la Tabla 2 del artículo Cosmos 3.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva con pipeline `text-generation`; la model card no detalla tareas específicas como razonamiento, código, matemáticas o visión.
-- Soporte de plantilla de chat en la evaluacion (por ejemplo, `plain` y `chat-templated` en la medicion de KL).
-- Inferencia en aceleradores Tensix (Wormhole y Blackhole) mediante `tensix-runner` y `ttnn`.
-- Paralelismo tensorial TP2 y TP4 con `FABRIC_1D_RING` en Blackhole para escalar el rendimiento.
-- La cuantizacion BFP4 reduce el peso a 6,409 GB empaquetados frente a 9,881 GB de BFP8.
-- No se confirma en la información disponible tool calling, uso de agentes, multimodalidad, modo pensamiento ni las etiquetas think.
+- Generación de texto autoregresiva mediante el pipeline `text-generation` y la librería `transformers`.
+- Ejecución nativa en NPUs Tenstorrent Tensix (Wormhole y Blackhole) a través de tt-metal, TT-NN y tt-forge.
+- Decodificación con caché KV y procesado de prompts largos: los benchmarks reportan métricas para pp512, tg128 y d4096.
+- Soporte de plantillas de chat: las mediciones de KL cubren texto plano y formato chat-templated.
+- Desempaquetado a `bf16` para inspección o ejecución fuera del hardware Tensix mediante `python -m tensix_bfp.packed`.
+- Capacidades multilingües: no disponibles como lista oficial; la evaluación de KL incluye WikiText-2 (inglés) y Wikipedia en coreano.
+- No se documentan tool calling, modo de razonamiento extendido, visión ni audio en esta ficha; el paquete cubre únicamente el backbone de texto.
 
 ## Casos de uso
 
-- Despliegue en NPUs Tenstorrent Blackhole (TT-QuietBox 2): ejecutar el modelo con `tensix-runner` sobre 1, 2 o 4 chips; con 2 chips BFP4 se obtienen 118,33 tok/s de generacion y 5.872,43 tok/s de prefill (pp512).
-- Finos ajustes de memoria en edge/inferencia dedicada: la variante BFP4 almacena 6,409 GB empaquetados, adecuada cuando el presupuesto de memoria del acelerador es limitado y una KL de 0,03028 es aceptable.
-- Evaluacion comparativa en investigacion: usar las dos variantes (BFP4 y BFP8) para estudiar la degradacion de calidad de block floating point frente a `bf16` en tareas de texto en inglés y coreano.
-- Privacidad y despliegue on-prem: inferencia local en hardware Tensix para cargas de texto sin dependencia de servicios en la nube, lo que es relevante para entornos con requisitos de confidencialidad.
-- Pipelines de generacion de texto en servidores de bajo consumo: la model card reporta 0,981 J/tok con BFP4 en 1 chip (83,1 W), lo que permite dimensionar costes energéticos en centros de datos.
-- Validacion de despliegue en producción: el script de descarga (`hf download ... --include "text-bfp4-packed/*"`) y la utilidad `python -m tensix_bfp.packed unpack` permiten verificar pesos empaquetados y desempaquetarlos a bf16 para comprobaciones de correccion frente a `transformers`.
-- Migracion de cargas Qwen3-VL-8B (backbone de texto): al proceder de un modelo base con origen Qwen, puede servir de referencia a equipos que ya operan esa familia y quieren probar cuantizacion BFP en NPU.
+- Inferencia de texto en NPUs Tenstorrent: desplegar un modelo de la familia Cosmos 3 en Wormhole o Blackhole sin depender de GPUs NVIDIA, usando los tiles empaquetados directamente con `tensix-runner`.
+- Servicios de generación de texto con restricción energética: el paquete BFP4 consume 0,981 J/token con un solo chip Blackhole p300c, lo que lo hace adecuado para entornos con presupuesto de potencia ajustado.
+- Despliegue en clústeres multi-chip: con TP2 en Blackhole se alcanzan 118,33 token/s en tg128 y 126,35 token/s en estado estacionario, útil para servir cargas concurrentes de batch 1 con baja latencia.
+- Evaluación comparativa de cuantizaciones: usar los paquetes BFP4 y BFP8 del mismo modelo para medir el compromiso entre tamaño (6,409 GB frente a 9,881 GB), calidad (KL 0,03028 frente a 0,00078) y velocidad.
+- Investigación en formatos block floating point: el repositorio tensix-bfp-gptq permite reproducir el pipeline de cuantización y comparar esquemas sobre un backbone de texto real.
+- Integración en pipelines de agentes de código: la model card propone un flujo en el que un agente ejecuta la descarga y el arranque mediante `tensix-runner`, suitable para entornos automatizados de pruebas de hardware.
+- Validación de paridad numérica: comparar la salida greedy de 32 tokens contra `transformers` para verificar la fidelidad de la cuantización antes de pasar a producción.
 
 ## Benchmarks y rendimiento
 
-Rendimiento de Tenstorrent Blackhole (TT-QuietBox 2), batch 1, decodificacion plain traced (MTP off), TT-NN 0.83.0:
+Calidad de cuantización (KL sobre 16.272 posiciones de WikiText-2 test y Wikipedia en coreano, texto plano y chat):
 
-| Variante | Chips | pp512 (tok/s) | tg128 (tok/s) | d4096 (tok/s) | Steady (tok/s) | W | J/tok |
+| Paquete | Formatos | Tamano empaquetado (GB) | KL medio |
+|---|---|---:|---:|
+| text-BFP4 | Atención y MLP `bfloat4_b`; resto `bf16` | 6,409 | 0,03028 |
+| text-BFP8 | Atención y MLP `bfloat8_b`; resto `bf16` | 9,881 | 0,00078 |
+
+Rendimiento en Tenstorrent Blackhole (TT-QuietBox 2, p300c de 180 W TDP, batch 1, decodificación trazada sin MTP, TT-NN 0.83.0):
+
+| Paquete | Chips | pp512 | tg128 | d4096 | Estacionario | W | J/tok |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| BFP4 | 1 | 4.247,49 | 80,96 | 69,32 | 84,71 | 83,1 | 0,981 |
-| BFP4 | 2 | 5.872,43 | 118,33 | 100,89 | 126,35 | 149,7 | 1,185 |
-| BFP4 | 4 | 7.570,38 | 114,91 | 101,43 | 123,76 | 228,8 | 1,848 |
-| BFP8 | 1 | 3.492,79 | 51,16 | 44,94 | 53,98 | 80,1 | 1,483 |
-| BFP8 | 2 | 4.918,79 | 83,99 | 74,93 | 89,48 | 154,5 | 1,727 |
-| BFP8 | 4 | 7.020,36 | 97,80 | 87,86 | 102,54 | 249,6 | 2,435 |
+| text-bfp4-packed | 1 | 4.247,49 | 80,96 | 69,32 | 84,71 | 83,1 | 0,981 |
+| text-bfp4-packed | 2 | 5.872,43 | 118,33 | 100,89 | 126,35 | 149,7 | 1,185 |
+| text-bfp4-packed | 4 | 7.570,38 | 114,91 | 101,43 | 123,76 | 228,8 | 1,848 |
+| text-bfp8-packed | 1 | 3.492,79 | 51,16 | 44,94 | 53,98 | 80,1 | 1,483 |
+| text-bfp8-packed | 2 | 4.918,79 | 83,99 | 74,93 | 89,48 | 154,5 | 1,727 |
+| text-bfp8-packed | 4 | 7.020,36 | 97,80 | 87,86 | 102,54 | 249,6 | 2,435 |
 
-Calidad (KL sobre 16.272 posiciones de WikiText-2 test y Wikipedia en coreano):
-
-| Variante | Peso empaquetado (GB) | KL media |
-|---|---:|---:|
-| BFP4 | 6,409 | 0,03028 |
-| BFP8 | 9,881 | 0,00078 |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: NPUs Tenstorrent Wormhole y Blackhole; los datos de rendimiento son de Blackhole p300c (180 W TDP) en configuraciones de 1, 2 y 4 chips (TT-QuietBox 2).
-- VRAM: no disponible como VRAM de GPU; el peso empaquetado es de 6,409 GB (BFP4) y 9,881 GB (BFP8).
-- GPU consumer: no disponibles para este formato; los pesos empaquetados Tensix no estan pensados para CUDA. La model card no menciona rutas de ejecucion en RTX 4090, A100 o H100.
-- Opciones de despliegue: `tensix-runner` (repositorio XylolabsInc/tensix-runner) con kernels (`--kernels`), paquete `tensix_bfp` para desempaquetado, stack `tt-metal`/`ttnn`/`tt-forge`, y TT-NN 0.83.0 como referencia de version.
-- Consumo y rendimiento: BFP4 en 1 chip 83,1 W y 0,981 J/tok; en 2 chips 149,7 W y 1,185 J/tok; en 4 chips 228,8 W y 1,848 J/tok. BFP8 requiere mas energía por token (1,483–2,435 J/tok).
-- Escalado: de 1 a 2 chips BFP4 mejora tg128 de 80,96 a 118,33 tok/s; a 4 chips se estabiliza en 114,91 tok/s, por lo que la configuracion de 2 chips es la de mejor relación rendimiento/energía.
-- Repositorio: 13,8 GB, incluye ambas variantes empaquetadas.
+- Hardware objetivo: NPUs Tenstorrent Tensix, familias Wormhole y Blackhole; los benchmarks se han medido en Blackhole p300c (180 W TDP) en configuraciones de 1, 2 y 4 chips (TT-QuietBox 2).
+- Tamaño en disco del paquete BFP4: 6,409 GB empaquetado; 9,881 GB para el paquete BFP8. El repositorio completo ocupa 13,8 GB.
+- VRAM: no disponible; el modelo no está pensado para GPU convencional, sino para memoria y tiles Tensix.
+- No hay datos publicados sobre ejecución en GPU de consumo (RTX 4090, etc.) ni sobre despliegue con vLLM, llama.cpp, Ollama o TGI.
+- Opciones de despliegue documentadas: `tensix-runner` con kernels Tensix, descarga vía `hf download` y desempaquetado a `bf16` con `tensix_bfp.packed` para su uso con `transformers`.
+- Throughput y latencia medidos (BFP4, 1 chip): 4.247,49 token/s en pp512, 80,96 token/s en tg128, 84,71 token/s en estado estacionario y 0,981 J/token. Con 2 chips: 118,33 token/s en tg128 y 126,35 token/s en estado estacionario.
+- Con 4 chips el throughput en tg128 baja respecto a 2 chips (114,91 frente a 118,33 token/s en BFP4), por lo que escalar a partir de 2 chips no mejora la latencia de decodificación en estas condiciones.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (Cosmos3-Nano-Text-Tensix-BFP4) | No disponible (sin verificar) | No disponible | pp512 4.247,49 tok/s; tg128 80,96 tok/s; KL 0,03028 (Blackhole 1 chip) | OpenMDW-1.1 + Apache 2.0 upstream | Hugging Face, 35 descargas, 0 likes |
-| Variante BFP8 del mismo proyecto | No disponible | No disponible | pp512 3.492,79 tok/s; tg128 51,16 tok/s; KL 0,00078 (1 chip) | OpenMDW-1.1 + Apache 2.0 upstream | Hugging Face |
-| nvidia/Cosmos3-Nano (modelo base) | No disponible | No disponible | No disponible en la informacion proporcionada | OpenMDW-1.1 | Hugging Face |
-| Qwen3-VL-8B (fuente de inicializacion segun la model card) | 8B (segun nombre de familia) | No disponible | No disponible en la informacion proporcionada | Apache 2.0 | Hugging Face |
+| Cosmos3-Nano-Text-Tensix-BFP4 | no disponible | no disponible | tg128 80,96 tok/s (1 chip Blackhole); KL 0,03028 | OpenMDW-1.1 + Apache 2.0 heredada | Hugging Face, 34 descargas |
+| Cosmos3-Nano-Text-Tensix-BFP8 | no disponible | no disponible | tg128 51,16 tok/s (1 chip Blackhole); KL 0,00078 | OpenMDW-1.1 + Apache 2.0 heredada | Hugging Face |
+| nvidia/Cosmos3-Nano (base) | no disponible | no disponible | referencia de paridad (32/32 tokens greedy) | OpenMDW-1.1 | Hugging Face |
+| Qwen3-VL-8B | 8B (según nombre del modelo) | no disponible | no disponible | Apache 2.0 | Hugging Face |
+
+La comparativa con modelos de la misma categoría fuera del ecosistema Tenstorrent no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El recuento de parametros no esta verificado y la model card advierte explícitamente de no inferir el tamano ni la VRAM a partir de el.
-- No se declara la longitud de contexto ni los idiomas soportados oficialmente; la evaluacion de KL solo cubre ingles y coreano.
-- La cuantizacion BFP4 introduce una degradacion de calidad medible (KL 0,03028 frente a 0,00078 de BFP8), que puede ser inaceptable en tareas sensibles a la precisión.
-- Los formatos empaquetados Tensix estan orientados a hardware Tenstorrent; no hay evidencia en la ficha de ejecucion en GPU NVIDIA/AMD ni mediante vLLM, llama.cpp, Ollama o TGI.
-- La decodificacion de referencia se ha realizado con MTP desactivado; el rendimiento con decodificacion especulativa no esta documentado.
-- Es un proyecto comunitario independiente, no afiliado ni patrocinado por Tenstorrent Inc.; no hay garantia de soporte empresarial.
-- La licencia OpenMDW-1.1 se acompaña de terminos Apache 2.0 heredados de Qwen; conviene revisar `LICENSE`, `NOTICE` y `UPSTREAM_QWEN_LICENSE` antes de uso comercial.
-- La coincidencia greedy frente a `transformers` es 31+1/32 en BFP8 con 1 chip/TP2, lo que indica pequeñas divergencias fuera de los casos TP4.
-- Riesgo de alucinacion no evaluado en la documentación disponible; no hay benchmarks de sesgo o seguridad.
+- La cuantización BFP4 introduce una divergencia medible: KL medio de 0,03028 frente a 0,00078 en BFP8, lo que puede afectar a tareas sensibles a la precisión numérica.
+- En BFP8 con 1 chip o TP2 la paridad greedy con `transformers` es de 31+1/32 tokens, no completa; solo en TP4 se alcanza 32/32.
+- El modelo solo cubre el backbone de texto de Cosmos3-Nano; no se documentan capacidades de visión, audio u otras modalidades del modelo base.
+- No hay información sobre sesgos, idiomas soportados oficialmente ni riesgos de alucinación específicos de esta cuantización.
+- La licencia OpenMDW-1.1 convive con términos Apache 2.0 heredados de Qwen3-VL-8B; es necesario revisar `LICENSE`, `NOTICE` y `UPSTREAM_QWEN_LICENSE` antes de un uso comercial.
+- Proyecto comunitario independiente: no está afiliado, respaldado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas registradas de Tenstorrent Inc.
+- Los benchmarks se han medido con batch 1 y decodificación trazada sin MTP; el rendimiento con lotes mayores o con MTP activado no está documentado.
+- El número de descargas (34) y de likes (0) indica una adopción muy limitada, con poca validación externa.
+- El recuento de parámetros no está verificado y no debe inferirse el tamaño del modelo a partir de él.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/Cosmos3-Nano-Text-Tensix-BFP4
 - Modelo base: https://huggingface.co/nvidia/Cosmos3-Nano
-- Guia de ejecucion Model Zoo: https://modelzoo.xylolabs.com/m/cosmos3-nano-tenstorrent-tensix/
-- Repositorio tensix-runner: https://github.com/XylolabsInc/tensix-runner
-- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Paper Cosmos 3 (referencia): https://arxiv.org/html/2606.02800v2
-- Qwen3-VL-8B-Instruct: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct
+- Guía de ejecución en Model Zoo: https://modelzoo.xylolabs.com/m/cosmos3-nano-tenstorrent-tensix/
+- Runner: https://github.com/XylolabsInc/tensix-runner
+- Pipeline de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Benchmarks del paquete: https://huggingface.co/Xylolabs/Cosmos3-Nano-Tenstorrent-Tensix/blob/main/BENCHMARKS.md
 - Licencia upstream Qwen: https://huggingface.co/Xylolabs/Cosmos3-Nano-Tenstorrent-Tensix/blob/main/UPSTREAM_QWEN_LICENSE
+- Artículo Cosmos 3: https://arxiv.org/html/2606.02800v2#S2.T2
+- Qwen3-VL-8B: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct

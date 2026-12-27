@@ -2,104 +2,121 @@
 
 ## Resumen
 
-Repositorio de proyecto (no contiene pesos) que documenta el entrenamiento de una política de imitación ACT para una tarea robótica de apilado de vasos: un brazo Franka debe coger un vaso azul y apilarlo sobre un vaso rosa en el entorno `HCIS-CupStacking-SingleArm-v0` de Isaac Sim. Forma parte del curso TAICA de Physical AI (nivel de entrada) y recoge tanto los datasets publicados como los modelos derivados.
+`leolin65/physical-ai-cup-stacking` es la pagina de proyecto de un trabajo de aprendizaje por imitacion para robotica presentado al curso TAICA Physical AI (nivel de entrada). El objetivo es que un brazo Franka coja una taza azul y la apile sobre una taza rosa dentro del simulador Isaac Sim, en la tarea `HCIS-CupStacking-SingleArm-v0`. El autor es `leolin65` y el proyecto se apoya en la libreria LeRobot 0.4.4.
 
-El hallazgo principal es metodológico: sin reentrenar, cambiando dos campos del `config.json` (`n_action_steps` de 100 a 1 y `temporal_ensemble_coeff` de `null` a `0.01`) para activar *temporal ensembling* en la inferencia, los mismos pesos pasan de 28/50 a 43/50 escenas correctas en el conjunto de evaluación con semilla 42 (45/50 con semilla 43). La conclusión es que el fallo no estaba tanto en la cobertura de datos o en el entrenamiento sino en la ejecución en bucle abierto: ACT predice 100 acciones (~1,7 s) y las ejecuta sin mirar de nuevo las cámaras.
+La politica utilizada es ACT (Action Chunking Transformer), entrenada sobre 242 demostraciones generadas por script. El repositorio no contiene pesos: actua como indice del proyecto y enlaza a los modelos y datasets publicados por separado. El resultado principal es un acierto de 43/50 escenas en la semilla de evaluacion 42 y 45/50 en la semilla 43, con posiciones de taza aleatorias, iluminacion variable y enunciados distintos.
 
-El proyecto también cuantifica el efecto de la cobertura de demostraciones (0/50 → 12/50 al mover las poses de las tazas al rectángulo de evaluación, 12/50 → 23/50 al cambiar de Diffusion Policy a ACT, y 23/50 → 28/50 al completar la cobertura de pose, iluminación y formulación de instrucciones con 178 episodios).
+La relevancia tecnica del trabajo no es un nuevo modelo de base, sino una demostracion empirica de ingenieria de inferencia: cambiar dos campos del `config.json` (ejecucion abierta de 100 acciones frente a temporal ensembling con ventana de promedio) sube la misma politica de 28/50 a 43/50 sin reentrenar. Se documenta tambien el efecto de la cobertura del dataset de demostraciones y el fracaso de la loss de entrenamiento como predictor del exito en rollout.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ACT (Action Chunking with Transformers), implementación de LeRobot 0.4.4 |
+| Arquitectura | ACT (Action Chunking Transformer), LeRobot 0.4.4 |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entradas: cámara frontal, cámara de muñeca y estado articular) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (politica de imitacion; horizonte de prediccion de 100 acciones por defecto, 1 accion con temporal ensembling) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de robótica; no genera texto libre) |
+| Idiomas soportados | no disponibles (modelo de robotica; entrada multimodal camara + estado articular) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible en este repo (el repositorio no contiene pesos; el checkpoint enviado enlazado es `leolin65/act_r3_outer2x_a1_te`) |
+| Formato de pesos | el repositorio no contiene pesos; los modelos de politica se publican en repositorios separados con libreria LeRobot |
+
+Entradas y salidas del sistema: camara frontal, camara de muneca y estado articular como entrada; 7 objetivos articulares y un comando de pinza como salida.
 
 ## Arquitectura y entrenamiento
 
-La política es ACT (*Action Chunking with Transformers*) bajo LeRobot 0.4.4. Recibe dos imágenes (cámara frontal y cámara de muñeca) más el estado articular y emite 7 objetivos articulares y un comando de pinza. Por defecto predice un *chunk* de 100 acciones (aproximadamente 1,7 s de ejecución) y las reproduce antes de volver a consultar las cámaras.
+La politica es un ACT, un transformer de imitacion que predice "chunks" de acciones futuras a partir de observaciones visuales y del estado del robot. En la configuracion por defecto (`n_action_steps = 100`) predice los siguientes 100 pasos (aproximadamente 1,7 s) y los ejecuta todos en bucle abierto antes de volver a mirar las camaras. Con temporal ensembling (`n_action_steps = 1`, `temporal_ensemble_coeff = 0.01`) se consulta la politica en cada paso y se ejecuta una media ponderada de las predicciones de todos los planes vigentes para el paso actual; el fichero de pesos es identico.
 
-El entrenamiento se hizo con imitación supervisada sobre 242 demostraciones generadas con script (llamadas en la model card "scripted demonstrations"), repartidas en varias rondas. El proceso evolucionó por rondas: Round A con poses de vaso en un rango estrecho y Diffusion Policy (0/50); Round B moviendo las poses al rectángulo de evaluación y cambiando a ACT (12/50 → 23/50); Round C completando cobertura de pose, iluminación y redacción de la instrucción hasta 178 episodios (28/50); y A1 duplicando las demostraciones de la mitad exterior del rectángulo (28/50). No se indica número de tokens ni uso de RLHF/DPO (no aplica).
+El entrenamiento se realizo sobre 242 demostraciones generadas por script, distribuidas en varias rondas: Round A con poses cercanas (0/50 con Diffusion Policy), Round B con poses ampliadas al rectangulo de evaluacion (12/50 con Diffusion Policy, 23/50 tras cambiar a ACT) y Round C con cobertura completa de pose, iluminacion y redaccion de instrucciones hasta 178 episodios (28/50). Una ronda posterior, A1, duplico las demostraciones de la mitad exterior del campo sin mejorar el marcador por si sola; fue el temporal ensembling sobre esos mismos pesos de A1 lo que elevo la puntuacion a 43/50. No consta informacion sobre datos de entrenamiento adicionales, RLHF o DPO, por lo que no se dispone de esos datos.
 
-La innovación práctica documentada es el *temporal ensembling* en inferencia: la política se consulta en cada paso y el robot ejecuta una media ponderada de las predicciones de todos los planes para el paso actual (`temporal_ensemble_coeff = 0.01`). El repositorio separa el efecto de re-planificar del de promediar: solo la combinación de ambos (re-planificar cada paso + promediar) completa el apilado; re-planificar cada 25 pasos sin promediar deja el vaso junto al rosa, y re-planificar cada paso usando solo el plan más reciente provoca que la pinza se quede en el aire.
+Los datasets publicados asociados son cuatro: `leolin65/cup-stacking-r3-outer2x`, `leolin65/cup-stacking-r3r4`, `leolin65/cup-stacking-r3outer2x-r4` y `leolin65/cup-stacking-b2-balanced`.
 
 ## Capacidades
 
-- Manipulación robótica de precisión: coger un vaso azul y apilarlo sobre un vaso rosa a partir de observaciones visuales y de estado articular.
-- Política visuomotora de extremo a extremo con dos vistas (frontal y de muñeca) y 7 grados de libertad más pinza.
-- Generalización a posiciones aleatorias de los vasos, cambios de iluminación y variaciones en la redacción de la instrucción (50 escenas de test con esos factores aleatorizados).
-- Control con corrección en bucle cerrado mediante temporal ensembling (re-planificación en cada paso con media ponderada de planes).
-- No dispone de generación de texto, tool calling, agentes de propósito general, matemáticas ni capacidades multilingües: es un modelo de robótica especializado en una única tarea.
+- Control de manipulacion en robotica simulada: prediccion de trayectorias articulares de 7 grados de libertad y comando de pinza.
+- Imitacion visual multimodal: consume camara frontal, camara de muneca y estado articular; no usa solo observaciones de estado.
+- Aprendizaje a partir de demostraciones scriptadas: reproducible mediante el codigo del proyecto y los datasets publicados.
+- Robustez declarada frente a variacion de posicion de tazas, iluminacion y redaccion de instrucciones dentro del conjunto de evaluacion de 50 escenas con semillas 42 y 43.
+- Temporal ensembling como modo de ejecucion activable sin reentrenar, con efecto estadisticamente significativo (McNemar exacto, p = 6,1e-5; 1,2e-4 tras ajuste de Holm en 50 escenas emparejadas, 15 fallos recuperados y ninguno perdido).
+- Estabilidad entre semillas de entrenamiento: el beneficio se mantiene en tres semillas y reduce la dispersion de 14 a 5 episodios.
+- No se declaran capacidades de generacion de texto, codigo, matematicas, tool calling ni vision de proposito general.
 
 ## Casos de uso
 
-- Evaluación de métodos de imitación en robótica: el repo sirve como caso de estudio reproducible para comparar Diffusion Policy frente a ACT sobre la misma tarea y los mismos datos de demostración.
-- Investigación sobre ejecución en bucle cerrado: permite medir el efecto del *temporal ensembling* y de la frecuencia de re-planificación sobre una tarea de manipulación con contacto, con métricas de éxito por escena (50 escenas, 20 s por escena).
-- Diseño de pipelines de recogida de datos: el método de cobertura por celdas de pose (mínimo 3 episodios por celda, verificación por herramientas del curso) es directamente reutilizable para planificar cuántas demostraciones recolectar antes de entrenar.
-- Replicación de resultados de selección de modelo: el repositorio detalla la regla de selección usando dos semillas de evaluación (42 y 43), útil como plantilla para evitar sobreajuste al conjunto de validación.
-- Docencia y formación en Physical AI: proyecto de nivel de entrada con código, datasets, modelos y vídeos comparativos antes/después, adecuado como material práctico de laboratorio.
-- Análisis de reproducibilidad: permite comprobar que la pérdida de entrenamiento (0,026–0,027 en las tres semillas A1) no predice el rendimiento en evaluación (28/50, 23/50 y 14/50), lo que lo hace útil para discutir criterios de selección de checkpoints.
+- Evaluacion de politicas de imitacion en simulacion: el repositorio sirve como referencia reproducible para comparar configuraciones de ejecucion (open-loop de 100 pasos frente a temporal ensembling) sobre unos mismos pesos y un mismo conjunto de escenas.
+- Diseno de datasets de demostraciones para robotica: el autor documenta el uso de herramientas de verificacion del curso que cuentan episodios por celda de pose (minimo de 3 episodios por celda), aplicable a cualquier tarea de manipulacion con espacio de trabajo bidimensional.
+- Ajuste de inferencia sin reentrenamiento en produccion simulada: los cambios en `n_action_steps` y `temporal_ensemble_coeff` permiten mejorar el marcador en una politica ya entrenada, evitando el coste de recoger nuevas demostraciones.
+- Diagnosticos de fallos por etapas: la descomposicion de fallos en "desalineacion junto a la taza rosa" frente a "habilidad ausente" puede trasladarse a otros pipelines de manipulacion para decidir si el problema es de datos, de politica o de ejecucion.
+- Investigacion sobre degradacion en bucle abierto: el caso ilustra por que un chunk de 100 acciones sin retroalimentacion visual acumula deriva y por que la media temporal reduce el zig-zag hasta completar la tarea en unos 8 s frente al timeout de 20 s.
+- Docencia y experimentacion con LeRobot e Isaac Sim: el proyecto incluye slides, datasets y codigo para replicar el flujo completo de recogida de datos, entrenamiento y evaluacion con semillas fijas.
+- Seleccion de politicas basada en rollout y no en loss: la observacion de que la loss de entrenamiento no predijo el rendimiento en evaluacion es directamente aplicable a criterios de seleccion de checkpoints en proyectos de robotica.
 
 ## Benchmarks y rendimiento
 
-| Configuracion | Cambio | Aciertos (semilla 42) |
-|---|---|---|
-| Round A (Diffusion Policy) | Demostraciones iniciales, poses estrechas | 0/50 |
-| Round B (Diffusion Policy) | Poses movidas al rectángulo de evaluación | 12/50 |
-| Round B (ACT) | Mismos datos, cambio a ACT | 23/50 |
-| Round C (ACT) | Cobertura completa de pose, luz e instrucción (178 episodios) | 28/50 |
-| A1 | Demostraciones de la mitad exterior duplicadas | 28/50 |
-| a1_te | Mismos pesos A1 + temporal ensembling en inferencia | 43/50 |
-| a1_te, semilla 43 | Segunda tanda de 50 escenas | 45/50 |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card si aporta metricas de evaluacion especificas de la tarea:
 
-Estadística del cambio 28/50 → 43/50 en 50 escenas pareadas: se recuperan 15 fallos y no se pierde ninguno (McNemar exacto, p = 6,1e-5; p = 1,2e-4 tras ajuste de Holm). La mejora se mantiene en tres semillas de entrenamiento y reduce la dispersión entre semillas de 14 episodios a 5. Las tres semillas A1 terminan con pérdida de entrenamiento entre 0,026 y 0,027, pero puntúan 28/50, 23/50 y 14/50. En un escenario concreto, con temporal ensembling el apilado se completa a los 8 s (límite de 20 s por escena).
+| Configuracion / ronda | Politica | Episodios de entrenamiento | Aciertos (semilla 42) |
+|---|---|---|---|
+| Round A (poses por defecto, rango estrecho) | Diffusion Policy | no disponible | 0/50 |
+| Round B (poses sobre el rectangulo de evaluacion) | Diffusion Policy | no disponible | 12/50 |
+| Round B (mismos datos) | ACT | no disponible | 23/50 |
+| Round C (cobertura completa de pose, luz y redaccion) | ACT | 178 | 28/50 |
+| A1 (demostraciones de la mitad exterior duplicadas) | ACT | no disponible | 28/50 |
+| a1_te (mismos pesos de A1 + temporal ensembling) | ACT | no disponible | 43/50 |
 
-No hay benchmarks de texto (MMLU, HumanEval, GSM8K) porque no aplican a este modelo.
+| Metrica adicional | Valor |
+|---|---|
+| Evaluacion en segunda semilla (43), 50 escenas nuevas | 45/50 |
+| Prueba estadistica (50 escenas emparejadas) | McNemar exacto p = 6,1e-5; 1,2e-4 tras Holm |
+| Failures recuperados / perdidos con temporal ensembling | 15 recuperados, 0 perdidos |
+| Dispersion entre tres semillas de entrenamiento | de 14 episodios a 5 |
+| Tiempo por escena en evaluacion | 20 s de limite; exito tipico hacia 8 s con temporal ensembling |
+
+Comparativa de ajustes de inferencia sobre los mismos pesos de A1 en una escena (observacion cualitativa, no puntuacion):
+
+| Modo de ejecucion | Resultado en la escena |
+|---|---|
+| Un plan cada 100 pasos, sin promedio | Falla la taza |
+| Re-planificar cada 25 pasos, sin promedio | Deposita la taza junto a la rosa |
+| Re-planificar cada paso, solo el plan mas reciente | Flota, no llega a levantar la taza |
+| Temporal ensembling | Apila la taza hacia los 8 s |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El repositorio no contiene pesos y no publica datos de tamaño de checkpoint ni de consumo de memoria.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Despliegue: librería LeRobot 0.4.4 (formato y runtime de LeRobot); el entorno de entrenamiento y evaluación es Isaac Sim con la tarea `HCIS-CupStacking-SingleArm-v0`. En la model card se enlaza una rama de código `aarch64-spark`, lo que sugiere soporte experimental en hardware Arm; no se especifica más.
-- Latencia y throughput: no disponibles. Como referencia temporal del bucle de control, un *chunk* de 100 acciones de ACT corresponde a unos 1,7 s de ejecución.
+- No se dispone de datos de VRAM, GPU recomendadas, latencia ni throughput en la informacion proporcionada.
+- Por la naturaleza del sistema, el entrenamiento y la evaluacion requieren un entorno de simulacion Isaac Sim (`HCIS-CupStacking-SingleArm-v0`) y la libreria LeRobot 0.4.4; no consta el hardware concreto utilizado.
+- El codigo publicado incluye una rama denominada `aarch64-spark`, lo que sugiere soporte para arquitecturas ARM de tipo workstation, pero no se especifica el dispositivo de ejecucion.
+- No se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI; el despliegue previsto es mediante LeRobot en el simulador.
+- Los repositorios de modelos enlazados (por ejemplo `leolin65/act_r3_outer2x_a1_te`) no aparecen con tamano en esta ficha; el repositorio de proyecto indica 0,0 GB porque no contiene pesos.
 
 ## Comparativa con modelos similares
 
-| Aspecto | ACT (este proyecto) | Diffusion Policy (misma tarea) | ACT por defecto (sin TE) |
-|---|---|---|---|
-| Tarea | Apilado de vasos en Isaac Sim | Apilado de vasos en Isaac Sim | Apilado de vasos en Isaac Sim |
-| Datos | 242 demostraciones (rondas B/C/A1) | Demostraciones iniciales y de Round B | Mismos pesos A1 |
-| Contexto / horizonte | 100 acciones por chunk, re-planificación configurable | no disponible | 100 acciones en bucle abierto |
-| Aciertos | 43/50 (semilla 42), 45/50 (semilla 43) | 12/50 (Round B) | 28/50 |
-| Licencia | no disponible | no disponible | no disponible |
-| Disponibilidad | Página de proyecto + checkpoints y datasets enlazados | No publicado aquí como checkpoint independiente | Pesos A1 enlazados (`act_r3_outer2x_a1_te`) |
+| Modelo | Tipo de politica | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `leolin65/physical-ai-cup-stacking` (ACT + temporal ensembling) | ACT | no disponible | Horizonte de 100 acciones (1 con temporal ensembling) | 43/50 y 45/50 | no disponible | Hugging Face (pagina de proyecto) |
+| Diffusion Policy (misma tarea, Round A y B) | Diffusion Policy | no disponible | no disponible | 0/50 en Round A; 12/50 en Round B | no disponible | descrito en la model card |
+| ACT por defecto (mismos pesos de A1, sin temporal ensembling) | ACT | no disponible | 100 acciones en bucle abierto | 28/50 | no disponible | mismo proyecto |
+
+No se conocen modelos comparables fuera del propio proyecto en la informacion disponible; la unica comparativa documentada es interna a las variantes del mismo autor.
 
 ## Limitaciones y advertencias
 
-- Este repositorio no contiene pesos: es una página de proyecto que enlaza modelos y datasets externos. Para usar la política hay que descargar el checkpoint enlazado.
-- La tarea está limitada a una única habilidad (apilar un vaso azul sobre uno rosa) con un robot y un entorno concretos (Franka en Isaac Sim, `HCIS-CupStacking-SingleArm-v0`); no hay evidencia de transferencia a hardware real ni a otras tareas.
-- El rendimiento depende críticamente de ajustes de inferencia (`n_action_steps` y `temporal_ensemble_coeff`); con la configuración por defecto el modelo falla en 22 de 50 escenas.
-- La pérdida de entrenamiento no es un indicador fiable de rendimiento: semillas con pérdidas casi idénticas varían entre 14/50 y 28/50.
-- El repositorio indica que las demos se generaron con script; la validez en escenarios con instrucciones arbitrarias o cambios de entorno fuera de la distribución de evaluación no está documentada.
-- Licencia no disponible: no hay base explícita para uso comercial y debe consultarse con el autor antes de cualquier despliegue.
-- Sesgos y riesgo de alucinación en el sentido lingüístico no aplican; el riesgo equivalente es la ejecución de trayectorias erróneas cuando la observación visual queda fuera de la distribución de entrenamiento (por ejemplo, la mitad lejana de la mesa, que sigue mostrando la tasa de éxito más baja incluso tras cubrir la cobertura).
-- Los resultados de la semilla 43 se usaron dentro de la regla de selección, por lo que 45/50 no debe interpretarse como un resultado independiente de test.
+- El repositorio `leolin65/physical-ai-cup-stacking` no contiene pesos: es una pagina de proyecto con enlaces a los checkpoints y datasets.
+- La licencia no esta declarada; no se puede asumir uso comercial sin consultar al autor.
+- Los resultados (43/50 y 45/50) corresponden a un entorno simulado concreto (`HCIS-CupStacking-SingleArm-v0` en Isaac Sim). No hay evidencia de transferencia a un brazo fisico ni a otra tarea.
+- El conjunto de pruebas es de 50 escenas con cupos aleatorios, iluminacion y redaccion de instrucciones; el campo de evaluacion es un rectangulo bidimensional, de modo que las conclusiones sobre cobertura no se extrapolan directamente a espacios de trabajo 3D o multiobjeto.
+- La evaluacion usa dos semillas (42 y 43) y ambas fueron empleadas en la regla de seleccion, lo que introduce un posible sesgo de seleccion optimista.
+- El beneficio del temporal ensembling se demuestra en esta tarea y con este modelo; no se garantiza el mismo margen en politicas con otra arquitectura o en tareas con contacto fisico mas complejo.
+- La loss de entrenamiento no predijo el rendimiento en evaluacion; cualquier criterio de seleccion de checkpoint basado solo en loss es inadecuado en este caso.
+- La cobertura del dataset es critica: con poses de la taza solo en la esquina cercana el modelo obtuvo 0/50, por lo que datos mal muestreados pueden invalizar el entrenamiento aunque la loss converja.
+- El ejecucion en bucle abierto de 100 acciones introduce deriva acumulada: un plan ligeramente incorrecto no se corrige hasta agotar el chunk, lo que se tradujo en fallos por desalineacion junto a la taza rosa.
+- No consta informacion sobre sesgos, riesgos de alucinacion ni comportamiento multilingue por tratarse de un modelo de robotica sin salida de lenguaje natural.
 
 ## Enlaces
 
-- Página del proyecto en Hugging Face: https://huggingface.co/leolin65/physical-ai-cup-stacking
-- Modelo enviado (checkpoint a1_te): https://huggingface.co/leolin65/act_r3_outer2x_a1_te
-- Dataset principal: https://huggingface.co/datasets/leolin65/cup-stacking-r3-outer2x
-- Dataset: https://huggingface.co/datasets/leolin65/cup-stacking-r3r4
-- Dataset: https://huggingface.co/datasets/leolin65/cup-stacking-r3outer2x-r4
-- Dataset: https://huggingface.co/datasets/leolin65/cup-stacking-b2-balanced
-- Código: https://github.com/JoeW00/physical-ai26-course-project/tree/aarch64-spark
-- Vídeo comparativo antes/después: https://huggingface.co/leolin65/physical-ai-cup-stacking/resolve/main/media/c_ba.mp4
-- Vídeo de trayectorias de la pinza: https://huggingface.co/leolin65/physical-ai-cup-stacking/resolve/main/media/timelines.mp4
+- Pagina del modelo en Hugging Face: https://huggingface.co/leolin65/physical-ai-cup-stacking
+- Checkpoint enviado (ACT, Round A1 con temporal ensembling): https://huggingface.co/leolin65/act_r3_outer2x_a1_te
+- Dataset principal (Round 3, outer2x): https://huggingface.co/datasets/leolin65/cup-stacking-r3-outer2x
+- Codigo del proyecto (rama `aarch64-spark`): https://github.com/JoeW00/physical-ai26-course-project/tree/aarch64-spark
+- Slides del proyecto: https://huggingface.co/spaces/leolin65/physical-ai-cup-stacking-slides
+- Datasets adicionales citados: `leolin65/cup-stacking-r3r4`, `leolin65/cup-stacking-r3outer2x-r4`, `leolin65/cup-stacking-b2-balanced` (en https://huggingface.co/datasets/)

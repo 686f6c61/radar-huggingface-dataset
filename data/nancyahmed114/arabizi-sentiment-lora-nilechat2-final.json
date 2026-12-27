@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "nancyahmed114/arabizi-sentiment-lora-nilechat2-final",
+  "slug": "nancyahmed114-arabizi-sentiment-lora-nilechat2-final",
+  "author": "nancyahmed114",
+  "url": "https://huggingface.co/nancyahmed114/arabizi-sentiment-lora-nilechat2-final",
+  "created_at": "2026-12-27T11:38:30.000Z",
+  "updated_at": "2026-12-27T11:38:36.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "ar"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "sentiment-analysis",
+    "arabizi",
+    "egyptian-arabic",
+    "lora",
+    "ar",
+    "base_model:MBZUAI-Paris/Nile-Chat-4B",
+    "base_model:adapter:MBZUAI-Paris/Nile-Chat-4B",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 42314939,
+  "storage_human": "42 MB",
+  "context_length": null,
+  "base_model": "MBZUAI-Paris/Nile-Chat-4B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

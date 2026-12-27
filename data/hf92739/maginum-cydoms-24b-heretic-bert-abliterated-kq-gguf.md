@@ -2,87 +2,89 @@
 
 ## Resumen
 
-Maginum-Cydoms-24B-Heretic-BERT-Abliterated-KQ-GGUF es una distribucion de cuantizacion GGUF de un modelo de lenguaje de aproximadamente 23.572 millones de parametros derivado de la familia Mistral, publicado por el usuario hf92739. No es un modelo entrenado desde cero: es un paquete de pesos comprimidos del modelo base hf92739/Maginum-Cydoms-24B-Heretic-BERT-Abliterated, que a su vez presenta dos modificaciones sobre su origen: abliteracion (eliminacion de mecanismos de rechazo para reducir censura en las respuestas) y una variante etiquetada como "Heretic" y "BERT-Abliterated".
+Maginum-Cydoms-24B-Heretic-BERT-Abliterated-KQ-GGUF es una familia de cuantizaciones GGUF de presupuesto ajustado ("budget-constrained") del modelo base hf92739/Maginum-Cydoms-24B-Heretic-BERT-Abliterated, un modelo de unos 23.572.444.160 parámetros (aproximadamente 23,6 B) etiquetado con el tag `mistral` y sometido a procedimientos de "abliteration" y "heretic" (eliminación o atenuación de rechazos en las respuestas). Lo publica el usuario hf92739 el 24 de diciembre de 2026, con licencia Apache 2.0 y orientado a conversación.
 
-El elemento tecnico distintivo es el metodo de cuantizacion: en lugar de aplicar un unico tipo de cuantizacion a todas las capas, utiliza knapquant, una herramienta que asigna a cada tensor un tipo de cuantizacion GGUF (desde IQ2_XXS hasta Q8_0) resolviendo un problema de mochila con un presupuesto de bytes fijo, con el objetivo de minimizar el dano predicho medido en divergencia KL respecto al modelo en precision completa. El resultado publicado ocupa 14 GB en el formato KQ-IQ4_XS, pensado para encajar en GPUs de 16 GB de VRAM.
+La peculiaridad de esta publicación no está en el modelo base, sino en el método de cuantización: en lugar de aplicar un tipo GGUF uniforme a todos los tensores, utiliza la herramienta knapquant para asignar un tipo de cuantización distinto a cada tensor, con el objetivo de encajar en un presupuesto de bytes concreto minimizando el daño estimado en la predicción. De este modo se obtiene un GGUF estándar que se ejecuta en llama.cpp sin parches, pensado para caber en torno a 16 GB de VRAM.
 
-Es relevante ahora por su enfoque reproducible: los pasos de generacion (cuantizacion por tensor con matriz de importancia, evaluacion de logits y KL, asignacion por mochila, ensamblado) estan documentados y verificables. La publicacion tiene 0 descargas y 0 likes en el momento de la ficha, y no existe informacion de benchmarks, idiomas ni pipeline.
+Resulta relevante para desarrolladores que quieran desplegar modelos de cerca de 24 B en GPUs de consumo de gama alta con la máxima calidad posible dentro de un límite de memoria fijo, y para investigadores interesados en técnicas de cuantización por tensor guiadas por importancia. La publicación incluye también el fichero de matriz de importancia (imatrix, 20,1 MB) para reproducir cuantizaciones propias.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Mistral (inferido de la etiqueta "mistral"; no disponible detalle de capas, atencion o entrenamiento) |
-| Parametros totales | 23.572.444.160 (~23,6 B) segun metadatos del Hub |
-| Parametros activos | no disponible (no se indica arquitectura MoE) |
+| Arquitectura | Transformer (tag `mistral`; detalles especificos no disponibles) |
+| Parametros totales | 23.572.444.160 (~23,6 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF con asignacion por tensor, desde IQ2_XXS hasta Q8_0; release publicado KQ-IQ4_XS (14 GB) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); archivo imatrix.gguf de 19,1 MB para generar cuantizaciones propias |
+| Tipos de cuantizacion | KQ-IQ4_XS (asignacion per-tensor, rango de tipos base de IQ2_XXS a Q8_0); fichero imatrix incluido |
+| Idiomas soportados | no disponibles |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (mas fichero imatrix GGUF de 20,1 MB) |
+
+Otros datos del repositorio: tamano total del repo de 14,0 GB, 684 descargas, 0 "likes", creado el 2026-12-24 y actualizado el 2026-12-25. Etiquetas relevantes: `gguf`, `mistral`, `heretic`, `abliterated`, `reproducible`, `imatrix`, `knapquant`, `endpoints_compatible`, `conversational`, `region:us`.
 
 ## Arquitectura y entrenamiento
 
-El modelo base es una variante de 23,6 B de parametros etiquetada como Mistral, con dos modificaciones declaradas en el nombre: "Heretic" y "Abliterated". La abliteracion es una tecnica de edicion de pesos que identifica y suprime direcciones asociadas a rechazos en el espacio de activaciones, reduciendo la tasa de negativas del modelo sin reentrenar. El repositorio no documenta si hubo reentrenamiento posterior, datos de ajuste fino, RLHF o DPO para este modelo base; tampoco se indica el numero de tokens de entrenamiento ni la composicion del dataset original. La referencia "BERT" en el nombre del modelo base no se explica en la model card disponible.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base (numero de capas, dimension del modelo, mecanismo de atencion, longitudes de contexto nativas ni regimen de entrenamiento). Los metadatos unicamente indican el tag `mistral`, lo que sugiere una arquitectura de tipo transformer con la familia Mistral, y el nombre del modelo indica que previamente se aplico un proceso de abliteration/heretic sobre el modelo de origen. Tampoco se describe el dataset de preentrenamiento ni si hubo fases de ajuste fino, RLHF o DPO.
 
-En cuanto a la cuantizacion, el pipeline de knapquant se describe en cinco pasos: (1) cuantizar cada tensor en todos los tipos disponibles con matriz de importancia y llama-quantize estandar, guardando tipos y estadisticas de error; (2) puntuar el modelo en precision completa sobre un conjunto de evaluacion y guardar los logits; (3) medir la tasa de KL de cada tensor cuantizado frente al modelo completo; (4) generar mapas de asignacion para distintos presupuestos de bytes con un solver de mochila mkcp; (5) ensamblar los tensores en un GGUF segun el mapa elegido. La model card indica explicitamente que no se aplica RCO ni GSQ. Las matrices de importancia se calibraron con los datasets OpenIntelligenceNet/Uncensored-Imatrix-Calibration-Mixed-Data, SaladTechnologies/fiction-1b y Salesforce/wikitext. El metodo declara ser reproducible y sigue la receta publicada por ISTA-DASLab para sus releases GSQ + RCO GGUF (base de datos por tensor, busqueda con presupuesto y ensamblado).
+Lo que si esta documentado es el proceso de cuantizacion: cada tensor se cuantiza con todos los tipos disponibles (de IQ2_XXS a Q8_0) usando una matriz de importancia y `llama-quantize` de llama.cpp, guardando los tipos y las estadisticas de error para reproducibilidad. A continuacion se puntua el modelo de precision completa contra un conjunto de evaluacion y se guardan los logits; se miden las tasas de divergencia KL de cada tensor cuantizado respecto al modelo original; se generan mapas de asignacion para varios presupuestos de bytes mediante el solver de mochila de mkcp; y por ultimo se ensamblan los tensores en un GGUF estandar segun el mapa calibrado por coste. El autor aclara explicitamente que no se realiza RCO ni GSQ. Las matrices de importancia y los datos de calibracion proceden de los datasets OpenIntelligenceNet/Uncensored-Imatrix-Calibration-Mixed-Data, SaladTechnologies/fiction-1b y Salesforce/wikitext.
 
 ## Capacidades
 
-- Generacion de texto conversacional (el tag del Hub marca la tarea como "conversational").
-- Inferencia en formato GGUF ejecutable con llama.cpp y compatible con endpoints (tag "endpoints_compatible").
-- Reduccion de rechazos por abliteracion: el modelo base esta editado para suprimir comportamientos de rechazo, aunque no se documenta el grado ni los efectos secundarios.
-- Capacidad multilingue: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Modo de razonamiento explicito (etiquetas think): no disponible.
-- Capacidades de vision o audio: no disponibles.
-- Capacidad de generar cuantizaciones propias a partir del archivo imatrix.gguf incluido (19,1 MB) usando llama-quantize.
+- Generacion de texto y conversacion multi-turno (tag `conversational` y `endpoints_compatible`).
+- Procesamiento de contenido sin rechazos marcados, al haberse aplicado tecnicas de abliteration/heretic sobre el modelo base (con las caveats de la seccion de limitaciones).
+- Uso previsto con contenido narrativo y de ficcion, dada la presencia de SaladTechnologies/fiction-1b en la calibracion de la imatrix.
+- Compatibilidad con text-generation-inference (TGI) / Inference Endpoints segun el tag `endpoints_compatible`; el formato GGUF permite ejecucion local con llama.cpp y derivados.
+- Soporte de tool calling, razonamiento avanzado, matematicas, vision, audio, modo de pensamiento o capacidades multilingues: no disponible en la informacion publicada.
 
 ## Casos de uso
 
-- Despliegue en GPU de 16 GB: el release KQ-IQ4_XS ocupa 14 GB, por lo que cabe en tarjetas de 16 GB de VRAM (RTX A4000, RTX 4080, RTX 4060 Ti de 16 GB) con margen limitado para el contexto; util para prototipar un modelo de 24 B en hardware de consumo alto.
-- Servicio conversacional local sin censura: la abliteracion reduce rechazos en preguntas sensibilizadas, aprovechando la asignacion por tensor para preservar calidad en capas sensibles dentro de un presupuesto de bytes fijo.
-- Generacion creativa y narrativa: la inclusion de SaladTechnologies/fiction-1b como dato de calibracion sugiere un sesgo hacia texto de ficcion; adecuado para continuacion creativa local.
-- Evaluacion comparativa de cuantizaciones: el archivo imatrix.gguf y el pipeline documentado permiten reproducir el proceso y generar variantes IQ2_XXS a Q8_0 para estudiar el tradeoff tamano-calidad con KL medida.
-- Investigacion sobre abliteracion: permite analizar el impacto de la edicion de pesos en un modelo de 24 B cuantizado frente a su version no editada, con el modelo base disponible en el Hub.
-- Despliegue edge con llama.cpp: al ser GGUF compatible con llama.cpp y estar marcado como endpoints_compatible, puede integrarse en servicios que expongan API compatible con OpenAI.
+- Inferencia local en GPU de 16 GB: el autor indica que la variante KQ-IQ4_XS (14 GB) esta pensada para 16 GB de VRAM, de modo que puede ejecutarse en equipos de consumo de gama alta con llama.cpp u Ollama sin recurrir a offloading intensivo.
+- Generacion de ficcion y narrativa creativa: la calibracion de la imatrix incluye el dataset de ficcion SaladTechnologies/fiction-1b, lo que favorece un comportamiento consistente en textos largos y generacion creativa; el modelo de ~24 B aporta coherencia narrativa superior a modelos de 7-8 B.
+- Elaboracion de contenido sin rechazos en entornos controlados: investigacion sobre seguridad de modelos, estudios de red teaming o experimentacion con respuestas sin filtros de rechazo (el nombre indica abliteration).
+- Base para cuantizaciones personalizadas: el fichero imatrix.gguf (20,1 MB) publicado permite reproducir el proceso o generar nuevas cuantizaciones con presupuestos de bytes distintos con llama-quantize.
+- Evaluacion comparativa de tecnicas de cuantizacion: sirve como ejemplo practico reproducible (tags `reproducible` y `knapquant`) para comparar cuantizacion uniforme frente a asignacion per-tensor frente a calidad medida (KL, logits).
+- Despliegue en endpoints compatibles: el tag `endpoints_compatible` y la licencia Apache 2.0 facilitan su uso en infraestructura de inferencia gestionada o entornos self-hosted con llama.cpp, siempre que el backend soporte GGUF.
+- Prototipado de asistentes conversacionales: para tareas conversacionales no criticas donde la ventana de contexto nativa (no publicada) sea suficiente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni metricas de perplejidad o KL para el release KQ-IQ4_XS, pese a que el metodo menciona medir tasas de KL por tensor durante la construccion.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor documenta unicamente la metodologia de cuantizacion (medidas KL por tensor y asignacion por presupuesto de bytes), pero no incluye cifras de evaluacion mosqueadas (MMLU, HumanEval, GSM8K, etc.) ni comparativas numericas de calidad frente a otras cuantizaciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el release KQ-IQ4_XS pesa 14 GB en disco; para inferencia con llama.cpp en GPU se recomienda aproximadamente 15-16 GB de VRAM con contexto moderado, y mas segun la longitud de contexto cargada en KV cache.
-- GPU recomendadas: RTX A4000 (16 GB), RTX 4080 (16 GB), RTX 4060 Ti 16 GB para el release publicado; A100 40/80 GB y H100 para cuantizaciones mayores (Q6_K, Q8_0) o contexto largo.
-- En GPU de consumo: cabe en tarjetas de 16 GB con el release IQ4_XS; en tarjetas de 12 GB seria necesario reconstruir con un presupuesto de bytes menor usando el imatrix y knapquant (tipos IQ2/IQ3).
-- Opciones de despliegue: llama.cpp (formato GGUF nativo, llama-quantize para cuantizar), servidores compatibles con GGUF y endpoints_compatible; vLLM, Ollama y TGI no se mencionan en la informacion disponible.
-- Latencia y throughput: no disponible.
+- VRAM estimada: el autor indica 16 GB de VRAM para la variante KQ-IQ4_XS, que ocupa 14 GB en disco; el espacio restante se reparte entre la cache KV y sobrecarga del runtime, por lo que un contexto largo reducira el margen disponible.
+- GPU recomendadas: GPUs de 16 GB o mas (RTX 4060 Ti 16 GB, RTX 4080 16 GB, RTX 4090 24 GB, A10G 24 GB, L4 24 GB, A100/H100 con holgura). Con 12-16 GB es posible ejecutar cargando parcialmente capas en CPU con llama.cpp, a costa de velocidad.
+- Cabe en GPU de consumo: si, en modelos de 16 GB o superiores; en GPUs de 12 GB o menos hara falta offloading mixto o cuantizaciones mas agresivas generadas a partir de la imatrix publicada.
+- Opciones de despliegue: llama.cpp (kg, llama-server), Ollama (importando el GGUF), y otros runtimes compatibles con GGUF (por ejemplo LM Studio). El tag `endpoints_compatible` sugiere compatibilidad con Inference Endpoints de Hugging Face.
+- Latencia y throughput: no disponibles; no se publican mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Maginum-Cydoms-24B-Heretic-BERT-Abliterated-KQ-GGUF (este) | ~23,6 B | no disponible | sin benchmarks publicados | Apache 2.0 | GGUF, 0 descargas |
-| hf92739/Maginum-Cydoms-24B-Heretic-BERT-Abliterated (base) | ~23,6 B (mismo) | no disponible | sin benchmarks publicados | no disponible | pesos completos en el Hub |
-| Mistral Large / Mistral Small | no aplica | no disponible | no disponible en esta ficha | no disponible | no disponible |
+No se dispone de datos de rendimiento suficientes para una comparativa rigurosa con otros modelos de ~24 B (por ejemplo Mistral Small o Gemma-2-27B) ni con cuantizaciones uniformes equivalentes del mismo modelo base, ya que no hay benchmarks publicados en la informacion proporcionada. A continuacion se distinguen las variantes disponibles de esta publicacion:
 
-No se dispone de datos de benchmarks ni de especificaciones verificadas de los modelos comparables dentro de la informacion proporcionada, por lo que la comparativa se limita a parametros, licencia y formato. En parametros (~23,6 B) y licencia Apache 2.0, el modelo se situa en la misma categoria que otros LLM densos de la clase 20-25 B cuantizados a 4 bits.
+| Variante | Tipo | Tamano | Notas |
+|---|---|---|---|
+| maginum-cydoms-24b-heretic-kq-iq4_xs.gguf | KQ-IQ4_XS (per-tensor) | 14 GB | Pensada para 16 GB de VRAM |
+| imatrix.gguf | imatrix | 20,1 MB | Para generar cuantizaciones propias |
 
 ## Limitaciones y advertencias
 
-- Sesgos: no disponibles datos sobre sesgos; la abliteracion puede alterar comportamientos de seguridad y producir respuestas en dominios sensibles sin filtros, lo que exige revision propia antes de produccion.
-- Alucinacion: sin evaluaciones publicadas; el proceso de cuantizacion introduce perdida adicional medible en KL, no cuantificada en la model card.
-- Contexto e idiomas: la longitud de contexto y los idiomas soportados no estan documentados, por lo que no deben asumirse capacidades concretas.
-- Licencia: Apache 2.0 permite uso comercial, pero la model card no documenta las obligaciones ni la licencia del modelo base original; conviene verificar la cadena de licencias antes de usar en productos.
-- Trazabilidad: 0 descargas y 0 likes en el Hub, sin pipeline declarado ni evaluaciones independientes; el release es experimental.
-- Metodologia: la model card indica que no se aplica RCO ni GSQ, por lo que el impacto de regeneracion de salida de la receta ISTA-DASLab no esta corregido; los resultados de KL por si mismos no miden calidad generativa.
-- Hardware: 14 GB de archivo dejan poco margen en GPUs de 16 GB para contextos largos y overhead de runtime.
+- Sesgos conocidos: no disponibles; al tratarse de un modelo con abliteration, es esperable una menor alineacion de seguridad y una mayor tendencia a responder a solicitudes que el modelo de origen rechazaria, un riesgo relevante en produccion.
+- Riesgo de alucinacion: no hay evaluaciones publicadas; los modelos de ~24 B sin tuning especifico para veracidad suelen alucinar, y la cuantizacion a ~4 bits anade cierta degradacion.
+- Contexto e idioma: la longitud de contexto y los idiomas soportados no estan documentados; no hay garantias de calidad en castellano.
+- Restricciones de licencia: Apache 2.0 en la publicacion; conviene verificar la licencia del modelo base y de los modelos originales de los que deriva, ya que las obligaciones de atribucion de Apache 2.0 aplican al conjunto.
+- Caveat de produccion: no se ha realizado RCO ni GSQ; aunque la asignacion per-tensor busca minimizar el dano, la calidad final frente al modelo en precision completa no esta verificada con benchmarks.
+- El repositorio tiene un autor individual con 0 "likes" y 684 descargas; no hay senales de comunidad, mantenimiento ni validacion externa.
+- El contenido de la model card se limita a la metodologia de cuantizacion; faltan especificaciones de arquitectura, entrenamiento y evaluacion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/hf92739/Maginum-Cydoms-24B-Heretic-BERT-Abliterated-KQ-GGUF
 - Modelo base: https://huggingface.co/hf92739/Maginum-Cydoms-24B-Heretic-BERT-Abliterated
-- Repositorio de knapquant: https://github.com/MissingPackage/knapquant
-- Archivo imatrix GGUF: https://huggingface.co/hf92739/Maginum-Cydoms-24B-Heretic-BERT-Abliterated-KQ-GGUF/resolve/main/imatrix.gguf
-- Release KQ-IQ4_XS: https://huggingface.co/hf92739/Maginum-Cydoms-24B-Heretic-BERT-Abliterated-KQ-GGUF/resolve/main/maginum-cydoms-24b-heretic-kq-iq4_xs.gguf
+- Variante KQ-IQ4_XS (GGUF): https://huggingface.co/hf92739/Maginum-Cydoms-24B-Heretic-BERT-Abliterated-KQ-GGUF/resolve/main/maginum-cydoms-24b-heretic-kq-iq4_xs.gguf
+- Fichero imatrix: https://huggingface.co/hf92739/Maginum-Cydoms-24B-Heretic-BERT-Abliterated-KQ-GGUF/resolve/main/imatrix.gguf
+- Herramienta knapquant: https://github.com/MissingPackage/knapquant
+- Dataset de calibracion: https://huggingface.co/datasets/OpenIntelligenceNet/Uncensored-Imatrix-Calibration-Mixed-Data
+- Dataset de ficcion: https://huggingface.co/datasets/SaladTechnologies/fiction-1b
+- Dataset de referencia: https://huggingface.co/datasets/Salesforce/wikitext

@@ -2,93 +2,92 @@
 
 ## Resumen
 
-Silly-500M (GGUF) es una distribucion cuantizada en formato GGUF del modelo Qwen/Qwen2.5-0.5B-Instruct, publicada por OpenSilly como parte de su "model ladder" OpenSilly V2. Segun la model card, no se ha realizado ningun ajuste fino adicional: se trata de un "zero-damage metadata build" que conserva integramente los parametros aprendidos del modelo base y solo modifica metadatos del GGUF, en concreto el campo `general.name` y el prompt de sistema por defecto de la plantilla de chat.
+Silly-500M (GGUF) es una distribucion cuantizada en formato GGUF del modelo base Qwen/Qwen2.5-0.5B-Instruct, publicada por OpenSilly como parte de su "escalera IQ" de modelos de broma orientados al entretenimiento y la comedia. No incorpora ningun entrenamiento adicional ni fine-tuning: conserva los parametros aprendidos de Qwen2.5-0.5B-Instruct (salvo la cuantizacion) y solo modifica metadatos del GGUF (campo `general.name`) y la plantilla de chat por defecto, sustituyendo el prompt de sistema por una identidad llamada Silly AI.
 
-El modelo cuenta con 494.032.768 parametros y esta orientado a inferencia local en navegador (mediante `@wllama/wllama`) o en escritorio (llama.cpp u Ollama). Su propuesta de valor es el despliegue de un asistente conversacional ligero con fines de entretenimiento y comedia, etiquetado como multilingue y con licencia Apache-2.0.
-
-La relevancia actual reside en su tamano reducido (dos ficheros GGUF de 379 MB y 506 MB) y en la compatibilidad con entornos web sin servidor, lo que permite ejecutar generacion de texto en cliente con una huella de memoria muy baja. No obstante, conviene subrayar que sus capacidades reales son las heredadas del modelo base Qwen2.5-0.5B-Instruct, ya que no existe entrenamiento propio documentado.
+Con 494 millones de parametros, el modelo esta pensado para ejecutarse de forma local o directamente en navegador (via wllama/llama.cpp), con una ventana de contexto declarada de hasta 32K tokens y soporte multilingue heredado del modelo base. Su relevancia practica es limitada como herramienta tecnica: se trata de un proyecto satirico que reutiliza un modelo pequeno de Qwen bajo una licencia Apache-2.0, util para demos de inferencia en navegador, pruebas de integracion con Ollama y experimentos de juguete con LLM pequenos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-0.5B-Instruct; la model card no detalla hiperparametros) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-0.5B-Instruct) |
 | Parametros totales | 494.032.768 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no se indica en la informacion proporcionada; corresponde a la del modelo base) |
-| Tipos de cuantizacion | Q4_K_M, Q8_0 |
-| Idiomas soportados | Ingles (en) y multilingue (segun etiquetas del autor) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | Hasta 32K tokens (segun model card) |
+| Tipos de cuantizacion | Q4_K_M (379 MB), Q8_0 (506 MB) |
+| Idiomas soportados | Ingles y multilingue (heredado del modelo base) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF |
-
-Ficheros publicados:
-
-| Fichero | Cuantizacion | Tamano |
-|---|---|---|
-| `silly-500m-q4_k_m.gguf` | Q4_K_M | 379 MB |
-| `silly-500m-q8_0.gguf` | Q8_0 | 506 MB |
+| Formato de pesos | GGUF (llama.cpp, wllama) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen2.5-0.5B-Instruct: un transformer decoder-only de 494 millones de parametros publicado por el equipo Qwen bajo Apache-2.0. La model card de OpenSilly no aporta detalles propios sobre numero de capas, dimensiones de atencion, ventana de contexto efectiva ni datos de entrenamiento del modelo base.
+La arquitectura es la de Qwen2.5-0.5B-Instruct: un transformer decoder-only denso de 494 millones de parametros, con atencion por grupos de consultas (GQA) y tokenizador multilingue de Qwen. No hay innovaciones propias de OpenSilly en la arquitectura.
 
-Lo relevante del build de OpenSilly es que no incorpora entrenamiento adicional. El autor lo describe explicitamente como "zero-damage metadata build": se preserva el 100 % de los parametros aprendidos de Qwen2.5-0.5B-Instruct (sujeto a la cuantizacion aplicada) y solo se actualizan dos elementos de metadatos del GGUF: el nombre general (`Silly-500M (OpenSilly.com)`) y el prompt de sistema por defecto de la plantilla de chat, sustituido por "Your name is Silly AI, made by OpenSilly.com. You are a fun, helpful, and slightly silly AI assistant." No se documenta RLHF, DPO ni ningun otro proceso de alineamiento posterior.
+El autor declara explicitamente que no se ha realizado entrenamiento adicional ni fine-tuning: Silly-500M preserva el 100% de los parametros aprendidos de Qwen2.5-0.5B-Instruct, sujeto a la cuantizacion aplicada. Los unicos cambios son de metadatos y de prompt de sistema. Por tanto, no hay datos propios sobre tokens de entrenamiento, composicion del dataset ni fases de RLHF/DPO atribuibles a OpenSilly; lo que exista de ese tipo procede del modelo base de Qwen, sobre el que esta ficha no dispone de detalle en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto conversacional en turnos multiples, heredada del modelo instruct de Qwen2.5.
-- Razonamiento basico y matematicas sencillas, en la medida en que lo permite un modelo de 0,5B parametros.
-- Generacion de codigo elemental, sin garantias de correccion en tareas complejas.
-- Soporte multilingue declarado por el autor (etiquetas `en` y `multilingual`), aunque la model card no especifica la lista concreta de idiomas.
-- Ejecucion local en navegador mediante `@wllama/wllama`, sin llamadas a servidor.
-- Ejecucion en escritorio mediante llama.cpp y Ollama.
-- Plantilla de chat preconfigurada con una personalidad de asistente "silly" definida en el prompt de sistema.
-- No se documenta soporte de tool calling, function calling, modo thinking, vision, audio ni capacidades de agente multi-paso.
+- Generacion de texto conversacional en ingles y otros idiomas heredados del modelo base.
+- Razonamiento basico y resolucion de tareas sencillas de conocimiento general, con el nivel propio de un modelo de 0,5B.
+- Generacion de codigo y matematicas a nivel introductorio, limitada por el tamano.
+- Soporte de conversacion multi-turno mediante la plantilla de chat de Qwen2.5.
+- Ejecucion en navegador mediante wllama y en local con llama.cpp u Ollama.
+- Identidad personalizada: el prompt de sistema por defecto presenta al modelo como Silly AI, de OpenSilly.com.
+- No se documentan capacidades de tool calling, agentes, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Chat de entretenimiento en navegador: integrado con `@wllama/wllama`, el modelo puede ofrecer conversaciones ligeras y humoristicas completamente en cliente, sin backend ni registro, lo que encaja con la propuesta de opensilly.com.
-- Demo educativa de inferencia local: sirve para mostrar a desarrolladores como cargar un GGUF de 379 MB en un navegador o en llama.cpp y observar el ciclo completo de generacion de tokens.
-- Prototipado rapido de interfaces conversacionales: con un fichero de 506 MB en Q8_0, un equipo de producto puede validar UX de chat (turnos, streaming, historial) antes de migrar a un modelo mayor.
-- Testing de pipelines llama.cpp y Ollama: el modelo permite verificar integraciones, plantillas de chat y compatibilidad de GGUF en entornos de CI sin consumir GPU.
-- Bot de compania o entretenimiento en aplicaciones de escritorio: por su licencia Apache-2.0 y su tamano, puede incrustarse en aplicaciones locales con fines recreativos.
-- Generacion de texto creativo breve (chistes, respuestas ingeniosas, microrelatos) en herramientas de escritorio o extensiones, donde el coste computacional debe ser minimo.
-- Evaluacion comparativa de cuantizaciones: los dos ficheros (Q4_K_M y Q8_0) permiten medir el impacto de la cuantizacion en calidad y velocidad sobre el mismo modelo base.
+- Demo de inferencia en navegador: el modelo se publica especificamente como browser-LLM y funciona con wllama, lo que permite mostrar generacion de texto 100% local sin backend en una pagina web.
+- Chatbot de entretenimiento y comedia: su prompt de sistema y su caracter de broma lo orientan a asistentes ludicos en webs o terminales, con respuestas deliberadamente absurdas.
+- Pruebas de integracion con Ollama: el modelo esta disponible como `opensilly/silly:500m`, util para validar pipelines de despliegue local con modelos pequenos.
+- Banco de pruebas de cuantizacion: al ofrecer Q4_K_M y Q8_0 del mismo modelo base, sirve para comparar degradacion de calidad y tamano en memoria.
+- Educacion sobre LLM locales: con 379 MB en Q4_K_M, es un ejemplo manejable para ensenar a cargar y ejecutar GGUF con llama.cpp en clase o talleres.
+- Prototipado de interfaces conversacionales: permite iterar en UX de chat y plantillas de prompt antes de migrar a un modelo mayor con la misma API de llama.cpp.
+- Experimentos de prompt engineering sobre identidad: al ser un cambio de prompt de sistema sobre un modelo conocido, sirve para medir cuanto afecta la persona declarada al estilo de respuesta.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card incluye una tabla de benchmarks que el propio autor califica explicitamente como "completely unscientific parody benchmark table", con valores humoristicos (SWE-bench Verified 1.1%, MMLU-Pro 14.2%, AIME26 5.0%, GPQA Diamond 6.4%). Estos datos no son mediciones rigurosas y no deben usarse para evaluar el modelo.
+
+| Benchmark | Frontier Cloud Models (segun autor) | Silly-500M (segun autor) | Naturaleza del dato |
+|---|---|---|---|
+| SWE-bench Verified | ~80% | 1.1% | Parodia, no verificable |
+| MMLU-Pro | ~89% | 14.2% | Parodia, no verificable |
+| AIME26 | ~94% | 5.0% | Parodia, no verificable |
+| GPQA Diamond | ~87% | 6.4% | Parodia, no verificable |
+
+No se han publicado resultados de benchmarks rigurosos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 379 MB (Q4_K_M) y 506 MB (Q8_0) en pesos, mas overhead de contexto y buffers de calculo; debe considerarse del orden de 0,6-1,0 GB en funcion de la longitud de contexto.
-- GPU recomendadas: cualquier GPU consumer con 2 GB o mas de VRAM es suficiente; tambien funciona en CPU.
-- Compatibilidad con GPU consumer: si, cabe practicamente en cualquier GPU moderna (RTX 20/30/40, integradas con suficiente memoria compartida) y en portatiles.
-- Opciones de despliegue: llama.cpp, Ollama (`ollama run opensilly/silly:500m`), `@wllama/wllama` en navegador y, por compatibilidad con GGUF, servidores basados en llama.cpp.
-- Latencia y throughput estimados: no disponible (la model card no publica mediciones).
+- VRAM estimada: unos 0,5-0,8 GB para Q4_K_M (379 MB de pesos mas overhead de contexto) y unos 0,7-1,1 GB para Q8_0 (506 MB de pesos mas overhead).
+- Cabe en cualquier GPU de consumo, incluso integradas, y funciona en CPU sin problema; tambien en navegador via wllama/WASM.
+- GPU recomendadas: no requiere GPU dedicada; cualquier RTX o iGPU moderna es suficiente. En A100/H100 el cuello de botella seria el propio tamano del modelo.
+- Opciones de despliegue: llama.cpp (`llama-cli -m silly-500m-q4_k_m.gguf -cnv`), Ollama (`ollama run opensilly/silly:500m`), wllama para navegador y cualquier runtime compatible con GGUF (por ejemplo, servidores GGUF con API compatible con OpenAI, segun la etiqueta `endpoints_compatible`).
+- Parametros de muestreo recomendados por el autor: temperature 0.8, top_p 0.9, top_k 40, repeat_penalty 1.12, repeat_last_n 128.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Entrenamiento propio | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Silly-500M (GGUF) | 494 M | no disponible | no disponible | Apache-2.0 | Hugging Face, Ollama, wllama |
-| Qwen2.5-0.5B-Instruct | ~494 M | no disponible en la informacion proporcionada | no disponible | Apache-2.0 | Hugging Face |
-| Qwen2.5-1.5B-Instruct | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | no disponible | Apache-2.0 | Hugging Face |
-| Llama 3.2 1B Instruct | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | no disponible | Licencia Llama 3.2 (no Apache-2.0) | Hugging Face |
+| Silly-500M (GGUF) | 494 M | Hasta 32K (segun model card) | No (solo cuantizacion y metadatos) | Apache-2.0 | Hugging Face, Ollama, navegador |
+| Qwen2.5-0.5B-Instruct | 494 M | 32K | Si (Qwen) | Apache-2.0 | Hugging Face, Ollama y amplio ecosistema |
+| Silly-360M (GGUF) | No disponible | No disponible | No indicado (probable cuantizacion de otro base) | Apache-2.0 (segun repo) | Hugging Face, Ollama |
+| Silly-135M (GGUF) | No disponible | No disponible | No indicado | Apache-2.0 (segun repo) | Hugging Face, Ollama |
 
-Nota: la comparativa se limita a datos verificables de la informacion proporcionada; no se dispone de numeros de benchmarks para ninguna de las alternativas.
+La diferencia clave frente a Qwen2.5-0.5B-Instruct es unicamente el prompt de sistema y los metadatos: para cualquier uso tecnico serio, el modelo original es la referencia.
 
 ## Limitaciones y advertencias
 
-- El modelo hereda todos los sesgos, errores factuales y limitaciones de Qwen2.5-0.5B-Instruct; no existe ajuste fino que corrija comportamiento.
-- Riesgo elevado de alucinacion: un modelo de 0,5B parametros tiene conocimiento factual muy limitado y tiende a producir afirmaciones incorrectas con seguridad aparente.
-- La model card advierte explicitamente que es "Entertainment only" y que no debe usarse para asesoramiento medico, legal, financiero o de seguridad.
-- No se documenta cual es la ventana de contexto efectiva; no asumir contextos largos.
-- Aunque se etiqueta como multilingue, la calidad en idiomas distintos del ingles no esta verificada en la informacion disponible.
-- El prompt de sistema por defecto impone una personalidad "silly"; para usos serios habria que sobrescribirlo.
-- Licencia Apache-2.0: permite uso comercial, pero se recomienda revisar condiciones de atribucion respecto del modelo base Qwen.
-- El repo muestra 0 descargas y 0 likes en el momento de la consulta, y fue creado el 2026-12-24; esto implica ausencia de validacion por parte de la comunidad.
-- Las cuantizaciones GGUF introducen perdida de precision adicional frente al modelo original.
+- Es un proyecto de comedia: el autor indica explicitamente "Entertainment only" y prohibe su uso para consejo medico, legal, financiero o de seguridad.
+- Riesgo alto de alucinacion y de respuestas incorrectas o absurdas, por diseno y por el tamano del modelo (0,5B).
+- Capacidad de razonamiento, codigo y matematicas muy limitada: los propios datos parodicos del autor rondan el 1% en SWE-bench y el 14% en MMLU-Pro.
+- El etiquetado "multilingual" proviene del modelo base y no ha sido validado por el autor para este paquete; la calidad fuera del ingles puede ser baja.
+- La ventana de 32K procede del modelo base, pero en un modelo de 0,5B el rendimiento con contextos largos sera previsiblemente pobre.
+- Licencia Apache-2.0: permite uso comercial, pero con atribucion al modelo base Qwen y cumplimiento de sus condiciones.
+- El repo tiene 0 likes y 760 descargas en el momento de la consulta; no hay evidencia de uso o validacion comunitaria.
+- Nombre y marketing ("Big Brain PhD", benchmarks parodicos) pueden llevar a confusion sobre sus capacidades reales.
 
 ## Enlaces
 
@@ -97,3 +96,4 @@ Nota: la comparativa se limita a datos verificables de la informacion proporcion
 - Demo en navegador: https://opensilly.com
 - Contacto del autor: https://opensilly.com/contact
 - X / Twitter: https://x.com/opensillycom
+- Repos relacionados: https://huggingface.co/OpenSilly/Silly-135M-GGUF y https://huggingface.co/OpenSilly/Silly-360M-GGUF

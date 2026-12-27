@@ -2,108 +2,104 @@
 
 ## Resumen
 
-Ornith-1.5-122B es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por el equipo Ornith (ornith-ai), orientado a programación y tareas de agente. Esta ficha corresponde a la conversión publicada por litert-community para LiteRT-LM, el runtime de Google AI Edge que permite ejecutar modelos en la GPU de equipos Apple con memoria unificada. El artefacto es una cuantización mixta int4 del modelo base original y se distribuye como un único archivo `.litertlm` de 68,0 GB.
+Ornith-1.5-122B es la adaptacion al formato LiteRT-LM de Ornith-1.5-122B, un modelo de lenguaje disenado por el equipo Ornith para tareas de programacion y flujos de trabajo con agentes. La version publicada por la comunidad litert-community convierte los pesos originales a un formato cuantizado en int4 optimizado para ejecutarse en la GPU de un ordenador Mac con Apple Silicon, sin necesidad de compilar nada.
 
-El modelo resuelve el problema de ejecutar localmente un modelo de 122B parámetros en un Mac de 128 GB de memoria, sin compilación ni infraestructura adicional: un solo comando de `litert-lm` descarga y arranca el modelo. Su relevancia radica en que demuestra inferencia local de un MoE grande con razonamiento explícito (etiquetas think) a unos 40 tokens por segundo en un Apple M4 Max, algo poco habitual en modelos de esta escala.
+El modelo emplea una arquitectura de mezcla de expertos (MoE) de 122.000 millones de parametros totales y admite generacion de texto con modo de razonamiento explicito (etiquetas think), que puede desactivarse. En un Apple M4 Max con 40 nucleos de GPU y 128 GB de memoria unificada alcanza aproximadamente 52,92 tokens por segundo en generacion y 542,5 tokens por segundo en procesamiento de prompt, con un contexto operativo de 2.048 tokens en las mediciones publicadas (ampliable a 16.384 mediante `--max-num-tokens`).
 
-La información disponible es la model card de la conversión LiteRT-LM; los detalles de arquitectura interna, datos de entrenamiento y benchmarks del modelo base no aparecen en la documentación proporcionada y se indican como no disponibles.
+Su relevancia radica en que demuestra que un modelo MoE de 122B puede ejecutarse localmente en hardware de consumo de gama alta (Apple Silicon de 128 GB) con un unico comando mediante LiteRT-LM 0.21.0, manteniendo un 94 % de coincidencia en la eleccion del siguiente token respecto a los pesos originales. El repositorio tiene 127 descargas y 0 likes en el momento de la consulta, y fue creado el 24 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE); detalles internos no disponibles |
-| Parametros totales | 122B (según el nombre del modelo) |
+| Arquitectura | Mezcla de expertos (MoE), transformer |
+| Parametros totales | 122B (segun nombre del modelo) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 4.096 tokens por defecto; hasta 16.384 con `--max-num-tokens 16384`; el archivo admite hasta 32.749 tokens (original: 262.144) |
-| Tipos de cuantizacion | Mixta int4 (archivo `Ornith-1.5-122B_mixed_int4_gpu_composite_v0210.litertlm`) |
+| Longitud de contexto | 4.096 tokens por defecto (ampliable a 16.384 con `--max-num-tokens 16384`); mediciones publicadas con contexto de 2.048 tokens |
+| Tipos de cuantizacion | int4 (expertos cuantizados a int4); variante mixta int4 con atencion en 8 bits (`int4_att8`) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | LiteRT-LM (`.litertlm`), 68,0 GB |
-| Memoria en ejecución | ~71 GB (unos 66 GB de pesos y hasta 6 GB adicionales) |
-| Disco requerido | 135 GB (68,0 GB de archivo y 65,9 GB de caché en el primer arranque) |
-| Runtime | LiteRT-LM 0.21.0 o superior, backend GPU |
-| Modalidad | Solo texto |
+| Formato de pesos | `.litertlm` (archivo LiteRT-LM de 68,0 GB); repo total de 204,0 GB |
+| Modelo base | ornith-ai/Ornith-1.5-122B (revision 7681ef60) |
+| Libreria | litert-lm 0.21.0 |
+| Modalidad | solo texto |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Ornith-1.5-122B, un modelo MoE de 122B parámetros del equipo Ornith, descrito en la model card como un modelo de lenguaje para programación y trabajo de agente. La conversión de litert-community aplica una cuantización mixta int4 optimizada para ejecución en GPU y empaqueta los pesos en el formato `.litertlm` de LiteRT-LM. No se proporcionan datos sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni innovaciones concretas de atención o decodificación.
+El modelo original Ornith-1.5-122B del equipo Ornith emplea una arquitectura de mezcla de expertos (MoE) orientada a generacion de codigo y tareas de agente. La model card de esta version cuantizada no detalla el numero de expertos, los parametros activos por token ni la composicion del conjunto de entrenamiento; todos esos datos figuran como no disponibles. Tampoco se indica si hubo tecnicas de alineacion como RLHF o DPO.
 
-La model card menciona que el modelo imprime primero su razonamiento (etiquetas think) y después la respuesta, lo que indica un modo de pensamiento explícito que consume tokens del mismo presupuesto de contexto que el prompt y la respuesta. El archivo incluye una temperatura de 1.0 por defecto, aunque los autores del modelo base recomiendan 0.6 con top-k 20 para programación precisa.
+La innovacion tecnica de esta publicacion es la conversion de los pesos a LiteRT-LM: los expertos se cuantizan a int4 y se generan dos variantes de 68,0 GB cada una. La variante `Ornith-1.5-122B_int4_gpu_v0210.litertlm` (la mas rapida) logra 52,92 tokens/s de respuesta y 542,5 tokens/s de prompt, con un 94,0 % de coincidencia en la eleccion del siguiente token frente a los pesos originales. La variante `Ornith-1.5-122B_mixed_int4_gpu_composite_v0210.litertlm`, mas proxima al original, alcanza un 95,4 % de coincidencia a 39,93 tokens/s de respuesta. Una version anterior, `Ornith-1.5-122B_int4_att8_gpu_composite_v0210.litertlm`, mantiene los mismos pesos que la rapida y respondia a 46,81 tokens/s. El modelo imprime primero su razonamiento (etiquetas think) y despues la respuesta; `--thinking=false` desactiva ese paso.
 
 ## Capacidades
 
-- Generación de texto en modalidad solo texto (sin visión ni audio).
-- Razonamiento con modo de pensamiento explícito: el modelo muestra su cadena de razonamiento antes de la respuesta, desactivable con `--thinking=false`.
-- Generación de código: la model card lo describe como modelo para programación; las pruebas incluidas verifican funciones Python y preguntas de respuesta única.
-- Tool calling / function calling: en las pruebas de la model card el modelo invocó una herramienta y utilizó su resultado.
-- Conversaciones multi-turno con retención de información entre turnos (verificado hasta tres turnos y más de 4.096 tokens con contexto ampliado).
-- Comprensión de textos largos: 7 de 7 aciertos en textos de 1.476 a 3.505 tokens y 3 de 3 en un texto de 10.105 tokens con contexto de 16.384.
-- Capacidades multilingües: no disponible.
-- Capacidades de agente multi-paso: no verificadas en la model card (el propio autor indica que no probó un programa de agente sobre el modelo).
+- Generacion de texto con modo de razonamiento explicito (etiquetas think) desactivable.
+- Programacion: la model card valida con un programa de lista de tareas de 153 lineas que se ejecuto sin errores de sintaxis.
+- Razonamiento de varios pasos y respuesta a preguntas con respuesta unica (36 de 36 aciertos en 12 preguntas repetidas tres veces).
+- Conversacion multi-turno y consultas con herramientas (dos preguntas que requieren una herramienta y un chat de tres turnos validados).
+- Comprension de textos largos: 10 preguntas sobre textos de 1.476 a 10.105 tokens respondidas correctamente en modo sin razonamiento.
+- Capacidades multilingues: no disponible.
+- Vision y audio: no soportados (solo texto).
+- Llamada a herramientas (tool calling): soportada segun las pruebas descritas, aunque la model card senala que no se ha verificado con un programa de agente completo encima.
 
 ## Casos de uso
 
-- Asistente de programación local en Mac: ejecutar el modelo en un Apple M4 Max con 128 GB para autocompletar, explicar y generar código sin enviar datos a la nube, con unos 40 tokens/s de generación y 534-538 tokens/s de procesamiento de prompt.
-- Automatización de tareas de agente con herramientas: el modelo soporta tool calling y puede invocar funciones externas (por ejemplo, guardar archivos o consultar APIs) e incorporar el resultado a su respuesta, integrándose en flujos de trabajo locales.
-- Análisis de documentos largos: con `--max-num-tokens 16384` puede responder preguntas sobre textos de más de 10.000 tokens, adecuado para revisión de contratos, informes técnicos o documentación de repositorios.
-- Revisión y depuración de código en pipelines de desarrollo: con temperatura 0.6 y top-k 20, el modelo puede generar parches y explicar errores en un entorno de desarrollo integrado local, manteniendo el código dentro de la máquina.
-- Chat multi-turno con memoria de contexto: útil para sesiones de soporte técnico o tutoría donde el modelo debe recordar datos de turnos anteriores dentro de la ventana de 4.096 tokens (ampliable).
-- Prototipado de investigación en IA local: permite estudiar el comportamiento de un MoE de 122B cuantizado a int4 en hardware de consumo de gama alta (Apple Silicon), con un coste de despliegue mínimo (un comando).
+- Asistencia de programacion local: el modelo puede generar funciones, scripts y programas completos (validado con un programa de 153 lineas) para desarrolladores que trabajan en Mac con 128 GB y prefieren no enviar codigo a la nube.
+- Revision de textos largos: el contexto ampliable a 16.384 tokens permite analizar documentos extensos de 1.476 a 10.105 tokens, como informes o fichas tecnicas, con preguntas concretas.
+- Chat interactivo en terminal: el comando de LiteRT-LM abre un chat sin `--prompt`, adecuado para sesiones de exploracion de codigo o consultas tecnicas.
+- Flujos de agente de corta duracion: con tool calling y razonamiento explicito, puede guiar tareas de varios pasos como la generacion de scripts de automatizacion.
+- Generacion de codigo en CI/CD: la licencia MIT y el formato autocontenido permiten integrarlo en pipelines locales de verificacion, siempre que se respete el limite de contexto o se amplie desde el inicio.
+- Pruebas de investigacion sobre cuantizacion MoE: el par de variantes (rapida frente a fiel) permite medir el impacto de la cuantizacion int4 en la calidad de la eleccion del siguiente token (94,0 % frente a 95,4 %).
+- Ensenanza y prototipado de modelos de razonamiento: el modo de pensamiento visible con etiquetas think ofrece un ejemplo practico de razonamiento antes de responder.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las mediciones publicadas son de velocidad y fidelidad de cuantizacion:
 
-La model card sí incluye mediciones de rendimiento de inferencia en un Apple M4 Max (40 núcleos GPU, 128 GB, macOS 27.0) con LiteRT-LM 0.21.0, prompt de 1.024 tokens y respuesta de 256 tokens:
+| Metrica | `int4_gpu_v0210` (mas rapido) | `mixed_int4_gpu_composite_v0210` (mas fiel) | `int4_att8_gpu_composite_v0210` |
+|---|---:|---:|---:|
+| Respuesta (tokens/s) | 52,92 | 39,93 | 46,81 |
+| Prompt (tokens/s) | 542,5 | 537,9 | no disponible |
+| Coincidencia en el siguiente token respecto al original | 94,0 % | 95,4 % | no disponible |
+| Tamano del fichero | 68,0 GB | 68,0 GB | 68,0 GB |
 
-| Contexto | Respuesta (tokens/s) | Prompt (tokens/s) |
-|---:|---:|---:|
-| 2.048 tokens | 39,93 | 537,9 |
-| 16.384 tokens | 39,81 | 533,5 |
-
-También se documentan pruebas cualitativas: 36 de 36 respuestas correctas en 12 preguntas cortas repetidas tres veces con los ajustes del archivo, y 12 de 12 con decodificación greedy.
+Las mediciones se realizaron en un Apple M4 Max (40 nucleos de GPU, 128 GB, macOS 27.0) con prompt de 1.024 tokens, respuesta de 256 tokens y contexto de 2.048 tokens. La fidelidad se calculo sobre 2.151 posiciones en las que la eleccion del modelo original es clara.
 
 ## Requisitos de hardware
 
-- Memoria: 128 GB de memoria unificada; el modelo en ejecución ocupa unos 71 GB (66 GB de pesos y hasta 6 GB adicionales). No cabe en memoria de teléfono.
-- Disco: 135 GB libres (68,0 GB de archivo más 65,9 GB de caché en el primer arranque; con contexto de 16.384, otra caché de 65,9 GB).
-- GPU recomendada: Apple M4 Max con 40 núcleos GPU y 128 GB (único hardware verificado). No se han probado otros equipos ni Mac con menos memoria.
-- GPU de consumo: no aplica; no se ha verificado en GPUs NVIDIA/AMD ni con el backend CPU (`--backend=cpu` no comprobado).
-- Tiempo de arranque: 1-3 minutos la primera vez tras la descarga; hasta medio minuto en arranques posteriores.
-- Despliegue: LiteRT-LM 0.21.0 mediante `uvx --from litert-lm==0.21.0 litert-lm run` o `pip install litert-lm==0.21.0` (Python 3.11 o superior). El servidor `litert-lm serve` no se ha verificado.
-- Throughput: 39,93 tokens/s de generación y 537,9 tokens/s de prompt a contexto de 2.048; 39,81 y 533,5 a contexto de 16.384.
+- VRAM/memoria unificada: 128 GB recomendados; el modelo ocupa aproximadamente 73 GB. El resto del sistema no deberia superar los 34 GB en uso para evitar ralentizaciones graves.
+- Disco: 134 GB para cualquiera de los archivos, incluidos 66 GB de cache que se escriben en el primer arranque.
+- GPU recomendadas: Apple M4 Max con 40 nucleos de GPU y 128 GB (unico hardware verificado). No se ha verificado en otros ordenadores ni en GPU NVIDIA o AMD.
+- GPU de consumo: no cabe en telefonos ni en GPU de escritorio convencionales; encaja en Apple Silicon de 128 GB o superiores.
+- Opciones de despliegue: LiteRT-LM 0.21.0 mediante `uvx --from litert-lm==0.21.0` o `pip install litert-lm==0.21.0`; backend `--backend=gpu`. No se ha verificado `litert-lm serve` ni `--backend=cpu` (en CPU LiteRT-LM cuantiza tambien las activaciones).
+- Latencia y throughput: ~52,92 tokens/s de respuesta y ~542,5 tokens/s de prompt en M4 Max; primer arranque de 93 segundos con fichero en SSD externo, 7 segundos en el segundo arranque inmediato.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Formato y disponibilidad |
 |---|---|---|---|---|---|
-| Ornith-1.5-122B (LiteRT-LM, esta ficha) | 122B MoE | 4.096 por defecto; hasta 16.384 en LiteRT-LM; archivo hasta 32.749 | MIT | Hugging Face, formato `.litertlm` | Cuantización mixta int4; ~40 tokens/s en M4 Max |
-| Qwen3.5-122B-A10B (LiteRT-LM) | 122B MoE, 10B activos | no disponible | no disponible | Hugging Face, formato LiteRT-LM | Mencionado en la model card como archivo de tamaño similar; arranque lento en una de tres pruebas con 44-46 GB ocupados |
-| Ornith-1.5-122B (original) | 122B MoE | 262.144 | no disponible | Hugging Face (ornith-ai/Ornith-1.5-122B) | Modelo base sin cuantizar; contexto original completo |
+| Ornith-1.5-122B (litert-community) | 122B MoE | 4.096 por defecto, 16.384 ampliable | 52,92 tok/s; 94,0 % de coincidencia | MIT | `.litertlm` 68 GB, LiteRT-LM 0.21.0, Apple M4 Max 128 GB |
+| Qwen3.5-122B-A10B (litert-community) | 122B MoE, 10B activos | no disponible | Inutilizable en una de tres pruebas con 44-46 GB de memoria ocupada | no disponible | mismo formato LiteRT-LM de 68 GB, referenciado por la model card |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento de estos modelos entre sí.
+No hay mas modelos comparables documentados en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Contexto efectivo reducido: prompt, pensamiento y respuesta comparten 4.096 tokens por defecto, y los pensamientos de respuestas anteriores también cuentan. Al llenarse el contexto, la respuesta se corta sin error.
-- El archivo solo admite hasta 32.749 tokens de contexto, frente a los 262.144 del modelo original.
-- Limitación de hardware: requiere un Mac con 128 GB de memoria; no se ha verificado en otros equipos, versiones de macOS ni backend CPU.
-- Problema conocido de LiteRT-LM 0.21.0: usar `--temperature`, `--top-p` o `--seed` sin `--top-k` fija top-k a 1 (decodificación greedy); hay que añadir `--top-k 20`.
-- Las conversaciones clonadas con `clone()` comparten estado (issue #3165); se recomienda iniciar una conversación nueva.
-- El token `<|endoftext|>` dentro de un prompt se interpreta como relleno y algunas partes del modelo lo ignoran.
-- Descargas interrumpidas se reinician desde el principio; los restos quedan en `~/.litert-lm/downloading/`.
-- En una prueba de copia literal de código, el modelo eliminó cuatro espacios de sangría por línea y lo indicó; puede no respetar formato exacto.
-- Riesgo de alucinación y sesgos: no evaluados en la información disponible.
-- Idiomas soportados: no disponibles; no hay garantía de cobertura multilingüe.
-- Licencia MIT: permite uso comercial, pero el modelo base y su procedencia deben verificarse antes de producción.
-- No se ha verificado el servidor `litert-lm serve` ni la integración con programas de agente.
+- Conversaciones largas: prompt, razonamiento y respuesta comparten 4.096 tokens por defecto; al agotarse la respuesta se corta sin error. Para chats largos o programas hay que anadir `--max-num-tokens 16384` desde el inicio; anadirlo despues obliga a escribir otros 66 GB de cache y repetir un primer arranque lento.
+- Muestreo: si se usa `--temperature`, `--top-p` o `--seed` sin `--top-k`, LiteRT-LM 0.21.0 elige siempre el token mas probable. Se recomienda anadir `--top-k 20`; para codigo preciso los autores sugieren `--temperature 0.6 --top-k 20`.
+- Conversaciones clonadas: en Python, `clone()` comparte parte del estado con la conversacion original (issue #3165); conviene iniciar conversaciones nuevas.
+- Token `<|endoftext|>` dentro del prompt: los ficheros lo tratan como relleno y partes del modelo lo omiten.
+- Telefonos: un fichero de este tamano no cabe en la memoria de un movil.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; al tratarse de un modelo solo de texto y cuantizado a int4, la fidelidad respecto al original es del 94,0 %, no total.
+- Uso comercial: la licencia MIT del original se mantiene; no obstante, no se repitieron las pruebas del modelo original con estos ficheros.
+- No verificado: otros equipos, otras versiones de LiteRT-LM y macOS, computo concurrente en la GPU, backend CPU, `litert-lm serve`, agentes completos sobre el modelo y el paso de descarga del comando en Mac.
+- Descarga: una descarga interrumpida se reinicia desde cero; el fichero parcial queda en `~/.litert-lm/downloading/`.
 
 ## Enlaces
 
-- Hugging Face (esta conversión): https://huggingface.co/litert-community/Ornith-1.5-122B
-- Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-122B
+- Repositorio en Hugging Face: https://huggingface.co/litert-community/Ornith-1.5-122B
+- Modelo base original: https://huggingface.co/ornith-ai/Ornith-1.5-122B
+- Revision del modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-122B/tree/7681ef608624e7532d8164128bcffdbdbaf1b1af
 - Repositorio LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
 - Issue #3165 de LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM/issues/3165
 - Herramienta uv: https://github.com/astral-sh/uv
-- Conversión similar mencionada (Qwen3.5-122B-A10B): https://huggingface.co/litert-community/Qwen3.5-122B-A10B
+- Modelo comparable referenciado (Qwen3.5-122B-A10B): https://huggingface.co/litert-community/Qwen3.5-122B-A10B

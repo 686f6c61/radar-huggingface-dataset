@@ -5,7 +5,7 @@
   "author": "lagmator22",
   "url": "https://huggingface.co/lagmator22/sarvam-30b-int4-ov",
   "created_at": "2026-12-26T13:32:21.000Z",
-  "updated_at": "2026-12-26T15:12:25.000Z",
+  "updated_at": "2026-12-26T16:49:31.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

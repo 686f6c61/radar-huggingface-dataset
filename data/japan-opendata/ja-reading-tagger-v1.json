@@ -30,12 +30,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 109,
+  "downloads_30d": 105,
   "trending_score": 0,
   "parameters": 132556074,
   "parameters_human": "132.6M",
-  "storage_bytes": 1060925731,
-  "storage_human": "1.1 GB",
+  "storage_bytes": 1221294357,
+  "storage_human": "1.2 GB",
   "context_length": null,
   "base_model": "sbintuitions/modernbert-ja-130m",
   "formats": [

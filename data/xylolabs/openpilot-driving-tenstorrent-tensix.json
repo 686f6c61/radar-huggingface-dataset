@@ -20,12 +20,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 70,
+  "downloads_30d": 73,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 4500892807,
-  "storage_human": "4.5 GB",
+  "storage_bytes": 4137114167,
+  "storage_human": "4.1 GB",
   "context_length": null,
   "base_model": null,
   "formats": [],
@@ -38,11 +38,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "What Is Car Camping? Complete Beginner’s Guide (2026)",
-      "url": "https://tentexplorer.com/what-is-car-camping-guide/",
-      "snippet": "Sep 19, 2026 · What is car camping? It means driving to your campsite — no hiking required. Discover both definitions, essential …"
-    }
-  ]
+  "sources": []
 }

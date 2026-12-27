@@ -2,90 +2,100 @@
 
 ## Resumen
 
-Opal-nano es un ajuste fino de tipo instructivo desarrollado por Signalpost sobre el modelo base Qwen/Qwen4-35B-A3B, especializado en la redaccion de publicaciones para redes sociales en vietnamita. Su proposito concreto es generar borradores de posts con voz de creador que obtengan puntuaciones altas en ViralFit, una metrica propia de Signalpost que mide el percentil de ajuste de un texto a la distribucion social (escala 0-100). Hereda la arquitectura MoE del Qwen4-35B-A3B (familia qwen4_exp_text con decodificacion expandida), con 35 000 millones de parametros totales y unos 3 000 millones activos por token segun el nombre del modelo base.
+Opal-nano es un modelo de generacion de texto en vietnamita publicado por Signalpost el 21 de diciembre de 2026, afinado sobre `Qwen/Qwen4-35B-A3B` para redactar publicaciones de redes sociales con una voz de creador concreta (el canal de Facebook de tecnologia e IA en vietnamita de Alan Dao). El modelo hereda la arquitectura MoE de la familia Qwen4 y se distribuye en bfloat16 (`Qwen4ExpForCausalLM`, 1102 tensores, 111 GB en 33 shards) junto con una cuantizacion GGUF Q4_K_M de 35,5 GB y un adaptador LoRA para Unsloth.
 
-Es relevante ahora porque muestra un patron creciente: ajustes finos verticales sobre modelos base MoE abiertos que renuncian a capacidades generalistas (aqui se elimina el modulo de vision y la cabeza MTP) para optimizar una tarea concreta de produccion. La release es solo de texto, bajo licencia Apache 2.0, e incluye pesos completos en bf16, una cuantizacion GGUF Q4_K_M de 35,5 GB y un adaptador LoRA para usar sobre el GGUF del modelo base via Unsloth.
+Su propuesta de valor es medible: Signalpost evalua las publicaciones generadas con **ViralFit**, un percentil 0-100 independiente del tema que mide el encaje de un post para distribucion social. Sobre 60 briefs reservados, Opal-nano coloca el 90,0 % de sus posts en el percentil 75 o superior, frente al 86,7 % del modelo base, con identicos ajustes de decodificacion (`temperature=0.7`, `top_p=0.9`, `max_new_tokens=380`).
+
+La relevancia practica es doble: por un lado muestra un caso de especializacion de un MoE grande de 35B de parametros con una metrica de producto propia en lugar de benchmarks academicos; por otro, al ser una derivacion bajo licencia Apache 2.0 y con pesos GGUF, permite despliegue local autoalojado de un modelo de redaccion social especializado sin coste de API por token.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE derivado de Qwen4-35B-A3B (clase Qwen4ExpForCausalLM) |
-| Parametros totales | ~35 000 millones (segun nombre del base; recuento sin verificar) |
-| Parametros activos | ~3 000 millones (segun nombre del base) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bf16 (pesos completos), GGUF Q4_K_M, GGUF UD-Q4_K_XL via adaptador |
-| Idiomas soportados | vietnamita (vi) |
+| Arquitectura | Transformer MoE (clase `Qwen4ExpForCausalLM`, derivada de Qwen/Qwen4-35B-A3B) |
+| Parametros totales | 35B (segun denominacion del modelo base; no se publica desglose detallado) |
+| Parametros activos | 3B (segun la denominacion "A3B" del modelo base) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el ejemplo de Unsloth usa `max_seq_length=2048`) |
+| Tipos de cuantizacion | bfloat16 (pesos completos) y GGUF Q4_K_M (35,5 GB); el ejemplo de Unsloth menciona `UD-Q4_K_XL` del modelo base |
+| Idiomas soportados | Vietnamita (`vi`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (33 shards, 1102 tensores, 111 GB), GGUF (35,5 GB), LoRA adapter |
+| Formato de pesos | Safetensors (`model-00001-of-00033.safetensors` + indice), GGUF (Q4_K_M) y adaptador LoRA (`adapter/`) |
 
 ## Arquitectura y entrenamiento
 
-Opal-nano parte del checkpoint Qwen/Qwen4-35B-A3B, un modelo de mezcla de expertos de la familia qwen4_exp_text de Qwen. La informacion del repositorio no detalla la composicion exacta de expertos, la longitud de contexto nativa ni el proceso de entrenamiento del modelo base. La variante publicada aqui es solo de texto: no incluye la torre de vision ni la cabeza MTP (multi-token prediction) del repositorio base, lo que reduce el tamano del repo a 150,3 GB en total y 111 GB en pesos bf16.
+Opal-nano es un fine-tuning de `Qwen/Qwen4-35B-A3B`, un transformer de mezcla de expertos con 35B de parametros totales y 3B activos por token, que en su version original incluye torre de vision y una cabeza MTP (multi-token prediction). Esta release elimina ambos componentes y queda estrictamente como modelo de texto (`text-only config and tokenizer`).
 
-El ajuste fino de Signalpost esta orientado a una tarea vertical: seguir un "brief" del usuario y devolver unicamente el cuerpo de un post de Facebook en la voz de un canal tecnologico en vietnamita. El protocolo de prompt usado en evaluacion define un system prompt en vietnamita con el rol de redactor del canal de Alan Dao y desactiva el modo pensamiento (enable_thinking=False en la plantilla de chat). La evaluacion se hizo sobre 60 briefs retenidos con decodificacion fija: temperature=0,7, top_p=0,9 y max_new_tokens=380. No se documenta si el ajuste utilizo LoRA, RLHF, DPO u otro metodo, ni el numero de tokens de entrenamiento.
+El entrenamiento se centra en el formato y el registro de blog social: el prompt de sistema documentado instruye al modelo a actuar como redactor del canal de Facebook de tecnologia e IA en vietnamita de Alan Dao y a devolver unicamente el contenido del post, sin explicaciones ni titulos. La evaluacion se adiciona con `enable_thinking=False` en la plantilla de chat, es decir, sin modo de razonamiento extendido. No se publican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La integracion con Unsloth mediante `gguf_packed=True` y `offload_layers=20` sugiere un procedimiento de ajuste LoRA cuantizado sobre el GGUF del modelo base.
 
 ## Capacidades
 
-- Generacion de texto en vietnamita para publicaciones sociales con voz de creador.
-- Redaccion a partir de briefs estructurados, devolviendo solo el contenido del post sin explicaciones.
-- Optimizacion implicita hacia la metrica ViralFit (fuera del entrenamiento no hay garantia de comportamiento).
-- Inferencia con modo pensamiento desactivable (enable_thinking en la plantilla de chat).
-- Solo texto: sin vision, sin audio y sin cabeza de prediccion multi-token.
-- No se documentan soporte de tool calling, function calling ni razonamiento agente multi-paso.
+- Generacion de texto en vietnamita orientada a publicaciones de redes sociales (posts de Facebook).
+- Redaccion con voz de canal definida: generacion de un post completo a partir de un brief, sin texto accesorio.
+- Ajuste al formato de plataforma: salida directa como contenido del post, con control de longitud mediante el prompt de sistema.
+- Control de registro y estilo mediante prompt de sistema en vietnamita (registro de creador, tono de divulgacion tecnologica).
+- Compatibilidad con `transformers` (`AutoModelForCausalLM`), `llama.cpp` y Unsloth.
+- Capacidad adicional de cuantizacion a GGUF Q4_K_M para inferencia local.
+- No incluye vision: la torre de vision del modelo base no forma parte de la release.
+- No incluye modo de razonamiento: la evaluacion documentada usa `enable_thinking=False`.
+- No se documenta soporte de tool calling, function calling, uso de agentes ni otras capacidades multimodales.
 
 ## Casos de uso
 
-- Generacion de borradores para redes sociales en vietnamita: a partir de un brief, el modelo devuelve un post listo para revision humana, lo que encaja con el flujo para el que fue ajustado.
-- Automatizacion de calendarios editoriales: combinar briefs semanales por tema y dejar que Opal-nano produzca un borrador por dia para que el editor revise y publique.
-- Reescritura y adaptacion de contenido tecnico: tomar notas o articulos y transformarlos en formato post conversacional usando el system prompt de canal.
-- Prototipos de asistente de redaccion: integrar el modelo en una aplicacion web con el endpoint compatible (etiqueta endpoints_compatible) via Transformers para generar variantes A/B de un mismo brief.
-- Produccion editorial con cuantizacion GGUF: usar la version Q4_K_M en llama.cpp para servir el modelo en CPU o GPU modesta sin salir de un flujo local.
-- Experimentos academicos de evaluacion de ajustes finos: comparar la distribucion de puntuaciones ViralFit entre base y ajustado sobre nuevos briefs.
-- Despliegue con adaptador LoRA sobre el GGUF base: usar el adaptador de `adapter/` con Unsloth cuando ya se disponga del Qwen4-35B-A3B cuantizado.
+- Programacion editorial de un canal de tecnologia: dado un brief (tema, angulo, datos clave), Opal-nano devuelve un post completo listo para revision humana. Es adecuado porque esta afinado especificamente sobre el registro del canal y elimina la salida explicativa.
+- Clasificacion previa a publicacion con ViralFit: el modelo se integra en un flujo donde cada borrador se puntua con el percentil ViralFit antes de programarse, de modo que solo se publican los posts que superan el umbral 75 (el 90 % de las generaciones del modelo lo hacen en la evaluacion publicada).
+- Generacion de variantes A/B: lanzar el mismo brief varias veces con `temperature=0.7` y `top_p=0.9` (los ajustes de la evaluacion) para obtener borradores alternativos y seleccionar por puntuacion ViralFit.
+- Autoalojamiento sin coste por token: desplegar el GGUF Q4_K_M de 35,5 GB con `llama.cpp` en una maquina propia para eliminar el coste de API en volumen alto de redaccion.
+- Ajuste a voz de marca desde datos propios: usar el adaptador LoRA y la libreria Unsloth como punto de partida para reentrenar el estilo con el historico de publicaciones de otro canal.
+- Borradores de publicaciones dentro de un flujo de marketing: aportar el brief en el prompt de usuario y revisar la longitud contra el estilo habitual del canal, tal como advierte la model card.
+- Redaccion de posts en un pipeline automático de contenido: el modelo admite carga con `AutoModelForCausalLM` y decodificacion determinista si se ajustan los parametros de generacion, lo que facilita su integracion en scripts de programacion editorial.
 
 ## Benchmarks y rendimiento
 
-Unico resultado publicado: porcentaje de posts generados que obtienen 75 o mas en el percentil ViralFit Baseline, medido sobre 60 briefs retenidos con temperature=0,7, top_p=0,9 y max_new_tokens=380.
+Evaluacion publicada por el autor sobre 60 briefs reservados, metricas identicas para ambos modelos (`temperature=0.7`, `top_p=0.9`, `max_new_tokens=380`):
 
-| Modelo | Posts con 75+ |
+| Modelo | Posts con percentil ViralFit 75 o superior |
 |---|---:|
 | Qwen4-35B-A3B (base) | 86,7 % |
-| Signalpost Opal-nano | 90,0 % |
+| signalpost/Opal-nano | 90,0 % |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K ni similares) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Pesos bf16 completos: 111 GB en 33 shards, por lo que no caben en una GPU de 80 GB sin troceado o offload. Se necesita un nodo multi-GPU (por ejemplo, cuatro A100/H100 de 80 GB o similar) o mayor uso de RAM si se hace offload.
-- Cuantizacion GGUF Q4_K_M: 35,5 GB de pesos, lo que permite ejecutarlo en tarjetas consumer de 48 GB (RTX A6000/RTX 6000 Ada) o en dos RTX 4090 de 24 GB.
-- Adaptador LoRA sobre GGUF: la model card menciona offload_layers=20 y max_seq_length=2048 en Unsloth, señal de que el modelo completo sin cuantizar no cabe en una sola GPU consumer.
-- Opciones de despliegue documentadas: Transformers (bf16), llama.cpp (Q4_K_M y UD-Q4_K_XL via adaptador) y Unsloth para el adaptador.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para los pesos en bfloat16: aproximadamente 111 GB (tamano del conjunto de pesos safetensors publicado), lo que exige inferencia distribuida en varias GPU.
+- VRAM estimada para el GGUF Q4_K_M (35,5 GB): aproximadamente 36-40 GB solo para los pesos, mas el margen para cache KV.
+- GPU recomendadas para bfloat16: nodos multi-GPU de clase A100 80 GB o H100 80 GB (al menos dos para los pesos en bf16).
+- GPU recomendadas para Q4_K_M: GPU de datacenter de 48-80 GB (A6000, A100, H100) o consumer de gama alta con 24-32 GB aplicando offload a RAM.
+- Cabe en GPU consumer: el bf16 completo no cabe en ninguna; el Q4_K_M de 35,5 GB no cabe entero en 24 GB, pero puede ejecutarse con `llama.cpp` descargando capas a RAM.
+- Opciones de despliegue documentadas: `transformers` (bf16), `llama.cpp` con el GGUF Q4_K_M, y Unsloth con el adaptador LoRA sobre el GGUF del modelo base (`gguf_packed=True`, `offload_layers=20`).
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Signalpost Opal-nano | ~35B / ~3B activos | no disponible | Apache 2.0 | Ajuste vertical en vietnamita sobre Qwen4-35B-A3B; solo texto; ViralFit 90,0 % en 75+ |
-| Qwen/Qwen4-35B-A3B | ~35B / ~3B activos | no disponible | no disponible en la informacion | Base multimodal con torre de vision y cabeza MTP; ViralFit 86,7 % en 75+ |
-| Alternativas genericas para redaccion social | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| signalpost/Opal-nano | 35B totales / 3B activos (MoE) | No disponible | 90,0 % de posts en ViralFit 75+ | Apache 2.0 | Hugging Face (safetensors, GGUF Q4_K_M, LoRA) |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos (MoE) | No disponible | 86,7 % de posts en ViralFit 75+ | No especificada en la informacion disponible | Hugging Face |
+| Otros modelos vietnamitas de redaccion social (alternativas) | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El modelo puede mezclar caracteres chinos en texto vietnamita; la model card recomienda anadir al system prompt la instruccion de escribir solo en vietnamita sin caracteres hanzi.
-- Specializado en vietnamita y en posts sociales; su rendimiento en otros idiomas o tareas generales no esta documentado y probablemente sea inferior al del modelo base.
-- El unico benchmark publicado es la metrica de casa ViralFit sobre 60 briefs, sin datos de MMLU, codigo ni matematicas; no se debe extrapolar rendimiento general a partir de ese 90,0 %.
-- ViralFit favorece posts desarrollados; hay que revisar la longitud producida frente al estilo del canal.
-- No incluye vision ni MTP; no sirve para tareas multimodales aunque el base si las soporte.
-- Licencia Apache 2.0, sin restricciones documentadas adicionales para uso comercial, pero al derivar de Qwen4 conviene verificar la licencia del repositorio base antes de llevarlo a produccion.
-- Repo con pocas descargas (30) y 0 likes; aun no hay ecosistema ni validacion comunitaria.
+- Mezcla ocasional de caracteres chinos en texto vietnamita. El propio autor recomienda anadir al prompt de sistema la instruccion `"Chỉ viết hoàn toàn bằng tiếng Việt; tuyệt đối không dùng chữ Hán (Trung/Nhật/Hàn)."`.
+- El sesgo optimizador de ViralFit favorece publicaciones mas desarrolladas y largas; hay que revisar la longitud de salida frente al estilo habitual del canal.
+- Solo esta validado en vietnamita; no hay datos publicados de calidad en otros idiomas.
+- Al ser un modelo afinado para un registro muy concreto (canal de Facebook de un creador), puede no ser adecuado fuera de ese tipo de contenido sin reentrenamiento.
+- Riesgo de alucinacion sobre datos tecnicos y cifras en los briefs: no se reportan tasas de factualidad; se recomienda revision humana.
+- La licencia Apache 2.0 permite uso comercial, pero la release no incluye las garantias ni el soporte de un proveedor gestionado.
+- El repositorio ocupa 150,3 GB (bf16 completo + GGUF + LoRA), lo que implica requisitos de almacenamiento relevantes.
+- No se han publicado detalles de datos de entrenamiento, composicion del dataset ni alineamiento (RLHF/DPO), lo que limita la evaluacion de riesgos de sesgo.
+- La evaluacion de rendimiento es del propio autor sobre 60 briefs propietarios y una metrica interna (ViralFit), no reproducible externamente.
+- El comportamiento en bf16 exige infraestructura multi-GPU; el uso en un entorno modesto pasa obligatoriamente por cuantizacion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/signalpost/Opal-nano
-- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Hugging Face: https://huggingface.co/signalpost/Opal-nano
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Web de Signalpost: https://signalpost.fyi
-- Demo de ViralFit: https://signalpost.fyi/live-demo
-- Guia de uso de Signalpost: https://signalpost.fyi/how-to-use
+- Demo en vivo de ViralFit: https://signalpost.fyi/live-demo
+- Guia de uso: https://signalpost.fyi/how-to-use
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

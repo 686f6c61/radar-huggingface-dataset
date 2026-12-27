@@ -2,52 +2,55 @@
 
 ## Resumen
 
-Vikram-MTP es un fichero GGUF de 1,04 GB (cuantización IQ4_XS) que implementa una capa de multi-token prediction (MTP) para Qwen4-35B-A3B, un modelo MoE de 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos. No es un modelo completo, sino un modelo borrador (draft model) que se carga junto al GGUF principal de Qwen4-35B-A3B y se utiliza como mecanismo de decodificación especulativa en llama.cpp: el modelo principal verifica cada token propuesto y descarta los incorrectos, de modo que la calidad de las respuestas no debería verse alterada.
+Vikram-MTP es un fichero de borrador (draft) de predicción multi-token (MTP) en formato GGUF de 1,04 GB, publicado por Vikramjit Sarkar y diseñado para acelerar la inferencia de Qwen4-35B-A3B en llama.cpp mediante decodificación especulativa. No es un modelo completo: es una capa auxiliar que propone varios tokens por paso y que el modelo principal valida, de modo que no altera la calidad de las respuestas y solo sacrifica velocidad cuando una propuesta es incorrecta.
 
-El autor, Vikramjit Sarkar, lo publica bajo licencia Apache 2.0 con el objetivo de acelerar la inferencia en tarjetas de 16 GB de VRAM (en concreto una RTX 4080 SUPER), donde cada gigabyte de memoria cuenta. Según sus mediciones, con este fichero el modelo pasa de 86,7 tokens/s a 167,9 tokens/s en código y de 88,2 a 107,3 tokens/s en chat, porque al ocupar menos memoria libera espacio para una caché de expertos mayor (5,5 GB frente a 4,5-5,0 GB de los ficheros MTP de Unsloth, de 1,58 y 2,01 GB). El repositorio acumula 321 descargas y fue creado el 20 de diciembre de 2026.
+Su relevancia radica en el ahorro de memoria: al ser el fichero MTP más pequeño de los comparados (1,04 GB, cuantización IQ4_XS), deja más VRAM libre para la caché de expertos del modelo MoE principal. En una RTX 4080 SUPER de 16 GB alcanza 167,9 tok/s en código y 107,3 tok/s en chat con contexto de 16K, frente a los 86,7 tok/s sin MTP, y supera en un 8-9% a los ficheros MTP separados de Unsloth (Q8_0 de 2,01 GB y Q4_K de 1,58 GB).
+
+El modelo base Qwen4-35B-A3B es un MoE de 35B parámetros totales con 3B activos. La ficha se centra en el componente MTP y en su integración con llama.cpp; los datos de arquitectura del modelo base no detallan más allá de lo indicado en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Capa de multi-token prediction (draft model) para un transformer MoE subyacente |
-| Parametros totales | No disponible (el recuento de parámetros del repositorio no se ha verificado; no debe inferirse el tamaño del modelo a partir del tamaño de los pesos) |
-| Parametros activos | No disponible (la etiqueta qwen4-35b-a3b denomina al modelo base) |
-| Longitud de contexto | No disponible en el fichero MTP; el ejemplo de despliegue usa `-c 16384` y el autor reporta pruebas con 55K tokens de contexto |
-| Tipos de cuantizacion | IQ4_XS (fichero de 1,04 GB) |
+| Arquitectura | Capa de predicción multi-token (MTP) para decodificación especulativa sobre un modelo base MoE (Qwen4-35B-A3B) |
+| Parametros totales | No disponible para el fichero MTP; el modelo base se denomina 35B-A3B (35B totales, 3B activos) |
+| Parametros activos | 3B (modelo base, según nomenclatura A3B) |
+| Longitud de contexto | No disponible en la model card; los benchmarks se ejecutaron con 16K y hay una prueba con 55K |
+| Tipos de cuantizacion | IQ4_XS para el fichero MTP (1,04 GB); el modelo base se probó en UD-Q4_K_M (35 GB) |
 | Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), fichero único `Vikram-MTP.gguf` |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El fichero contiene la capa MTP de Qwen4-35B-A3B cuantizada en IQ4_XS (1,04 GB). Se utiliza como modelo borrador en decodificación especulativa: con `--spec-type draft-mtp` y `--spec-draft-n-max N`, llama.cpp propone hasta N tokens por paso y Qwen4-35B-A3B, que es un modelo de mezcla de expertos (MoE), verifica cada propuesta. Una propuesta incorrecta solo penaliza la velocidad, no la salida final.
+El fichero Vikram-MTP implementa una capa de predicción multi-token (MTP) que actúa como modelo borrador en un esquema de decodificación especulativa. En cada paso, la capa MTP propone hasta N tokens candidatos (configurable con `--spec-draft-n-max`, valor recomendado 4, o 2 en sesiones largas) y el modelo principal Qwen4-35B-A3B verifica cada propuesta, descartando las incorrectas. El modelo base es un Mixture of Experts con 35B parámetros totales y 3B activos por token, lo que permite mantener el modelo completo en cuantización Q4_K_M (35 GB) descargando parte de los expertos a CPU y caché.
 
-El autor no detalla datos de entrenamiento, composición del dataset, número de tokens ni si hubo RLHF o DPO: la ficha describe una cuantización del modelo base Qwen/Qwen4-35B-A3B, relacionada con unsloth/Qwen4-35B-A3B-GGUF. La innovación práctica es el tamaño reducido del fichero, que deja más VRAM para `--moe-cache-mib` y acelera la inferencia con MoE offloading (`--n-cpu-moe 32`, `--moe-cache-mib 4608` o 5632, `--moe-cache-cpu-share 0.5`). Pruebas realizadas con llama.cpp build b13043 en Windows 11, RTX 4080 SUPER 16 GB, Core Ultra 7 265KF y 32 GB de DDR5-4800.
+La model card no detalla el proceso de entrenamiento del fichero MTP (número de tokens, composición del dataset, RLHF/DPO) ni innovaciones adicionales más allá de la propia decodificación especulativa. Sí se indica que el fichero MTP debe usarse junto con el GGUF principal de unsloth/Qwen4-35B-A3B-GGUF y que se probó con llama.cpp build b13043. La capa MTP es la misma que la incorporada en el modelo base; la diferencia es el tamaño y la cuantización del fichero.
 
 ## Capacidades
 
-- Decodificación especulativa (draft model) para Qwen4-35B-A3B en llama.cpp: `llama-server` y `llama-cli`.
-- Aceptación de propuestas reportada: 81% en código y 38% en chat (mediana de 5 ejecuciones, 1.000 tokens, 4 tokens draft, contexto de 16K).
-- Integración vía API compatible con OpenAI (`http://127.0.0.1:8097/v1`) para clientes como OpenCode.
-- No es un modelo generativo autónomo: no genera respuestas por sí mismo fuera del flujo de decodificación especulativa.
-- No disponible: tool calling, agentes, visión, audio o modos de razonamiento propios del fichero MTP.
+- Generación de texto y conversación multi-turno mediante llama-server y llama-cli.
+- Aceleración de inferencia por decodificación especulativa con hasta 4 tokens propuestos por paso.
+- Compatibilidad con servidor OpenAI-compatible (`/v1`), integrable en clientes como OpenCode.
+- Soporte de tool calling y flujos de agente a través del modelo base (no del fichero MTP).
+- Razonamiento y generación de código (el rendimiento se midió en tareas de código y chat).
+- Capacidades multilingües limitadas al inglés según la model card.
+- No altera la calidad de las respuestas: el modelo principal valida cada token propuesto.
 
 ## Casos de uso
 
-- Aceleración de código local en 16 GB: cargar Qwen4-35B-A3B en UD-Q4_K_M con este MTP y `--moe-cache-mib 5632` para obtener hasta 167,9 tokens/s en tareas de autocompletado y edición de código, frente a 86,7 sin MTP.
-- Sustitución de la capa MTP integrada en descargas antiguas: los GGUF descargados antes del 7 de diciembre de 2026 rendían 107 tokens/s; con Vikram-MTP el autor reporta 167,9 tokens/s en código.
-- Despliegue en RTX 4080 SUPER/RTX 4080 16 GB con 32 GB de RAM: configuración de llama-server con offloading de expertos a CPU y caché de expertos parcial en GPU.
-- Chat interactivo local: 107,3 tokens/s en chat en lugar de 88,2 sin MTP, para asistentes conversacionales de un solo usuario.
-- Sesiones de programación largas: con 55K tokens de contexto usar `--spec-draft-n-max 2` (81 tokens/s frente a 70 con 4 propuestas).
-- Comparación de estrategias de cuantización MTP: benchmarking reproducible con el script y los ficheros de inicio en GitHub (mediana de 5 ejecuciones, 1.000 tokens).
-- Integración en aplicaciones con API OpenAI-compatible (por ejemplo, OpenCode) en entornos de desarrollo local sin GPU de 24 GB o superior.
+- **Generación de código local en una GPU de 16 GB**: con UD-Q4_K_M y Vikram-MTP se alcanzan 155-175 tok/s en código, adecuado para autocompletado y asistencia de programación en un equipo de escritorio con RTX 4080.
+- **Asistente de chat en local con contexto de 16K**: el modelo mantiene unas 95-107 tok/s en conversación, suficiente para sesiones interactivas sin latencia perceptible elevada.
+- **Integración en flujos de CI/CD con servidor OpenAI-compatible**: se puede desplegar llama-server en el puerto 8097 y conectar herramientas que consuman la API `/v1` para revisiones o generación de código en pipelines.
+- **Sesiones largas de programación**: con `--spec-draft-n-max 2` y 55K tokens de contexto se obtienen 81 tok/s, útil para refactorizaciones o análisis de repositorios extensos.
+- **Prototipado de agentes con tool calling**: el modelo base soporta function calling y el fichero MTP acelera la generación de cadenas de razonamiento y llamadas a herramientas en loop multi-paso.
+- **Evaluación comparativa de esquemas de decodificación especulativa**: el repositorio de GitHub incluye resultados y scripts para reproducir los benchmarks en RTX 4080 SUPER, útil para investigadores que comparan MTP integrado frente a ficheros externos.
 
 ## Benchmarks y rendimiento
 
-Mediciones del autor en RTX 4080 SUPER 16 GB, medianas de 5 ejecuciones, 1.000 tokens generados, 4 tokens draft, contexto de 16K, cada MTP con la mayor caché de expertos que cabe en 16 GB:
+Resultados publicados en la model card, medidos en una RTX 4080 SUPER 16 GB, Core Ultra 7 265KF, 32 GB DDR5-4800, Windows 11, llama.cpp b13043; mediana de 5 ejecuciones, 1.000 tokens, 4 tokens de borrador, contexto de 16K:
 
-| Fuente MTP | Caché de expertos | Código (tok/s) | Chat (tok/s) | Aciertos (código / chat) | VRAM |
+| Fuente MTP | Caché de expertos | Código (tok/s) | Chat (tok/s) | Aciertos código / chat | VRAM |
 |---|---|---|---|---|---|
 | Sin MTP | 6,5 GB | 86,7 | 88,2 | – | 15,0 GB |
 | Integrado en UD-Q4_K_M (actualizado 7 dic) | 6,0 GB | 164,7 | 104,5 | 84% / 38% | 15,2 GB |
@@ -55,47 +58,48 @@ Mediciones del autor en RTX 4080 SUPER 16 GB, medianas de 5 ejecuciones, 1.000 t
 | Unsloth Q4_K (1,58 GB) | 5,0 GB | 155,3 | 98,5 | 81% / 38% | 15,1 GB |
 | Vikram-MTP (1,04 GB) | 5,5 GB | 167,9 | 107,3 | 81% / 38% | 15,3 GB |
 
-El autor también reporta hasta 155,9 tokens/s con el ajuste seguro y 175,9 tokens/s en una ejecución filmada con el grabador desactivado (en otro punto de la ficha se cita 155 con el ajuste seguro y 170,5 filmado: los valores varían entre ejecuciones, del 2 al 3%). No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible.
+Además, la model card indica 175,9 tok/s como máximo con el grabador de pantalla desactivado y 170,5 tok/s filmado, y 155 tok/s con la configuración considerada segura.
 
 ## Requisitos de hardware
 
-- VRAM: el fichero MTP ocupa 1,04 GB en disco; el GGUF principal UD-Q4_K_M pesa 35 GB. El ejemplo del autor usa 15,3 GB de VRAM con `--moe-cache-mib 5632` y `--n-cpu-moe 32`.
-- RAM del sistema: 32 GB de DDR5-4800 en el equipo de pruebas, necesario por el offloading de expertos a CPU.
-- GPU objetivo: RTX 4080 SUPER 16 GB (también etiquetado para RTX 4080 16 GB). No se proporcionan pruebas en 12 GB ni en 24 GB; el autor no confirma compatibilidad.
-- Opciones de despliegue: llama.cpp (`llama-server` y `llama-cli`, build b13043 probada), API compatible con OpenAI en el puerto 8097. No se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput: 167,9 tok/s en código y 107,3 tok/s en chat (16K de contexto); 81 tok/s con `--spec-draft-n-max 2` y 55K de contexto.
-- Ajuste fino de memoria: si la velocidad cae a ~70 tok/s, reducir `--moe-cache-mib` en pasos de 512; 6144 dio resultados inestables (70 y 155 tok/s en pruebas distintas).
+- **VRAM**: los pruebas se hicieron con un fichero MTP de 1,04 GB y el modelo base UD-Q4_K_M (35 GB) con caché de expertos de 4,5-6,5 GB, ocupando entre 15,0 y 15,3 GB de VRAM en total en una GPU de 16 GB.
+- **GPU recomendadas**: RTX 4080 SUPER 16 GB para la configuración probada; el fichero está etiquetado para 16 GB de VRAM. GPU de mayor VRAM permitirían caché de expertos más grande, aunque no se han publicado pruebas.
+- **Consumer GPU**: sí, cabe en una RTX 4080 SUPER 16 GB con cuantización UD-Q4_K_M del modelo base; el autor no ha publicado pruebas en otras GPUs.
+- **Opciones de despliegue**: llama.cpp (llama-server y llama-cli), probado en build b13043. No se mencionan vLLM, Ollama ni TGI.
+- **Latencia y throughput**: hasta 175,9 tok/s en código y 95-107 tok/s en chat en la configuración de referencia; con 55K de contexto, 81 tok/s con 2 tokens de borrador y 70 tok/s con 4.
+- **Ajuste de memoria**: el autor advierte de que si la velocidad cae a 70 tok/s o menos, la VRAM está llena y debe reducirse `--moe-cache-mib` en pasos de 512. Valores de 5632 dieron 162-176 tok/s; 6144 dio 70 en una prueba y 155 en otra.
 
 ## Comparativa con modelos similares
 
-| Opción MTP | Tamaño | Cuantización | Caché de expertos | Código (tok/s) | Chat (tok/s) | Licencia |
-|---|---|---|---|---|---|---|
-| Vikram-MTP | 1,04 GB | IQ4_XS | 5,5 GB | 167,9 | 107,3 | Apache 2.0 |
-| Unsloth Q4_K | 1,58 GB | Q4_K | 5,0 GB | 155,3 | 98,5 | Apache 2.0 (según modelo base) |
-| Unsloth Q8_0 | 2,01 GB | Q8_0 | 4,5 GB | 152,6 | 97,6 | Apache 2.0 (según modelo base) |
-| MTP integrado (descarga ≥ 7 dic 2026) | 0 GB extra | – | 6,0 GB | 164,7 | 104,5 | Apache 2.0 |
-| MTP integrado (descarga antigua) | 0 GB extra | – | no disponible | 107 (reportado el 13 dic) | no disponible | Apache 2.0 |
+| Modelo o fichero | Tamaño | Uso | Código (tok/s) | Chat (tok/s) | Licencia |
+|---|---|---|---|---|---|
+| Vikram-MTP (IQ4_XS) | 1,04 GB | Fichero MTP para Qwen4-35B-A3B | 167,9 | 107,3 | Apache 2.0 |
+| MTP integrado en UD-Q4_K_M (7 dic) | incluido en el modelo | Fichero MTP integrado | 164,7 | 104,5 | Apache 2.0 |
+| Unsloth Q8_0 MTP | 2,01 GB | Fichero MTP para Qwen4-35B-A3B | 152,6 | 97,6 | Apache 2.0 (heredada del modelo base) |
+| Unsloth Q4_K MTP | 1,58 GB | Fichero MTP para Qwen4-35B-A3B | 155,3 | 98,5 | Apache 2.0 (heredada del modelo base) |
+| Sin MTP | – | Inferencia estándar | 86,7 | 88,2 | Apache 2.0 |
 
-Frente a los ficheros MTP de Unsloth, Vikram-MTP es el más pequeño y logra un 8-9% más de velocidad porque deja más VRAM para la caché de expertos; frente al MTP integrado actualizado la diferencia (2-3%) está dentro de la variabilidad entre ejecuciones.
+No hay comparativas con modelos MTP de otras familias en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo completo: no puede usarse de forma autónoma, solo junto a un GGUF de Qwen4-35B-A3B (probado con UD-Q4_K_M de 35 GB).
-- Solo se ha probado con UD-Q4_K_M; el autor indica que debería funcionar con otras cuantizaciones por ser la misma capa MTP, pero no lo ha verificado.
-- Solo ha sido probado en RTX 4080 SUPER 16 GB con 32 GB de RAM; no hay resultados en 12 GB ni 24 GB.
-- Rendimiento variable: entre ejecuciones la velocidad oscila; valores de `--moe-cache-mib` cerca del límite (6144) provocan caídas a ~70 tok/s por saturación de VRAM.
-- Solo en inglés, según los metadatos.
-- No hay datos sobre sesgos, alucinación ni calidad de las respuestas finales; el autor afirma que no debería cambiar la calidad porque el modelo principal verifica cada propuesta.
-- En contextos largos (55K tokens) conviene reducir las propuestas draft a 2 para mantener la velocidad.
-- Licencia Apache 2.0 (la misma que el modelo original), por lo que no se reportan restricciones de uso comercial específicas adicionales.
+- No es un modelo autónomo: requiere cargarse junto con un GGUF de Qwen4-35B-A3B; no funciona solo.
+- Solo se ha probado con la cuantización UD-Q4_K_M del modelo base; el autor indica que debería funcionar con otras, pero no lo ha verificado.
+- La decodificación especulativa no cambia la calidad y un borrador incorrecto solo penaliza la velocidad; aun así, el rendimiento depende de la tasa de aciertos (81% en código, 38% en chat).
+- Si se descargó el modelo base después del 7 de diciembre de 2026, ya incorpora un MTP integrado igual de rápido y este fichero no es necesario; en descargas antiguas, el MTP integrado era mucho más lento (107 tok/s el 13 de diciembre).
+- Sensible a la VRAM disponible: si la GPU se queda sin memoria, el rendimiento puede caer a 70 tok/s o menos; hay que ajustar `--moe-cache-mib` manualmente.
+- Idioma soportado únicamente inglés según la model card; la calidad en otros idiomas no está garantizada.
+- Licencia Apache 2.0, la misma que el modelo original; no se reportan restricciones adicionales de uso comercial.
+- No se han publicado datos de sesgos ni de tasas de alucinación específicos para este fichero; al ser una capa MTP, hereda las del modelo base Qwen4-35B-A3B.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/bikramjitsarkar/Qwen4-35B-A3B-Vikram-MTP-16GB-GGUF
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- GGUF principal de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Directorio MTP de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/main/MTP
-- GitHub con resultados y scripts: https://github.com/VikramjitSarkar/qwen4-35b-16gb-llamacpp
-- YouTube del autor: https://youtube.com/@IamVikramjit
-- X del autor: https://x.com/VikramjitSarkar
+- Hugging Face: https://huggingface.co/bikramjitsarkar/Qwen4-35B-A3B-Vikram-MTP-16GB-GGUF
+- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- GGUF del modelo base (unsloth): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Repositorio de resultados y scripts: https://github.com/VikramjitSarkar/vikram-mtp
+- Canal de YouTube del autor: https://youtube.com/@IamVikramjit
+- Perfil de X: https://x.com/VikramjitSarkar
 - Discord: https://discord.gg/C2HHMeweh9
+- Buy Me a Coffee: https://buymeacoffee.com/vikramjit
+- Script de actualización MTP de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/main/MTP

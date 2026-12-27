@@ -2,96 +2,100 @@
 
 ## Resumen
 
-qwen2.5-0.5b-text2sql-lora es un adaptador LoRA de PEFT desarrollado por khush-ahuja que convierte preguntas en lenguaje natural en consultas SQLite, tomando como entrada el esquema de la tabla en forma de sentencia `CREATE TABLE`. Se construye sobre el modelo base Qwen/Qwen2.5-0.5B-Instruct, un transformer denso de 0,5 mil millones de parametros de la familia Qwen2.5 de Alibaba, y anade solo 8,8 millones de parametros entrenables (1,75 % del total).
+`qwen2.5-0.5b-text2sql-lora` es un adaptador LoRA (PEFT) publicado por khush-ahuja que convierte preguntas en lenguaje natural en consultas SQLite, tomando como entrada el esquema de la tabla en formato `CREATE TABLE`. Se ha entrenado sobre el modelo base Qwen/Qwen2.5-0.5B-Instruct, un transformer decoder-only de 0,5 mil millones de parámetros desarrollado por Alibaba Qwen, y utiliza el conjunto de datos b-mc2/sql-create-context (20.000 ejemplos de entrenamiento).
 
-El modelo resuelve el problema de la traduccion text-to-SQL en entornos con recursos limitados: segun la model card, el adaptador alcanza un 84,9 % de exactitud de ejecucion frente al 50,7 % del modelo base sin ajustar y al 57,3 % de Qwen2.5-3B-Instruct sin ajustar, un modelo seis veces mayor. El entrenamiento completo se realizo en una unica GPU T4 en 18,7 minutos, lo que lo hace reproducible y barato de desplegar.
+El adaptador entrena solo 8,8 millones de parámetros (el 1,75 % del total del modelo base) con rango 16 y alpha 32 sobre todas las proyecciones de atención y MLP, manteniendo congelado el modelo base. Según la model card, alcanza un 84,9 % de exactitud de ejecución y un 98,8 % de SQL válido en 489 preguntas de evaluación, frente al 50,7 % del modelo base sin ejemplos y el 60,9 % de Qwen2.5-3B-Instruct con 8 ejemplos en el prompt.
 
-Es relevante ahora porque demuestra que un ajuste fino selectivo con LoRA sobre un modelo pequeno puede superar en una tarea concreta a alternativas mucho mayores sin ajustar, con un coste de inferencia minimo. La licencia Apache 2.0 y el formato estandar de PEFT facilitan su integracion en pipelines existentes. El contexto y la longitud de secuencia no se especifican en la informacion disponible; se heredan del modelo base.
+Su relevancia práctica radica en que demuestra que un adaptador de menos de 9 millones de parámetros puede superar en una tarea estrecha de generación de SQL a modelos base diez veces más grandes, con un coste de entrenamiento de 18,7 minutos en una única GPU T4. Es un caso representativo de especialización eficiente mediante LoRA para tareas de text-to-SQL en entornos con recursos limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer decoder-only denso (Qwen2.5-0.5B-Instruct) |
-| Parametros totales | 0,5 mil millones (modelo base) + 8,8 millones entrenables en el adaptador |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en safetensors; admite las cuantizaciones del modelo base via PEFT) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Arquitectura | Transformer decoder-only (Qwen2.5) con adaptador LoRA sobre atención y MLP |
+| Parametros totales | 0,5 mil millones (modelo base Qwen2.5-0.5B-Instruct) |
+| Parametros activos | No aplica (no es MoE); 8,8 millones de parámetros entrenables en el adaptador LoRA (1,75 %) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-0.5B-Instruct) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (safetensors fp16/fp32 para el adaptador; la cuantizacion depende del modelo base) |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA), librería `peft` |
 
 ## Arquitectura y entrenamiento
 
-El adaptador aplica LoRA de rango 16 y alpha 32 sobre todas las proyecciones de atencion y MLP del modelo base Qwen2.5-0.5B-Instruct, que permanece congelado. Se entreno durante 1 epoca con tasa de aprendizaje 0,0002 y schedule coseno, con pesos maestros en fp32, autocast fp16 y gradient checkpointing en una unica GPU T4. La perdida se calcula solo sobre la respuesta SQL, enmascarando los tokens del prompt. El entrenamiento duro 18,7 minutos y termino con una perdida de entrenamiento final de 0,072.
+El adaptador se aplica sobre Qwen2.5-0.5B-Instruct, un transformer decoder-only de 0,5 mil millones de parámetros. La configuración LoRA usa rango 16 y alpha 32 sobre todas las proyecciones de atención y MLP, con el modelo base congelado y una pérdida calculada únicamente sobre los tokens de la respuesta SQL (los tokens del prompt están enmascarados). El entrenamiento se realizó durante 1 época con tasa de aprendizaje 0,0002 y programación coseno, usando pesos maestros en fp32 con autocast fp16 y checkpointing de gradientes en una sola GPU T4, durante 18,7 minutos, hasta una pérdida final de entrenamiento de 0,072.
 
-Los datos provienen del dataset b-mc2/sql-create-context, con 20.000 ejemplos de entrenamiento. El split train/test se realizo hasheando pregunta y esquema, de modo que ningun ejemplo aparece en ambos conjuntos. No se menciona en la informacion disponible el uso de RLHF, DPO ni tecnicas de decodificacion especulativa; la evaluacion emplea decodificacion greedy.
+Los datos provienen de b-mc2/sql-create-context, con 20.000 ejemplos de entrenamiento y una partición train/test por hash de pregunta más esquema, de modo que ningún ejemplo aparece en ambos conjuntos. En las 463 preguntas de test cuyo esquema no aparece nunca en entrenamiento, el adaptador obtiene un 85,3 % de exactitud de ejecución, lo que según el autor indica que no está memorizando los esquemas. El formato de prompt esperado es un mensaje de sistema que instruye a traducir preguntas a SQLite y un mensaje de usuario con el esquema (`CREATE TABLE ...`) y la pregunta; el adaptador se entrenó con ese formato.
 
 ## Capacidades
 
-- Generacion de consultas SQLite a partir de una pregunta en lenguaje natural y un esquema `CREATE TABLE`.
-- Formato de prompt especifico: mensaje de sistema que instruye a devolver una unica consulta SQL y mensaje de usuario con el esquema y la pregunta.
-- Generacion de texto conversacional heredada del modelo base Qwen2.5-0.5B-Instruct.
-- Soporte de tool calling y function calling: no disponible de forma especifica en el adaptador (el modelo base lo soporta, pero el ajuste no lo preserva necesariamente).
-- Razonamiento multi-paso y agentes: no evaluado en la informacion disponible.
-- Capacidades multilingues: limitadas al ingles en el ajuste.
-- Modo thinking, vision o audio: no disponible.
+- Generacion de consultas SQLite a partir de preguntas en lenguaje natural y un esquema `CREATE TABLE`.
+- Traducción fiable de preguntas de una sola tabla con esquemas cortos, con un 98,8 % de SQL sintácticamente válido en la evaluación del autor.
+- Salida de una única consulta SQL sin explicaciones adicionales, según el formato de prompt usado en el entrenamiento.
+- Generación de texto conversacional heredada del modelo base Qwen2.5-0.5B-Instruct.
+- Evaluación con decodificación greedy recomendada por el autor para reproducir los resultados reportados.
+- Sin soporte verificado de tool calling, agentes, razonamiento multi-paso, visión ni modo thinking.
+- Capacidad multilingüe limitada al inglés (`en`), según la model card.
 
 ## Casos de uso
 
-- Generacion de SQL en asistentes de analitica interna: el adaptador traduce preguntas de negocio a consultas SQLite sobre esquemas de una sola tabla, con un 98,8 % de SQL valido segun la model card, lo que reduce errores de sintaxis en la primera iteracion.
-- Prototipado rapido de interfaces de consulta en lenguaje natural: al ocupar el modelo base 0,5B y el adaptador 8,8M de parametros, se puede desplegar en una T4 o incluso en CPU para demos y validacion con usuarios.
-- Enriquecimiento de pipelines de BI con validacion previa: las consultas generadas pueden ejecutarse en bases SQLite sembradas de prueba antes de enviarse a produccion, aprovechando la alta tasa de SQL valido.
-- Educacion y formacion en SQL: el modelo puede mostrar la consulta equivalente a una pregunta dada, con la advertencia de que el ajuste esta orientado a convenciones del dataset WikiSQL.
-- Automatizacion de tests de regresion de esquemas: generar consultas candidatas para un esquema dado y comprobar su ejecucion contra bases de datos de prueba con distintas semillas, tal como hace la evaluacion del autor.
-- Filtrado y clasificacion de preguntas en pipelines de datos: usar el modelo como primer paso para decidir si una pregunta es respondible con el esquema disponible, antes de invocar un modelo mayor.
-- Despliegue en entornos con restricciones de VRAM: al requerir el modelo base unos pocos GB en fp16, encaja en GPUs de consumo para inferencia por lotes pequenos.
+- Consultas analíticas ad hoc sobre bases de datos SQLite de una sola tabla: el adaptador traduce preguntas de negocio del tipo "¿Qué departamento tiene el salario medio más alto?" a SQL ejecutable dado el esquema, con un formato de prompt fijo y salida directa sin texto explicativo.
+- Asistencia en herramientas internas de BI o cuadros de mando: los usuarios escriben preguntas en lenguaje natural y el adaptador genera la consulta SQLite que la aplicación ejecuta de forma controlada, con revisión previa de la consulta generada.
+- Integración en pipelines de datos de bajo coste: al ocupar el adaptador menos de 9 millones de parámetros entrenables sobre una base de 0,5 mil millones, puede desplegarse en una GPU de consumo o en CPU con cuantización del modelo base, sirviendo como capa de traducción pregunta-SQL en scripts de ETL o validación de datos.
+- Evaluación y experimentación académica sobre text-to-SQL: el repositorio asociado y las métricas de exactitud de ejecución (84,9 %) frente a Qwen2.5-0.5B-Instruct sin ejemplos (50,7 %) y Qwen2.5-3B-Instruct con 8 ejemplos (60,9 %) permiten reproducir el experimento como referencia de especialización mediante LoRA.
+- Prototipado rápido de interfaces pregunta-respuesta sobre CSV o SQLite cargados en memoria: el modelo genera la consulta y el sistema anfitrión ejecuta el SQL y muestra los resultados, siendo útil en demos o entornos educativos.
+- Aplicaciones de análisis de datos en entornos con hardware limitado: el autor documenta entrenamiento en una sola T4 (18,7 minutos) y la inferencia puede ejecutarse con el modelo base en fp16 o cuantizado, lo que facilita prototipos locales sin infraestructura de servidor.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre 500 preguntas retenidas (489 puntuadas; 11 omitidas porque su SQL de referencia no se ejecuta), mismo prompt y decodificacion greedy para todos los modelos:
+Evaluación del autor sobre 500 preguntas de retención (489 puntuadas; 11 omitidas porque su SQL de referencia no se ejecuta), con las mismas preguntas y decodificación greedy para todos los modelos:
 
-| Modelo | Parametros entrenados | Exactitud de ejecucion | Exact match | SQL valido |
-|---|---|---|---|---|
-| Qwen2.5-0.5B-Instruct (sin ajuste) | 0 | 50,7 % | 44,6 % | 94,3 % |
-| Qwen2.5-3B-Instruct (sin ajuste, 6x mayor) | 0 | 57,3 % | 57,7 % | 97,1 % |
-| Este adaptador | 8,8M (1,75 %) | 84,9 % | 74,0 % | 98,8 % |
+| Modelo | Exactitud de ejecución | Exactitud exacta (EM) | SQL válido |
+|---|---|---|---|
+| Qwen2.5-0.5B-Instruct, sin ejemplos | 50,7 % | 44,6 % | 94,3 % |
+| Qwen2.5-0.5B-Instruct, 8 ejemplos en el prompt | 56,0 % | 49,1 % | 93,9 % |
+| Qwen2.5-3B-Instruct, sin ejemplos | 57,3 % | 57,7 % | 97,1 % |
+| Qwen2.5-3B-Instruct, 8 ejemplos en el prompt | 60,9 % | 58,5 % | 97,5 % |
+| Este adaptador (8,8M parámetros entrenados, 1,75 %) | 84,9 % | 74,0 % | 98,8 % |
 
-La exactitud de ejecucion compara los resultados de la consulta predicha y la de referencia en tres bases SQLite con semillas distintas, y solo cuenta como correcta si coinciden en las tres. El autor advierte que parte de la mejora se debe a que el modelo aprende convenciones del dataset, como copiar literalmente valores de la pregunta, lo que transfiere menos a bases con convenciones distintas.
+La exactitud de ejecución se calcula ejecutando la consulta predicha y la de referencia sobre tres bases SQLite con semillas distintas construidas a partir del esquema, y contando como acierto solo si los resultados coinciden en las tres. El match exacto de cadena se muestra solo como referencia. En las 463 preguntas de test cuyos esquemas no aparecen en entrenamiento, el adaptador obtiene un 85,3 % de exactitud de ejecución. El autor advierte de que parte de la mejora proviene de aprender convenciones del conjunto de datos (como copiar valores literales tal cual aparecen en la pregunta), que transfieren menos a otras bases de datos, y que muchos fallos restantes corresponden a ruido en el SQL de referencia derivado de WikiSQL.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base de 0,5B ocupa aproximadamente 1 GB en fp16; con el adaptador y el tokenizador, el uso total ronda 1-2 GB en GPU. En cuantizacion de 4 bits podria bajar por debajo de 1 GB, aunque la informacion disponible no especifica cuantizaciones probadas.
-- GPU recomendadas: T4 (usada en el entrenamiento), RTX 3060/4060, RTX 4090, A100 o H100 para lotes grandes. Cabe en cualquier GPU de consumo con al menos 4 GB de VRAM.
-- Cabe en GPU de consumo: si, en practicamente todas las GPU modernas con 4 GB o mas.
-- Opciones de despliegue: transformers + peft (metodo documentado), vLLM con soporte de adaptadores LoRA, TGI con adaptadores, llama.cpp/Ollama si se fusiona el adaptador con el modelo base y se convierte a GGUF (no documentado en la model card).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; con el modelo base de 0,5 mil millones de parámetros en fp16 el espacio de pesos ronda 1 GB, y el adaptador LoRA añade su tamaño en parámetros (8,8 millones), por lo que en la práctica conviene reservar memoria adicional para el contexto según la ventana de generación.
+- GPU recomendadas: el entrenamiento del adaptador se realizó en una sola NVIDIA T4 (18,7 minutos). Para inferencia, cualquier GPU con al menos 2 GB de VRAM es suficiente en fp16; no aparece una recomendación explícita de GPU en la informacion proporcionada.
+- Cabe en GPU de consumo: sí, en tarjetas de gama media y básica (por ejemplo GTX 1650/RTX 2060 o superiores); la información proporcionada no incluye mediciones de rendimiento en estas tarjetas.
+- Opciones de despliegue: la model card muestra el uso con `transformers` + `peft` (`PeftModel.from_pretrained` del adaptador sobre `Qwen/Qwen2.5-0.5B-Instruct`), con `device_map="auto"`. No se documenta soporte verificado para vLLM, llama.cpp, Ollama o TGI en la informacion proporcionada.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Exactitud de ejecucion (text-to-SQL) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Este adaptador (Qwen2.5-0.5B + LoRA) | 0,5B + 8,8M | no disponible | 84,9 % | apache-2.0 | Hugging Face |
-| Qwen2.5-0.5B-Instruct sin ajuste | 0,5B | no disponible | 50,7 % | apache-2.0 | Hugging Face |
-| Qwen2.5-3B-Instruct sin ajuste | 3B | no disponible | 57,3 % | apache-2.0 | Hugging Face |
+| Modelo | Parámetros | Licencia | Ajuste al dominio | Resultado del autor |
+|---|---|---|---|---|
+| Este adaptador (LoRA sobre Qwen2.5-0.5B-Instruct) | 0,5B base + 8,8M entrenables (1,75 %) | Apache 2.0 | LoRA específico para text-to-SQL | 84,9 % de exactitud de ejecución |
+| Qwen2.5-0.5B-Instruct (base, sin ejemplos) | 0,5B | Apache 2.0 | Base generalista | 50,7 % de exactitud de ejecución |
+| Qwen2.5-0.5B-Instruct (base, 8 ejemplos en el prompt) | 0,5B | Apache 2.0 | Few-shot en el prompt | 56,0 % de exactitud de ejecución |
+| Qwen2.5-3B-Instruct (sin ejemplos) | 3B | Apache 2.0 | Base generalista de mayor tamaño | 57,3 % de exactitud de ejecución |
+| Qwen2.5-3B-Instruct (8 ejemplos en el prompt) | 3B | Apache 2.0 | Few-shot en el prompt | 60,9 % de exactitud de ejecución |
 
-No se dispone de datos de otros adaptadores text-to-SQL comparables en la informacion proporcionada. La comparativa se limita a los modelos evaluados por el autor bajo el mismo protocolo.
+No se han encontrado otros modelos comparables documentados en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado solo con preguntas de una unica tabla y esquemas cortos; no evaluado en joins multi-tabla ni en esquemas largos.
-- Solo cubre el dialecto SQLite; no se ha evaluado en otros dialectos como PostgreSQL, MySQL o T-SQL.
-- Parte de la mejora refleja convenciones del dataset WikiSQL/sql-create-context, por lo que la transferencia a bases con convenciones distintas puede ser menor.
-- El autor advierte explicitamente que no debe apuntarse a una base de datos de produccion sin revision humana del SQL generado.
-- Riesgo de alucinacion: puede generar columnas o valores inexistentes en el esquema, aunque la tasa de SQL valido reportada es del 98,8 %.
-- Sesgos conocidos: no documentados en la informacion disponible; hereda los del modelo base Qwen2.5-0.5B-Instruct.
-- Limitacion de idioma: el ajuste esta orientado al ingles; el rendimiento en castellano no esta evaluado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base y del dataset de entrenamiento.
-- El adaptador requiere el formato de prompt exacto del entrenamiento (mensaje de sistema y usuario con esquema y pregunta); otros formatos pueden degradar el rendimiento.
+- Entrenado solo con preguntas de una sola tabla y esquemas cortos; no se ha evaluado con joins entre varias tablas ni con esquemas largos.
+- No se ha evaluado con dialectos SQL distintos de SQLite, por lo que no cabe esperar buenos resultados en PostgreSQL, MySQL, T-SQL u otros.
+- Solo inglés (`en`): las preguntas y los valores literales deben estar en inglés para el rendimiento observado.
+- Según el autor, parte de la mejora refleja convenciones del conjunto de datos (copiar valores literales tal cual se escriben en la pregunta) que transfieren menos a bases de datos con convenciones diferentes.
+- Riesgo de alucinación en identificadores, nombres de tabla o literales fuera de la distribución de sql-create-context; muchos fallos restantes en la evaluación se deben a ruido en el SQL de referencia de WikiSQL.
+- Riesgo de sesgo del conjunto de train (sql-create-context, derivado de WikiSQL): dominios, estilos de esquema y tipos de pregunta limitados.
+- El autor indica que no debe apuntarse a una base de datos en producción sin revisión del SQL generado; se recomienda validar las consultas antes de ejecutarlas.
+- La licencia del adaptador es Apache 2.0, pero el uso debe respetar también la licencia del modelo base Qwen2.5-0.5B-Instruct.
+- El formato de prompt (mensaje de sistema + mensaje de usuario con el esquema y la pregunta) debe seguirse tal como se usó en el entrenamiento; otros formatos pueden degradar el rendimiento.
+- El repositorio aparece con tamaño 0,0 GB en la información de Hugging Face; conviene verificar el contenido real de los ficheros antes de usarlo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/khush-ahuja/qwen2.5-0.5b-text2sql-lora
-- Repositorio GitHub (codigo, entrenamiento y evaluacion): https://github.com/khush-ahuja/Text2SQL-LoRA
-- Dataset de entrenamiento: https://huggingface.co/datasets/b-mc2/sql-create-context
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
+- [Ficha del modelo en Hugging Face](https://huggingface.co/khush-ahuja/qwen2.5-0.5b-text2sql-lora)
+- [Código, entrenamiento y evaluación en GitHub](https://github.com/khush-ahuja/Text2SQL-LoRA)
+- [Modelo base Qwen/Qwen2.5-0.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct)
+- [Conjunto de datos b-mc2/sql-create-context](https://huggingface.co/datasets/b-mc2/sql-create-context)

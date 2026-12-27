@@ -2,102 +2,110 @@
 
 ## Resumen
 
-Mangaba-Zero-Ferramentas-14B es un adaptador LoRA publicado por Mangaba AI sobre el modelo base Qwen/Qwen3-14B, orientado específicamente a la llamada de herramientas (tool calling y function calling) en contextos de agentes. No es un modelo entrenado desde cero: es un ajuste fino supervisado (SFT) con LoRA que modifica el comportamiento del base para tres tareas concretas: seleccionar la función correcta, rellenar correctamente sus argumentos y abstenerse de invocar herramientas cuando la petición no lo requiere.
+Mangaba-Zero-Ferramentas-14B es un adaptador LoRA de la familIa Mangaba AI, construido sobre el modelo base Qwen/Qwen3-14B. Su proposito concreto es especializar al modelo en la llamada de herramientas (tool calling / function calling): elegir la funcion correcta, rellenar los argumentos con exactitud y abstenerse de invocar herramienta cuando la peticion no la requiere. El adaptador ha sido entrenado por Mangaba AI (Brasil) mediante SFT con LoRA.
 
-El adaptador se entrenó con datos públicos de function calling (Hermes function-calling v1, xLAM function-calling 60k y xLAM irrelevance) sin datos de clientes, en una sola época sobre 2 GPUs L40S. El autor reporta mejoras medibles frente al base en una evaluación propia de 45 casos fuera del conjunto de entrenamiento: la tasa de acierto en selección de herramienta pasa del 97 % al 100 %, la exactitud en la llamada del 80 % al 90 % y la abstención en casos sin herramienta adecuada se mantiene en el 100 %.
+Es relevante porque aborda uno de los fallos mas frecuentes en pipelines de agentes: la llamada espurea o el relleno incorrecto de argumentos. El autor reporta mejoras medibles frente al modelo base en un conjunto de evaluacion propio (30 casos de llamada con herramienta y 15 casos sin herramienta adecuada, fuera de entrenamiento), pasando de 97% a 100% en seleccion de herramienta correcta y de 80% a 90% en llamada exacta, manteniendo el 100% de abstencion correcta.
 
-Su relevancia radica en que demuestra un patrón económico de especialización: en lugar de entrenar un modelo agéntico completo, se parte de un Qwen3-14B ya competente y se añade un adaptador ligero (el repositorio ocupa 0,1 GB) con licencia Apache-2.0, lo que facilita el despliegue on-premises en Brasil con foco en portugués y agentes empresariales.
+El adaptador se publica como PEFT (repo de 0,1 GB), con licencia Apache-2.0, soporte para portugues y ingles, y esta pensado para despliegue on-premises en infraestructura brasileña.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer denso (modelo base Qwen/Qwen3-14B) |
-| Parametros totales | aproximadamente 14 B en el modelo base; adaptador LoRA configurado con r=16 y alpha=32 (número exacto de parámetros del adaptador: no disponible) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la ficha (heredada del base Qwen3-14B) |
-| Tipos de cuantizacion | no disponible (al ser LoRA, deberá cuantizarse el base fusionado o usar cuantización del base; no se documentan formatos concretos) |
-| Idiomas soportados | portugués (pt, pt-br) e inglés (en) |
+| Arquitectura | LoRA (PEFT) sobre Qwen/Qwen3-14B (transformer denso) |
+| Parametros totales | 14B (corresponden al modelo base Qwen3-14B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (heredada del modelo base; el autor no la especifica) |
+| Tipos de cuantizacion | no disponible (el adaptador se distribuye en precision de entrenamiento; aplicable cuantizacion del base no documentada) |
+| Idiomas soportados | pt, en (portugues e ingles) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA; librería `peft`) |
+| Formato de pesos | safetensors (adaptador LoRA via PEFT) |
+| Modelo base | Qwen/Qwen3-14B |
+| Hiperparametros LoRA | r=16, alpha=32, lr=1e-4, 1 epoca |
+| Dataset de entrenamiento | mangaba-ai/mangaba-ferramentas-sft |
+| Tamano del repositorio | 0,1 GB |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA (PEFT) montado sobre Qwen/Qwen3-14B, un transformer denso de aproximadamente 14 mil millones de parámetros. El adaptador está configurado con rango 16 y alpha 32, y se ha entrenado con un learning rate de 1e-4 durante una sola época en dos GPUs NVIDIA L40S. El ajuste se hizo con SFT (supervised fine-tuning) sobre el dataset propio mangaba-ai/mangaba-ferramentas-sft, que a su vez se compone de datos abiertos: Hermes function-calling v1 (Apache-2.0), xLAM function-calling 60k y xLAM irrelevance (CC-BY-4.0). No se usaron datos de clientes. No se indica si hubo etapas de RLHF o DPO posteriores; la información disponible solo menciona SFT con LoRA.
+El modelo es un adaptador LoRA (PEFT) acoplado al transformer denso Qwen3-14B. No redefine la arquitectura base: la especializacion se limita a los rangos de adaptacion con r=16 y alpha=32, entrenados durante una unica epoca con tasa de aprendizaje 1e-4. El entrenamiento se realizo por SFT en dos GPUs NVIDIA L40S en Brasil.
 
-La innovación técnica es de proceso más que de arquitectura: el objetivo del ajuste es triple — call selection, argument grounding y abstention — y se mide explícitamente sobre casos sin herramienta pertinente para evitar invocaciones espurias. Esa métrica de "no llamó cuando no debía" (100 % tanto en base como en ajustado) es la que diferencia este adaptador de muchos ajustes de function calling centrados solo en el formato. No se documentan técnicas como decodificación especulativa ni atención lineal; al heredar el base Qwen3-14B, el modelo conserva las capacidades de razonamiento y generación del original.
+Los datos de entrenamiento son abiertos y de terceros: Hermes function-calling v1 (Apache-2.0), xLAM function-calling 60k y xLAM irrelevance (CC-BY-4.0). El autor declara que no se ha usado dato de cliente alguno. El conjunto xLAM irrelevance resulta clave para la tarea de abstencion: entrena al modelo a no invocar herramientas en peticiones que no las requieren. El pipeline de evaluacion reporta tres metricas: seleccion de la herramienta correcta, llamada exacta (argumentos incluidos) y abstencion correcta cuando procede, medidas sobre 30 casos con herramienta y 15 sin herramienta adecuada fuera del conjunto de entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto en portugués y en inglés, con especial calidad declarada en portugués de Brasil.
-- Tool calling y function calling: selección de función correcta y generación exacta de argumentos en formato JSON según el esquema.
-- Capacidad de abstención: cuando la petición no corresponde a ninguna herramienta disponible, el modelo no emite llamadas (100 % de acierto en 15 casos de prueba fuera de entrenamiento).
-- Soporte de flujos de agentes: razonamiento multi-paso con invocaciones encadenadas de herramientas, heredado del base Qwen3-14B.
-- Conversación multi-turno, al ser un modelo de generación de texto conversacional.
-- Razonamiento y matemáticas: capacidades herdadas del base Qwen3-14B (no re-evaluadas específicamente para este adaptador).
-- Capacidades de visión y audio: no disponibles (el base no las incluye).
-- Modo "thinking": no se documenta en la ficha del adaptador; el base Qwen3-14B puede soportarlo, pero no hay evidencia de rendimiento tras el ajuste.
+- Generacion de texto conversacional en portugues (pt-br) e ingles.
+- Llamada de herramientas (tool calling) y function calling: seleccion de funcion y rellenado de argumentos.
+- Capacidad de abstencion: no invocar herramienta cuando la peticion no la requiere.
+- Razonamiento en multiples pasos orientado a agentes, heredado del modelo Qwen3-14B base.
+- Generacion de codigo como capacidad heredada de Qwen3-14B (no es la especializacion del adaptador).
+- Modo de razonamiento del base mediante etiquetas think (heredado; el adaptador no documenta cambios).
+- Multilingue: portugues e ingles documentados.
 
 ## Casos de uso
 
-- Atención al cliente automatizada con agentes: el modelo decide si la consulta requiere una herramienta (consultar pedido, abrir ticket, recuperar factura) y construye los argumentos correctos; su fiabilidad de abstención evita llamadas innecesarias a sistemas internos.
-- Orquestación de agentes de back office: en flujos con decenas de funciones disponibles (facturación, RR. HH., logística), el adaptador selecciona la función correcta con alta tasa de acierto y rellena parámetros, reduciendo errores de esquema en pipelines de producción.
-- Automatización de integraciones CRM/ERP en portugués: el foco del ajuste en pt-br y en datos xLAM/Hermes lo hace adecuado para asistentes que interpretan peticiones coloquiales en portugués brasileño y las traducen a llamadas a API REST internas.
-- Enrutado de consultas en sistemas RAG: el modelo puede usarse como "router" que decide si una pregunta debe ir a búsqueda documental, a una base de datos estructurada o responderse directamente, evitando recuperaciones innecesarias.
-- Agentes de automatización de tareas dentro de IDEs o asistentes de código: invocación de herramientas como ejecutar tests, consultar documentación o crear issues, con generación de argumentos validable contra JSON Schema.
-- Despliegue soberano on-premises en empresas brasileñas: al ser un adaptador Apache-2.0 de bajo coste sobre un base abierto, encaja en entornos con requisitos de propiedad de datos que no admiten dependencias de APIs de terceros, tal como promueve el autor.
-- Servicios de soporte en inglés y portugués con presupuesto de cómputo limitado: al poder servir el base con cuantización estándar y fusionar el adaptador, el coste por instancia es menor que usar un modelo agéntico específicamente entrenado de mayor tamaño.
+- Orquestacion de agentes con LLM en produccion: el adaptador mejora la precision de seleccion de herramienta y el relleno de argumentos, reduciendo llamadas erroneas en flujos de agentes multi-paso. Adecuado por su especializacion explicita en function calling.
+- Automatizacion de back-office con herramientas internas: sobre Qwen3-14B permite enrutar peticiones hacia APIs de CRM, ERP o calendario, con el beneficio de abstencion cuando el usuario plantea una pregunta que no requiere accion.
+- Atencion al cliente en portugues de Brasil: conversaciones multi-turno en pt-br con derivacion a herramientas (consulta de pedido, ticket, estado de cuenta) sobre infraestructura on-premises en Brasil, alineado con el posicionamiento de IA soberana del autor.
+- Pipelines RAG con re-ranking por herramienta: cuando el sistema dispone de varias funciones de recuperacion, el adaptador decide cual invocar y con que query, y no invoca ninguna si la consulta se responde con contexto ya recuperado.
+- Control de dispositivos o sistemas IoT con comandos en linguaje natural: traduccion de ordenes a llamadas de funcion con argumentos estructurados, con proteccion frente a ejecuciones espurias gracias a la alta tasa de abstencion.
+- Evaluacion y benchmark de function calling: el adaptador sirve como referencia para medir el impacto de un SFT ligero (una epoca, LoRA r=16) sobre la precision de tool calling respecto del base Qwen3-14B.
+- Despliegue regulado con requisitos de datos en territory: al poder ejecutarse on-premises con el base Qwen3-14B y un adaptador de 0,1 GB, encaja en escenarios que exigen residencia de datos en Brasil y licencia permisiva (Apache-2.0).
 
 ## Benchmarks y rendimiento
 
-El autor reporta una evaluación propia de 45 casos fuera del conjunto de entrenamiento (30 con herramienta aplicable y 15 sin herramienta adecuada). No hay resultados de benchmarks estándar como MMLU, HumanEval o GSM8K en la información disponible.
+El autor publica una evaluacion propia de llamada de herramientas (30 casos con herramienta y 15 casos sin herramienta adecuada, fuera de entrenamiento). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, BFCL, etc.) en la informacion disponible.
 
-| Métrica | Original (Qwen3-14B) | Ajustado (Mangaba-Zero-Ferramentas-14B) |
+| Metrica | Qwen3-14B original | Adaptador ajustado |
 |---|---|---|
-| Selección correcta de herramienta | 97 % | 100 % |
-| Llamada con argumentos exactos | 80 % | 90 % |
-| Abstención cuando no hubo herramienta (no llamada incorrecta) | 100 % | 100 % |
-| Evaluación | 45 casos, fuera de entrenamiento (30 con herramienta + 15 sin) | misma evaluación |
+| Herramienta correcta | 97% | 100% |
+| Llamada exacta | 80% | 90% |
+| No llamo cuando no debia | 100% | 100% |
 
-No se han publicado resultados de benchmarks adicionales en la información disponible.
+Nota: la evaluacion es de tamano reducido (45 casos) y de construccion propia del autor; no es comparable directamente con BFCL ni con otras suites publicas de function calling.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia sobre el modelo base (Qwen3-14B denso): ~28 GB en FP16/BF16; ~15-16 GB en 8 bits; ~9-10 GB en cuantización de 4 bits tipo GGUF Q4. El adaptador LoRA añade muy poco (repositorio de 0,1 GB), pero su fusión no es opcional si se cuantiza el modelo.
-- GPU recomendadas: NVIDIA A100 40/80 GB, H100, L40S (el autor entrenó con 2× L40S) para inferencia en BF16 sin comprimir; para 4 bits, GPU consumer de 12-16 GB (RTX 3060 12 GB, RTX 4070, RTX 4090) pueden servir en función del backend.
-- GPU consumer: cabe en modelos de 12 GB o más con cuantización de 4 bits; en 8 bits requiere franja de 16 GB (RTX 4090, RTX 5070 Ti o similares).
-- Opciones de despliegue: vLLM (con soporte PEFT o con el adaptador fusionado), Hugging Face TGI, llama.cpp (tras fusionar el adaptador y convertir a GGUF), Ollama si se publica una variante GGUF; el repositorio usa `peft`, por lo que en producción conviene fusionar el LoRA con el base antes de servir.
-- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
+- El adaptador LoRA ocupa 0,1 GB y se usa junto con el modelo base Qwen3-14B; los requisitos reales los marca el base.
+- Inferencia en precision completa (BF16) de un base de 14B: del orden de 28-30 GB de VRAM solo en pesos, mas memoria para KV cache; encaja en A100 40/80 GB, H100, L40S o similares.
+- En consumer GPU: con cuantizacion de 4 bits (por ejemplo, GGUF Q4_K_M o AWQ) el base de 14B ronda 8-10 GB, por lo que cabe en RTX 4090 (24 GB) y, con margen justo, en RTX 3090. En GPUs de 12-16 GB solo con cuantizaciones agresivas (3-4 bits) y contextos cortos.
+- El adaptador se distribuye como PEFT: la carga requiere transformers + peft y fusionar el LoRA sobre el base para usar formatos estandar.
+- Opciones de despliegue: transformers con peft, fusion y exportacion a vLLM o TGI; para llama.cpp/Ollama/GGUF es necesario fusionar primero el adaptador sobre el base y cuantizar.
+- Latencia y throughput: no disponibles en la informacion proporcionada. El entrenamiento se hizo en 2x L40S, pero el autor no publica cifras de inferencia.
+- Nota importante: la model card no documenta si existen exportaciones GGUF con el adaptador ya aplicado; se distribuye solo el adaptador.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Especialización | Contexto | Licencia | Notas |
+| Modelo | Base / tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mangaba-Zero-Ferramentas-14B | ~14 B + LoRA | Tool calling (pt-br/en) | Heredado del base (no disponible en la ficha) | Apache-2.0 | 100 % selección, 90 % argumentos, 100 % abstención en test propio |
-| Qwen/Qwen3-14B (base) | ~14 B | Uso general | Según el base | Apache-2.0 | 97 % selección, 80 % argumentos, 100 % abstención en el mismo test |
-| Modelos xLAM (family) | Varios tamaños | Function calling | Depende de variante | Apache-2.0 / CC-BY-4.0 | Usados como datos de entrenamiento; comparación directa no disponible |
-| Hermes function-calling (v1) | Varios tamaños | Function calling | Depende de variante | Apache-2.0 | Usados como datos de entrenamiento; comparación directa no disponible |
+| Mangaba-Zero-Ferramentas-14B | LoRA sobre Qwen3-14B | 14B (base) | no disponible | Apache-2.0 | HF (repo PEFT, 0,1 GB) |
+| Qwen/Qwen3-14B | Denso, sin adaptador | 14B | no disponible en esta ficha | Apache-2.0 | HF |
+| Hermes function-calling (base de datos) | Referencia de datos, no modelo | no aplica | no aplica | Apache-2.0 (dataset) | HF |
+| xLAM function-calling | Datos y modelos de function calling de Salesforce | no disponible | no disponible | CC-BY-4.0 (dataset) | HF |
 
-La comparación se limita al test propio del autor; no hay datos públicos de benchmarks para situar este adaptador frente a los modelos xLAM o Hermes originales.
+No se dispone de datos de comparacion con modelos LoRA equivalentes de tool calling en la informacion proporcionada. Comparacion relevante disponible: frente al base Qwen3-14B, el adaptador sube la llamada exacta del 80% al 90% y la seleccion correcta del 97% al 100%, sin degradar la abstencion (100% en ambos) en la evaluacion del autor.
 
 ## Limitaciones y advertencias
 
-- Evaluación de alcance limitado: el único dato de rendimiento proviene de 45 casos propios fuera del entrenamiento del autor, sin benchmarks estándar ni protocolo reproducible publicado.
-- Riesgo de alucinación en argumentos: aunque la exactitud de argumentos sube del 80 % al 90 %, un 10 % de llamadas sigue sin ser exacta, lo que obliga a validar contra JSON Schema en producción.
-- Idiomas: la evaluación se centra en portugués (pt-br) e inglés; el adaptador no está verificado en castellano ni en otros idiomas.
-- Herramientas no vistas en entrenamiento: el adaptador se ajustó con un conjunto de datos público (Hermes, xLAM); no hay evidencia de generalización robusta a esquemas de herramientas propios.
-- Cuantización: no se publican resultados para variantes cuantizadas; el rendimiento del adaptador en 4 bits puede degradarse y no está medido.
-- Licencia: el adaptador y el base son Apache-2.0, lo que permite uso comercial con atribución; los datasets de entrenamiento tienen condiciones propias (Hermes Apache-2.0, xLAM CC-BY-4.0) que conviene revisar si se redistribuyen datos derivados.
-- Autor: Mangaba AI está "em constituição" según la model card; la titularidad está registrada a nombre del fundador (Dheiver Santos) hasta la apertura del CNPJ, lo que puede afectar a la seguridad jurídica en uso empresarial.
-- Repositorio con 61 descargas y 0 likes: estadísticas muy reducidas, sin validación comunitaria todavía.
-- No se documenta manejo de prompt injection sobre herramientas; en agentes expuestos a entrada de usuario conviene aplicar capas sanitizadoras.
+- Evaluacion pequena: 45 casos en total, de elaboracion propia y fuera de entrenamiento; no hay validacion independiente ni resultados en suites estandar de function calling.
+- Idiomas: solo se documentan portugues e ingles; el comportamiento en otras lenguas es desconocido.
+- No se documenta la longitud de contexto efectiva del modelo ajustado; conviene verificar en el base Qwen3-14B antes de disenar pipelines con ventanas largas.
+- Riesgo de alucinacion: aunque la metrica de abstencion es 100% en el conjunto del autor, no hay garantia de que se mantenga fuera de la distribucion de entrenamiento; en produccion deberian anadirse validaciones de esquema de argumentos.
+- Sesgos: los datos provienen de conjuntos publicos (Hermes, xLAM) sin evaluacion de sesgo documentada por el autor.
+- Licencia: Apache-2.0 en el adaptador, pero los datos de entrenamiento incluyen xLAM bajo CC-BY-4.0, que exige atribucion en derivados; revisar obligaciones de atribucion antes de redistribuir.
+- Propiedad intelectual: el autor declara titularidad del ajuste y los pesos resultantes a nombre de Mangaba AI Tecnologia Ltda (CNPJ 70.775.230/0001-08) y del fundador Dheiver Santos, con cesion a la empresa.
+- Muy pocas descargas (68) y 0 likes en la fecha de consulta: adopcion reducida, sin evidencia de uso en produccion por terceros.
+- No es un modelo autonomo: requiere cargar y fusionar el base Qwen3-14B, con las obligaciones de licencia de este.
+- El adaptador no documenta si se han mantenido las capacidades generales del base tras el SFT de una epoca; conviene evaluar regresion en tareas generales antes de sustituir al base en produccion.
+- Los literales de razonamiento del base (etiquetas think) no se documentan como modificados por el adaptador; si se despliega en un framework que interpreta dichas etiquetas, verificar compatibilidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face del modelo: https://huggingface.co/mangaba-ai/Mangaba-Zero-Ferramentas-14B
-- Modelo base Qwen/Qwen3-14B: https://huggingface.co/Qwen/Qwen3-14B
-- Dataset de entrenamiento: mangaba-ai/mangaba-ferramentas-sft (referenciado en la ficha; no se proporcionó URL directa)
-- Colección de agentes y tool-calling de Mangaba AI: https://huggingface.co/collections/mangaba-ai/mangaba-ai-agentes-e-chamada-de-ferramentas-6b0c19ce2cbcb3cea9a42efc
-- Organización en Hugging Face: https://huggingface.co/mangaba-ai
-- Web del autor: https://mangaba.ia.br / https://www.mangaba.ia.br
-- Otras fuentes (papers, blogs, demos): no disponibles.
+- Modelo en Hugging Face: https://huggingface.co/mangaba-ai/Mangaba-Zero-Ferramentas-14B
+- Modelo base: https://huggingface.co/Qwen/Qwen3-14B
+- Coleccion de agentes y llamada de herramientas: https://huggingface.co/collections/mangaba-ai/mangaba-ai-agentes-e-chamada-de-ferramentas-6b0c19ce2cbcb3cea9a42efc
+- Organizacion Mangaba AI: https://huggingface.co/mangaba-ai
+- Dataset de entrenamiento: https://huggingface.co/datasets/mangaba-ai/mangaba-ferramentas-sft
+- Sitio del autor: https://www.mangaba.ia.br
+- Imagen de cabecera: https://huggingface.co/spaces/mangaba-ai/README/resolve/main/faixa-agt.png
+- Papers y blogs adicionales: no disponibles en la informacion proporcionada.

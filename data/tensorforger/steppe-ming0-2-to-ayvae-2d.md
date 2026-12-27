@@ -2,93 +2,113 @@
 
 ## Resumen
 
-Steppe-Ming0.2-to-AyVAE-2D es un traductor de latentes (*latent translator*) desarrollado por TensorForger que convierte latentes de los modelos Ming-Image (versiones 0.1 Design, 0.2 Design y 0.2 Design-Layer) y de Qwen-Image-Layered al espacio latente del VAE AyVAE-2D. No es un modelo generativo de imagenes en sentido estricto, sino un modulo de traduccion entre dos representaciones latentes: recibe un tensor de 16 canales y lo transforma en uno de 48 canales, manteniendo fijas las dimensiones espaciales originales (H/8 x W/8). Los 48 canales resultantes incluyen 32 canales de color y 16 canales de opacidad, lo que permite obtener directamente imagenes RGBA con canal alfa.
+Steppe · Ming-Image 0.2 → AyVAE-2D es un traductor de latentes de 100M de parametros publicado por TensorForger. Su funcion es convertir latentes generados por los modelos Ming-Image 0.2 Design, Ming-Image 0.2 Design-Layer, Ming-Image 0.1 Design y Qwen-Image-Layered (espacio de 16 canales, resolucion H/8 × W/8) al espacio latente del VAE AyVAE-2D, de 48 canales, donde 32 canales codifican color y 16 codifican opacidad. El resultado permite decodificar directamente a PNG con canal alfa sin reentrenar ni volver a muestrear el modelo generador.
 
-El modelo esta disenado para integrarse en flujos de ComfyUI mediante el nodo Steppe Translate Latent, y su relevancia practica reside en que desbloquea la generacion de recortes con transparencia (cutouts RGBA) a partir de modelos que originalmente producen latentes sin canal alfa, ademas de habilitar el reescalado latente mediante el modelo complementario Steppe-AyVAE-2D. El repositorio ocupa 0,5 GB y la licencia es MIT.
+La pieza clave es que transporta color y opacidad de forma conjunta, de modo que un recorte generado por un modelo de capas puede llegar a un RGBA PNG o pasar antes por un upscaler latente. Se distribuye como safetensors de un solo paso (variante `steppe_ming_0_2_to_ayvae_2d_100M_1step.safetensors`) para el nodo Steppe Translate Latent de ComfyUI-Steppe 2.1, y esta disenado para encadenarse con Steppe-AyVAE-2D (Recursive 500M) para reescalados de 2× y 4×.
+
+Es relevante porque resuelve el problema practico del desacoplamiento entre VAEs en pipelines de imagen por capas: en lugar de forzar al generador a trabajar en el espacio de un VAE distinto, se inserta un traductor ligero entre ambos. El repo ocupa 0,5 GB y la licencia es MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Traductor de latentes (no disponible la arquitectura interna detallada) |
-| Parametros totales | No disponible (el archivo de pesos principal es `steppe_ming_0_2_to_ayvae_2d_100M_1step.safetensors`, aproximadamente 100M segun el nombre) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de imagen, no de texto) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
+| Arquitectura | Traductor de latentes (latent-to-latent) de 100M de parametros, disenado para operar en ComfyUI |
+| Parametros totales | 100M (segun el nombre del fichero de pesos `..._100M_1step.safetensors`) |
+| Parametros activos | no disponible (no consta que sea un modelo MoE) |
+| Longitud de contexto | no disponible (modelo de imagen, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos en bf16 segun el ecosistema Ming-Image; el repo no detalla variantes cuantizadas) |
+| Idiomas soportados | no disponible (no aplica: modelo de imagen) |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
+| Dimension latente de entrada | 16 canales, H/8 × W/8 |
+| Dimension latente de salida | 48 canales (32 color + 16 opacidad), H/8 × W/8 |
+| Pasos de inferencia | 1 paso (variante `_1step`), con ejemplos tambien de 4 pasos |
+| Pipeline declarado | image-to-image |
+| Tamano del repositorio | 0,5 GB |
+| Fecha de creacion | 2026-12-21 |
+| Ultima actualizacion | 2026-12-26 |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del traductor (tipo de red, numero de capas, mecanismo de atencion o convolution). Lo que si se especifica es su interfaz funcional: mapea un tensor de entrada de forma `[B, 16, H/8, W/8]` a un tensor de salida `[B, 48, H/8, W/8]`, preservando la resolucion espacial. Los 16 canales de entrada corresponden al espacio latente compartido por Ming-Image Design y Qwen-Image-Layered (que emplean un VAE RGBA), y los 48 canales de salida corresponden al espacio latente de AyVAE-2D.
+Se trata de un traductor de latentes, no de un modelo generativo completo: mapea `[B, 16, H/8, W/8]` a `[B, 48, H/8, W/8]` manteniendo fijas la anchura y la altura originales. El modelo no reconstruye la imagen en espacio de pixeles, sino que transforma el latente de origen al espacio de 48 canales de AyVAE-2D, donde los 16 canales adicionales representan la canal de opacidad. La arquitectura interna concreta (tipo de bloques, atencion o convolucion) no se detalla en la informacion disponible.
 
-El modelo se distribuye en variantes de uno y cuatro pasos (`1step` y `4step`), lo que sugiere un entrenamiento orientado a destilacion o a inferencia rapida con pocos pasos de muestreo. La model card indica que el traductor de un paso ignora los parametros de *guidance* y que, para uso manual, debe configurarse con `steps=0`, `hff=-1` y `guidance=1`. No se han publicado datos sobre volumen de entrenamiento, composicion del dataset ni uso de tecnicas como RLHF o DPO (no aplicables a este tipo de modelo).
+El entrenamiento se orienta a la compatibilidad con el ecosistema: los modelos Ming-Image Design y Qwen-Image-Layered comparten el VAE RGBA de 48 canales, por lo que el traductor cubre la entrada de 16 canales de los modelos Ming-Image y de Qwen-Image-Layered. La variante publicada funciona en 1 paso; la documentacion indica que los pasos, `hff` y `guidance` deben quedarse en `steps=0`, `hff=-1`, `guidance=1`, porque el traductor de un paso ignora la guia. Se documentan tambien ejemplos con traductor de 4 pasos y con HFF en valores como 0,81 y 0,84 (parametro del upscaler, no del traductor). No se publican datos sobre el numero de tokens, composicion del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Traduccion de latentes entre espacios: convierte latentes de Ming-Image 0.1 Design, Ming-Image 0.2 Design, Ming-Image 0.2 Design-Layer y Qwen-Image-Layered al espacio de AyVAE-2D.
-- Generacion de imagenes RGBA: el latente de salida incluye 16 canales de opacidad junto a 32 canales de color, lo que permite decodificar directamente PNG con transparencia.
-- Soporte de capas: en el caso de modelos por capas (Design-Layer, Qwen-Image-Layered), se debe seleccionar una capa del stack antes de traducir.
-- Compatibilidad con reescalado latente: el latente traducido puede pasar por el modelo complementario Steppe-AyVAE-2D para realizar ampliaciones de 2x (una pasada) o 4x (dos pasadas) sin volver a ejecutar el generador.
-- Integracion en ComfyUI: nodos Steppe Translate Latent, Load Steppe Translator, Load AyVAE, AyVAE Decode y Steppe Upscale Latent.
-- Salida dual: imagen RGBA y mascara de ComfyUI (donde el blanco indica transparencia).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues (no es un modelo de lenguaje).
+- Traduccion de latentes 16 → 48 canales entre Ming-Image 0.2 Design, 0.2 Design-Layer, 0.1 Design y Qwen-Image-Layered hacia AyVAE-2D, sin alterar las dimensiones espaciales.
+- Carga conjunta de color (32 canales) y opacidad (16 canales), habilitando decodificacion directa a PNG RGBA mediante `decode_alpha`.
+- Salida opcional de mascara de opacidad nativa de ComfyUI (el blanco indica transparencia), aprovechable en composicion posterior.
+- Compatibilidad con seleccion de una sola capa antes de la traduccion cuando la entrada proviene de una pila de capas de Qwen-Image-Layered.
+- Traduccion en 1 paso, con variante de 4 pasos documentada para mayor fidelidad.
+- Encadenamiento con `Steppe Upscale Latent` (Recursive 500M de Steppe-AyVAE-2D) para 2× y 4×, manteniendo el generador ejecutandose una sola vez.
+- Integracion con ComfyUI via ComfyUI-Steppe 2.1, instalable desde ComfyUI-Manager o con `comfy node install steppe`, y carga automatica de pesos en el primer uso.
+- Capacidad de trabajar tanto con latentes de imagen generada como con latentes de una fotografia codificada con `ming_image_vae_bf16.safetensors` (flujo RGB opaco).
 
 ## Casos de uso
 
-- Recortes con transparencia para diseno grafico: a partir de una muestra generada con Ming-Image Design, el traductor produce un latente con canal alfa que se decodifica como PNG RGBA, listo para componerse sobre fondos arbitrarios sin trabajo manual de segmentacion.
-- Ampliacion de imagenes generadas: encadenando el traductor con Steppe-AyVAE-2D se obtienen ampliaciones de 2x o 4x del latente sin regenerar la imagen, lo que reduce coste computacional frente a un nuevo muestreo a mayor resolucion.
-- Integracion en pipelines de ComfyUI: los nodos Steppe permiten insertar la traduccion y el reescalado en flujos existentes de generacion con Ming-Image o Qwen-Image-Layered, descargando los pesos automaticamente en el primer uso.
-- Extraccion de capas individuales: en modelos por capas (Design-Layer, Qwen-Image-Layered), permite exportar una capa concreta como RGBA independiente para composicion por capas en herramientas de edicion.
-- Flujos de imagen a imagen con transparencia: a partir de una fotografia codificada con el VAE de Ming-Image, el traductor y el upscaler generan una version ampliada; la model card muestra un ejemplo con una scooter blanca sobre estuco naranja.
-- Prototipado de assets para videojuegos o interfaces: la salida RGBA directa evita pasos intermedios de recorte y permite generar sprites o elementos de UI con transparencia a partir de modelos generativos.
-- Comparacion de decodificadores: el traductor permite evaluar la calidad de AyVAE-2D frente al decodificador nativo de Ming-Image sobre el mismo latente, util para decidir que VAE usar en produccion.
+- Generacion de recortes con transparencia: a partir de una muestra de Ming-Image 0.2 Design-Layer, se selecciona una capa, se traduce al espacio AyVAE-2D y se decodifica con `decode_alpha` para obtener un PNG RGBA listo para composicion. Es adecuado porque el traductor transporta los canales de opacidad junto con los de color.
+- Upscaling de assets en pipeline unico: se genera una imagen, se traduce una sola vez y se aplica dos pasadas de Recursive 500M con `repeats=2` para obtener 4× sin reejecutar el modelo generador, lo que reduce el coste de generacion en produccion.
+- Migracion de pilas de capas de Qwen-Image-Layered: cada capa se traduce por separado y se decodifica en RGBA, permitiendo reconstruir composiciones multicapa con alfa real en lugar de mascaras aproximadas.
+- Reconstruccion de fotografias: el flujo documentado con `Load Image → VAE Encode` usando `ming_image_vae_bf16.safetensors` sobre una imagen de 608×832 y posterior traduccion y reescalado a 1216×1664 muestra que el modelo sirve para ampliar fotos reales manteniendo coherencia en lineas repetidas.
+- Produccion de assets para ComfyUI: los workflows JSON incluidos y las tarjetas PNG a tamano completo permiten arrastrar y soltar en el canvas, lo que agiliza el prototipado de material grafico con transparencia en equipos que ya trabajan con el nodo Steppe.
+- Prototipado de interfaces y material de merchandising: la combinacion de recorte RGBA y reescalado 2×/4× es utilisable para iconografia, pegatinas o estampados donde se requiere fondo transparente y bordes limpios.
+- Evaluacion comparativa de VAEs: el propio autor documenta galerias con recortes emparejados frente a una ampliacion bicubica del decode nativo, por lo que el modelo sirve como referencia tecnica para medir el impacto de cambiar de espacio latente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye comparaciones visuales cualitativas (reyes pescadores, refresco de melocoton, reloj de bolsillo alado, galeon, scooter) con valores de HFF del upscaler (por ejemplo, 0,81 a 0,69 en el ejemplo del rey pescador), pero no tablas de metricas estandar como FID, PSNR o SSIM.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card aporta valores de parametros operativos de los ejemplos (HFF 0,81 y 0,84, guidance 1 y 1,1, 1 y 4 pasos de traductor, Recursive 500M con nivel High), pero no cifras de metricas cuantitativas como PSNR, SSIM, LPIPS ni FID.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 0,5 GB y el archivo de pesos principal ronda los 100M de parametros, por lo que la huella de memoria del traductor es pequena (del orden de cientos de MB en fp16/bf16), aunque el consumo total dependera del VAE y del generador que acompanen al flujo.
-- GPU recomendadas: no disponible. Por el tamano del modulo, cualquier GPU consumer con suficiente VRAM para el pipeline completo de ComfyUI (generador + VAE + upscaler) deberia poder ejecutarlo.
-- Cabe en GPU consumer: previsiblemente si, siempre que el resto del pipeline (Ming-Image o Qwen-Image-Layered y AyVAE-2D) quepa en memoria; no se especifican modelos concretos.
-- Opciones de despliegue: ComfyUI (via ComfyUI-Steppe 2.0, instalable desde ComfyUI-Manager o con `comfy node install steppe`). No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un traductor de latentes).
-- Latencia y throughput: no disponibles. La model card indica que la variante de un paso es mas rapida y que el decodificador AyVAE puede configurarse en modo High (mas detalle) o Medium (mas velocidad).
+- VRAM estimada: no disponible de forma explicita. Con 100M de parametros en bf16, el peso del traductor ocupa aproximadamente 0,2 GB; el consumo total lo dominan el modelo generador (Ming-Image o Qwen-Image-Layered) y el VAE AyVAE-2D.
+- En una resolucion de ~608×832, los latentes que se manejan son de 16 o 48 canales a H/8 × W/8, por lo que el overhead del traductor es bajo frente al del decodificador.
+- GPU recomendadas: no disponible. El repositorio no publica una lista de GPU recomendadas; el cuello de botella es el generador y el VAE, no el traductor.
+- Compatibilidad con GPU de consumo: no disponible. No hay datos en la informacion proporcionada.
+- Opciones de despliegue: ComfyUI mediante ComfyUI-Steppe 2.1 (nodo **Steppe Translate Latent**), instalado desde ComfyUI-Manager o con `comfy node install steppe`. En instalacion manual, el traductor va en `models/latent_translate_models/` y `ayvae_2d.safetensors` en `models/vae/`.
+- Latencia y throughput: no disponibles. Solo se indica que la variante de 1 paso es la mas rapida y que el traductor ignora `guidance` y opera con `steps=0`, `hff=-1`, `guidance=1`.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. El unico modulo relacionado mencionado es Steppe-Wan2.1-to-AyVAE-2D, que cumple una funcion analoga para el VAE RGB de Qwen-Image (ruta Wan 2.1), pero no se ofrecen datos comparativos de rendimiento.
-
-| Modelo | Funcion | Entrada | Salida | Licencia |
+| Modelo | Tipo | Entrada → salida | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Steppe-Ming0.2-to-AyVAE-2D | Traductor de latentes | 16 canales (Ming-Image / Qwen-Image-Layered) | 48 canales (AyVAE-2D, RGBA) | MIT |
-| Steppe-Wan2.1-to-AyVAE-2D | Traductor de latentes | VAE RGB de Qwen-Image (ruta Wan 2.1) | AyVAE-2D | no disponible |
+| Steppe · Ming-Image 0.2 → AyVAE-2D | Traductor de latentes 100M, 1 paso | 16 ch → 48 ch (32 color + 16 opacidad) | MIT | Hugging Face, ComfyUI |
+| Steppe · Wan 2.1 → AyVAE-2D | Traductor de latentes para el VAE RGB de Qwen-Image | Segun la model card, ruta para el VAE trasero RGB de Wan 2.1 | MIT (mismo autor) | Hugging Face |
+| Steppe-AyVAE-2D (Recursive 500M) | Upscaler latente, 1 paso | Latente AyVAE-2D → latente AyVAE-2D (2×/4×) | MIT (mismo autor) | Hugging Face |
+| AyVAE-2D | VAE de 48 canales | Latente 48 ch ↔ imagen RGBA | MIT (mismo autor) | Hugging Face |
+
+No se dispone de una comparativa cuantitativa (parametros, contexto, rendimiento) frente a traductores de latentes de terceros: los datos disponibles solo cubren los componentes del propio ecosistema Steppe. No disponibles resultados numericos de comparacion.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo autonomo: requiere un latente de entrada producido por Ming-Image 0.1/0.2 Design, Design-Layer o Qwen-Image-Layered; no genera imagenes desde texto ni desde ruido.
-- En modelos por capas es obligatorio seleccionar una capa del stack antes de traducir; no procesa el stack completo de una vez.
-- Los detalles finos pueden variar entre ejecuciones aunque las semillas esten fijas, segun advierte la model card.
-- El traductor de un paso ignora el parametro de guidance; usar valores distintos de los recomendados (`steps=0`, `hff=-1`, `guidance=1`) puede degradar el resultado.
-- La salida RGBA depende de habilitar `decode_alpha` en el decodificador; sin esa opcion se obtiene RGB opaco.
-- No se documentan sesgos, riesgos de alucinacion ni limitaciones de idioma porque el modelo no procesa texto; los sesgos heredados dependeran del generador de origen y del dataset de entrenamiento del traductor, que no se detalla.
-- La licencia MIT permite uso comercial, pero los modelos de origen (Ming-Image, Qwen-Image-Layered) y el VAE AyVAE-2D tienen sus propias licencias que deben verificarse por separado.
-- No hay informacion sobre cuantizacion ni sobre requisitos minimos de hardware verificados.
+- Sesgos: no se documentan sesgos conocidos en la informacion proporcionada; al ser un traductor latente, hereda las sesgos del modelo generador de origen (Ming-Image o Qwen-Image-Layered) que produzca el latente.
+- Alucinacion: al operar sobre latentes y no sobre pixeles, el modelo puede introducir artefactos en detalles finos; la propia documentacion advierte de que con semillas fijas los detalles finos pueden variar entre ejecuciones.
+- Restriccion de entrada: solo acepta latentes de 16 canales de los modelos listados (Ming-Image 0.2 Design, 0.2 Design-Layer, 0.1 Design y Qwen-Image-Layered). El VAE RGB original de Qwen-Image requiere la ruta distinta Steppe-Wan2.1-to-AyVAE-2D.
+- Seleccion de capa: cuando la entrada es una pila de capas hay que seleccionar una antes de traducir; no se documenta el comportamiento sobre pilas completas.
+- Parametros de inferencia: el traductor de 1 paso ignora la guia; dejar `steps=0`, `hff=-1`, `guidance=1`. Los valores de HFF y guidance que aparecen en las galerias corresponden al upscaler, no al traductor, y confundirlos puede degradar el resultado.
+- Resolucion: la anchura y altura originales se mantienen fijas; no hay reescalado dentro del traductor y cualquier ampliacion depende de Steppe-AyVAE-2D.
+- Licencia: MIT, permisiva para uso comercial y modificacion, con la obligacion habitual de conservar el aviso de copyright y la declaracion de licencia. No se declaran restricciones adicionales de uso.
+- Entrenamiento y evaluacion: no se publican detalles del dataset de entrenamiento ni metricas de calidad; la ausencia de benchmarks limita la validacion objetiva en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/TensorForger/Steppe-Ming0.2-to-AyVAE-2D
+- Modelo en Hugging Face: https://huggingface.co/TensorForger/Steppe-Ming0.2-to-AyVAE-2D
 - Galeria interactiva: https://huggingface.co/spaces/TensorForger/Steppe-2-Gallery
-- Demo de ampliacion: https://huggingface.co/spaces/TensorForger/Steppe
+- Demo de reescalado: https://huggingface.co/spaces/TensorForger/Steppe
 - Coleccion Steppe 2: https://huggingface.co/collections/TensorForger/steppe-2-6b28d25d42795f912a66bdd2
-- Repositorio ComfyUI-Steppe: https://github.com/TensorForger/ComfyUI-Steppe
-- Modelo complementario Steppe-AyVAE-2D: https://huggingface.co/TensorForger/Steppe-AyVAE-2D
+- Extension ComfyUI: https://github.com/TensorForger/ComfyUI-Steppe
 - VAE AyVAE-2D: https://huggingface.co/TensorForger/AyVAE-2D
-- Traductor Steppe-Wan2.1-to-AyVAE-2D: https://huggingface.co/TensorForger/Steppe-Wan2.1-to-AyVAE-2D
+- Pesos del VAE: https://huggingface.co/TensorForger/AyVAE-2D/blob/main/ayvae_2d.safetensors
+- Upscaler Steppe-AyVAE-2D: https://huggingface.co/TensorForger/Steppe-AyVAE-2D
+- Ruta Wan 2.1: https://huggingface.co/TensorForger/Steppe-Wan2.1-to-AyVAE-2D
 - Ming-Image 0.2 Design: https://huggingface.co/inclusionAI/Ming-Image-0.2-Design
 - Ming-Image 0.2 Design-Layer: https://huggingface.co/inclusionAI/Ming-Image-0.2-Design-Layer
 - Ming-Image 0.1 Design: https://huggingface.co/inclusionAI/Ming-Image-0.1-Design
 - Qwen-Image-Layered: https://huggingface.co/Qwen/Qwen-Image-Layered
-- Dataset Axis-V1 (fuente del ejemplo de la scooter): https://huggingface.co/datasets/refine-axis/axis-v1_1k/blob/main/Vehicles_Photo/vehicles_037.jpg
+- Ejemplo de workflow (Kingfisher): examples/kingfisher.json (en el repositorio del modelo)
+- Ejemplo de workflow (Peach soda): examples/peach_soda.json (en el repositorio del modelo)
+- Ejemplo de workflow (Pocket watch): examples/pocket_watch.json (en el repositorio del modelo)
+- Ejemplo de workflow (Galleon): examples/galleon.json (en el repositorio del modelo)
+- Ejemplo de workflow (Scooter): examples/scooter.json (en el repositorio del modelo)
+- Fotografia de origen (Axis-V1): https://huggingface.co/datasets/refine-axis/axis-v1_1k/blob/main/Vehicles_Photo/vehicles_037.jpg
+- Licencia CC BY 4.0 de la fotografia de origen: https://creativecommons.org/licenses/by/4.0/

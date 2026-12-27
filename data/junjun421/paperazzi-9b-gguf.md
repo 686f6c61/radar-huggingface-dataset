@@ -2,100 +2,96 @@
 
 ## Resumen
 
-Paperazzi-9B-GGUF es un modelo de traduccion especializado en convertir articulos academicos de informatica escritos en ingles a chino tradicional de Taiwan (zh-TW). Lo desarrolla el usuario junjun421 y parte del modelo base Qwen/Qwen3.5-9B, sobre el que se aplico un ajuste fino mediante LoRA con destilacion de conocimiento a nivel de secuencia. El resultado se distribuye en formato GGUF cuantizado para su uso con llama.cpp.
+Paperazzi-9B-GGUF es un modelo de traducción especializado que convierte artículos de investigación en informática del inglés a chino tradicional (variante de Taiwán). Lo desarrolla el usuario junjun421 a partir del modelo base Qwen/Qwen3.5-9B, mediante fine-tuning con LoRA y destilación de conocimiento a nivel de secuencia. Se distribuye en formato GGUF cuantizado para su uso local con llama.cpp.
 
-El modelo resuelve un problema muy concreto: la traduccion de literatura cientifica en ciencias de la computacion preservando terminologia tecnica, formulas, cifras y referencias bibliograficas. Su relevancia radica en que esta optimizado para un dominio estrecho y para una variante linguistica especifica (chino tradicional de Taiwan, con terminologia local y sin expresiones del chino continental), lo que lo hace adecuado para flujos de trabajo locales de lectura de papers.
+El modelo resuelve un problema muy concreto: la traducción de terminología técnica de ciencias de la computación proveniente de arXiv, manteniendo formato, números, fórmulas y citas, y utilizando vocabulario de Taiwán en lugar de idioma continental. La versión actual es la v2.0 (26 de diciembre de 2026), entrenada sobre 8.969 segmentos de artículos de arXiv con traducciones generadas por modelos de mayor tamaño.
 
-Se publica bajo licencia Apache 2.0, heredada del modelo base, y se acompana de una interfaz web en GitHub que anade glosarios, formato de prompt y comprobaciones de calidad. La model card reporta metricas de calidad sobre un conjunto de test retenido y un rendimiento de unos 124 tokens por segundo en una RTX 5070 Ti.
+Con 9.197.093.888 parámetros totales y una ventana de contexto configurada típicamente en 16.384 tokens en las instrucciones oficiales, el modelo está diseñado para ejecutarse en GPU de consumo (aproximadamente 6,7 GB de VRAM con la cuantización Q4_K_M). Su relevancia radica en que ofrece una alternativa local y ligera frente a APIs propietarias para la traducción de literatura científica, con una licencia Apache 2.0 permisiva.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5-9B; detalles de atencion no disponibles) |
-| Parametros totales | 9B (segun el nombre del modelo y el modelo base) |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | 16384 tokens en la configuracion de ejemplo de llama-server |
-| Tipos de cuantizacion | Q4_K_M (unico archivo publicado: paperazzi-9b-Q4_K_M.gguf, 5,8 GB) |
-| Idiomas soportados | en, zh (traduccion de en a zh-TW) |
+| Arquitectura | Transformer (modelo base Qwen/Qwen3.5-9B; no se detalla la arquitectura interna en la información disponible) |
+| Parámetros totales | 9.197.093.888 |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible en la model card; el ejemplo de uso fija `-c 16384` |
+| Tipos de cuantización | GGUF Q4_K_M (única cuantización publicada en la información disponible) |
+| Idiomas soportados | inglés (en) y chino (zh), con orientación específica a chino tradicional de Taiwán (zh-TW) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (LoRA ya fusionada en el modelo) |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-9B, un transformer de 9.000 millones de parametros. Sobre esa base se aplico un ajuste fino con LoRA y destilacion de conocimiento a nivel de secuencia: el conjunto de entrenamiento esta formado por parrafos de articulos de arXiv del area de informatica emparejados con traducciones al chino tradicional de Taiwan generadas por un modelo de mayor tamano. La LoRA se fusiono en los pesos finales, de modo que el GGUF distribuido no requiere cargar adaptadores adicionales.
+El modelo parte de Qwen/Qwen3.5-9B y se ajusta mediante LoRA con rango 16 y 2 épocas. El entrenamiento utiliza destilación de conocimiento a nivel de secuencia sobre segmentos de artículos de arXiv de ciencias de la computación, emparejados con traducciones al chino tradicional de Taiwán generadas por modelos de mayor tamaño. El adaptador LoRA está fusionado en los pesos finales, por lo que no requiere carga adicional.
 
-El modelo se entrena en un formato sin modo de razonamiento, por lo que la model card recomienda desactivar el modo de pensamiento en la plantilla de chat (`enable_thinking: false`). No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas adicionales como RLHF o DPO.
+La versión v2.0 emplea 8.969 segmentos de entrenamiento: 4.458 del conjunto original, 828 añadidos para cubrir debilidades detectadas en la versión de 9B y 3.683 nuevos segmentos destilados. La model card indica que el modelo se entrenó en un formato sin modo de razonamiento y recomienda desactivar el pensamiento (`enable_thinking: false`) en la plantilla de chat; no se mencionan otras innovaciones técnicas como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Traduccion de ingles a chino tradicional de Taiwan (zh-TW) de texto academico de ciencias de la computacion.
-- Preservacion de elementos tecnicos: la model card reporta una tasa de retencion del 99,8 % en numeros, formulas y citas sobre el conjunto de test retenido.
-- Consistencia terminologica: uso de glosario con una tasa de acierto del 100 % y ausencia de terminos propios del chino continental en las pruebas reportadas.
-- Procesamiento de documentos largos hasta 16.384 tokens de contexto, suficiente para secciones completas de un paper.
-- Integracion con llama.cpp y llama-server mediante plantilla de chat Jinja.
-- Capacidades de generacion de texto general heredadas del modelo base, aunque no evaluadas especificamente para esta variante.
-- No se documentan capacidades de tool calling, uso de agentes, vision ni audio en la informacion disponible.
+- Traducción de inglés a chino tradicional de Taiwán de artículos de investigación en ciencias de la computación.
+- Preservación de la estructura del texto: la model card reporta una tasa de conservación del 99,8% en números, fórmulas y citas.
+- Uso coherente de terminología técnica: se reporta un 100% de coincidencia con el glosario en el conjunto de prueba reservado y ausencia de usos continentales.
+- Generación conversacional (etiqueta `conversational` en los metadatos del Hub).
+- Orientación a integración local mediante llama.cpp y endpoints compatibles.
+- No se documentan capacidades de tool calling, uso de agentes, visión, audio ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Traduccion de papers de arXiv para lectura personal: el modelo convierte secciones de articulos de informatica al chino tradicional manteniendo formulas, cifras y citas, lo que permite leer literatura cientifica en la lengua materna sin perder precision tecnica.
-- Revision de literatura en grupos de investigacion: un equipo puede procesar lotes de articulos y obtener versiones en zh-TW homogeneas en terminologia, gracias al glosario y a la tasa de acierto terminologica reportada.
-- Integracion en una interfaz web de lectura de PDF: el repositorio GitHub del autor incluye una interfaz que acepta texto pegado o PDF y conserva el formato original, pensada para ejecutarse en local.
-- Traduccion de documentacion tecnica y notas de clase: el dominio de ciencias de la computacion cubre manuales, apuntes y guias tecnicas en ingles con vocabulario especializado.
-- Flujos de trabajo offline y con privacidad: al ejecutarse con llama.cpp en una GPU de consumo, permite traducir documentos no publicos sin enviar datos a servicios en la nube.
-- Generacion de versiones preliminares de articulos para divulgacion: sirve como primera pasada de traduccion que despues un humano revisa, reduciendo el tiempo de traduccion manual de papers tecnicos.
-- Procesamiento por lotes en servidor local: llama-server expone una API HTTP en el puerto 8080, lo que facilita automatizar la traduccion de colecciones de documentos desde scripts.
+- Traducción de resúmenes de arXiv: el modelo traduce abstracts de 150-250 palabras preservando números y citas, lo que permite publicar resúmenes en chino tradicional de forma automatizada antes de revisar el texto completo.
+- Lectura asistida de literatura científica: integrado en una interfaz web (el repositorio GitHub adjunto permite pegar texto o subir PDF manteniendo el formato original), el modelo traduce secciones completas para investigadores taiwaneses que trabajan en inglés.
+- Documentación técnica en chino tradicional: traducción de README, documentación de APIs y guías de herramientas de ciencias de la computación, adaptando la terminología al vocabulario de Taiwán en lugar de las traducciones continentales.
+- Preparación de material docente: conversión de papers de referencia a chino tradicional para asignaturas universitarias de informática, con el glosario como control de terminología.
+- Preprocesado de corpus bilingües: generación de pares inglés-zh-TW a partir de artículos de arXiv para entrenar o evaluar otros modelos de traducción especializados.
+- Traducción de blogs técnicos y notas de versiones: procesado por lotes de texto de extensión media con llama-server (contexto de 16.384 tokens) en infraestructura local, evitando el envío de contenido a APIs externas.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, BLEU, COMET, etc.). Los unicos datos de evaluacion disponibles son internos, sobre un conjunto de test retenido y en una RTX 5070 Ti:
+La model card no incluye benchmarks estándar (MMLU, HumanEval, GSM8K, etc.). Se reportan evaluaciones específicas de traducción mediante revisión ciega por pares (métrica MQM, donde menor puntuación indica menos penalizaciones por segmento, sobre 150 segmentos de validación):
 
-| Metrica | Resultado |
-|---|---|
-| Evaluacion ciega de errores graves | 0 errores graves |
-| Retencion de numeros, formulas y citas | 99,8 % |
-| Acierto de glosario | 100 % |
-| Terminos de chino continental | 0 |
-| Velocidad de generacion | ~124 tokens/s |
-| Memoria de GPU empleada | ~6,7 GB |
+| Evaluador | v1.0 | v2.0 | Preferencia v2.0 : v1.0 : empate |
+|---|---|---|---|
+| Claude | 2,18 | 1,69 | 63 : 35 : 52 |
+| Codex | 3,07 | 2,90 | 62 : 44 : 44 |
 
-No se han publicado resultados de benchmarks estandar en la informacion disponible.
+La model card advierte de que, aunque ambos evaluadores prefieren v2.0, los intervalos de confianza al 95% cruzan cero, por lo que la mejora debe considerarse modesta. Para v1.0 sobre el conjunto de prueba reservado se reporta: 0 errores graves en revisión ciega, 99,8% de conservación de números, fórmulas y citas, 100% de coincidencia con el glosario y 0 usos continentales.
+
+No se han publicado resultados de benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: unos 6,7 GB con la cuantizacion Q4_K_M publicada (archivo de 5,8 GB), segun la medicion del autor en una RTX 5070 Ti.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para Q4_K_M con todas las capas descargadas a GPU (`-ngl 99`). El autor reporta resultados en una RTX 5070 Ti.
-- Cabe en GPU de consumo: si, en tarjetas de 8 GB o mas (por ejemplo, RTX 3060 Ti, RTX 4060 Ti, RTX 4070, RTX 5070 Ti). En tarjetas de 6 GB seria necesario descargar parte de las capas a CPU.
-- Opciones de despliegue: llama.cpp y llama-server (formato GGUF nativo); tambien compatible con frontends basados en llama.cpp como Ollama o LM Studio, aunque no se documentan configuraciones especificas.
-- Latencia y throughput: aproximadamente 124 tokens por segundo en una RTX 5070 Ti con Q4_K_M, segun el autor.
-- Configuracion de referencia: `llama-server -m paperazzi-9b-Q4_K_M.gguf --alias paperazzi -ngl 99 -c 16384 -fa on --jinja --chat-template-kwargs '{"enable_thinking": false}' --port 8080`.
+- VRAM estimada: aproximadamente 6,7 GB con la cuantización Q4_K_M (tamaño del archivo: 5,8 GB), medido en una RTX 5070 Ti.
+- GPU recomendadas: en la model card se reporta ejecución en RTX 5070 Ti; no se proporcionan recomendaciones para A100, H100 u otras GPU profesionales.
+- GPU de consumo: cabe en GPU de consumo con al menos 8 GB de VRAM (6,7 GB medidos con Q4_K_M y carga completa de capas con `-ngl 99`).
+- Despliegue: llama.cpp (`llama-server`), con la plantilla de chat Jinja y `enable_thinking: false`; la interfaz web del repositorio GitHub es la opción recomendada por el autor.
+- Rendimiento: aproximadamente 124 tokens por segundo en RTX 5070 Ti con 6,7 GB de VRAM (dato reportado para v2.0, mismo tamaño que v1.0).
+- No se documentan estimaciones para vLLM, TGI ni Ollama en la información disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparativos publicados por el autor. La comparacion se limita a caracteristicas estructurales:
+| Modelo | Parámetros totales | Contexto | Idiomas | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| Paperazzi-9B-GGUF (este modelo) | 9.197.093.888 | no disponible (ejemplo con 16.384) | en, zh (zh-TW) | Apache 2.0 | GGUF | Traducción especializada de papers de ciencias de la computación; datos de evaluación MQM propios |
+| Qwen/Qwen3.5-9B (base) | mismo que el modelo derivado | no disponible | no disponible | Apache 2.0 | safetensors y derivados | Modelo generalista del que parte Paperazzi; sin ajuste específico de traducción zh-TW |
+| Otros modelos GGUF de 9B | no disponible | no disponible | no disponible | no disponible | GGUF | Sin datos comparables en la información proporcionada |
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Paperazzi-9B-GGUF | 9B | 16.384 tokens (config. de ejemplo) | Traduccion en->zh-TW de papers de informatica | Apache 2.0 | GGUF en Hugging Face |
-| Qwen/Qwen3.5-9B (modelo base) | 9B | no disponible en la informacion proporcionada | Modelo generalista multilingue | Apache 2.0 | Pesos en Hugging Face |
-| Otros modelos de traduccion en->zh | no disponible | no disponible | Traduccion general | no disponible | no disponible |
-
-El modelo base Qwen3.5-9B es la alternativa directa para tareas generales, pero no esta especializado en terminologia de informatica ni en la variante zh-TW. No se han identificado en la informacion proporcionada otros modelos comparables de traduccion especializada en este dominio.
+No se dispone de datos de benchmarks estándar ni de evaluaciones comparativas con modelos de traducción alternativos (por ejemplo, NLLB o MADLAD-400) en la información proporcionada, por lo que la comparativa queda limitada a características estructurales.
 
 ## Limitaciones y advertencias
 
-- Ambiguedad lexica: la model card advierte de que en casos de polisemia puede elegir mal el sentido; cita como ejemplo "bank" traducido como "banco" en un paper sobre envenenamiento de datos. Recomienda usar el glosario de la interfaz web para mitigarlo.
-- Dominio restringido: solo se entreno y evaluo para papers de ciencias de la computacion; la calidad en otros dominios (medicina, derecho, humanidades) no ha sido evaluada.
-- Direccion de traduccion unica: el modelo esta orientado a ingles como origen y chino tradicional de Taiwan como destino; no se documenta calidad en otras direcciones ni en chino simplificado.
-- Modo de razonamiento: el modelo se entreno sin modo de pensamiento; usar la plantilla con razonamiento activado puede degradar la calidad. Es necesario pasar `enable_thinking: false`.
-- Riesgo de alucinacion: no se han publicado evaluaciones especificas de fidelidad semantica mas alla de la retencion de numeros, formulas y citas; conviene revisar traducciones de fragmentos criticos.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se heredan las condiciones del modelo base Qwen3.5-9B; conviene revisar la licencia del modelo base para obligaciones adicionales.
-- Madurez del proyecto: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta y fue creado en diciembre de 2026; no hay historial de mantenimiento ni comunidad que lo respalde.
-- Sin datos de cuantizaciones alternativas: solo se publica Q4_K_M; no hay versiones en Q8_0, Q5_K_M ni otras precisiones para comparar perdida de calidad.
+- Sesgos conocidos: no se documentan sesgos explícitos; la model card menciona errores por polisemia (por ejemplo, "bank" en el contexto de un paper de envenenamiento de datos traducido como "banco").
+- Riesgo de alucinación: no cuantificado; se reporta 0 errores graves en revisión ciega sobre el conjunto de prueba reservado de v1.0, pero no se describe este dato para v2.0.
+- Errores en relaciones lógicas: la model card advierte de que las relaciones de ámbito, negación y comparación pueden traducirse incorrectamente; recomienda contrastar con el original en párrafos importantes.
+- Dominio restringido: solo entrenado con papers de ciencias de la computación; la calidad en otras áreas no se ha evaluado.
+- Idioma: orientado exclusivamente a inglés → chino tradicional de Taiwán; no se evalúa la dirección inversa ni otros idiomas.
+- Restricciones de licencia: Apache 2.0 heredada de Qwen3.5-9B; uso comercial permitido dentro de los términos de dicha licencia.
+- Recomendación de uso: emplear junto con glosario y formato de prompt específicos para obtener los mejores resultados; desactivar el modo de razonamiento (`enable_thinking: false`).
+- Advertencia de producción: los intervalos de confianza de las mejoras de v2.0 cruzan cero; conviene validar con corpus propio antes de despliegues automatizados a gran escala.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/junjun421/Paperazzi-9B-GGUF
+- Archivo de la versión v1.0: https://huggingface.co/junjun421/Paperazzi-9B-GGUF/tree/v1.0
 - Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
-- Interfaz web y repositorio del proyecto: https://github.com/JunJun0421/Paperazzi
+- Interfaz web y repositorio en GitHub: https://github.com/JunJun0421/Paperazzi
+- No se proporcionan enlaces a papers, blogs ni demos adicionales en la información disponible.

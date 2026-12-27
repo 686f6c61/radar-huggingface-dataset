@@ -1,85 +1,102 @@
 # vcruz305/Hy4.1-Flash-SAGE-REXL3-5.36bpw
 
 ## Resumen
-
-Hy4.1-Flash-SAGE-REXL3-5.36bpw es una cuantización de 5,36 bits por peso (bpw) del modelo Tencent Hy4.1-flash, publicada por el usuario vcruz305 en Hugging Face. Se trata de una conversión post-entrenamiento en formato ExLlamaV3 (EXL3) con la variante de cuantización SAGE-REXL3, pensada para reducir el espacio de almacenamiento y la VRAM necesaria en inferencia sin reentrenar el modelo original. El modelo base es un transformer de tipo Mixture of Experts (MoE) con 54.441.891.373 parámetros de pesos completos según los metadatos del Hub.
-
-La relevancia de esta ficha es práctica: el repositorio ocupa 173,6 GB y está pensado para ejecutarse con la librería exllamav3, lo que permite cargar un MoE de unos 54.400 millones de parámetros en hardware con menos VRAM de la habitual en precisión nativa. El acceso está restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. No hay descargas ni likes registrados en el momento de la consulta, ni información pública sobre benchmarks o idiomas soportados.
+Hy4.1-Flash-SAGE-REXL3-5.36bpw es una cuantización de precisión mixta del modelo tencent/Hy4.1-flash, publicada por el usuario vcruz305 en Hugging Face. El modelo base es un MoE de 220.000 millones de parámetros totales (incluidos 64.000 millones de parámetros Engram) con 12.000 millones de parámetros activos por token, ventana de contexto de hasta 1M de tokens y capacidad nativa de entrada de texto e imagen. La cuantización SAGE-REXL3 reduce los pesos a 5,36 bits por peso (bpw) mediante EXL3, un formato nativo de inferencia con cuantización ternaria trellis en CUDA, y preserva en BF16/F16/F32 routers, proyecciones de atención, bottlenecks compartidos, hyper-connections y normas. El resultado son 101,42 GiB en shards GPU EXL3 más 60,24 GiB en un sidecar Engram que se carga por mmap desde NVMe sin consumir VRAM, lo que permite ejecutar un modelo de 220B en hardware de un solo nodo con la librería exllamav3. La cuantización mantiene un 97,57% de acuerdo top-1 y una KLD media de 0,005138 nats frente al profesor BF16, y supera a la cuantización INT4 oficial del upstream en todas las categorías evaluadas (pooled top-1 97,29% frente a 93,68%).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con Mixture of Experts (base Tencent Hy4.1-flash) |
-| Parametros totales | 54.441.891.373 (según metadatos del Hub) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 (ExLlamaV3), ~5,36 bits por peso, variante SAGE-REXL3 |
-| Idiomas soportados | no disponible |
-| Licencia | tencent-hy-license (tag `license:other`) |
-| Formato de pesos | safetensors (ExLlamaV3 / EXL3) |
-
-Metadatos adicionales: pipeline `text-generation`, tarea conversacional, librería exllamav3, tamaño del repositorio 173,6 GB, acceso restringido (gated), creado y actualizado el 24 de diciembre de 2026.
+| Arquitectura | MoE transformer de 42 capas (1 capa densa + 41 MoE) con 5 capas de draft head especulativo DFly2.1 y 4 capas Engram |
+| Parametros totales | 220B en el modelo base (54.441.891.373 en los pesos del checkpoint cuantizado REXL3) |
+| Parametros activos | 12B por token (modelo base) |
+| Longitud de contexto | Hasta 1M de tokens (modelo base) |
+| Tipos de cuantizacion | EXL3 SAGE 5,36 bpw en el trunk; F8_E4M3 con escalas F32 en el sidecar Engram; BF16/F16/F32 en routers, proyecciones de atencion y nodos criticos |
+| Idiomas soportados | No disponible (la model card no lista idiomas; la evaluacion incluye una categoria multilingue) |
+| Licencia | tencent-hy-license (licencia "other" en Hugging Face) |
+| Formato de pesos | safetensors EXL3/loRA de exllamav3; 13 shards GPU + 2 shards sidecar Engram para mmap NVMe |
 
 ## Arquitectura y entrenamiento
+El modelo base Hy4.1-flash usa un backbone de lenguaje de 42 capas que combina una capa feed-forward densa con 41 capas MoE, además de hyper-connections de identidad (iHC) para el flujo de información entre capas y un codificador de visión para entradas imagen. El checkpoint cuantizado conserva las 42 capas del trunk más el lm_head y añade una draft head DFly2.1 de 5 capas para decodificación especulativa. Los parámetros Engram (64B en el modelo base) se guardan aparte en un sidecar F8_E4M3 con escalas F32 para las capas L01, L11, L21 y L31, alineado a 64 bytes para mmap sin copia desde NVMe.
 
-El modelo subyacente, Tencent Hy4.1-flash, es un transformer con arquitectura Mixture of Experts según la información disponible en los tags (`moe`). Esta publicación no incluye el modelo original, sino una cuantización derivada: los pesos originales se han comprimido a aproximadamente 5,36 bits por parámetro mediante EXL3, un esquema de cuantización de la familia ExLlamaV3 orientado a GPU, con la variante SAGE-REXL3 etiquetada en el nombre del repositorio.
-
-No hay información disponible sobre el número de parámetros activos por token, la composición del dataset de entrenamiento, el número de tokens procesados ni las técnicas de alineamiento (RLHF, DPO u otras). Tampoco se documentan innovaciones técnicas propias del modelo base más allá de su condición de MoE y de la técnica de cuantización aplicada.
+La cuantización SAGE es un método propietario de precisión mixta para EXL3 cuyo desarrollo no se ha publicado; el autor no da detalles sobre el algoritmo. Se aplicó con el cuantizador REXL3 (encoder CUDA trellis nativo) sobre el commit 0db369642c550cab91645d0c4a6bc1739da2ac0c del modelo base. No se dispone de información sobre datos de entrenamiento, número de tokens, composición del dataset ni uso de RLHF/DPO en el modelo base.
 
 ## Capacidades
-
-- Generación de texto: pipeline declarado `text-generation`.
-- Conversación: tarea declarada `conversational`.
-- Modelo base MoE: se espera un comportamiento de razonamiento y generación acorde al modelo original, aunque esta publicación no documenta capacidades específicas.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (idiomas sin declarar).
-- Capacidades especiales (visión, audio, modo de reflexión): no disponible.
+- Generación de texto y conversación multi-turno con ventana de hasta 1M de tokens.
+- Razonamiento matemático y de propósito general: la evaluación de cuantización cubre las categorías math, reasoning, gpqa_stem y mmlu_pro con top-1 de 97-99%.
+- Generación y parcheo de código (categorías code y swe_patch) con top-1 del 98,33% y 98,58% en heldout.
+- Entrada de imagen nativa: el modelo base incluye un codificador de visión y acepta entradas texto e imagen.
+- Capacidades multilingües: existe una categoría de evaluación multilingüe (95,96% top-1 heldout), aunque la lista concreta de idiomas no está disponible.
+- Decodificación especulativa integrada mediante la draft head DFly2.1 de 5 capas incluida en los shards GPU.
+- La model card del upstream menciona mejoras en "computer use" y desarrollo frontend; no se detalla si existe soporte explícito de tool calling o function calling.
+- No se menciona un modo de razonamiento con etiquetas think ni soporte de audio.
 
 ## Casos de uso
-
-- Inferencia local en GPU con ExLlamaV3: el formato EXL3 está optimizado para la librería exllamav3, por lo que el caso principal es cargar el modelo cuantizado en una o varias GPU para servicios de generación de texto interactiva.
-- Despliegue de un MoE de ~54.400M de parámetros con VRAM reducida: la cuantización a 5,36 bpw recorta el requisito de memoria frente a pesos nativos, útil para entornos donde no cabe la versión full precision.
-- Servicio conversacional de largo plazo: el pipeline conversacional permite integrarlo en backends de chat con gestión de historial.
-- Evaluación y pruebas de calidad de cuantización: para desarrolladores que quieran comparar SAGE-REXL3 frente a otras cuantizaciones del mismo modelo base en tareas de texto.
-- Integración en aplicaciones de texto en producción con requisitos de licencia controlados: el acceso gated y la licencia `tencent-hy-license` hacen que sea adecuado para proyectos que acepten dichas condiciones.
-- Prototipado de pipelines de inferencia con exllamav3: sirve como banco de pruebas de la librería y de su soporte de cuantización EXL3.
+- Despliegue de un MoE de 220B en un único servidor con GPU: los shards GPU ocupan 101,42 GiB y el sidecar Engram de 60,24 GiB se carga por mmap desde NVMe, por lo que un nodo con dos o tres GPUs de 80 GB puede servir el modelo sin offload a RAM del sistema.
+- Atención al cliente con conversaciones largas: la ventana de hasta 1M de tokens del modelo base permite mantener historiales extensos y documentos de referencia en el mismo contexto sin truncar.
+- Asistencia de programación y parcheo de repositorios: la cuantización obtiene un 98,58% de acuerdo top-1 en swe_patch (heldout) frente al profesor BF16, lo que la hace adecuada para pipelines de generación de parches donde no se requiere idéntica precisión bit a bit.
+- Evaluación de modelos razonadores en entornos con VRAM limitada: math (99,02% top-1) y gpqa_stem (98,51%) son las categorías con menor degradación, útiles para prototipos de razonamiento científico.
+- Procesamiento de documentos e imágenes combinados: el codificador de visión del modelo base permite tareas de extracción o preguntas sobre imágenes junto con texto largo.
+- Investigación sobre cuantización: el checkpoint sirve para estudiar la relación entre bpw y degradación de KL por categoría, con métricas publicadas frente a la cuantización INT4 oficial.
+- Servicio de generación con API compatible con OpenAI: la model card del upstream documenta despliegue mediante vLLM y SGLang, aunque este checkpoint concreto está orientado a exllamav3.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+La model card publica evaluación de calidad de la cuantización (acuerdo top-1 y KLD frente a los logits del profesor BF16 tencent/Hy4.1-flash) en vocabulario completo de 120.832 tokens, comparando con la cuantización INT4 oficial del upstream:
+
+| Conjunto / metrica | SAGE-REXL3 5.36bpw | INT4 oficial |
+|---|---:|---:|
+| Top-1 agreement global | 97,57% | no disponible |
+| Mean KLD global | 0,005138 nats | no disponible |
+| Pooled Top-1 heldout | 97,29% | 93,68% |
+| Pooled KLD heldout | 0,011164 | 0,036544 |
+| Macro Top-1 heldout | 97,22% | 94,05% |
+| Macro KLD heldout | 0,021237 | 0,043039 |
+| Pooled Top-1 independent | 92,62% | 87,60% |
+| Pooled KLD independent | 0,160071 | 0,340048 |
+| Macro Top-1 independent | 94,23% | 90,01% |
+| Macro KLD independent | 0,116062 | 0,252564 |
+
+Desglose por categoría en heldout (SAGE 5.36bpw vs INT4): math 99,02% vs 98,18%; swe_patch 98,58% vs 96,17%; gpqa_stem 98,51% vs 95,32%; reasoning 98,49% vs 96,58%; code 98,33% vs 96,07%; general 97,66% vs 93,53%; mmlu_pro 97,40% vs 94,42%; ifeval 96,76% vs 92,35%; prose_narrative 96,56% vs 90,74%; multilingual 95,96% vs 90,24%; cyber 92,20% vs 90,94%. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible de forma exacta. Como referencia de tamaño, el repositorio ocupa 173,6 GB en disco; la VRAM necesaria será del orden del tamaño de los pesos cuantizados más la caché KV y overhead de inferencia.
-- GPU recomendadas: no disponibles (depende del tamaño real de pesos y del contexto de inferencia).
-- Compatibilidad con GPU de consumo: no disponible; el tamaño del repositorio sugiere que no cabe de forma trivial en una única GPU de consumo.
-- Opciones de despliegue: exllamav3 (librería declarada). Otras opciones (llama.cpp, vLLM, TGI) no están documentadas para este formato EXL3.
-- Latencia y throughput: no disponible.
+- VRAM mínima para la inferencia: 101,42 GiB (108,90 GB) de shards GPU EXL3 + BF16, más overhead de KV cache para la ventana de contexto usada.
+- Espacio en NVMe: 60,24 GiB adicionales para el sidecar Engram, que se mapea en memoria sin consumir VRAM; el repo completo ocupa 173,6 GB.
+- GPU recomendadas: no cabe en GPU de consumo de 24 GB (RTX 4090) ni en una sola GPU de 80 GB (A100/H100) por el tamaño de los shards GPU; requiere configuración multi-GPU o de mayor capacidad, y no se especifica en la model card.
+- Opciones de despliegue: exllamav3 (librería nativa para EXL3, obligatoria para este formato); el modelo base upstream documenta vLLM y SGLang, pero no se indica compatibilidad con este checkpoint. El formato no es GGUF, por lo que llama.cpp y Ollama no son aplicables.
+- Latencia y throughput: no disponibles. La inclusión de la draft head DFly2.1 apunta a acelerar la decodificación mediante especulación, pero no hay cifras publicadas en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| vcruz305/Hy4.1-Flash-SAGE-REXL3-5.36bpw | 54.441.891.373 | no disponible | EXL3 / safetensors | tencent-hy-license | gated |
-| tencent/Hy4.1-flash | no disponible en la información | no disponible | no disponible en la información | tencent-hy-license | no disponible en la información |
-| Otras cuantizaciones del modelo base | no disponible | no disponible | no disponible | tencent-hy-license | no disponible |
+| Aspecto | SAGE-REXL3 5.36bpw (este) | tencent/Hy4.1-flash BF16 | tencent/Hy4.1-flash-INT4 |
+|---|---|---|---|
+| Parametros del modelo base | 220B (12B activos) | 220B (12B activos) | 220B (12B activos) |
+| Precision | EXL3 SAGE mixta 5,36 bpw + Engram F8 | BF16 | INT4 oficial |
+| Contexto | hasta 1M tokens | hasta 1M tokens | hasta 1M tokens |
+| Top-1 heldout (pooled) frente al profesor | 97,29% | 100% (referencia) | 93,68% |
+| KLD heldout (pooled) | 0,011164 | 0 | 0,036544 |
+| Licencia | tencent-hy-license | tencent-hy-license | tencent-hy-license |
+| Disponibilidad | repo comunitario vcruz305 (553 descargas) | repo oficial tencent | repo oficial tencent |
+| Framework | exllamav3 | Transformers, vLLM, SGLang | no especificado en la información disponible |
 
-No se dispone de otros modelos comparables documentados en la información proporcionada.
+No se dispone de comparación con otros modelos de la misma categoría fuera de la familia Hy4.1-flash.
 
 ## Limitaciones y advertencias
-
-- Acceso restringido: el repositorio está gated y exige aceptar las condiciones en Hugging Face antes de descargar los pesos.
-- Licencia `tencent-hy-license`: deben revisarse las restricciones de uso comercial y atribución antes de desplegar en producción.
-- Cuantización a 5,36 bpw: aunque EXL3 suele conservar calidad razonable a estos niveles, no hay benchmarks publicados que confirmen la degradación exacta frente a los pesos nativos.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinación: no documentado en esta publicación; debe asumirse el comportamiento del modelo base.
-- Limitaciones de contexto o idioma: no disponible; no se declaran idiomas ni longitud de contexto.
-- Compatibilidad: está pensado para exllamav3; no está claro su uso con otros motores.
-- Mantenimiento: el repositorio tiene 0 descargas y 0 likes y fue subido y actualizado el mismo día; no hay garantías de soporte o actualizaciones.
+- El método de cuantización SAGE no está publicado; su reproducibilidad o inspección independiente no es posible, por lo que debe tratarse con cautela en producción.
+- El checkpoint es una publicación comunitaria de un solo autor (vcruz305), no oficial de Tencent; conviene verificar integridad y procedencia antes de un despliegue.
+- Riesgo de alucinación: no evaluado en la información disponible; las cifras publicadas miden fidelidad al profesor BF16, no veracidad.
+- Sesgos: no se dispone de evaluaciones de sesgo.
+- Idiomas: la lista de idiomas soportados no está disponible; la métrica multilingüe de la cuantización no sustituye una evaluación por idioma.
+- La degradación crece en conjuntos independent (pooled top-1 92,62%, KLD 0,160071), con caídas notables en ifeval (83,82%) y prose_narrative (84,53%), lo que sugiere pérdida de instruccionalidad y estilos en dominios fuera de distribución.
+- Requisitos de hardware: más de 100 GiB de VRAM en shards GPU y NVMe rápido para el sidecar Engram; no apto para GPUs de consumo.
+- Licencia: tencent-hy-license, con restricciones de uso comercial; revisar sus términos antes de un uso comercial.
+- No se dispone de datos de contexto efectivo real ni de rendimiento a 1M de tokens con esta cuantización.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/vcruz305/Hy4.1-Flash-SAGE-REXL3-5.36bpw
-- Modelo base (referenciado): https://huggingface.co/tencent/Hy4.1-flash
+- Hugging Face del checkpoint: https://huggingface.co/vcruz305/Hy4.1-Flash-SAGE-REXL3-5.36bpw
+- Modelo base: https://huggingface.co/tencent/Hy4.1-flash
+- Model card en chino del base: https://huggingface.co/tencent/Hy4.1-flash/blob/main/README_CN.md
+- Web oficial: https://hy.tencent.ai/research/hy4-flash
+- GitHub: https://github.com/Tencent-Hunyuan/Hy4.1-flash
+- ModelScope: https://modelscope.cn/models/Tencent-Hunyuan/Hy4.1-flash
+- AtomGit: https://ai.gitcode.com/tencent_hunyuan/Hy4.1-flash

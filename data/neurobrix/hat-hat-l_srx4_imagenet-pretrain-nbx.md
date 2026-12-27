@@ -2,85 +2,86 @@
 
 ## Resumen
 
-HAT-HAT-L_SRx4_ImageNet-pretrain-nbx es una versión optimizada para inferencia local del modelo HAT (Hybrid Attention Transformer) en su variante Large, especializada en superresolución de imagen con factor de escala x4. Lo publica Neurobrix bajo el identificador Neurobrix/HAT-HAT-L_SRx4_ImageNet-pretrain-nbx, en el marco de su ecosistema "nbx" orientado a ejecución local con kernels Triton. El problema que resuelve es el aumento de resolución de imágenes manteniendo detalle fino, un caso clásico en restauración de fotografía, vídeo y pipelines de generación visual.
+HAT-HAT-L_SRx4_ImageNet-pretrain-nbx es la conversión al formato nbx de Neurobrix del modelo HAT-L (Hybrid Attention Transformer, variante Large) entrenado para superresolución de imágenes con un factor de escala x4 y preentrenado sobre ImageNet. Lo publica la cuenta Neurobrix en Hugging Face bajo una librería propia (`neurobrix`) orientada a inferencia local con backend Triton. La tarea declarada en el pipeline es `image-to-image`, concretamente reescalado de imágenes.
 
-El modelo se distribuye como artefacto de tipo image-to-image, pesa aproximadamente 0,7 GB en el repositorio y está etiquetado con la librería `neurobrix`. La nomenclatura indica una variante Large con superresolución x4 y preentrenamiento sobre ImageNet, aunque la información pública disponible no detalla el número exacto de parámetros ni la arquitectura interna completa. Es relevante ahora porque permite ejecutar un transformer de superresolución de alta calidad en hardware local mediante kernels Triton, sin depender de servicios en la nube.
+Su relevancia es práctica: los modelos de restauración de imágenes suelen requerir PyTorch y CUDA; esta conversión empaqueta los pesos en un formato optimizado para ejecución en Triton, con un repositorio de 0,2 GB que encaja en GPU de consumo. El modelo original es un transformer con mecanismo de atención híbrido (atención por ventanas más atención de canal), diseñado para reconstruir detalle fino en imágenes de baja resolución.
 
-La licencia es Apache 2.0, lo que facilita el uso comercial, pero el acceso al repositorio está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
+El acceso al repositorio está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar. La licencia es Apache 2.0. La información disponible no detalla el número de parámetros exactos, la longitud de contexto (no aplica en un modelo de visión) ni los idiomas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hybrid Attention Transformer (HAT), variante Large; detalles internos no disponibles |
+| Arquitectura | HAT-L (Hybrid Attention Transformer, variante Large) para superresolucion de imagen |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de imagen, no de texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de imagen, sin procesamiento de lenguaje) |
+| Longitud de contexto | no disponible (modelo de vision, no de texto) |
+| Tipos de cuantizacion | no disponible (formato nbx/Triton; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no aplica / no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | artefacto nbx para la libreria neurobrix; formatos adicionales no disponibles |
-
-Datos adicionales del repositorio: pipeline `image-to-image`, factor de escala x4, preentrenado sobre ImageNet, tamaño del repositorio 0,7 GB, 700 descargas, acceso gated, creado el 2026-11-13 y actualizado el 2026-12-21.
+| Formato de pesos | nbx (conversion Neurobrix para inferencia local con Triton) |
+| Escala de superresolucion | x4 |
+| Preentrenamiento | ImageNet |
+| Libreria | neurobrix |
+| Tamano del repositorio | 0,2 GB |
+| Acceso | restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-El modelo pertenece a la familia HAT (Hybrid Attention Transformer), una arquitectura de transformer para superresolución de imagen que combina mecanismos de atención con procesamiento local para reconstruir detalles de alta frecuencia. La designación "L" corresponde a la variante Large y "SRx4" al factor de ampliación x4. La etiqueta "ImageNet-pretrain" indica que el entrenamiento partió de un preentrenamiento sobre ImageNet, un esquema habitual para mejorar la generalización en tareas de restauración.
+El modelo se basa en el transformer HAT (Hybrid Attention Transformer) en su variante Large, una arquitectura especifica para superresolución de imagen. HAT combina atención por ventanas locales con atención de canal (channel attention) y un bloque de transformador convolucional, de modo que la red captura dependencias de largo alcance en la imagen sin el coste cuadrático de la atención completa. La variante Large amplia los bloques y canales respecto a las versiones pequeñas. El modelo está preentrenado sobre ImageNet, lo que permite aprovechar patrones de textura y estructura naturales antes del ajuste fino para la tarea de reescalado x4.
 
-La versión "nbx" es una adaptación de Neurobrix orientada a inferencia local con kernels Triton, lo que sugiere una implementación optimizada para GPU que evita dependencias de runtime pesadas. No se dispone de información pública sobre el número de tokens o imágenes de entrenamiento, la composición del dataset, el uso de técnicas de alineación como RLHF o DPO (poco habituales en superresolución) ni innovaciones específicas de decodificación.
+No se han publicado en la información disponible detalles sobre el número de tokens/imágenes de entrenamiento, la composición exacta del dataset de ajuste fino, ni si se emplearon técnicas de refuerzo o preferencias (RLHF/DPO). Tampoco se documentan innovaciones adicionales de decodificación (por ejemplo, decodificación especulativa) ni técnicas de atención linear. La conversión a formato nbx añade el uso de kernels Triton para ejecutar la inferencia localmente, pero no altera la arquitectura del modelo original.
 
 ## Capacidades
 
-- Superresolución de imagen con factor de escala x4: amplía imágenes de baja resolución reconstruyendo detalle.
-- Restauración de detalle fino en fotografías, capturas y material comprimido.
-- Procesamiento image-to-image dentro de pipelines de visión por computador.
-- Ejecución local en GPU mediante kernels Triton (ecosistema neurobrix).
-- Integración con flujos de generación visual como etapa de upscaling posterior.
-- No dispone de capacidades de texto, razonamiento, código, tool calling, agentes ni multilingües, al ser un modelo exclusivamente de imagen.
+- Superresolución de imágenes con factor de escala x4 (aumento de resolución de una imagen de entrada de baja resolución).
+- Restauración de detalle fino y texturas en escenas naturales, gracias al preentrenamiento en ImageNet.
+- Procesamiento de imágenes en el flujo `image-to-image` (entrada imagen de baja resolución, salida imagen ampliada).
+- Ejecución de inferencia local mediante el backend Triton que acompaña al formato nbx.
+- No se documentan capacidades de generación de texto, razonamiento lingüístico, código, matemáticas, visión multimodal, tool calling, agentes, ni thinking mode: no aplican a este tipo de modelo.
 
 ## Casos de uso
 
-- Mejora de fotografías de archivo: ampliar imágenes antiguas o de baja resolución a x4 para impresión o publicación, aprovechando la reconstrucción de detalle del transformer híbrido.
-- Upscaling en pipelines de generación de imágenes: aplicar el modelo como etapa final tras un modelo texto-a-imagen para obtener salidas de mayor resolución sin volver a generar.
-- Restauración de capturas y material comprimido: recuperar nitidez en imágenes con artefactos de compresión JPEG o vídeo de baja calidad.
-- Preprocesado para visión por computador: aumentar la resolución de imágenes de entrada en tareas de detección o segmentación donde el detalle fino mejora la precisión.
-- Procesamiento local con privacidad: ejecutar el upscaling en hardware propio mediante kernels Triton, sin enviar imágenes a servicios externos, adecuado para material sensible.
-- Automatización de catálogos de producto: ampliar miniaturas o imágenes de inventario a resolución comercial dentro de un pipeline por lotes.
-- Investigación en restauración de imagen: usar la variante Large preentrenada en ImageNet como base o referencia en experimentos de superresolución.
+- Ampliación de fotografías antiguas o de baja resolución: el modelo toma una imagen reducida y genera una versión x4 con detalle reconstruido, útil para archivo personal y digitalización doméstica.
+- Mejora de miniaturas y material gráfico en un sitio web: permite servir imágenes de baja resolución y ampliarlas localmente antes de su publicación, evitando subir originales de gran tamaño.
+- Preprocesado de datasets de visión por computador: agrandar imágenes de entrenamiento pequeñas para entrenar otros modelos con mayor resolución de entrada.
+- Restauración de capturas de pantalla y documentos escaneados de baja calidad: el reescalado x4 facilita la legibilidad antes de aplicar OCR.
+- Mejora de imágenes en aplicaciones de edición locales offline: al ejecutarse en formato nbx con Triton y ocupar 0,2 GB, puede integrarse en herramientas de escritorio sin depender de servicios en la nube.
+- Generación de imágenes de mayor resolución en pipelines de contenido: como paso intermedio en un flujo de creación gráfica, ampliando imágenes de trabajo antes de aplicar retoques o filtros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la información proporcionada; el repositorio ocupa 0,7 GB, lo que sugiere un modelo de tamaño moderado, pero no se confirma el consumo real en inferencia.
-- GPU recomendadas: no disponibles.
-- Compatibilidad con GPU de consumo: no confirmada; el uso de kernels Triton indica soporte para GPU NVIDIA, pero no se especifican modelos concretos.
-- Opciones de despliegue: librería `neurobrix` con kernels Triton; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables o no disponibles para este artefacto).
-- Latencia y throughput: no disponibles.
+- El repositorio pesa 0,2 GB, lo que sugiere que los pesos en formato nbx ocupan unos cientos de megabytes y caben en memoria de cualquier GPU de consumo razonablemente reciente.
+- No se documenta la VRAM exacta necesaria para inferencia; debe estimarse a partir del tamaño de los pesos más el espacio de activaciones de los bloques de atención (no disponible).
+- GPU recomendadas: no disponible. Por tamaño, el modelo debería ejecutarse en GPU de consumo como RTX 3060, RTX 4070 o RTX 4090, y en GPUs de datacenter como A100 o H100, si bien no hay cifras confirmadas.
+- Despliegue: la librería `neurobrix` con backend Triton, orientada a inferencia local. No se menciona soporte en vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de visión de este tipo).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tarea / escala | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| HAT-HAT-L_SRx4_ImageNet-pretrain-nbx | no disponible | no aplica (imagen) | no disponible | Apache 2.0 | Gated en Hugging Face |
-| HAT original (familia Hybrid Attention Transformer) | no disponible en esta ficha | no aplica (imagen) | no disponible | no disponible | Repositorios academicos |
-| Alternativas de superresolucion x4 (p. ej. SwinIR, Real-ESRGAN) | no disponible | no aplica (imagen) | no disponible | no disponible | Ampliamente disponibles |
+| HAT-HAT-L_SRx4_ImageNet-pretrain-nbx | Superresolucion x4 | no disponible | no aplica | Apache 2.0 | Hugging Face (gated) |
+| HAT-L original (formato PyTorch) | Superresolucion x4 | no disponible en esta informacion | no aplica | Apache 2.0 | no disponible |
+| Alternativas de superresolucion x4 (SwinIR, EDSR, Real-ESRGAN) | Superresolucion x4 | no disponible en esta informacion | no aplica | no disponible | no disponible |
 
-No se dispone de datos verificados en la información proporcionada para establecer una comparativa cuantitativa con alternativas concretas.
+La información proporcionada no incluye datos de detalle sobre los modelos alternativos (parámetros, rendimiento, licencia); la comparativa se limita a la categoría y la escala.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de la descarga.
-- Sesgos conocidos: no disponibles; al entrenarse con ImageNet y datos de imágenes naturales, puede degradar en dominios muy específicos (imágenes médicas, satelitales, etc.).
-- Riesgo de artefactos: como todo upscaler generativo, puede inventar detalle inexistente o producir artefactos en zonas de textura compleja.
-- Limitaciones de idioma: no aplica, es un modelo de imagen sin componente de lenguaje.
-- Licencia: Apache 2.0 permite uso comercial, pero deben respetarse las condiciones del acceso gated.
-- Caveats para producción: no hay benchmarks públicos ni especificaciones de VRAM; conviene validar calidad y latencia en el hardware objetivo antes de desplegar.
-- La documentación pública es escasa (0 likes, sin detalles de arquitectura ni parámetros); el soporte y la evolución del artefacto dependen del autor, Neurobrix.
+- Alucinación de detalle: como todo modelo de superresolución, puede inventar texturas o suavizar detalles inexistentes en la imagen de entrada; no debe tratarse como reconstrucción fiel de información perdida.
+- Sesgos heredados del preentrenamiento en ImageNet: puede rendir peor en dominios alejados (imágenes médicas, satelitales o de microscopía).
+- Limitaciones de idioma y contexto: no aplica un modelo de texto; los datos sobre idiomas y contexto no están disponibles.
+- Licencia Apache 2.0: permite uso comercial y modificaciones con atribución y conservación del aviso; debe verificarse además si las condiciones de acceso gated añaden restricciones adicionales.
+- Acceso restringido: es obligatorio aceptar las condiciones en Hugging Face antes de descargar los pesos, lo que condiciona pipelines automatizados.
+- Documentación insuficiente: no hay datos de parámetros, VRAM, latencia ni benchmarks publicados en la información disponible; la integración en producción requiere pruebas propias.
+- Dependencia de la librería `neurobrix` y de Triton: el formato nbx no es estándar, por lo que el despliegue queda ligado a las herramientas de Neurobrix.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Neurobrix/HAT-HAT-L_SRx4_ImageNet-pretrain-nbx
-- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la información disponible.
+- No se han encontrado otros enlaces (paper, blog, repositorio o demo) en la información disponible.

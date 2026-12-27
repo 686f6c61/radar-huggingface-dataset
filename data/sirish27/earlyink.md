@@ -2,104 +2,104 @@
 
 ## Resumen
 
-EarlyInk es un modelo de generacion de dibujos por trazos (stroke-by-stroke) de 54 millones de parametros, desarrollado por Sirish Sekhar a partir de los pesos de PenGPT (Sam Greydanus). El modelo recibe una frase en ingles, como "a bicycle", y produce un dibujo secuencia a secuencia de trazos. Su particularidad es que ha sido ajustado con aprendizaje por refuerzo (GRPO) para que un clasificador de imagen reconozca el objeto lo antes posible, es decir, con la menor cantidad de tinta posible, de forma analoga a una partida de Pictionary.
+EarlyInk es un modelo de dibujo de bocetos a linea que genera trazos vectoriales a partir de una frase en ingles, desarrollado por Sirish Sekhar. Se trata de una adaptacion del modelo PenGPT de Sam Greydanus (54 millones de parametros), afinada mediante aprendizaje por refuerzo con GRPO para optimizar dos objetivos: que el dibujo sea reconocible y que las partes distintivas del objeto aparezcan primero, de modo que un observador pueda adivinar que se esta dibujando antes de completarlo.
 
-El ajuste emplea una recompensa que pondera 0,7 veces la probabilidad del juez en el tramo inicial del dibujo y 0,3 veces la probabilidad sobre el dibujo terminado. El entrenamiento se realizo en 542 pasos, en 3 horas sobre una unica GPU Kaggle T4, con 300 objetos de entrenamiento y 45 reservados para evaluacion. El resultado reportado es una mejora en el reconocimiento temprano de 0,611 a 0,676 y una reduccion de la tinta mediana necesaria para ser reconocido de 500 a 350 unidades.
+La motivacion es el orden de los trazos: los modelos de dibujo convencionales optimizan el resultado final, pero no la legibilidad progresiva. EarlyInk recompensa explicitamente el reconocimiento temprano (70 % del peso) y la calidad del dibujo (30 %), con un juez de reconocimiento temprano y un juez de calidad basado en caracteristicas de DINOv2-small. El entrenamiento completo se ejecuto en 1.916 pasos, en 11 horas sobre una unica GPU Kaggle T4.
 
-Es relevante porque demuestra que tecnicas de RL (GRPO) aplicadas a un modelo generativo pequeno de dominio especifico producen mejoras medibles en una metrica de interaccion (velocidad de reconocimiento), al tiempo que documenta de forma explicita los efectos secundarios del ajuste, como la perdida de variedad o el deterioro en objetos concretos.
+El modelo se publica bajo licencia Apache-2.0, con pesos en el formato de checkpoint de PenGPT (`earlyink.pt`), un repositorio de 0,5 GB que incluye pesos, jueces, codigo de entorno y de entrenamiento, y los 1.725 dibujos del banco de pruebas. Esta es la version 2; la version 1 sigue disponible bajo la etiqueta `v1`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo autoregresivo de generacion de trazos heredado de PenGPT (arquitectura transformer, segun el paper de referencia; no se detalla en la informacion disponible) |
-| Parametros totales | 54 millones (modelo base PenGPT); los pesos ajustados se distribuyen como `earlyink.pt` |
-| Parametros activos | No aplica (no es un modelo MoE) |
+| Arquitectura | Modelo autoregresivo de generacion de trazos de PenGPT (transformer, detalle completo no disponible) |
+| Parametros totales | 54 millones |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (`en`) para los prompts de texto |
+| Tipos de cuantizacion | No disponible (pesos en punto flotante, formato nativo de PenGPT) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch (`earlyink.pt`), en el formato de checkpoint de PenGPT; no se distribuyen pesos en safetensors ni GGUF |
+| Formato de pesos | Checkpoint de PenGPT (`earlyink.pt`) |
+| Tamano del repositorio | 0,5 GB |
+| Pipeline | reinforcement-learning |
+| Datos de entrenamiento | Subconjunto de Google Quick, Draw! (300 objetos de entrenamiento, 45 reservados) |
 
 ## Arquitectura y entrenamiento
 
-EarlyInk parte de PenGPT, un modelo de dibujo de 54 millones de parametros que genera trazos de forma secuencial condicionado por una codificacion de texto. Sobre esos pesos originales se aplica un ajuste fino con GRPO (Group Relative Policy Optimization): en cada paso se muestrean 8 objetos con 8 dibujos por objeto, con un peso KL de 0,02 hacia el modelo PenGPT original, tasa de aprendizaje de 5e-5, guidance de 2 y temperatura de 0,6.
+EarlyInk parte de los pesos publicados de PenGPT, un modelo de 54 millones de parametros que genera dibujos de estilo Quick, Draw! trazo a trazo a partir de una instruccion textual. Sobre esa base se aplica un ajuste fino con GRPO (Group Relative Policy Optimization) con un peso KL de 0,02 hacia el modelo original, tasa de aprendizaje de 5e-5, guidance 2 y temperatura 0,6. Cada paso de entrenamiento muestrea 8 objetos y 8 dibujos por objeto, durante un total de 1.916 pasos.
 
-La recompensa combina `0,7 x early + 0,3 x final`, donde *early* es la probabilidad media que asigna el juez R al objeto correcto a lo largo de una escalera de tinta y *final* es esa misma probabilidad sobre el dibujo terminado. No interviene ningun modelo de lenguaje en la recompensa. El juez R (recompensa) y el juez E (evaluacion) son clasificadores de imagen entrenados sobre el dataset Quick, Draw! de Google; el juez E es una red distinta y de mayor tamano, entrenada con un conjunto separado de garabatos humanos. Como tercera opinion se emplea CLIP, no entrenado con esos datos.
-
-En cuanto a los datos, los jueces se entrenan con Google Quick, Draw! (CC BY 4.0), y PenGPT original ya incluia Quick, Draw! en su entrenamiento, por lo que los objetos reservados en RL pueden haber sido vistos por el modelo base. El reparto de prompts es de 300 objetos para entrenamiento y 45 para evaluacion (lista en `dataset/heldout.txt`).
+La funcion de recompensa combina dos componentes. El 70 % corresponde al reconocimiento temprano, calculado como `0,7 x early + 0,3 x final` a partir de la probabilidad que asigna el juez R al objeto correcto sobre el dibujo incompleto y el terminado. El 30 % restante mide la calidad del dibujo: la probabilidad de que el juez Q (una capa lineal sobre caracteristicas de DINOv2-small, entrenada con unas 2.400 parejas de dibujos de PenGPT evaluadas por Claude) prefiera ese dibujo frente a otros del mismo objeto. El juez E, una red distinta y de mayor tamano entrenada con un conjunto separado de garabatos humanos, se usa solo para la evaluacion del banco de pruebas. Los datos de entrenamiento son 300 objetos del conjunto Quick, Draw! de Google, con 45 objetos reservados fuera del RL.
 
 ## Capacidades
 
-- Generacion de dibujos vectoriales por trazos a partir de un prompt de texto en ingles, con salida exportable a SVG.
-- Optimizacion para reconocimiento temprano: el dibujo se vuelve identificable con menos tinta que en el modelo base.
-- Generacion de multiples variantes por prompt (por ejemplo, `--n 4` produce cuatro dibujos distintos).
-- Evaluacion reproducible integrada: scripts para ejecutar el juez mientras se dibuja y para recalcular la tabla de resultados a partir de los dibujos guardados.
-- Capacidades de razonamiento, codigo, matematicas, vision, tool calling, agentes y audio: no disponibles (el modelo es exclusivamente generador de trazos).
-- Capacidades multilingues: limitadas al ingles como idioma de prompt; no se documenta soporte de otros idiomas.
+- Generacion de bocetos a linea de estilo Quick, Draw! a partir de una frase en ingles ("a horse", "a bicycle"), produciendo secuencias de trazos vectoriales.
+- Ordenacion de trazos orientada a la legibilidad progresiva: el modelo prioriza los elementos distintivos del objeto para facilitar el reconocimiento temprano.
+- Salida en formato SVG mediante el script `draw.py` del repositorio.
+- Generacion de multiples variantes por prompt (parametro `--n`) y soporte de un modo de evaluacion progresiva (`rollout.py`) que muestra la prediccion del juez a medida que se completa el dibujo.
+- Funciona con 345 prompts de referencia sin descargar componentes adicionales; para otros prompts descarga el codificador de texto de PenGPT (374 MB).
+- No dispone de soporte documentado de tool calling, agentes, vision de entrada, audio, razonamiento multi-paso ni capacidades multilingues mas alla del ingles.
 
 ## Casos de uso
 
-- Generacion de iconos e ilustraciones rapidas: el modelo produce un SVG a partir de una frase en ingles, util para prototipado de interfaces o marcadores de mapa con un flujo simple de un comando.
-- Evaluacion de tecnicas de RL en modelos generativos pequenos: el repositorio incluye entorno, bucle de entrenamiento GRPO, jueces y benchmark completo, lo que permite reproducir y comparar experimentos sobre una unica GPU T4 en pocas horas.
-- Demostraciones de reconocimiento progresivo: el script `rollout.py` muestra al juez adivinando el objeto a medida que cae la tinta, lo que sirve para ilustrar conceptos de RL con recompensa intermedia en docencia o presentaciones.
-- Investigacion sobre anotacion asistida de esbozos: un modelo que dibuja de forma reconocible con pocos trazos puede servir de base para generar plantillas de croquis que un usuario complete.
-- Benchmark de fidelidad perceptual: el pipeline incluye evaluacion con CLIP y con un juez entrenado en garabatos humanos, util para medir fidelidad semantica de dibujos generados.
-- Generacion de datos sinteticos de trazos en ingles: los dibujos en formato SVG y los `submissions/` con 1.725 dibujos por columna de la tabla pueden reutilizarse como conjunto de datos para entrenar clasificadores o modelos de dibujo.
-- Experimentos de comparacion de recompensas (early vs final): el codigo permite sustituir o rebalancear la recompensa para estudiar el efecto sobre varianza, detalle y reconocimiento.
+- Generacion de iconos e ilustraciones rapidas a partir de una frase: el modelo produce SVG vectoriales directamente, utiles como borradores o placeholders en interfaces y documentacion.
+- Demostraciones interactivas de dibujo progresivo: el modo `rollout.py` permite mostrar el proceso de dibujo acompanado de la prediccion del juez, adecuado para demos de investigacion o visualizaciones didacticas sobre RL.
+- Investigacion en aprendizaje por refuerzo aplicado a generacion: el repositorio incluye el entorno RL completo (`env/`), el bucle GRPO (`train/grpo.py`) y los tres jueces con su codigo de entrenamiento, lo que facilita reproducir o extender el experimento.
+- Estudio de recompensas basadas en modelos juez: la model card documenta de forma explicita el diseno de la recompensa, sus pesos y sus limitaciones, lo que lo convierte en un caso de estudio para disenar funciones de recompensa en tareas generativas.
+- Generacion de conjuntos de bocetos sinteticos etiquetados: las salidas trazo a trazo y el banco de pruebas de 1.725 dibujos pueden servir como datos para tareas de reconocimiento de bocetos o para analizar orden de trazos.
+- Prototipado en recursos muy limitados: el entrenamiento completo cupo en una GPU Kaggle T4 en 11 horas, por lo que el flujo de ajuste fino es viable en entornos educativos o de bajo presupuesto.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor con 345 objetos, 5 dibujos por objeto, cortados en 25 puntos de tinta entre 0 y 1.200 unidades, evaluados por el juez E (distinto del juez de recompensa):
+Resultados publicados por el autor. Se evaluaron 345 objetos, cada uno dibujado 5 veces. El reconocimiento temprano se mide cortando los dibujos cada 25 puntos entre 0 y 1.200 unidades de tinta y pidiendo al juez que adivine en cada corte.
 
-| Metrica | PenGPT (estilo Quick Draw) | EarlyInk |
-|---|---:|---:|
-| Reconocimiento temprano (media sobre 25 puntos) | 0,611 | **0,676** |
-| Reconocimiento temprano en 45 objetos nunca usados en RL | 0,614 | **0,647** |
-| Tinta mediana necesaria para acierto persistente | 500 | **350** |
-| Dibujo terminado nombrado correctamente | 91,1 % | **94,0 %** |
-| Dibujo terminado nombrado correctamente por CLIP | 52,3 % | **55,1 %** |
-| Semejanza entre dibujos de un mismo objeto (menor es mejor) | **0,835** | 0,873 |
+| Metrica | PenGPT (estilo Quick Draw) | Version 1 | Version 2 |
+|---|---:|---:|---:|
+| Claude lo prefiere frente al dibujo de PenGPT | – | – | 82 % (86 % en objetos reservados) |
+| Dibujo terminado nombrado correctamente | 91,1 % | 94,0 % | 96,1 % |
+| Dibujo terminado nombrado correctamente por CLIP | 52,3 % | 55,1 % | 59,4 % |
+| Reconocimiento temprano (media sobre los 25 puntos) | 0,611 | 0,676 | 0,691 |
+| Reconocimiento temprano en 45 objetos reservados | 0,614 | 0,647 | 0,646 |
+| Tinta necesaria antes de que el juez acierte y se mantenga (mediana) | 500 | 350 | 300 |
+| Tinta mediana por dibujo | 923 | 868 | 967 |
+| Similitud entre dibujos del mismo objeto (menor es mejor) | 0,835 | 0,873 | 0,890 |
 
-Ganancia global de +0,065 (IC del 95 %: +0,053 a +0,077; 252 objetos mejor, 76 peor) y +0,033 en objetos no usados en RL (IC del 95 %: +0,005 a +0,060; 27 mejor, 15 peor). Los intervalos son bootstrap sobre objetos y proceden de una unica ejecucion de entrenamiento. No se publican resultados en benchmarks estandar tipo MMLU, HumanEval o GSM8K, dado que el modelo no esta orientado a tareas de texto.
+El reconocimiento temprano aumento 0,080 respecto a PenGPT (IC 95 % de 0,068 a 0,093; 265 objetos mejores, 69 peores) y 0,032 en objetos reservados (IC 95 % de 0,001 a 0,063). Los intervalos se obtuvieron por bootstrap sobre objetos y proceden de una unica ejecucion de entrenamiento. La comparacion de preferencia se midio con 680 parejas, cada una vista dos veces con los lados intercambiados; se contabilizaron las 550 en las que el juez mantuvo su respuesta.
 
 ## Requisitos de hardware
 
-- Inferencia: el autor afirma que los comandos de puntuacion usan los dibujos guardados y no necesitan GPU; la generacion con `draw.py` es susceptible de ejecutarse en CPU o en una GPU consumer, aunque no se publican cifras de VRAM.
-- VRAM estimada: inferior a 1 GB en precision completa para un modelo de 54 millones de parametros, sin contar el codificador de texto de PenGPT (374 MB) que se descarga al usar prompts fuera de los 345 del benchmark.
-- GPU recomendadas: entrenamiento verificado en una Kaggle T4 (16 GB) en 3 horas y 542 pasos; para inferencia basta una GPU consumer o CPU.
-- Cabe en GPU consumer: si; el entrenamiento documentado cabe en una T4 gratuita.
-- Despliegue: el repositorio usa PyTorch y scripts propios (`draw.py`, `rollout.py`, `eval/bench.py`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles explicitamente; como referencia, el entrenamiento completo de 542 pasos con 8 objetos por 8 dibujos por paso se ejecuto en 3 horas en una T4.
+- Inferencia: el modelo tiene 54 millones de parametros, por lo que el peso en memoria es del orden de cientos de MB; no hay cifras oficiales de VRAM publicadas.
+- GPU recomendadas: cualquiera con suficiente memoria para 54 millones de parametros; el autor entreno con una unica Kaggle T4, lo que indica que el flujo completo cabe en una GPU consumer o de gama de entrada.
+- Escritorio: los comandos de puntuacion (`eval/bench.py`) se ejecutan sin GPU sobre los dibujos guardados; la generacion de nuevos dibujos con el codificador de texto requiere descargar 374 MB adicionales.
+- Despliegue: el repositorio proporciona scripts propios (`draw.py`, `rollout.py`, `eval/bench.py`) y depende de PenGPT como biblioteca. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI (los pesos no estan en formatos GGUF ni safetensors estandar).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento relevante | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| EarlyInk | 54 M | No disponible | Reconocimiento temprano 0,676; tinta mediana 350 | Apache-2.0 | Hugging Face (pesos `earlyink.pt`) y repo de terceros |
-| PenGPT (Quick Draw) | 54 M | No disponible | Reconocimiento temprano 0,611; tinta mediana 500 | Apache-2.0 | Repositorio GitHub de PenGPT |
-| PenGPT (base original) | 54 M | No disponible | No disponible en la informacion proporcionada | Apache-2.0 | Repositorio GitHub de PenGPT |
+| EarlyInk v2 | 54 M | No disponible | Reconocimiento temprano 0,691; terminado 96,1 % | Apache-2.0 | Hugging Face (`sirish27/earlyink`) |
+| EarlyInk v1 | 54 M | No disponible | Reconocimiento temprano 0,676; terminado 94,0 % | Apache-2.0 | Misma ficha, etiqueta `v1` |
+| PenGPT (estilo Quick Draw) | 54 M | No disponible | Reconocimiento temprano 0,611; terminado 91,1 % | Apache-2.0 | GitHub de greydanus/pengpt |
 
-No se han identificado en la informacion disponible otros modelos comparables de generacion de trazos ajustados por RL; la comparativa se limita a PenGPT, que es el propio modelo base.
+El resto de modelos de generacion de bocetos comparables: no disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los dibujos son mas simples: el juez ve una imagen de 64 pixeles, por lo que el modelo aprendio que el detalle no compensa. La tinta mediana cayo de 923 a 868.
-- Menor variedad entre dibujos de un mismo objeto (semejanza 0,873 frente a 0,835), pese al penalty KL introducido para evitarlo.
-- Deterioro en objetos concretos: la estufa ("stove") bajo de aproximadamente 0,50 a 0,10 porque el modelo ahora dibuja primero el contorno.
-- Parte de la mejora puede deberse a "dialecto del juez": los jueces R y E se entrenaron con garabatos de Quick, Draw!, de modo que imitar ese estilo infla la puntuacion. CLIP mejora menos (52,3 % a 55,1 %), lo que respalda esa cautela.
-- Los objetos "reservados" solo lo estan respecto al RL; los datos originales de entrenamiento de PenGPT incluyen Quick, Draw!, por lo que el modelo base pudo haber visto esos objetos.
-- Los resultados proceden de una unica ejecucion de entrenamiento; la puntuacion seguia subiendo cuando se agoto el tiempo de computo.
-- Riesgo de sobreajuste al juez de recompensa: optimizar contra un clasificador concreto puede degradar el rendimiento ante evaluadores distintos.
-- Idioma: prompts solo en ingles; no se documenta comportamiento con otros idiomas.
-- Licencia Apache-2.0 permite uso comercial, pero el dataset Quick, Draw! de los jueces tiene licencia CC BY 4.0 y exige atribucion; el modelo reutiliza pesos de PenGPT (Apache-2.0) y debe conservarse la atribucion a Sam Greydanus.
-- No apto para tareas de texto, codigo, razonamiento o vision; es exclusivamente un generador de trazos.
+- Diversidad limitada: los dibujos de un mismo objeto se parecen demasiado entre si, y la similitud empeoro tras el entrenamiento RL (0,835 en PenGPT frente a 0,890 en la version 2).
+- Generalizacion: la mejora en objetos reservados fuera del RL es mucho menor que en los objetos de entrenamiento (0,032 frente a 0,080).
+- Regresiones: algunos objetos empeoraron. La cocina ("stove") bajo de 0,50 a 0,25 en reconocimiento temprano y "animal migration" de 0,89 a 0,64.
+- Recompensa de calidad debil: en objetos reservados, el juez Q coincidio con la eleccion de Claude el 66 % de las veces, sin mejor resultado que escoger simplemente el dibujo con mas tinta.
+- Posible sesgo de "dialecto del juez": los jueces R y E aprendieron de garabatos de Quick, Draw!, por lo que dibujar como esos jugadores favorece la puntuacion; parte de la mejora puede reflejar ese sesgo.
+- La particion "reservada" solo lo esta respecto al RL: los datos originales de PenGPT incluyen Quick, Draw!, por lo que el modelo base pudo haber visto esos objetos.
+- La evaluacion de preferencia con Claude no es completamente independiente: sus elecciones anteriores entrenaron la recompensa de calidad, y ninguna persona ha valorado los dibujos todavia.
+- Solo ingles: las instrucciones en otros idiomas no estan soportadas y no se ha evaluado su comportamiento.
+- Riesgo de alucinacion y de objetos fuera de dominio: existe un banco de 345 prompts de referencia; para el resto se depende del codificador de texto de PenGPT, y el comportamiento con objetos atipicos no esta documentado.
+- Licencia: Apache-2.0 permite uso comercial, pero los jueces derivan de Quick, Draw! (CC BY 4.0) y DINOv2-small (Apache-2.0); conviene revisar el cumplimiento de atribucion de datos si se redistribuyen los jueces.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sirish27/earlyink
-- Repositorio PenGPT: https://github.com/greydanus/pengpt
+- Ficha en Hugging Face: https://huggingface.co/sirish27/earlyink
+- PenGPT (codigo y pesos base): https://github.com/greydanus/pengpt
 - Paper de PenGPT: https://arxiv.org/abs/2611.38036
-- Dataset Quick, Draw!: https://github.com/googlecreativelab/quickdraw-dataset
-- Lista de objetos reservados (en el repo del modelo): `dataset/heldout.txt`
-- Comandos de reproduccion (en la model card): `hf download sirish27/earlyink --local-dir earlyink`, `python draw.py "a bicycle" --n 4 --out bicycle.svg`, `python rollout.py trumpet`, `python eval/bench.py file submissions/earlyink.npz earlyink`
+- Conjunto de datos Quick, Draw! de Google: https://github.com/googlecreativelab/quickdraw-dataset
+- Etiqueta de la version 1: https://huggingface.co/sirish27/earlyink (etiqueta `v1`)

@@ -5,7 +5,7 @@
   "author": "han669",
   "url": "https://huggingface.co/han669/Spark-Writer-LFM3-1.7B-GGUF",
   "created_at": "2026-12-21T03:09:49.000Z",
-  "updated_at": "2026-12-21T06:46:25.000Z",
+  "updated_at": "2026-12-26T09:55:52.000Z",
   "license": "lfm-open-license-v1.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -52,8 +52,8 @@
   "trending_score": 0,
   "parameters": 1728801600,
   "parameters_human": "1.73B",
-  "storage_bytes": 1164093024,
-  "storage_human": "1.2 GB",
+  "storage_bytes": 2263726336,
+  "storage_human": "2.3 GB",
   "context_length": 262144,
   "base_model": "LiquidAI/LFM3-1.7B",
   "formats": [
@@ -66,8 +66,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "han669/Tweet-Writer-LFM3-1.7B-GGUF",
-  "renamed_at": "2026-12-22T08:39:32.532Z",
+  "renamed_to": "han669/Tweet-Writer-LFM3-1.7B-v1.1-GGUF",
+  "renamed_at": "2026-12-27T09:13:44.397Z",
   "benchmarks": [],
   "sources": []
 }

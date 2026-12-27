@@ -55,6 +55,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "FLEURS bn_in (300 test clips)",
+      "metric": "WER (int8 ONNX, v2.1)",
+      "value": 23.6
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "FLEURS bn_in (300 test clips)",
+      "metric": "CER (int8 ONNX, v2.1)",
+      "value": 6.4
+    }
+  ],
   "sources": []
 }

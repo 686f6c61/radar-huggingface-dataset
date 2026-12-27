@@ -2,95 +2,99 @@
 
 ## Resumen
 
-Nanbeige4.3-33B-MLX-8bit es una cuantizacion en 8 bits del modelo Nanbeige4.3-33B, publicada por Xylolabs para ejecutarse en Apple Silicon mediante la libreria MLX. El modelo base, de 33.000 millones de parametros y arquitectura tipo Llama, se distribuye aqui en formato MLX con cuantizacion afin de 8 bits (grupo de 64) y escalas, sesgos y normalizaciones en BF16, lo que permite desplegar un modelo de 33B en equipos con memoria unificada de 64 GB o superior.
+Nanbeige4.3-33B-MLX-8bit es una cuantización en 8 bits para Apple Silicon (framework MLX) del modelo base Nanbeige/Nanbeige4.3-33B, publicada por Xylolabs. El modelo original tiene 33.000 millones de parámetros y está orientado a generación de texto y conversación; esta variante reduce el peso a 35,19 GB mediante cuantización afín de 8 bits con grupo de 64, manteniendo normas, escalas y sesgos en BF16.
 
-El problema que resuelve es doble: por un lado, ofrecer una version de alta fidelidad numerica del modelo base (con una divergencia KL media de 0,0085 frente a la referencia BF16 en WikiText-2), y por otro, hacerlo dentro del ecosistema mlx-lm, orientado a Mac. El repositorio ocupa 35,2 GB, practicamente identico al peso de los tensores cuantizados, y se publica bajo licencia Apache 2.0.
+La relevancia de esta ficha radica en que permite ejecutar un modelo de 33B en Macs con memoria unificada de 64 GB o superior, algo inviable con los pesos BF16 originales (que rondarían los 66 GB). La model card reporta una divergencia KL media de 0,008497 frente a la referencia BF16 en WikiText-2 y una coincidencia top-1 del 96,64 %, lo que sitúa la pérdida de calidad en un rango bajo para una cuantización de 8 bits.
 
-Es relevante ahora porque los modelos de 33B en el rango de alta precision 8-bit empiezan a ser viables en portatiles y estaciones de trabajo con arquitectura ARM de Apple, y Xylolabs publica de forma paralela una variante 4-bit (19,13 GB) para equipos mas limitados, ambas verificadas contra la referencia BF16.
+Se distribuye con licencia Apache 2.0 y está pensada para su uso con `mlx-lm`, la biblioteca de inferencia de Apple para MLX. El contexto máximo documentado en la model card es de 32K tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Llama (segun tags del repositorio) |
-| Parametros totales | 33B (segun el nombre del modelo base; no verificado en el repo) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32K (segun la tabla de hardware de la model card) |
-| Tipos de cuantizacion | 8-bit (MLX, afin, g=64); existe variante 4-bit OBS publicada por el mismo autor |
+| Arquitectura | Transformer tipo Llama (tag `llama`), cuantizada en MLX |
+| Parametros totales | 33B (según el nombre del modelo base; recuento no verificado) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 32K tokens (según la model card) |
+| Tipos de cuantizacion | 8-bit affine con grupo de 64; normas, escalas y sesgos en BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato MLX) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (MLX), 35,19 GB en repo de 35,2 GB |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna, los datos de entrenamiento ni el proceso de alineacion del modelo Nanbeige4.3-33B original; la model card solo indica que se trata de una cuantizacion del modelo base y que la arquitectura corresponde a la familia Llama. No se confirma si el modelo base emplea MoE, SSM o atencion hibrida, por lo que debe asumirse transformer denso.
+El modelo base Nanbeige4.3-33B emplea una arquitectura transformer de tipo Llama, según la etiqueta de arquitectura del repositorio. La variante publicada por Xylolabs no reentrena el modelo: aplica una cuantización afín de 8 bits con tamaño de grupo 64 sobre los pesos, dejando las normas, escalas y sesgos en BF16 para preservar precisión en las capas sensibles. El proceso se realizó con las herramientas de MLX para Apple Silicon.
 
-La contribucion tecnica destacable de esta ficha reside en el proceso de cuantizacion: se aplica cuantizacion afin de 8 bits con grupos de 64 elementos, manteniendo normalizaciones, escalas y sesgos en BF16 para conservar precision numerica. Segun las mediciones del autor frente a la referencia BF16, la variante 8-bit obtiene una divergencia KL media de 0,008497 y un 96,64 % de acuerdo top-1 en WikiText-2, y 0,005817 de KL y 97,31 % top-1 en prosa retenida. La variante 4-bit cae a 0,081926 de KL y 88,49 % top-1 en WikiText-2. No se indica si el modelo base original uso RLHF, DPO u otra forma de alineacion.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si el modelo base utilizó RLHF, DPO u otras técnicas de alineamiento. Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal. La model card únicamente detalla la metodología de cuantización y las métricas de fidelidad respecto a la referencia BF16.
 
 ## Capacidades
 
-- Generacion de texto condicionada por prompt, con pipeline text-generation y soporte para chat/conversacion segun los tags.
-- Razonamiento de dominio general segun el comportamiento esperado de modelos de 33B tipo Llama; no hay evaluaciones especificas publicadas.
-- Soporte de tool calling o function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multistep: no disponible.
-- Capacidades multilingues: no documentadas; el repositorio no lista idiomas.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
-- Ejecucion nativa en Apple Silicon mediante la libreria MLX (mlx-lm).
+- Generación de texto y conversación multi-turno (tags `text-generation` y `conversational`).
+- Razonamiento y resolución de tareas de lenguaje natural, sujeto a las capacidades del modelo base (no documentadas en detalle).
+- Ejecución local en Apple Silicon mediante MLX y `mlx-lm`.
+- Compatibilidad con el ecosistema MLX, incluyendo integración con agentes de código que sigan las instrucciones de la model card.
+- Capacidades multilingües: no disponible (el repositorio no declara idiomas soportados).
+- Tool calling, function calling, visión, audio o modo de razonamiento explícito: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente de desarrollo en local sobre Mac: ejecutable con `mlx_lm.generate` en un MacBook Pro o Mac Studio de 64 GB de memoria unificada, con 32K de contexto, lo que permite trabajar con ficheros completos o varios modulos en una sola sesion sin depender de la nube.
-- Generacion de codigo y refactorizacion asistida en flujos de edicion: al ejecutarse en local, el modelo puede recibir el contexto completo de un repositorio pequeno o mediano y responder sin latencia de red, util para tareas de autocompletado y revision.
-- Procesamiento de documentos largos: la ventana de 32K permite resumir informes, extraer entidades o responder preguntas sobre contratos y manuales de decenas de miles de tokens en entornos con requisitos de privacidad.
-- Atencion al cliente o chatbots internos desplegados en infraestructura propia: la licencia Apache 2.0 y la ejecucion local en Mac permiten construir asistentes conversacionales sin enviar datos a terceros.
-- Investigacion en cuantizacion e inferencia en Apple Silicon: el paquete incluye comparativas de divergencia KL y acuerdo top-1 frente a BF16, lo que permite evaluar el impacto real del 8-bit con metodos reproducibles en WikiText-2 y prosa propia.
-- Prototipado rapido de aplicaciones con mlx-lm: la integracion con la biblioteca MLX permite cargar el modelo con un solo comando y probar ideas de agentes o pipelines conversacionales antes de pasar a despliegues en GPU.
-- Evaluacion de alternativas en el Model Zoo de Xylolabs: al coexistir 4-bit y 8-bit con sus metricas, un equipo puede elegir el compromiso entre memoria (~19 GB frente a ~35 GB) y fidelidad numerica segun la tarea.
+- Inferencia local en MacBook Pro o Mac Studio con 64 GB de memoria unificada: el modelo cabe en 35,19 GB y deja margen para el contexto de 32K, lo que permite ejecutar un 33B sin GPU dedicada.
+- Prototipado y evaluación de modelos de 33B en desarrollo: útil para comparar el comportamiento del modelo base frente a versiones cuantizadas sin depender de servidores remotos.
+- Generación de texto y asistentes conversacionales en entornos con requisitos de privacidad: al ejecutarse en local, los datos no salen del equipo.
+- Investigación en cuantización: la model card aporta métricas de KL y coincidencia top-1 frente a BF16, útiles como referencia para estudiar el impacto de la cuantización de 8 bits.
+- Automatización de tareas de redacción y resumen con contexto largo (hasta 32K tokens), aprovechando la ventana de contexto documentada.
+- Integración en flujos de agentes mediante `mlx-lm`: la model card incluye un prompt de arranque rápido para agents de código, lo que facilita la puesta en marcha en pipelines de desarrollo.
+- Comparación con la variante de 4 bits (19,13 GB) para elegir el equilibrio entre calidad y memoria según el hardware disponible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor unicamente publica metricas de fidelidad de cuantizacion frente a la referencia BF16:
+La model card no publica benchmarks estándar (MMLU, HumanEval, GSM8K, etc.), pero sí métricas de fidelidad de la cuantización frente a la referencia BF16 en WikiText-2 y en prosa reservada:
 
-| Modelo | Tamano | WikiText-2 KL | WikiText-2 top-1 | Held-out KL | Held-out top-1 |
+| Cuantizacion | Tamano | WikiText-2 KL | WikiText-2 top-1 | Held-out KL | Held-out top-1 |
 |---|---:|---:|---:|---:|---:|
 | Xylolabs MLX 8-bit | 35,19 GB | 0,008497 | 96,64 % | 0,005817 | 97,31 % |
 | Xylolabs MLX 4-bit (OBS) | 19,13 GB | 0,081926 | 88,49 % | 0,060831 | 90,56 % |
 
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+
 ## Requisitos de hardware
 
-- VRAM / memoria unificada: la model card indica 64 GB, 128 GB y 256 GB de memoria unificada para el 8-bit, con contexto de 32K en todos los casos.
-- GPUs recomendadas: el formato MLX esta disenado para Apple Silicon (M-series). No se publican requisitos para GPUs NVIDIA; para esas plataformas habria que usar la variante original del modelo base en otro formato.
-- Equipos consumer: si cabe en MacBook Pro y Mac Studio con 64 GB de memoria unificada y contexto de 32K; con menos memoria seria necesario usar la variante 4-bit (19,13 GB).
-- Opciones de despliegue: mlx-lm (`mlx_lm.generate --model Xylolabs/Nanbeige4.3-33B-MLX-8bit --prompt "Hello"`) y el Model Zoo de Xylolabs. vLLM, llama.cpp, Ollama o TGI no soportan directamente pesos MLX.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/memoria unificada estimada: 35,19 GB de pesos; con contexto de 32K se recomienda al menos 64 GB de memoria unificada.
+- Hardware validado en la model card:
+  - MacBook Pro / Mac Studio con 64 GB: cabe con contexto de 32K.
+  - Mac Studio con 128 GB: cabe con contexto de 32K.
+  - Mac Studio Ultra con 256 GB: cabe con contexto de 32K.
+- GPU NVIDIA/AMD: no aplica; esta variante está pensada para MLX en Apple Silicon. Para GPUs convencionales sería necesario usar el modelo base o convertirlo a otro formato.
+- Opciones de despliegue: `mlx-lm` (comando `mlx_lm.generate --model Xylolabs/Nanbeige4.3-33B-MLX-8bit --prompt "Hello"`). No se documenta soporte para vLLM, llama.cpp, Ollama o TGI en esta variante.
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Alternativa | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs Nanbeige4.3-33B-MLX-8bit | 33B | 32K | Apache 2.0 | MLX safetensors | Fidelidad 8-bit (KL 0,0085) |
-| Xylolabs Nanbeige4.3-33B-MLX-4bit | 33B | 32K | Apache 2.0 | MLX safetensors | 19,13 GB, KL 0,082, mas portable |
-| Nanbeige/Nanbeige4.3-33B | 33B | no disponible | no disponible | safetensors | Modelo base en BF16; referencia de las metricas |
-| Otros modelos 30B+ de licencia Apache 2.0 | no disponible | no disponible | Apache 2.0 | no disponible | No se dispone de comparativas publicadas |
+| Xylolabs/Nanbeige4.3-33B-MLX-8bit | 33B | 32K | MLX 8-bit (35,19 GB) | apache-2.0 | Hugging Face, 366 descargas |
+| Xylolabs/Nanbeige4.3-33B-MLX-4bit | 33B | no disponible | MLX 4-bit (19,13 GB) | apache-2.0 (heredada del base) | Hugging Face |
+| Nanbeige/Nanbeige4.3-33B (base) | 33B | no disponible | BF16 (safetensors) | apache-2.0 | Hugging Face |
 
-Solo se comparan el modelo base y las dos cuantizaciones del mismo autor; no hay datos verificables de otros modelos de la misma categoria en la informacion proporcionada.
+La comparativa se limita a las variantes del mismo modelo base, ya que la información disponible no incluye otros modelos de 33B comparables en MLX. Frente a la versión 4-bit, la 8-bit duplica aproximadamente el tamaño (35,19 GB frente a 19,13 GB) pero reduce la KL de 0,0819 a 0,0085 y eleva la coincidencia top-1 de 88,49 % a 96,64 % en WikiText-2.
 
 ## Limitaciones y advertencias
 
-- No hay documentacion de sesgos del modelo base; al ser una cuantizacion no se corrige ningun sesgo presente en Nanbeige4.3-33B.
-- Riesgo de alucinacion tipico de modelos de generacion de texto de este tamano; no hay evaluaciones de veracidad publicadas.
-- Idiomas soportados no documentados; no se garantiza calidad en castellano u otros idiomas distintos del que haya usado el modelo base.
-- Licencia Apache 2.0 permite uso comercial siempre que se mantengan los avisos de atribucion y la nota de licencia; no hay restricciones adicionales conocidas en la ficha.
-- Compatibilidad: los pesos MLX solo se cargan en entornos Apple Silicon con MLX; no son directamente utilizables en ecosistemas CUDA.
-- La cuantizacion 8-bit introduce una degradacion media de ~3,4 % en acuerdo top-1 frente a BF16 en WikiText-2; aceptable para generacion general pero a considerar en tareas de precision.
-- El recuento de parametros del nombre del modelo (33B) no esta verificado en el repositorio; no debe inferirse VRAM a partir de el sin comprobar el reparto real de pesos.
-- No se publican evaluaciones de tool calling, agentes, matematicas, codigo ni contexto largo real (32K) verificadas.
+- Sesgos conocidos: no disponible; no se documentan análisis de sesgo del modelo base ni de la cuantización.
+- Riesgo de alucinación: inherente a los modelos de lenguaje; no se aportan evaluaciones específicas de factualidad.
+- Idiomas soportados: no declarados en el repositorio; no se puede garantizar un rendimiento multilingüe concreto.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia y condiciones del modelo base Nanbeige/Nanbeige4.3-33B antes de producción.
+- Plataforma: esta variante está restringida a Apple Silicon con MLX; no es directamente utilizable en servidores con GPU NVIDIA o AMD sin conversión.
+- Memoria: 35,19 GB de pesos exigen al menos 64 GB de memoria unificada para trabajar con contexto de 32K; en equipos de 32 GB no cabe.
+- Recuento de parámetros no verificado: el tamaño de 33B proviene del nombre del modelo; no se ha validado el recuento real de parámetros.
+- Trazabilidad de la cuantización: la model card indica el commit del modelo base (`df919e1e`) y el método (8-bit affine, grupo 64, BF16 en normas/escalas/sesgos), pero no detalla el pipeline completo de conversión.
+- Adopción limitada: 366 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso extendido en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Nanbeige4.3-33B-MLX-8bit
-- Model base: https://huggingface.co/Nanbeige/Nanbeige4.3-33B
-- Variante 4-bit del mismo autor: https://huggingface.co/Xylolabs/Nanbeige4.3-33B-MLX-4bit
-- Guia de ejecucion en Model Zoo: https://modelzoo.xylolabs.com/m/nanbeige4.3-33b-mlx-8bit/
-- ml-explore/mlx-lm: https://github.com/ml-explore/mlx-lm
-- Repositorio de herramientas de cuantizacion Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Nanbeige4.3-33B-MLX-8bit
+- Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-33B
+- Variante 4-bit: https://huggingface.co/Xylolabs/Nanbeige4.3-33B-MLX-4bit
+- Guía de ejecución del Model Zoo: https://modelzoo.xylolabs.com/m/nanbeige4.3-33b-mlx-8bit/
+- Biblioteca mlx-lm: https://github.com/ml-explore/mlx-lm
+- Repositorio de herramientas Xylolabs (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq

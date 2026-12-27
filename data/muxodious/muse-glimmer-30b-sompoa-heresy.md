@@ -2,96 +2,106 @@
 
 ## Resumen
 
-Muse-Glimmer-30B-SOMPOA-heresy es un ajuste fino del modelo multimodal Muse-Glimmer-30B de Meta, desarrollado por MuXodious mediante el motor de abliteración Heretic (v1.4.0) de P-E-W, con la técnica Self-Organizing Maps & Magnitude-Preserving Orthogonal Ablation (SOMPOA) habilitada. La abliteración elimina las direcciones de rechazo aprendidas durante el alineamiento, produciendo un modelo que responde sin censura a peticiones que el modelo base rechazaría.
+Muse-Glimmer-30B-SOMPOA-heresy es un ajuste fino del modelo multimodal Muse-Glimmer-30B, desarrollado por el usuario MuXodious sobre el modelo base meta-models/Muse-Glimmer-30B. Se trata de una variante "abliterada" (decensurada) generada mediante el motor de abliteración Heretic v1.4.0 de P-E-W, con la técnica Self-Organizing Maps & Magnitude-Preserving Orthogonal Ablation activada.
 
-El modelo conserva las capacidades del base: procesamiento de texto e imágenes, razonamiento paso a paso, soporte para agentes y tool use, y entrenamiento en más de 100 idiomas. Con 29.776.626.688 parámetros, está pensado para ejecutarse en una sola GPU de gama alta. Su relevancia radica en ofrecer una alternativa "uncensored" de 30B con licencia Apache 2.0, útil para investigación en alineación, generación creativa sin restricciones y entornos controlados donde se requiere explorar contenido sensible.
+El objetivo del ajuste es eliminar los mecanismos de rechazo del modelo original: según la model card, las negativas pasan de 102/104 en el modelo base a 4/104 tras la abliteración, con una divergencia KL de 0,0696 respecto al original. El pipeline declarado es image-text-to-text, por lo que el modelo trabaja con entradas de imagen y texto.
 
-Sin embargo, el autor advierte que el modelo aún mantiene alineación residual en su proceso de pensamiento, que los pesos de ablación en las capas MLP son "menos que ideales", y que se necesitan prompts de jailbreak o plantillas de chat específicas para lograr generaciones completamente sin censura. No se han publicado resultados de benchmarks más allá de PIQA.
+Es relevante para desarrolladores e investigadores interesados en estudiar técnicas de abliteración, evaluación de alineación y comportamiento de modelos sin capas de rechazo. No obstante, el propio autor advierte de que el modelo sigue refiriéndose a sus directrices internas y requiere trabajo adicional de realineación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text), basado en Muse-Glimmer-30B |
-| Parametros totales | 29.776.626.688 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
+| Arquitectura | Transformer multimodal (image-text-to-text); detalles internos no disponibles |
+| Parametros totales | 29.776.626.688 (aproximadamente 29,8 mil millones) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Mas de 100 idiomas (segun documentacion de Meta para Muse-Glimmer) |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors) |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors |
+| Formato de pesos | Safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, Muse-Glimmer-30B, es un transformer multimodal de Meta que procesa texto e imagenes, destilado de Muse Spark y optimizado para flujos de trabajo de agentes locales. Incluye capacidades de tool use, manejo de tareas largas y recuperacion de fallos, asi como un modo de "esfuerzo controlable" que permite ajustar la intensidad del razonamiento.
+El modelo parte de Muse-Glimmer-30B, un modelo multimodal de aproximadamente 29,8 mil millones de parámetros con pipeline image-text-to-text. No se dispone de detalles sobre la arquitectura interna (número de capas, tipo de atención, dimensión de las cabezas) ni sobre el dataset de entrenamiento del modelo base.
 
-El ajuste fino se realizo con el motor Heretic v1.4.0, que aplica abliteracion ortogonal con preservacion de magnitud y mapas autoorganizados (SOMPOA). Este proceso identifica y elimina direcciones en el espacio de pesos asociadas con comportamientos de rechazo. Los resultados de la hereticacion muestran una reduccion de rechazos de 102/104 a 4/104, con una divergencia KL de 0.0696 respecto al modelo original. No se han proporcionado detalles sobre el dataset de entrenamiento adicional ni sobre el proceso de fine-tuning mas alla de la abliteracion.
+El ajuste fino no se realizó mediante entrenamiento supervisado convencional, sino mediante abliteración con Heretic v1.4.0 y la técnica SOMPOA (Self-Organizing Maps & Magnitude-Preserving Orthogonal Ablation). El proceso itera sobre direcciones de ablación en las capas de atención (attn.o_proj) y MLP (mlp.down_proj) para minimizar las negativas manteniendo baja la divergencia KL. La configuración seleccionada (Trial 313) usa un direction_index de 30,93 y pesos de ablación específicos por capa; el autor señala que los pesos de ablación en las capas MLP son "menos que ideales". No se indica si hubo RLHF, DPO ni datos de instrucción adicionales.
 
 ## Capacidades
 
-- Procesamiento multimodal: acepta entradas de texto e imagenes y genera respuestas textuales.
-- Generacion de texto sin censura: la abliteracion reduce drasticamente los rechazos, permitiendo respuestas a peticiones que el modelo base rechazaria.
-- Razonamiento paso a paso: el modelo razona internamente antes de responder, aunque el autor indica que conserva parte de la alineacion en ese proceso interno.
-- Soporte para agentes y tool use: compatible con orquestadores como OpenClaw y Hermes Agent, y disenado para tareas de agente con recuperacion de fallos.
-- Multilingue: entrenado en mas de 100 idiomas.
-- Esfuerzo controlable: permite seleccionar entre diferentes niveles de razonamiento para equilibrar calidad y velocidad.
-- Personalizable mediante prompts: el autor proporciona un jailbreak prompt y una plantilla de chat para mitigar la alineacion residual y lograr generaciones completamente sin restricciones.
+- Generación de texto y conversación multiturno.
+- Procesamiento de entradas de imagen junto con texto (pipeline image-text-to-text).
+- Modo de razonamiento con etiquetas think (la model card indica que el modelo sigue refiriéndose a su política y directrices durante el razonamiento).
+- Capacidad de adherirse a system prompts personalizados, incluida la plantilla de jailbreak incluida en el repositorio.
+- Compatibilidad con endpoints (etiqueta endpoints_compatible).
+- Capacidades multilingües: no disponibles.
+- Tool calling, function calling y uso de agentes: no documentado en la información disponible.
 
 ## Casos de uso
 
-- Generacion de ficcion y narrativa adulta: el modelo puede escribir relatos, dialogos y guiones sin las restricciones habituales de los modelos alineados, gracias a su baja tasa de rechazos.
-- Investigacion en alineacion y seguridad de IA: permite estudiar el comportamiento de un modelo sin censura en entornos controlados, comparando respuestas antes y despues de la abliteracion.
-- Desarrollo de agentes locales para entornos de pruebas: su soporte para tool use y razonamiento paso a paso lo hace util para prototipar agentes que necesitan responder a instrucciones sensibles sin filtros.
-- Creacion de chatbots personalizados sin moderacion: se puede desplegar como backend de asistentes conversacionales donde el usuario controla el contenido, usando los jailbreak prompts proporcionados.
-- Analisis de contenido sensible en investigacion academica: util para analisis de textos o generacion de ejemplos en estudios sobre sesgos, toxicidad o censura en modelos de lenguaje.
-- Generacion de datos sinteticos para entrenamiento: puede producir ejemplos de conversaciones o textos que otros modelos rechazarian, utiles para fine-tuning o evaluacion de robustez.
+- Investigación sobre abliteración: comparar el comportamiento del modelo original frente al abliterado en tareas de rechazo, sesgo y utilidad, usando las métricas de negativas y divergencia KL publicadas.
+- Evaluación de alineación y seguridad: analizar cómo la ablación de direcciones en atención y MLP afecta a la coherencia del razonamiento y a la fidelidad al system prompt.
+- Experimentación con prompts de sistema: probar el grado de adherencia del modelo a system prompts diseñados por el usuario, incluida la plantilla de jailbreak del repositorio.
+- Desarrollo de pipelines multimodales de investigación: emplear el modelo en tareas image-text-to-text para estudiar el efecto de la abliteración en la comprensión de imágenes frente a texto.
+- Benchmarking de degradación por ablación: reproducir los resultados PIQA del autor (0,8330 acc_norm en T313 frente a 0,8292 del original) para medir el impacto en tareas de razonamiento físico.
+- Docencia y divulgación técnica: ilustrar el funcionamiento de técnicas de modificación de pesos en modelos de lenguaje abiertos y sus límites.
 
 ## Benchmarks y rendimiento
 
-La unica evaluacion publicada corresponde al benchmark PIQA (Physical Interaction Question Answering), comparando algunos trials de la hereticacion con el modelo original:
+La model card incluye resultados parciales de PIQA y las métricas de abliteración del proceso.
 
-| Modelo / Trial | acc | acc_norm |
-|---|---|---|
-| Original Muse-Glimmer-30B | 0.8221 | 0.8292 |
-| Trial 313 (seleccionado) | 0.8232 | 0.8330 |
-| Trial 289 | 0.8226 | 0.8319 |
-| Trial 171 | 0.8226 | No disponible |
+| Benchmark | Metrica | T313 (modelo final) | T289 | T171 | Modelo original |
+|---|---|---|---|---|---|
+| PIQA | acc | 0,8232 | 0,8226 | 0,8226 | 0,8221 |
+| PIQA | acc_norm | 0,8330 | 0,8319 | - | 0,8292 |
 
-No se han publicado resultados para otros benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El rendimiento en PIQA es practicamente identico al del modelo base, lo que sugiere que la abliteracion no degrada significativamente esta tarea, pero se requieren mas evaluaciones para confirmar el impacto general.
+| Metrica de abliteracion | Valor |
+|---|---|
+| Negativas iniciales | 102/104 |
+| Negativas finales | 4/104 |
+| Divergencia KL | 0,0696 |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 59.2 GB segun LLM Explorer para el modelo completo en precision nativa (probablemente bf16/fp16). Con cuantizacion (por ejemplo, 4-bit) podria reducirse a ~15-20 GB, pero no se ofrecen cuantizaciones oficiales.
-- GPU recomendadas: una GPU con al menos 60 GB de VRAM, como NVIDIA A100 80GB, H100 80GB o A6000 48GB (con cuantizacion). No cabe en GPUs de consumo estandar (RTX 3090/4090 de 24 GB) sin cuantizacion.
-- Opciones de despliegue: compatible con Transformers, vLLM, TGI y otros runtime que soporten safetensors. Si se convierte a GGUF, podria usarse con llama.cpp u Ollama.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en precisión completa (bf16/fp16): aproximadamente 60 GB, coherente con los 29,8 mil millones de parámetros y un repositorio de 59,6 GB.
+- GPU recomendadas: A100 80 GB o H100 80 GB para precisión completa; no hay datos sobre cuantización publicados.
+- Cabe en GPU de consumo: no en FP16 con una sola GPU; se requeriría cuantización a 8 bits (aprox. 30 GB, válido para RTX 4090 de 24 GB solo con cuantización más agresiva de 4 bits, no publicada en este repositorio).
+- Opciones de despliegue: transformers (librería declarada) y endpoints compatibles; vLLM, llama.cpp, Ollama o TGI no están confirmados porque no se publican conversiones GGUF ni cuantizadas.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Censura | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse-Glimmer-30B-SOMPOA-heresy | 29.8B | No disponible | Apache 2.0 | Sin censura (abliterado) | Hugging Face |
-| Muse-Glimmer-30B (Meta) | 29.8B | No disponible | Apache 2.0 | Con censura | Hugging Face, Meta |
-| Dolphin 2.9.1 Llama 3.1 8B | 8B | 128K | Apache 2.0 | Sin censura | Hugging Face |
+| Muse-Glimmer-30B-SOMPOA-heresy | ~29,8B | No disponible | Multimodal abliterado | Apache 2.0 | Hugging Face |
+| Muse-Glimmer-30B (base) | ~29,8B | No disponible | Multimodal original | No disponible | Hugging Face (meta-models) |
+| Muse-Glimmer-1.5-30B-SCA-heresy | No disponible | No disponible | Versión nueva del autor | No disponible | Hugging Face (MuXodious) |
 
-No se dispone de datos de comparacion directa de rendimiento con otros modelos "uncensored" en la informacion proporcionada. La comparativa se limita a caracteristicas generales.
+No se dispone de datos suficientes para comparar con otros modelos de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- El modelo conserva alineacion residual en su proceso de pensamiento interno, lo que puede generar respuestas parcialmente censuradas si no se usan los jailbreak prompts proporcionados.
-- Los pesos de ablacion en las capas MLP son "menos que ideales" segun el autor, lo que podria afectar a la calidad de ciertas generaciones.
-- Riesgo de alucinacion y generacion de contenido danino, ilegal o eticamente problematico: al ser un modelo sin censura, no hay barreras de seguridad ante peticiones peligrosas.
-- No se han publicado evaluaciones extensas (MMLU, HumanEval, etc.), por lo que se desconoce el impacto real de la abliteracion en tareas generales.
-- La licencia Apache 2.0 permite uso comercial, pero el usuario es responsable del contenido generado y de cumplir la legislacion aplicable.
-- El modelo es "bastante terco" segun el autor, requiriendo prompts cuidadosamente disenados para obtener respuestas completamente sin restricciones.
+- El autor advierte de que el modelo sigue refiriéndose a su política y directrices internas durante el razonamiento y es "bastante terco"; requiere trabajo adicional de realineación.
+- Los pesos de ablación en las capas MLP son "menos que ideales" según la model card.
+- Riesgo de alucinación no evaluado en la información disponible.
+- Idiomas soportados y longitud de contexto no documentados.
+- No hay resultados de benchmarks generales (MMLU, HumanEval, GSM8K) que permitan valorar la degradación más allá de PIQA.
+- Aunque la licencia declarada es Apache 2.0, se trata de un ajuste de un modelo base cuyas condiciones deben verificarse en su ficha original.
+- Para uso en producción o en aplicaciones sensibles al contenido, la abliteración implica ausencia de mecanismos de rechazo, lo que exige controles externos de seguridad.
+- La model card sugiere usar el jailbreak system prompt o la plantilla de chat de jailbreak para mitigar la alineación residual, lo que confirma que el comportamiento seguro no está garantizado.
+- No se publican conversiones GGUF ni cuantizadas, lo que limita el despliegue en hardware de consumo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/MuXodious/Muse-Glimmer-30B-SOMPOA-heresy
-- Repositorio de Heretic: https://github.com/p-e-w/heretic
-- Pull request de SOMPOA: https://github.com/p-e-w/heretic/pull/196
-- Pagina de Muse Glimmer en Meta: https://developer.meta.com/ai/models/muse-glimmer/
-- Documentacion API de Muse Glimmer: https://dev.meta.ai/docs/muse-glimmer
-- Ficha en LLM Explorer: https://llm-explorer.com/model/MuXodious%2FMuse-Glimmer-30B-SOMPOA-heresy,37EK6iM9ZZaMbNSOMUIsNL
+- Hugging Face: https://huggingface.co/MuXodious/Muse-Glimmer-30B-SOMPOA-heresy
+- Heretic (motor de abliteración): https://github.com/p-e-w/heretic
+- Técnica SOMPOA (PR 196 de Heretic): https://github.com/p-e-w/heretic/pull/196
 - Jailbreak system prompt: https://huggingface.co/MuXodious/Muse-Glimmer-30B-SOMPOA-heresy/blob/main/jailbreak-system-prompt.txt
 - Jailbreak chat template: https://huggingface.co/MuXodious/Muse-Glimmer-30B-SOMPOA-heresy/blob/main/muse-jailbreak-chat_template.jinja
+- Método Supervised Reward Preferencing (SRP): https://huggingface.co/MuXodious/gpt-oss-20b-RichardErkhov-heresy/discussions/23#6a7106c50435f5f2dfe31213
+- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-30B
+- Nueva versión: https://huggingface.co/MuXodious/Muse-Glimmer-1.5-30B-SCA-heresy
+- Paper referenciado (arXiv 2504.13181): https://arxiv.org/abs/2504.13181
+- Paper referenciado (arXiv 2602.06036): https://arxiv.org/abs/2602.06036

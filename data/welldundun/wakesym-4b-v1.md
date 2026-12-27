@@ -2,100 +2,100 @@
 
 ## Resumen
 
-WakeSym-4B v1 es un adaptador PEFT LoRA de rango 32 (123,8 MiB, 248 pares de tensores LoRA) entrenado sobre el modelo base Qwen/Qwen3.5-4B. Lo desarrolla WellDunDun y resuelve un problema muy concreto dentro de sistemas multiagente: decidir si un agente especialista "silencioso" debe activarse (wake) o permanecer callado ante un mensaje entrante de Slack o correo electrónico. En lugar de generar texto libre, el modelo puntúa cada candidato del roster en una ranura focal canónica y lee una probabilidad calibrada de dos tokens sobre `choice#A` (wake) frente a `choice#B` (stay silent).
+WakeSym-4B v1 es un adaptador LoRA de PEFT, publicado bajo licencia Apache-2.0, que se monta sobre el modelo base Qwen/Qwen3.5-4B. Lo desarrolla WellDunDun y su funcion concreta es actuar como modelo de decision: dado un mensaje entrante de Slack o correo electronico y una lista de agentes especialistas candidatos, decide para cada candidato si debe "despertar" (recibir el mensaje) o permanecer en silencio. Es, por tanto, un enrutador de activacion para sistemas multiagente, no un modelo generativo de proposito general.
 
-La innovación principal es la invariancia exacta a permutaciones: al ordenar canónicamente las descripciones de los pares y evaluar cada candidato en su ranura focal, el modelo garantiza que reordenar el roster no altera la decisión (0/616 flips, max |Δp| = 0,0000 bit a bit según el autor). Esto lo hace adecuado como componente de enrutamiento determinista en pipelines multiagente, donde la estabilidad de la decisión importa más que la fluidez generativa.
+La propuesta tecnica se centra en la invariancia de permutacion: cada candidato se evalua en una posicion focal canonica frente a las descripciones del resto de candidatos ordenadas canonicamente, y la decision se lee de la probabilidad calibrada de dos tokens (`choice#A` frente a `choice#B`). El autor reporta 0/616 cambios de decision en barreras de permutacion y una precision del 94,93 % en paridad binaria entre MLX 4 bits y BF16 alojado.
 
-Es relevante ahora porque ofrece una alternativa de bajo coste (inferencia local en Apple Silicon con MLX 4-bit, 0 $/1k de coste de API) a baselines mucho mayores como Qwen3.5-397B-A17B o Inkling-2-Small (594B), con un recall declarado de 35–36/48 a cero falsos wakes en el conjunto de pares mínimos de 4 vías. El repositorio es pequeño y la licencia Apache-2.0 facilita su adopción comercial.
+Es relevante ahora porque los sistemas multiagente con muchos especialistas necesitan un mecanismo barato y determinista para decidir a quien se dirige cada mensaje sin invocar a un modelo frontera en cada turno. El adaptador ocupa 123,8 MiB con rango 16 y se apoya en un modelo base de 4B, lo que permite ejecutarlo en portatiles Apple Silicon o GPU de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador PEFT LoRA (rango 32) sobre transformer Qwen/Qwen3.5-4B |
-| Parametros totales | 4B (modelo base); adaptador de 123,8 MiB (248 pares de tensores LoRA) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit MLX (3,064 GiB fusionado); Q4_K_M GGUF (2,523 GiB); BF16 en hosted |
-| Idiomas soportados | no disponible |
+| Arquitectura | Adaptador LoRA (PEFT, rango 16, `lora_alpha=32`, escala efectiva 2.0) sobre Qwen/Qwen3.5-4B |
+| Parametros totales | 248 pares de tensores LoRA sobre un modelo base de 4B; parametros del adaptador no disponibles en detalle |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base Qwen/Qwen3.5-4B) |
+| Tipos de cuantizacion | BF16 (adaptador), 4 bits MLX fusionado, Q4_K_M GGUF |
+| Idiomas soportados | No disponible (heredados del modelo base) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); GGUF (Q4_K_M); MLX 4-bit |
+| Formato de pesos | safetensors (adaptador PEFT), GGUF, MLX |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango 32 (248 pares de tensores) aplicado sobre Qwen/Qwen3.5-4B, un transformer denso de 4B parámetros. No se trata de un modelo generativo de propósito general, sino de un clasificador de decisión binaria: recibe un candidato en una ranura focal canónica junto con las descripciones de sus pares ordenadas canónicamente y emite una probabilidad calibrada de dos tokens (`choice#A` vs `choice#B`). Esta formulación de dos tokens sustituye la generación abierta por una lectura de logits, lo que permite invariancia exacta a permutaciones.
+El modelo es un adaptador LoRA de rango 16 con `lora_alpha=32` (escala efectiva 2.0) y 248 pares de tensores, montado sobre el transformer Qwen/Qwen3.5-4B. La innovacion central no esta en la arquitectura de la red, sino en el esquema de prompting y lectura de salida: cada agente candidato se coloca en una ranura focal canonica frente a las descripciones del resto de candidatos ordenadas de forma canonica, y el modelo produce una probabilidad calibrada sobre dos tokens (`choice#A` para despertar y `choice#B` para permanecer en silencio). Ese diseno garantiza invariancia exacta a la permutacion de la lista de candidatos.
 
-Los detalles de composición del dataset de entrenamiento (número de tokens, proporción de correos frente a Slack, uso de RLHF/DPO) no están disponibles en la información proporcionada. El autor sí documenta que el entrenamiento se realizó con K = 2 y que el modelo generaliza a tamaños de roster K no vistos, incluyendo K = 3 en correos archivados reales. La verificación reportada incluye 616 turnos permutados en 4 suites con 0 flips de decisión y max |Δp| = 0,0000 bit a bit.
+No se ha publicado informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni sobre si se aplicaron tecnicas de RLHF o DPO. Si se documenta que el entrenamiento se realizo con `K = 2` candidatos y que el modelo generaliza a tamanos de plantilla no vistos (`K = 3` en correos archivados reales). El adaptador tiene un SHA-256 que empieza por `b48522dcaffd1442`.
 
 ## Capacidades
 
-- Decisión binaria wake/stay-silent para agentes especialistas en mensajes de Slack y correo electrónico.
-- Puntuación de candidatos en una ranura focal contra descripciones de pares ordenadas canónicamente.
-- Invariancia exacta a permutaciones del roster (0/616 flips, max |Δp| = 0,0000).
-- Generalización a tamaños de roster K no vistos en entrenamiento (entrenado con K = 2, evaluado en K = 3).
-- Probabilidad calibrada de dos tokens (`choice#A`/`choice#B`) en lugar de generación de texto libre.
-- Inferencia local en Apple Silicon mediante MLX 4-bit con paridad del 94,93% binary@0.5 frente a BF16 hosted.
-- No se documentan capacidades de tool calling, agentes multi-paso, visión, audio ni modo thinking.
+- Decision binaria de activacion (despertar o permanecer en silencio) por agente candidato ante un mensaje entrante.
+- Invariancia exacta de permutacion: 0/616 cambios de decision y `max |Δp| = 0.0000` bit a bit en cuatro suites de prueba.
+- Generalizacion a tamanos de plantilla `K` no vistos durante el entrenamiento (entrenado con `K = 2`, evaluado con `K = 3`).
+- Procesamiento de mensajes de correo electronico y de Slack.
+- Calibracion de probabilidad de dos tokens con umbral binario a 0,5.
+- Compatibilidad con despliegue local en 4 bits (MLX) y en GGUF (Ollama), con paridad cercana al BF16 alojado.
+- No disponible: generacion de texto libre, codigo, matematicas, vision, audio, tool calling generico o modo de razonamiento extendido mas alla de la tarea de decision.
 
 ## Casos de uso
 
-- Enrutamiento de agentes en Slack: el modelo decide si un especialista silencioso debe activarse ante un mensaje entrante, usando la probabilidad calibrada de dos tokens para umbralizar la decisión sin generar texto.
-- Triaje de correo electrónico entrante: con K = 3 y correos archivados reales, el modelo captura 16/32 positivos reales con 3/76 falsos wakes en MLX 4-bit, adecuado para bandejas compartidas de equipos.
-- Orquestación multiagente determinista: la invariancia exacta a permutaciones permite reordenar el roster sin alterar decisiones, lo que simplifica el versionado y la auditoría de pipelines.
-- Despliegue en portátiles Apple Silicon: el adaptador fusionado 4-bit MLX ocupa 3,064 GiB y alcanza 401,6 ms/candidato (805,7 ms/turno con K = 2), con 3,83–4,78 GiB de VRAM Metal pico.
-- Sustitución de baselines gigantes por coste: con 35–36/48 de recall a cero falsos wakes, el autor reporta 2,5× más recall que Qwen3.5-397B-A17B zero-shot a 3,3× menos coste.
-- Despliegue con Ollama en CPU/GPU consumer: el GGUF Q4_K_M de 2,523 GiB con Modelfile permite ejecutar el modelo en hardware modesto para prototipos y entornos de desarrollo.
-- Filtrado previo a LLM grandes: usar WakeSym como primera etapa para decidir si merece la pena invocar un modelo mayor, reduciendo coste de API en flujos de atención al cliente o soporte interno.
+- Enrutamiento de incidencias en sistemas multiagente: el modelo recibe cada mensaje entrante y la lista de especialistas disponibles y decide que subconjunto de agentes debe activarse, evitando invocar a todos en cada turno.
+- Buzon de soporte con triaje por especialista: cada correo entrante se evalua contra los agentes de soporte (facturacion, red, cuentas) y solo se despierta al que corresponde, lo que reduce coste de inferencia frente a un modelo frontera por mensaje.
+- Orquestacion de bots de Slack: el adaptador decide si un agente silencioso debe intervenir en un hilo, con la garantia de que el orden en que se listan los agentes no altera la decision.
+- Despliegue en portatil con MLX 4 bits: el adaptador fusionado ocupa 3,064 GiB y consume 3,83 a 4,78 GiB de memoria Metal, con 401,6 ms por candidato y 805,7 ms por turno con `K = 2`, lo que permite prototipar enrutadores localmente sin coste de API.
+- Servicio en servidor con Ollama y Q4_K_M: el GGUF pesa 2,523 GiB e incluye Modelfile de Ollama, adecuado para entornos on-premise con requisitos de privacidad.
+- Evaluacion de regresion de enrutadores: las pruebas de minimal pairs (96 turnos retenidos, 50/50 correo y Slack) sirven como suite de referencia para comparar estrategias de enrutamiento en produccion.
+- Ahorro de coste en pipelines de agentes: el autor reporta 2,5 veces mas recall a 0 falsos despertares que modelos zero-shot de 397B y 594B, con 3,3 veces menos coste.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Contexto |
+| Prueba | Resultado | Condiciones |
 |---|---|---|
-| Invariancia de orden (616 turnos, 4 suites) | 0/616 flips, max \|Δp\| = 0,0000 | bit a bit |
-| Correos reales K = 3 (120 held-out, 32 positivos) | 16/32 capturados en 3 ranuras; 3/76 falsos wakes (MLX 4-bit); 4/76 falsos wakes (BF16 hosted); 88/108 exactos en MLX 4-bit | zero-shot desde K = 2 |
-| Baselines flat-prompt en Slot 2 | 0/14 | todos los baselines |
-| Pares mínimos 4 vías (96 turnos, 50/50 email/Slack) | 35–36/48 recall a 0 falsos wakes | 2,5× vs Qwen3.5-397B-A17B zero-shot; 594B Inkling-2-Small a 3,3× coste |
-| Paridad MLX 4-bit (216 turnos, 552 evaluaciones) | 94,93% binary@0.5 vs BF16 hosted; 3,05 pp deriva mediana | 401,6 ms/cand; 805,7 ms/turno (K = 2); 3,83–4,78 GiB VRAM Metal pico; 0 $/1k API |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Invariancia de orden | 0/616 cambios de decision, `max |Δp| = 0.0000` | 4 suites, 616 turnos permutados |
+| Correos archivados reales (`K = 3`) | 16/32 positivos detectados en las 3 ranuras; 3/76 falsos despertares; 88/108 exactos | 120 correos de confirmacion retenidos, 32 positivos reales, zero-shot desde entrenamiento con `K = 2`, MLX 4 bits |
+| Correos archivados reales (BF16 alojado) | 4/76 falsos despertares | Mismas 120 muestras |
+| Minimal pairs 4 vias | 35-36/48 recall con 0 falsos despertares | 96 turnos retenidos, 50/50 correo y Slack |
+| Baseline flat-prompt | 0/14 en la ranura 2 | Misma tarea |
+| Paridad MLX 4 bits frente a BF16 | 94,93 % paridad binaria a 0,5; deriva mediana de 3,05 pp | 216 turnos, 552 evaluaciones de candidato |
+| Latencia y memoria MLX 4 bits | 401,6 ms/candidato; 805,7 ms/turno (`K = 2`); 3,83-4,78 GiB VRAM Metal | Apple Silicon, coste 0 USD por 1.000 llamadas |
 
 ## Requisitos de hardware
 
-- Adaptador PEFT LoRA: 123,8 MiB, requiere cargar el modelo base Qwen3.5-4B (BF16 en hosted).
-- MLX 4-bit fusionado: 3,064 GiB; pico de VRAM Metal 3,83–4,78 GiB en Apple Silicon.
-- GGUF Q4_K_M: 2,523 GiB, apto para CPU y GPU consumer modestas vía llama.cpp/Ollama.
-- GPU recomendadas: Apple Silicon (MLX) para la variante 4-bit; para BF16 se necesita hardware capaz de mover un modelo de 4B (RTX 4090, A100, H100 según throughput deseado).
-- Cabe en GPU consumer: sí, en configuraciones 4-bit (MLX o GGUF), con aproximadamente 4–5 GiB de VRAM.
-- Opciones de despliegue: MLX (Apple Silicon), llama.cpp/Ollama (GGUF Q4_K_M con Modelfile), PEFT sobre transformers para BF16, y hosted BF16 como referencia.
-- Latencia y throughput: 401,6 ms/candidato y 805,7 ms/turno con K = 2 en MLX 4-bit; no se dispone de cifras para BF16 hosted ni para GGUF.
+- Adaptador PEFT: 123,8 MiB en disco; requiere cargar el modelo base Qwen/Qwen3.5-4B en BF16 (VRAM no disponible en la informacion proporcionada, pero el adaptador se aplica sobre los pesos del base).
+- Fusionado 4 bits Apple Silicon MLX: 3,064 GiB en disco y 3,83 a 4,78 GiB de VRAM Metal en ejecucion.
+- GGUF Q4_K_M: 2,523 GiB en disco, compatible con Ollama mediante el Modelfile incluido.
+- GPU recomendadas: Apple Silicon con Metal para la version MLX; GPU NVIDIA y AMD no documentadas para este adaptador en la informacion disponible.
+- Cabe en GPU de consumo: si, en Apple Silicon mediante MLX 4 bits; para el modelo base en BF16 no hay datos publicados de requisitos.
+- Opciones de despliegue: PEFT, MLX 4 bits fusionado, llama.cpp/Ollama con GGUF. No se documenta soporte de vLLM ni TGI.
+- Latencia: 401,6 ms por candidato y 805,7 ms por turno con `K = 2` en MLX 4 bits en Metal. Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (pares 4 vías) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| WakeSym-4B v1 | 4B (adaptador 123,8 MiB) | no disponible | 35–36/48 recall a 0 falsos wakes | Apache-2.0 | HF (PEFT, MLX, GGUF) |
-| Qwen3.5-397B-A17B (zero-shot) | 397B totales / 17B activos | no disponible | ~14–14,4/48 (2,5× menor) | no disponible | hosted |
-| Inkling-2-Small (zero-shot) | 594B | no disponible | ~10,9–11/48 a 3,3× coste | no disponible | hosted |
-| Baselines flat-prompt | no disponible | no disponible | 0/14 en Slot 2 | no disponible | no disponible |
+| Modelo | Tipo | Tamano | Contexto | Rendimiento en minimal pairs | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| WakeSym-4B v1 | Adaptador LoRA sobre 4B | 123,8 MiB (adaptador), 3,064 GiB MLX 4 bits, 2,523 GiB GGUF | No disponible | 35-36/48 recall con 0 falsos despertares | Apache-2.0 | PEFT, MLX, GGUF |
+| Qwen/Qwen3.5-4B | Modelo base | 4B | No disponible | No disponible como enrutador zero-shot | No disponible | Hugging Face |
+| Qwen3.5-397B-A17B | Modelo frontera | 397B | No disponible | Peor que WakeSym con 2,5 veces menos recall a 0 falsos despertares; coste 3,3 veces mayor | No disponible | No disponible |
+| Inkling-2-Small | Modelo frontier | 594B | No disponible | Peor que WakeSym con 2,5 veces menos recall a 0 falsos despertares; coste 3,3 veces mayor | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo de nicho: solo decide wake/stay-silent sobre un roster de candidatos; no es un LLM de propósito general ni genera texto útil.
-- Entrenado con K = 2; el rendimiento en K > 3 no está verificado más allá del caso K = 3 reportado.
-- El recall en correos reales es de 16/32 (50%) con 3–4 falsos wakes por 76, lo que puede ser insuficiente en dominios de alta precisión.
-- Sesgos conocidos: no documentados; al entrenarse sobre correos y Slack de un autor concreto, puede heredar sesgos de ese corpus.
-- Riesgo de alucinación: bajo en el sentido generativo (no produce texto libre), pero la probabilidad calibrada puede estar mal calibrada fuera de la distribución de entrenamiento.
-- Idiomas soportados no disponibles; la model card está en inglés y no se documenta cobertura multilingüe.
-- Licencia Apache-2.0 permite uso comercial, pero el modelo base Qwen3.5-4B tiene sus propias condiciones que deben verificarse por separado.
-- La paridad MLX 4-bit es del 94,93% binary@0.5 con 3,05 pp de deriva mediana; en producción conviene validar el umbral por hardware.
-- Los benchmarks reportados son del autor y no han sido replicados de forma independiente; el repositorio tiene 0 descargas y 0 likes en el momento de la consulta.
+- Es un adaptador de decision binaria, no un modelo generativo; no admite otros usos sin reentrenamiento o sin emplear solo el modelo base.
+- El alcance documentado se limita a correo electronico y Slack; no hay datos de generalizacion a otros formatos de mensaje.
+- Los datos de idiomas no estan publicados; no se garantiza el comportamiento fuera del ingles observado en los ejemplos.
+- Los positivos detectados en el conjunto real de `K = 3` son 16 de 32, es decir, se escapa la mitad de los despertares reales; los falsos despertares son bajos (3/76 en MLX, 4/76 en BF16), por lo que el sistema favorece el silencio.
+- Existe una deriva de 3,05 pp de mediana entre MLX 4 bits y BF16 alojado; en produccion conviene fijar un entorno y calibrar el umbral.
+- La latencia de 401,6 ms por candidato crece linealmente con el numero de agentes candidatos.
+- No hay informacion sobre sesgos, alucinaciones ni restricciones adicionales de licencia mas alla de Apache-2.0.
+- El modelo depende totalmente de Qwen/Qwen3.5-4B; los cambios de licencia o retirada del modelo base afectarian al despliegue.
+- Repositorio con 45 descargas y 0 likes en el momento de la consulta, lo que indica validacion externa escasa.
 
 ## Enlaces
 
 - Hugging Face (adaptador PEFT): https://huggingface.co/WellDunDun/wakesym-4b-v1
-- Hugging Face (MLX 4-bit fusionado): https://huggingface.co/WellDunDun/wakesym-4b-v1-4bit-mlx
-- Hugging Face (GGUF Q4_K_M + Ollama Modelfile): https://huggingface.co/WellDunDun/wakesym-4b-v1-GGUF
+- Hugging Face (MLX 4 bits fusionado): https://huggingface.co/WellDunDun/wakesym-4b-v1-4bit-mlx
+- Hugging Face (GGUF Q4_K_M): https://huggingface.co/WellDunDun/wakesym-4b-v1-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
 - Repositorio GitHub y CLI: https://github.com/WellDunDun/wakesym
 - Blog del autor: https://danielpetro.dev/blog/wakesym-order-invariant-wake-routing/
-- Preprint PDF: https://danielpetro.dev/assets/blog/wakesym/wakesym_paper.pdf
+- Preprint: https://danielpetro.dev/assets/blog/wakesym/wakesym_paper.pdf

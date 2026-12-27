@@ -2,103 +2,98 @@
 
 ## Resumen
 
-Qwen3.8-27B-QTIP-2.0bpw-MLX es una cuantizacion extrema del modelo Qwen/Qwen3.5-27B, publicada por el usuario goodmai, que comprime aproximadamente 27.000 millones de parametros en un fichero de pesos de 8,48 GB. El objetivo es permitir la ejecucion de un modelo de escala 27B en Macs con Apple Silicon y 16 GB de memoria unificada, un escenario en el que las cuantizaciones de 2 bits convencionales (tipo affine) colapsan en calidad. Para ello se aplica QTIP (Quantization with Trellis and Incoherent Processing) con trellis de bitshift, rotacion Hadamard (RHT) de Kronecker y un esquema BlockLDLQ.
+Qwen3.8-27B-QTIP-2.0bpw-MLX es un checkpoint cuantizado de Qwen/Qwen3.5-27B, publicado por el usuario goodmai, orientado a ejecucion en Apple Silicon mediante la libreria MLX. Su rasgo diferencial es el uso de cuantizacion QTIP con trellis (Bitshift Trellis) a 2.0 bits por peso (bpw), combinada con Kronecker RHT y BlockLDLQ, con el objetivo de evitar el colapso tipico de la cuantizacion escalar a 2 bits.
 
-La relevancia de esta ficha es doble: por un lado documenta una tecnica de cuantizacion poco habitual (trellis quantization) aplicada a un modelo grande; por otro, advierte de una discrepancia importante entre la metadata del repositorio y la model card. El campo `safetensors` del repo declara 4.550.853.872 parametros reales, mientras que la model card afirma empaquetar 27B en 8,48 GB. Esa diferencia debe tenerse en cuenta antes de cualquier evaluacion.
+El modelo empaqueta los 27 000 millones de parametros del checkpoint base en 8,48 GB de pesos, lo que lo hace viable en Macs de Apple Silicon con 16 GB de memoria unificada. El repo completo ocupa 8,5 GB y se distribuye en formato safetensors para MLX.
 
-La licencia declarada es Apache 2.0, heredada del modelo base, y la libreria de inferencia es MLX, lo que restringe el despliegue al ecosistema de Apple Silicon (macOS, Swift, sin Python en el caso de la herramienta Basalt).
+Es relevante porque demuestra que es posible degradar un modelo de 27B a 2 bpw con una perdida de calidad acotada: segun el autor, la perplejidad en WikiText-2 (16k, ventana 4x4096) baja a 5,345 frente a 19,146 de la cuantizacion afin de MLX a 2 bits, y la precision medida en System One (N=300) es de 245/300 (81,7%) sobre un M4 Pro de 24 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de Qwen3.5-27B); pesos cuantizados con QTIP trellis |
-| Parametros totales | 27B segun model card; 4.550.853.872 segun metadata safetensors (discrepancia no resuelta) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 2.0 bpw QTIP bitshift trellis (L=16, V=2, HYB Q=9) + Kronecker RHT + BlockLDLQ |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX), repositorio de 8,5 GB |
+| Arquitectura | Transformer Qwen 3.5 (family tag `qwen3_5`), derivada de Qwen/Qwen3.5-27B |
+| Parametros totales | 27B (segun el nombre del base model; recuento no verificado en este repo) |
+| Parametros activos | No aplica / no disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | QTIP 2.0 bpw (Bitshift Trellis, L=16, V=2, HYB Q=9) con Kronecker RHT y BlockLDLQ; pesos etiquetados como 4-bit en los tags |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (libreria MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3.5-27B, un transformer denso de aproximadamente 27.000 millones de parametros. Sobre el no se ha reentrenado nada: esta publicacion es exclusivamente un checkpoint cuantizado. La innovacion tecnica reside en el pipeline de cuantizacion QTIP, que sustituye la cuantizacion escalar por una representacion en trellis (retícula) con desplazamiento de bits, combinada con una rotacion Hadamard de Kronecker para hacer incoherente la distribucion de pesos antes de cuantizar y con un esquema BlockLDLQ que corrige el error residual por bloques. El resultado declarado es un peso medio de 2,0 bits por parametro sin la degradacion tipica de las cuantizaciones escalares de 2 bits.
+El repo no documenta detalles de arquitectura ni de entrenamiento mas alla de lo heredado de Qwen/Qwen3.5-27B: es un transformer de la familia Qwen 3.5, del que no se dispone de datos de tokens de entrenamiento, composicion del dataset, ni si hubo RLHF o DPO en la informacion proporcionada.
 
-El autor reporta que el proceso se reproduce con el comando `basalt models convert mlx-community/Qwen3.8-27B-GPTQ-4bit --experimental-qtip 2.0 --out ./out`, es decir, partiendo de un checkpoint GPTQ de 4 bits y aplicando una conversion experimental. No se documentan datos de entrenamiento, tokens vistos, composicion del dataset ni fases de RLHF o DPO, ya que corresponden al modelo base y no se detallan en esta model card. Tampoco se especifica la estrategia de decodificacion ni si se conserva el modo thinking del modelo original.
+La innovacion tecnica destacable es la propia cuantizacion: un esquema QTIP (Quantization with Trellis-Informed Pruning/Projection) a 2.0 bits por peso con trellis y desplazamiento de bits (L=16, V=2, HYB Q=9), combinado con una rotacion rapida de Hadamard (Kronecker RHT) y un algoritmo BlockLDLQ. El autor indica que este pipeline se reproduce con el comando `basalt models convert mlx-community/Qwen3.8-27B-GPTQ-4bit --experimental-qtip 2.0 --out ./out`. El checkpoint esta pensado para inferencia sobre MLX en Apple Silicon y para servir mediante Basalt, que expone API compatibles con OpenAI (`/v1/*`), Anthropic (`/v1/messages`) y MCP.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional, heredados del modelo base Qwen3.5-27B.
-- Generacion de codigo y matematicas, asumiendo que el modelo base las soporta (no verificado en esta ficha).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; el modelo base Qwen suele ser multilingue, pero esta cuantizacion no declara idiomas.
-- Modo thinking: no disponible en la informacion proporcionada.
-- Vision o audio: no disponible en la informacion proporcionada.
-- Ejecucion local en Apple Silicon mediante MLX y la herramienta Basalt (CLI y app macOS).
+- Generacion de texto y conversacion multi-turno (pipeline `text-generation`, tags `conversational`).
+- Razonamiento y matemáticas: el autor reporta 81,7% de acierto en una prueba interna llamada System One (N=300).
+- Perfil de codigo no documentado de forma explicita en el repo, pero heredado del base model Qwen3.5-27B.
+- Ejecucion local en Apple Silicon sin Python, via Basalt (Swift 6.4 / MLX) o mediante la libreria MLX.
+- Servido como API local compatible con OpenAI y Anthropic, y como servidor MCP (`basalt serve --mcp`).
+- Capacidades multilingues: no detalladas en la informacion disponible.
+- No se mencionan vision, audio ni tool calling explicito en la ficha del repo; el soporte de herramientas se ofrece a traves de la capa de servidor (MCP).
 
 ## Casos de uso
 
-- Prototipado local en Mac con 16 GB: un desarrollador puede levantar un modelo de escala 27B en un MacBook con memoria unificada de 16 GB usando `basalt serve --model goodmai/Qwen3.8-27B-QTIP-2.0bpw-MLX --rest` y exponer una API REST para pruebas, sin depender de GPU dedicada.
-- Evaluacion de tecnicas de cuantizacion: investigadores que estudien QTIP, trellis quantization o rotaciones Hadamard pueden usar este checkpoint como referencia reproducible frente a cuantizaciones affine de 2 bits, comparando perplejidad en WikiText-2.
-- Asistentes de codigo offline: en entornos sin conexion o con requisitos de privacidad, el modelo puede ejecutarse en local para autocompletado y explicacion de codigo, siempre que se valide la calidad tras la cuantizacion de 2 bits.
-- Generacion de texto y resumen en local: tareas de redaccion, resumen de documentos y reescritura que no requieran latencia muy baja ni contexto extremadamente largo, aprovechando el bajo consumo de memoria.
-- Chat conversacional integrado en apps macOS: gracias a la integracion con Basalt (Swift 6.4, sin Python), se puede embeber el modelo en una aplicacion de escritorio para asistentes personales.
-- Educacion e investigacion: uso como banco de pruebas para comparar el impacto de la cuantizacion extrema en tareas de razonamiento (el autor reporta 81,7% en una prueba propietaria de "System One Accuracy" con N=300).
-- Despliegue en CI para pruebas de regresion de calidad: ejecutar el modelo en runners macOS con Apple Silicon para detectar degradaciones introducidas por cambios en prompts o en el pipeline de cuantizacion.
+- Despliegue local en Mac de 16 GB: el checkpoint ocupa 8,48 GB de pesos, de modo que cabe en equipos con memoria unificada de 16 GB y permite ejecutar un modelo de 27B sin GPU dedicada.
+- Asistente conversacional offline: mediante `basalt serve --model ... --rest` se puede levantar un endpoint compatible con OpenAI en un portatil Apple Silicon, util para desarrollo sin conexion.
+- Sustitucion de API OpenAI en herramientas existentes: la compatibilidad con `/v1/*` permite apuntar clientes ya configurados para OpenAI a un servidor local (por ejemplo, para pruebas de integracion o entornos privados).
+- Integracion con agentes via MCP: el flag `--mcp` expone herramientas a clientes que hablan MCP, pensado para workflows agenticos de escritorio en macOS.
+- Investigacion en cuantizacion extrema: la combinacion QTIP + Kronecker RHT + BlockLDLQ hace del repo una referencia practica para medir perplejidad (WikiText-2 5,345 a 2.0 bpw) frente a cuantizacion afin a 2 bits.
+- Prototipado de pipelines de generacion de texto con modelos de gran tamano en memoria limitada: util cuando la VRAM disponible no permite cargar el base model sin cuantizar.
+- Servicio de texto confidencial en local: al no salir los datos del equipo, encaja en escenarios de documentos sensibles (envios internos, pruebas de redaccion) sobre estaciones de trabajo Apple.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados por el autor son mediciones de calidad y huella en un Apple M4 Pro de 24 GB:
-
-| Metrica | Valor medido |
+| Metrica | Valor medido (segun autor) |
 |---|---|
 | Metodo | QTIP 2.0 bpw Bitshift Trellis (L=16, V=2, HYB Q=9) + Kronecker RHT + BlockLDLQ (#409) |
 | Huella de pesos | 8,48 GB |
-| WikiText-2 16k PPL (4x4096) | 5,345 (mejora del 72,1% frente a MLX affine de 2 bits: 19,146) |
+| WikiText-2 16k PPL (4x4096) | 5,345 (frente a 19,146 de MLX afin a 2 bits; -72,1%) |
 | System One Accuracy (N=300) | 245/300 (81,7%) |
+| Hardware de medicion | Apple M4 Pro 24 GB |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La metrica "System One Accuracy" es propietaria y no se detalla su definicion.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 8,48 GB solo de pesos; con overhead de inferencia y cache KV, el autor apunta a Macs de 16 GB como minimo.
-- GPU recomendadas: Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra). El autor valido en un M4 Pro de 24 GB.
-- Cabe en GPU de consumo: si, en Macs con memoria unificada de 16 GB o superior. No esta pensado para GPU NVIDIA/AMD, ya que el formato es MLX.
-- Opciones de despliegue: Basalt v0.11.0 (macOS 27+, Swift 6.4, sin Python), con servidor REST integrado. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/memoria unificada estimada: 8,48 GB solo de pesos, mas overhead de contexto y KV cache; el autor lo posiciona para Macs Apple Silicon de 16 GB.
+- Hardware objetivo: Apple Silicon (M1/M2/M3/M4), medido en un M4 Pro de 24 GB. No se documenta soporte en GPUs NVIDIA/AMD para este repo MLX.
+- GPUs consumer: si, en el sentido de que cabe en un Mac de 16 GB de memoria unificada; no se indica compatibilidad con RTX u otras consumer GPU (no disponible).
+- Despliegue: Basalt v0.11.0 y v0.23.0 explicito en la ficha; libreria MLX. Compatibilidad con vLLM, llama.cpp, Ollama, TGI no disponible para este repo.
+- Latencia y throughput: no disponibles; el autor no publica tasas de generacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Plataforma |
+| Modelo | Parametros | Cuantizacion / peso | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| goodmai/Qwen3.8-27B-QTIP-2.0bpw-MLX | 27B (segun card) / 4,55B (segun metadata) | no disponible | 2,0 bpw QTIP trellis | Apache 2.0 | Apple Silicon (MLX) |
-| mlx-community/Qwen3.8-27B-GPTQ-4bit | 27B | no disponible | 4 bits GPTQ | Apache 2.0 | Apple Silicon (MLX) |
-| Cuantizacion MLX affine de 2 bits (referencia del autor) | 27B | no disponible | 2 bits affine | Apache 2.0 | Apple Silicon (MLX) |
-| Qwen/Qwen3.5-27B (modelo base) | 27B | no disponible | BF16 | Apache 2.0 | Multiples |
+| goodmai/Qwen3.8-27B-QTIP-2.0bpw-MLX | 27B (base Qwen3.5-27B) | QTIP 2.0 bpw, 8,48 GB | No disponible | Apache-2.0 | HF, MLX, Basalt |
+| mlx-community/Qwen3.8-27B-GPTQ-4bit (citado como origen del convert) | 27B | GPTQ 4 bits | No disponible | Apache-2.0 (segun base) | HF, MLX |
+| Cuantizacion afin MLX a 2 bits (referencia del autor) | 27B | 2 bits afin | No disponible | Segun base | MLX |
 
-La comparativa se limita a las referencias que el propio autor menciona. No se dispone de datos de benchmarks comunes que permitan una comparacion objetiva con alternativas de otros ecosistemas.
+En calidad medida (WikiText-2 PPL), el QTIP 2.0 bpw obtiene 5,345 frente a 19,146 del afin a 2 bits segun el autor; no hay comparativa con el GPTQ-4bit en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Discrepancia de parametros: la metadata safetensors declara 4.550.853.872 parametros, mientras que la model card afirma 27B. Es imprescindible verificar el contenido real del repositorio antes de usarlo en produccion.
-- Cuantizacion extrema: 2,0 bpw implica una perdida de calidad no despreciable. El autor solo reporta perplejidad y una prueba propietaria; no hay evaluacion en tareas estandar.
-- Riesgo de alucinacion: inherente a los modelos generativos y potencialmente amplificado por la cuantizacion agresiva.
-- Sesgos: no documentados en esta model card; se heredan los del modelo base Qwen3.5-27B.
-- Idioma: no se declaran idiomas soportados; el castellano no esta verificado.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base y de los pesos GPTQ de origen.
-- Plataforma: solo Apple Silicon con MLX; no hay versiones GGUF ni compatibilidad con CUDA.
-- Herramienta experimental: el pipeline QTIP se marca como experimental y depende de Basalt v0.11.0 y macOS 27+.
-- Contexto: no se especifica la longitud de contexto soportada tras la conversion.
-- Etiquetas think: no se confirma si el modo thinking del modelo base se conserva.
+- Es un checkpoint cuantizado a 2.0 bpw: la perdida de precision frente al modelo base Qwen3.5-27B en 16 bits no esta cuantificada mas alla de WikiText-2 y de la prueba interna System One; el uso en tareas sensibles a exactitud (matemáticas, código, agentes) debe validarse.
+- Solo soportado oficialmente en Apple Silicon con MLX / Basalt; no hay artefactos GGUF ni pesos para otras plataformas.
+- La model card mezcla el nombre Qwen3.8-27B con base Qwen3.5-27B y cita como origen `mlx-community/Qwen3.8-27B-GPTQ-4bit`; conviene verificar el base model exacto antes de producción.
+- Repo de 49 descargas y 0 likes: sin comunidad que valide los resultados reportados por el autor.
+- No se documenta contexto, idiomas, tool calling nativo ni sesgos; deben heredarse del base model no disponible en esta informacion.
+- Licencia Apache-2.0 declarada en este repo, pero la ficha avisa de que "cada repositorio de modelo lleva su propia licencia": revisar la del base model antes de uso comercial.
+- Riesgo de alucinacion propio de modelos generativos; sin datos de evaluacion de seguridad ni de tasas de alucinacion disponibles.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/goodmai/Qwen3.8-27B-QTIP-2.0bpw-MLX
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-27B
-- Checkpoint GPTQ de origen: https://huggingface.co/mlx-community/Qwen3.8-27B-GPTQ-4bit
-- Repositorio Basalt: https://github.com/goodmai/basalt
-- Release Basalt v0.11.0: https://github.com/goodmai/basalt/releases/tag/v0.11.0
+- Hugging Face: https://huggingface.co/goodmai/Qwen3.8-27B-QTIP-2.0bpw-MLX
+- Base model: https://huggingface.co/Qwen/Qwen3.5-27B
+- Repo de Basalt: https://github.com/goodmai/basalt/releases/tag/v0.23.0
+- Release citada v0.11.0: https://github.com/goodmai/basalt/releases/tag/v0.11.0
 - Web de Basalt: https://bas-alt.vercel.app
-- Demo de ejecucion: https://goodmai-run-with-basalt.static.hf.space/?model=goodmai%2FQwen3.8-27B-QTIP-2.0bpw-MLX&role=chat
+- Agent index (llms.txt): https://bas-alt.vercel.app/llms.txt
+- 1-Click launcher: https://goodmai-run-with-basalt.static.hf.space/?model=goodmai%2FQwen3.8-27B-QTIP-2.0bpw-MLX&role=chat
+- ModelScope de goodmai/Basalt: https://www.modelscope.ai/models/goodmai/Basalt

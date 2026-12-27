@@ -2,101 +2,98 @@
 
 ## Resumen
 
-K2-Horizon-MoVA-36B-A4B es un modelo de lenguaje de arquitectura mixta de expertos (MoE) desarrollado por IFM/MBZUAI, con una atencion innovadora basada en valores (Mixture-of-Values, MoVA). Esta version concreta, publicada por kingjones777, es una cuantizacion ROCmFP4/ROCmFPX del modelo original en formato GGUF, optimizada especificamente para hardware AMD Strix Halo (gfx1151), como el Ryzen AI Max+ 395. El modelo almacena 37.444.792.020 parametros totales (~36B nominales) pero ejecuta aproximadamente 4B por token, lo que le permite decodificar mucho mas rapido que un modelo denso de 32B en el mismo hardware.
+K2-Horizon-MoVA-36B-A4B-ROCmFP4-GGUF es una coleccion de cuantizaciones GGUF en formato ROCmFP4/ROCmFPX del modelo IFM/K2-Horizon-MoVA-36B-A4B, publicada por el usuario kingjones777. Esta pensada especificamente para GPUs AMD de arquitectura gfx1151 (Strix Halo), como la Radeon 8060S integrada en el Ryzen AI Max+ 395. Se ofrecen cuatro variantes: tres en 4 bits (ROCmFP4) y una en 8 bits (ROCmFPX), diferenciadas por velocidad y fidelidad de cuantizacion.
 
-Se trata de un modelo de razonamiento que emite cadenas de pensamiento en el campo `reasoning_content` antes de responder. La cuantizacion incluye cuatro variantes: tres en Q4_0 ROCmFP4 (FAST, STRIX_LEAN y COHERENT) y una en Q8_0 ROCmFPX (AGENT), con velocidades medidas de hasta 41 tokens/s en decodificacion y 1238 tokens/s en prefill. El contexto probado es de 8192 tokens. La licencia es Apache-2.0.
+El modelo base es un transformer MoE con arquitectura dual-expert (MoVA): un banco de 64 expertos de valor con top-4, junto a una capa feed-forward MoE de 100 expertos con top-8. Tiene 48 capas, dimension oculta de 2560, aproximadamente 36.000 millones de parametros totales y unos 4.000 millones activos (A4B), lo que le permite decodificar mucho mas rapido que un denso de tamano comparable. Es un modelo de razonamiento que emite cadena de pensamiento antes de responder.
+
+La relevancia de esta publicacion radica en que lleva un modelo MoE de razonamiento de 36B a hardware AMD consumer/integrado mediante formatos de cuantizacion propietarios de ROCmFPX y un parche que combina la arquitectura `k2-horizon` con los tipos ROCmFP4. No obstante, requiere compilar llama.cpp con un fork especifico, ya que ninguna build publica reune ambas caracteristicas a dia de hoy.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | k2-horizon MoVA (dual-expert MoE: 64-way value-expert bank top-4 + 100-way feed-forward MoE top-8, 48 capas, hidden 2560) |
-| Parametros totales | 37.444.792.020 (~36B nominales) |
-| Parametros activos | ~4B |
-| Longitud de contexto | 8192 tokens (configuracion usada en las pruebas del autor) |
-| Tipos de cuantizacion | Q4_0_ROCMFP4 (FAST, STRIX_LEAN, COHERENT), Q8_0_ROCMFPX (AGENT) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE dual-expert (k2_horizon / MoVA): MoVA 64 expertos top-4 + MoE FFN 100 expertos top-8, 48 capas, hidden 2560 |
+| Parametros totales | 37.444.792.020 (~36B-37B) |
+| Parametros activos | ~4B (A4B) |
+| Longitud de contexto | No especificada en la model card (ejemplo de servido con -c 8192) |
+| Tipos de cuantizacion | ROCmFP4 4.25 bits (FAST, STRIX_LEAN), ROCmFP4 4.5 bits (COHERENT), ROCmFPX 8.25 bits + Q8_0 (AGENT) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (con tipos propietarios ROCmFP4/ROCmFPX, ggml 100-119) |
 
 ## Arquitectura y entrenamiento
 
-El modelo utiliza la arquitectura k2_horizon de IFM/MBZUAI, que combina dos sistemas de expertos independientes: un banco de expertos de valor de 64 vias con seleccion top-4 (MoVA, Mixture-of-Values attention) y un MoE feed-forward de 100 vias con seleccion top-8. La red consta de 48 capas con una dimension oculta de 2560. Al ser un modelo sparse (A4B), solo ~4B de los 36B parametros se activan por token, lo que reduce significativamente el coste computacional por token en comparacion con un modelo denso de tamano equivalente.
+El modelo base IFM/K2-Horizon-MoVA-36B-A4B emplea una arquitectura MoE dual-expert denominada MoVA: por un lado un banco de 64 expertos de valor con enrutado top-4, y por otro una capa feed-forward MoE de 100 expertos con top-8. La red tiene 48 capas y una dimension oculta de 2560. El total ronda los 37.400 millones de parametros, con unos 4.000 millones activos por token, lo que reduce drasticamente el coste de decodificacion frente a un modelo denso equivalente.
 
-El modelo es un razonador: emite pensamiento en el campo `reasoning_content` antes de dar la respuesta final. Los datos exactos de entrenamiento (numero de tokens, composicion del dataset, si hubo RLHF/DPO) no estan disponibles en la informacion proporcionada. Esta version concreta es una cuantizacion del modelo base IFM/K2-Horizon-MoVA-36B-A4B, realizada sobre el GGUF BF16 oficial mediante la herramienta `llama-quantize`, sin override del tipo de salida de las cabeceras.
+No se dispone de informacion detallada sobre el dataset de entrenamiento, el numero de tokens, la composicion de los datos ni el proceso de alineacion (RLHF/DPO) en la model card proporcionada. Lo que si se indica es que es un modelo de razonamiento que emite cadena de pensamiento en el campo `reasoning_content` antes de producir la respuesta final.
+
+La cuantizacion se realizo a partir del GGUF oficial en BF16 (K2-Horizon-36B-BF16.gguf, 74,9 GB) usando `llama-quantize` sin forzar override de tipo para la cabeza de salida. Los routers, normalizaciones y escalas permanecen en FP32. Los tipos ROCmFP4/ROCmFPX son formatos de 4 y 8 bits disenados para GPUs AMD, con una escala por cada 32 o 16 pesos segun tier. El repositorio incluye el parche `k2-horizon-on-rocmfpx.patch` que aplica la arquitectura k2_horizon sobre el fork ROCmFPX, cuya compilacion es requisito para ejecutar estos ficheros.
 
 ## Capacidades
 
-- Generacion de texto con capacidades de razonamiento: el modelo emite cadenas de pensamiento antes de la respuesta final.
-- Razonamiento multi-paso y capacidad para tareas de agente: la variante AGENT (Q8_0) esta orientada a routing de tool calls y workflows agenticos.
-- Eficiencia computacional: al activar solo ~4B parametros por token, decodifica mucho mas rapido que un modelo denso de 32B en el mismo hardware.
-- Soporte de tool calling / function calling: mencionado en la variante AGENT.
-- Inferencia local en hardware AMD con ROCm y Vulkan: los mismos ficheros GGUF funcionan con ambos backends.
-- Soporte para RAG y prompts largos: el prefill medido de hasta 1238 tokens/s favorece escenarios con mucho contexto.
-
-Nota: no se especifican capacidades de vision, audio ni soporte multilingue en la informacion disponible.
+- Generacion de texto conversacional con modo de razonamiento explicito: emite cadena de pensamiento en `reasoning_content` antes de la respuesta final.
+- Razonamiento multi-paso, segun la naturaleza de modelo "reasoning" declarada en la model card.
+- Soporte de agentes y tool-calling: la variante AGENT esta etiquetada especificamente para enrutado de llamadas a herramientas.
+- Compatibilidad con backends endpoints-compatible mediante llama-server con `--jinja`.
+- Arquitectura MoE A4B que permite velocidades de decodificacion altas en hardware AMD integrado (hasta 41 t/s en FAST sobre Ryzen AI Max+ 395).
+- Capacidades multilingues: no disponible.
+- Vision o audio: no disponible (pipeline text-generation).
 
 ## Casos de uso
 
-1. Asistentes de razonamiento en local: el modelo puede ejecutarse en un Ryzen AI Max+ 395 con 128 GB de memoria unificada, ofreciendo 41 tokens/s en decodificacion, lo que permite asistentes conversacionales con razonamiento en tiempo real sin depender de la nube.
-
-2. RAG con contexto largo: con un prefill de 1238 tokens/s, el modelo puede procesar rapidamente documentos largos y consultas con mucho contexto, ideal para sistemas de recuperacion aumentada.
-
-3. Agentes con tool calling: la variante Q8_0_ROCMFPX_AGENT esta disenada para routing de llamadas a herramientas, permitiendo integrar el modelo en pipelines de agentes que necesitan decidir que funcion invocar.
-
-4. Despliegue en hardware AMD Strix Halo: los ficheros GGUF estan optimizados para gfx1151 (Radeon 8060S) con ROCm 7.2.4, por lo que son adecuados para equipos portatiles o estaciones de trabajo con APU AMD de ultima generacion.
-
-5. Servidores de inferencia con llama.cpp: el modelo puede servirse con `llama-server` usando los backends HIP (ROCm) o Vulkan, con los mismos ficheros, lo que simplifica el despliegue y las pruebas A/B entre backends.
-
-6. Prototipado de modelos razonadores en entornos AMD: al ser una cuantizacion con tipos ROCmFP4 propietarios de ROCmFPX, permite evaluar el rendimiento de la cuantizacion FP4 en hardware AMD sin necesidad de GPU NVIDIA.
-
-7. Evaluacion de tecnicas de cuantizacion: los cuatro ficheros permiten comparar el rendimiento (decodificacion, prefill) entre Q4_0 ROCmFP4 y Q8_0 ROCmFPX en el mismo hardware.
+- Asistente de razonamiento local en un Ryzen AI Max+ 395: con un modelo de 36B totales y solo 4B activos en 4 bits (18,57 GiB), el modelo cabe en la memoria unificada de 128 GB y decodifica a ~41 t/s con prefill de ~1238 t/s, adecuado para uso interactivo en un equipo de sobremesa sin GPU dedicada.
+- Pipelines RAG y prompts largos en AMD: el modo HIP/ROCm alcanza prefill de ~1238 t/s con batches de 2048, lo que hace viable procesar contextos largos y documentos recuperados en la propia APU gfx1151.
+- Agente con llamadas a herramientas en produccion local: la variante Q8_0 ROCmFPX AGENT esta orientada expresamente al enrutado de tool-calls, por lo que encaja en flujos agenticos donde la fidelidad de pesos reduce errores de formato en las llamadas.
+- Evaluacion de modelos de razonamiento en entornos AMD: investiga el comportamiento de MoVA dual-expert con cadena de pensamiento en GPU integrada, comparando los cuatro tiers de cuantizacion con los ficheros ya medidos.
+- Servidor de chat conversacional local con `llama-server --jinja`: expone el modelo por una API compatible con endpoints, con `-c 8192` recomendado en el ejemplo de servido.
+- Estudio comparativo de cuantizacion 4-bit vs 8-bit en MoE: la publicacion incluye cuatro ficheros con bits por peso medios de 4,26 a 8,36, lo que permite medir la perdida de calidad y su impacto en velocidad.
+- Prototipado offline en configuraciones con Vulkan: el mismo fichero FUNCIONA cambiando `-dev Vulkan0` por `-dev ROCm0`, lo que facilita ejecutar en otra GPU AMD o con un driver distinto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos de rendimiento medidos corresponden a velocidad de decodificacion y prefill, obtenidos en un Ryzen AI Max+ 395 (Radeon 8060S, gfx1151, 128 GB unificados, ROCm 7.2.4):
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card solo reporta metricas de inferencia medidas en un Ryzen AI Max+ 395 (Radeon 8060S, gfx1151, 128 GB unificados, ROCm 7.2.4):
 
-| Fichero | Tipo | Tamano | Decodificacion (HIP) | Prefill (HIP) |
-|---|---|---|---|---|
-| Q4_0_ROCMFP4_FAST | 103 | 18.57 GiB | 41.0 t/s | 1238 t/s |
-| Q4_0_ROCMFP4_STRIX_LEAN | 106 | 18.67 GiB | 41.0 t/s | 1227 t/s |
-| Q4_0_ROCMFP4_COHERENT | 102 | 19.81 GiB | 39.5 t/s | 1114 t/s |
-| Q8_0_ROCMFPX_AGENT | 115 | 36.45 GiB | 28.9 t/s | 1183 t/s |
-
-El autor indica que la variante FAST es la mas rapida en ambos ejes y que las cuatro variantes responden correctamente. La variante AGENT solo debe elegirse si se desean pesos de 8 bits.
+| Fichero | Tamaño | Bits/weight | Decode (HIP, t/s) | Prefill (HIP, t/s) |
+|---|---:|---:|---:|---:|
+| Q4_0_ROCMFP4_FAST | 18,57 GiB | 4,26 | 41,0 | 1238 |
+| Q4_0_ROCMFP4_STRIX_LEAN | 18,67 GiB | 4,28 | 41,0 | 1227 |
+| Q4_0_ROCMFP4_COHERENT | 19,81 GiB | 4,54 | 39,5 | 1114 |
+| Q8_0_ROCMFPX_AGENT | 36,45 GiB | 8,36 | 28,9 | 1183 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: los ficheros Q4_0 ocupan entre 18.57 y 19.81 GiB; el fichero Q8_0 ocupa 36.45 GiB. En el hardware de prueba (128 GB unificados) se usan con `-ngl 999` y `--no-mmap`.
-- GPU recomendada: AMD Radeon 8060S (gfx1151) integrada en el Ryzen AI Max+ 395, con ROCm 7.2.4. El autor no reporta mediciones en GPUs NVIDIA.
-- No se indica compatibilidad con consumer GPU NVIDIA. El modelo requiere un build especifico de llama.cpp con soporte para la arquitectura k2_horizon y los tipos ROCmFP4/ROCmFPX.
-- Opciones de despliegue: `llama-server` con backend HIP (ROCm) o Vulkan. Se requieren builds con ambos soportes: el fork MBZUAI-IFM/llama.cpp (rama model/K2Horizon) para la arquitectura y ROCmFPX para los tipos de cuantizacion.
-- Latencia y throughput: medidos en el hardware de referencia: 41.0 t/s de decodificacion y 1238 t/s de prefill en la variante FAST.
+- VRAM/memoria unificada: 18,57 GiB para FAST, 18,67 GiB para STRIX_LEAN, 19,81 GiB para COHERENT y 36,45 GiB para AGENT (mas overhead de contexto y KV cache).
+- Hardware verificado: Ryzen AI Max+ 395 con Radeon 8060S (gfx1151) y 128 GB de memoria unificada, ROCm 7.2.4.
+- Al ser una APU con memoria unificada, el modelo entra en el Ryzen AI Max+ 395 y encaja en GPUs dedicadas MXFP4/ROCmFP4 con al menos 20 GB efectivos.
+- En consumer GPU: no esta confirmado en otras tarjetas AMD; los tipos ROCmFP4/ROCmFPX se han construido con `-DAMDGPU_TARGETS=gfx1151`, por lo que fuera de Strix Halo habria que recompilar.
+- Opciones de despliegue: `llama-server` sobre un fork de llama.cpp que combine la arquitectura `k2_horizon` (fork MBZUAI-IFM/llama.cpp rama model/K2Horizon) con los tipos ROCmFP4/ROCmFPX (repositorio ROCmFPX). Valen tanto HIP/ROCm como Vulkan cambiando `-dev`.
+- Build necesario: no existe build publica con ambas caracteristicas; el repositorio suministra `k2-horizon-on-rocmfpx.patch`. Flags verificados: `-fa on -ngl 999 --no-mmap -fit off -np 1 -b 2048 -ub 1024 -t 16 --poll 100 -c 8192 --jinja`.
+- Latencia/throughput medidos: decodificacion entre 28,9 y 41,0 t/s, prefill entre 1114 y 1238 t/s segun tier (valores arriba).
+- `vLLM`, `Ollama` y `TGI` no estan confirmados para estos formatos propietarios.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Activos | Contexto | Licencia | Notas |
-|---|---|---|---|---|---|
-| K2-Horizon-MoVA-36B-A4B | 37.4B | ~4B | 8192 (probado) | Apache-2.0 | MoE + MoVA, razonador, disponible en GGUF ROCmFP4 |
-| Modelo denso 32B (mencionado por el autor) | ~32B | 32B | no disponible | no disponible | El autor indica que el A4B decodifica mucho mas rapido en el mismo hardware |
-| Otros MoE comparables | no disponible | no disponible | no disponible | no disponible | No se han identificado alternativas con datos en la informacion disponible |
-
-Nota: no se dispone de benchmarks de calidad comparativos. La unica comparacion cualitativa es la del autor, que afirma que el modelo A4B decodifica mas rapido que un modelo denso de 32B en el mismo hardware.
+| Modelo | Parametros | Activos | Contexto | Licencia | Notas |
+|---|---:|---:|---|---|---|
+| K2-Horizon-MoVA-36B-A4B (este, cuantizado) | ~37,4B | ~4B | no disponible | Apache-2.0 | MoVA dual-expert, pensado para AMD gfx1151 |
+| IFM/K2-Horizon-MoVA-36B-A4B (BF16 GGUF) | ~37,4B | ~4B | no disponible | Apache-2.0 | 74,9 GB, referencia original sin cuantizar |
+| Alternativas del mismo tamano A4B | no disponible | no disponible | no disponible | no disponible | Sin datos confirmados en la informacion |
 
 ## Limitaciones y advertencias
 
-- Requiere un build especifico de llama.cpp con la arquitectura k2_horizon y los tipos ROCmFP4/ROCmFPX. Ningun build publico estandar incluye ambos todavia; es necesario aplicar el parche `k2-horizon-on-rocmfpx.patch` incluido en el repositorio.
-- El modelo es un razonador: si el presupuesto de tokens de razonamiento es demasiado corto, la respuesta puede devolver HTTP 200 con el campo `content` vacio y los tokens en `reasoning`. El autor recomienda ~500 tokens para respuestas cortas y llamadas a herramientas, y mas para respuestas largas.
-- La variante AGENT (Q8_0) tiene mayor tamano (36.45 GiB) y menor velocidad de decodificacion (28.9 t/s) que las variantes Q4_0.
-- No se especifican los idiomas soportados. La metadata de Hugging Face indica "Idiomas: no disponibles".
-- No se han publicado benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) para esta cuantizacion.
-- El modelo base es Apache-2.0, lo que permite uso comercial, pero el soporte de inferencia depende de herramientas de terceros (ROCmFPX) que pueden tener sus propias restricciones.
-- Los datos de rendimiento fueron medidos en un unico hardware especifico (Ryzen AI Max+ 395) y pueden no extrapolarse a otros sistemas.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: propio de los modelos de razonamiento; la model card no aporta metricas de factibilidad.
+- Idioma: no se documentan idiomas soportados; el autor publica en ingles y no confirma cobertura de castellano.
+- Licencia: Apache-2.0 en el modelo base y en la cuantizacion; sin restricciones conocidas para uso comercial, pero conviene revisar los terminos del fork ROCmFPX y del fork MBZUAI-IFM/llama.cpp utilizados para ejecutarlo.
+- Requisito critico de build: hace falta compilar llama.cpp con el parche `k2-horizon-on-rocmfpx.patch`; no hay binarios oficiales publicados con ambas caracteristicas.
+- Caveat de servido: al ser un modelo de razonamiento, con presupuestos de tokens cortos llama-server devuelve HTTP 200 con `content` vacio y los tokens en `reasoning`. Se recomienda dejar al menos ~500 tokens para respuestas cortas y tool-calls.
+- Etiquetas think: la model card menciona que el modelo emite cadena de pensamiento en `reasoning_content`, no en etiquetas think; remitirse a ese comportamiento al configurar el servidor.
+- Repositorio de 100,4 GB, con ficheros individuales de 18-36 GiB: requiere espacio en disco y ancho de banda de carga considerables.
+- Solo verificado en gfx1151; no hay garantia de funcionamiento correcto en otras GPUs AMD ni en NVIDIA.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/kingjones777/K2-Horizon-MoVA-36B-A4B-ROCmFP4-GGUF
+- Hugging Face: https://huggingface.co/kingjones777/K2-Horizon-MoVA-36B-A4B-ROCmFP4-GGUF
 - Modelo base: https://huggingface.co/IFM/K2-Horizon-MoVA-36B-A4B
-- Coleccion K2 Horizon de IFM: https://huggingface.co/collections/IFM/k2-horizon
-- Fork de llama.cpp con arquitectura k2_horizon: https://github.com/MBZUAI-IFM/llama.cpp/tree/model/K2Horizon
-- Repositorio ROCmFPX (tipos ROCmFP4/ROCmFPX): https://github.com/ROCmFPX/ROCmFPX
+- Fork llama.cpp (arquitectura k2_horizon): https://github.com/MBZUAI-IFM/llama.cpp/tree/model/K2Horizon
+- ROCmFPX (tipos ROCmFP4/ROCmFPX): https://github.com/ROCmFPX/ROCmFPX

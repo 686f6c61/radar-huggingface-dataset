@@ -28,8 +28,8 @@
   "trending_score": 0,
   "parameters": 450046176,
   "parameters_human": "450.0M",
-  "storage_bytes": 6596958872,
-  "storage_human": "6.6 GB",
+  "storage_bytes": 906734304,
+  "storage_human": "907 MB",
   "context_length": null,
   "base_model": "lerobot/smolvla_base",
   "formats": [

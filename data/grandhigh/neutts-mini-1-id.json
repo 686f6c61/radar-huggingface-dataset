@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "grandhigh/neutts-mini-1-id",
+  "slug": "grandhigh-neutts-mini-1-id",
+  "author": "grandhigh",
+  "url": "https://huggingface.co/grandhigh/neutts-mini-1-id",
+  "created_at": "2026-12-27T03:01:39.000Z",
+  "updated_at": "2026-12-27T03:26:27.000Z",
+  "license": "neutts-open-license-1.1",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": null,
+  "languages": [
+    "id"
+  ],
+  "tags": [
+    "gguf",
+    "minitts",
+    "text-to-speech",
+    "indonesian",
+    "streaming",
+    "on-device",
+    "id",
+    "base_model:neuphonic/neutts-mini-1",
+    "base_model:finetune:neuphonic/neutts-mini-1",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 37043921,
+  "parameters_human": "37.0M",
+  "storage_bytes": 139868186,
+  "storage_human": "140 MB",
+  "context_length": null,
+  "base_model": "neuphonic/neutts-mini-1",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

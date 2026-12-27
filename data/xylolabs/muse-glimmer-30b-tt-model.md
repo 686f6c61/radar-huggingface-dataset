@@ -2,92 +2,99 @@
 
 ## Resumen
 
-Muse-Glimmer-30B-tt-model es un paquete de despliegue realizado por Xylolabs que permite ejecutar el modelo base meta-models/Muse-Glimmer-30B (30.000 millones de parámetros) sobre aceleradores Tenstorrent Blackhole, en concreto sobre una chip P150 o sobre configuraciones de cuatro chips p300c integradas en un QuietBox 2. No es un modelo nuevo: es un bundle de scripts, manifiesto y pesos cuantizados que expone el modelo a través de un servidor HTTP compatible con la API de OpenAI.
+Muse-Glimmer-30B-tt-model es un paquete de despliegue publicado por Xylolabs Inc. (usuario de Hugging Face `Xylolabs`) que permite ejecutar el modelo `meta-models/Muse-Glimmer-30B` sobre un acelerador Tenstorrent Blackhole. No se trata de un modelo nuevo: es una integración de inferencia con scripts, manifiesto y servidor HTTP compatible con la API de OpenAI, construida sobre `tensix-runner`, `tensix-kernels` y `ttnn==0.83.0`.
 
-El problema que resuelve es la puesta en marcha de un modelo de 30B en hardware no GPU de Tenstorrent, empaquetando pesos en formato bfp4-packed (23,41 GB), kernels Tensix y un sistema de gestión tipo `tt-model` que automatiza la descarga, el servicio y la verificación. Es relevante ahora porque demuestra inferencia de un modelo grande sobre silicio Blackhole con una puerta compatible con OpenAI, aunque con restricciones claras de concurrencia y de longitud de contexto.
+El modelo base es de tipo transformer, con 30.000 millones de parámetros según la nomenclatura del identificador (el dato exacto de parámetros no está publicado en la información disponible) y un contexto efectivo limitado a 4.224 tokens en este bundle (`max_model_len = 4224`). Su relevancia reside en que demuestra inferencia de un modelo de 30B en hardware no NVIDIA mediante cuantización bfp4 empaquetada (23,41 GB de pesos), lo que abre una alternativa de despliegue on-premise con cuatro chips Blackhole p300c a 180 W de TDP.
 
-La versión publicada tiene escasa tracción en Hugging Face (0 descargas y 0 likes en el momento de redactar la ficha) y la información disponible se limita a la model card del bundle: arquitectura, datos de entrenamiento e idiomas del modelo base no están documentados en la información proporcionada.
+El bundle estaba creado el 20 de diciembre de 2026 y actualizado el 27 de diciembre de 2026 con correcciones en el formato de resultados de herramientas. Las descargas y los "likes" registrados en Hugging Face son cero en el momento de la consulta.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible (heredada del modelo base meta-models/Muse-Glimmer-30B) |
-| Parámetros totales | 30.000 millones (según el identificador del modelo; no confirmado en la model card) |
-| Parámetros activos | No disponible |
-| Longitud de contexto | 4224 tokens en este bundle (`max_model_len = 4224`) |
-| Tipos de cuantización | bfp4-packed (pesos de 23,41 GB) |
+| Arquitectura | Transformer (no se detalla variante en la información disponible) |
+| Parámetros totales | 30B según el identificador del modelo; cifra exacta no disponible |
+| Parámetros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 4.224 tokens en el servidor incluido (`max_model_len = 4224`) |
+| Tipos de cuantización | bfp4 empaquetado (`bfp4-packed/`), 23,41 GB de pesos |
 | Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 (scripts, manifiesto y pesos, siguiendo el modelo base) |
-| Formato de pesos | bfp4-packed (repositorio Xylolabs/Muse-Glimmer-30B-Tenstorrent-Tensix, revisión `f81d12ccea8a`) |
+| Licencia | Apache-2.0 (scripts y manifiesto del bundle; pesos según el modelo base, también Apache-2.0) |
+| Formato de pesos | Pesos cuantizados bfp4 empaquetados en el repositorio `Xylolabs/Muse-Glimmer-30B-Tenstorrent-Tensix` (revisión `f81d12ccea8a`) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura del modelo base ni su proceso de entrenamiento: no hay datos sobre tipo de transformer, número de capas, mecanismos de atención, volumen de tokens de entrenamiento, composición del dataset ni si se aplicó RLHF o DPO. Lo único verificable es que se trata de un modelo de generación de texto de 30B según su identificador, y que el bundle ha sido adaptado a la pila Tenstorrent (ttnn 0.83.0) mediante tensix-runner y tensix-kernels.
+El repositorio no documenta la arquitectura interna del modelo base `meta-models/Muse-Glimmer-30B`. La evidencia disponible son las etiquetas y el pipeline del modelo: `text-generation`, cuantización `bfp4` (formato de punto flotante en bloque propio del ecosistema Tenstorrent, correspondiente a Tensix) y empaquetado de pesos con el prefijo `tensix-bfp-gptq` en las URLs de los assets, lo que apunta a una cuantización post-entrenamiento del tipo GPTQ adaptada al formato bfp4. No hay información sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre procesos de RLHF o DPO.
 
-La innovación técnica de esta publicación no está en el modelo sino en el pipeline de despliegue: cuantización bfp4-packed para Blackhole, compilación anticipada de kernels TT-NN (la primera arrancada tarda 9 minutos en un Ryzen 9 9950X con 4 núcleos; las siguientes, 141 segundos), servidor HTTP compatible con OpenAI y soporte de `check --tools` para verificar el uso de herramientas. En la medición de perfil p300x2 con 4 chips también se reporta una variante d4096 con 49,92 tokens generados por segundo.
+En el plano del despliegue, la integración usa `ttnn==0.83.0` como runtime, con `tensix-runner` y `tensix-kernels` como capa de ejecución de kernels. El servidor expone una API HTTP compatible con OpenAI. El rendimiento medido con una configuración de cuatro chips (perfil `p300x2`, es decir, 4 x Blackhole `p300c`) a 180 W de TDP alcanza 2.159,5 tokens/s de prompt processing y 51,01 tokens/s de generación por usuario con una sola petición concurrente (`max_num_seqs = 1`).
 
 ## Capacidades
 
-- Generación de texto en un único flujo por petición (`max_num_seqs = 1`).
-- Verificación de tool calling mediante el comando `tt-model check --tools`.
-- Servicio HTTP compatible con la API de OpenAI en el puerto 20000.
-- Modo texto únicamente en este bundle: las entradas de imagen y audio no se enrutan por el endpoint HTTP, aunque el modelo base podría soportarlas.
-- Despliegue gestionado con `tt-model pull`, `tt-model serve`, `tt-model check` y `tt-model stop`.
-- No se documentan capacidades de razonamiento multi-paso, agentes, matemáticas avanzadas ni multilingüismo en la información disponible.
+- Generación de texto y razonamiento conversacional, con soporte multi-turno hasta 4.224 tokens de contexto.
+- Tool calling / function calling: el bundle expone `tt-model check --tools` y, desde la actualización del 27 de diciembre de 2026, devuelve los resultados de herramientas en el formato nativo del modelo.
+- Conservación de etiquetas think en las respuestas, lo que indica modo de razonamiento explícito en el modelo base.
+- Uso como agente de código mediante flujo declarativo: el prompt de inicio rápido permite que un agente de programación lance el repositorio en el entorno `tt-model`.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Visión y audio: no se enrutan a través del endpoint HTTP en este bundle, aunque el modelo base parece tener entradas multimodales no habilitadas aquí.
+- Procesamiento por lotes: no soportado (`max_num_seqs = 1`).
 
 ## Casos de uso
 
-- Pruebas de concepto en hardware Tenstorrent: validar el rendimiento de un modelo de 30B sobre Blackhole P150 o QuietBox 2 antes de comprometer una infraestructura mayor. El bundle reduce la integración a tres comandos de `tt-model`.
-- Sustitución de endpoints OpenAI en prototipos internos: al exponer una API compatible, permite cambiar la URL base de una aplicación existente y evaluar el modelo sin reescribir el cliente.
-- Evaluación de cuantización bfp4-packed: útil para investigadores que comparan precisión y velocidad entre cuantizaciones de 4 bits sobre aceleradores Tensix, usando las métricas de divergencia KL y precisión de respuesta publicadas en el repositorio de pesos.
-- Servicio de asistente de texto para un único usuario concurrente: con `max_num_seqs = 1` y 4224 tokens de contexto, encaja en demos interactivas, chatbots de un solo turno por sesión o asistentes personales en local.
-- Generación de texto por lotes con entradas cortas: el perfil p300x2 alcanza 2159,5 tokens/s de prefill para ISL 512 y 51,01 tokens/s de generación para OSL 128, adecuado para tareas de resumen o reescritura de documentos pequeños.
-- Escenarios de borde con restricción de consumo: el QuietBox 2 con 4 chips p300c tiene 180 W de TDP, lo que permite integrar un modelo de 30B en entornos donde una GPU de 300 W o más no es viable.
-- Integración en pipelines de verificación de modelos: usar `tt-model check "..."` como test de humo en CI para confirmar que un despliegue responde correctamente tras una actualización de ttnn o de los pesos.
+- Inferencia local en hardware Tenstorrent: despliegue on-premise de un modelo de 30B sobre cuatro Blackhole p300c sin GPU NVIDIA, usando `tt-model pull` y `tt-model serve`.
+- Asistentes de código integrados en el IDE: el modelo soporta tool calling y etiquetas think, y el bundle ofrece un servidor HTTP OpenAI-compatible que los clientes habituales pueden consumir con `--port 20000`.
+- Copilotos conversacionales de turno único o baja concurrencia: apropiado para aplicaciones de uso personal o de equipo pequeño donde un solo usuario concurrente es suficiente.
+- Automatización de tareas de generación textual en entornos con requisitos de eficiencia energética: 4,985 J/token medidos en el perfil p300x2 hacen viable el cálculo de coste energético por respuesta frente a alternativas en GPU.
+- Evaluación e investigación en cuantización bfp4: sirve como referencia reproducible para medir divergencia KL y precisión frente al modelo base (los informes están en `Xylolabs/Muse-Glimmer-30B-Tenstorrent-Tensix`).
+- Prototipado de agentes con tool calling sobre IA open source: con `tt-model check --tools` se puede validar la cadena de herramientas antes de poner un agente en producción.
+- Benchmarking de hardware Tenstorrent: el perfil `p300x2` con TTFT 237,1 ms, pp 2.159,5 tokens/s y 51,01 tokens/s sirve de línea base para comparar nuevas versiones de `ttnn` y de kernels.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor proporciona métricas de rendimiento del despliegue, no de evaluación de calidad:
+El bundle publica una única medida de rendimiento (hardware, no de capacidad) para el perfil `p300x2`:
 
-| Perfil | ISL | OSL | Usuarios | TTFT (ms) | pp (tok/s) | tg (tok/s) | W | J/tok | Notas |
+| Perfil | ISL | OSL | Usuarios | TTFT (ms) | pp (tok/s) | tg (tok/s) | Potencia (W) | J/tok | Notas |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---|
 | p300x2 | 512 | 128 | 1 | 237,1 | 2.159,5 | 51,01 | 274,2 | 4,985 | 4 chips, bfp4-packed (d4096: 49,92 tok/s) |
 
-Medido en QuietBox 2 (4x Blackhole p300c, 180 W TDP, ttnn 0.83.0). Las métricas de divergencia KL y precisión de respuesta se remiten al repositorio Xylolabs/Muse-Glimmer-30B-Tenstorrent-Tensix, no incluidas en esta ficha.
+Medido en un QuietBox 2 con 4 x Blackhole `p300c`, 180 W de TDP y `ttnn==0.83.0`. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los datos de divergencia KL y exactitud en comprobación de respuestas se remiten al repositorio `Xylolabs/Muse-Glimmer-30B-Tenstorrent-Tensix`, pero no se reproducen aquí.
 
 ## Requisitos de hardware
 
-- Acelerador: Blackhole P150 (1 chip) o configuración QuietBox 2 con 4 chips Blackhole p300c (180 W TDP).
-- Requisitos de plataforma: Linux x86_64, driver TT-KMD >= 2.11, ttnn 0.83.0, SFPI 7.96.0 en el entorno virtual del bundle y `tt-model` instalado.
-- VRAM, en términos de memoria de dispositivo: no disponible como cifra explícita; los pesos bfp4-packed ocupan 23,41 GB en disco y se distribuyen entre los chips de la configuración.
-- GPU consumer: no aplica; el bundle está orientado exclusivamente a silicio Tenstorrent.
-- Despliegue: exclusivamente mediante `tt-model` (gestor oficial) y servidor HTTP compatible con OpenAI incluido en el bundle. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este artefacto, aunque VLLM aparece como etiqueta.
-- Latencia: TTFT de 237,1 ms y 51,01 tokens/s de generación en p300x2 con ISL 512 y OSL 128.
-- Tiempo de arranque: 9 minutos en la primera ejecución (compilación de kernels TT-NN) y 141 segundos en ejecuciones posteriores, medidos en 4 núcleos de un Ryzen 9 9950X.
+- Acelerador obligatorio: Blackhole `P150` (1 chip) para la ruta de inicio rápido; las medidas de rendimiento usan 4 x Blackhole `p300c` en un QuietBox 2.
+- VRAM o memoria de acelerador: 23,41 GB de pesos en bfp4 empaquetado, más las reservas de runtime de `ttnn`.
+- GPU consumer (NVIDIA, AMD): no soportado; este bundle es específico de Tenstorrent.
+- Sistema operativo: Linux x86_64.
+- Requisitos de software: TT-KMD >= 2.11, `ttnn==0.83.0`, SFPI 7.96.0 provisionado por `install.sh` en el entorno virtual del bundle, y el gestor `tt-model` (repositorio `tenstorrent/tt-model-manager`).
+- Despliegue: `tt-model pull Xylolabs/Muse-Glimmer-30B-tt-model --with-weights`, `tt-model serve ... --port 20000`, comprobación con `tt-model check` y `tt-model check --tools`, parada con `tt-model stop`.
+- Latencia y throughput: TTFT 237,1 ms con ISL 512; 51,01 tokens/s de generación con OSL 128 y 1 usuario; 49,92 tokens/s en el caso `d4096`.
+- Arranque: la primera ejecución compila los kernels TT-NN; el segundo lanzamiento tardó 141 s en 4 núcleos de un Ryzen 9 9950X, por lo que hay que planificar calentamiento en producción.
 
 ## Comparativa con modelos similares
 
-No disponible: no hay modelos comparables identificados en la información proporcionada. La comparación natural sería con otras conversiones del mismo modelo base (meta-models/Muse-Glimmer-30B) para GPU, pero no se han encontrado datos.
+No hay información suficiente para comparar con alternativas de la misma categoría. El modelo base `meta-models/Muse-Glimmer-30B` es la referencia principal, pero no se dispone de sus métricas ni de otros modelos de 30B con cuantización bfp4 para Tenstorrent en los datos proporcionados.
+
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Muse-Glimmer-30B-tt-model (Xylolabs) | 30B (cifra exacta no disponible) | 4.224 tokens en este bundle | 51,01 tok/s tg, 2.159,5 tok/s pp en 4 x p300c | Apache-2.0 | Hugging Face + `tt-model` |
+| meta-models/Muse-Glimmer-30B (base) | 30B (cifra exacta no disponible) | No disponible | No disponible | Apache-2.0 | Hugging Face |
+| Alternativas de 30B en Tenstorrent | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Servidor de una sola petición concurrente (`max_num_seqs = 1`): no es una solución multiusuario ni apta para cargas de producción con tráfico simultáneo.
-- Contexto limitado a 4224 tokens (`max_model_len = 4224`), inferior al de la mayoría de modelos de 30B actuales.
-- Solo texto en este bundle: las entradas de imagen y audio no se procesan en el endpoint HTTP.
-- Primera arrancada muy costosa (9 minutos) por la compilación de kernels TT-NN; cualquier actualización de ttnn o de pesos puede volver a dispararla.
-- Sin datos públicos de benchmarks, sesgos ni idiomas: no se puede evaluar calidad antes de desplegar.
-- Vocabulario y documentación técnicos muy específicos del hardware: dependencia de TT-KMD, ttnn 0.83.0 y SFPI 7.96.0, lo que ata el despliegue a versiones concretas.
-- Licencia Apache-2.0 tanto para el bundle como para los pesos; no obstante, la model card del modelo base no está en la información disponible, por lo que conviene verificarla para uso comercial.
-- Proyecto comunitario independiente, sin afiliación ni respaldo de Tenstorrent Inc.; las marcas citadas pertenecen a dicha compañía.
-- El modelo base no tiene documentación accesible en esta ficha: se desconocen sesgos, alucinación y restricciones adicionales del propio modelo.
+- Servidor de una sola petición: `max_num_seqs = 1` impide concurrencia y limiting el throughput total a lo que procesa un usuario.
+- Contexto truncado: `max_model_len = 4224` reduce mucho el rango de aplicaciones de contexto largo frente al modelo base, que puede tener una ventana mayor.
+- Solo texto: las entradas de imagen y audio no se enrutan por el endpoint HTTP, con lo que se pierden capacidades multimodales del modelo base.
+- Sustratos restringidos: requiere Linux x86_64, Blackhole `P150` o p300c, TT-KMD >= 2.11 y `ttnn==0.83.0`; no hay ruta para CPU, GPU o NPU.
+- Coste de arranque: la primera ejecución compila kernels TT-NN y el siguiente arranque necesitó 141 s, por lo que hay que prever calentamiento.
+- Licencia y trazabilidad: la licencia Apache-2.0 ampara los scripts y el manifiesto; los pesos siguen la licencia del modelo base (Apache-2.0). Es un proyecto comunitario independiente y no está afiliado a Tenstorrent Inc.; las marcas citadas son propiedad de Tenstorrent.
+- Trazabilidad de calidad: la ficha no publica benchmarks de calidad (MMLU, HumanEval, GSM8K) ni datos de sesgos o alucinación; el autor remite a otro repositorio para los informes de divergencia KL y verificación de respuestas.
+- Madurez: el repositorio tiene cero descargas y cero "likes" en el momento de la consulta, y publicación y actualización están separadas por siete días. Cualquier uso en producción debe validarse por cuenta propia.
 
 ## Enlaces
 
-- https://huggingface.co/Xylolabs/Muse-Glimmer-30B-tt-model
-- https://huggingface.co/meta-models/Muse-Glimmer-30B
-- https://huggingface.co/Xylolabs/Muse-Glimmer-30B-Tenstorrent-Tensix
-- https://github.com/XylolabsInc/tensix-runner/tree/ec18c8771b07a777f6eed475416c699d7211c029
-- https://github.com/XylolabsInc/tensix-kernels/tree/582b58443399f43a3aa73cb087e433bcfeaf4656
-- https://github.com/tenstorrent/tt-model-manager
-- https://github.com/XylolabsInc/tensix-bfp-gptq
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Muse-Glimmer-30B-tt-model
+- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-30B
+- Pesos cuantizados: https://huggingface.co/Xylolabs/Muse-Glimmer-30B-Tenstorrent-Tensix
+- Repositorio `tensix-runner`: https://github.com/XylolabsInc/tensix-runner/tree/ec18c8771b07a777f6eed475416c699d7211c029
+- Repositorio `tensix-kernels`: https://github.com/XylolabsInc/tensix-kernels/tree/582b58443399f43a3aa73cb087e433bcfeaf4656
+- Repositorio `tensix-bfp-gptq` (assets de la marca): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Gestor `tt-model`: https://github.com/tenstorrent/tt-model-manager

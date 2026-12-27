@@ -2,85 +2,85 @@
 
 ## Resumen
 
-`leogaudin/scratch-removal-mlx` es un paquete de pesos en formato MLX que agrupa dos redes neuronales complementarias para la restauración de fotografías antiguas: un detector de arañazos y grietas basado en el detector de Microsoft Research del proyecto "Bringing Old Photos Back to Life", y un modelo de inpainting LaMa (big-lama) de Samsung Research que rellena las zonas dañadas detectadas. El autor, leogaudin, lo publica como parte del proyecto OpenRestore, una herramienta de restauración fotográfica orientada a macOS que aprovecha el framework MLX de Apple para ejecutar inferencia en silicio Apple.
+`leogaudin/scratch-removal-mlx` es un paquete de pesos en formato MLX (Apple Silicon) que reúne dos redes convolucionales para restauración de fotografías antiguas: un detector de arañazos procedente de *Bringing Old Photos Back to Life* (Microsoft, MIT) y un modelo de inpainting LaMa (Samsung Research, Apache-2.0) que rellena las zonas detectadas. Lo publica el desarrollador leogaudin el 24 de diciembre de 2026 como componente del proyecto OpenRestore, con un tamaño de repositorio de 0,2 GB y pesos en float16.
 
-El repositorio ocupa 0,2 GB y contiene los pesos en float16 con canales en último eje y las capas de normalización por lotes plegadas en las convoluciones previas, lo que reduce el coste computacional sin pérdida apreciable de fidelidad: la diferencia media frente a los modelos originales en 32 bits es de 0,0002 para el detector y 0,0003 para el rellenador. La pipeline declarada es `image-to-image` y la librería es MLX, por lo que su uso está pensado para equipos con chip Apple (M1 en adelante) mediante el runtime de MLX.
+El pipeline resuelve la eliminación de arañazos y grietas en escaneos de fotografía analógica: primero detecta las zonas dañadas y después las reconstruye. Su relevancia es de nicho pero técnica: ofrece una conversión lista para usar en macOS (Apple Silicon) de dos modelos académicos conocidos, con un detector ejecutado a tres resoluciones (256, 384 y 512 píxeles en el lado corto) más sus respectivas versiones espejadas, exigiendo que las seis salidas coincidan con más del 90 % de confianza para marcar un arañazo.
 
-Su relevancia radica en que empaqueta en un único archivo dos modelos que normalmente se distribuyen por separado y en formatos pesados (PyTorch), ofreciendo una alternativa ligera y nativa para macOS. No obstante, el modelo tiene 0 descargas y 0 likes en el momento de la consulta, y no se han publicado benchmarks ni evaluación cuantitativa de la calidad de restauración.
+No se proporciona información sobre idiomas soportados, número de parámetros, contexto ni benchmarks; es un modelo de imagen a imagen, no de texto.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Dos redes convolucionales: detector de arañazos (Bringing Old Photos Back to Life) y rellenador LaMa (big-lama) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen) |
-| Tipos de cuantizacion | float16 (pesos empaquetados); no se documentan otras cuantizaciones |
-| Idiomas soportados | no disponible (modelo de imagen, sin componente de texto) |
-| Licencia | MIT (detector, Microsoft) y Apache-2.0 (LaMa, Samsung Research); licencia combinada `mit-and-apache-2.0` |
-| Formato de pesos | MLX (float16, channels last, batch norm plegada en convoluciones) |
+| Arquitectura | Dos redes convolucionales: detector de arañazos de Bringing Old Photos Back to Life y LaMa (big-lama) para inpainting |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de imagen a imagen) |
+| Tipos de cuantización | float16; batch normalisations plegadas en las convoluciones; canales en último eje (channels last) |
+| Idiomas soportados | no disponible (no aplica; pipeline de imagen) |
+| Licencia | MIT (detector) y Apache-2.0 (LaMa); etiqueta `other` con nombre `mit-and-apache-2.0` |
+| Formato de pesos | formato MLX (librería `mlx`), float16 |
 
 ## Arquitectura y entrenamiento
 
-El paquete contiene dos subredes independientes dentro del mismo archivo de pesos. La primera, bajo el prefijo `detector.*`, es el detector de arañazos del proyecto "Bringing Old Photos Back to Life" de Microsoft Research, una red convolucional que produce una máscara de probabilidad de daño. La segunda, bajo `fill.*`, es LaMa (big-lama) de Samsung Research, una red de inpainting basada en convoluciones con campos receptivos grandes (fast Fourier convolutions en la implementación original) que rellena las regiones enmascaradas.
+El paquete contiene dos redes en un mismo fichero: `detector.*`, el detector de arañazos de *Bringing Old Photos Back to Life* de Microsoft (licencia MIT), y `fill.*`, LaMa en variante big-lama de Samsung Research (licencia Apache-2.0), encargado de rellenar los huecos marcados por el detector. No se aportan detalles sobre la arquitectura interna (capas, convoluciones, receptores), número de parámetros ni datos de entrenamiento originales de ambos modelos.
 
-El proceso de inferencia documentado ejecuta el detector a dos resoluciones (256 y 512 píxeles en el lado corto) y solo marca un arañazo cuando ambas resoluciones superan el 90 % de confianza. Este doble paso reduce los falsos positivos que aparecen cuando se usa una sola escala, donde el detector tiende a marcar gafas, cables y bordes de ropa. Los pesos se convirtieron a float16 con canales en último eje y batch norm plegada, con una diferencia media de 0,0002 (detector) y 0,0003 (rellenador) frente a los modelos originales en 32 bits.
+La conversión a MLX se realizó con `scripts/convert_scratch_models.py` del repositorio OpenRestore. Los pesos están en float16 con canales en el último eje y las normalizaciones por lotes plegadas en las convoluciones previas. Frente a las redes originales en 32 bits, la diferencia media es de 0,0002 para el detector y 0,0003 para el rellenador (escala 0-1), lo que indica una pérdida numérica mínima.
 
-No se documentan datos de entrenamiento, número de tokens (no aplica), composición del dataset ni técnicas de ajuste como RLHF o DPO. El script de conversión está en `scripts/convert_scratch_models.py` del repositorio OpenRestore, y el código Swift de integración en `OpenRestoreKit/Sources/Scratches`.
+El procedimiento de inferencia del detector combina tres tamaños de entrada (256, 384 y 512 píxeles en el lado corto) y sus versiones espejadas; un píxel solo se considera arañazo si las seis salidas superan el 90 % de confianza. El autor advierte que, ejecutado solo a un tamaño, el detector también marca gafas, cables, perlas y bordes de ropa, motivo del ensamblado multi-escala.
 
 ## Capacidades
 
-- Detección de arañazos y grietas en fotografías antiguas mediante máscara de probabilidad a dos escalas (256 y 512 píxeles en el lado corto).
-- Relleno (inpainting) de las regiones dañadas detectadas mediante LaMa.
-- Procesamiento de imagen a imagen (`image-to-image`) con pesos en float16 optimizados para MLX.
-- Ejecución nativa en macOS sobre silicio Apple mediante el framework MLX.
-- Integración con el ecosistema OpenRestore (script de conversión en Python y código Swift en OpenRestoreKit).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (es un modelo exclusivamente de imagen).
-- No se documenta soporte de visión general, audio ni modo de razonamiento.
+- Detección de arañazos y grietas en fotografías antiguas escaneadas (pipeline image-to-image).
+- Inpainting de las zonas detectadas mediante LaMa (big-lama) para reconstruir la imagen.
+- Ensamblado multi-escala y multi-orientación del detector (256, 384, 512 px; original y espejado) con umbral de confianza del 90 %.
+- Ejecución nativa en Apple Silicon mediante MLX y macOS.
+- Integración con la librería de Swift `OpenRestoreKit/Sources/Scratches`.
+- No dispone de texto, visión comprensiva, tool calling, agentes ni capacidades multilingües: es un pipeline de imagen a imagen.
 
 ## Casos de uso
 
-- Restauración de archivo fotográfico familiar: el detector identifica arañazos y grietas en escaneos de fotos antiguas y LaMa rellena las zonas dañadas, permitiendo digitalizar colecciones con daño físico sin retoque manual.
-- Digitalización de fondos históricos en instituciones: aplicar el pipeline a lotes de negativos y copias en papel para reducir el trabajo de restauración manual antes de catalogar.
-- Herramienta de escritorio en macOS: integrar el paquete en una aplicación Swift mediante OpenRestoreKit para ofrecer restauración local sin subir imágenes a la nube.
-- Preprocesado en pipelines de visión por computador: eliminar arañazos antes de aplicar OCR o reconocimiento facial sobre fotografías antiguas, mejorando la calidad de la entrada.
-- Restauración de fotogramas de cine o vídeo antiguo: procesar fotogramas individuales para atenuar rayas y grietas en material fílmico digitalizado.
-- Prototipado e investigación en restauración de imagen: servir como referencia reproducible en MLX para comparar detectores y rellenadores en un entorno ligero.
-- Edición fotográfica semiautomática: generar máscaras de daño que el usuario pueda revisar y ajustar antes de aplicar el inpainting.
+- Restauración de archivo fotográfico: digitalizar colecciones de negativos o copias en papel y eliminar arañazos de forma automática antes de catalogarlas, usando el detector multi-escala y el inpainting de LaMa.
+- Aplicaciones de edición fotográfica en macOS: integrar los pesos MLX en una app nativa de Apple Silicon mediante `OpenRestoreKit` para ofrecer limpieza de arañazos en local, sin subir imágenes a la nube.
+- Digitalización de álbumes familiares: procesar lotes de fotos antiguas con GPU integrada de Mac, eliminando grietas y arañazos de forma masiva con bajo consumo de memoria (pesos float16 y repo de 0,2 GB).
+- Preprocesado para OCR o reconocimiento facial histórico: retirar arañazos que interfieren en etapas posteriores de análisis de imagen antes de aplicar modelos de segmentación o clasificación.
+- Prototipado de investigación en restauración: reutilizar la conversión MLX del detector y de LaMa como base para experimentos comparativos de detección de daños y reconstrucción.
+- Desarrollo de herramientas open source para museos y archivos: al estar bajo MIT + Apache-2.0, se puede incorporar en aplicaciones de gestión documental con requisitos de licencia permisiva.
+- Integración en flujos de escaneado profesional: automatizar la detección y reparación de daños en un pipeline de escaneo con salida a TIFF/PNG antes de la entrega al cliente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La única métrica cuantitativa documentada es la fidelidad de la conversión a float16: diferencia media de 0,0002 para el detector y 0,0003 para el rellenador frente a los modelos originales en 32 bits (escala 0-1).
+No se han publicado resultados de benchmarks en la información disponible. El único dato cuantitativo es la fidelidad numérica de la conversión: diferencia media de 0,0002 en el detector y 0,0003 en el rellenador frente a los modelos originales en 32 bits, en una escala de 0 a 1.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el repositorio ocupa 0,2 GB en disco, por lo que la huella en memoria es reducida y compatible con equipos de consumo.
-- GPU recomendadas: chips Apple Silicon (M1, M2, M3 y superiores) con soporte de MLX; no se documenta soporte para GPU NVIDIA ni AMD.
-- Cabe en GPU de consumo: sí, en equipos Apple Silicon con memoria unificada; no se especifica el mínimo de RAM.
-- Opciones de despliegue: runtime MLX en macOS; integración vía OpenRestoreKit (Swift); no se documenta soporte en vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de imagen).
+- Plataforma objetivo: Apple Silicon (macOS), por uso de la librería MLX.
+- Repositorio de 0,2 GB y pesos float16, por lo que la memoria necesaria para cargar ambos modelos es del orden de centenares de megabytes, más las activaciones según la resolución de entrada (256-512 px en el lado corto). VRAM exacta no disponible.
+- GPU recomendadas: no se especifican; está pensado para GPU integrada de Apple Silicon (chips M-series) y no para NVIDIA A100/H100/RTX.
+- Cabe en equipos consumer de Apple; no se documenta ejecución en GPU de NVIDIA ni en CPU genérica.
+- Opciones de despliegue: MLX en macOS (Python y Swift, vía OpenRestoreKit).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `leogaudin/scratch-removal-mlx` | Detector de arañazos + LaMa en MLX | no disponible | no aplica | MIT + Apache-2.0 | Hugging Face (MLX) |
-| Bringing Old Photos Back to Life (Microsoft) | Detector + restauración en PyTorch | no disponible | no aplica | MIT | GitHub |
-| LaMa / big-lama (Samsung Research) | Inpainting en PyTorch | no disponible | no aplica | Apache-2.0 | GitHub |
-| OpenRestore | Aplicación de restauración en macOS | no aplica | no aplica | no disponible | GitHub |
+| Modelo | Tipo | Tamaño/contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `leogaudin/scratch-removal-mlx` | Detector de arañazos + LaMa en MLX | 0,2 GB repo; float16 | MIT + Apache-2.0 | Hugging Face, macOS/Apple Silicon |
+| Bringing Old Photos Back to Life (Microsoft) | Detector + restauración en PyTorch original | no disponible | MIT | Repositorio GitHub oficial |
+| LaMa / big-lama (Samsung Research) | Inpainting | no disponible | Apache-2.0 | Repositorio GitHub oficial |
+| OpenRestore | Aplicación/kit que usa estos modelos | no disponible | no disponible | Repositorio GitHub |
 
-La diferencia principal frente a los modelos originales es el empaquetado en un único archivo MLX en float16 con batch norm plegada y el pipeline de doble escala con umbral del 90 %, que no está documentado en las versiones originales.
+La alternativa directa es usar ambas redes originales en PyTorch; la de este paquete está optimizada para MLX en Apple Silicon y con fidelidad numérica verificada frente a las redes en 32 bits.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos, pero el detector puede marcar falsos positivos en gafas, cables y bordes de ropa si se ejecuta a una sola escala; el pipeline de dos escalas mitiga este problema pero no lo elimina.
-- Riesgo de alucinación: en inpainting, LaMa puede generar contenido plausible pero incorrecto en las zonas rellenadas, especialmente en áreas grandes o con textura compleja.
-- Limitaciones de contexto o idioma: no aplica (modelo de imagen); no se documenta la resolución máxima de entrada ni el comportamiento con imágenes de muy alta resolución.
-- Restricciones de licencia: el paquete combina MIT (detector) y Apache-2.0 (LaMa); ambas permiten uso comercial con atribución y avisos de licencia, pero es necesario conservar ambos textos en el archivo `LICENSE`.
-- Caveat para producción: el modelo tiene 0 descargas y 0 likes, no se han publicado benchmarks de calidad de restauración y no se documenta el número de parámetros ni los requisitos mínimos de memoria; conviene validar la calidad en el caso de uso concreto antes de desplegarlo.
-- Dependencia de plataforma: requiere MLX y, por tanto, macOS con Apple Silicon; no hay versión documentada para Linux, Windows o GPU NVIDIA.
-- No se documenta el pipeline completo de OpenRestore ni cómo se combinan detector y rellenador fuera del código Swift de referencia.
+- El detector, ejecutado a una sola escala, marca falsos positivos en gafas, cables, perlas y bordes de ropa; solo el ensamblado multi-escala a seis salidas con umbral del 90 % lo evita, con el coste computacional asociado.
+- Es un pipeline específico de arañazos y grietas; no cubre otros daños (desenfoque, manchas, pérdida de color) salvo lo que resuelva el inpainting de LaMa.
+- Solo funciona en macOS/Apple Silicon por depender de MLX; no se documenta ejecución en CUDA ni en entornos Linux/Windows.
+- No hay datos sobre sesgos, idiomas (no aplica), benchmarks o rendimiento medido; cualquier uso en producción debe validarse con datos propios.
+- Riesgo de alucinación en el rellenado: LaMa reconstruye contenido plausible, no recupera el original, en zonas grandes puede inventar texturas.
+- Licencia compuesta MIT + Apache-2.0; ambos permiten uso comercial con atribución y avisos de copyright, pero debe conservarse el archivo `LICENSE` con ambas licencias.
+- El repositorio tiene 0 descargas y 0 likes en la fecha de consulta; es un paquete recién creado sin validación comunitaria.
 
 ## Enlaces
 

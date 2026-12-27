@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Louis0411/HandWM",
+  "slug": "louis0411-handwm",
+  "author": "Louis0411",
+  "url": "https://huggingface.co/Louis0411/HandWM",
+  "created_at": "2026-12-27T10:05:29.000Z",
+  "updated_at": "2026-12-27T10:14:18.000Z",
+  "license": "cogvideox-license",
+  "license_family": "unknown",
+  "pipeline_tag": "image-to-video",
+  "library": "diffusers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "diffusers",
+    "safetensors",
+    "hand-object-interaction",
+    "world-model",
+    "image-to-video",
+    "en",
+    "base_model:zai-org/CogVideoX-5b-I2V",
+    "base_model:finetune:zai-org/CogVideoX-5b-I2V",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 34562457552,
+  "storage_human": "34.6 GB",
+  "context_length": null,
+  "base_model": "zai-org/CogVideoX-5b-I2V",
+  "formats": [
+    "diffusers",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

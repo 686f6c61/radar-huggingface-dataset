@@ -2,95 +2,119 @@
 
 ## Resumen
 
-Hy4.1-flash-EXL3-4.0bpw es una cuantización de precisión mixta en formato EXL3 (ExLlamaV3) del modelo Hy4.1-flash de Tencent, un modelo multimodal de tipo texto-imagen-a-texto con arquitectura MoE (mezcla de expertos). El modelo base cuenta con 220.000 millones de parámetros totales, de los cuales solo se activan 12.000 millones por token, y está orientado a tareas de razonamiento, codificación y uso de ordenador (computer use).
+Hy4.1-flash-EXL3-4.0bpw es una cuantizacion en formato EXL3 de 4,0 bits por peso (bpw) del modelo multimodal Hy4.1-flash de Tencent, publicada por Xylolabs el 24 de diciembre de 2026. El modelo original es un transformer de tipo MoE (mixture of experts) con 220.000 millones de parametros totales, de los cuales 64.000 millones corresponden a parametros Engram, y solo 12.000 millones permanecen activos por token, lo que reduce de forma notable el coste de inferencia frente a modelos densos de tamano comparable. Acepta entrada de texto e imagen (pipeline `image-text-to-text`) y esta orientado a razonamiento, desarrollo frontend y uso de ordenador (computer use).
 
-La versión distribuida por Xylolabs reduce el tamaño de los pesos BF16 originales hasta un formato de 4,0 bits por peso (bpw), con un tamaño de repositorio de 114,8 GB y pesos almacenados en safetensors dentro del formato EXL3, que requiere ExLlamaV3 v1.7.5 o superior y el servidor TabbyAPI. El modelo admite entrada de texto e imagen, contextos de hasta 1 millón de tokens en el modelo base (limitado por la configuración utilizada) y un modo de razonamiento activado por defecto que puede desactivarse mediante el parámetro `reasoning_effort` con valor `no_think`.
+La ficha que nos ocupa no es el modelo base, sino los pesos cuantizados para ExLlamaV3 y TabbyAPI: ocupa 114,7 GB de repositorio (frente a los 114,8 GB declarados en los metadatos del Hub) y ofrece 0,0150 de divergencia KL respecto al BF16 del modelo original sobre las propias respuestas del modelo, con un 97,4 % de coincidencia top-1, cifras que mejoran a la alternativa de Honkware del mismo bpw (115,4 GB y 0,0177 de KL). Es relevante ahora porque permite ejecutar un MoE multimodal de 220B en una sola GPU de 84 GB (o 86 GB a 131.072 tokens de contexto), algo inviable en BF16.
 
-Esta cuantización es relevante para desarrolladores que necesitan desplegar un modelo multimodal de 220B en GPU NVIDIA con memoria limitada, ya que reduce drásticamente el espacio de memoria ocupado a cambio de una divergencia KL muy baja respecto al original BF16 (0,0150 en las respuestas propias del modelo y 0,0287 en WikiText-2), con una tasa de coincidencia Top-1 del 97,4 %. El modelo base está publicado por Tencent bajo la licencia Tencent Hy License, versión 1.0.
+Sus idiomas soportados son ingles y chino, y la licencia es la Tencent Hy License, Version 1.0, que hereda del modelo base.
 
 ## Especificaciones tecnicas
 
-| Paramelro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Backbone de lenguaje de 42 capas: 1 capa densa feed-forward y 41 capas MoE (mezcla de expertos), con Hyper-Connections de identidad (iHC) para el flujo de información entre capas; codificador visual adaptado de SigLIP2-So400m-Patch16-Res512 conectado mediante MLP |
-| Parametros totales | 40.844.172.365 en los metadatos del Hub (el modelo base Hy4.1-flash tiene 220B, incluyendo 64B de parámetros Engram) |
-| Parametros activos | 12B por token (modelo base) |
-| Longitud de contexto | Hasta 1M tokens en el modelo base; la configuración sugerida en TabbyAPI usa `--max-seq-len 32768` y admite hasta 131.072 tokens con 86 GB de VRAM |
-| Tipos de cuantizacion | EXL3 4,0 bpw (safetensors cuantizado con ExLlamaV3); no se proporcionan otros formatos en la información disponible |
-| Idiomas soportados | Inglés (en) y chino (zh) |
-| Licencia | Tencent Hy License, versión 1.0 (licencia "other", `tencent-hy-license`) |
-| Formato de pesos | Safetensors en formato EXL3 (requiere ExLlamaV3 v1.7.5 o superior) |
+| Arquitectura | Transformer MoE multimodal (texto e imagen) con parametros Engram |
+| Parametros totales | 220.000 millones aproximadamente en el modelo base (40.844.172.365 en los pesos cuantizados publicados) |
+| Parametros activos | 12.000 millones aproximadamente por token |
+| Longitud de contexto | 131.072 tokens (32.768 en la configuracion de inicio rapido recomendada) |
+| Tipos de cuantizacion | EXL3 4,0 bpw (esta version); tambien EXL3 3,0 bpw y 2,25 bpw, GGUF (IQ4_XS, Q3_K_M, IQ3_S), NVFP4, INT4, MLX, Sushi, Basalt y Strata |
+| Idiomas soportados | Ingles y chino |
+| Licencia | Tencent Hy License, Version 1.0 (etiqueta `other`) |
+| Formato de pesos | safetensors (formato EXL3 para exllamav3) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Hy4.1-flash presenta un backbone de lenguaje de 42 capas compuesto por una capa densa feed-forward y 41 capas de mezcla de expertos (MoE), con Hyper-Connections de identidad (iHC) que gestionan el flujo de información entre capas. Dispone de 220.000 millones de parámetros totales —de los cuales 64.000 millones corresponden a parámetros Engram— y activa 12.000 millones por token. La modalidad visual se añade mediante un codificador visual adaptado de SigLIP2-So400m-Patch16-Res512 conectado al backbone a través de una capa MLP.
+El modelo base es un transformer de expertos mezclados (MoE) multimodal que acepta texto e imagenes en la misma interfaz conversacional. La cifra de 220.000 millones de parametros totales incluye 64.000 millones de parametros Engram, una memoria parametrizada orientada a conocimiento, y el enrutamiento activa unos 12.000 millones de parametros por token. El repositorio en estudio no contiene pesos en coma flotante sino una cuantizacion EXL3 de 4,0 bpw generada con ExLlamaV3 (requiere la version v1.7.5 o posterior).
 
-La cuantización EXL3 a 4,0 bpw ha sido producida por Xylolabs a partir de los pesos BF16 del modelo base (revisión `0db369642c`). Como innovaciones técnicas destacables del original, la model card menciona la decodificación especulativa mediante un drafter (DFly2.1), aunque la versión de ExLlamaV3 v1.7.5 no lo carga y la cuantización lo excluye. También existe una tabla n-gram (`ngram_embedding.safetensors`, 33 GB) que permanece en disco y se lee fila a fila, con la opción `--ngram-ram true` para cargarla en memoria principal. No se dispone de detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre el uso de RLHF o DPO en la información proporcionada.
+La model card de la cuantizacion detalla el pipeline de evaluacion en H200: se mide la divergencia KL respecto al original BF16 sobre las propias respuestas del modelo, sobre WikiText-2 y sobre un conjunto held-out, ademas de la tasa de coincidencia top-1. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si el modelo base recurrio a RLHF o DPO. Si se indica que existe un modo de razonamiento ampliado, desactivable enviando `"chat_template_kwargs": {"reasoning_effort": "no_think"}` en la peticion.
+
+La cuantizacion usa bloques en formato EXL3 y un fichero adicional de embeddings n-grama (`ngram_embedding.safetensors`) que puede residir en SSD (33 GB) o cargarse en RAM con `--ngram-ram true`.
 
 ## Capacidades
 
-- Generación de texto e imágenes como entrada (pipeline image-text-to-text), con respuesta textual.
-- Razonamiento multi-paso y modo de "pensamiento" activado por defecto; se desactiva con `reasoning_effort: no_think`.
-- Soporte de conversación multi-turno con contexto extenso (hasta 1M tokens en el modelo base, configurable a 32K o 131K en TabbyAPI).
-- Capacidades multilingües en inglés y chino.
-- Orientación declarada a desarrollo frontend y uso de ordenador (computer use), según las mejoras destacadas por el autor.
-- No se menciona soporte explícito de tool calling o function calling en la información proporcionada.
+- Generacion de texto y conversacion multi-turno con ventana efectiva de hasta 131.072 tokens.
+- Comprension de imagenes (pipeline `image-text-to-text`): descripcion, analisis de capturas de pantalla y extraccion de informacion visual.
+- Razonamiento extendido con modo de pensamiento controlable mediante el parametro `reasoning_effort` (etiquetas think en la respuesta).
+- Desarrollo frontend: la model card del modelo base cita la interfaz de usuario como una de sus mejoras clave.
+- Uso de ordenador (computer use): la model card lista esta capacidad entre las mejoras de la version 4.1.
+- Conocimiento cotidiano y tareas de productividad (knowledge work) segun la documentacion de Tencent.
+- Multilingue en ingles y chino.
+- Soporte de servidor compatible con OpenAI a traves de TabbyAPI en `http://127.0.0.1:5000/v1`.
+- Decodificacion especulativa compatible con el framework DFly2.1 segun la model card base.
+- Soporte de tool calling y de agentes: no se especifica detalladamente en la informacion disponible.
 
 ## Casos de uso
 
-- **Asistencia en desarrollo frontend**: el modelo base está orientado a tareas de desarrollo frontend según la model card; puede utilizarse para generar y revisar código de interfaz en conversaciones multi-turno con hasta 32K tokens de contexto en la configuración recomendada.
-- **Automatización de uso de ordenador (computer use)**: el modelo está diseñado para tareas de control de ordenador, por lo que puede integrarse en agentes que interpreten capturas de pantalla y generen acciones sobre interfaces.
-- **Análisis de documentos con imágenes**: al aceptar entradas de texto e imagen, es adecuado para extraer información de capturas, diagramas o documentación visual combinada con texto.
-- **Atención al cliente bilingüe en inglés y chino**: soporta ambos idiomas y conversaciones multi-turno con contexto amplio, lo que permite gestionar hilos largos sin perder el hilo.
-- **Razonamiento complejo con modo de pensamiento**: el modelo razona antes de responder, útil para tareas que requieren pasos intermedios (análisis, planificación), con la opción de desactivar el razonamiento para respuestas rápidas.
-- **Exploración de código y documentación extensa**: la ventana de contexto configurable hasta 131K tokens en la cuantización permite procesar repositorios o documentación larga en una sola pasada.
-- **Despliegue en servidor con API compatible con OpenAI**: TabbyAPI expone el modelo en `http://127.0.0.1:5000/v1`, lo que facilita integrarlo en pipelines existentes sin cambios de cliente.
+- Analisis de capturas de pantalla y pruebas de regresion visual en frontend: el modelo recibe la imagen y el HTML o CSS y propone correcciones concretas; la vision nativa evita preprocesar la captura con un OCR o un detector de bordes que degrade el resultado.
+- Agentes de uso de ordenador: automatizacion de tareas de escritorio o navegador con el modelo ejecutandose en TabbyAPI; los 131.072 tokens de contexto permiten mantener el historial de acciones y las capturas de pantalla, y el modo de razonamiento ayuda a planificar pasos multi-etapa.
+- Asistencia a programadores en repositorios grandes: con codigo fuente completo, informes de CI y logs, el contexto de 131.072 tokens cubre un proyecto mediano en una sola ventana, y la cuantizacion de 4,0 bpw con 97,4 % de top-1 respecto a BF16 evita degradar la generacion de codigo.
+- Atencion al cliente multilingue en ingles y chino: conversaciones multi-turno con historial largo, con la opcion de desactivar el modo de razonamiento para reducir latencia y coste en respuestas frecuentes.
+- Analisis documental con imagenes: facturas, formularios o diagramas tecnicos escaneados que el modelo resume o estructura; la combinacion de contexto largo y vision permite procesar varios documentos en una misma peticion.
+- Investigacion academica sobre cuantizacion de MoE: comparacion de la calidad de EXL3 a 4,0, 3,0 y 2,25 bpw frente a GGUF, con metricas reproducibles de KL y top-1; el repositorio incluye el metodo en `BENCHMARKS.md`.
+- Despliegue local en un servidor con una sola GPU de 96 GB: el modelo ocupa 84 GB de VRAM a 32.768 tokens de contexto y 86 GB a 131.072, lo que lo hace desplegable en H100 o H200 sin necesidad de parallelism de tensor.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona métricas de fidelidad de la cuantización respecto al modelo BF16 original (divergencia KL y coincidencia Top-1):
+Metricas de fidelidad de la cuantizacion respecto al modelo BF16, medidas en H200; valores mas bajos son mejores para KL y mas altos para top-1:
 
-| Cuantización | Tamaño | KL, respuestas propias | KL, WikiText-2 | KL, datos reservados | Top-1 | Comprobaciones |
-|---|---:|---:|---:|---:|---:|---:|
-| Xylolabs EXL3 4.0 bpw | 114,7 GB | 0,0150 | 0,0287 | 0,0319 | 97,4 % | 9/9 |
+| Cuantizacion | Tamano | KL respuestas propias | KL WikiText-2 | KL held-out | Top-1 |
+|---|---:|---:|---:|---:|---:|
+| Xylolabs EXL3 4,0 bpw | 114,7 GB | 0,0150 | 0,0287 | 0,0319 | 97,4 % |
+| Xylolabs GGUF IQ4_XS | 122,6 GB | 0,0164 | 0,0298 | 0,0340 | 97,3 % |
+| Xylolabs GGUF Q3_K_M | 114,2 GB | 0,0186 | 0,0355 | 0,0450 | 97,1 % |
+| Xylolabs GGUF IQ3_S | 107,9 GB | 0,0268 | 0,0460 | 0,0473 | 96,7 % |
+| Xylolabs EXL3 3,0 bpw | 96,2 GB | 0,0421 | 0,0733 | 0,0655 | 95,7 % |
+| Xylolabs EXL3 2,25 bpw | 74,4 GB | 0,0975 | 0,1433 | 0,1451 | 93,5 % |
 
-Las comprobaciones consisten en nueve tareas cortas en TabbyAPI, dos de ellas con imágenes. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+El fichero de Honkware a 4,0 bpw ocupa 115,4 GB y registra 0,0177 de KL, por lo que esta version es un 2-3 % mejor en los otros dos textos.
+
+No se han publicado resultados de benchmarks de capacidades (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: 84 GB de memoria de GPU con la configuración de 32.768 tokens de contexto; 86 GB con 131.072 tokens de contexto. La tabla n-gram (33 GB) no está incluida en esa cifra y permanece en disco, por lo que se recomienda SSD; con `--ngram-ram true` se carga en memoria principal.
-- **GPU recomendadas**: no se especifican modelos concretos en la información disponible; por el requisito de 84-86 GB de VRAM se necesita hardware de gama alta (varias GPU o GPU con esa memoria). No cabe en GPU de consumo habituales.
-- **Opciones de despliegue**: ExLlamaV3 (v1.7.5 o superior) como motor y TabbyAPI como servidor con API compatible con OpenAI, con opción `--vision true` para habilitar la entrada de imagen.
-- **Latencia y throughput**: no disponibles en la información proporcionada.
-- **Software necesario**: git, Python 3.10 a 3.14 y GPU NVIDIA; la primera ejecución instala ExLlamaV3 y PyTorch.
+- VRAM: 84 GB en GPU para 32.768 tokens de contexto; 86 GB con contexto de 131.072. Ademas hacen falta 33 GB en SSD para `ngram_embedding.safetensors`, o el equivalente en RAM si se usa `--ngram-ram true`.
+- GPU recomendadas: H200 (entorno en el que se midieron los KL) y H100; con 84-86 GB de VRAM cualquier acelerador de NVIDIA con 96 GB o mas puede alojar el modelo completo en una sola tarjeta.
+- No cabe en GPU de consumo: ninguna consumer GPU (RTX 4090 con 24 GB, ni siquiera configuraciones de 32-48 GB) alcanza las 84 GB necesarias. Alternativas: las cuantizaciones de 2,25 bpw (74,4 GB) o GGUF IQ3_S (107,9 GB) siguen sin caber; solo son utiles en configuraciones multi-GPU o en ASUS/macOS con MLX.
+- Opciones de despliegue: ExLlamaV3 v1.7.5 o posterior y TabbyAPI (servidor con API compatible con OpenAI en el puerto 5000). Existen tambien formatos GGUF (para llama.cpp), NVFP4, INT4, MLX, Sushi, Basalt y Strata. La model card del modelo base documenta vLLM y SGLang para el original en BF16.
+- Latencia y throughput: no se publican cifras concretas en la informacion disponible; la model card indica que los datos de velocidad estan en `BENCHMARKS.md` junto a los demas ficheros publicos.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de modelos comparables en la información disponible. Como referencia interna, la cuantización EXL3 4.0 bpw de 114,7 GB mantiene una divergencia KL de 0,0150 frente al modelo BF16 original de Tencent (220B totales, 12B activos) y una coincidencia Top-1 del 97,4 %.
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Hy4.1-flash-EXL3-4.0bpw (este) | 220B totales / 12B activos (modelo base) | 131.072 tokens | EXL3 4,0 bpw (114,7 GB) | Tencent Hy License 1.0 | 214 descargas, 2 likes en Hugging Face |
+| Honkware 4,0 bpw (EXL3) | mismo modelo base | no disponible | EXL3 4,0 bpw (115,4 GB) | Tencent Hy License 1.0 | misma familia; KL 0,0177 frente a 0,0150 de este |
+| Xylolabs GGUF IQ4_XS | mismo modelo base | no disponible | GGUF 4 bits (122,6 GB) | Tencent Hy License 1.0 | KL 0,0164, top-1 97,3 % |
+| Xylolabs EXL3 3,0 bpw | mismo modelo base | no disponible | EXL3 3,0 bpw (96,2 GB) | Tencent Hy License 1.0 | KL 0,0421, top-1 95,7 % |
+
+No se dispone en la informacion proporcionada de comparaciones con modelos de otra familia (por ejemplo, otros MoE multimodales abiertos de tamano similar), por lo que la comparativa se limita a la misma familia Hy4.1-flash en distintas cuantizaciones.
 
 ## Limitaciones y advertencias
 
-- **Idiomas**: solo se declaran inglés y chino; no hay soporte garantizado de castellano.
-- **Licencia**: Tencent Hy License, versión 1.0; es una licencia "other" con posibles restricciones para uso comercial que deben revisarse en el archivo LICENSE antes de producción.
-- **Dependencia de versión**: los archivos requieren ExLlamaV3 v1.7.5 o superior; versiones anteriores no cargarán la cuantización correctamente.
-- **Decodificación especulativa**: el drafter de Hy4.1-flash (DFly2.1) no se carga en ExLlamaV3 v1.7.5 y queda excluido de esta cuantización.
-- **Memoria de la tabla n-gram**: la tabla n-gram de 33 GB queda en disco y se lee fila a fila; conviene alojarla en SSD, o bien cargarla en RAM con `--ngram-ram true`.
-- **Riesgo de alucinación**: no se documenta explícitamente; como en cualquier modelo de lenguaje, es una consideración en producción.
-- **Sesgos conocidos**: no disponibles en la información proporcionada.
-- **Metadatos**: los metadatos del Hub indican 40.844.172.365 parámetros de peso completo, en discrepancia con los 220B declarados del modelo base; conviene tenerlo en cuenta al estimar recursos.
+- Idiomas: solo ingles y chino segun los metadatos; el rendimiento en castellano no esta documentado y no deberia asumirse.
+- Licencia: Tencent Hy License, Version 1.0, con condiciones que pueden restringir el uso comercial; es necesario leer `LICENSE` y `NOTICE` antes de desplegar en produccion.
+- Cuantizacion: al 4,0 bpw la divergencia KL respecto a BF16 es de 0,0150; los modos de razonamiento largo y las tareas sensibles a matices pueden degradarse mas que en las metricas medias.
+- Requiere ExLlamaV3 v1.7.5 o superior y una GPU NVIDIA; no hay soporte CPU documentado.
+- VRAM: 84-86 GB de GPU no estan al alcance de hardware de consumo, lo que restringe su uso a centros de datos o estaciones con A100/H100/H200.
+- Alucinacion: los modelos MoE de este tamano pueden generar contenido plausibile pero incorrecto, especialmente en tareas de computer use y razonamiento largo; no se han publicado datos de tasas de alucinacion para esta cuantizacion.
+- La longitud de contexto efectiva de 131.072 tokens no garantiza el mismo rendimiento que a 32.768; la configuracion de inicio rapido usa 32.768.
+- El fichero `ngram_embedding.safetensors` (33 GB) debe almacenarse aparte; omitirlo provoca un error de carga o un comportamiento degradado.
+- No se publican benchmarks de capacidades del modelo base en la informacion disponible, por lo que las afirmaciones sobre frontend, computer use y knowledge work provienen de la model card del autor y no estan verificadas de forma independiente.
+- Riesgos de sesgo: no se documentan analisis de sesgo para el modelo base ni para la cuantizacion en la informacion disponible.
 
 ## Enlaces
 
-- [Hugging Face - Xylolabs/Hy4.1-flash-EXL3-4.0bpw](https://huggingface.co/Xylolabs/Hy4.1-flash-EXL3-4.0bpw)
-- [Modelo base - tencent/Hy4.1-flash](https://huggingface.co/tencent/Hy4.1-flash)
-- [README en chino del modelo base](https://huggingface.co/tencent/Hy4.1-flash/blob/main/README_CN.md)
-- [ExLlamaV3](https://github.com/turboderp-org/exllamav3)
-- [TabbyAPI](https://github.com/theroyallab/tabbyAPI)
-- [Web oficial de Tencent Hy](https://hy.tencent.ai/research/hy4-flash)
-- [GitHub de Tencent-Hunyuan/Hy4.1-flash](https://github.com/Tencent-Hunyuan/Hy4.1-flash)
-- [ModelScope - Tencent-Hunyuan/Hy4.1-flash](https://modelscope.cn/models/Tencent-Hunyuan/Hy4.1-flash)
-- [AtomGit - tencent_hunyuan/Hy4.1-flash](https://ai.gitcode.com/tencent_hunyuan/Hy4.1-flash)
-- [BENCHMARKS.md](https://huggingface.co/Xylolabs/Hy4.1-flash-EXL3-4.0bpw/blob/main/BENCHMARKS.md)
-- [accuracy-by-size.csv](https://huggingface.co/Xylolabs/Hy4.1-flash-EXL3-4.0bpw/blob/main/accuracy-by-size.csv)
-- [LICENSE de la cuantización](https://huggingface.co/Xylolabs/Hy4.1-flash-EXL3-4.0bpw/blob/main/LICENSE)
-- [NOTICE de la cuantización](https://huggingface.co/Xylolabs/Hy4.1-flash-EXL3-4.0bpw/blob/main/NOTICE)
+- Modelo cuantizado en Hugging Face: https://huggingface.co/Xylolabs/Hy4.1-flash-EXL3-4.0bpw
+- Modelo base: https://huggingface.co/tencent/Hy4.1-flash
+- Lista de todos los formatos de Xylolabs para Hy4.1-flash: https://huggingface.co/Xylolabs/models?search=Hy4.1-flash
+- GGUF de Xylolabs: https://huggingface.co/Xylolabs/Hy4.1-flash-GGUF
+- EXL3 3,0 bpw: https://huggingface.co/Xylolabs/Hy4.1-flash-EXL3-3.0bpw
+- EXL3 2,25 bpw: https://huggingface.co/Xylolabs/Hy4.1-flash-EXL3-2.25bpw
+- ExLlamaV3: https://github.com/turboderp-org/exllamav3
+- TabbyAPI: https://github.com/theroyallab/tabbyAPI
+- Web oficial del modelo: https://hy.tencent.ai/research/hy4-flash
+- GitHub oficial de Hy4.1-flash: https://github.com/Tencent-Hunyuan/Hy4.1-flash
+- ModelScope: https://modelscope.cn/models/Tencent-Hunyuan/Hy4.1-flash
+- AtomGit: https://ai.gitcode.com/tencent_hunyuan/Hy4.1-flash
+- Metodologia de benchmarks de la cuantizacion: https://huggingface.co/Xylolabs/Hy4.1-flash-EXL3-4.0bpw/blob/main/BENCHMARKS.md
+- Licencia: https://huggingface.co/Xylolabs/Hy4.1-flash-EXL3-4.0bpw/blob/main/LICENSE
+- Aviso legal: https://huggingface.co/Xylolabs/Hy4.1-flash-EXL3-4.0bpw/blob/main/NOTICE

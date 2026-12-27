@@ -2,49 +2,49 @@
 
 ## Resumen
 
-RepressedMouse-GGUF es la coleccion de cuantizaciones en formato GGUF del modelo base Eas00000n/RepressedMouse, publicada por el usuario mradermacher. El modelo original es un VLM (modelo de lenguaje y vision) etiquetado como "gemma4", orientado a conversacion con persona y contenido en chino y anime, con soporte para los idiomas zh y en. Los pesos completos del modelo base suman 11.907.350.576 parametros (aproximadamente 11,9 mil millones).
+RepressedMouse-GGUF es la version cuantizada en formato GGUF del modelo RepressedMouse, desarrollado originalmente por el usuario Eas00000n y convertida por mradermacher. Se trata de un modelo multimodal de vision y lenguaje (VLM) basado en la familia Gemma 4, con 11.907.350.576 parametros de pesos completos y orientado a conversaciones con persona, con especial atencion al chino y al ingles.
 
-El repositorio incluye 12 variantes GGUF de pesos (desde Q2_K de 4,9 GB hasta Q8_0 de 12,8 GB) y dos ficheros mmproj (f16 y Q8_0) para el componente multimodal, lo que permite ejecutar el modelo con llama.cpp en hardware de consumo. La licencia es Apache 2.0, sin restricciones conocidas para uso comercial.
+El modelo esta etiquetado con los descriptores "persona", "chinese" y "anime", lo que sugiere un ajuste fino orientado a mantener un personaje concreto en conversaciones multi-turno, probablemente en el ambito del contenido relacionado con anime. Su publicacion como GGUF permite ejecutarlo en llama.cpp y en herramientas compatibles, algo relevante para desarrolladores que quieran desplegar un VLM de ~12.000 millones de parametros en hardware local.
 
-Este lanzamiento es relevante porque ofrece una via practica de despliegue local de un VLM de ~12B parametros en cuantizaciones de 7-9 GB, adecuadas para GPU de consumo de 8-12 GB de VRAM, manteniendo el comportamiento multimodal mediante los ficheros mmproj.
+La cuantizacion se publico el 24 de diciembre de 2026 y acumula 3.406 descargas, con una licencia Apache 2.0 que facilita el uso comercial. La disponibilidad de cuantizaciones desde Q2_K (4,9 GB) hasta Q8_0 (12,8 GB), ademas de los ficheros mmproj para la parte multimodal, lo convierte en una opcion practica para equipos con GPU de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (VLM), etiquetada como "gemma4" por el autor; detalles internos no disponibles |
-| Parametros totales | 11.907.350.576 (metadatos del Hub) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; componente multimodal mmproj en f16 y Q8_0; versiones con imatrix en el repo -i1-GGUF |
-| Idiomas soportados | zh, en |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (convertido desde Hugging Face/transformers) |
+| Arquitectura | Transformer multimodal (VLM) basado en Gemma 4 |
+| Parametros totales | 11.907.350.576 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-f16, mmproj-Q8_0 |
+| Idiomas soportados | Chino (zh) e ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones de llama.cpp); modelo base en formato transformers/safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un VLM conversacional etiquetado como "gemma4" y multimodal, con pesos totales de ~11,9B parametros. La model card de la cuantizacion indica que se trata de una conversion desde pesos Hugging Face/transformers a GGUF usando quantize_version 2 y dont_output_tensor_quantised 1; no se especifican detalles sobre el numero de tokens de entrenamiento, composicion del dataset ni tecnicas de alineacion (RLHF/DPO). El componente de vision se distribuye como fichero mmproj independiente (f16 y Q8_0, 0,2-0,3 GB), lo que confirma que el modelo es multimodal y procesa imagenes junto a texto.
+La model card no aporta detalles sobre la arquitectura interna ni sobre el proceso de entrenamiento. Los metadatos indican que el modelo base es Eas00000n/RepressedMouse y que este se apoya en Gemma 4, con etiquetas que lo identifican como multimodal, VLM y "conversational". La cuantizacion se realizo con la herramienta de mradermacher en su version 2 de cuantizacion, con conversion desde el formato Hugging Face de transformers a GGUF.
 
-No hay informacion publicada en la model card sobre innovaciones tecnicas (atencion lineal, decodificacion especulativa, modo thinking, etc.). La etiqueta "gemma4" sugiere una base de la familia Gemma, pero no se documenta la arquitectura exacta ni el proceso de sustitucion de la persona en el ajuste.
+No se indica el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas como RLHF, DPO, ajuste fino supervisado o aprendizaje basado en preferencias. Tampoco se documenta informacion sobre la parte de vision: no se especifica el tipo de encoder de imagenes ni la resolucion soportada. Existen cuantizaciones ponderadas por importancia (imatrix) en el repositorio companion RepressedMouse-i1-GGUF, lo que indica que el autor de las cuantizaciones apoyo el flujo con calculo de matriz de importancia para mejorar la calidad en bits bajos.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno (etiqueta conversational).
-- Interpretacion de imagenes (modelo VLM con componente mmproj).
-- Persona definida (etiqueta "persona") y contenido en chino y anime (etiquetas "chinese", "anime").
-- Soporte de los idiomas zh y en.
-- Compatibilidad con llama.cpp y con endpoints compatibles (etiqueta endpoints_compatible).
-- No se documentan en la informacion disponible: tool calling, agentes, razonamiento multi-paso explicito, modo thinking, salida de audio, vision en video, matematicas especializadas.
+- Generacion de texto en chino e ingles.
+- Capacidades multimodales de vision y lenguaje (etiqueta VLM): procesamiento de imagenes junto con texto, con soporte de proyector multimodal mediante los ficheros mmproj.
+- Conversacion multi-turno con presumiblemente un personaje o persona definido (etiquetas "persona" y "anime").
+- Integracion con llama.cpp y herramientas que soporten GGUF.
+- Etiquetas en la model card: gemma4, multimodal, vlm, llama.cpp, persona, chinese, anime, zh, en.
+- La disponibilidad de cuantizacion de Q2_K a Q8_0 permite ejecutar variantes de mayor o menor calidad segun los recursos.
 
 ## Casos de uso
 
-- Asistente conversacional local en chino y ingles: el modelo, en versiones Q4_K_S (7,1 GB) o Q4_K_M (7,5 GB), puede ejecutarse en una GPU de 8-12 GB y mantener conversaciones con persona personalizada, apropiado para prototipos y uso personal.
-- Descripcion y analisis de imagenes en llama.cpp: usando el fichero mmproj junto a una cuantizacion Q5_K_M o superior, se pueden procesar imagenes acompanadas de prompt textual sin salir del entorno local.
-- Aplicaciones de personaje virtual o entretenimiento: las etiquetas "persona" y "anime" indican un modelo ajustado para respuestas caracterizadas, util en chatbots de personaje o galerias de fan art con subtitulos descriptivos.
-- Generacion de descripciones en chino para catalogos de imagenes: el VLM puede producir texto zh sobre imagenes de entrada en un pipeline batch con llama.cpp.
-- Evaluacion de cuantizaciones y comparativa de calidad: el repositorio incluye un abanico completo de variantes que permite medir perplejidad y calidad percibida entre Q2_K y Q8_0 en una misma GPU.
-- Integracion en endpoints compatibles: con el tag endpoints_compatible se puede exponer el modelo tras un servidor llama.cpp con API estilo OpenAI y conectarlo a una aplicacion web.
-- Prototipado de investigacion sobre personalizacion (persona) de VLMs de ~12B en entornos de bajos recursos, sin necesidad de hardware de datacenter.
+- Chat de personaje local: usar el modelo como asistente conversacional con una personalidad concreta, ejecutado con llama.cpp + mmproj en una GPU de consumo con cuantizacion Q4_K_M (~7,5 GB), adecuado para mantener el personaje a lo largo de conversaciones.
+- Aplicaciones de fansubbing o analisis de anime: aprovechar la parte multimodal para describir o interpretar imagenes y responder preguntas en chino o ingles sobre contenido visual, dentro de flujos de procesamiento en lote.
+- Asistente de escritura creativa en chino e ingles: el modelo puede generar dialogos, escenas y guiones con un tono o personaje consistente, usado como copiloto en herramientas de escritura local.
+- Despliegue en ordenadores sin GPU dedicada o con GPU modestas: la cuantizacion Q2_K o Q3_K_S (4,9-5,6 GB) permite ejecutar el modelo en CPU con memoria RAM suficiente, util para prototipos.
+- Evaluacion local de VLM como alternativa a modelos comerciales: comparar respuestas visuales del modelo frente a otros VLM ejecutables con llama.cpp, especialmente en entornos con requisitos de privacidad.
+- Integracion en un backend con endpoints compatibles con OpenAI: las etiquetas "endpoints_compatible" indican que puede servirse mediante herramientas como llama.cpp server o servidores GGUF, facilitando el enrutamiento de peticiones desde aplicaciones ya construidas sobre la API de OpenAI.
+- Educacion y experimentacion: usar los distintos niveles de cuantizacion para estudiar el impacto de la precision numerica en un VLM de ~12.000 millones de parametros.
 
 ## Benchmarks y rendimiento
 
@@ -52,40 +52,54 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Inferencia solo texto con Q4_K_M (7,5 GB): cabe teoricamente en GPU de 8 GB de VRAM (RTX 3070/4060 Ti, etc.) dejando poco margen; 10-12 GB (RTX 3080, 4070 Ti, 4080) trabaja con comodidad.
-- Q5_K_M (8,6 GB): recomendada RTX 4080/4090 (16-24 GB) o GPU de 12 GB con contexto corto.
-- Q8_0 (12,8 GB): requiere GPU de 16 GB o mas (RTX 4090 24 GB, A100 40/80 GB, H100); queda margen para el mmproj y contexto.
-- Componente multimodal: sumar 0,2-0,3 GB por el mmproj (f16) mas la cache de imagenes, lo que anade 1-2 GB en la practica.
-- En CPU: las variantes Q3_K_S (5,6 GB) y Q2_K (4,9 GB) son las unicas realistas para RAM de 16 GB con llama.cpp, con throughput bajo.
-- Despliegue: llama.cpp (formato GGUF), Ollama (importando el GGUF), y servidores compatibles con la API de llama.cpp; vLLM y TGI no consumen GGUF de forma nativa.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia segun tamano del fichero GGUF (los pesos deben caber en VRAM o en RAM si se ejecuta en CPU):
+  - Q2_K: ~4,9 GB
+  - Q3_K_S: ~5,6 GB
+  - Q3_K_M: ~6,2 GB
+  - Q3_K_L: ~6,7 GB
+  - IQ4_XS: ~6,8 GB
+  - Q4_K_S: ~7,1 GB
+  - Q4_K_M: ~7,5 GB
+  - Q5_K_S: ~8,4 GB
+  - Q5_K_M: ~8,6 GB
+  - Q6_K: ~9,9 GB
+  - Q8_0: ~12,8 GB
+  - Ficheros mmproj: ~0,2 GB (f16) y ~0,3 GB (Q8_0), necesarios para la parte multimodal.
+- GPU recomendadas: para Q8_0 o Q6_K se recomienda una GPU con 16 GB o mas de VRAM (RTX 4080/4090, A100, H100). Para Q4_K_M o Q4_K_S, cabe en GPUs con 8-12 GB (RTX 3060 12 GB, RTX 4070, Apple Silicon con memoria unificada de 16 GB). Para Q2_K o Q3_K_S puede ejecutarse en CPU con RAM suficiente.
+- Cabe en GPU de consumo: si, especialmente las cuantizaciones Q2_K a Q4_K_M.
+- Opciones de despliegue: llama.cpp (llama-cli, llama-server), Ollama (si se empaqueta el GGUF), y en general cualquier runtime compatible con GGUF. La model card recomienda consultar los README de TheBloke para detalles de uso y concatenacion de archivos multi-parte. No se ha documentado soporte en vLLM o TGI por el momento.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad GGUF |
 |---|---|---|---|---|---|
-| RepressedMouse-GGUF (este) | 11,9B | No disponible | Apache 2.0 | GGUF + mmproj | VLM zh/en, persona anime, cuantizaciones Q2_K-Q8_0 e imatrix |
-| Modelo base Eas00000n/RepressedMouse | 11,9B | No disponible | Apache 2.0 | safetensors (transformers) | Pesos originales en precision completa |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No se dispone de datos de modelos equivalentes en la informacion proporcionada |
+| RepressedMouse-GGUF | ~11.907 millones | no disponible | Si (VLM) | Apache 2.0 | Si (12 cuantizaciones) |
+| Gemma 2 / Gemma 3 12B (referencia de la familia) | ~12.000 millones | no disponible en esta ficha | Depende de la version | Gemma license | Si |
+| Otros VLM locales de ~12B en GGUF | no disponible | no disponible | Si | variable | variable |
+
+La informacion proporcionada no permite una comparativa cuantitativa con modelos concretos mas alla de la referencia a la familia Gemma 4 y a Gemma 4 en los tags. No hay datos de contexto ni benchmarks para sostener una comparacion de rendimiento.
 
 ## Limitaciones y advertencias
 
-- No se publican datos de entrenamiento, por lo que el riesgo de sesgos hacia contenido de anime/persona y hacia los idiomas zh/en esta documentado solo a nivel de etiquetas.
-- Riesgo de alucinacion no cuantificado; al ser un VLM de 12B, la fidelidad visual en imagenes complejas puede ser limitada y no hay benchmarks que lo respalden.
-- Solo soporta chino e ingles: no hay garantia de calidad en castellano.
-- La ventana de contexto no esta documentada; no asumir contextos largos.
-- Las cuantizaciones Q2_K y Q3_K_S tienen perdida de calidad significativa; para produccion se recomienda Q4_K_M o superior (o las variantes imatrix del repo -i1-GGUF).
-- La etiqueta "persona" implica un comportamiento caracterizado que puede derivar en respuestas fuera de tono profesional; para uso empresarial conviene revisar el prompt de sistema.
-- El modelo base y la cuantizacion han sido publicados el 2026-12-24 con 0 descargas y 1 like: no hay validacion de la comunidad todavia.
-- Licencia Apache 2.0: uso comercial permitido, pero el contenido generado a partir del componente multimodal debe cumplir las condiciones del proveedor de imagenes.
+- No se documentan sesgos conocidos, pero al tratarse de un ajuste fino orientado a "persona" y "anime" en chino e ingles, es probable que el comportamiento en otros idiomas o fuera de ese dominio sea limitado.
+- Riesgo de alucinacion: no se ha evaluado; no hay datos de benchmarks ni de evaluaciones de fiabilidad.
+- Solo se declaran los idiomas chino e ingles; no se garantiza un buen rendimiento en castellano.
+- No se documenta la longitud de contexto, la resolucion de imagen soportada ni la arquitectura de vision.
+- La licencia Apache 2.0 del modelo cuantizado es permisiva para uso comercial, pero habria que verificar la licencia original del modelo base Eas00000n/RepressedMouse y, en su caso, las condiciones de Gemma 4 si se consideran aplicables.
+- La model card no describe la calidad de las cuantizaciones mas bajas (Q2_K, Q3_K); en general, las cuantizaciones de 2-3 bits degradan la calidad de forma notable.
+- El autor de las cuantizaciones advierte que este es un trabajo personal y que puede haber limitaciones en soporte o mantenimiento.
+- La informacion sobre el uso multimodal es escasa; conviene validar el comportamiento con los ficheros mmproj antes de usarlo en produccion.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/RepressedMouse-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/RepressedMouse-GGUF
 - Modelo base: https://huggingface.co/Eas00000n/RepressedMouse
-- Cuantizaciones imatrix (i1): https://huggingface.co/mradermacher/RepressedMouse-i1-GGUF
-- Pagina de descarga/overview: https://hf.tst.eu/model#RepressedMouse-GGUF
-- README de referencia para GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Peticiones de modelos: https://huggingface.co/mradermacher/model_requests
+- Cuantizaciones imatrix: https://huggingface.co/mradermacher/RepressedMouse-i1-GGUF
+- Lista de cuantizaciones (pagina auxiliar): https://hf.tst.eu/model#RepressedMouse-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafica de comparacion de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- nethype GmbH (patrocinador): https://www.nethype.de/
+- Perfil de nicoboss: https://huggingface.co/nicoboss

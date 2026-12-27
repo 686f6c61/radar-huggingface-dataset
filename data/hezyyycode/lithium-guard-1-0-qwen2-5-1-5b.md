@@ -2,53 +2,49 @@
 
 ## Resumen
 
-lithium-guard-1.0-qwen2.5-1.5b es un adaptador LoRA publicado por el usuario HezyyyCode sobre el modelo base Qwen/Qwen2.5-1.5B-Instruct. El repositorio contiene unicamente los pesos del adaptador en formato safetensors con la libreria PEFT, con un tamano de 0,1 GB, lo que confirma que no se distribuye un modelo completo sino un afinamiento ligero sobre los pesos originales de Qwen.
+Lithium Guard 1.0 es un adaptador LoRA (QLoRA de 4 bits) sobre el modelo base Qwen/Qwen2.5-1.5B-Instruct, desarrollado por el usuario HezyyyCode y publicado en Hugging Face bajo licencia MIT. Su proposito declarado es la clasificacion binaria de contenido en chino: detectar si un texto contiene lenguaje toxico o inapropiado (insultos, ataques, discriminacion, amenazas) frente a texto normal, devolviendo etiquetas 0 o 1 en formato generativo.
 
-El modelo resuelve, en principio, una tarea de ajuste conversacional sobre el modelo base de 1.500 millones de parametros de Qwen2.5, aunque la model card no especifica el proposito concreto del ajuste ni el dominio de aplicacion. La denominacion "lithium-guard" sugiere un posible enfasis en moderacion o seguridad, pero no hay informacion publicada que lo confirme.
+La pieza clave que debe conocer cualquier evaluador es que el autor la etiqueta explicitamente como version v1.0 de "smoke test". Es decir, el adaptador se entreno con un conjunto minimo de ejemplos y su unico objetivo fue validar que el flujo completo de QLoRA (entrenamiento, guardado y carga para inferencia) funciona de extremo a extremo. El propio autor advierte que el modelo no se entreno sobre un corpus formal de toxicidad en chino y que sus resultados carecen de valor real para moderacion.
 
-Es relevante como ejemplo de los repositorios de la comunidad que adaptan modelos pequenos y desplegables en hardware modesto mediante LoRA, pero la ausencia casi total de documentacion (licencia, idiomas, datos de entrenamiento y evaluacion) limita seriamente su evaluacion para produccion. Publicado el 24 de diciembre de 2026, cuenta con 1 like y 0 descargas en el momento de la consulta.
+A nivel tecnico, el adaptador ocupa unos 0,1 GB en el repositorio y requiere cargar conjuntamente el modelo base Qwen2.5-1.5B-Instruct. El contexto heredado del base (32 768 tokens en Qwen2.5) no se modifica por el adaptador, pero la tarea efectiva es muy simple: una salida de uno o dos tokens. Su relevancia actual es, por tanto, metodologica: sirve como plantilla reproducible de QLoRA para clasificacion de texto en chino, no como herramienta de produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen2.5); el repositorio contiene un adaptador LoRA (PEFT) |
-| Parametros totales | 1.543 millones (heredados del modelo base Qwen2.5-1.5B-Instruct); parametros del adaptador no disponibles |
+| Arquitectura | Transformer decoder-only (Qwen2.5-1.5B-Instruct) + adaptador LoRA sobre modulos de atencion y MLP |
+| Parametros totales | No disponible para el adaptador; el modelo base Qwen2.5-1.5B-Instruct tiene 1,5 mil millones de parametros |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la ficha; el modelo base Qwen2.5 soporta hasta 32.768 tokens, pero el adaptador no documenta cambios |
-| Tipos de cuantizacion | No disponible (el adaptador es fp16/bf16 safetensors; la cuantizacion se aplicaria al modelo base) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | Safetensors (adaptador LoRA PEFT) |
-| Libreria | PEFT 0.22.0, transformers |
-| Modelo base | Qwen/Qwen2.5-1.5B-Instruct |
-| Tamano del repositorio | 0,1 GB |
-| Pipeline | text-generation |
+| Longitud de contexto | No especificada en la ficha; el base Qwen2.5-1.5B-Instruct soporta 32 768 tokens |
+| Tipos de cuantizacion | Entrenamiento en QLoRA 4 bits; inferencia en float16 segun el codigo del autor; otras cuantizaciones no indicadas |
+| Idiomas soportados | Chino (zh) segun la model card y los tags |
+| Licencia | MIT |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
+
+Detalles adicionales del adaptador: LoRA con `r=16`, `lora_alpha=16`, `lora_dropout=0.05`, aplicado a `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`. Entrenado en una GPU Kaggle T4. Tamano del repositorio: 0,1 GB.
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene un modelo entrenado desde cero, sino un adaptador de bajo rango (LoRA) disenado para cargarse junto al modelo base Qwen2.5-1.5B-Instruct. Qwen2.5-1.5B-Instruct es un transformer causal con 1.543 millones de parametros, entrenado por Alibaba Qwen, con soporte de instrucciones y contexto de hasta 32.768 tokens segun la documentacion oficial del modelo base. El adaptador modifica un subconjunto de los pesos mediante matrices de bajo rango, lo que permite ajustar el comportamiento con un coste minimo de memoria y sin redistribuir los pesos completos.
+El adaptador se monta sobre Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1,5 mil millones de parametros con atencion causal y el formato de chat ChatML de Qwen. El ajuste se realizo mediante QLoRA en 4 bits, que congela los pesos del base en precision reducida e introduce matrices de bajo rango (rango 16) en las proyecciones de atencion y de MLP. Esto reduce drasticamente la memoria necesaria durante el entrenamiento y permite afinar el modelo en hardware modesto como una T4 de 16 GB.
 
-No hay informacion sobre el proceso de entrenamiento del adaptador: ni el numero de tokens, ni la composicion del dataset, ni si se utilizo RLHF, DPO o simplemente ajuste supervisado. La model card es una plantilla sin rellenar en la que todos los campos relevantes aparecen marcados como "[More Information Needed]". Tampoco se publican hiperparametros de LoRA (rango, alpha, modulos objetivo) ni detalles del regimen de precision (fp16, bf16, fp32). La unica referencia tecnica visible es el identificador arXiv 1910.09700, que corresponde al articulo de Lacoste et al. (2019) sobre estimacion de emisiones, citado en la plantilla estandar de Hugging Face y no al modelo.
+El entrenamiento se limita a un conjunto de "pocos ejemplos" (few-shot) con el objetivo declarado de validar el pipeline. No se han publicado el numero de tokens, la composicion del dataset, el regimen de optimizacion (learning rate, epochs, batch size) ni si hubo etapas de RLHF o DPO. La salida se formula como generacion de un unico token 0 o 1 con un system prompt fijo en chino que instruye al modelo a actuar como revisor de seguridad de contenido y responder solo con 0 o 1. No hay innovaciones tecnicas destacables mas alla del uso de PEFT.
 
 ## Capacidades
 
-- Generacion de texto en formato conversacional, heredada del modelo base Qwen2.5-1.5B-Instruct.
-- Razonamiento basico y matematicas de complejidad limitada, propias de un modelo de 1.500 millones de parametros.
-- Generacion de codigo sencillo, con la calidad que ofrece el modelo base.
-- Soporte de instrucciones de sistema y usuario en el formato de chat de Qwen.
-- Soporte multilingue heredado del modelo base (Qwen2.5 documenta mas de 29 idiomas como chino, ingles, espanol, frances, etc.), aunque el adaptador no especifica si preserva o modifica dicho soporte.
-- Capacidades de seguridad o moderacion: no verificadas; el nombre "lithium-guard" es la unica indicacion.
-- Tool calling y function calling: no documentado para el adaptador; depende del modelo base.
+- Clasificacion binaria de texto en chino: devuelve 0 para texto normal y 1 para texto con lenguaje inapropiado (insultos, ataques, discriminacion, amenazas).
+- Salida generativa controlada: el system prompt restringe la respuesta a un unico caracter 0 o 1 (en el codigo de ejemplo se fija `max_new_tokens=4` y `do_sample=False`).
+- Hereda el resto de capacidades generales del modelo base (generacion de texto, razonamiento basico, codigo, matematicas), aunque el ajuste LoRA puede degradar o sesgar estas capacidades fuera de la tarea de clasificacion.
+- Capacidad multilingue limitada: la model card solo declara chino; Qwen2.5 tiene soporte multilingue amplio, pero el adaptador solo se ha entrenado con ejemplos en chino.
+- No se ha documentado soporte de tool calling, function calling, agentes, modo razonamiento (ni etiquetas think) ni capacidades multimodales para este adaptador.
 
 ## Casos de uso
 
-- Prototipado de asistentes conversacionales ligeros: al ser un adaptador de 0,1 GB sobre un modelo de 1,5B, se puede cargar en una GPU de consumo y servir respuestas en local para pruebas de concepto o entornos de desarrollo.
-- Evaluacion de metodos LoRA: el repositorio sirve como ejemplo practico de como estructurar un adaptador PEFT sobre Qwen2.5 para quien quiera replicar el flujo de entrenamiento, fusionar pesos y desplegar con transformers.
-- Clasificacion o respuesta guiada en un dominio restringido: si el ajuste fue supervisado sobre un conjunto concreto (no documentado), el adaptador podria orientar las respuestas del modelo base en ese dominio, aunque sin evaluacion publicada el uso en produccion seria arriesgado.
-- Despliegue en entornos con recursos limitados: fusionando el adaptador con los pesos base y cuantizando a 4 bits, el modelo caberia en tarjetas como RTX 3060 o 4060, util para aplicaciones de inferencia en el borde.
-- Pruebas de moderacion o filtrado de contenido: si el proposito del adaptador es efectivamente de "guard", podria evaluarse frente a un conjunto de prompts de referencia para medir falsos positivos y negativos, aunque seria necesario primero documentar su comportamiento.
-- Experimentacion academica con PEFT: util para comparar la eficacia de un LoRA pequeno sobre un modelo de 1,5B frente a afinamientos mas grandes en tareas de instrucciones.
+- Validacion de pipelines de QLoRA: sirve como proyecto de referencia para comprobar que un flujo completo (cuantizacion 4 bits, PEFT, guardado del adaptador, carga con PeftModel) se ejecuta correctamente en una T4 o GPU consumer.
+- Prototipado academico de moderacion en chino: permite experimentar con la formulacion de prompts y el formato de salida antes de invertir en un entrenamiento completo con un corpus etiquetado.
+- Pruebas unitarias de infraestructura de inferencia: al ser un modelo pequeno y rapido, util para verificar integraciones con transformers o vLLM en entornos de CI que no quieran descargar modelos grandes.
+- Ajuste de umbrales y formato de salida: permite ensayar postprocesado (parseo del token 0/1, confianza por logprobs, politicas de fallback) en una aplicacion de moderacion, sin usar los resultados como senal real.
+- Demo educativa de deteccion de toxicidad: ejemplo minimo para mostrar en talleres o cursos como se construye un clasificador generativo con LoRA sobre un LLM pequeno en chino.
+- Punto de partida para reentrenamiento: el prompt del sistema, la definicion de etiquetas y la configuracion LoRA (r=16, alpha=16, modulos objetivos) pueden reutilizarse tal cual con un corpus real de moderacion en chino.
 
 ## Benchmarks y rendimiento
 
@@ -56,38 +52,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador requiere el modelo base completo cargado. Qwen2.5-1.5B-Instruct en fp16 necesita aproximadamente 3 GB de VRAM (pesos de 1,5B a 2 bytes por parametro); en cuantizacion 4 bits (GGUF Q4) alrededor de 1,2 GB. Sumar unos 0,1 GB para el adaptador.
-- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM para fp16 (RTX 3050, RTX 3060, GTX 1660); para cuantizacion 4 bits, GPUs con 2-4 GB. A100 o H100 no son necesarias para este tamano, aunque pueden usarse para lotes grandes.
-- Cabe en consumer GPU: si, en la mayoria de tarjetas modernas con 4 GB o mas.
-- Opciones de despliegue: vLLM, llama.cpp, Ollama y TGI. Para el adaptador PEFT puro, transformers con peft es la via directa; para servir en produccion, fusionar el adaptador con el modelo base y convertir a GGUF o al formato de vLLM.
-- Latencia y throughput estimados: no disponibles para este adaptador concreto. Para un modelo de 1,5B en fp16 sobre RTX 4090 se puede esperar una generacion de decenas de tokens por segundo, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: con el modelo base en float16, aproximadamente 3 a 4 GB; con cuantizacion 4 bits (como en el entrenamiento) puede bajar a 1,5-2,5 GB.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; el entrenamiento se realizo en una Kaggle T4 (16 GB).
+- Cabe en GPU consumer: si, en GTX 1660 Super (6 GB) o superiores, y en RTX 3060/4060 o superiores sin problema.
+- Opciones de despliegue: `transformers` + `peft` (metodo indicado por el autor). No se ha documentado soporte directo con vLLM, llama.cpp, Ollama o TGI, aunque PEFT es compatible con varios frameworks si se fusiona el adaptador en el modelo base.
+- Latencia y throughput: no disponibles; al ser un modelo 1,5B, en una T4 se espera una inferencia de pocos milisegundos por muestra con `max_new_tokens=4`, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| lithium-guard-1.0-qwen2.5-1.5b | 1,5B (base) + adaptador LoRA | No disponible (base 32.768) | No disponible | Hugging Face (0 descargas, 1 like) |
-| Qwen/Qwen2.5-1.5B-Instruct | 1,5B | 32.768 | Apache 2.0 (segun model card de Qwen, no verificada aqui) | Ampliamente disponible, miles de descargas |
-| Meta Llama 3.2 1B Instruct | 1,2B | 128K (segun documentacion publica) | Llama 3.2 Community License | Ampliamente disponible |
-| Microsoft Phi-3.5-mini | 3,8B | 128K | MIT | Ampliamente disponible |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Estado |
+|---|---|---|---|---|---|
+| Lithium Guard 1.0 (este modelo) | Base 1,5B + LoRA r=16 | No especificado (heredado 32 768) | Clasificacion toxico/no toxico en chino | MIT | Smoke test, no para produccion |
+| Modelos de toxicidad dedicados (p. ej. Detoxify / unitary) | Decenas a centenas de millones | 512 tokens aprox. | Clasificacion multietiqueta en varios idiomas | MIT o Apache-2.0 | Produccion, pero datos de tamano y versiones no disponibles |
+| Qwen2.5-1.5B-Instruct sin ajustar | 1,5B | 32 768 | LLM generalista | Apache-2.0 o similar en el base | Modelo base |
+| Adaptadores LoRA especificos de moderacion en Hugging Face | Variable | Variable | Clasificacion de contenido | Variable | no disponible (no hay datos comparables en la informacion) |
 
-La comparativa directa con el modelo base Qwen2.5-1.5B-Instruct es la mas pertinente: el adaptador anade un ajuste especializado pero carece de documentacion, licencia y evaluacion frente a la version instaurada. Sin benchmarks no es posible afirmar una mejora sobre el modelo base.
+No se dispone de resultados de benchmarks del modelo que permitan una comparacion cuantitativa fiable con alternativas.
 
 ## Limitaciones y advertencias
 
-- La model card es una plantilla sin rellenar; no hay documentacion del proposito del adaptador, ni de sus datos de entrenamiento, ni de su proceso de ajuste.
-- Licencia no disponible: no se puede asumir uso comercial libre. Al derivar de Qwen2.5-1.5B-Instruct, conviene revisar la licencia del modelo base (Apache 2.0 segun la documentacion de Qwen) y la del propio adaptador antes de cualquier uso.
-- Idiomas no disponibles: se desconoce si el ajuste ha degradado el soporte multilingue del modelo base.
-- Riesgo de alucinacion: al no haber evaluacion publicada, no se puede medir la fiabilidad de las respuestas del adaptador.
-- Sin benchmarks: no existe evidencia de mejora frente al modelo base en ninguna tarea.
-- Repositorio con 0 descargas y 1 like: escasa validacion por parte de la comunidad.
-- El nombre "lithium-guard" sugiere un proposito de seguridad o moderacion, pero no esta confirmado; usarlo como filtro de contenido sin evaluar seria contraproducente.
-- El repositorio no incluye configuracion de fusion de pesos ni ejemplos de inferencia; el uso requiere conocer la libreria PEFT y combinar el adaptador con Qwen2.5-1.5B-Instruct.
-- No se dispone de informacion sobre sesgos, datos de entrenamiento ni consideraciones eticas.
+- Estado de smoke test: el propio autor advierte que no debe usarse en produccion ni como referencia de moderacion, porque el entrenamiento se hizo con pocos ejemplos y sin un corpus formal de toxicidad en chino.
+- Alto riesgo de alucinacion y de salida fuera de formato: aunque se pide responder solo 0 o 1, un modelo generativo de 1,5B puede devolver otros textos; el codigo de ejemplo lo mitiga con `max_new_tokens=4` y decodificacion greedy, pero no garantiza el formato.
+- Sesgo de idioma: solo se declara chino; no hay evaluacion en otros idiomas y se desconocen sesgos frente a dialectos, jergas o chino simplificado frente a tradicional.
+- Falsos positivos y falsos negativos desconocidos: no hay matriz de confusion ni metricas (precision, recall, F1) publicadas.
+- Licencia MIT compatible con uso comercial, pero el modelo base Qwen2.5-1.5B-Instruct tiene su propia licencia que debe verificarse antes de redistribuciones; no se detalla en la ficha.
+- No hay documentacion sobre comportamiento con entradas muy largas, textos mixtos (chino + otros idiomas) ni ataques adversariales dirigidos a evadir la clasificacion.
+- Al ser un adaptador PEFT, se requiere cargar el modelo base y el adaptador de forma conjunta; no se distribuye como peso fusionado ni en GGUF.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/HezyyyCode/lithium-guard-1.0-qwen2.5-1.5b
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Articulo citado en la model card (Lacoste et al., 2019, sobre emisiones): https://arxiv.org/abs/1910.09700
-- Repositorio de PEFT: https://github.com/huggingface/peft

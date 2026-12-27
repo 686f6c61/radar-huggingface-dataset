@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Abdullahhehe/cpt-final",
+  "slug": "abdullahhehe-cpt-final",
+  "author": "Abdullahhehe",
+  "url": "https://huggingface.co/Abdullahhehe/cpt-final",
+  "created_at": "2026-12-26T10:30:58.000Z",
+  "updated_at": "2026-12-27T10:04:40.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "ur",
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "urdu",
+    "bilingual",
+    "continual-pretraining",
+    "sft",
+    "text-generation",
+    "ur",
+    "en",
+    "base_model:Qwen/Qwen2.5-0.5B",
+    "base_model:finetune:Qwen/Qwen2.5-0.5B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 118584978683,
+  "storage_human": "118.6 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-0.5B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

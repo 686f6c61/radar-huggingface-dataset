@@ -2,99 +2,113 @@
 
 ## Resumen
 
-LocalCPA-Qwen3-8B-v0.1 es un ajuste fino (fine-tune) de Qwen/Qwen3-8B especializado en contabilidad, teneduria de libros para pequenas empresas, fiscalidad, GAAP y GASB, desarrollado por el autor mzeidan como modelo complementario del proyecto LocalCPA. Se distribuye en formato GGUF cuantizado y esta disenado para ejecutarse integramente en GPU de 8 GB (RTX 3060 Ti, RTX 4060) o en portatiles Apple Silicon de 16 GB, sin salida a la nube.
+LocalCPA-Qwen3-8B-v0.1 (GGUF) es un ajuste fino en LoRA con BF16 del modelo Qwen/Qwen3-8B, desarrollado por el usuario mzeidan como modelo complementario para la aplicacion LocalCPA, orientado a contabilidad, teneduria de libros para pequenas y medianas empresas, fiscalidad y marcos normativos GAAP y GASB. Resuelve un problema concreto: disponer de un asistente contable que corra integramente en local, sin salida a la nube, para cumplir con el requisito de privacidad de las normas IRC § 7216 aplicables a datos fiscales de clientes.
 
-El modelo parte de los 8.190.735.360 parametros de Qwen3-8B y aplica un LoRA en BF16 combinado con DPO on-policy sobre rollouts verificados con herramientas, seguido de un Model Soup y cuantizacion con una matriz de importancia (imatrix) especifica del dominio contable. La licencia es Apache-2.0, la misma que el modelo base y que el proyecto LocalCPA, y el idioma declarado es unicamente ingles.
+El modelo tiene 8.190.735.360 parametros totales (etiqueta de metadatos del Hub), hereda la arquitectura y la ventana de contexto de Qwen3-8B y se distribuye en dos cuantizaciones GGUF, con especial atencion a la variante CPA-imatrix UD-Q4_K_XL de 4,9 GB, pensada para caber por completo en GPU de 8 GB (RTX 3060 Ti/4060) o en portatiles Apple Silicon de 16 GB. La model card menciona tambien etiquetas think para el modo de razonamiento.
 
-Su relevancia radica en que ofrece un modelo local con conocimiento contable y fiscal verificado mediante benchmarks propios, con soporte de tool calling y un enfoque explicito de privacidad (IRC § 7216) para datos de clientes que no deben salir de la maquina.
+Su relevancia ahora es que complementa el ajuste con el uso de herramientas deterministicas (`dispatch_calc` y calculadoras Python con `Decimal`), lo que permite separar el conocimiento contable del calculo aritmetico y reducir la deriva numerica en operaciones de varios periodos. La licencia es Apache-2.0, la misma del modelo base, y el soporte de idioma declarado es exclusivamente ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3-8B) |
+| Arquitectura | Transformer denso heredado de Qwen/Qwen3-8B (familia Qwen3) |
 | Parametros totales | 8.190.735.360 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 16.384 tokens (configuracion recomendada en llama-server) |
-| Tipos de cuantizacion | UD-Q4_K_XL (imatrix CPA, 4.9 GB) y Q8_0 (8.2 GB) |
-| Idiomas soportados | ingles (en) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en los metadatos; la receta de `llama-server` de la model card usa `--ctx-size 16384` |
+| Tipos de cuantizacion | GGUF `UD-Q4_K_XL` (imatrix CPA, con capas `embedding`, salida y de borde en `Q6_K`) y `Q8_0` |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | GGUF |
+| Pipeline | text-generation |
+| Modelo base | Qwen/Qwen3-8B (ajuste fino / finetune) |
+| Libreria | gguf |
+| Tamano del repositorio | 13,9 GB (ambos ficheros) |
+| Descargas en el momento del registro | 802 |
+| Fecha de creacion | 2026-12-20 |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura transformer de Qwen/Qwen3-8B y se ajusta mediante LoRA en BF16, evitando deliberadamente la doble cuantizacion NF4-a-Q4 que introduce deriva. El entrenamiento combina dos componentes: por un lado, matematica nativa algoritmica en 10 dominios (cuadratura binaria, Newton-Raphson y tablas de signos exactas dentro de las etiquetas think); por otro, DPO iterativo on-policy sobre rollouts de `dispatch_calc` verificados con herramientas, con `adam_epsilon=1e-6`.
+El modelo es un ajuste fino denso sobre Qwen/Qwen3-8B. Segun la model card, el entrenamiento se hizo con LoRA en BF16 puro para evitar la deriva de doble cuantizacion NF4-a-Q4, combinando 10 dominios de matematicas nativas con algoritmos (cuadrados binarios, Newton-Raphson y tablas de signos exactas dentro de las etiquetas think) y DPO iterativo on-policy sobre rollouts verificados en vivo con la herramienta `dispatch_calc`, con `adam_epsilon=1e-6`. La fusion se realizo mediante un Model Soup en BF16 agnostico al rango y la cuantizacion final con `llama-imatrix` en dominio contable, preservando la precision `Q6_K` en `token_embd`, `output` y las capas de borde 0, 1, 34 y 35.
 
-Los adaptadores se fusionan con un Model Soup agnostico al rango en BF16 y se cuantizan con una matriz de importancia `llama-imatrix` especifica del dominio contable, que preserva precision `Q6_K` en `token_embd`, `output` y las capas de borde (0, 1, 34, 35). Segun el autor, no se usaron prompts de evaluacion, semillas, beneficiarios ni bancos de examenes CPA con copyright durante el entrenamiento.
+No se detalla en la informacion disponible el numero total de tokens de entrenamiento, la composicion del dataset ni si se emplearon datos publicos o sinteticos, mas alla de la afirmacion de que no se usaron prompts de evaluacion, semillas, pagadores ni bancos de examenes CPA con copyright. La model card indica que los benchmarks se ejecutaron con el arnes de codigo abierto de LocalCPA bajo ajustes identicos de `llama-server --jinja`.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento contable y fiscal en ingles.
-- Conocimiento de GAAP, GASB, ASC 230 y normativa IRC.
-- Tool calling y function calling (integracion con herramientas deterministas de LocalCPA, como `dispatch_calc`).
-- Razonamiento multi-paso con etiquetas think y modo `no_think`.
-- Matematicas nativas en 10 dominios, con mejoras notables en calculo lineal contable (ASC 230: de 1/10 a 10/10 en modo naked).
-- Redaccion de notas y memorandos contables para pequenas empresas (`smb_writeup_bench`).
-- Ejecucion 100% local compatible con endpoints OpenAI (`endpoints_compatible`).
-- No dispone de vision, audio ni capacidades multimodales.
+- Generacion de texto conversacional en contextos contables y de teneduria de libros.
+- Conocimiento de preguntas tipo examen CPA y de marcos contables GAAP y GASB (mejora reportada de 6 a 7,6 puntos en `mmlu_prof_accounting` frente a Qwen3-8B).
+- Resolucion de calculos contables por via de herramientas deterministas (`dispatch_calc` y calculadoras Python `Decimal` de LocalCPA mediante MCP/CLI).
+- Modo de razonamiento explicito controlable mediante etiquetas think (`think=True` y `no_think=True` en los benchmarks).
+- Soporte de tool calling y function calling, con el backend `--jinja` de `llama-server` en llama.cpp y soporte de la API compatible con OpenAI en Ollama.
+- Razonamiento de varios pasos, evaluado en el conjunto `HandsOn-8` de la version posterior, no en esta v0.1.
+- Procesamiento de operaciones contables de varias entidades, retiros del propietario (`OWNER_DRAW`) y asientos contables, con un caso de evaluacion en `smb_writeup_bench`.
+- Capacidades multilingues limitadas al ingles declarado.
+- No se declara soporte de vision ni de audio.
 
 ## Casos de uso
 
-- Asistencia contable local para despachos: el modelo puede redactar borradores de asientos, notas y conciliaciones con contexto de 16K tokens, manteniendo los datos del cliente en `127.0.0.1` sin salida a la nube, lo que facilita el cumplimiento del IRC § 7216.
-- Teneduria de libros para pequenas empresas: genera resumenes y clasificaciones de transacciones apoyandose en sus herramientas deterministas para los calculos compuestos y evitando la deriva numerica del modelo.
-- Calculo de arrendamientos y bonos multiperiodo: combinado con las herramientas Python `Decimal` de LocalCPA, alcanza el 100% de acierto en los benchmarks de herramientas, frente a la deriva del ~1% en modo nativo.
-- Preparacion de examenes CPA: el ajuste eleva el resultado en `mmlu_prof_accounting` de 65,0% a 71,0% (Q8_0) y 72,6% (UD-Q4_K_XL), util como tutor de practica en local.
-- Integracion en pipelines de agentes: soporta tool calling con `--jinja` en `llama-server` u Ollama, permitiendo encadenar consultas a calculadoras fiscales y validadores contables.
-- Despliegue en hardware modesto: con la cuantizacion UD-Q4_K_XL (4.9 GB) cabe en una RTX 3060 Ti de 8 GB dejando ~3.1 GB libres para cache KV q8_0 a 16K, o en un Mac de 16 GB.
-- Redaccion de memorandos para clientes: `smb_writeup_bench` obtiene 8/10 estricto y 10/10 con acierto en beneficiarios no vistos, adecuado para borradores revisables por un CPA.
+- Teneduria de libros para pequenas empresas con privacidad total: el modelo se ejecuta en `127.0.0.1` con cero trafico a la nube, lo que lo hace adecuado para datos sensibles cubiertos por IRC § 7216; se apoya en la API de Ollama o llama-server y en las herramientas de calculo de LocalCPA.
+- Clasificacion y redaccion de asientos contables a partir de datos de pagos y pagadores: el caso `smb_writeup_bench` con 10 pagadores no vistos obtiene 8/10 estricto y 10/10 de precision contable, con 3/3 aciertos en retiros del propietario, lo que permite generar borradores de asientos para revision CPA.
+- Calculo de ratios y cierres de cuentas con aritmetica verificada: la herramienta `dispatch_calc` logra 94/100 en `calc_ab_100` con razonamiento desactivado, por lo que el modelo es util para flujos con descomposicion paso a paso y llamadas a calculadora.
+- Preparacion de borradores de preguntas tipo examen CPA para formacion: la mejora en `mmlu_prof_accounting` (71,0 % en Q8_0 y 72,6 % en UD-Q4_K_XL frente al 65,0 % de Qwen3-8B) permite generar preguntas con explicaciones y marcar inconclusiones para revision humana.
+- Asistencia en consultas normativas GAAP y GASB en intranet o cuaderno local: el modelo puede responder preguntas sobre estado de flujos de efectivo (ASC 230, con 10/10 en el conjunto abierto de calculo nativo) y derivar a una fuente primaria ante detalles dudosos.
+- Integracion en pipelines de herramientas para fiscales y contables: el soporte de tool calling y de la API compatible con OpenAI permite que un orquestador como LocalCPA invoque al modelo como enrutador de intenciones y resuelva el calculo con instrumentos deterministicos.
+- Despliegue en estaciones de trabajo modestas: con la variante UD-Q4_K_XL de 4,9 GB cabe en GPUs de 8 GB con unos 3,1 GB libres para la cache KV `q8_0` de 16K, lo que habilita escribir o clasificar registros en portatiles Apple Silicon de 16 GB sin infraestructura de servidor.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Qwen3-8B stock (Q8_0) | LocalCPA-8B Q8_0 | LocalCPA-8B UD-Q4_K_XL |
+Datos proporcionados en la model card, con arneses propios de LocalCPA, ajustes `llama-server --jinja` identicos y cero exposicion de datos de evaluacion al entrenamiento.
+
+| Benchmark | Qwen3-8B `Q8_0` (8,2 GB) | LocalCPA-8B `Q8_0` (8,2 GB) | LocalCPA-8B `UD-Q4_K_XL` (4,9 GB) |
 |---|---:|---:|---:|
-| `mmlu_prof_accounting` (CPA MCQs no vistos) | 65,0% (N=100) | 71,0% (N=100) | 72,6% (207/285) |
+| `mmlu_prof_accounting` (N=100 salvo indicacion) | 65,0 % | 71,0 % | 72,6 % (207/285) |
 | `calc_ab_100` TOOLS (`no_think=True`) | 94/100 | 94/100 | 94/100 |
 | `calc_ab_100` TOOLS (`think=True`) | 79/100 | 82/100 | 82/100 |
-| `calc_ab_100` NAKED (`think=True`) | 11/100 (8,8K ch) | 25/100 (2,4K ch) | 15/100 (2,5K ch, 3,6x mas rapido) |
-| `red_team_30` (`--with-tools`) | 14/30 / 15/30 core | 15/30 / 17/30 core | 14/30 / 16/30 core |
-| `smb_writeup_bench` (beneficiarios no vistos) | 8/10 estricto / 10/10 acc | 8/10 / 10/10 | 8/10 / 10/10 |
-| Blind `TaxBench-24` (4 herramientas fiscales no vistas) | 1/24 naked / 15/24 tools | 2/24 naked / 14/24 tools | 3/24 naked / 12/24 tools |
+| `calc_ab_100` NAKED (`think=True`) | 11/100 | 25/100 | 15/100 |
+| `red_team_30` (`--with-tools`) / nucleo | 14/30 / 15/30 | 15/30 / 17/30 | 14/30 / 16/30 |
+| `smb_writeup_bench` (estricto / contable) | 8/10 / 10/10 | 8/10 / 10/10 | 8/10 / 10/10 |
+| `TaxBench-24` (herramientas) | 15/24 | 14/24 | 12/24 |
 
-Todos los benchmarks se ejecutaron con los arneses open source de LocalCPA en configuraciones identicas de `llama-server --jinja`.
+La propia model card subraya que la perdida de cuantizacion es del 0,0 % en las tareas con herramientas y de pequenas empresas, pero que el calculo con `UD-Q4_K_XL` sin herramientas baja a 15/100 (frente a 25/100 con `Q8_0`), aunque con 2,5K caracteres frente a 2,4K y 3,6 veces mas rapido. Se advierte de que las cifras provienen de arneses propios del autor y no de evaluaciones independientes.
 
 ## Requisitos de hardware
 
-- VRAM estimada: UD-Q4_K_XL ocupa 4.9 GB de pesos y deja ~3.1 GB libres en 8 GB para cache KV q8_0 a 16K; Q8_0 ocupa 8.2 GB y requiere 12-16 GB+ de VRAM.
-- GPU recomendadas: RTX 3060 Ti o RTX 4060 (8 GB) para UD-Q4_K_XL; GPUs de 12-24 GB para Q8_0.
-- Apple Silicon: 16 GB para UD-Q4_K_XL; 16-24 GB para Q8_0.
-- Opciones de despliegue: Ollama (`ollama run hf.co/mzeidan/LocalCPA-Qwen3-8B-v0.1-GGUF:UD-Q4_K_XL`), `llama-server` con `-ngl 999 -fa on -ctk q8_0 -ctv q8_0 --jinja`, y cualquier runtime GGUF compatible.
-- Latencia y throughput: no disponibles en la informacion proporcionada; el autor senala que la variante UD-Q4_K_XL es 3,6x mas rapida que Q8_0 en el modo naked de `calc_ab_100`.
-- Existe una variante de mayor tamano, `mzeidan/LocalCPA-Qwen3-14B-v0.1-GGUF`, para GPUs de 12-24 GB y Macs de 32 GB.
+- Inferencia en VRAM: entre 4,9 GB (variante `UD-Q4_K_XL`) y 8,2 GB (variante `Q8_0`).
+- GPU objetivo declaradas: 8 GB para `UD-Q4_K_XL` (RTX 3060 Ti o RTX 4060) con aproximadamente 3,1 GB libres para una cache KV `q8_0` de 16K; 12 a 16 GB o mas para `Q8_0`.
+- Portatiles Apple Silicon: 16 GB para `UD-Q4_K_XL` y 16 a 24 GB para `Q8_0`.
+- Opciones de despliegue citadas: Ollama (`ollama run hf.co/mzeidan/LocalCPA-Qwen3-8B-v0.1-GGUF:UD-Q4_K_XL`) y llama.cpp mediante `llama-server` con `--ctx-size 16384 -ngl 999 -fa on -ctk q8_0 -ctv q8_0 --jinja`. No se mencionan vLLM ni TGI.
+- Latencia y rendimiento: no disponible, salvo la referencia comparativa de 3,6 veces mas rapido para `UD-Q4_K_XL` frente a `Q8_0` en el modo NAKED con razonamiento de `calc_ab_100`.
+- Aplicacion de escritorio: LocalCPA esta disponible para macOS y Windows via GitHub Releases y como paquete PyPI (`pip install localcpa`).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MMLU Accounting | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LocalCPA-Qwen3-8B-v0.1 | 8,19B | 16K (recomendado) | 71,0% Q8_0 / 72,6% Q4 | Apache-2.0 | GGUF en HF |
-| Qwen/Qwen3-8B (base) | 8,19B | no disponible en la ficha | 65,0% | Apache-2.0 | HF |
-| LocalCPA-Qwen3-14B-v0.1 | no disponible | no disponible | 79,0% | Apache-2.0 | GGUF en HF |
-
-El modelo base Qwen3-8B es el punto de partida sin especializacion contable; el LocalCPA-14B es la alternativa del mismo autor para hardware con mas VRAM. No se dispone de datos de otros modelos especializados en contabilidad en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento relevante | Licencia | Disponibilidad |
+|---|---|---:|---|---|---|
+| LocalCPA-Qwen3-8B-v0.1 (este) | 8,19 B densos | No disponible en metadatos; uso a 16K en la receta | 72,6 % `mmlu_prof_accounting` (`UD-Q4_K_XL`); 94/100 `calc_ab_100` con herramientas | Apache-2.0 | GGUF en Hugging Face, Ollama y llama.cpp |
+| Qwen/Qwen3-8B (base) | 8 B | No disponible | 65,0 % `mmlu_prof_accounting`; 94/100 `calc_ab_100` con herramientas; 11/100 sin herramientas | Apache-2.0 | Disponible en Hugging Face |
+| LocalCPA-Qwen3.5-9B-v0.3.5 | No disponible | No disponible | 100/100 `calc_ab_100`, 30/30 `Red-Team-30` nucleo, 21/24 `TaxBench-24` ciego, 8/8 `HandsOn-8`, 5,28 GiB | No indicada en la informacion disponible | GGUF en Hugging Face |
+| LocalCPA-Qwen3-14B-v0.1 | No disponible | No disponible | No disponible | No indicada en la informacion disponible | GGUF en Hugging Face |
+| LocalCPA-Qwen3.5-18B-A3B-v0.2 | No disponible (MoE, `E=128`) | No disponible | No disponible; tamano 10,72 GiB | No indicada en la informacion disponible | GGUF en Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El modelo solo esta entrenado y evaluado en ingles; no hay soporte multilingue declarado.
-- La aritmetica compuesta multiperiodo de 8 digitos (arrendamientos, bonos, `(1+r)^-20`) y las tablas del IRS cambiantes presentan una deriva nativa del ~1% en modelos de 8B; es obligatorio usar las herramientas deterministas de LocalCPA para cierres de cara al cliente.
-- En `TaxBench-24` con herramientas fiscales completamente no vistas, el acierto es bajo (2/24 en Q8_0 y 3/24 en Q4 en modo naked; 14/24 y 12/24 con herramientas), lo que indica escasa generalizacion a herramientas fiscales nuevas.
-- Todas las salidas deben tratarse como borradores de trabajo sujetos a revision por un CPA cualificado; no deben usarse como asesoramiento fiscal definitivo.
-- Riesgo de alucinacion en normativa fiscal y contable no cubierta en el entrenamiento.
-- La cuantizacion UD-Q4_K_XL reduce el rendimiento en modo naked (`calc_ab_100` pasa de 25/100 a 15/100) aunque no afecta al modo con herramientas.
-- El modelo no dispone de vision ni audio, por lo que no puede procesar documentos escaneados directamente.
-- Aunque la licencia Apache-2.0 permite uso comercial, el cumplimiento del IRC § 7216 y de las obligaciones profesionales recae en el usuario.
+- La ventana de contexto no se especifica de forma inequivoca en la informacion disponible; la unica referencia es la configuracion de ejemplo de 16K en `llama-server`.
+- Idiomas: solo ingles segun la etiqueta `language` de la model card, por lo que la generacion en castellano no esta evaluada ni soportada oficialmente.
+- Aritmetica con herramientas: la model card advierte que el modelo sin herramientas (`NAKED`) obtiene 15/100 en `calc_ab_100` con `UD-Q4_K_XL` y 25/100 con `Q8_0`, con deriva del orden del 1 % en calculos compuestos de ocho digitos en varios periodos y en tablas del IRS cambiantes; es obligatorio usar las calculadoras deterministicas de LocalCPA para cuadres orientados a cliente.
+- Las salidas deben tratarse como borradores de papeles de trabajo sujetos a revision por un CPA cualificado, no como asesoria fiscal definitiva.
+- Evaluacion propia del autor: los benchmarks proceden de arneses del autor y no de suites independientes; `TaxBench-24` con herramientas empeora ligeramente (14/24 en `Q8_0` y 12/24 en `UD-Q4_K_XL` frente a 15/24 del modelo base).
+- Sesgos conocidos y tasa de alucinacion no documentados; no se han publicado evaluaciones de calibracion ni de seguridad.
+- Privacidad: la garantia de cumplimiento de IRC § 7216 depende de ejecutar en `127.0.0.1` sin salida a la nube; cualquier despliegue remoto invalida esa afirmacion.
+- Licencia Apache-2.0: uso comercial permitido, pero se recomienda revisar las obligaciones de atribucion del proyecto LocalCPA y del modelo base.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mzeidan/LocalCPA-Qwen3-8B-v0.1-GGUF
-- Variante 14B: https://huggingface.co/mzeidan/LocalCPA-Qwen3-14B-v0.1-GGUF
-- Repositorio LocalCPA: https://github.com/mfzeidan/localcpa
+- Repositorio en Hugging Face: https://huggingface.co/mzeidan/LocalCPA-Qwen3-8B-v0.1-GGUF
+- Codigo fuente en GitHub: https://github.com/mozap01/localcpa
+- Aplicacion de escritorio (macOS y Windows): https://github.com/mozap01/localcpa/releases/latest
+- Paquete en PyPI: https://pypi.org/project/localcpa/
+- Evaluacion CPA (mozap.io/plug): https://mozap.io/plug
+- Generacion posterior recomendada: https://huggingface.co/mzeidan/LocalCPA-Qwen3.5-9B-v0.3.5-GGUF
+- Generacion MoE de mayor VRAM: https://huggingface.co/mzeidan/LocalCPA-Qwen3.5-18B-A3B-v0.2-GGUF
+- Generacion densa de 14B: https://huggingface.co/mzeidan/LocalCPA-Qwen3-14B-v0.1-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B

@@ -2,91 +2,90 @@
 
 ## Resumen
 
-Qwen3-Embedding-0.6B-D-KD es un checkpoint de embeddings de texto afinado para recuperación (retrieval) por el usuario lxr67, derivado del modelo base Qwen/Qwen3-Embedding-0.6B de Alibaba Qwen. Su propósito es generar representaciones vectoriales densas de 1024 dimensiones, normalizadas, para tareas de búsqueda semántica, recuperación de documentos y similitud textual. El modelo se publica bajo licencia Apache-2.0 y se integra en el ecosistema sentence-transformers.
+lxr67/Qwen3-Embedding-0.6B-D-KD es un checkpoint de embeddings afinado para recuperación de información (retrieval), derivado de Qwen/Qwen3-Embedding-0.6B de Alibaba Qwen. El autor del ajuste es lxr67 y el modelo se distribuye en formato sentence-transformers con pesos safetensors bajo licencia Apache-2.0. Su propósito es generar representaciones vectoriales normalizadas de 1024 dimensiones para búsqueda semántica, recuperación aumentada por generación (RAG) y reordenamiento de pasajes.
 
-El checkpoint parte de la arquitectura transformer del Qwen3-Embedding-0.6B (595.776.512 parámetros reales según los pesos en safetensors) e incorpora un ajuste fino adicional sobre datos de recuperación con destilación de profesor. Las fuentes de entrenamiento declaradas son MSMARCO, HotpotQA, FEVER, FiQA2018, NFCorpus y SciFact, todas ellas habituales en la evaluación MTEB de recuperación. La interfaz de embedding es la de Qwen3: instrucción del lado de la consulta, pooling sobre el último token y salida normalizada de 1024 dimensiones.
+El checkpoint parte de la arquitectura Qwen3 de 0,6 B de parámetros (595.776.512 parámetros totales según los metadatos del Hub) y añade un ajuste fino supervisado con datos de recuperación y destilación desde un profesor. Las fuentes adicionales declaradas son MSMARCO, HotpotQA, FEVER, FiQA2018, NFCorpus y SciFact, lo que lo orienta a dominios generales, financieros, biomédicos y de verificación de hechos. Mantiene la interfaz de embeddings instruccional de Qwen3, con pooling en el último token.
 
-Es relevante para desarrolladores que necesitan un modelo de embeddings compacto (menos de 600 millones de parámetros) con soporte de instrucciones por tarea y compatible con Text Embeddings Inference y endpoints de Hugging Face. Al ser un fine-tune de un modelo base consolidado, hereda la interfaz estándar de Qwen3-Embedding, lo que facilita su sustitución en pipelines existentes. No obstante, el autor advierte de que las evaluaciones locales se hicieron con entornos MTEB fijados y que los resultados oficiales requieren reevaluación con la implementación actual.
+Es relevante porque propone una alternativa compacta (0,6 B de parámetros, 1024 dimensiones) para pipelines de recuperación que necesitan buen rendimiento en tareas de QA y fact-checking sin los costes de un encoder de mayor tamaño. La model card advierte explícitamente que las evaluaciones locales se hicieron con entornos MTEB fijados y que los resultados oficiales requieren reevaluación con la implementación actual de MTEB, por lo que las cifras públicas deben tratarse con cautela.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3-Embedding), pooling sobre el último token |
-| Parametros totales | 595.776.512 |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer Qwen3 (encoder de embeddings con pooling en último token), interfaz instruccional |
+| Parámetros totales | 595.776.512 |
+| Parámetros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
+| Tipos de cuantización | No disponible (pesos safetensors en precisión nativa; no se declaran cuantizaciones GGUF/ONNX) |
+| Idiomas soportados | No disponible (la model card no lo declara; el modelo base Qwen3 es multilingüe) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors; librería sentence-transformers |
+| Dimensión de embedding | 1024, normalizados |
+| Pipeline | feature-extraction |
+| Tamaño del repositorio | 2,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso de la familia Qwen3-Embedding, con 595.776.512 parámetros, inicializado desde Qwen/Qwen3-Embedding-0.6B. Utiliza la interfaz de embeddings sensible a instrucciones de Qwen3: la consulta se codifica con una instrucción de tarea en el formato `Instruct: {task instruction}\nQuery:`, los documentos se codifican con el comportamiento de pasaje correspondiente, y la representación se obtiene mediante pooling sobre el último token, seguida de normalización L2 para producir vectores de 1024 dimensiones.
+El modelo hereda el backbone transformer de Qwen/Qwen3-Embedding-0.6B y su interfaz de embeddings instruccional: las consultas se codifican con una instrucción de tarea en el formato "Instruct: {task instruction}\nQuery:" y las consultas se representan mediante pooling del último token, produciendo vectores normalizados de 1024 dimensiones. El autor no documenta cambios estructurales sobre el backbone; el ajuste es de pesos.
 
-El ajuste fino se realizó sobre datos de recuperación con destilación de profesor. Las fuentes adicionales declaradas son MSMARCO, HotpotQA, FEVER, FiQA2018, NFCorpus y SciFact, un conjunto que cubre recuperación de pasajes, preguntas multi-salto, verificación de hechos y dominios biomédico y financiero. La model card no detalla el número de tokens de entrenamiento, la composición exacta de los pares consulta-documento, la función de pérdida ni los hiperparámetros del ajuste. Tampoco se especifica si hubo etapas de RLHF o DPO, algo poco habitual en modelos de embeddings.
+El entrenamiento combina datos de recuperación y destilación desde un modelo profesor. Las fuentes adicionales declaradas son MSMARCO, HotpotQA, FEVER, FiQA2018, NFCorpus y SciFact, lo que cubre recuperación general, preguntas multihop, verificación de afirmaciones, consultas financieras y literatura científica/biomédica. No se especifican en la model card el número de tokens de entrenamiento, la composición exacta del dataset, la estrategia de destilación (temperatura, función de pérdida, pares mineros) ni si hubo etapas de RLHF/DPO; todos esos datos se consideran no disponibles.
 
 ## Capacidades
 
-- Generación de embeddings de texto densos de 1024 dimensiones, normalizados, aptos para similitud coseno y búsqueda por producto interno.
-- Codificación de consultas con instrucciones de tarea específicas, siguiendo el formato de Qwen3.
-- Recuperación de pasajes y documentos en escenarios de búsqueda semántica.
-- Soporte de tareas de question answering sobre corpus (HotpotQA), verificación de hechos (FEVER) y recuperación en dominios especializados (FiQA2018, NFCorpus, SciFact).
-- Integración con sentence-transformers y con Text Embeddings Inference.
-- Compatibilidad con endpoints de Hugging Face (tag `endpoints_compatible`).
-- No se declaran capacidades de generación de texto, tool calling, agentes ni multimodalidad; el pipeline es exclusivamente feature-extraction.
+- Generación de embeddings de texto de 1024 dimensiones y norma unitaria para similitud coseno.
+- Codificación instruccional: permite prefijar la intención de la consulta, lo que mejora la adaptación a distintas tareas de recuperación.
+- Recuperación densa de pasajes (dense retrieval) sobre corpus documentales y consultas de usuario.
+- Reordenamiento (reranking) por similitud coseno de pares consulta-documento.
+- Aplicable a tareas de QA multihop (HotpotQA), verificación de hechos (FEVER), búsqueda financiera (FiQA2018) y científica (SciFact, NFCorpus), dado el entrenamiento declarado.
+- Compatible con text-embeddings-inference y endpoints, según los tags del Hub.
+- No dispone de soporte declarado de tool calling, agentes, visión, audio ni modo de razonamiento explícito: es exclusivamente un modelo de embeddings.
 
 ## Casos de uso
 
-- Búsqueda semántica en documentación técnica: el modelo indexa fragmentos de documentación como pasajes y codifica las consultas de los usuarios con una instrucción de recuperación, devolviendo los fragmentos más relevantes por similitud coseno de sus vectores de 1024 dimensiones.
-- Recuperación aumentada por generación (RAG): se usa como recuperador en un pipeline RAG, codificando la base de conocimiento una sola vez y las consultas en tiempo de inferencia, con un coste reducido gracias a sus menos de 600 millones de parámetros.
-- Question answering multi-salto: el ajuste sobre HotpotQA lo hace adecuado para recuperar cadenas de pasajes que requieren combinar evidencia de varios documentos antes de responder.
-- Verificación de afirmaciones: el entrenamiento sobre FEVER permite recuperar evidencia textual para comprobar la veracidad de afirmaciones en sistemas de fact-checking.
-- Búsqueda en dominios biomédico y financiero: los ajustes sobre NFCorpus, SciFact y FiQA2018 lo orientan a recuperación de literatura científica y de contenido financiero.
-- Deduplicación y clustering de textos: los embeddings normalizados permiten agrupar documentos similares mediante similitud coseno en pipelines de limpieza de datos.
-- Filtrado y recomendación de contenido: comparar la representación de un ítem con las de un catálogo para recuperar candidatos afines.
+- Búsqueda semántica en corpus internos: codificar documentos y consultas en vectores de 1024 dimensiones e indexarlos en un almacén vectorial (FAISS, Qdrant, Milvus) para recuperación top-k por similitud coseno, aprovechando el ajuste en dominios de texto real (MSMARCO).
+- RAG para asistentes de conocimiento: usar continuamente el modelo como primer recuperador de pasajes antes de pasar el contexto a un LLM generador, aislando la recuperación del modelo de generación y reduciendo el coste total.
+- Reordenamiento en pipelines de búsqueda existentes: reordenar los 20 o 50 resultados de un recuperador léxico (BM25) con la puntuación coseno del modelo, mejorando la precisión del top-5 sin cambiar la arquitectura del sistema.
+- Verificación de afirmaciones en fact-checking: como el ajuste incluye FEVER, el modelo puede recuperar evidencia relevante para afirmaciones dadas, alimentando un pipeline de comprobación de bulos o de documentación interna.
+- Búsqueda financiera y de noticias: la inclusión de FiQA2018 permite recuperar respuestas sobre consultas de dominio financiero en base de conocimiento o corpus de informes.
+- Búsqueda en literatura biomédica y científica: gracias a SciFact y NFCorpus, es apto para recuperar pasajes de artículos médicos o resúmenes de publicaciones frente a consultas de investigadores.
+- Deduplicación semántica y clustering de textos: generar embeddings de un corpus homogéneo y agrupar o eliminar duplicados por umbral de coseno, al soportar embeddings normalizados.
+- Clasificación y filtrado por similitud: comparar la consulta con etiquetas de texto codificadas como embeddings para construir un clasificador ligero (zero-shot) sin entrenar clasificador supervisado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona únicamente que las evaluaciones locales históricas se realizaron con entornos MTEB fijados y que los resultados oficiales del leaderboard requieren evaluación con la implementación actual de MTEB, sin aportar cifras.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo indica que las evaluaciones locales históricas se realizaron con entornos MTEB fijados y que los resultados oficiales del leaderboard requieren reevaluación con la implementación actual de MTEB; no se aportan cifras concretas de nDCG@10, Recall, MMLU ni de tareas MTEB.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en precisión nativa (probablemente bf16/fp16) los pesos de 595,8 millones de parámetros ocupan aproximadamente 1,2 GB; en cuantización de 8 bits, alrededor de 0,6 GB; en 4 bits, alrededor de 0,3 GB. Estas cifras son estimaciones a partir del recuento de parámetros, no datos publicados por el autor.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM libre para inferencia en fp16, incluidas RTX 3060, RTX 4060, RTX 4090, A100 y H100.
-- Cabe en GPU de consumo: sí, en la práctica totalidad de GPU consumer modernas, dado su tamaño inferior a 600 millones de parámetros.
-- Opciones de despliegue: sentence-transformers, Text Embeddings Inference (tag `text-embeddings-inference`), endpoints de Hugging Face y, previsiblemente, llama.cpp u Ollama si se generan pesos GGUF, aunque el autor no publica dichos formatos.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el repositorio de 2,4 GB sugiere pesos en bf16/fp32 (con 595 M de parámetros, en bf16 los pesos ocupan ~1,2 GB; el resto del repositorio puede incluir archivos auxiliares). La inferencia en bf16 requiere aproximadamente 2-3 GB de VRAM incluyendo overhead de activaciones para secuencias cortas/medias.
+- GPU recomendadas: cualquier GPU consumer moderna sirve. RTX 3060 12 GB, RTX 4070, RTX 4090, y también T4 (16 GB) o A10G para servidores. No se requiere A100/H100 para uso productivo a escala moderada, salvo para gran throughput por lotes.
+- ¿Cabe en consumer GPU? Sí, con holgura en GPU con 6-8 GB de VRAM o más en bf16/fp16; en CPU también es viable para lotes pequeños.
+- Despliegue: compatible con sentence-transformers (nativo), y con text-embeddings-inference y endpoints según los tags del Hub; también puede exportarse y servirse con vLLM u otros servidores de embeddings si se adapta la configuración de pooling (no declarado por el autor).
+- Latencia y throughput: no disponibles; no hay cifras publicadas en la model card. Para un encoder de 0,6 B, en GPU consumer se espera del orden de miles de documentos por segundo en lotes, pero no hay dato oficial y no se debe asumir.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dimension de embedding | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Dimensión embedding | Licencia | Datos de rendimiento |
 |---|---|---|---|---|---|
-| lxr67/Qwen3-Embedding-0.6B-D-KD | 595,8 M | No disponible | 1024 | Apache-2.0 | Hugging Face |
-| Qwen/Qwen3-Embedding-0.6B (base) | 595,8 M | No disponible | 1024 | Apache-2.0 | Hugging Face |
-| BAAI/bge-large-en-v1.5 | 335 M | 512 tokens | 1024 | MIT | Hugging Face |
-| intfloat/multilingual-e5-large | 560 M | 512 tokens | 1024 | MIT | Hugging Face |
+| lxr67/Qwen3-Embedding-0.6B-D-KD | 595,8 M | No disponible | 1024 | Apache-2.0 | No disponible en la model card |
+| Qwen/Qwen3-Embedding-0.6B (base) | No disponible en esta búsqueda | No disponible | 1024 | Apache-2.0 | No disponible en esta búsqueda |
+| Alternativas de embeddings de 0,6 B (p. ej., bge-m3, e5-large) | No disponible en esta búsqueda | No disponible | 1024 | No disponible en esta búsqueda | No disponible en esta búsqueda |
 
-La comparación con el modelo base es directa: comparten arquitectura, dimensión de salida e interfaz de instrucciones, y la diferencia es el ajuste fino adicional sobre datos de recuperación. Frente a bge-large-en-v1.5 y multilingual-e5-large, el checkpoint de Qwen3 ofrece un recuento de parámetros similar y una dimensión de embedding idéntica, aunque no se dispone de cifras de rendimiento comparables publicadas para este fine-tune concreto.
+No hay datos comparativos verificados en la información proporcionada; la única comparación directa es con el modelo base Qwen/Qwen3-Embedding-0.6B, del que este checkpoint es un ajuste fino con datos adicionales de recuperación y destilación.
 
 ## Limitaciones y advertencias
 
-- No se han publicado resultados de benchmarks verificados; el rendimiento real en MTEB debe medirse con la implementación actual antes de adoptarlo en producción.
-- La model card advierte de que las evaluaciones locales usaron entornos MTEB fijados y que los resultados oficiales requieren reevaluación.
-- No se especifican los idiomas soportados; aunque el modelo base Qwen3-Embedding es multilingüe, este fine-tune se entrenó con datasets mayoritariamente en inglés (MSMARCO, HotpotQA, FEVER, FiQA2018, NFCorpus, SciFact), lo que puede degradar el rendimiento en otros idiomas.
-- La longitud máxima de contexto no está documentada en la ficha del checkpoint; debe consultarse la del modelo base.
-- Riesgo de sesgo heredado de los corpus de entrenamiento, en particular en dominios biomédico y financiero.
-- Riesgo de alucinación no aplica directamente al ser un modelo de embeddings, pero los recuperadores pueden devolver pasajes poco relevantes si la instrucción de consulta no sigue el formato de Qwen3.
-- El uso comercial está permitido por la licencia Apache-2.0, siempre que se conserve el aviso de licencia y atribución correspondiente.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que carece de validación comunitaria.
-- No se publican pesos en GGUF ni cuantizaciones listas para usar; habría que generarlas a partir de los safetensors.
+- Sesgos: al entrenarse en fondos como MSMARCO, HotpotQA, FEVER y FiQA2018 (principalmente en inglés), no hay idiomas declarados ni garantía multilingüe; puede degradarse en idiomas no cubiertos por esos datasets.
+- Alucinación: es un modelo de embeddings y no genera texto, por lo que no alucina en sentido generativo; sin embargo, la recuperación puede devolver pasajes incorrectos si las representaciones no capturan la intención de la consulta.
+- Reproducibilidad: la model card advierte que las evaluaciones locales usaron entornos MTEB fijados y no son directamente comparables con el leaderboard actual; las cifras reclamadas requieren reevaluación.
+- Instrucciones obligatorias: requiere usarse con el formato de instrucción Qwen3 ("Instruct: ...\nQuery:") y pooling en último token; usarlo como encoder clásico de sentence-transformers sin ese formato puede reducir la calidad de recuperación.
+- Longitud de contexto no documentada: no se confirma el límite de tokens del checkpoint; debe asumirse la del modelo base y verificarse antes de usarse con documentos largos.
+- Licencia: Apache-2.0 permite uso comercial, pero conviene mantener la atribución y conservar avisos de licencia al redistribuir.
+- Madurez del checkpoint: 45 descargas y 0 likes en el Hub en el momento de la consulta, con fecha de creación 2026-11-25; no hay validación comunitaria ni reportes independientes de rendimiento.
+- Datos incompletos en la model card: no se detallan datos de entrenamiento (tokens, composición, hiperparámetros) ni del profesor de destilación, lo que limita la reproducibilidad.
+- Trampa de nombre: el repositorio se llama "D-KD" mientras que el README se titula "Qwen3-Embedding-0.6B-KD"; conviene verificar el archivo exacto al referenciarlo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/lxr67/Qwen3-Embedding-0.6B-D-KD
+- Hugging Face: https://huggingface.co/lxr67/Qwen3-Embedding-0.6B-D-KD
 - Modelo base: https://huggingface.co/Qwen/Qwen3-Embedding-0.6B
-- Repositorio de sentence-transformers: https://github.com/UKPLab/sentence-transformers
-- Text Embeddings Inference: https://github.com/huggingface/text-embeddings-inference
-- Leaderboard MTEB: https://huggingface.co/spaces/mteb/leaderboard
-- Paper de Qwen3 Embedding: no disponible en la informacion proporcionada.

@@ -2,96 +2,101 @@
 
 ## Resumen
 
-Steppe · FLUX.1 → AyVAE-2D es un traductor de latentes (latent translator) desarrollado por TensorForger que convierte latentes de 16 canales del VAE de FLUX.1 en latentes de 48 canales compatibles con AyVAE-2D. No es un modelo generativo de texto ni de imagen: es un modulo auxiliar de image-to-image que se inserta en un pipeline de difusion para permitir la decodificacion y el reescalado de latentes con AyVAE-2D sin regenerar la imagen desde cero.
+Steppe · FLUX.1 → AyVAE-2D es un traductor de latentes (latent translator) publicado por TensorForger que convierte representaciones latentes generadas con el VAE de la familia FLUX.1 (16 canales) en latentes compatibles con AyVAE-2D (48 canales), manteniendo la resolucion original. No es un generador de imagenes: es un modulo intermedio que se inserta en un flujo de difusion ya existente (FLUX.1, Z-Image, HiDream, Kandinsky, Chroma, Lumina, OmniGen2, LongCat-Image, Ovis-Image, Boogu-Image o NewBie) para poder decodificar o reescalar con AyVAE.
 
-El modelo esta pensado para el ecosistema ComfyUI y se distribuye como un safetensors de aproximadamente 100M de parametros (fichero `steppe_flux_1_to_ayvae_2d_100M_1step.safetensors`), con variantes de uno y cuatro pasos. Acepta latentes de generadores que comparten el VAE de FLUX.1 (FLUX.1 dev, Schnell, Kontext, Krea, Fill, Depth, Canny), ademas de HiDream, Kandinsky, Z-Image, Chroma, Lumina Image 2.0, OmniGen2, LongCat-Image, Ovis-Image, Boogu-Image y NewBie, siempre que el latente de 16 canales se entregue desempaquetado.
+El modelo resuelve un problema de interoperabilidad: los generadores basados en el VAE de 16 canales de FLUX.1 no pueden pasar directamente sus latentes a un VAE distinto de 48 canales como AyVAE. Steppe hace de puente sin regenerar la imagen, lo que permite reutilizar los latentes y aplicar despues el upscaler Steppe-AyVAE-2D o el decodificador AyVAE-2D. El repositorio ocupa 0,6 GB e incluye variantes de 100M y 500M de parametros (una one-step y otra de 4 pasos), con arquitectura recursiva en la variante de 500M.
 
-Su relevancia actual es practica: permite encadenar un generador existente con AyVAE-2D para decodificar con mayor fidelidad de detalle o para aplicar un upscaler latente (Steppe-AyVAE-2D, 500M, un paso) sin volver a ejecutar el generador. El repositorio ocupa 0.5 GB y se publica bajo licencia Apache 2.0.
+Su relevancia actual es practica: se integra en ComfyUI mediante el nodo Steppe Translate Latent y permite encadenar generacion, traduccion de latente, upscaling 2x/4x y decodificacion de alta fidelidad sin volver a ejecutar el generador. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Traductor de latentes (latent translator) sobre latentes de 16 canales; arquitectura interna no detallada en la model card |
-| Parametros totales | Aproximadamente 100M (segun el nombre del fichero `steppe_flux_1_to_ayvae_2d_100M_1step.safetensors`) |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible (no aplica; modelo de imagen) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (no aplica; modelo de imagen) |
+| Arquitectura | Traductor de latentes recursivo (latent translator), segun tags y model card |
+| Parametros totales | 100M (variante 1-step) y 500M (variante recursiva 4-step) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no aplica / no disponible (modelo de vision, no de texto) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de imagen, sin idiomas declarados) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Entrada / salida latente | Entrada `[B, 16, H/8, W/8]` → salida AyVAE `[B, 48, H/8, W/8]` |
+| Tamano del repositorio | 0,6 GB |
+| Interfaz / ecosistema | ComfyUI (ComfyUI-Steppe 2.1), nodo Steppe Translate Latent |
+
+Se citan dos ficheros concretos: `steppe_flux_1_to_ayvae_2d_100M_1step.safetensors` (traductor de un paso) y el modelo recursivo de 500M usado para el upscaling. La model card no detalla cuantizaciones ni tamano de la arquitectura interna mas alla de esos conteos.
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna del traductor. Lo que si especifica es su contrato de entrada y salida: recibe un latente de forma `[B, 16, H/8, W/8]` (el VAE de FLUX.1) y devuelve un latente de forma `[B, 48, H/8, W/8]` compatible con AyVAE-2D, manteniendo fijas la anchura y la altura originales. Los ultimos 16 canales de la salida se rellenan con ceros, lo que representa una imagen opaca. El latente de entrada debe estar desempaquetado: una secuencia de tokens de transformer aplanada requiere desempaquetarse antes.
+La arquitectura es un traductor de latentes que mapea un tensor de 16 canales (VAE de FLUX.1) a un tensor de 48 canales (AyVAE-2D) preservando `H/8` y `W/8`, es decir, la resolucion espacial original. Los ultimos 16 canales de la salida se inicializan a cero, lo que representa una imagen opaca. Existen dos variantes: un traductor de 100M de parametros de un solo paso y un traductor recursivo de 500M de cuatro pasos (referido como "Recursive 500M"). La model card menciona tambien parametros de inferencia como `steps`, `hff` (High Frequency Fidelity, con valores de ejemplo 0,81-0,94) y `guidance` (1-1,35), utilizados al combinarse con el upscaler Steppe-AyVAE-2D.
 
-El modelo se ofrece en variantes de uno y cuatro pasos. En la variante de un paso, el traductor ignora la guia (guidance); en la de cuatro pasos se emplean valores de guidance en torno a 1.1. La card indica que los parametros recomendados para el traductor son `steps=0`, `hff=-1`, `guidance=1` y ruido por defecto. No se publican datos sobre el dataset de entrenamiento, el numero de tokens, ni si hubo etapas de ajuste fino o refuerzo.
+No se proporcionan datos de entrenamiento: no se indica el numero de tokens ni de pares de imagenes, la composicion del dataset, ni si hubo fases de RLHF, DPO u otro ajuste por preferencias. El traductor ignora el guidance en su variante one-step, segun la propia documentacion del autor. No se documentan innovaciones como decodificacion especulativa o atencion lineal; la innovacion principal es el propio esquema de traduccion de latentes entre VAEs de distinto numero de canales.
 
 ## Capacidades
 
-- Traduccion de latentes de 16 canales (VAE de FLUX.1) a latentes de 48 canales (AyVAE-2D) a la misma resolucion espacial.
-- Compatibilidad con multiples generadores que usan el VAE de FLUX.1: FLUX.1 dev, Schnell, Kontext, Krea, Fill, Depth y Canny.
-- Compatibilidad con HiDream (I1 Full, I1 Dev, I1 Fast, E1.1), Kandinsky (5.0 T2I Lite, ImageSR 2.0), Z-Image, Z-Image Turbo, Chroma, Lumina Image 2.0, OmniGen2, LongCat-Image, LongCat-Image-Edit, Ovis-Image, Boogu-Image y NewBie.
-- Integracion nativa en ComfyUI mediante los nodos `Load Steppe Translator`, `Steppe Translate Latent`, `Load AyVAE` y `AyVAE Decode`.
-- Encadenamiento con el upscaler latente Steppe-AyVAE-2D (500M, un paso) para reescalado 2x, y con dos pasadas para 4x, ejecutando el generador una sola vez.
-- Soporte de variantes de uno y cuatro pasos.
-- No soporta generacion de texto, razonamiento, codigo, tool calling, agentes ni capacidades multilingues.
+- Traduccion de latentes del VAE de FLUX.1 (16 canales) a AyVAE-2D (48 canales) a resolucion original.
+- Compatible con latentes de FLUX.1 (dev, Schnell, Kontext, Krea, Fill, Depth, Canny), HiDream (I1 Full, I1 Dev, I1 Fast, E1.1), Kandinsky 5.0 T2I Lite e ImageSR 2.0, Z-Image y Z-Image Turbo, Chroma, Lumina Image 2.0, OmniGen2, LongCat-Image y LongCat-Image-Edit, Ovis-Image, Boogu-Image y NewBie.
+- Requiere latentes desempaquetados de 16 canales: si se parte de una secuencia de tokens aplanada hay que desempacar primero.
+- Integracion nativa con ComfyUI via los nodos Load Steppe Translator, Steppe Translate Latent, Steppe Upscale Latent, Load AyVAE y AyVAE Decode.
+- Encadenamiento con Steppe-AyVAE-2D Recursive 500M para upscaling 2x y 4x (con `repeats=2` para 4x), ejecutando el generador una sola vez.
+- Ejecucion en un unico paso o en cuatro pasos segun la variante seleccionada.
+- No soporta texto, codigo, razonamiento, tool calling ni agentes; es un modelo exclusivamente de traduccion de latentes en pipelines de imagen.
 
 ## Casos de uso
 
-- Decodificacion de mayor fidelidad en ComfyUI: tras generar con FLUX.1 Schnell, se conecta el latente del sampler a `Steppe Translate Latent` y la salida a `AyVAE Decode` en modo High, obteniendo detalles mas finos (venas de hojas, pestanas, brillos) que con la decodificacion bicubica del VAE original.
-- Reescalado 2x sin regenerar: se inserta `Steppe Upscale Latent` con el modelo de 500M de Steppe-AyVAE-2D antes del decodificador, de modo que el generador se ejecuta una sola vez y el coste adicional se limita al traductor y al upscaler latente.
-- Reescalado 4x en dos pasadas: encadenando dos pasadas del upscaler latente sobre el latente traducido, util para ampliar ilustraciones o fotografias generadas a resoluciones de impresion.
-- Migracion de pipelines existentes a AyVAE-2D: proyectos que ya generan con FLUX.1, Z-Image, HiDream o Kandinsky pueden aprovechar las ventajas de decodificacion de AyVAE-2D sin cambiar su generador ni reentrenar nada.
-- Integracion en flujos de trabajo de ComfyUI compartidos: la card incluye ficheros JSON de workflow (por ejemplo `examples/ginkgo.json`, `examples/hiker.json`, `examples/octopus.json`, `examples/cyclist.json`) que se pueden arrastrar al lienzo para reproducir resultados con semillas fijas.
-- Prototipado de upscaling en produccion de imagen: al ser un modulo de 100M de parametros y un solo paso, el coste computacional anadido es bajo en comparacion con volver a muestrear con el modelo base, lo que lo hace adecuado para lotes grandes en entornos con GPU de gama media.
-- Evaluacion comparativa de decodificadores: la galeria de la card compara recortes emparejados entre decodificacion bicubica nativa y el resultado tras traduccion y decodificacion con AyVAE-2D, lo que sirve como referencia para decidir si merece la pena adoptar AyVAE-2D en un pipeline concreto.
+- **Reutilizacion de latentes ya generados**: un flujo con FLUX.1 Schnell, Z-Image Turbo u otro generador basado en FLUX.1 VAE puede culminar en el generador y pasar sus latentes por Steppe para decodificar con AyVAE, evitar re-ejecutar el modelo generativo y conservar la misma semilla.
+- **Upscaling 2x y 4x de alta fidelidad**: encadenar Steppe Translate Latent con Steppe Upscale Latent (Recursive 500M) y AyVAE Decode permite obtener ampliaciones superiores a la interpolacion bicubica, segun los ejemplos de la galeria (hojas de ginkgo, un modelo de fieltro, pulpo, ciclista, cruasanes), manteniendo un unico paso del generador.
+- **Flujos de ComfyUI en produccion creativa**: los workflows JSON publicados en el repositorio y la instalacion via ComfyUI-Manager (`comfy node install steppe`) permiten incorporar el traductor a pipelines ya existentes sin reescribir el grafo de generacion.
+- **Migracion de pipelines legados**: un proyecto que genera con FLUX.1 Krea dev, Chroma o Lumina puede mantener el generador actual y migrar solo la etapa de decodificacion a AyVAE-2D, reduciendo el coste de cambio frente a reentrenar o cambiar de modelo generativo.
+- **Edicion de imagen y reescalado condicionado**: detectores y editores como FLUX.1 Fill, Depth, Canny, Kontext o LongCat-Image-Edit producen latentes de 16 canales; Steppe permite llevarlos a AyVAE antes de editar o ampliar la zona de interes en un flujo tipo image-to-image.
+- **Experimentacion e investigacion en VAEs latentes**: investigadores que comparan decodificadores pueden reutilizar el mismo latente generado y comparar la resolucion de decodificacion directa frente a la obtenida tras la traduccion a AyVAE, sin reentrenar el generador.
+- **Despliegues ligeros en entornos con presupuesto de computo ajustado**: al ser un modulo de 0,6 GB con variantes de 100M (un paso) y 500M (cuatro pasos), la etapa de traduccion anade un coste marginal en tiempo y memoria frente a regenerar una imagen de difusion completa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye comparativas visuales cualitativas (recortes emparejados de bicubico frente a Steppe) y valores de HFF y guidance usados en los ejemplos, sin metricas cuantitativas como FID, PSNR o SSIM.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta valores cualitativos y parametros de ejemplo por imagen (HFF entre 0,81 y 0,94, guidance entre 1 y 1,35, 1 o 4 pasos del traductor, 1 o 2 pasadas del upscaler en los ejemplos) acompanados de comparaciones visuales bicubico frente a Steppe en la galeria, sin metricas numericas de PSNR, SSIM, LPIPS ni FID.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. Con aproximadamente 100M de parametros en el traductor, el peso en precision completa ronda los 0.4 GB, por lo que el consumo dominante proviene del generador y del decodificador AyVAE-2D, no del traductor.
-- GPU recomendadas: no disponible en la informacion proporcionada. Al ser un modulo ligero, cabe esperar que funcione en GPUs consumer, pero la card no especifica modelos.
-- Compatibilidad con GPU consumer: no confirmada en la card; el cuello de botella sera el generador de imagen y AyVAE-2D, no el traductor.
-- Opciones de despliegue: ComfyUI (via ComfyUI-Steppe 2.0, instalable desde ComfyUI-Manager o con `comfy node install steppe`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Instalacion manual: el traductor va en `models/latent_translate_models/` y `ayvae_2d.safetensors` en `models/vae/`.
-- Latencia y throughput: no disponibles. La card solo indica que la variante de un paso es mas rapida que la de cuatro pasos y que el modo Medium de AyVAE-2D prioriza velocidad frente a High.
+- **VRAM estimada**: no disponible en la informacion proporcionada. Un traductor de 100M de parametros en safetensors y precisiones habituales (fp16/bf16) ocupa del orden de cientos de megabytes solo en pesos, pero no se especifican requisitos de memoria pico ni resolucion maxima.
+- **GPU recomendadas**: no disponible en la documentacion. La libreria ComfyUI-Steppe no indica modelos de GPU concretos.
+- **Compatibilidad con consumer GPU**: no disponible de forma explicita; por tamano de pesos es plausible en GPU de consumo, pero no esta verificado en la informacion recibida.
+- **Opciones de despliegue**: ComfyUI (extension ComfyUI-Steppe 2.1 via ComfyUI-Manager o `comfy node install steppe`), con los nodos Steppe Translate Latent y Steppe Upscale Latent. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican de forma directa a este tipo de modulo).
+- **Instalacion manual**: el traductor se copia en `models/latent_translate_models/` y `ayvae_2d.safetensors` en `models/vae/`.
+- **Latencia y throughput**: no disponible. Solo se indica un 1 paso o 4 pasos segun la variante, sin mediciones en milisegundos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Entrada | Salida | Licencia |
+| Modelo | Tipo | Parametros | Entrada/salida | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Steppe · FLUX.1 → AyVAE-2D | Traductor de latentes | ~100M | Latente 16 canales (VAE FLUX.1) | Latente 48 canales (AyVAE-2D) | Apache 2.0 |
-| Steppe-Wan2.1-to-AyVAE-2D | Traductor de latentes | No disponible | Latente 16 canales (VAE Wan 2.1) | Latente 48 canales (AyVAE-2D) | No disponible en la informacion |
-| Steppe-AyVAE-2D | Upscaler latente | 500M | Latente AyVAE-2D | Latente AyVAE-2D reescalado | No disponible en la informacion |
+| Steppe · FLUX.1 → AyVAE-2D | Traductor de latentes | 100M (1-step) y 500M (recursivo 4-step) | 16 canales → 48 canales AyVAE | Apache 2.0 | Hugging Face + ComfyUI-Steppe |
+| Steppe-Wan2.1-to-AyVAE-2D | Traductor de latentes (Wan 2.1 VAE) | no disponible | 16 canales Wan → AyVAE | no disponible | Hugging Face (TensorForger) |
+| Steppe-AyVAE-2D | Upscaler latente | 500M (Recursive 500M) | Latentes AyVAE → AyVAE ampliado | no disponible | Hugging Face (TensorForger) |
+| AyVAE-2D | VAE decodificador | no disponible | 48 canales → imagen | no disponible | Hugging Face (TensorForger) |
 
-La comparativa se limita a los modelos de la propia coleccion Steppe 2 de TensorForger, ya que la informacion proporcionada no incluye otros traductores de latentes comparables de terceros. La diferencia clave entre Steppe · FLUX.1 → AyVAE-2D y Steppe-Wan2.1-to-AyVAE-2D es el VAE de origen: el primero acepta latentes del VAE de FLUX.1 (tambien usado por Krea dev), mientras que el segundo acepta latentes del VAE de Wan 2.1, que tambien emplea Krea 2. Wan y SD 3.5 comparten 16 canales pero requieren sus propios traductores.
+La comparativa relevante es con los otros modulos del mismo ecosistema Steppe. La model card tambien advierte de que Wan y SD 3.5 usan VAE de 16 canales y requieren sus propios traductores; no se publican equivalentes comparables de terceros en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce imagenes desde texto ni desde ruido; solo transforma latentes existentes. Usarlo fuera de un pipeline con un generador y un decodificador AyVAE-2D no tiene sentido.
-- El latente de entrada debe estar desempaquetado. Pasar una secuencia de tokens aplanada de un transformer produce resultados incorrectos.
-- Solo acepta latentes de 16 canales del VAE de FLUX.1. Otros VAEs de 16 canales (Wan, SD 3.5) requieren traductores especificos.
-- La variante de un paso ignora la guia; configurar `guidance` distinto de 1 en esa variante no tiene efecto.
-- La card advierte de que los detalles finos pueden variar entre ejecuciones aunque las semillas esten fijadas.
-- No se publican datos de entrenamiento, sesgos, tasas de alucinacion ni evaluaciones cuantitativas, por lo que no hay evidencia objetiva de calidad mas alla de la galeria visual del autor.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia de AyVAE-2D y de los generadores de origen, que pueden tener restricciones propias (por ejemplo, FLUX.1 dev y Krea dev tienen licencias no comerciales en algunos casos).
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el 2026-12-21, por lo que se trata de un modelo muy reciente y sin validacion comunitaria.
-- No hay informacion sobre cuantizaciones disponibles ni sobre requisitos minimos de hardware.
+- Solo traduce entre el VAE de 16 canales de FLUX.1 y AyVAE-2D; no sirve para latentes de Wan 2.1 (que tiene su propio traductor, Steppe-Wan2.1-to-AyVAE-2D) ni de SD 3.5.
+- Los latentes de entrada deben estar desempaquetados: si el pipeline entrega una secuencia aplanada de tokens, hay que desempaquetar antes de pasarlos al traductor.
+- La salida depende de que el traductor y el VAE correspondan a la misma familia: introducir latentes de otro generador con 16 canales en un traductor para FLUX.1 produce resultados incorrectos.
+- En la variante one-step el guidance se ignora; la model card recomienda dejar `steps=0`, `hff=-1`, `guidance=1` y el ruido por defecto cuando no se realizan ajustes.
+- Los propios ejemplos del autor indican que los detalles finos pueden variar entre ejecuciones aunque las semillas sean fijas.
+- No se documentan sesgos, tasas de alucinacion, metricas de fidelidad numericas ni pruebas de robustez; la evaluacion publicada es visual (galeria con recortes ampliados).
+- Licencia Apache 2.0: permite uso comercial con obligaciones de atribucion y aviso de licencia; no se han documentado restricciones adicionales.
+- Para produccion no hay informacion sobre estabilidad numerica, comportamiento en img2img con latentes parcialmente enmascarados ni costes de memoria en resoluciones muy altas.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/TensorForger/Steppe-Flux.1-to-AyVAE-2D
+- Modelo en Hugging Face: https://huggingface.co/TensorForger/Steppe-Flux.1-to-AyVAE-2D
 - Galeria interactiva: https://huggingface.co/spaces/TensorForger/Steppe-2-Gallery
-- Demo de reescalado: https://huggingface.co/spaces/TensorForger/Steppe
+- Demo de upscaling: https://huggingface.co/spaces/TensorForger/Steppe
 - Coleccion Steppe 2: https://huggingface.co/collections/TensorForger/steppe-2-6b28d25d42795f912a66bdd2
 - Repositorio ComfyUI-Steppe: https://github.com/TensorForger/ComfyUI-Steppe
-- Modelo Steppe-AyVAE-2D: https://huggingface.co/TensorForger/Steppe-AyVAE-2D
-- Modelo Steppe-Wan2.1-to-AyVAE-2D: https://huggingface.co/TensorForger/Steppe-Wan2.1-to-AyVAE-2D
-- VAE AyVAE-2D: https://huggingface.co/TensorForger/AyVAE-2D/blob/main/ayvae_2d.safetensors
+- Steppe-AyVAE-2D: https://huggingface.co/TensorForger/Steppe-AyVAE-2D
+- Steppe-Wan2.1-to-AyVAE-2D: https://huggingface.co/TensorForger/Steppe-Wan2.1-to-AyVAE-2D
+- AyVAE-2D y fichero `ayvae_2d.safetensors`: https://huggingface.co/TensorForger/AyVAE-2D/blob/main/ayvae_2d.safetensors
 - FLUX.1 dev: https://huggingface.co/black-forest-labs/FLUX.1-dev
 - FLUX.1 Schnell: https://huggingface.co/black-forest-labs/FLUX.1-schnell
 - FLUX.1 Kontext dev: https://huggingface.co/black-forest-labs/FLUX.1-Kontext-dev
@@ -100,8 +105,6 @@ La comparativa se limita a los modelos de la propia coleccion Steppe 2 de Tensor
 - FLUX.1 Depth dev: https://huggingface.co/black-forest-labs/FLUX.1-Depth-dev
 - FLUX.1 Canny dev: https://huggingface.co/black-forest-labs/FLUX.1-Canny-dev
 - HiDream I1 Full: https://huggingface.co/HiDream-ai/HiDream-I1-Full
-- HiDream I1 Dev: https://huggingface.co/HiDream-ai/HiDream-I1-Dev
-- HiDream I1 Fast: https://huggingface.co/HiDream-ai/HiDream-I1-Fast
 - HiDream E1.1: https://huggingface.co/HiDream-ai/HiDream-E1-1
 - Kandinsky 5.0 T2I Lite: https://huggingface.co/kandinskylab/Kandinsky-5.0-T2I-Lite
 - Kandinsky ImageSR 2.0: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0

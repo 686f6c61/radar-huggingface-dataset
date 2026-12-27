@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "StarpowerTechnology/WVY-Director-v2",
+  "slug": "starpowertechnology-wvy-director-v2",
+  "author": "StarpowerTechnology",
+  "url": "https://huggingface.co/StarpowerTechnology/WVY-Director-v2",
+  "created_at": "2026-12-27T12:26:03.000Z",
+  "updated_at": "2026-12-27T12:47:06.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-to-video",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "wvy-director",
+    "video-diffusion",
+    "text-to-video",
+    "storytelling",
+    "low-poly",
+    "calculated-weights",
+    "not-trained",
+    "art",
+    "wvy",
+    "en",
+    "8-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 615031740,
+  "parameters_human": "615.0M",
+  "storage_bytes": 639883848,
+  "storage_human": "640 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

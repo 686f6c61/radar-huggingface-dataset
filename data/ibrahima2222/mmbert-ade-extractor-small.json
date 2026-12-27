@@ -5,7 +5,7 @@
   "author": "ibrahima2222",
   "url": "https://huggingface.co/ibrahima2222/mmbert-ade-extractor-small",
   "created_at": "2026-12-26T04:30:37.000Z",
-  "updated_at": "2026-12-26T04:32:03.000Z",
+  "updated_at": "2026-12-26T05:08:39.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "token-classification",
@@ -38,7 +38,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 10,
   "trending_score": 0,
   "parameters": 140643461,
   "parameters_human": "140.6M",

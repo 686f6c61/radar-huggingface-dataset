@@ -2,97 +2,99 @@
 
 ## Resumen
 
-Audio8-TTS-Realistic-0.6b es un modelo de síntesis de voz (text-to-speech) con clonación de voz zero-shot, publicado por el colectivo litert-community como conversión a LiteRT del modelo original Edge0/Audio8-TTS-Realistic-Air (antes denominado Edge0/Audio8-TTS-Realistic-0.6b). Su rasgo diferencial es que todo el pipeline está empaquetado para ejecución completamente en dispositivo (on-device), con cinco grafos LiteRT: dos grafos autorregresivos (slow AR y fast AR) cuantizados a int8, el decodificador del códec neural (en dos ventanas de decodificación) y el codificador del códec.
+Audio8-TTS-Realistic-0.6b es la conversion a LiteRT del modelo de texto a voz Edge0/Audio8-TTS-Realistic-Air (antes Edge0/Audio8-TTS-Realistic-0.6b), desarrollado por Edge0 y empaquetado por la comunidad litert-community. Resuelve la sintesis de voz y la clonacion de voz zero-shot directamente en dispositivo, sin depender de la nube, con soporte para 23 idiomas, incluidos espanol, chino, ingles, japones, coreano, arabe y cantonés.
 
-El modelo resuelve el problema de desplegar TTS de calidad realista con clonación de voz en móviles Android sin depender de la nube: la conversión se hizo con litert-torch 0.9.4 y ai-edge-quantizer 0.9.0 para LiteRT 2.2.0, y emplea un diseño DualAR inspirado en Fish Audio S2 Pro. Soporta 23 idiomas e incluye una app Android de ejemplo en Kotlin, voces de referencia empaquetadas y un bucle de ejecución en Python para escritorio. En pruebas publicadas por los autores, un Pixel 11 Pro alcanza un factor de tiempo real de 0,853 y un Galaxy S26, de 0,797, ambos por debajo de 1, lo que indica que el audio está listo antes de terminar de reproducirse.
+El modelo tiene aproximadamente 0,6 mil millones de parametros y emplea un diseno DualAR inspirado en Fish Audio S2 Pro: un transformer lento de 24 capas que predice un token semantico por trama de audio (2.048 muestras, 46 ms a 44,1 kHz), un transformer rapido de 4 capas que predice los 10 libros de codigo del codec uno a uno, y un codec neuronal que convierte las tramas en audio. La relevancia actual radica en su despliegue real en moviles: en un Galaxy S26 sintetiza una frase de 18 tokens en ingles con un factor de tiempo real de 0,797 (6,36 s de audio, mediana de 6 ejecuciones medidas el 2026-11-03), lo que permite sintesis mas rapida que el tiempo real en el propio telefono.
+
+El repositorio contiene cinco grafos LiteRT (slow AR, fast AR, decodificador de codec en dos tamanos de ventana y codificador de codec), el tokenizer del modelo fuente, dos voces de referencia, un bucle host en Python para escritorio y una aplicacion de ejemplo para Android.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DualAR (inspirada en Fish Audio S2 Pro): transformer lento de 24 capas que predice un token semántico por trama de audio (2.048 muestras, 46 ms a 44,1 kHz), transformer rápido de 4 capas que predice las 10 codebooks del códec trama a trama, más códec neural (codificador y decodificador) |
-| Parametros totales | 0,6b (según denominación del modelo; el desglose por grafo no está disponible) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible en número exacto; el prompt se prefill en bloques de 256 posiciones (último bloque de hasta 64 mediante la firma `prefill_64`), máximo de 512 tramas por generación y frases de hasta 49 tokens en la app Android |
-| Tipos de cuantizacion | Grafos AR con pesos int8 y activaciones float (cuantización dinámica de rango); el resto de grafos no detalla cuantización |
+| Arquitectura | DualAR (transformer lento de 24 capas + transformer rapido de 4 capas + codec neuronal de 10 codebooks) |
+| Parametros totales | ~0,6b (segun el nombre del modelo) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tramas de audio como maximo (maximo 49 tokens de texto en la app Android) |
+| Tipos de cuantizacion | int8 con activaciones float (dynamic-range quantization) en los grafos autoregresivos |
 | Idiomas soportados | 23: zh, en, ja, ko, de, fr, es, it, ru, ar, fi, hi, id, ms, nl, no, pl, pt, sv, th, tr, vi, yue |
-| Licencia | Apache 2.0 (la app Android de ejemplo incluye además una licencia MIT propia) |
-| Formato de pesos | LiteRT / TFLite (cinco grafos), tokenizer del repositorio origen, voces de referencia, bucle Python y app Android |
+| Licencia | Apache 2.0 (el codigo de la app Android usa licencia MIT) |
+| Formato de pesos | TFLite / LiteRT (grafos .tflite) |
+| Tamano del repositorio | 2,1 GB |
+| Libreria | litert (ai-edge-litert 2.2.0, litert-torch 0.9.4, ai-edge-quantizer 0.9.0) |
+| Modelo base | Edge0/Audio8-TTS-Realistic-Air |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea un esquema autorregresivo dual (DualAR): un transformer lento de 24 capas genera un token semántico por trama de audio —de 2.048 muestras, lo que equivale a 46 ms a 44,1 kHz—, y un transformer rápido de 4 capas genera secuencialmente las 10 codebooks del códec neural correspondientes a esa trama. El códec transforma las tramas en audio. Los grafos LiteRT de los dos bucles autorregresivos llevan pesos int8 con activaciones float (cuantización de rango dinámico) y se ejecutan en CPU; el decodificador del códec se ejecuta en GPU en la app Android, con verificación al cargar (correlación de 0,99 contra la salida CPU empaquetada) y caída a CPU si la check falla.
+El modelo sigue un diseno DualAR en el que dos transformers autoregresivos colaboran con un codec neuronal. El transformer lento, de 24 capas, predice un token semantico por trama de audio de 2.048 muestras (46 ms a 44,1 kHz); el transformer rapido, de 4 capas, predice secuencialmente los 10 libros de codigo del codec para cada trama; y el codec convierte las tramas resultantes en forma de onda de audio. El modelo fuente soporta clonacion de voz zero-shot a partir de una grabacion de referencia y su transcripcion exacta, o sintesis sin voz de referencia.
 
-No se dispone de información sobre la composición del dataset de entrenamiento, el número de tokens, ni si hubo RLHF o DPO; se trata de una conversión a LiteRT del modelo Edge0/Audio8-TTS-Realistic-Air, que a su vez se construyó sobre Audio8-TTS-Preview-0.6b, y la model card no detalla el etrenamiento. La clonación de voz es zero-shot: el modelo recibe una grabación de referencia de hasta 10 segundos y su transcripción exacta, y reproduce la voz para nuevo texto; el transcript debe coincidir exactamente con el audio de referencia. Sino se aporta referencia, el modelo habla sin voz clonada.
+No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, composicion del dataset, ni sobre el uso de RLHF o DPO. La conversion a LiteRT se realizo con litert-torch 0.9.4 y ai-edge-quantizer 0.9.0 para LiteRT 2.2.0, aplicando cuantizacion de rango dinamico (pesos int8, activaciones float) a los dos grafos autoregresivos, que se ejecutan en CPU. En la aplicacion Android, el decodificador de codec se ejecuta en GPU con un mecanismo de respaldo a CPU: al cargar, se compara la salida de la GPU sobre una ventana de prueba con la salida de CPU incluida en la app, y solo se usa la GPU si la correlacion es de 0,99 o superior. El muestreo por defecto usa temperatura 0,7, top-p 0,9 y top-k 50, con un maximo de 512 tramas, y redibujado consciente de repeticiones.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en 23 idiomas, incluidos chino, inglés, japonés, coreano, español, alemán, francés, italiano, ruso, árabe, hindi y cantonés.
-- Clonación de voz zero-shot a partir de un clip de hasta 10 segundos y su transcripción exacta.
-- Generación sin voz de referencia (voz por defecto).
-- Ejecución completamente on-device en Android (Kotlin, LiteRT 2.2.0 CompiledModel API) y en escritorio (Python con ai-edge-litert).
-- Control de muestreo: temperatura, top-p, top-k y semilla configurables; por defecto temperatura 0,7, top-p 0,9, top-k 50 y hasta 512 tramas.
-- Re-draw con conciencia de repetición del repositorio origen.
-- Aceleración de códec en GPU con verificación automática de integridad y fallback a CPU.
-- Caché de pesos empaquetados por XNNPACK en Android para acelerar cargas sucesivas.
-- No se documentan capacidades de tool calling, agentes, visión, audio de entrada (ASR) ni modo thinking.
+- Sintesis de voz (text-to-speech) en 23 idiomas, directamente en dispositivo.
+- Clonacion de voz zero-shot a partir de un clip de hasta 10 segundos y su transcripcion exacta.
+- Sintesis sin voz de referencia (modo sin referencia).
+- Ejecucion el dispositivo movil: grafos int8 sobre CPU (grafos AR) y GPU opcional para el decodificador de codec.
+- Bucle host en Python para escritorio con sampler configurable (temperatura, top-p, top-k, max-new-tokens, seed).
+- Aplicacion Android de ejemplo (Kotlin, LiteRT 2.2.0 CompiledModel API) con grabacion de voz para clonacion y reproduccion directa.
+- Prefill por bloques mediante las firmas prefill_64 y prefill_256, con actualizacion in-place de la KV cache en el slow AR.
+- No se mencionan capacidades de vision, audio de entrada, tool calling ni razonamiento multi-paso; el modelo es exclusivamente de sintesis de voz.
 
 ## Casos de uso
 
-- Accesibilidad en Android: la app de ejemplo sintetiza frases introducidas por el usuario en uno de los dos idiomas voces empaquetadas o en la voz del propio usuario; el factor de tiempo real inferior a 1 (0,853 en Pixel 11 Pro, 0,797 en Galaxy S26) permite leer texto antes de que termine de reproducirse.
-- Clonación de la propia voz para comunicación asistida: el flujo «Record my voice (10 s)» graba al usuario leyendo una frase que la app muestra, usando esa frase como transcripción exacta, y genera después frases nuevas con su timbre, todo sin salida a la nube.
-- Audiolibros y narración offline en 23 idiomas: frases de hasta 49 tokens en Android permiten encadenar párrafos, con muestreo configurable (temperatura, top-p, top-k) para ajustar naturalidad frente a estabilidad.
-- Prototipado de TTS en escritorio: el bucle `audio8_tts_litert.py` con `--threads`, `--temperature`, `--seed` y voces registradas sirve para evaluar voces y comparar muestreo con el ejemplo del modelo origen (temperatura 0,8, top-p 0,95, top-k 50).
-- Integración en aplicaciones móviles sin conectividad: los grafos LiteRT con pesos int8 en CPU y códec en GPU, más la caché de pesos empaquetados (≈365 MB en los móviles medidos), reducen el coste de arranque en cargas repetidas.
-- Asistentes de voz locales y avisos de sistema: la ventana de contexto de 512 tramas (≈23,5 segundos de audio a 46 ms por trama) acota las locuciones a producciones cortas y controladas.
-- Investigación en TTS on-device: el paquete incluye los cinco grafos, el tokenizer, dos voces de referencia y el código de la app, lo que facilita reproducir las mediciones y experimentar con cuantización LiteRT.
+- Accesibilidad en moviles: leer en voz alta texto en pantalla sin conexion, aprovechando que el modelo se ejecuta integramente en el dispositivo con grafos int8 de LiteRT y soporta 23 idiomas.
+- Asistentes de voz sin conexion: integrar la sintesis en asistentes Android que necesiten respuestas habladas privadas, sin enviar texto a la nube, con latencia inferior al tiempo real (RTF de 0,797 medido en Galaxy S26).
+- Clonacion de voz personal en apps de comunicacion: la app Android de ejemplo permite grabar 10 segundos de voz y generar frases en esa misma voz, util para mensajes personalizados o audiolibros caseros.
+- Sistema de notificacion para vehiculos o dispositivos integrados: la ejecucion en CPU con 4 hilos y sin dependencia externa encaja en entornos Linux/Android embebidos con recursos de GPU limitados.
+- Localizacion de contenido en 23 idiomas: generar locuciones en chino, ingles, japones, espanol o arabe desde una misma app para mercados internacionales, aprovechando que las dos voces de referencia incluidas son `en_librispeech_1272` y `ja_funasr_example`.
+- Prototipado y evaluacion en escritorio: el bucle host en Python permite experimentar con parametros de muestreo y comparar salidas antes de desplegar en Android, con requisitos de instalacion minimos (`ai-edge-litert`, `tokenizers`, `soundfile`, `scipy`, `numpy`).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, etc.) en la información disponible. Los únicos datos medidos publicados son de rendimiento en dispositivo, mediana de 6 ejecuciones (2026-11-03), sobre una frase inglesa de 18 tokens:
+No se han publicado resultados de benchmarks en la informacion disponible (no hay tablas de MMLU, HumanEval, GSM8K ni metricas de calidad de voz como MOS o WER). Si existen mediciones de rendimiento de inferencia:
 
-| Dispositivo | Audio generado | Factor de tiempo real (RTF) |
-|---|---|---|
-| Pixel 11 Pro | 5,48 s | 0,853 |
-| Galaxy S26 | 6,36 s | 0,797 |
-
-Se documenta además que, en un Apple M4 Max con ai-edge-litert 2.2.0, generar las tramas de cuatro frases de prueba alcanzó un pico de 2.074,7 MiB de memoria residente, frente a 1.670,6 MiB con la primera versión del grafo lento sin `prefill_64`.
+| Metrica | Valor | Entorno | Fecha |
+|---|---|---|---|
+| Factor de tiempo real (RTF) | 0,797 (mediana de 6 ejecuciones) | Galaxy S26, frase de 18 tokens en ingles | 2026-11-03 |
+| Factores de tiempo real (RTF) | no disponible | Pixel 11 Pro (solo se indica que "habla" la frase) | 2026-11-03 |
+| Memoria residente pico (frames de 4 frases de prueba) | 2.074,7 MiB | Apple M4 Max, ai-edge-litert 2.2.0 | 2026-11-03 |
+| Memoria residente pico con primera version sin prefill_64 | 1.670,6 MiB | Apple M4 Max, ai-edge-litert 2.2.0 | 2026-11-03 |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: no hay cifra oficial de VRAM; en CPU de escritorio se midió un pico de 2.074,7 MiB de memoria residente (Apple M4 Max, ai-edge-litert 2.2.0) generando las tramas de cuatro frases.
-- GPU recomendadas: no se especifican modelos de GPU de servidor; la ruta de GPU documentada es la decodificación del códec en móviles Android (Pixel 11 Pro y Galaxy S26), con fallback automático a CPU.
-- Dispositivos consumer verificados: Pixel 11 Pro (RTF 0,853) y Galaxy S26 (RTF 0,797); en escritorio funciona íntegramente en CPU con 4 hilos por defecto.
-- Opciones de despliegue: app Android (Kotlin, LiteRT 2.2.0 CompiledModel API) bajo `android/`; bucle Python de escritorio con ai-edge-litert, tokenizers (<1), soundfile, scipy, numpy y huggingface_hub. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato TFLite.
-- Almacenamiento y peso: repositorio de 2,1 GB; en móvil, el archivo de caché de pesos empaquetados por XNNPACK ocupa 365.205.496 bytes en Pixel 11 Pro y 365.259.896 bytes en Galaxy S26.
-- Latencia y throughput: los RTF citados (inferiores a 1 en ambos móviles) implican generación más rápida que la reproducción; no se publican cifras de throughput para escritorio.
+- VRAM/ejecucion: el modelo se ejecuta en CPU con los grafos autoregresivos en int8; no se indica VRAM concreta pero si memoria residente en escritorio (2.074,7 MiB pico en Apple M4 Max durante la generacion de cuatro frases de prueba). El tamano del repositorio es 2,1 GB.
+- GPU recomendadas: no hay recomendaciones publicadas para escritorio o servidores; en Android, el decodificador de codec puede ejecutarse en la GPU del telefono (Pixel 11 Pro, Galaxy S26) con respaldo a CPU.
+- En GPU consumer: no se documenta; el pipeline host de Python descrito ejecuta todos los grafos en CPU.
+- Opciones de despliegue: ai-edge-litert (Python, `ai-edge-litert 2.2.0`), LiteRT CompiledModel API en Android (Kotlin), y el bucle host `audio8_tts_litert.py` incluido en el repositorio. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: RTF de 0,797 en Galaxy S26 (6,36 s de audio para una frase de 18 tokens en ingles); 4 hilos en CPU en Android; los grafos de prefill admiten bloques de 64 o 256 posiciones.
+- Cache de pesos: la app Android escribe los pesos empaquetados por XNNPACK una vez en un archivo de cache (`xnnpack/`, 365.205.496 bytes en Pixel 11 Pro y 365.259.896 bytes en Galaxy S26) y lo mapea en cargas posteriores, reduciendo la memoria pico frente a reempaquetar en cada firma.
 
 ## Comparativa con modelos similares
 
-No se han publicado en la información disponible datos comparativos con otros modelos TTS de LiteRT o de tamaños similares. Se resumen las alternativas identificadas en el propio repositorio:
-
-| Modelo | Relación | Parámetros | Contexto / formato | Licencia |
-|---|---|---|---|---|
-| Edge0/Audio8-TTS-Realistic-Air (antes 0.6b) | Modelo origen, sin conversión LiteRT | 0,6b | PyTorch (formato del repositorio origen) | Apache 2.0 (según el repo de conversión) |
-| Audio8-TTS-Preview-0.6b | Base del modelo origen | 0,6b | no disponible | no disponible |
-| Fish Audio S2 Pro | Inspiración arquitectónica (DualAR) | no disponible | no disponible | no disponible |
-
-No se identifican otras alternativas directamente comparables (mismo tamaño y formato LiteRT) en la información proporcionada.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Despliegue | Rendimiento |
+|---|---|---|---|---|---|---|
+| litert-community/Audio8-TTS-Realistic-0.6b | ~0,6b | max 512 tramas de audio (49 tokens de texto en app) | 23 | Apache 2.0 | LiteRT, Android, CPU/GPU | RTF 0,797 en Galaxy S26 |
+| Edge0/Audio8-TTS-Realistic-Air (modelo base) | ~0,6b | no disponible | 23 | no disponible en la informacion proporcionada | no disponible | no disponible |
+| Edge0/Audio8-TTS-Preview-0.6b (base del anterior) | ~0,6b | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Fish Audio S2 Pro (diseno inspirador DualAR) | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La transcripción de la grabación de referencia debe coincidir exactamente con el audio; una transcripción incorrecta degrada la clonación.
-- La model card remite a su sección Limitations para el caso de una voz clonada hablando un idioma distinto al de su grabación; no se detallan aquí sus consecuencias.
-- En la app Android, la longitud de frase está limitada a 49 tokens y la generación a 512 tramas; textos más largos deben trocearse.
-- El re-draw con conciencia de repetición y los parámetros de muestreo por defecto no son los del modelo origen (temperatura 0,8, top-p 0,95, top-k 50 frente a 0,7, 0,9, 50), lo que puede producir diferencias de calidad respecto al original.
-- La ejecución en GPU depende de que la correlación al cargar supere 0,99; si no, cae a CPU sin aviso al usuario final salvo por la documentación.
-- Los grafos AR llevan cuantización int8 en pesos con activaciones float, con impacto no cuantificado en la fidelidad de audio frente al modelo origen.
-- La memoria residente en escritorio depende del número de firmas de prefill empaquetadas por XNNPACK (2.074,7 MiB frente a 1.670,6 MiB con el primer grafo); conviene tenerlo en cuenta en máquinas con poca RAM.
-- No se detallan sesgos lingüísticos ni riesgos de alucinación específicos; como modelo de voz clonada, el uso de voces de terceros exige consentimiento y sujeta a la normativa aplicable.
-- La licencia Apache 2.0 permite uso comercial; el código de la app Android se distribuye bajo MIT.
+- La transcripcion de la grabacion de referencia para la clonacion de voz debe coincidir exactamente con la grabacion; no se documenta tolerancia a errores.
+- El comportamiento de una voz clonada que habla un idioma distinto al de su grabacion de referencia se remite a la seccion Limitations del modelo fuente y no se detalla en la informacion disponible.
+- Maximo de 49 tokens de texto por sintesis en la aplicacion Android; el bucle host acepta hasta 512 tramas (max-new-tokens), lo que limita la longitud de las frases.
+- La cuantizacion int8 con activaciones float puede introducir degradacion de calidad frente al modelo fuente; no hay datos de evaluacion publicados.
+- La calidad de sintesis y clonacion en un idioma concreto, el sesgo de voces de referencia concretas y la robustez ante texto ambiguo o con caracteres especiales son riesgos a evaluar antes de produccion; no hay datos de benchmarks de calidad de voz.
+- La aplicacion Android ejecuta el decodificador de codec en GPU solo si la correlacion con la salida de CPU es de 0,99 o superior; en caso contrario se usa CPU, con mayor coste de computo.
+- El codigo de la app Android tiene licencia MIT, mientras que el modelo y el resto del repositorio usan Apache 2.0; es necesario respetar ambas al distribuir.
+- El repositorio se actualiza con frecuencia (ultima actualizacion el 2026-12-24); conviene fijar versiones de `ai-edge-litert` y de los grafos para reproducibilidad.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/litert-community/Audio8-TTS-Realistic-0.6b
-- Modelo origen: https://huggingface.co/Edge0/Audio8-TTS-Realistic-Air
-- App Android y sus instrucciones: https://huggingface.co/litert-community/Audio8-TTS-Realistic-0.6b/tree/main/android y https://huggingface.co/litert-community/Audio8-TTS-Realistic-0.6b/blob/main/android/README.md
+- Modelo base: https://huggingface.co/Edge0/Audio8-TTS-Realistic-Air
+- Aplicacion Android: https://huggingface.co/litert-community/Audio8-TTS-Realistic-0.6b/tree/main/android
+- Instrucciones Android: https://huggingface.co/litert-community/Audio8-TTS-Realistic-0.6b/blob/main/android/README.md
+- Licencia de la app Android: https://huggingface.co/litert-community/Audio8-TTS-Realistic-0.6b/blob/main/android/LICENSE
+- No se han encontrado papers, blogs, repositorios adicionales ni demos en la busqueda web proporcionada.

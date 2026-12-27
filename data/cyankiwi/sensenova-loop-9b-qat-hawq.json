@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 65,
+  "downloads_30d": 63,
   "trending_score": 0,
   "parameters": 9659531392,
   "parameters_human": "9.66B",
@@ -51,8 +51,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "cyankiwi/SenseNova-Loop-9B-QAT",
+  "renamed_at": "2026-12-27T08:00:58.542Z",
   "benchmarks": [],
   "sources": []
 }

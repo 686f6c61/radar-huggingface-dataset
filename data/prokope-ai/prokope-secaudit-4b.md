@@ -1,91 +1,86 @@
 # ProKope-AI/ProKope-SecAudit-4B
 
 ## Resumen
+ProKope-SecAudit-4B es un modelo de generacion de texto de 4.022 millones de parametros orientado a auditoria de seguridad en codigo, desarrollado por ProKope-AI. Se obtiene mediante ajuste fino (finetune) del modelo base Qwen/Qwen3-4B-Instruct-2507 y esta especializado en deteccion de vulnerabilidades, clasificacion CWE, analisis estatico y propuesta de remediacion automatizada, con salidas estructuradas en JSON.
 
-ProKope-SecAudit-4B es un modelo de lenguaje especializado en auditoría de seguridad de código, desarrollado por ProKope-AI. Se trata de un fine-tuning de Qwen/Qwen3-4B-Instruct-2507 orientado a la detección de vulnerabilidades, clasificación CWE (Common Weakness Enumeration), análisis estático y remediación automatizada, con salida en JSON estructurado.
+El modelo emplea la arquitectura Qwen3 en un transformer denso de aproximadamente 4 mil millones de parametros activos (no es MoE). Esta pensado para integrarse en pipelines de analisis de codigo y flujos DevSecOps donde se requiere identificar patrones vulnerables y generar parches de forma conversacional, con soporte de tool calling propio de la familia base.
 
-El modelo resuelve un problema concreto: integrar capacidades de revisión de seguridad dentro de pipelines de desarrollo sin depender exclusivamente de herramientas SAST tradicionales basadas en reglas. Al estar construido sobre un modelo conversacional de 4.000 millones de parámetros, permite interactuar en lenguaje natural con el código auditado y devolver resultados parseables por máquina.
-
-Su relevancia radica en la combinación de tamaño reducido (desplegable en GPU de consumo), licencia Apache 2.0 y un enfoque específico en seguridad de aplicaciones, un nicho poco cubierto por modelos generalistas. El acceso al repositorio está restringido (gated) en Hugging Face y requiere aceptar las condiciones de uso.
+Es relevante en este momento porque los modelos especializados en seguridad suelen ser de gran tamano y dificiles de desplegar, mientras que esta variante de 4B busca ofrecer capacidades de auditoria en hardware mas modesto. El acceso es restringido (gated) y la licencia es propietaria (`prokope-proprietary`, etiquetada como `other`), lo que condiciona su uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen3) |
-| Parametros totales | 4.022.468.096 (aproximadamente 4B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones GGUF/AWQ no documentadas) |
-| Idiomas soportados | ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Arquitectura | Transformer (familia Qwen3, denso) |
+| Parametros totales | 4.022.468.096 (~4,02 B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en) |
+| Licencia | `prokope-proprietary` (etiqueta Hub: `other`), acceso restringido (gated) |
+| Formato de pesos | safetensors (repo de 8,1 GB, libreria transformers) |
 
 ## Arquitectura y entrenamiento
+El modelo es un ajuste fino supervisado sobre Qwen/Qwen3-4B-Instruct-2507, un transformer denso de la familia Qwen3. Los metadatos del Hub indican `base_model:finetune:Qwen/Qwen3-4B-Instruct-2507`, por lo que hereda la arquitectura y el tokenizador del modelo base. La informacion disponible no detalla hiperparametros de ajuste, regimen de entrenamiento ni la longitud de contexto nativa resultante.
 
-El modelo hereda la arquitectura de Qwen3-4B-Instruct-2507, un transformer decoder-only con atención completa y mecanismos de razonamiento conversacional propios de la familia Qwen3. El fine-tuning se realizó sobre el checkpoint instruct de 2507, lo que aporta capacidades base de instrucción, tool calling y generación estructurada.
-
-Los datasets de ajuste identificados en los metadatos son `hitoshura25/cvefixes`, `ismailtasdelen/SecureCodePairs` y `colin/PrimeVul`, todos ellos corpus orientados a pares código vulnerable / código corregido y a clasificación de debilidades CWE. No se han publicado detalles sobre número de tokens de entrenamiento, composición exacta del dataset, uso de RLHF/DPO ni hiperparámetros de ajuste. La salida estructurada en JSON sugiere un entrenamiento orientado a formato, aunque no se especifica la técnica empleada.
+En cuanto a datos, las etiquetas del Hub referencian tres conjuntos de datos: `hitoshura25/cvefixes` (parches CVE), `ismailtasdelen/SecureCodePairs` (pares de codigo seguro/inseguro) y `colin/PrimeVul` (corpus de vulnerabilidades en Python). No se especifica el volumen de tokens, la composicion exacta del dataset final ni si se aplico RLHF o DPO. El modelo esta marcado con la etiqueta `eval-results`, pero los resultados no se detallan en la informacion proporcionada.
 
 ## Capacidades
-
-- Detección de vulnerabilidades en código fuente y clasificación según CWE.
-- Análisis estático asistido por lenguaje natural sobre fragmentos de código.
-- Remediación automatizada: propuesta de parches y código corregido.
-- Generación de salida en JSON estructurado, apta para consumo programático.
-- Modo conversacional multi-turno para refinar hallazgos o preguntar sobre un fragmento.
-- Capacidades heredadas de Qwen3-4B-Instruct-2507: generación de texto, razonamiento, código y matemáticas básicas.
-- Soporte de tool calling / function calling (heredado del modelo base).
-- Capacidades de agente y razonamiento multi-paso (heredadas del modelo base).
-- Capacidad multilingüe limitada al inglés según los metadatos del Hub.
+- Generacion de texto y razonamiento conversacional heredados del modelo base instruido.
+- Deteccion de vulnerabilidades en codigo (etiqueta `vulnerability-detection`).
+- Clasificacion y mapeo a CWE (Common Weakness Enumeration).
+- Analisis estatico asistido (`static-analysis`).
+- Remediatizacion automatizada: propuesta de parches seguros (`automated-remediation`).
+- Salidas en JSON estructurado para facilitar integracion programatica (`structured-json`).
+- Soporte de tool calling / function calling segun las capacidades del modelo base Qwen3.
+- Razonamiento en multiples pasos para tareas de auditoria y agentes, dentro de las capacidades de la familia base.
+- Multilingue limitado al ingles en el ajuste; el modelo base Qwen3 tiene soporte multilingue amplio, pero la ficha lo marca como `en`.
 
 ## Casos de uso
-
-- Revisión de pull requests en CI/CD: el modelo se invoca sobre el diff de cada PR y devuelve un JSON con hallazgos CWE, severidad y parche sugerido, integrándose como paso de gate antes del merge.
-- Auditoría de código legacy: análisis por lotes de repositorios antiguos para inventariar debilidades conocidas (inyección SQL, XSS, deserialización insegura) y priorizar remediaciones.
-- Asistente de desarrollo en IDE: integrado vía endpoint compatible con TGI, responde consultas del desarrollador sobre seguridad de un fragmento concreto y propone alternativas seguras.
-- Generación de informes de cumplimiento: a partir de los JSON de hallazgos se construyen informes mapeados a CWE para auditorías internas o revisiones de proveedores.
-- Formación y concienciación: el modo conversacional permite explicar por qué un fragmento es vulnerable y cómo se explota, útil en programas de secure coding.
-- Triage de alertas SAST: el modelo actúa como segunda opinión sobre alertas generadas por herramientas clásicas, reduciendo falsos positivos mediante razonamiento contextual.
-- Remediación asistida en pipelines de parcheo: dado un hallazgo, el modelo genera el parche y un test de regresión que valida la corrección.
+- Revision automatica en pull requests: el modelo puede analizar diffs de codigo y emitir hallazgos con identificador CWE en JSON, integrándose en gateways como GitHub Actions o GitLab CI para bloquear merges con vulnerabilidades.
+- Triaje de vulnerabilidades en pipelines SAST: clasificar alertas de herramientas como Semgrep o SonarQube y reducir falsos positivos recomendando si un hallazgo es explotable.
+- Generacion de parches de seguridad: a partir de un fragmento vulnerable, proponer una version corregida junto con su justificacion, aprovechando el entrenamiento en `cvefixes` y `SecureCodePairs`.
+- Asistente de formacion para desarrolladores: chat multi-turno que explica por que un fragmento de codigo es inseguro y como remediarlo, en un entorno de e-learning interno.
+- Auditoria de codigo Python heredado: el modelo esta entrenado con `PrimeVul`, un corpus centrado en Python, por lo que encaja en revisiones de bases de codigo Python con bajo mantenimiento.
+- Enriquecimiento de inventarios de deuda tecnica: generacion de metadata estructurada (CWE, severidad sugerida, remediation) para poblar tableros de seguridad.
+- Asistente en IDE o pre-commit hook: para senalar patrones peligrosos en local antes de enviar cambios, dado su tamano de 4B apto para entornos con GPU de consumo.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye la etiqueta `eval-results`, pero no se han detallado métricas concretas (por ejemplo, precisión de detección CWE, F1 en PrimeVul o tasas de falsos positivos) en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. El modelo incluye la etiqueta `eval-results` en el Hub, pero no se acompanan cifras de MMLU, HumanEval, GSM8K ni de benchmarks especificos de seguridad en la informacion proporcionada.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 8-9 GB para pesos, más overhead de KV cache (el repositorio ocupa 8,1 GB).
-- VRAM estimada en cuantización 8 bits: aproximadamente 4-5 GB; en 4 bits: aproximadamente 2,5-3 GB (estimaciones genéricas para un modelo de 4B; no confirmadas por el autor).
-- GPU recomendadas para producción: A100 40GB, H100, L40S o A10G para servir con concurrencia.
-- GPU de consumo: cabe en RTX 4090, RTX 3090, RTX 4080 y, con cuantización 4 bits, en GPUs de 8 GB como RTX 3070 o RTX 4060.
-- Opciones de despliegue: transformers, Text Generation Inference (TGI, etiqueta `text-generation-inference` en el Hub), endpoints compatibles; llama.cpp/Ollama no están documentados oficialmente pero serían viables si se generan cuantizaciones GGUF.
-- Latencia y throughput: no disponibles.
+- VRAM estimada en fp16/bf16: aproximadamente 8 GB solo de pesos (4,02 B x 2 bytes), mas overhead de KV cache y activaciones.
+- En cuantizacion de 8 bits: entorno de 4-5 GB de VRAM.
+- En cuantizacion de 4 bits: entorno de 2,5-3 GB de VRAM (viable en GPU de consumo).
+- GPU adecuadas: cabe con holgura en GPU de 16-24 GB como RTX 4090, RTX A5000 o L4; tambien en A10G, A100 y H100 para despliegues con batching.
+- Compatible con GPU de consumo: si, en tarjetas con 8 GB o mas en fp16, y en tarjetas de 4-6 GB usando cuantizacion de 4 bits.
+- Opciones de despliegue: transformers nativo (libreria declarada), text-generation-inference (`text-generation-inference` y `endpoints_compatible` en los tags) y serving en Hugging Face Inference Endpoints. No se confirma compatibilidad con llama.cpp, Ollama ni vLLM.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Nota: el acceso es gated, por lo que el despliegue requiere aceptar las condiciones del repositorio en Hugging Face.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ProKope-SecAudit-4B | 4B | no disponible | Auditoría de seguridad de código, CWE, remediación | Apache 2.0 | Gated en HF |
-| Qwen3-4B-Instruct-2507 (base) | 4B | no disponible | Propósito general, instruct | Apache 2.0 | Público en HF |
-| Modelos generalistas de 7-8B (p. ej. Llama 3.1 8B Instruct) | 8B | 128K (Llama 3.1) | Propósito general | Llama Community License | Público en HF |
-| Herramientas SAST clásicas (Semgrep, CodeQL) | no aplica | no aplica | Análisis estático basado en reglas | Variable (open source / comercial) | Público |
+| ProKope-SecAudit-4B | 4,02 B (denso) | No disponible | Auditoria de seguridad, CWE, remediacion | Propietaria (`prokope-proprietary`), gated | Restringida en HF |
+| Qwen/Qwen3-4B-Instruct-2507 (modelo base) | ~4 B | No disponible en la ficha | Uso general, instrucciones | Segun la licencia de Qwen3 | Publico en HF |
+| Modelos generalistas de codigo de ~3-7 B | Variable | Variable | Codigo general, sin foco CWE | Variable | Publicos |
 
-La comparativa con modelos específicos de seguridad de código de tamaño similar no está disponible en la información proporcionada. Frente a su modelo base, ProKope-SecAudit-4B añade especialización en CWE y salida JSON; frente a SAST clásico, aporta razonamiento en lenguaje natural y remediación, a costa de menor determinismo y mayor coste computacional.
+La comparacion con otras alternativas especificas de seguridad de tamano similar no esta disponible en la informacion proporcionada. El modelo base Qwen3-4B-Instruct-2507 es el referente inmediato y, al ser de acceso publico, permite valorar si la especializacion justifica la restriccion de acceso del ajuste fino.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no documentados por el autor; al entrenarse sobre datasets de CVEs y pares seguros/inseguros, puede sobrerrepresentar patrones frecuentes en esos corpus y pasar por alto vulnerabilidades menos comunes.
-- Riesgo de alucinación: como todo LLM, puede inventar CWEs, referencias CVE o parches que no compilan; los hallazgos deben validarse con tests y revisión humana.
-- Limitaciones de contexto e idioma: solo inglés según metadatos; la longitud de contexto no está documentada, lo que dificulta planificar análisis de ficheros grandes.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el acceso al repositorio es gated y requiere aceptar condiciones adicionales en Hugging Face que deben revisarse antes de desplegar en producción.
-- Caveats para producción: no se han publicado benchmarks ni evaluaciones independientes; el número de descargas (4) y likes (0) indica un modelo muy reciente y poco validado por la comunidad. No se documentan cuantizaciones oficiales ni recetas de despliegue.
-- El modelo está entrenado para seguridad de código; usarlo como asistente general puede dar resultados inferiores a su base Qwen3-4B.
+- Licencia propietaria (`prokope-proprietary`) con acceso restringido (gated): no se permite uso comercial libre sin aceptar las condiciones de ProKope-AI.
+- Solo declarado para ingles (`en`): el rendimiento en castellano no esta garantizado aunque el modelo base sea multilingue.
+- Riesgo de falsos negativos y falsos positivos en deteccion de vulnerabilidades: como cualquier modelo generativo, puede alucinar CWEs o parches incorrectos que introduzcan nuevos bugs.
+- La generacion de parches automatizados requiere revision humana antes de aplicar cambios en produccion.
+- No se han publicado cifras de benchmark, por lo que no hay evidencia cuantitativa de precision en deteccion de vulnerabilidades.
+- Longitud de contexto no documentada: no es posible asegurar el analisis de ficheros muy grandes sin chunking previo.
+- El modelo se limita a analisis textual de codigo; no ejecuta pruebas dinamicas ni fuzzing.
+- Desconocimiento de si se aplicaron mecanismos de alineacion/seguridad especificos durante el finetune (RLHF/DPO no documentados).
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/ProKope-AI/ProKope-SecAudit-4B
+- Modelo en Hugging Face: https://huggingface.co/ProKope-AI/ProKope-SecAudit-4B
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Dataset CVEfixes: https://huggingface.co/datasets/hitoshura25/cvefixes
-- Dataset SecureCodePairs: https://huggingface.co/datasets/ismailtasdelen/SecureCodePairs
-- Dataset PrimeVul: https://huggingface.co/datasets/colin/PrimeVul
+- Dataset CVEfixes (referenciado): https://huggingface.co/datasets/hitoshura25/cvefixes
+- Dataset SecureCodePairs (referenciado): https://huggingface.co/datasets/ismailtasdelen/SecureCodePairs
+- Dataset PrimeVul (referenciado): https://huggingface.co/datasets/colin/PrimeVul

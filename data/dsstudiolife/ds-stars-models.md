@@ -2,49 +2,55 @@
 
 ## Resumen
 
-DS-STARS Models no es un modelo de lenguaje generativo, sino un repositorio de almacenamiento de respaldo ("mirror") que agrupa pesos en formato ONNX y bibliotecas nativas utilizadas por la aplicacion de seleccion de fotos DS-STARS, desarrollada por DS.STUDIO (usuario `dsstudiolife`). El repositorio contiene un conjunto heterogeneo de modelos de vision por computador: detectores YOLO11 de Ultralytics, el codificador visual de CLIP ViT-L/14 de OpenAI, DINOv2-L de Meta, el modelo de reconocimiento facial LVFace-B de ByteDance, junto con runtime de ONNX Runtime y bibliotecas redistribuibles de NVIDIA CUDA, cuDNN y TensorRT.
+`dsstudiolife/ds-stars-models` no es un modelo de lenguaje propiamente dicho, sino un repositorio de respaldo de pesos en formato ONNX para la aplicacion de seleccion de fotos DS-STARS (DS.STUDIO). El autor, dsstudiolife, lo mantiene como espejo de dependencias que la aplicacion descarga primero de fuentes oficiales (PyPI de NVIDIA y Hugging Face de los autores originales) y a las que recurre cuando esas fuentes no estan disponibles. El repositorio ocupa 8,7 GB y se actualizo por ultima vez el 26 de diciembre de 2026.
 
-El proposito del repositorio es servir como fuente secundaria cuando los origenes oficiales (PyPI de NVIDIA, Hugging Face de los autores originales) no estan disponibles, con verificacion de integridad mediante SHA-256 para cada archivo. El tamano total del repositorio es de 8,6 GB y la licencia declarada es `other`, dado que agrega componentes con licencias dispares (AGPL-3.0, MIT, Apache-2.0 y licencias propietarias de NVIDIA). No se trata de un modelo entrenado por el autor ni de un unico artefacto desplegable, sino de un paquete de dependencias para una aplicacion de escritorio.
+El contenido son pesos de terceros: YOLO11x para deteccion de objetos, CLIP ViT-L/14 (solo la torre visual), DINOv2-L, LVFace-B de ByteDance para reconocimiento facial y RetinaFace R34 para deteccion de rostros, ademas de bibliotecas nativas de ONNX Runtime, CUDA, cuDNN y TensorRT para Windows. Es relevante porque permite reproducir el pipeline de clasificacion y seleccion fotografica de la aplicacion sin depender de la disponibilidad de cada fuente original, verificando cada archivo por SHA-256.
 
-Su relevancia practica es limitada fuera del ecosistema DS-STARS: no existe model card tecnica con especificaciones de entrenamiento, parametros o rendimiento, y la documentacion disponible esta en ucraniano y se centra en la procedencia y licencia de cada archivo.
+No incluye ningun modelo generativo de texto ni un pipeline de Hugging Face declarado: la tarjeta no indica tarea, idiomas ni parametros. Cualquier uso en produccion exige revisar individualmente la licencia de cada componente, ya que el repositorio agrupa modelos con licencias distintas (AGPL-3.0, MIT, Apache-2.0 y licencias propietarias de NVIDIA).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conjunto heterogeneo de modelos de vision (YOLO11, CLIP ViT-L/14, DINOv2-L, LVFace-B) en ONNX |
-| Parametros totales | No disponible (varia por componente; repo de 8,6 GB) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelos de vision, no de lenguaje) |
-| Tipos de cuantizacion | FP32 y FP16 (`*-fp16.onnx` para GPU) |
-| Idiomas soportados | No disponible (modelos de vision; sin capacidades linguisticas declaradas) |
-| Licencia | `other` (agregado: AGPL-3.0, MIT, Apache-2.0, licencias NVIDIA) |
-| Formato de pesos | ONNX, DLL nativas (ONNX Runtime, CUDA, cuDNN, TensorRT) |
+| Arquitectura | Coleccion heterogenea de modelos ONNX: YOLO11x (deteccion), CLIP ViT-L/14 (vision), DINOv2-L (encoder visual), LVFace-B (reconocimiento facial), RetinaFace R34 (deteccion de rostros) |
+| Parametros totales | No disponible (no se declara el conteo por componente) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | FP32 y FP16 (`*-fp16.onnx` con pesos de media precision) |
+| Idiomas soportados | No disponible |
+| Licencia | `other`: compuesta por AGPL-3.0 (YOLO11), MIT (CLIP ViT-L/14, LVFace-B, RetinaFace R34, ONNX Runtime), Apache-2.0 (DINOv2-L) y licencias redistribuibles de NVIDIA (CUDA 13.0, cuDNN 9.24, TensorRT 10.16) |
+| Formato de pesos | ONNX; bibliotecas nativas Windows (`onnxruntime_providers_*.dll`, `cu*.dll`, `nvJitLink*.dll`, `cudnn*.dll`, `nvinfer*.dll`, `nvonnxparser*.dll`) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no define una arquitectura propia ni un proceso de entrenamiento unificado. Cada componente procede de un proyecto distinto y conserva su arquitectura original: YOLO11x de Ultralytics para deteccion de objetos, el encoder visual de CLIP ViT-L/14 de OpenAI para representaciones imagen-texto, DINOv2-L de Meta para caracteristicas visuales auto-supervisadas y LVFace-B (entrenado sobre Glint360K) de ByteDance para reconocimiento facial. Todos se distribuyen exportados a ONNX, con variantes en FP32 y FP16 para ejecucion en GPU.
+El repositorio no aporta modelos entrenados por el autor ni informacion sobre datos de entrenamiento, iteraciones de RLHF/DPO o innovaciones propias. Agrupa artefactos de inferencia exportados a ONNX por terceros:
 
-El valor tecnico del repositorio reside en la infraestructura de ejecucion: incluye `onnxruntime_providers_*.dll` de ONNX Runtime 1.31 (compilacion `pyke ort`) y las bibliotecas redistribuibles de NVIDIA CUDA 13.0, cuDNN 9.24 y TensorRT 10.16, necesarias para aceleracion por GPU en Windows. No se documenta ninguna innovacion de entrenamiento, dataset propio ni tecnica de inferencia mas alla del empaquetado y la verificacion por SHA-256.
+- `yolo11x*.onnx`: YOLO11 en su variante extra-large, exportado desde Ultralytics a ONNX, licencia AGPL-3.0.
+- `clip-vit-l14-vision*.onnx`: unicamente la torre visual de CLIP ViT-L/14 de OpenAI, licencia MIT.
+- `dinov2-large*.onnx`: DINOv2-L de Meta, licencia Apache-2.0.
+- `LVFace-B_Glint360K.onnx`: modelo de reconocimiento facial de ByteDance, licencia MIT.
+- `retinaface-r34.onnx`: RetinaFace con backbone ResNet-34, procedente de `yakhyo/retinaface-pytorch` v0.0.1, licencia MIT (`LICENSE-retinaface.txt`).
+- Bibliotecas de ejecucion: ONNX Runtime 1.31 (compilacion pyke ort), CUDA 13.0, cuDNN 9.24 y TensorRT 10.16 en su distribucion redistribuible para Windows.
+
+El pipeline de la aplicacion combina deteccion de rostros y objetos con embeddings visuales y reconocimiento facial, un esquema tipico de filtrado y agrupacion de fotografias. Las variantes `*-fp16.onnx` existen para reducir memoria y acelerar la inferencia en GPU.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes mediante YOLO11x (clases COCO, uso generico de vision).
-- Extraccion de embeddings imagen-texto con CLIP ViT-L/14 (vision).
-- Extraccion de caracteristicas visuales auto-supervisadas con DINOv2-L.
-- Reconocimiento e identificacion facial con LVFace-B entrenado sobre Glint360K.
-- Ejecucion acelerada en GPU via ONNX Runtime con providers CUDA y TensorRT.
-- Verificacion de integridad de archivos mediante SHA-256.
-- No soporta generacion de texto, razonamiento, codigo, tool calling ni agentes.
+- Deteccion de objetos en imagenes mediante YOLO11x en ONNX.
+- Extraccion de embeddings visuales con la torre visual de CLIP ViT-L/14 y DINOv2-L, utiles para similitud, clustering y busqueda de imagenes.
+- Deteccion de rostros con RetinaFace R34 y reconocimiento/verificacion facial con LVFace-B entrenado sobre Glint360K.
+- Ejecucion en Windows con ONNX Runtime y aceleracion por CUDA, cuDNN y TensorRT.
+- Verificacion de integridad de cada archivo mediante SHA-256 antes de usarlo.
+- No ofrece generacion de texto, razonamiento, codigo, tool calling, agentes ni capacidades multilingues.
 
 ## Casos de uso
 
-- Seleccion automatica de fotos en la aplicacion DS-STARS: el pipeline combina deteccion (YOLO11), embeddings (CLIP/DINOv2) y reconocimiento facial (LVFace-B) para puntuar y filtrar imagenes; el repositorio actua como fuente de respaldo si los origenes oficiales fallan.
-- Despliegue offline en entornos sin acceso a PyPI o Hugging Face: al incluir runtime y bibliotecas CUDA/TensorRT, permite montar el stack de inferencia sin descargas adicionales.
-- Clasificacion y agrupacion de imagenes por similitud visual: los embeddings de CLIP y DINOv2 permiten clustering y busqueda por similitud sobre catalogos fotograficos.
-- Indexado y organizacion de archivos fotograficos por persona: LVFace-B facilita agrupar fotos por identidad en bibliotecas personales.
-- Prototipado de pipelines de vision en ONNX Runtime con aceleracion TensorRT: util como referencia de versiones compatibles (CUDA 13.0, cuDNN 9.24, TensorRT 10.16, ORT 1.31).
-- Auditoria de licencias y procedencia de dependencias: la tabla del README documenta origen y licencia de cada archivo, util en revisiones de cumplimiento en entornos corporativos.
+- Seleccion automatica de fotografias: el pipeline descarta tomas desenfocadas o sin sujeto usando deteccion con YOLO11x y deteccion de rostros con RetinaFace R34 antes de aplicar criterios de calidad.
+- Agrupacion de personas en un album: los embeddings de LVFace-B permiten clusterizar caras y separar a distintos individuos dentro de un lote de fotos.
+- Busqueda visual por similitud: los vectores de CLIP ViT-L/14 o DINOv2-L permiten recuperar imagenes parecidas a una consulta o detectar duplicados casi identicos.
+- Instalacion sin acceso a fuentes externas: el repositorio actua como espejo de respaldo cuando PyPI de NVIDIA o los repositorios originales de Hugging Face no responden, manteniendo operativa la aplicacion.
+- Despliegue en estaciones de trabajo con GPU: las variantes `*-fp16.onnx` y los binarios de TensorRT y CUDA permiten ejecutar la inferencia en Windows con aceleracion por hardware y menor huella de memoria.
+- Auditoria y trazabilidad de dependencias: al documentar origen y licencia de cada archivo, el repositorio facilita revisiones de cumplimiento en entornos corporativos donde se exige conocer la procedencia de los pesos.
 
 ## Benchmarks y rendimiento
 
@@ -52,39 +58,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma agregada; depende del componente cargado. El repositorio completo ocupa 8,6 GB en disco, pero la inferencia se ejecuta componente a componente.
-- GPU recomendadas: cualquiera compatible con CUDA 13.0 y TensorRT 10.16 (las bibliotecas incluidas apuntan a GPUs NVIDIA modernas); no se especifican modelos concretos.
-- GPU de consumo: las variantes `*-fp16.onnx` estan pensadas para tarjetas graficas, pero no se indica si caben en GPUs de consumo como RTX 4090 o inferiores.
-- Opciones de despliegue: ONNX Runtime 1.31 con providers CUDA/TensorRT (incluidos en el repo); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de vision ONNX.
+- VRAM estimada: no disponible de forma agregada. El repositorio pesa 8,7 GB, pero incluye bibliotecas nativas (CUDA, cuDNN, TensorRT) y varios modelos independientes; los pesos FP16 reducen aproximadamente a la mitad la memoria respecto a FP32.
+- GPU recomendadas: no disponibles en la informacion proporcionada; el conjunto de binarios apunta a GPU NVIDIA compatibles con CUDA 13.0 y TensorRT 10.16.
+- Cabe en GPU de consumo: no se especifica; depende del componente que se cargue en cada momento y de si se usan las variantes FP16.
+- Opciones de despliegue: ONNX Runtime (con proveedores CUDA/TensorRT en Windows) es la unica via documentada por el autor; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a estos modelos.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Aspecto | DS-STARS Models | Ultralytics YOLO11 (oficial) | OpenAI CLIP ViT-L/14 (oficial) |
-|---|---|---|---|
-| Tipo | Repositorio mirror multi-modelo | Modelo de deteccion | Modelo imagen-texto |
-| Formato | ONNX + DLLs | PyTorch / ONNX | PyTorch / ONNX |
-| Licencia | `other` (agregado) | AGPL-3.0 | MIT |
-| Mantenimiento | Mirror sin versionado tecnico | Activo, con releases | Publicado, sin updates |
-| Uso recomendado | Respaldo offline para DS-STARS | Uso directo en produccion | Uso directo en investigacion |
-
-Como alternativa equivalente no existe un mirror publico comparable documentado; la recomendacion general es acudir a los repositorios oficiales de cada componente salvo que se necesite el paquete offline.
+No disponible. El repositorio no define un modelo propio comparable, sino que agrupa pesos de terceros; la comparativa relevante seria la de cada componente (YOLO11x, CLIP ViT-L/14, DINOv2-L, LVFace-B, RetinaFace R34) frente a sus respectivas alternativas, datos que no se incluyen en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo entrenado por el autor: no hay model card tecnica, datos de entrenamiento ni evaluacion de rendimiento.
-- La licencia `other` agrega componentes con licencias incompatibles entre si; en particular, YOLO11 esta bajo AGPL-3.0, lo que impone obligaciones de copyleft en uso comercial o distribuido.
-- Las bibliotecas de NVIDIA (CUDA, cuDNN, TensorRT) se rigen por licencias propietarias de NVIDIA con restricciones de redistribucion; su inclusion en un repo publico debe revisarse legalmente.
-- Documentacion unicamente en ucraniano; no hay version en castellano ni en ingles.
-- Sin garantias de actualizacion ni soporte: 0 descargas y 0 likes en el momento de la consulta, y fechas de creacion/actualizacion en 2026 que conviene verificar.
-- Riesgo de dependencia de versiones concretas (CUDA 13.0, cuDNN 9.24, TensorRT 10.16, ORT 1.31) que pueden quedar obsoletas o incompatibles con drivers mas antiguos.
-- No apto para tareas de lenguaje, razonamiento o generacion de texto.
+- No es un modelo de lenguaje: no debe evaluarse ni usarse como tal.
+- License `other` agregada: YOLO11 esta bajo AGPL-3.0, lo que impone obligaciones de copyleft si se distribuye la aplicacion que lo integra; CLIP, LVFace-B y RetinaFace son MIT; DINOv2-L es Apache-2.0; los binarios de NVIDIA se rigen por sus propias licencias redistribuibles.
+- La tarjeta esta redactada en ucraniano y no documenta parametros, tarea, idiomas ni metricas; la informacion tecnica es insuficiente para evaluar calidad.
+- Repositorio sin descargas ni likes (0/0) y creado el 21 de diciembre de 2026, por lo que no hay evidencia de uso ni de mantenimiento prolongado.
+- Los archivos llevan verificacion SHA-256, pero los hashes no aparecen en la informacion disponible; sin ellos no es posible validar la integridad.
+- Dependencia de Windows y de versiones muy concretas de CUDA (13.0), cuDNN (9.24) y TensorRT (10.16), lo que complica la portabilidad a Linux u otras versiones de drivers.
+- LVFace-B incorpora reconocimiento facial: su uso implica tratamiento de datos biometricos y obligaciones normativas (RGPD y regulacion europea de IA) que el repositorio no aborda.
+- No se especifican sesgos, tasas de alucinacion ni limitaciones de idioma porque no aplican a modelos generativos, pero tampoco hay evaluacion de sesgo en los componentes de vision.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/dsstudiolife/ds-stars-models
-- Ultralytics YOLO11: https://github.com/ultralytics/ultralytics
-- OpenAI CLIP: https://github.com/openai/CLIP
-- Meta DINOv2: https://github.com/facebookresearch/dinov2
-- ByteDance LVFace: no disponible (sin enlace en la informacion proporcionada)
-- ONNX Runtime: https://github.com/microsoft/onnxruntime
+- Ultralytics YOLO11 (licencia AGPL-3.0): no se proporciona enlace en la informacion disponible
+- OpenAI CLIP ViT-L/14 (mitad visual, licencia MIT): no se proporciona enlace en la informacion disponible
+- Meta DINOv2-L (licencia Apache-2.0): no se proporciona enlace en la informacion disponible
+- ByteDance LVFace (licencia MIT): no se proporciona enlace en la informacion disponible
+- `yakhyo/retinaface-pytorch` v0.0.1 (licencia MIT): no se proporciona enlace en la informacion disponible
+- ONNX Runtime 1.31 (compilacion pyke ort, licencia MIT): no se proporciona enlace en la informacion disponible
+- CUDA 13.0, cuDNN 9.24 y TensorRT 10.16 (redistribuibles de NVIDIA): no se proporciona enlace en la informacion disponible

@@ -2,93 +2,93 @@
 
 ## Resumen
 
-`gelatina-stream/gelatina-models` no es un modelo único, sino un repositorio agregador de 2,9 GB que empaqueta las copias de modelos abiertos que la extensión de navegador Gelatina descarga en su primera ejecución. El repositorio lo mantiene el proyecto gelatina-stream y reúne, en formato ONNX, componentes de traducción, reconocimiento automático de voz (ASR), síntesis de voz (TTS) y verificación de hablante, cada uno con su propia licencia.
+`gelatina-stream/gelatina-models` no es un modelo individual, sino un repositorio agregado publicado por el proyecto Gelatina que agrupa copias de terceros de varios modelos abiertos en formato ONNX. El repositorio funciona como espejo de los artefactos que la extension de navegador Gelatina descarga la primera vez que se ejecuta: modelos de traduccion de Firefox Translations, conversiones ONNX de Whisper (variantes base, small y large-v3-turbo), el modelo de texto a voz Supertonic en sus versiones 2 y 3, y el extractor de embeddings de voz WeSpeaker VoxCeleb ResNet34.
 
-Los componentes incluidos son los modelos de traducción de Firefox Translations (Mozilla, MPL-2.0), conversiones ONNX de Whisper base y small de OpenAI (MIT), versiones modificadas por Gelatina de Whisper base y large-v3-turbo (MIT), Supertonic 2 para TTS (OpenRAIL-M) y WeSpeaker ResNet34 para embeddings de voz (CC BY 4.0). El pipeline declarado en Hugging Face es `translation`, aunque el repositorio cubre además ASR y TTS.
+La relevancia de este repositorio es logistica: centraliza todos los artefactos en un unico lugar con un tamano total de 3,3 GB y separa cada conjunto bajo su propia licencia, ya que convive MPL-2.0, MIT, OpenRAIL-M y CC BY 4.0. Incluye modificaciones propias de Gelatina sobre los grafos ONNX de Whisper y Supertonic (conversion a fp16, cuantizacion a enteros de 8 bits y simplificacion de operadores de atencion), pero sin reentrenar los pesos originales.
 
-Su relevancia es logística más que algorítmica: sirve como espejo reproducible y offline de un conjunto de modelos pequeños orientados a ejecución local en el navegador, con modificaciones concretas en los grafos ONNX de Whisper para aceptar audio de menos de 30 segundos y reducir el coste de las operaciones de atención.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Varias: transformer encoder-decoder (Whisper, Firefox Translations), TTS neuronal (Supertonic 2), red convolucional ResNet34 con embeddings (WeSpeaker) |
-| Parámetros totales | No disponible (agregado de varios modelos; Whisper base ~74 M, Whisper small ~244 M, Whisper large-v3-turbo ~809 M) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (en Whisper, ventana de audio de 30 s; las variantes de Gelatina aceptan menos de 30 s) |
-| Tipos de cuantización | ONNX en FP32, FP16 (Supertonic 2 convertido a half precision) y productos 4-bit con enteros de 8 bits en la atención de `whisper-large-v3-turbo` |
-| Idiomas soportados | No disponible (Whisper es multilingüe; Firefox Translations cubre varios pares de idiomas; no se detalla la lista) |
-| Licencia | Varias por carpeta: MPL-2.0, MIT, OpenRAIL-M, CC BY 4.0 |
-| Formato de pesos | ONNX (`.onnx`) |
+| Arquitectura | No aplica (agregado de varios modelos: Whisper encoder-decoder, Supertonic TTS, WeSpeaker ResNet34, modelos de traduccion de Mozilla) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (Whisper procesa ventanas de audio de hasta 30 s) |
+| Tipos de cuantizacion | Enteros de 8 bits (Supertonic 3 latent denoiser y operaciones de Whisper large-v3-turbo), fp16 en Supertonic 2 y 3; el resto en su precision original |
+| Idiomas soportados | No disponible formalmente; Whisper y los modelos de traduccion de Mozilla son multilingues, Supertonic se documenta como TTS multilingue |
+| Licencia | Varias por carpeta: MPL-2.0 (firefox-translations), MIT (Whisper), OpenRAIL-M (Supertonic 2 y 3), CC BY 4.0 (WeSpeaker); etiqueta de repo: other / several |
+| Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena modelos propios: redistribuye artefactos ya entrenados por terceros. Whisper (OpenAI) es un transformer encoder-decoder con atención completa sobre ventanas de audio de 30 segundos, entrenado con datos de audio etiquetado a gran escala; las conversiones a ONNX las realiza onnx-community y Gelatina aplica modificaciones posteriores. Firefox Translations es el sistema de traducción neuronal de Mozilla, empaquetado para inferencia local en el navegador. Supertonic 2 es un modelo de síntesis de voz de Supertone Inc. y WeSpeaker ResNet34-LM es un extractor de embeddings de hablante entrenado sobre VoxCeleb.
+El repositorio agrega modelos heterogeneos preentrenados por terceros, sin entrenamiento nuevo por parte de Gelatina. Whisper, de OpenAI, es un modelo encoder-decoder transformer para reconocimiento automatico de voz convertido a ONNX por onnx-community; las copias modificadas en `gelatina/whisper-*` aceptan audio de menos de 30 s en el grafo del encoder y, en `whisper-large-v3-turbo`, consolidan cada atencion en un unico operador `MultiHeadAttention` y ejecutan los productos 4-bit con enteros de 8 bits, manteniendo los pesos originales.
 
-Las modificaciones declaradas por Gelatina (diciembre de 2026) afectan a `gelatina/whisper-*/onnx/encoder_model*.onnx`: el grafo acepta audio de menos de 30 segundos y, en `whisper-large-v3-turbo`, cada atención se expresa como un único operador `MultiHeadAttention` con productos de 4 bits ejecutados con enteros de 8 bits. Los pesos originales se mantienen sin cambios. No se documentan datos de entrenamiento propios, número de tokens, ni procesos de RLHF o DPO.
+Supertonic, de Supertone Inc., es un sistema de texto a voz con un denoiser latente; las versiones fp16 se obtuvieron por conversion de precision y, en Supertonic 3, Gelatina cuantizo a enteros de 8 bits el `latent_denoiser_quantized.onnx`. WeSpeaker es un ResNet34 entrenado para verificacion de hablante sobre VoxCeleb; `firefox-translations` procede del proyecto Translations de Mozilla. No se documentan detalles de cuantos de datos, tokenización ni procesos de alineamiento/RLHF, porque el repositorio no reentrena ninguno de los modelos.
 
 ## Capacidades
 
-- Traducción automática local mediante los modelos de Firefox Translations.
-- Reconocimiento automático de voz (ASR) con Whisper base, Whisper small y Whisper large-v3-turbo en ONNX.
-- Síntesis de voz (TTS) con Supertonic 2, incluida la variante en FP16.
-- Verificación e identificación de hablante mediante embeddings de WeSpeaker ResNet34-LM.
-- Ejecución offline en el navegador: todos los artefactos están en ONNX y se descargan una sola vez.
-- Procesamiento de clips de audio cortos (menos de 30 s) en las variantes modificadas de Whisper.
-- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni modo de pensamiento.
+- Reconocimiento automatico de voz (ASR) mediante Whisper en variantes base, small y large-v3-turbo.
+- Traduccion automatica de texto mediante los modelos de Firefox Translations.
+- Texto a voz (TTS) mediante Supertonic 2 y Supertonic 3.
+- Extraccion de embeddings de voz y verificacion de hablante mediante WeSpeaker VoxCeleb ResNet34.
+- Ejecucion en navegador/dispositivo gracias al formato ONNX y a cuantizaciones fp16/8-bit.
+- Multilingueidad heredada de los modelos originales (idiomas concretos no disponibles en la card).
+- Capacidades multimodales separadas: audio, texto y voz, pero no vision.
+- Sin soporte documentado de tool calling, agentes ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Traducción de páginas web en el navegador sin conexión: los modelos de Firefox Translations permiten traducir texto localmente, sin enviar contenido a servidores externos, lo que encaja con una extensión que funciona offline.
-- Subtitulado y transcripción de audio corto: Whisper base y small en ONNX procesan clips de menos de 30 segundos en el cliente, adecuados para notas de voz, fragmentos de reuniones o dictado.
-- Transcripción de mayor calidad en local: `whisper-large-v3-turbo` con atención optimizada permite ASR de mayor precisión en equipos con GPU o CPU moderna, manteniendo los pesos originales.
-- Lectura en voz alta de contenido traducido: Supertonic 2 convierte el texto traducido en audio, cerrando el flujo traducción-TTS dentro de la extensión.
-- Verificación de hablante en aplicaciones de accesibilidad o control por voz: WeSpeaker ResNet34-LM genera embeddings que permiten comprobar si el hablante coincide con un perfil registrado.
-- Distribución reproducible de modelos para terceros: el repositorio sirve como espejo versionado con licencias separadas por carpeta, útil para auditores o para otros proyectos que quieran replicar el conjunto.
-- Evaluación de conversiones ONNX: las variantes modificadas de Whisper permiten medir el impacto de fusionar atenciones en un operador `MultiHeadAttention` y de cuantizar productos a 4 bits con enteros de 8 bits.
+- Extension de navegador con ASR y traduccion integradas: es el proposito literal del repositorio, descargando Whisper y los modelos de Mozilla en el primer arranque para transcribir y traducir audio sin servidor.
+- Subtitulado de audio en el cliente: combinando Whisper large-v3-turbo on-device con los modelos de traduccion se pueden generar subtitulos en varios idiomas sin enviar el audio a la nube.
+- Accesibilidad web con lectura en voz alta: Supertonic 3 en ONNX permite sintetizar texto a voz localmente para lectores de articulos, reduciendo dependencia de APIs externas.
+- Verificacion de hablante en autenticacion ligera: WeSpeaker VoxCeleb ResNet34 esta entrenado sobre VoxCeleb y puede registrar y comparar embeddings de voz para comprobar identidad en local.
+- Prototipado rapido en aplicaciones offline: al estar todo en ONNX, se integra con ONNX Runtime en Python, Rust, JS/WebAssembly y moviles sin necesidad de GPU.
+- Benchmarking de cuantizacion fp16/8-bit: las carpetas `gelatina/*` y la denoiser cuantizada de Supertonic 3 sirven para medir la perdida de calidad frente a los modelos originales en fp32.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Tamaño total del repositorio: 2,9 GB, pero la extensión descarga solo los componentes necesarios; cada carpeta puede usarse por separado.
-- Whisper base (~74 M parámetros) y Whisper small (~244 M) en ONNX caben en CPU y en cualquier GPU consumer; el consumo de VRAM es inferior a 1 GB en FP32 para base y de aproximadamente 1-2 GB para small.
-- `whisper-large-v3-turbo` (~809 M parámetros) requiere del orden de 3-4 GB en FP32 y menos de 2 GB con las optimizaciones de 4 bits aplicadas por Gelatina; cabe en RTX 3060, RTX 4090 y GPUs de datacenter como A100 o H100.
-- Supertonic 2 en FP16 y WeSpeaker ResNet34-LM son modelos pequeños que se ejecutan en CPU sin problema.
-- Opciones de despliegue: ONNX Runtime (web, Python, C++), navegadores con WebAssembly/WebGPU y servidores con ONNX Runtime; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, ya que no son modelos de lenguaje generativo.
-- Latencia y throughput: no disponibles.
+- Tamanos de repo: 3,3 GB en total, aunque en produccion solo se descargan las carpetas que la extension use en cada caso.
+- Whisper large-v3-turbo en ONNX fp16/8-bit ronda el rango de 1 a 3 GB de pesos, dependiendo de la cuantizacion; Whisper base y small caben sin problema en cualquier GPU de consumo.
+- Supertonic 2 y 3 en fp16/8-bit son pequenos (por debajo del GB tipico de TTS ligeros), adecuados para CPU y moviles.
+- WeSpeaker ResNet34 VoxCeleb tiene 34 capas ResNet, muy por debajo del GB; se ejecuta en CPU.
+- GPU recomendadas: no hay datos especificos; Whisper large-v3-turbo se beneficia de una RTX 3060/4090 o superior, mientras que las variantes base y small funcionan en cualquier GPU de consumo o en CPU.
+- Opciones de despliegue: ONNX Runtime (Python, Rust, JS/WebAssembly, C++), importacion directa por la extension Gelatina; no se documenta vLLM, TGI, llama.cpp ni Ollama porque el repositorio no contiene modelos de lenguaje generativo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| gelatina-stream/gelatina-models | Agregado ONNX (traducción, ASR, TTS, hablante) | No disponible (agregado) | No disponible | Varias (MPL-2.0, MIT, OpenRAIL-M, CC BY 4.0) | Hugging Face |
-| openai/whisper-large-v3-turbo | ASR | ~809 M | Ventana de audio de 30 s | MIT | Hugging Face, repositorio oficial |
-| onnx-community/whisper-base | ASR | ~74 M | Ventana de audio de 30 s | MIT | Hugging Face |
-| Supertone/supertonic-2 | TTS | No disponible | No disponible | OpenRAIL-M | Hugging Face |
+| Modelo | Tipo | Contexto / ventana | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `gelatina-stream/gelatina-models` | Agregado ONNX (ASR + TTS + traduccion + embeddings) | Audio < 30 s (Whisper) | Varias: MPL-2.0, MIT, OpenRAIL-M, CC BY 4.0 | Espejo de proyecto |
+| `onnx-community/whisper-*` | Whisper ONNX individual | 30 s | MIT | Repositorio publico |
+| `Supertone/supertonic-3` | TTS | No disponible | OpenRAIL-M | Repositorio publico |
+| Proyecto Mozilla Translations | Traduccion en navegador | Frases/paginas segun modelo | MPL-2.0 | Repositorio publico |
 
-La diferencia principal frente a los modelos individuales es que este repositorio agrupa varios artefactos con modificaciones propias en los grafos ONNX de Whisper; para uso aislado de ASR o TTS conviene acudir a los repositorios originales, que documentan mejor cada modelo.
+No hay otros agregados directamente comparables: el valor del repositorio esta en centralizar copias verificadas que la extension Gelatina usa, no en superar a cada modelo individual.
 
 ## Limitaciones y advertencias
 
-- No es un modelo único: las capacidades y licencias dependen de la carpeta que se use; mezclar componentes sin revisar cada licencia puede incumplir términos.
-- Supertonic 2 incluye restricciones de uso (Attachment A de su LICENSE), entre ellas la prohibición de usar la voz para engañar o suplantar a personas; afectan a cualquiera que lo use o redistribuya.
-- Las modificaciones de Gelatina en Whisper no han sido evaluadas con benchmarks públicos en la información disponible; el impacto en precisión de ASR es desconocido.
-- La ventana de audio de Whisper está limitada a 30 segundos (o menos en las variantes modificadas); audios más largos requieren segmentación externa.
-- Riesgo de alucinación en transcripciones de audio con ruido o silencios, comportamiento conocido de Whisper, no mitigado en la documentación.
-- No se documentan sesgos, idiomas exactos soportados ni evaluación de calidad de traducción.
-- El pipeline declarado en Hugging Face (`translation`) no refleja el conjunto completo de tareas del repositorio.
-- Gelatina no está afiliada ni respaldada por los autores originales de los modelos.
+- Riesgo de alucinacion heredado de Whisper en audio ruidoso, silencioso o de baja calidad, especialmente con ventanas cortas.
+- Supertonic 2 y 3 tienen restricciones de uso (Anexo A de su LICENSE bajo OpenRAIL-M): por ejemplo, no usar la voz para suplantacion sin consentimiento ni difundir su salida sin indicar que es generada por maquina.
+- La licencia del repo se declara como `other / several`; cualquier uso comercial debe revisarse carpeta por carpeta.
+- Los idiomas concretos soportados no se documentan en la model card.
+- `gelatina/whisper-*` acepta audio de menos de 30 s en el grafo del encoder: los audios mas largos deben trocearse y unirse aguas abajo.
+- Los cambios de Gelatina (fp16, enteros de 8 bits) pueden introducir pequenas perdidas de calidad frente a los pesos originales en fp32.
+- No es un modelo de lenguaje: no soporta generacion de texto, tool calling ni agentes.
+- Gelatina se declara no afiliada ni respaldada por los autores de los modelos originales.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/gelatina-stream/gelatina-models
-- Enlace de licencia declarado: https://huggingface.co/gelatina-stream/gelatina-models/blob/main/README.md
-- Sitio del proyecto Gelatina: https://gelatina.stream
-- Firefox Translations (Mozilla): https://github.com/mozilla/translations
-- Whisper (OpenAI): https://github.com/openai/whisper
-- Conversiones ONNX de Whisper: https://huggingface.co/onnx-community
-- Supertonic 2: https://huggingface.co/Supertone/supertonic-2
+- Repositorio Hugging Face: https://huggingface.co/gelatina-stream/gelatina-models
+- Extension Gelatina: https://gelatina.stream
+- Mozilla Translations: https://github.com/mozilla/translations
+- OpenAI Whisper: https://github.com/openai/whisper
+- onnx-community en Hugging Face: https://huggingface.co/onnx-community
+- Supertonic 3 (Supertone): https://huggingface.co/Supertone/supertonic-3
+- Supertonic 2 (Supertone): https://huggingface.co/Supertone/supertonic-2
+- Supertonic-3-ONNX (open-world-group): https://huggingface.co/open-world-group/Supertonic-3-ONNX
 - WeSpeaker: https://github.com/wenet-e2e/wespeaker

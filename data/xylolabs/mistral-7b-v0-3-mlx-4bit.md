@@ -2,100 +2,105 @@
 
 ## Resumen
 
-Xylolabs/Mistral-7B-v0.3-MLX-4bit es una cuantizacion a 4 bits del modelo base Mistral-7B-v0.3 de Mistral AI, publicada por Xylolabs y empaquetada en formato MLX para su ejecucion en Apple Silicon mediante la libreria `mlx-lm`. El modelo resuelve el problema de desplegar un LLM de 7.000 millones de parametros en equipos con memoria unificada limitada: los pesos ocupan 4,203 GB, lo que permite inferencia local en Mac con 32K de contexto.
+Xylolabs/Mistral-7B-v0.3-MLX-4bit es una cuantización a 4 bits del modelo base Mistral-7B-v0.3 de Mistral AI, empaquetada específicamente para la librería `mlx-lm` de Apple. Los pesos ocupan 4,203 GB en el repositorio (4,2 GB) y están pensados para ejecutarse en Apple Silicon, con soporte de hasta 32K tokens de contexto según la model card. El autor es Xylolabs y la licencia es Apache-2.0.
 
-Se trata de una variante derivada del transformer decoder-only denso de Mistral 7B v0.3 (ventana de contexto de 32.768 tokens y vocabulario ampliado respecto a v0.2). Al ser una cuantizacion post-entrenamiento, no incorpora cambios de arquitectura, sino una reduccion de precision de BF16 a 4 bits con calibracion verosimilmente por destilacion de pesos. Su relevancia practica radica en la publicacion de metricas de degradacion (KL divergence y top-1 agreement frente a la referencia BF16), poco frecuentes en cuantizaciones comunitarias.
+El modelo resuelve el problema de desplegar Mistral-7B-v0.3 en hardware de Apple con memoria unificada limitada, reduciendo el tamaño de referencia BF16 a una fracción manteniendo una fidelidad de decodificación medida frente al modelo original. Según el autor, la versión 4-bit alcanza un acuerdo Top-1 medio del 93,7% con BF16 (93,2% en WikiText-2, 94,8% en chat y 93,1% en texto held-out) y una divergencia KL de 0,0176 en WikiText-2.
 
-La ficha se apoya en los datos de la model card; los campos no documentados se marcan explicitamente como no disponibles.
+Es relevante ahora porque permite ejecutar localmente un transformer de 7B en equipos Mac sin GPU convencional, evitando servicios en la nube, y porque el autor publica métricas de degradación cuantizada comparables entre configuraciones de 3, 4, 6 y 8 bits, datos poco habituales en cuantizaciones comunitarias.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (base Mistral-7B-v0.3) |
-| Parametros totales | 7.000 millones (modelo base; recuento sin verificar en el repo) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 32.768 tokens (32K, segun model card) |
-| Tipos de cuantizacion | 4 bits, por debajo de 4,5 bpw (variantes 3, 6 y 8 bits del mismo autor) |
+| Arquitectura | Transformer (derivada del modelo base Mistral-7B-v0.3; detalles de bloques no disponibles) |
+| Parametros totales | No disponible (modelo base de 7B; el recuento no ha sido verificado por la plataforma) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Hasta 32K tokens (hasta 32K en Apple Silicon según la model card) |
+| Tipos de cuantizacion | 4-bit (MLX); el autor publica además variantes de 3, 6 y 8 bits |
 | Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (formato MLX) |
+| Formato de pesos | Safetensors cuantizados para MLX (`mlx-lm`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Mistral-7B-v0.3: un transformer decoder-only denso con 7.000 millones de parametros, atencion agrupada por consultas (GQA), ventana de contexto de 32.768 tokens y tokenizador SentencePiece con vocabulario ampliado respecto a v0.2. No emplea mezcla de expertos ni atencion lineal.
+La ficha corresponde a una cuantización post-entrenamiento (PTQ) del modelo `mistralai/Mistral-7B-v0.3`. La arquitectura subyacente es un transformer de tipo decoder-only; la información proporcionada no detalla el número de capas, dimensión oculta, cabezas de atención ni la composición exacta del dataset de entrenamiento del modelo base.
 
-El entrenamiento original (datos, numero de tokens, uso de SFT o DPO) corresponde a Mistral AI y no se detalla en la informacion disponible. La contribucion de Xylolabs es la cuantizacion a 4 bits: pesos cuantizados en safetensors compatibles con MLX, versionados como evolucion de pesos BF16. La model card publica metricas de fidelidad (KL divergence y top-1 agreement) frente a la referencia BF16 en WikiText-2, en un conjunto de Chat y en un conjunto held-out.
+No se dispone de datos sobre procesos de RLHF, DPO ni otras etapas de alineamiento en la información disponible. La información técnica destacable se centra en la metodología de cuantización: el autor publica mediciones de fidelidad frente a BF16 mediante divergencia KL y acuerdo Top-1 sobre tres corpus (WikiText-2, chat y texto held-out), tanto para la versión 4-bit como para las variantes de 3, 6 y 8 bits. Las variantes de 3 y 4 bits se sitúan por debajo de 4,5 bpw para configuraciones con memoria restringida. La cuantización se destina a `mlx-lm` y no se incluye información sobre calibrators, grupos de cuantización ni esquemas por capa.
 
 ## Capacidades
 
-- Generacion de texto autocompletado y por instrucciones, al estilo de un modelo base (no instruct).
-- Razonamiento y generacion de codigo en el rango esperable para Mistral-7B-v0.3, sin benchmarks publicados en el repo.
-- Ventana de contexto de 32.768 tokens para documentos largos y conversaciones extensas.
-- Compatibilidad nativa con MLX y `mlx-lm` en Apple Silicon.
-- Soporte de tool calling, agentes, thinking mode, vision o audio: no disponible en la informacion del repo (son capacidades del modelo base, no documentadas aqui).
-- Capacidades multilingues: no disponible (no se listan idiomas).
+- Generación de texto autoregresiva con `mlx-lm` (pipeline `text-generation`).
+- Contexto extenso: la model card indica que los pesos de 4,2 GB funcionan en Apple Silicon con hasta 32K tokens de contexto.
+- Ejecución local en Apple Silicon con memoria unificada, sin GPU dedicada.
+- Compatibilidad con el ecosistema `mlx-lm` (`mlx_lm.generate`, etc.).
+- La fidelidad medida frente a BF16 es de ~93-95% Top-1, lo que permite tareas de generación general con degradación acotada respecto al modelo original.
+- No se documentan en la información disponible capacidades de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido en esta cuantización; dichas capacidades dependerían del modelo base y no están verificadas aquí.
 
 ## Casos de uso
 
-- Inferencia local en Mac: ejecucion de Mistral 7B en 4,2 GB de pesos con `mlx_lm.generate` en Apple Silicon, ideal para desarrolladores sin GPU NVIDIA.
-- Prototipado de aplicaciones de texto en portatiles: pruebas de prompts y pipelines de generacion sin depender de la nube.
-- Resumen de documentos largos: la ventana de 32K permite procesar articulos o informes completos en un solo pase.
-- Asistencia de codigo local en entornos con memoria limitada: autocompletado y explicacion de fragmentos usando el formato MLX.
-- Procesos de anonimizacion o extraccion sobre texto en local para cumplir requisitos de privacidad, al no requerir envio de datos a terceros.
-- Generacion offline en entornos air-gapped o embarcados Mac, aprovechando la licencia Apache-2.0 para uso comercial.
-- Evaluacion de degradacion por cuantizacion: su tabla de KL/top-1 sirve para elegir el nivel 3/4/6/8 bits segun la memoria disponible.
+- Generación de texto local en Mac: ejecutar el modelo con `mlx_lm.generate` sobre Apple Silicon para prototipado, redacción asistida o completado de texto sin enviar datos a un servicio externo.
+- Complemento de aplicaciones de escritorio en macOS: integración embebida en herramientas nativas que necesiten generación de texto offline con una huella de ~4,2 GB.
+- Evaluación de cuantizaciones: usar la variante 4-bit como referencia reproducible (con métricas de KL y Top-1 frente a BF16 publicadas) para comparar pipelines de inferencia cuantizada en MLX.
+- Procesamiento de documentos de longitud media: aprovechar la ventana de hasta 32K tokens para resumir informes o extraer información de textos largos en local.
+- Pipeline de desarrollo y pruebas sin coste de API: validar prompts y flujos de generación en un equipo Mac antes de portarlos a un entorno de producción con GPU.
+- Prototipado de asistentes privados: desplegar un generador de texto que permanece en el dispositivo para casos donde la residencia local de los datos sea requisito.
+- Bases de comparación de rendimiento: servir como punto de referencia de calidad/fidelidad frente a las variantes de 3, 6 y 8 bits del mismo autor para elegir el equilibrio tamaño/fidelidad.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (referencia BF16; KL divergence y top-1 agreement):
+No se han publicado resultados de benchmarks de tareas finales (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor sí publica métricas de fidelidad de la cuantización frente a BF16:
 
-| Cuantizacion | Tamano (GB) | WikiText-2 KL | WikiText-2 top-1 | Chat KL | Chat top-1 | Held-out KL | Held-out top-1 | Answer check |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| MLX 4-bit (este modelo) | 4,203 | 0,017594 | 93,20 % | 0,012895 | 94,82 % | 0,016213 | 93,12 % | - |
-| MLX 6-bit | 6,070 | 0,001082 | 98,26 % | 0,000843 | 98,76 % | 0,000899 | 98,35 % | 6/7 |
-| MLX 8-bit | 7,701 | 0,000534 | 98,74 % | 0,000475 | 99,06 % | 0,000659 | 98,86 % | - |
-| MLX 3-bit | 3,528 | 0,057627 | 89,64 % | 0,044853 | 90,94 % | 0,040110 | 90,55 % | 7/7 |
+| Variante | Size (GB) | WikiText-2 KL | WikiText-2 Top-1 | Chat KL | Chat Top-1 | Held-out KL | Held-out Top-1 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| MLX 3-bit | 3,528 | 0,0576 | 89,6% | 0,0449 | 90,9% | 0,0401 | 90,6% |
+| **MLX 4-bit** | 4,203 | 0,0176 | 93,2% | 0,0129 | 94,8% | 0,0162 | 93,1% |
+| MLX 6-bit | 6,070 | 0,0011 | 98,3% | 0,0008 | 98,8% | 0,0009 | 98,4% |
+| MLX 8-bit | 7,701 | 0,0005 | 98,7% | 0,0005 | 99,1% | 0,0007 | 98,9% |
 
-No se publican MMLU, HumanEval, GSM8K ni comparaciones frente a modelos externos en la informacion disponible.
+La model card señala además un acuerdo Top-1 medio del 93,7% con BF16 para la versión 4-bit. Los textos y el método de medición se remiten a `BENCHMARKS.md`.
 
 ## Requisitos de hardware
 
-- Tamano de pesos: 4,203 GB en 4 bits; el repo ocupa 4,2 GB.
-- Apple Silicon: la model card recomienda este fichero para Mac con memoria unificada de 128, 256 o 512 GB, ventana de 32K.
-- GPU NVIDIA o AMD: no aplica; el formato MLX no es compatible con CUDA.
-- Opciones de despliegue: `mlx-lm` sobre MLX (unico soportado documentado). No es compatible con vLLM, llama.cpp, Ollama ni TGI en este formato.
-- Latencia y throughput: no disponibles.
+- Huella en disco y peso de carga: 4,203 GB de pesos 4-bit en safetensors; el repositorio ocupa 4,2 GB.
+- Hardware objetivo: Apple Silicon con memoria unificada; la model card indica ejecución en Apple Silicon con hasta 32K de contexto.
+- VRAM estimada: no disponible como dato publicado; la ejecución en MLX utiliza memoria unificada del sistema, y el tamaño de pesos (4,203 GB) es el dato concreto disponible para dimensionar.
+- GPU recomendadas: no se especifican GPU NVIDIA/AMD; el modelo está empaquetado para `mlx-lm` y no se documenta su uso en CUDA.
+- Compatibilidad con GPU de consumo: no se confirma en la información disponible para GPU dedicadas; el enfoque declarado es Apple Silicon.
+- Opciones de despliegue: `mlx-lm` (`pip install mlx-lm`, `mlx_lm.generate --model Xylolabs/Mistral-7B-v0.3-MLX-4bit`).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Xylolabs/Mistral-7B-v0.3-MLX-4bit | 7B (base) | 32K | 4 bits (4,203 GB) | Apache-2.0 | Hugging Face, MLX |
-| Xylolabs/Mistral-7B-v0.3-MLX-6bit | 7B | 32K | 6 bits (6,070 GB) | Apache-2.0 | Hugging Face, MLX |
-| Xylolabs/Mistral-7B-v0.3-MLX-8bit | 7B | 32K | 8 bits (7,701 GB) | Apache-2.0 | Hugging Face, MLX |
-| mistralai/Mistral-7B-v0.3 | 7B | 32K | BF16 | Apache-2.0 | Hugging Face |
+| Modelo | Cuantizacion | Tamano (GB) | Contexto | Fidelidad frente a BF16 (Top-1 medio declarado) | Licencia |
+|---|---|---:|---|---|---|
+| Xylolabs/Mistral-7B-v0.3-MLX-4bit | 4-bit MLX | 4,203 | hasta 32K | 93,7% (según el autor) | Apache-2.0 |
+| Xylolabs/Mistral-7B-v0.3-MLX-3bit | 3-bit MLX | 3,528 | no disponible | ~90,4% (media de las tres columnas Top-1) | Apache-2.0 (según variante) |
+| Xylolabs/Mistral-7B-v0.3-MLX-6bit | 6-bit MLX | 6,070 | no disponible | ~98,5% (media de las tres columnas Top-1) | Apache-2.0 (según variante) |
+| Xylolabs/Mistral-7B-v0.3-MLX-8bit | 8-bit MLX | 7,701 | no disponible | ~98,9% (media de las tres columnas Top-1) | Apache-2.0 (según variante) |
+| mistralai/Mistral-7B-v0.3 (BF16, referencia) | 16-bit | no disponible | hasta 32K (modelo base) | referencia | Apache-2.0 |
 
-Alternativas de cuantizacion GGUF para otros runtimes no se detallan en la informacion disponible.
+No se dispone de datos de modelos comparables de otros autores (por ejemplo, cuantizaciones GGUF o AWQ sobre el mismo modelo base) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base, no instruct: no esta alineado para seguir instrucciones ni para chat conversacional sin ajuste posterior.
-- Degradacion notable frente a BF16: KL de 0,017594 y top-1 del 93,20 % en WikiText-2; inferior a 6 y 8 bits (top-1 98,26 % y 98,74 %).
-- Riesgo de alucinacion inherente a un modelo de 7B sin verificar en benchmarks de conocimiento.
-- Compatible solo con MLX/Apple Silicon; no ejecuta en CUDA ni con runtimes GGUF.
-- Idiomas soportados no documentados en el repo; la referencia a Mistral-7B-v0.3 sugiere multilingue, pero no esta verificado aqui.
-- Licencia Apache-2.0 permite uso comercial; los cambios deben documentarse segun `NOTICE`.
-- Recuento de parametros sin verificar y ausencia de benchmarks estandar (MMLU, HumanEval) en la informacion proporcionada.
+- La cuantización introduce degradación medible: con 4-bit se pierde aproximadamente entre el 5% y el 7% de acuerdo Top-1 frente a BF16 según el corpus, y la divergencia KL es de 0,0129-0,0176. Para tareas sensibles a errores de token, considera las variantes de 6 u 8 bits.
+- No se documentan sesgos específicos del modelo cuantizado ni del modelo base en la información disponible; el modelo base hereda los sesgos propios de Mistral-7B-v0.3.
+- Riesgo de alucinación: no cuantificado en la información disponible; el modelo no incluye mecanismos de citación o verificación.
+- Idiomas soportados: no disponible; no se confirma el comportamiento multilingüe de esta cuantización.
+- Restricciones de licencia: Apache-2.0, permisiva para uso comercial, con obligación de conservar avisos de licencia; los cambios respecto al modelo base se listan en `NOTICE`.
+- Alcance de plataforma: los pesos están en formato MLX y dependen de `mlx-lm`, por lo que no son directamente utilizables en vLLM, TGI, llama.cpp u Ollama sin conversión.
+- El recuento de parámetros no ha sido verificado por la plataforma y no debe usarse para inferir el tamaño de los pesos ni la VRAM.
+- La longitud de contexto de hasta 32K se declara para Apple Silicon; no se detallan los requisitos de memoria exactos para aprovechar 32K en la información disponible.
+- Para la versión 4-bit se indica que está por debajo de 4,5 bpw, lo que implica un margen menor frente a configuraciones de 6 y 8 bits en calidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Mistral-7B-v0.3-MLX-4bit
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Mistral-7B-v0.3-MLX-4bit
 - Modelo base: https://huggingface.co/mistralai/Mistral-7B-v0.3
-- Guia de ejecucion Model Zoo: https://modelzoo.xylolabs.com/m/mistral-7b-v0.3-mlx-4bit/
-- MLX-LM: https://github.com/ml-explore/mlx-lm
-- MLX: https://github.com/ml-explore/mlx
-- Repo de assets/noticias: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Variante 8 bits: https://huggingface.co/Xylolabs/Mistral-7B-v0.3-MLX-8bit
-- Variante 6 bits: https://huggingface.co/Xylolabs/Mistral-7B-v0.3-MLX-6bit
-- Variante 3 bits: https://huggingface.co/Xylolabs/Mistral-7B-v0.3-MLX-3bit
+- Variante 3-bit: https://huggingface.co/Xylolabs/Mistral-7B-v0.3-MLX-3bit
+- Variante 6-bit: https://huggingface.co/Xylolabs/Mistral-7B-v0.3-MLX-6bit
+- Variante 8-bit: https://huggingface.co/Xylolabs/Mistral-7B-v0.3-MLX-8bit
+- Guía de ejecución en Model Zoo: https://modelzoo.xylolabs.com/m/mistral-7b-v0.3-mlx-4bit/
+- Gráfica de KL: https://huggingface.co/Xylolabs/Mistral-7B-v0.3-MLX-4bit/resolve/main/accuracy-kl-dark.png
+- Gráfica de Top-1: https://huggingface.co/Xylolabs/Mistral-7B-v0.3-MLX-4bit/resolve/main/accuracy-top1-dark.png
+- Metodología de benchmarks: https://huggingface.co/Xylolabs/Mistral-7B-v0.3-MLX-4bit/blob/main/BENCHMARKS.md
