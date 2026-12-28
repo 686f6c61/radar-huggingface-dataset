@@ -2,85 +2,94 @@
 
 ## Resumen
 
-heliaCODEC-speech (decoder only) es el decodificador del codec neuronal de voz de Ambiq, disenado para audio de 16 kHz y un solo canal. El repositorio contiene unicamente la parte que convierte un flujo codificado en muestras de audio; el codificador no se distribuye aqui. El modelo se publica en formato TFLite (LiteRT) y se acompana de un envoltorio en JavaScript y WebAssembly para ejecutarse directamente en el navegador.
+heliaCODEC-speech (decoder only) es el decodificador del códec neuronal de voz de Ambiq, diseñado para audio de 16 kHz y un único canal. El repositorio contiene exclusivamente la parte de decodificación: transforma un flujo de unidades codificadas en muestras de audio de 16 bits, pero no incluye el codificador. Está orientado a la ejecución en navegador mediante LiteRT.js y WebAssembly, con el objetivo de reproducir voz codificada en páginas web.
 
-La relevancia de este lanzamiento radica en su enfoque: un decodificador de red neuronal de aproximadamente 139 MB por punto de operacion, con cuatro puntos de operacion (8, 15, 29 y 68 canales) que permiten ajustar el compromiso entre tasa de bits y calidad. Cada unidad del flujo codifica 80 ms (1.280 muestras) y el decodificador incorpora lookahead, por lo que la salida va por detras de la entrada. La fase no se codifica: el decodificador la estima, de modo que la forma de onda difiere de la original aunque el espectro la siga.
+El modelo se publica en cuatro puntos de operación (8, 15, 29 y 68 canales), cada uno con su propio grafo TFLITE de aproximadamente 138-141 MB. Forma parte del proyecto heliaCODEC-speech de Ambiq para síntesis y compresión de voz en el borde, y es relevante porque permite decodificación neuronal de voz directamente en el cliente, sin servidor, usando un runtime ligero (LiteRT) y un Wasm pequeño para la decodificación entrópica y la síntesis.
 
-El modelo esta pensado para reproduccion de voz en entornos muy restringidos (navegador, dispositivos con recursos limitados) y su licencia es extraordinariamente restrictiva: solo se concede uso del decodificador desde el Space correspondiente de Hugging Face.
+La licencia es restrictiva: no se concede ningún derecho fuera del uso del decodificador desde la Space correspondiente (`Ambiq/ces27-station4-replay`), lo que limita su uso a ese contexto y no a producción general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de decodificacion de audio (codec neuronal), empaquetada en TFLite/LiteRT; detalles internos de capas no disponibles |
-| Parametros totales | No disponible (los ficheros TFLite pesan entre 138,8 MB y 141,6 MB segun el punto de operacion) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible como contexto textual; cada unidad codifica 80 ms (1.280 muestras) y el decodificador tiene lookahead |
-| Tipos de cuantizacion | No disponible (ficheros TFLite; no se detalla el esquema de cuantizacion) |
-| Idiomas soportados | No disponible (codec de voz, independiente de idioma en principio, pero no se declara) |
-| Licencia | `other` / `corresponding-space-only`: no se concede licencia fuera del uso del decodificador desde el Space correspondiente |
-| Formato de pesos | TFLite (LiteRT) en `litert/*.tflite`; tablas auxiliares `.cklf` y `.e2ad`; envoltorio JS + WASM |
+| Arquitectura | Red neuronal de decodificación de códec de audio (TFLite/LiteRT), con decodificación entrópica y síntesis en WebAssembly |
+| Parametros totales | No disponible (pesos en grafo TFLITE de 138-141 MB por punto de operación) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No aplica (códec de audio); una unidad codifica 80 ms (1280 muestras) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (códec de voz; no se especifica cobertura lingüística) |
+| Licencia | `other` / `corresponding-space-only` (uso restringido a la Space correspondiente) |
+| Formato de pesos | TFLITE (`.tflite`) para LiteRT; tablas binarias (`.cklf`, `.e2ad`); Wasm (`.wasm`) para decodificación entrópica y síntesis |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene el decodificador de heliaCODEC-speech, un codec neuronal de voz para 16 kHz mono desarrollado por Ambiq. Se distribuyen cuatro redes TFLite, una por punto de operacion: `speech_op8.tflite` (8 canales), `speech_op15.tflite` (15 canales), `speech_op29.tflite` (29 canales) y `speech_op68.tflite` (68 canales). Mas canales implican mas bits por unidad. Ademas se incluyen dos tablas: `speech_codes.cklf` (tablas de codigos del codificador de entropia) y `speech_tables.e2ad` (disposicion de canales y mapa inverso de entrada).
+El repositorio contiene el decodificador de heliaCODEC-speech, un códec neuronal de voz a 16 kHz y mono. El decodificador recibe un flujo de unidades (cada una codifica 80 ms, es decir, 1280 muestras) y produce audio de 16 bits a 16 kHz. El flujo no indica la longitud en bytes de las unidades, que depende del transporte. El decodificador es causal con lookahead: la red mira hacia delante y la síntesis retiene sus últimas tramas, por lo que la salida va por detrás de la entrada en el tiempo.
 
-El flujo se organiza en unidades: cada unidad codifica 80 ms (1.280 muestras) y el flujo no declara la longitud en bytes de las unidades, que proviene del transporte. La red del decodificador mira hacia delante (lookahead) y la sintesis retiene sus ultimas tramas, por lo que la salida va retrasada respecto a la entrada. Una unidad perdida se entrega al decodificador como `null`, lo que preserva la temporizacion. La salida es PCM de 16 bits, 16 kHz, mono; la fase no se codifica y la estima el decodificador, de modo que la forma de onda difiere de la original aunque el espectro la sigue.
-
-No se dispone de informacion sobre el numero de tokens o horas de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones de entrenamiento. El repositorio incluye un flujo de prueba sintetico (`test/units.json`, tonos deslizantes y ruido, codificado a 15 canales) y su salida esperada (`test/expected.wav`); la comparacion se hace por relacion senal-ruido (al menos `min_snr_db`) y no bit a bit, porque el redondeo varia entre procesadores y la estimacion de fase lo amplifica.
+Hay cuatro puntos de operación: 8, 15, 29 y 68 canales, que consumen más bits a medida que aumenta el número de canales. El receptor debe conocer el punto de operación del flujo. La fase no se codifica: el decodificador la estima, de modo que la forma de onda difiere de la original aunque el espectro la siga. Las unidades perdidas se pasan al decodificador como `null`, lo que mantiene la temporización. El componente WebAssembly incluye partes de la librería C de Emscripten (musl) bajo licencia MIT; LiteRT.js no se incluye. No se dispone de información sobre la composición del dataset de entrenamiento, número de tokens, uso de RLHF o DPO, ni innovaciones de entrenamiento.
 
 ## Capacidades
 
-- Decodificacion de flujos de voz codificados a 16 kHz mono en PCM de 16 bits.
-- Cuatro puntos de operacion seleccionables (8, 15, 29 y 68 canales) para ajustar tasa de bits y calidad; el receptor debe conocer el punto de operacion del flujo.
-- Gestion de unidades perdidas mediante `null`, manteniendo la temporizacion.
-- Ejecucion en navegador: `web/heliacodec_speech.js` ejecuta la red sobre LiteRT.js (`@litertjs/core`) y el resto en WebAssembly sobre el procesador.
-- Estimacion de fase en el decodificador (la fase no viaja en el flujo).
-- No disponible: soporte de tool calling, agentes, razonamiento multietapa, vision, audio de entrada o generacion de texto. Es un componente de decodificacion de audio, no un modelo de lenguaje.
+- Decodificación de voz codificada a audio PCM de 16 bits, 16 kHz, mono.
+- Manejo de cuatro puntos de operación (8, 15, 29 y 68 canales) con distinto consumo de bits.
+- Decodificación entrópica y síntesis en WebAssembly; red neuronal en LiteRT.js en el navegador.
+- Tolerancia a unidades perdidas: se inserta `null` para conservar la temporización.
+- Gestión de lookahead y retardo de síntesis inherente al diseño del códec.
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni modo de pensamiento; es un componente de audio.
 
 ## Casos de uso
 
-- Reproduccion de voz en el navegador: usar `web/heliacodec_speech.js` junto con LiteRT.js y el WASM para decodificar un flujo recibido por red y reproducirlo con Web Audio, sin dependencias de servidor.
-- Validacion de la cadena de decodificacion: ejecutar `web/example.html`, que decodifica `test/units.json` y compara la salida con `test/expected.wav` usando el umbral `min_snr_db`, para verificar la integracion antes de desplegar.
-- Telefonia o comunicacion de voz de bajo bitrate: seleccionar el punto de operacion de 8 o 15 canales para minimizar el ancho de banda en enlaces restringidos, aceptando la perdida de calidad asociada.
-- Almacenamiento comprimido de voz: codificar voz de 16 kHz y decodificar bajo demanda con el punto de operacion de 68 canales cuando la fidelidad esprioritaria.
-- Streaming tolerante a perdidas: entregar `null` al decodificador cuando falte una unidad, manteniendo la temporizacion en redes con perdida de paquetes.
-- Dispositivos con recursos limitados: ejecutar el decodificador en entornos donde no cabe un runtime de audio completo, apoyandose en la huella relativamente contenida de los ficheros TFLite (aproximadamente 139 MB por punto de operacion) y en el WASM de 36 KB para la parte de entropia y sintesis.
-- Pruebas de conformidad entre procesadores: comparar la salida por SNR en distintas arquitecturas, dado que el redondeo varia y la estimacion de fase lo amplifica.
+- Reproducción de audio en el navegador: decodificar un flujo heliaCODEC-speech en una página web con LiteRT.js y Wasm, sin necesidad de servidor de inferencia, usando `web/heliacodec_speech.js` y `web/example.html` como base.
+- Streaming de voz de baja tasa en el borde: usar los puntos de operación de 8 o 15 canales para transmitir voz a 16 kHz con menor consumo de bits y decodificarla en el cliente.
+- Verificación de implementaciones: emplear `test/units.json` y `test/expected.wav` como flujo sintético de referencia codificado a 15 canales, comparando la salida por SNR (al menos `min_snr_db`) y no bit a bit.
+- Integración en pipelines de audio web: cargar los TFLITE y tablas desde el repositorio y ejecutar decodificación y síntesis en el hilo del procesador mediante el Wasm incluido.
+- Evaluación de puntos de operación: comparar calidad y consumo de bits entre 8, 15, 29 y 68 canales para seleccionar el compromiso adecuado en una aplicación de voz.
+- Reproducción de demostraciones de Ambiq: usar el decodificador dentro de la Space `Ambiq/ces27-station4-replay`, único contexto autorizado por la licencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de evaluacion es el test de conformidad del repositorio: `test/units.json` (15 canales) frente a `test/expected.wav`, comparado por relacion senal-ruido con un umbral minimo `min_snr_db` (el valor concreto no se indica en la informacion disponible).
+No se han publicado resultados de benchmarks en la informacion disponible. El único dato de rendimiento es el test de referencia: el flujo sintético `test/units.json` codificado a 15 canales debe decodificarse con una SNR de al menos `min_snr_db` frente a `test/expected.wav`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Los ficheros TFLite ocupan entre 138,8 MB (`speech_op8.tflite`) y 141,6 MB (`speech_op68.tflite`), lo que da una cota inferior del espacio de pesos; el pico de memoria de ejecucion no se detalla.
-- GPU recomendadas: no disponible. El diseno apunta a ejecucion en procesador (WASM) y en navegador via LiteRT.js, no a GPU de datacenter.
-- Compatibilidad con GPU de consumo: no disponible; no se documenta aceleracion por GPU.
-- Opciones de despliegue: LiteRT/TFLite (ficheros `.tflite`), LiteRT.js (`@litertjs/core`) en navegador y WebAssembly (`web/heliacodec_speech.wasm`, 36.327 bytes). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de componente.
-- Latencia y throughput: no disponibles. Se documenta que la salida va retrasada respecto a la entrada por el lookahead de la red y la retencion de las ultimas tramas en la sintesis, pero no se cuantifica.
+- VRAM/almacenamiento: cada grafo TFLITE ocupa entre 138,8 MB (8 canales) y 141,6 MB (68 canales); el repo completo ocupa 0,6 GB.
+- Ejecución en navegador: LiteRT.js sobre WebAssembly, sin GPU dedicada requerida según la documentación del repositorio.
+- GPU recomendadas: no disponible.
+- Cabe en GPU de consumo: no disponible; el diseño apunta a ejecución en CPU/navegador.
+- Opciones de despliegue: LiteRT (LiteRT.js en web) y WebAssembly; no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a un decodificador de audio).
+- Latencia y throughput: no disponibles; el decodificador tiene lookahead y la síntesis retiene sus últimas tramas, lo que introduce retardo.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento frente a otros codecs neuronales.
+| Modelo | Tipo | Puntos de operación | Contexto/ventana | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| heliaCODEC-speech decoder | Decodificador de códec neuronal de voz 16 kHz mono | 8, 15, 29, 68 canales | Unidad de 80 ms | `corresponding-space-only` | Hugging Face (Ambiq) |
+| Alternativas de códecs neuronales de voz | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de información sobre modelos comparables en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia muy restrictiva: `corresponding-space-only`. No se concede licencia fuera del uso del decodificador desde el Space `Ambiq/ces27-station4-replay`; cualquier uso comercial o redistribucion fuera de ese contexto requiere autorizacion expresa.
-- Solo se distribuye el decodificador: el codificador no esta en el repositorio, por lo que no se puede construir un flujo codificado completo con estos ficheros.
-- La fase no se codifica: la forma de onda decodificada difiere de la original aunque el espectro la siga; no es apta para aplicaciones que exijan reconstruccion bit a bit.
-- El receptor debe conocer el punto de operacion (8, 15, 29 o 68 canales) del flujo; no se deduce del propio flujo.
-- La longitud en bytes de las unidades no viene en el flujo, sino del transporte; un transporte que no la preserve rompe la decodificacion.
-- Redondeo dependiente del procesador: la estimacion de fase amplifica las diferencias, por lo que las salidas deben compararse por SNR y no bit a bit.
-- Lookahead y retencion de tramas implican latencia de salida no cuantificada.
-- No se declaran idiomas soportados ni sesgos conocidos; no hay datos de evaluacion de calidad subjetiva (MOS) ni de robustez.
-- El WASM incluye partes de la libc de Emscripten (musl) bajo licencia MIT; los textos estan en `THIRD_PARTY_NOTICES.txt`. LiteRT.js no se incluye y debe obtenerse por separado.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el 2026-12-25; no hay historial de uso que respalde su madurez.
+- Licencia restrictiva: no se concede ningún derecho fuera del uso del decodificador desde la Space `Ambiq/ces27-station4-replay`; no es apto para uso comercial general sin autorización.
+- Solo incluye el decodificador; el codificador no está en el repositorio, por lo que no se puede codificar audio con este paquete.
+- La fase no se codifica y el decodificador la estima: la forma de onda difiere de la original aunque el espectro la siga.
+- El receptor debe conocer el punto de operación del flujo; el flujo no indica la longitud en bytes de las unidades.
+- El decodificador tiene lookahead y la síntesis retiene tramas: la salida va por detrás de la entrada.
+- Las unidades perdidas deben pasarse como `null` para mantener la temporización.
+- Las diferencias de redondeo entre procesadores se amplifican por la estimación de fase; la comparación debe hacerse por SNR, no bit a bit.
+- No hay información sobre sesgos, cobertura lingüística, calidad subjetiva ni latencia medida.
+- El repositorio no incluye LiteRT.js; debe obtenerse por separado (`@litertjs/core`).
+- El Wasm incorpora partes de musl (Emscripten) bajo MIT; consultar `THIRD_PARTY_NOTICES.txt`.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Ambiq/heliaCODEC-speech-decoder-only
 - Space correspondiente: https://ambiq-ces27-station4-replay.static.hf.space/
-- LiteRT.js (npm): https://www.npmjs.com/package/@litertjs/core
+- LiteRT.js: https://www.npmjs.com/package/@litertjs/core
 - Emscripten: https://emscripten.org
-- Repositorio de Ambiq en Hugging Face: https://huggingface.co/Ambiq
+- Licencia en el repo: `LICENSE`
+- Avisos de terceros: `THIRD_PARTY_NOTICES.txt`
+- Ejemplo web: `web/example.html`
+- Decodificador web: `web/heliacodec_speech.js`
+- Wasm de decodificación y síntesis: `web/heliacodec_speech.wasm`
+- Flujo de test: `test/units.json`
+- Salida esperada: `test/expected.wav`

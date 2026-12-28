@@ -2,50 +2,51 @@
 
 ## Resumen
 
-JPConverter-Conv-V0.01-Preview es un modelo de lenguaje compacto desarrollado por Sasa0223, diseñado específicamente como motor de conversión para teclados de entrada japoneses (IME). Con aproximadamente 39,1 millones de parámetros, el modelo transforma lecturas en katakana en texto japonés con kanji correcto, incorporando contexto izquierdo (el texto que precede al cursor) y, opcionalmente, candidatos de conversión previos para tareas de reconversión o corrección.
+JPConverter Conv V0.01 Preview es un modelo Transformer ligero desarrollado por el usuario Sasa0223, disenado especificamente como motor de conversion para teclados IME (Input Method Editor) japoneses. Con 39.147.466 parametros totales y un espacio de pesos de aproximadamente 0,2 GB, el modelo resuelve el problema de la conversion de lecturas kana (hiragana/katakana) en texto japones correcto considerando el contexto izquierdo y, opcionalmente, diccionarios de usuario con nombres propios y terminos especializados.
 
-La arquitectura se aleja del transformer estándar: integra memoria de N-gramas (Engrams), componentes de convolución local y un mecanismo de conexión residual de atención entre capas, con un bucle de seis bloques internos que equivale funcionalmente a un modelo de 12 capas. Su prompt utiliza un formato estructurado basado en caracteres con tokens especiales que delimitan secciones (contexto izquierdo, hipótesis, entrada y salida), incluyendo hasta 16 ranuras para diccionarios de usuario y nombres propios.
+La innovacion tecnica principal es su arquitectura de Transformer con bucles (Looped Transformer): seis bloques internos que se ejecutan repetidamente para funcionar efectivamente como un modelo de 12 capas, lo que reduce el numero de parametros unicos manteniendo capacidad expresiva. Ademas, el modelo requiere segment IDs a nivel de embedding y soporte de engrams, lo que implica que no puede ejecutarse directamente en un entorno LLM convencional.
 
-El modelo es relevante para desarrolladores que trabajen en IMEs personalizados y procesamiento de japonés en el borde, ya que ofrece un motor de conversión ligero y con licencia MIT. Sin embargo, su uso requiere modificar el motor de inferencia: no funciona con runtimes estándar como llama.cpp por defecto, dado que necesita soporte para IDs de segmento, Engrams y arquitectura de transformer con bucle.
+Es relevante ahora porque explora un nicho especifico (IME japones) con un diseno de prompt estructurado por tokens especiales y soporte para re-conversion y correccion mediante candidatos previos (`<hyp>`), publicandose bajo licencia MIT con formato GGUF, aunque su fase Preview y sus requisitos de implementacion personalizada limitan su adopcion inmediata.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con memoria N-grama (Engrams), convolucion local, conexion residual de atencion entre capas y bucle de 6 bloques (equivalente a 12 capas) |
+| Arquitectura | Transformer con bucles (Looped Transformer), 6 bloques internos ejecutados en bucle equivalente a 12 capas |
 | Parametros totales | 39.147.466 |
 | Parametros activos | No disponible (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el repositorio contiene pesos en formato GGUF) |
+| Tipos de cuantizacion | GGUF (formatos especificos no detallados) |
 | Idiomas soportados | Japones (ja) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (tamano del repositorio: 0,2 GB) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura personalizada que combina tres componentes principales: memoria de N-gramas (Engrams), convoluciones locales para capturar dependencias de caracteres cercanos, y una conexion residual de atencion entre capas. El flujo de computo pasa por seis bloques internos en bucle, lo que le permite operar como un modelo de 12 capas con un numero menor de parametros unicos.
+El modelo emplea una arquitectura de Transformer con bucles: seis bloques internos que se iteran para comportarse como doce capas efectivas. Funciona como un motor de conversion caracter a caracter, con un esquema de prompt estructurado mediante tokens especiales (`<s>`, `<ent>`, `<lctx>`, `<hyp>`, `<in>`, `<reserved_2>`, `<reserved_3>`, `<out>`). La conversion se plantea en dos modos: conversion en prefijo durante la entrada en vivo (`<reserved_2>`) y conversion estandar al confirmar la entrada (`<reserved_3>`). El modelo incorpora hasta 16 entradas de diccionario de usuario mediante slots `⟨E1⟩`–`⟨E16⟩` con campos opcionales de lectura, sinonimos, ejemplo y categoria gramatical.
 
-Ademas de la secuencia de IDs de tokens, el modelo incorpora IDs de segmento (HEAD, LCTX, HYP, IN, OUT) en la capa de embedding, lo que indica a que seccion pertenece cada posicion. El segmento de entrada admite entrada "soft-key": hasta tres candidatos de ID de caracter por caracter, combinados mediante sintesis ponderada, lo que permite corregir errores de tecleo o entrada flick. El vocabulario incluye tokens reservados adicionales como `<var>` (ID 8), `<cond:profile>` a `<cond:preference>` (IDs 13-16) y `<score>` (ID 41). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
+Los detalles de entrenamiento (numero de tokens, composicion del dataset, tecnicas de alineacion como RLHF o DPO) no estan disponibles en la informacion proporcionada. La model card indica explicitamente que la implementacion requiere soporte de segment IDs (que identifican secciones `HEAD`, `LCTX`, `HYP`, `IN` o `OUT`), engrams y la arquitectura Looped Transformer, lo que supone una innovacion frente a modelos autoregresivos convencionales: la entrada no es solo una secuencia de token IDs, sino tambien una secuencia paralela de segment IDs inyectada en la capa de embeddings.
 
 ## Capacidades
 
-- Conversion de lecturas en katakana (y hiragana, convertido a katakana) a texto japones con kanji.
-- Conversion con contexto izquierdo: utiliza el texto inmediatamente anterior al cursor para desambiguar la conversion.
-- Reconversion o correccion: acepta candidatos previos en el segmento de hipotesis (`<hyp>`).
-- Conversion en vivo (prefijo) durante la entrada en curso mediante el token `<reserved_2>`.
-- Conversion estandar al finalizar la entrada mediante el token `<reserved_3>`.
-- Diccionario de usuario con hasta 16 entradas (`<ent>` con ranuras `⟨E1⟩`-`⟨E16⟩`), incluyendo lecturas, sinonimos, frases de ejemplo y etiquetas de categoria (producto, empresa, nombre personal, lugar, obra, servicio, termino tecnico, otro).
-- Entrada soft-key con hasta tres candidatos de caracter por posicion, con sintesis ponderada para corregir errores de tecleo.
-- Generacion autoregresiva a partir del marcador `<out>` hasta el token de fin de secuencia `</s>`.
+- Conversion de lecturas kana (hiragana a katakana como paso intermedio) en texto japones coherente.
+- Conversion con contexto izquierdo (`<lctx>`) para desambiguar casos como homofonos japoneses.
+- Conversion en modo live (durante la entrada) y en modo estandar (al finalizar), controlado por tokens `reserved_2` y `reserved_3`.
+- Re-conversion y correccion usando candidatos previos (`<hyp>`).
+- Soporte de diccionario de usuario con hasta 16 entradas (`<ent>`), cada una con termino, lectura, sinonimos, frase de ejemplo y categoria.
+- Diferenciacion de categorias gramaticales o semanticas (Producto, Nombre de empresa, Nombre personal, Lugar, Obra, Servicio, Termino tecnico, Otro).
+- Generacion autoregresiva condicionada a tokens especiales de apertura y cierre (`<out>` y `</s>`).
+- No se documentan capacidades de tool calling, agentes, vision, audio ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Teclados de entrada japoneses (IME) personalizados: el modelo actua como motor de conversion en el momento de la entrada, eligiendo kanji correctos a partir de la lectura en katakana y el contexto izquierdo. Su tamano de 39 millones de parametros permite integrarlo en aplicaciones de escritorio o moviles.
-- Conversion en vivo durante la escritura: con el token `<reserved_2>`, el IME puede mostrar candidatos de prefijo mientras el usuario sigue tecleando, proporcionando una experiencia de conversion anticipada.
-- Reconversion de texto: el segmento `<hyp>` permite pasar candidatos previos al modelo para que corrija o refine una conversion existente, util en editores de texto que ofrecen "reconvertir" una seleccion.
-- Integracion de diccionarios de usuario y nombres propios: las 16 ranuras `<ent>` con categorias permiten registrar terminos especializados (nombres tecnicos, marcas, lugares) para que el IME los produzca correctamente, algo esencial en contextos profesionales.
-- Correccion de errores de tecleo flick: la entrada soft-key con tres candidatos por caracter permite que el modelo reconstruya la lectura correcta aunque el usuario haya cometido errores en la introduccion.
-- Prototipado de investigacion en IME y procesamiento de japones: la licencia MIT y el formato GGUF facilitan la experimentacion academica con arquitecturas de bucle y Engrams en tareas de conversion, siempre que se implementen las extensiones de inferencia necesarias.
+- Motor de conversion para IME japones en escritorio: el modelo procesa lecturas kana con contexto izquierdo para producir la conversion al confirmar la entrada, integrAdolo en el backend de un teclado japones personalizado.
+- Conversion en vivo durante la escritura: mediante `reserved_2` el modelo produce candidatos de prefijo mientras el usuario sigue escribiendo, permitiendo reconversion incremental en tiempo real.
+- Soporte de diccionario de usuario en aplicaciones ofimaticas: el bloque `<ent>` permite registrar hasta 16 terminos propios (nombres de empresa, personas, productos) para que se usen correctamente en la conversion.
+- Re-conversion y correccion de texto existente: la seccion `<hyp>` admite pasar candidatos previos para que el modelo proponga una conversion corregida a partir de un borrador.
+- Integracion en editores tecnicos japoneses: el campo `<cls:Technical Term>` permite forzar terminologia especializada en conversion, util en documentacion tecnica o medica.
+- Prototipos de investigacion sobre IME neuronal ligero: con menos de 40 millones de parametros y formato GGUF, el modelo es adecuado para validar arquitecturas Looped Transformer en tareas de NLG corta en japones.
+- Experimentos academicos sobre re-ranking de candidatos: usar `<hyp>` para evaluar si el modelo mejora candidatos existentes frente a un diccionario estatico.
 
 ## Benchmarks y rendimiento
 
@@ -53,33 +54,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 39,1 millones de parametros, el modelo ocupa aproximadamente 0,16 GB en FP32, 0,08 GB en FP16/BF16 y entre 0,02 y 0,05 GB en cuantizaciones de 4 a 8 bits. El repositorio en GGUF ocupa 0,2 GB.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 o superior) es sobrada; el modelo cabe incluso en CPU y en dispositivos de borde. No requiere A100 ni H100.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con mas de 1 GB de VRAM, y tambien en CPU.
-- Opciones de despliegue: el autor advierte que el modelo no funciona en motores de inferencia estandar como llama.cpp por defecto. Requiere una implementacion personalizada que soporte IDs de segmento, Engrams y arquitectura de transformer con bucle. La referencia es el repositorio JpKeyboard.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: el modelo tiene 39,1 millones de parametros; en cuantizacion GGUF de 8 bits o 4 bits el peso ocupa del orden de decenas de megabytes (el repositorio completo son 0,2 GB), por lo que cabe holgadamente en CPU y en cualquier GPU consumer.
+- GPU recomendadas: no especificables dado que el modelo esta pensado para ejecucion local ligera; su tamano es compatible con GPUs consumer como RTX 3060 o superiores, e incluso con GPU integradas.
+- Cabe en GPU consumer: si, con margen amplio.
+- Opciones de despliegue: el formato es GGUF, compatible con llama.cpp y Ollama; sin embargo, la model card advierte explicitamente que la ejecucion requiere soporte de segment IDs, engrams y la arquitectura Looped Transformer, por lo que un runtime generico de LLM puede no ejecutarlo correctamente.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| JPConverter-Conv-V0.01-Preview | 39,1 M | No disponible | Conversion IME japones | MIT | Hugging Face (GGUF) |
-| Alternativas de IME japones (p. ej. modelos basados en transformers estandar) | No disponible | No disponible | Conversion IME | Variable | No disponible en la informacion proporcionada |
+| JPConverter Conv V0.01 Preview | 39,1 M | No disponible | Conversion IME japones | MIT | Hugging Face, GGUF |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. La categoria de motores de conversion para IME japones es nicho y no se han encontrado referencias directas con las que contrastar parametros o rendimiento.
+No se han proporcionado modelos comparables en la informacion disponible. La naturaleza especializada del modelo (conversion IME con tokens estructurales y segment IDs) dificulta una comparacion directa con LLMs generalistas de tamano similar.
 
 ## Limitaciones y advertencias
 
-- No funciona con motores de inferencia estandar (llama.cpp por defecto, vLLM, TGI, Ollama) sin modificaciones: requiere soporte para IDs de segmento, Engrams y arquitectura de bucle. Esto limita su adopcion inmediata.
-- El modelo esta especializado unicamente en japonés y en la tarea de conversion IME; no es un modelo de proposito general.
-- Riesgo de alucinacion en conversiones fuera de dominio o con lecturas ambiguas; no se han publicado evaluaciones de precision.
-- No se dispone de datos sobre sesgos, comportamiento con vocabulario tecnico o nombres propios no registrados, ni sobre el numero de tokens de entrenamiento.
-- La licencia MIT permite uso comercial sin restricciones, pero la implementacion personalizada del motor de inferencia corre a cargo del usuario.
-- La version es "V0.01-Preview", lo que sugiere un estado temprano de desarrollo sin garantias de estabilidad.
-- La longitud de contexto no esta documentada, lo que dificulta planificar el uso con contextos izquierdos largos.
+- Version Preview: el sufijo V0.01-Preview indica un estado temprano sin garantias de estabilidad ni rendimiento de produccion.
+- Requiere soporte personalizado de segment IDs, engrams y Looped Transformer; la model card advierte que introducir texto plano en un entorno LLM estandar no funciona.
+- Restriccion idiomatica: el modelo esta disenado solo para japones, sin soporte multilingue.
+- Longitud de contexto no disponible; los usos documentados se limitan a conversiones cortas con contexto izquierdo inmediato.
+- No se documentan datos de sesgo ni evaluaciones de alucinacion; en una tarea de generacion autoregresiva corta, la salida debe validarse contra el diccionario de entrada.
+- No se documenta rendimiento en benchmarks ni comparativas publicadas, por lo que no hay evidencia cuantitativa de calidad.
+- Licencia MIT: permite uso comercial con atribucion, sin restricciones adicionales documentadas.
+- La integracion en un IME real implica trabajo de ingenieria no cubierto por el repositorio (soporte de formato de prompt, gestion de tokens reservados y runtime adaptado).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Sasa0223/JPConverter-Conv-V0.01-Preview
-- Repositorio de referencia para la implementacion del motor: https://github.com/kikiririkakabubuoobabakeke/JpKeyboard
+- Hugging Face: https://huggingface.co/Sasa0223/JPConverter-Conv-V0.01-Preview
 - Contacto del autor en X: https://x.com/Sasa__0223

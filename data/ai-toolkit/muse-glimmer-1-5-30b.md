@@ -2,80 +2,99 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B es un modelo de lenguaje publicado en Hugging Face por el espacio `ai-toolkit`, distribuido bajo licencia Apache 2.0 y con el identificador que indica un tamano de 30.000 millones de parametros. La ficha del repositorio no incluye descripcion funcional, arquitectura ni datos de entrenamiento: la model card se limita a una linea de metadatos con la licencia.
+Muse-Glimmer-1.5-30B W4A8 es una cuantizacion de 4 bits en pesos y 8 bits en activaciones del modelo multimodal meta-models/Muse-Glimmer-1.5-30B, publicada por ai-toolkit y distribuida en un unico fichero safetensors de 20,8 GB. El paquete incluye el modelo de texto, la torre de vision, el borrador DFlash para decodificacion especulativa y el tokenizador, de modo que un solo fichero permite inferencia imagen-texto-a-texto y generacion de texto.
 
-Por el momento se trata de un repositorio sin traccion observable: cero descargas y cero likes en el momento de la consulta, creado y actualizado el 24 de diciembre de 2026. No hay pipeline declarado, no se listan idiomas soportados y no existe informacion publica sobre cuantizaciones, formatos de pesos ni ventana de contexto.
+Su relevancia practica radica en el formato y el empaquetado: reduce un modelo de 30B a un artefacto de menos de 21 GB integrable directamente en AI Toolkit (etiquetado de imagenes y video, entrenamiento de LoRA) y en ComfyUI (como text encoder), con una perdida de fidelidad frente al bf16 original medida y comparada con la cuantizacion INT4 oficial.
 
-Su relevancia actual es, por tanto, limitada y provisional: puede interesar como objeto de seguimiento para quienes rastrean nuevas publicaciones de modelos abiertos de ~30B, pero no hay evidencia publica que permita recomendarlo para produccion ni compararlo con alternativas consolidadas.
+El autor reporta una divergencia KL de 0,0091 en subtitulos de imagen y 0,0075 en texto, frente a 0,0309 y 0,0329 del INT4 oficial, y una coincidencia del token top-1 del 96,6 % y 97,1 % (frente a 91,9 % y 94,1 %). La licencia es Apache 2.0, la misma del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 30B (segun el identificador del modelo; no confirmado en la model card) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer multimodal (modelo de texto + torre de vision + borrador DFlash para decodificacion especulativa); detalles finos no disponibles |
+| Parametros totales | 30B (segun el nombre del modelo; desglose no disponible) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | W4A8 asimetrico (`asym_w4a8_int8`) en modelo de texto y borrador; `int8_tensorwise` en embeddings, LM head y torre de vision; bf16 en normas y capas pequenas |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors, fichero unico `text_encoders/muse_glimmer_1.5_30b_w4a8.safetensors` (20,8 GB) |
+| Tamano del repositorio | 20,8 GB |
+| Pipeline | image-text-to-text |
+| Modelo base | meta-models/Muse-Glimmer-1.5-30B |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card ni en los metadatos del repositorio. El identificador sugiere un modelo denso de aproximadamente 30.000 millones de parametros, pero no hay confirmacion de si emplea transformer clasico, mezcla de expertos, arquitectura hibrida o algun otro diseno.
+El modelo original sigue una arquitectura multimodal de tipo transformer: un modelo de texto, una torre de vision para codificar imagenes, un borrador asociado (Muse-Glimmer-1.5-30B-assistant, identificado como DFlash drafter) que permite decodificacion especulativa y un tokenizador. Todos estos componentes se empaquetan en el unico fichero safetensors de esta version cuantizada. No se dispone de informacion sobre el numero de capas, dimensiones de atencion, numero total de tokens de entrenamiento ni si el modelo base incorpora RLHF o DPO.
 
-Tampoco hay datos sobre el corpus de entrenamiento (numero de tokens, composicion, idiomas), sobre tecnicas de alineacion como RLHF o DPO, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. Toda esta informacion figura como no disponible.
+La cuantizacion se realizo a partir de los pesos bf16: el modelo de texto se cuantiza a 4 bits en pesos con activaciones de 8 bits (`asym_w4a8_int8`), y el redondeo de 4 bits del modelo de texto se calibro con imagenes con subtitulo y texto. Embeddings, LM head y torre de vision se mantienen en 8 bits (`int8_tensorwise`), mientras que las normas y otras capas pequenas permanecen en bf16. La activacion en 8 bits en el camino de texto y la torre de vision en 8 bits son las principales diferencias frente a la INT4 oficial, que se evaluo con activaciones bf16 y torre de vision bf16.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada explicitamente en la informacion disponible.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; el campo de idiomas del repositorio no lista ninguno.
-- Capacidades especiales (modo de razonamiento, vision, audio): no disponible.
+- Generacion de texto a partir de imagenes y videos (image-text-to-text) en AI Toolkit.
+- Generacion de texto puro (sin vision) en ComfyUI, segun el estado del codigo en diciembre de 2026.
+- Subtitulado automatico (captioning) de imagenes y videos para construir datasets de entrenamiento.
+- Entrenamiento de LoRA sobre el modelo en AI Toolkit.
+- Decodificacion especulativa integrada mediante el borrador DFlash incluido en el fichero.
+- Uso como text encoder en pipelines de ComfyUI.
+- No se documentan capacidades de tool calling, uso de agentes, razonamiento multi-paso, modo de pensamiento ni audio.
 
 ## Casos de uso
 
-No es posible detallar casos de uso concretos y verificables con la informacion disponible. Cualquier escenario de aplicacion (atencion al cliente, generacion de codigo, analisis documental, etc.) seria especulativo, ya que se desconocen las capacidades reales, la ventana de contexto, los idiomas y el rendimiento del modelo. Se recomienda no desplegarlo en entornos productivos hasta que el autor publique una model card completa con arquitectura, datos de entrenamiento y evaluaciones.
+- Generacion masiva de subtitulos de imagenes: el modelo puede etiquetar un conjunto de imagenes para crear datasets de entrenamiento o metadatos indexables; se usa desde AI Toolkit, que descarga el fichero automaticamente al elegir Muse Glimmer 1.5 30B.
+- Etiquetado de video: AI Toolkit permite captioning de video en este modelo, lo que sirve para preparar datasets de texto-video o catalogar archivos audiovisuales sin salir del pipeline de entrenamiento.
+- Entrenamiento de LoRA personalizados: el formato W4A8 y la licencia Apache 2.0 permiten adaptar el modelo a dominios concretos (estilos visuales, terminologia tecnica) en AI Toolkit.
+- Integracion en ComfyUI como text encoder: colocando el fichero en `models/text_encoders`, se usa el modelo de texto para generar prompts en flujos de generacion de imagen, con la limitacion de que ComfyUI, a fecha de diciembre de 2026, solo usa el componente de texto.
+- Investigacion sobre cuantizacion: el repositorio incluye metricas de fidelidad frente al bf16 y frente al INT4 oficial, por lo que sirve como referencia reproducible para comparar esquemas W4A8 frente a W4 con activaciones bf16.
+- Despliegue en entornos con VRAM limitada: un unico fichero de 20,8 GB simplifica la distribucion en maquinas o contenedores con menos memoria que la version bf16 del modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+El autor no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.). Publica una evaluacion propia de fidelidad respecto al modelo bf16 original sobre datos no usados en la calibracion (800 tokens de subtitulos procedentes de 24 imagenes y 3.072 tokens de codigo Python):
+
+| Metrica (menor es mejor en KL) | Este repo | INT4 oficial |
+|---|---|---|
+| Divergencia KL, subtitulos de imagen | 0,0091 | 0,0309 |
+| Divergencia KL, texto | 0,0075 | 0,0329 |
+| Mismo token top-1, subtitulos de imagen | 96,6 % | 91,9 % |
+| Mismo token top-1, texto | 97,1 % | 94,1 % |
+
+Advertencia del autor: esta prueba mide cercania al bf16, no rendimiento en tareas; los numeros de este repo incluyen activaciones de 8 bits en texto y torre de vision en 8 bits, mientras que el INT4 oficial se evaluo con activaciones bf16 y torre de vision bf16, lo que favorece ligeramente a este ultimo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia puramente aritmetica para un modelo de 30B en precision de 16 bits, harian falta del orden de 60 GB solo para pesos, y aproximadamente 15-18 GB en cuantizacion de 4 bits; estas cifras son estimaciones genericas y no proceden de la documentacion del modelo.
-- GPU recomendadas: no disponible. Un modelo de 30B en 16 bits requeriria acceleradores con 80 GB de memoria (A100, H100) o reparto entre varias GPU; en 4 bits podria entrar en una RTX 4090 de 24 GB, siempre que existan pesos cuantizados, cosa que no se ha confirmado.
-- Cabe en GPU de consumo: no confirmado; depende de cuantizaciones no publicadas.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no se indica el formato de los pesos.
-- Latencia y throughput estimados: no disponible.
+- Tamano en disco: 20,8 GB para el fichero safetensors; la VRAM de inferencia debe cubrir los pesos (unos 20 GB) mas el contexto, las activaciones de 8 bits y la cache KV, por lo que se estiman del orden de 24-32 GB segun la longitud de contexto (estimacion no confirmada por el autor).
+- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano, encajan GPU profesionales tipo A100/H100 o consumer de gama alta con 24 GB o mas.
+- Cabe en GPU consumer: si, en tarjetas con al menos 24 GB (por ejemplo RTX 4090), siempre que el contexto y el overhead lo permitan; no hay datos oficiales de latencia ni throughput.
+- Opciones de despliegue documentadas: AI Toolkit y ComfyUI. No se documentan vLLM, llama.cpp, Ollama ni TGI para este fichero concreto.
+- La decodificacion especulativa mediante el borrador DFlash puede reducir la latencia de generacion, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B | 30B (segun identificador) | no disponible | Apache 2.0 | Repositorio en Hugging Face sin descargas registradas |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de informacion suficiente para establecer una comparativa fiable con otros modelos de la misma categoria.
+| Modelo | Parametros | Cuantizacion | Contexto | Licencia | Notas |
+|---|---|---|---|---|---|
+| ai-toolkit/Muse-Glimmer-1.5-30B (esta ficha) | 30B | W4A8 + int8 + bf16 parcial | No disponible | Apache 2.0 | Fichero unico con texto, vision, borrador DFlash y tokenizador; integrado en AI Toolkit y ComfyUI |
+| meta-models/Muse-Glimmer-1.5-30B | 30B | bf16 | No disponible | Apache 2.0 | Modelo base sin cuantizar |
+| meta-models/Muse-Glimmer-1.5-30B-INT4 | 30B | INT4 oficial | No disponible | Apache 2.0 | KL de 0,0309 (imagenes) y 0,0329 (texto) frente al bf16 |
+| meta-models/Muse-Glimmer-1.5-30B-assistant | No disponible | No disponible | No disponible | No disponible | Borrador DFlash incluido en este repositorio |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay informacion sobre arquitectura, entrenamiento, datos ni evaluaciones, lo que impide auditar sesgos o riesgos de alucinacion.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinacion: no evaluable con la informacion disponible.
-- Limitaciones de contexto o idioma: desconocidas; el repositorio no declara idiomas soportados ni longitud de contexto.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no obstante, al no haber documentacion tecnica, el cumplimiento practico y la procedencia de los pesos no pueden verificarse.
-- Estado del repositorio: cero descargas y cero likes, creado y actualizado el mismo dia; no hay evidencia de uso en la comunidad ni de mantenimiento posterior.
-- Para produccion: no se recomienda su adopcion sin una model card completa, pesos verificables y evaluaciones reproducibles.
+- En ComfyUI, a diciembre de 2026, el codigo solo soporta el modelo como texto: la torre de vision esta en el fichero pero no se usa, de modo que la entrada de imagen y video solo funciona en AI Toolkit.
+- La cuantizacion W4A8 introduce perdida frente al bf16: el propio autor reporta un 3,4 % de tokens top-1 distintos en subtitulos y un 2,9 % en texto.
+- Los resultados de fidelidad provienen de una prueba pequena (24 imagenes y 3.072 tokens de codigo) y no equivalen a benchmarks de tarea.
+- El idioma del modelo base no esta documentado en esta ficha; no hay informacion sobre cobertura multilingue.
+- Riesgo de alucinacion y sesgos: no documentados por el autor.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base y de los componentes (borrador y torre de vision) en sus repositorios oficiales.
+- Contexto maximo, requisitos de VRAM y rendimiento no estan especificados; conviene validarlos en el entorno de despliegue antes de produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ai-toolkit/Muse-Glimmer-1.5-30B
-- Paper: no disponible
-- Blog o anuncio: no disponible
-- Repositorio de codigo: no disponible
-- Demo: no disponible
+- Repositorio Hugging Face: https://huggingface.co/ai-toolkit/Muse-Glimmer-1.5-30B
+- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- Cuantizacion INT4 oficial: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4
+- Borrador DFlash: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant
+- AI Toolkit: https://github.com/ostris/ai-toolkit
+- ComfyUI: https://github.com/Comfy-Org/ComfyUI
+- Paper, blog o demo: no disponibles en la informacion proporcionada.

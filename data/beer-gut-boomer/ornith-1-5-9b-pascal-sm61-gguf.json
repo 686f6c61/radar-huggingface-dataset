@@ -5,7 +5,7 @@
   "author": "Beer-Gut-Boomer",
   "url": "https://huggingface.co/Beer-Gut-Boomer/Ornith-1.5-9B-Pascal-sm61-GGUF",
   "created_at": "2026-12-14T13:26:27.000Z",
-  "updated_at": "2026-12-26T06:50:41.000Z",
+  "updated_at": "2026-12-27T16:05:51.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -45,7 +45,7 @@
     "gguf"
   ],
   "is_conversational": true,
-  "gated": true,
+  "gated": false,
   "disabled": false,
   "removed": false,
   "removed_at": null,

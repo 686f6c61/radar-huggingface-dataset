@@ -5,7 +5,7 @@
   "author": "Edge0",
   "url": "https://huggingface.co/Edge0/Audio8-TTS-Realistic-Air",
   "created_at": "2026-10-14T03:02:49.000Z",
-  "updated_at": "2026-12-24T05:05:38.000Z",
+  "updated_at": "2026-12-28T03:05:50.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -79,7 +79,7 @@
     "region:us"
   ],
   "likes": 437,
-  "downloads_30d": 27138,
+  "downloads_30d": 26758,
   "trending_score": 11,
   "parameters": 601159424,
   "parameters_human": "601.2M",

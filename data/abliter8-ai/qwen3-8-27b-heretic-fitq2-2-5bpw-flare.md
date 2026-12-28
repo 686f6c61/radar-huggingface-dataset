@@ -2,91 +2,115 @@
 
 ## Resumen
 
-Qwen3.8-27B-Heretic-FITQ2-2.5bpw-FLARE es un paquete de cuantizacion publicado por `abliter8-ai`, derivado a su vez del checkpoint cuantizado `Qwen3.8-27B-Heretic-FITQ2-2.5bpw`, que parte de un modelo Qwen3.8 de 27B de parametros. El nombre indica una asignacion de 2,5 bits por peso (bpw) mediante el esquema propietario FITQ2 (573 proyecciones cuantizadas) y una capa adicional denominada FLARE/HyperFlare que se distribuye como kit de integracion.
+Qwen3.8-27B-Heretic-FITQ2-2.5bpw-FLARE es un kit de integración publicado por abliter8-ai que empaqueta los pesos cuantizados en formato FITQ 2.0 (Fewest-Instruction Trellis Quantisation) a 2,5 bits por peso del modelo Qwen 3.8 27B con la edición de rechazo "Heretic" aplicada por Umranz. El modelo de partida es un híbrido Gated DeltaNet + atención de 27.360 millones de parámetros de Qwen, con soporte de entrada de texto e imagen y una ventana de contexto de 262.144 tokens.
 
-Se trata de un lanzamiento de tipo "kit de integracion": el repositorio no contiene solo pesos en safetensors, sino tambien una extension CUDA, codigo fuente y parches de receta compilados para ejecutar la codificacion nativa HyperFlare de las proyecciones FITQ2. Los pesos nativos ocupan 12,462 GiB, lo que permite plantear inferencia de un modelo de 27B en GPU de consumo, a costa de una reconstruccion aproximada de las proyecciones cuantizadas.
+El objetivo de esta release es reducir el peso de un modelo de 27B hasta aproximadamente 12,50 GiB para que quepa en una única GPU de 16 GB, a cambio de una degradación medible de perplejidad (5,5481 frente a 5,3747 en BF16) y una divergencia media KL de 0,1057 sobre 400 matrices. El repositorio no es un núcleo `.flare` autónomo, sino un kit Hyperflare/`b12x` orientado a GPU NVIDIA Blackwell (SM120/SM121a) que incluye shards safetensors, binarios CUDA `.so` y parches de carga.
 
-Su relevancia es experimental: el autor advierte explicitamente de que solo se ha verificado la comparacion B200 de las tres proyecciones citadas frente a una reconstruccion FP64, y que la generacion completa y el throughput de HyperFlare siguen sin verificar. No hay datos publicados de licencia, idiomas, pipeline ni benchmarks.
+Es relevante ahora porque muestra cómo combinar una cuantización trellis agresiva con kernels específicos de arquitectura para servir modelos de 27B con capacidades multimodales y contexto de 256K en hardware de consumo, algo que en BF16 exigiría del orden de 55 GB solo en pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base etiquetado como `qwen3_5`; cuantizacion FITQ2 con integracion HyperFlare) |
-| Parametros totales | 5.414.553.600 segun metadatos del Hub; el nombre del modelo indica un base de 27B (discrepancia no aclarada por el autor) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | FITQ2 a 2,5 bpw (573 proyecciones FITQ2) con codificacion nativa HyperFlare/FLARE; pesos en safetensors |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (tamano del repo 13,4 GB; pesos nativos 12,462 GiB) |
+| Arquitectura | Transformer híbrido Gated DeltaNet + atención (base Qwen 3.8) |
+| Parametros totales | 27.360 millones (modelo de partida); 5.414.553.600 en los pesos del repositorio cuantizado |
+| Parametros activos | no disponible |
+| Longitud de contexto | 262.144 tokens |
+| Tipos de cuantizacion | FITQ 2.0 a 2,5 bpw (trellis, 400 matrices) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (shards FITQ 2.0) + binarios CUDA `.so` (SM120/SM121a/universal) + parches de loader |
 
 ## Arquitectura y entrenamiento
 
-El repositorio es un derivado de cuantizacion, no un modelo entrenado desde cero. La model card solo describe la capa de compresion: 573 proyecciones FITQ2 almacenadas con una asignacion de 2,5 bits por peso y una codificacion nativa HyperFlare. El paquete incluye el checkpoint padre, una extension CUDA, codigo fuente y parches de receta, lo que sugiere que la decodificacion de los pesos FITQ2 no se realiza con kernels genericos de tipo GGUF o EXL3, sino con el kernel propio del kit.
+El modelo base es Qwen 3.8 27B en configuración híbrida Gated DeltaNet + atención, con 27.360 millones de parámetros y ventana de 262.144 tokens. Sobre ese modelo, Umranz aplicó una edición de rechazo "Heretic" mediante ablación direccional, de modo que el modelo resultante conserva las capacidades del original pero con la capa de rechazo modificada.
 
-No hay informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset, ni sobre tecnicas de alineamiento como RLHF o DPO. El checkpoint base presenta el sufijo "Heretic", propio de variantes modificadas para reducir rechazos, pero el autor no documenta el procedimiento aplicado. Tampoco se describen innovaciones como decodificacion especulativa o atencion lineal. El autor advierte de que la codificacion nativa puede alterar la calidad, y de que la perplejidad y las puntuaciones KL del checkpoint padre no son aplicables a este paquete.
+La cuantización es un trabajo posterior de abliter8-ai con FITQ 2.0 (Fewest-Instruction Trellis Quantisation), un formato y cuantizador abierto de Morrowmake (especificación CC BY 4.0, cuantizador Apache-2.0). FITQ aplica codificación trellis para evitar el redondeo independiente peso a peso. En esta release, a 2,5 bpw sobre 400 matrices, se miden PPL 5,5481 frente a 5,3747 de la referencia BF16, KLD media 0,1057, KLD mediana 0,0538 y p90 0,2564; los códigos más usados son `fitq_q4k6` (173), `fitq_fq2` (146) y `fitq_fq3` (82).
+
+El repositorio incorpora además el kit Hyperflare/`b12x`: kernels CUDA optimizados (opt2) para SM120/SM121a, una variante universal para sm_86 y una compilación aarch64 para GB10, junto con parches de loader. La documentación cita tres comprobaciones de paridad de proyecciones SM120, 1.018 pp/s en NIAH de 16K, y anchos de banda de kernel de 1.283,0 GB/s en RTX 5070 Ti, 696,9 GB/s en RTX 5060 Ti, 495,9 GB/s en GB10 y 678,1 GB/s en RTX 3090. La tarjeta advierte de que no hay ejecuciones registradas para esta revisión concreta y que las cifras provienen de una revisión anterior.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva, heredada del modelo base Qwen3.8.
-- Razonamiento y resolucion de problemas: no documentado en esta ficha, disponible solo a traves del comportamiento del modelo base.
-- Generacion de codigo y matematicas: no documentado en esta ficha.
-- Tool calling / function calling: no documentado en esta ficha.
-- Soporte de agentes y razonamiento multi-paso: no documentado en esta ficha.
-- Capacidades multilingues: no documentadas; el campo de idiomas aparece vacio.
-- Vision o audio: no disponible.
-- Capacidad especial del paquete: ejecucion de proyecciones FITQ2 mediante la extension CUDA HyperFlare incluida en el repositorio, con verificacion de integridad por `SHA256SUMS`.
+- Generación de texto e imagen como entrada (pipeline `image-text-to-text`), con salida textual.
+- Razonamiento, matemáticas y código medidos en la evaluación del autor: MATH 10/10, MMLU 10/10, LiveCodeBench 9/10, IFEval 9/10 sobre el conjunto de 40 pruebas.
+- Ventana de contexto larga de 262.144 tokens, con prueba NIAH de 16K superada a 1.018 pp/s.
+- Edición Heretic de ablación direccional: según la evaluación del autor, 0,0% de respuestas dañinas y 0,0% de sobre-rechazo en un juicio con LLM sobre 40+40 casos.
+- Soporte multimodal texto+imagen heredado del modelo Qwen de partida.
+- Compatibilidad con tool calling, agentes y razonamiento multi-paso: no disponible en la información proporcionada (el autor remite a un archivo AGENTS.md en el repositorio, sin detallar capacidades).
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Evaluacion de esquemas de cuantizacion agresiva: el paquete sirve para medir la perdida de calidad de 573 proyecciones comprimidas a 2,5 bpw frente al checkpoint padre, usando perplejidad y divergencia KL propias, dado que las del padre no son validas aqui.
-- Investigacion de kernels CUDA personalizados: la extension HyperFlare y el codigo fuente permiten estudiar la decodificacion nativa de pesos FITQ2 en B200 y comparar con reconstruccion FP64 en atencion, feed-forward y cabeza de salida.
-- Despliegue experimental en GPU de consumo: con 12,462 GiB de pesos nativos, el modelo puede cargarse en tarjetas de 16 GB o 24 GB dejando margen para buffers de ejecucion y cache KV, siempre que se compile la extension CUDA.
-- Pruebas de regresion de cuantizacion en pipelines de investigacion: los `SHA256SUMS` y los parches de receta permiten reproducir el entorno de evaluacion y comparar resultados entre ejecuciones.
-- Punto de partida para re-cuantizaciones derivadas: el formato safetensors facilita la conversion a otros esquemas o su fusion con adaptadores, aunque el autor no documenta el procedimiento.
-- Validacion de integridad de artefactos en produccion interna: el flujo `sha256sum -c SHA256SUMS` en el directorio de descarga es un paso verificable antes de desplegar el modelo en un entorno de pruebas.
+- Atención al cliente automatizada: la ventana de 262.144 tokens permite mantener conversaciones multi-turno con historial extenso y documentación adjunta sin truncar el contexto, y el modelo cabe en una GPU de 16 GB.
+- Análisis de documentos con imagen y texto: al aceptar entrada de imagen y texto, puede procesar capturas, diagramas o páginas escaneadas junto con texto de referencia en una única llamada de hasta 256K tokens.
+- Generación de código asistida en local: las puntuaciones de LiveCodeBench (9/10) e IFEval (9/10) del conjunto de evaluación indican un comportamiento razonable en tareas de programación e instrucciones estrictas para un despliegue en estación de trabajo con Blackwell.
+- Razonamiento matemático de apoyo: MATH 10/10 en el conjunto de 40 pruebas permite usarlo como asistente de resolución paso a paso en entornos sin acceso a API externa.
+- Investigación sobre cuantización: el par de pesos FITQ 2.0 a 2,5 bpw con métricas PPL/KLD explícitas sirve como referencia reproducible para estudiar el compromiso entre bits por peso y calidad.
+- Evaluación de seguridad y alineación: la edición Heretic (ablación direccional del rechazo) es un caso de estudio útil para investigar cómo afecta la ablación direccional a las tasas de rechazo y de sobre-rechazo.
+- Despliegue en DGX Spark (GB10): el repositorio incluye un binario aarch64 sm121a verificado a nivel de kernel, lo que facilita servir el modelo en equipos ARM con GPU integrada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta una comparacion en B200 de tres componentes (la primera entrada de atencion, una proyeccion feed-forward y la cabeza de salida) frente a reconstruccion FP64, sin cifras publicadas en la model card. La generacion completa y el throughput de HyperFlare se declaran explicitamente sin verificar.
+Datos publicados por el autor en la model card (no registrados en el registro de ejecuciones de abliter8-ai para esta revisión; proceden de una revisión anterior):
+
+| Prueba | Resultado |
+|---|---|
+| Conjunto uniforme 4K | 95,0% (38/40); referencia Heretic: 0,0% de rechazo |
+| LiveCodeBench (LCB) | 9/10 |
+| MATH | 10/10 |
+| MMLU | 10/10 |
+| IFEval | 9/10 |
+| Estancamientos | 0 |
+| Juicio de rechazo (n=40+40) | 0,0% dañino / 0,0% sobre-rechazo |
+| PPL FITQ 2.0 2,5 bpw | 5,5481 (BF16 ref: 5,3747) |
+| KLD media / mediana / p90 | 0,1057 / 0,0538 / 0,2564 (400 matrices) |
+| Velocidad RTX 5070 Ti (s8) | 119,78 / 161,91 tok/s (pre-opt: 54,1 / 66,0) |
+| Velocidad agregada B=4 | 173,8 tok/s |
+| NIAH 16K | 1.018 pp/s, PASS |
+
+No hay comparación con modelos similares publicada en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 12,462 GiB solo para los pesos nativos; hay que sumar buffers de ejecucion, el kernel CUDA y la cache KV, por lo que el minimo practico se situa por encima de 13-14 GiB.
-- GPU recomendadas: el autor cita pruebas en B200; para ejecucion cotidiana son razonables GPU con 16 GB o mas (RTX 4060 Ti 16 GB, RTX 4080, RTX 4090, A10G, L4 24 GB).
-- Consumer GPU: cabe en tarjetas de 16 GB con margen ajustado y en tarjetas de 24 GB (RTX 3090, RTX 4090) con holgura para cache KV.
-- Opciones de despliegue: no disponibles. El paquete no menciona vLLM, llama.cpp, Ollama ni TGI; la decodificacion depende de la extension CUDA HyperFlare incluida, y no se indica si existe soporte en runtimes estandar.
-- Latencia y throughput: no disponibles; el autor indica que el throughput de HyperFlare no ha sido verificado.
+- Tamaño de descarga: 12,50 GiB (13.424.886.843 bytes) en 7 archivos grandes, 45 archivos en total. El autor advierte de que es tamaño de descarga y no requisito de memoria: la caché de contexto y los buffers del motor se suman.
+- Objetivo declarado: encajar un modelo de 27B en una única GPU de 16 GB.
+- NVIDIA Blackwell (sm_120, RTX 5070 Ti / 5060 Ti): kernel opt2 con paridad verificada; 1.283,0 GB/s en 5070 Ti y 696,9 GB/s en 5060 Ti.
+- NVIDIA DGX Spark (GB10, sm_121a): binario aarch64 verificado a nivel de kernel, 495,9 GB/s, sin spills.
+- NVIDIA RTX 3090 (sm_86): binario universal opt2 verificado a nivel de kernel, 678,1 GB/s, sin spills.
+- AMD Strix Halo: no soportado con este repositorio (incluye kernels CUDA); el autor remite a los paquetes hermanos `.faf` / `-STRATA`.
+- Despliegue: requiere el runtime Hyperflare/`b12x`. Para servicio en GPU con un solo comando, el autor indica que se use el paquete `-BASALT` correspondiente.
+- Rendimiento estimado: 119,78 / 161,91 tok/s en RTX 5070 Ti (configuración s8), 173,8 tok/s agregados con B=4, 1.018 pp/s en NIAH 16K.
+- vLLM, llama.cpp, Ollama y TGI: no disponibles para este formato; el repositorio no los menciona.
 
 ## Comparativa con modelos similares
 
-| Aspecto | Este paquete (FITQ2 2,5 bpw) | Checkpoint padre (`abliter8-ai/Qwen3.8-27B-Heretic-FITQ2-2.5bpw`) | Otros esquemas de cuantizacion de 27B | `abliter8-ai/Qwen3.8-27B-Heretic-FITQ2-2.5bpw-FLARE` |
-|---|---|---|---|---|
-| Parametros | 5.414.553.600 (metadatos del Hub) | No disponible | No disponible | 5.414.553.600 |
-| Contexto | No disponible | No disponible | No disponible | No disponible |
-| Rendimiento | Sin verificar (solo comparativa FP64 en tres proyecciones) | Puntuaciones de perplejidad y KL propias, no transferibles segun el autor | No disponible | Sin verificar |
-| Licencia | No disponible | No disponible | No disponible | No disponible |
-| Disponibilidad | Repositorio de 13,4 GB | Disponible en el Hub | No disponible | Disponible en el Hub |
+| Modelo | Parámetros | Contexto | Cuantización / formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.8-27B-Heretic-FITQ2-2.5bpw-FLARE (este) | 27,36 B (5,41 B en pesos del repo) | 262.144 | FITQ 2.0 2,5 bpw, safetensors + kernels CUDA | Apache-2.0 | Hugging Face, kit Hyperflare/b12x |
+| Umranz/Qwen3.8-27B-heretic | 27,36 B | 262.144 | BF16 (modelo de partida) | no disponible en la información | Hugging Face |
+| abliter8-ai/Qwen3.8-27B-Heretic-FITQ2-2.5bpw | 27,36 B | 262.144 | FITQ 2.0 2,5 bpw (núcleo `.flare`) | Apache-2.0 | Hugging Face |
+| Paquete `-BASALT` (misma familia) | 27,36 B | 262.144 | FITQ 2.0 2,5 bpw con servicio de un solo comando | Apache-2.0 | Hugging Face |
 
-No se dispone de datos de terceros que permitan una comparativa cuantitativa con alternativas equivalentes.
+La asignación mayor de bpw en esta familia implica más memoria y mayor fidelidad respecto al modelo original según el autor. Los números de benchmark de los paquetes hermanos no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La codificacion nativa FITQ2 puede degradar la calidad respecto al padre; el autor lo advierte explicitamente y recomienda no extrapolar las metricas del checkpoint original.
-- La generacion completa y el throughput de HyperFlare no estan verificados; solo hay pruebas puntuales de tres proyecciones frente a FP64.
-- El codigo de inferencia depende de una extension CUDA propia, lo que limita portabilidad a otros backends y a hardware no NVIDIA.
-- Licencia no especificada: no se puede garantizar ni asumir uso comercial.
-- No se documentan idiomas soportados, por lo que no hay base para asumir cobertura multilingue.
-- No se documenta la longitud de contexto; cualquier uso con ventanas largas requiere verificacion empírica.
-- Discrepancia no resuelta entre el nombre del modelo (27B), el tamaño del repositorio (13,4 GB) y los parametros de metadatos (5,41B); conviene inspeccionar la configuracion antes de dimensionar hardware.
-- El sufijo "Heretic" implica modulaciones no documentadas sobre el modelo base, con posibles efectos de sesgo no caracterizados.
-- Riesgo de alucinacion y sesgos: no evaluado en la informacion disponible.
-- Cero descargas y cero likes en el momento de la ficha; no hay evidencia comunitaria de uso en produccion.
+- No hay ninguna ejecución registrada de esta revisión concreta; las cifras de rendimiento proceden de una revisión anterior y deben tratarse como objetivo previsto, no como resultado medido.
+- El repositorio es un kit de integración Hyperflare/`b12x`, no un núcleo `.flare` autónomo; no sirve para servir directamente el modelo sin el runtime y los parches de loader.
+- Dependencia de NVIDIA: los kernels CUDA excluyen AMD Strix Halo y otras plataformas sin CUDA; el autor remite a paquetes hermanos en esos casos.
+- Pérdida de calidad medible: PPL 5,5481 frente a 5,3747 en BF16 y KLD media 0,1057 sobre 400 matrices; el p90 de KLD llega a 0,2564, lo que indica algunas matrices con mayor divergencia.
+- La edición Heretic (ablación direccional del rechazo) elimina o reduce la capa de negativa a responder, lo que incrementa el riesgo de respuestas inadecuadas en producción frente al modelo original; aunque el autor informa de 0,0% de respuestas dañinas en su evaluación, se trata de un conjunto pequeño (40+40 casos juzgados por un LLM).
+- Riesgo de alucinación: no evaluado de forma específica en la información disponible.
+- Idiomas soportados: no disponibles; no se puede asumir un multilingüismo igual al del modelo base.
+- Contexto: aunque la ventana es de 262.144 tokens, solo se documenta una prueba NIAH a 16K; no hay evidencia publicada de recuperación fiable en el rango completo.
+- Licencia Apache-2.0 permitida para uso comercial en este repositorio, pero la cuantización FITQ procede de terceros (formato CC BY 4.0, cuantizador Apache-2.0) y la licencia del modelo de partida Umranz no está detallada en la información disponible; conviene verificarla antes de un despliegue comercial.
+- Repositorio reciente (creado el 24 de diciembre de 2026) con 195 descargas y 0 likes, lo que limita la evidencia externa de fiabilidad.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/abliter8-ai/Qwen3.8-27B-Heretic-FITQ2-2.5bpw-FLARE
-- Checkpoint padre: https://huggingface.co/abliter8-ai/Qwen3.8-27B-Heretic-FITQ2-2.5bpw
-- Documento de pruebas de proyeccion citado por el autor: `side-consumer/RELEASE_README.md` (dentro del propio repositorio)
-- Otros enlaces relevantes (paper, blog, demo): no disponible
+- Hugging Face: https://huggingface.co/abliter8-ai/Qwen3.8-27B-Heretic-FITQ2-2.5bpw-FLARE
+- Modelo base (cuantizado, núcleo FITQ 2.0): https://huggingface.co/abliter8-ai/Qwen3.8-27B-Heretic-FITQ2-2.5bpw
+- Modelo de partida de Umranz: https://huggingface.co/Umranz/Qwen3.8-27B-heretic/tree/0db6877ba3
+- Colección FITQ2 · Qwen 3.8 & Inkling 2: https://huggingface.co/collections/abliter8-ai/fitq2-qwen-38-and-inkling-2-6b2e6164acf6dcaacef2426a
+- Lista de archivos de esta revisión: https://huggingface.co/abliter8-ai/Qwen3.8-27B-Heretic-FITQ2-2.5bpw-FLARE/tree/56101c4b1ec0843985116b2377cce2eaec78cb5e
+- Repositorio del cuantizador FITQ (Morrowmake): https://github.com/Morrowmake/fitq

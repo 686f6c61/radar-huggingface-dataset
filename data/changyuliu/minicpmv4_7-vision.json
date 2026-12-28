@@ -5,7 +5,7 @@
   "author": "ChangyuLiu",
   "url": "https://huggingface.co/ChangyuLiu/minicpmv4_7-vision",
   "created_at": "2026-11-26T04:25:03.000Z",
-  "updated_at": "2026-12-03T09:44:58.000Z",
+  "updated_at": "2026-12-25T01:48:33.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-feature-extraction",
@@ -16,6 +16,7 @@
     "safetensors",
     "minicpmv4_7_vision",
     "feature-extraction",
+    "vision-encoder",
     "minicpmv4_7",
     "image-feature-extraction",
     "base_model:openbmb/MiniCPM-V-4.7-35B-A3B",
@@ -25,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 27,
+  "downloads_30d": 58,
   "trending_score": 0,
   "parameters": 522299312,
   "parameters_human": "522.3M",
@@ -42,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ChangyuLiu/minicpmv4_7_vision-large",
+  "renamed_at": "2026-12-28T02:53:31.865Z",
   "benchmarks": [],
   "sources": []
 }

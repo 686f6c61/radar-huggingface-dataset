@@ -2,94 +2,90 @@
 
 ## Resumen
 
-AKIE 350M es un modelo de lenguaje de 350 millones de parámetros entrenado desde cero por AKIE-LAB (proyecto vinculado a Fluqxo) con arquitectura, tokenizador y embeddings propios. Se trata de un experimento de preentrenamiento en portugués de Brasil con un corpus de aproximadamente 6.000 millones de tokens repartidos en cuatro ejes temáticos (código, razonamiento, instrucciones y diálogo más conocimiento factual). El modelo sigue una arquitectura tipo Llama con RMSNorm, SwiGLU, RoPE, 26 capas, dimensión oculta de 1024 y 16 cabezas de atención, con embeddings compartidas entre entrada y salida.
+AKIE 350M es un modelo de lenguaje de 350 millones de parámetros entrenado desde cero por AKIE-LAB (la iniciativa de investigación de Fluqxo, Brasil), con arquitectura, tokenizer y embeddings propios. Se trata de un experimento de preentrenamiento en portugués de Brasil sobre un corpus de aproximadamente 6.000 millones de tokens, organizado en cuatro ejes temáticos: código, razonamiento, instrucciones y diálogo, más conocimiento factual. El modelo emplea una arquitectura de tipo Llama con 26 capas, dimensión oculta de 1024, 16 cabezas de atención y embeddings compartidas entre entrada y salida.
 
-El checkpoint publicado corresponde al paso `step_63989` tras una época completa de preentrenamiento, sin ajuste supervisado (SFT). El autor lo enmarca dentro de la categoría que denomina ePLM (Evolutionary Personal LLM), una filosofía de modelos pequeños entrenados de forma incremental por un único desarrollador. Es relevante como ejemplo de entrenamiento desde cero en un idioma distinto del inglés con recursos limitados, y como base para futuros experimentos de SFT sobre un checkpoint abierto.
+Los pesos publicados corresponden al checkpoint base puro de preentrenamiento (`step_63989`), tras una época completa y 63.989 pasos, con una pérdida de validación final de 1,6064 en un conjunto held-out fijo. No ha recibido ajuste supervisado (SFT), por lo que completa texto pero no sigue instrucciones de forma fiable ni mantiene comportamiento de diálogo. El autor lo describe explícitamente como un artefacto de investigación histórico, no recomendado para producción, bajo licencia CC BY-NC 4.0, lo que restringe su uso a fines no comerciales.
 
-La pérdida de validación final reportada es de 1,6064 sobre un conjunto held-out fijo. El modelo no está pensado para competir en escala con grandes laboratorios, sino como alternativa accesible para desarrolladores sin presupuesto para entrenar modelos mayores.
+Su relevancia radica en ser un ejemplo de entrenamiento desde cero con recursos limitados y vocabulario propio en portugués de Brasil, en contraste con modelos derivados de bases angloparlantes. El contexto máximo es de 4096 tokens.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Llama (RMSNorm, SwiGLU, RoPE) |
-| Parametros totales | 366.795.776 (aproximadamente 350M) |
+| Arquitectura | Transformer tipo Llama (RMSNorm, SwiGLU, RoPE), 26 capas, hidden=1024, 16 cabezas, embeddings compartidas |
+| Parametros totales | 366.795.776 |
 | Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | 4096 tokens |
-| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; no se documentan cuantizaciones oficiales) |
-| Idiomas soportados | Portugues de Brasil (pt), con codigo como parte del corpus |
-| Licencia | Desconocida (license: unknown) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Portugues de Brasil (`pt`) |
+| Licencia | CC BY-NC 4.0 (Creative Commons Atribucion-NoComercial 4.0 Internacional) |
 | Formato de pesos | safetensors |
-
-Otros datos tecnicos: 26 capas, hidden size 1024, 16 cabezas de atencion, embeddings compartidas, tamano del repositorio 2,9 GB, 63.989 pasos de entrenamiento, 1 epoca completa, val_loss final 1,6064.
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura transformer decoder-only de estilo Llama, con normalizacion RMSNorm, activacion SwiGLU y codificacion posicional rotatoria (RoPE). Cuenta con 26 capas, una dimension oculta de 1024 y 16 cabezas de atencion, con pesos de embedding compartidos entre la capa de entrada y la proyeccion de salida (tied embeddings), lo que reduce el numero de parametros efectivos. El tokenizador es propio del proyecto, no heredado de otro modelo.
+La arquitectura es un transformer decoder-only de estilo Llama con normalizacion RMSNorm, activacion SwiGLU, codificacion posicional rotatoria (RoPE) y embeddings compartidas entre la capa de entrada y la proyeccion de salida. El modelo tiene 26 capas, 16 cabezas de atencion y una dimension oculta de 1024, lo que da un total de 366.795.776 parametros segun los metadatos del Hub.
 
-El preentrenamiento se realizo sobre un corpus de aproximadamente 6.000 millones de tokens en portugues de Brasil y codigo, estructurado en cuatro ejes: codigo, razonamiento, instrucciones y dialogo mas conocimiento factual. Se completo una unica epoca con 63.989 pasos y una perdida de validacion final de 1,6064 sobre un conjunto held-out fijo nunca visto durante el entrenamiento. No se documenta el uso de RLHF, DPO ni tecnicas de alineacion adicionales. Tampoco se reportan innovaciones tecnicas como decodificacion especulativa o atencion lineal.
-
-El autor indica que existen pilotos exploratorios de SFT sobre este checkpoint que muestran senal de mejora en seguimiento de instrucciones, razonamiento previo a la respuesta (etiquetas think), cambio de idioma y uso de resultados de herramientas, pero esos experimentos no estan incluidos en este repositorio.
+El preentrenamiento se realizo sobre un corpus de aproximadamente 6.000 millones de tokens, 100 % en portugues de Brasil mas codigo, estructurado en cuatro ejes: codigo, razonamiento, instrucciones, y dialogo con conocimiento factual. Se completo 1 epoca en 63.989 pasos, con una perdida de validacion final de 1,6064 medida sobre un conjunto held-out fijo no visto en entrenamiento. No se menciona en la informacion disponible el uso de RLHF, DPO ni tecnicas de alineacion, y el checkpoint no ha pasado por SFT. Tampoco se detallan innovaciones tecnicas como decodificacion especulativa o mecanismos de atencion alternativa.
 
 ## Capacidades
 
-- Generacion de texto y continuacion de secuencias en portugues de Brasil.
-- Capacidad de continuar codigo, dado que el corpus incluye un eje de codigo.
-- El checkpoint base no sigue instrucciones de forma fiable ni mantiene comportamiento de dialogo pulido, segun el propio autor.
-- No se documenta soporte de tool calling ni function calling en este checkpoint.
-- No se documenta soporte de agentes ni razonamiento multi-paso en este checkpoint.
-- No se documenta modo thinking operativo en este checkpoint (las etiquetas think aparecen solo como objetivo de pilotos de SFT no publicados).
-- No se documentan capacidades de vision, audio ni multimodalidad.
-- Capacidad multilingue limitada al portugues de Brasil y codigo; no se reporta soporte de otros idiomas naturales.
+- Generacion y continuacion de texto en portugues de Brasil.
+- Modelado basado en corpus con presencia de codigo y conocimiento factual.
+- El tokenizer y los embeddings propios implican un vocabulario disenado para portugues de Brasil.
+- Capacidad multilingue: limitada al portugues de Brasil segun la model card; no se declara soporte de otros idiomas.
+- Tool calling o function calling: no disponible en este checkpoint. La model card menciona que el uso de resultados de herramientas es un objetivo alcanzable con SFT futuro, pero no forma parte de las capacidades actuales.
+- Agentes y razonamiento multi-paso: no disponible de forma fiable; el autor senala que el razonamiento previo mediante etiquetas think es un objetivo del proyecto, no una capacidad entregada por este checkpoint.
+- Seguimiento de instrucciones y modo conversacional: no fiable, segun la model card, al tratarse de un checkpoint base sin SFT.
+- Capacidades especiales (vision, audio, thinking mode): no disponibles.
 
 ## Casos de uso
 
-- Experimentacion academica en preentrenamiento desde cero: el checkpoint permite estudiar el comportamiento de un modelo de 350M entrenado con tokenizador y corpus propios en un idioma distinto del ingles, sirviendo como referencia reproducible para investigacion sobre eficiencia de datos.
-- Base para SFT propio: al ser un checkpoint base sin ajuste de instruccion, es adecuado como punto de partida para que un desarrollador aplique su propio SFT ligero y compare resultados con los pilotos mencionados por el autor.
-- Generacion de texto en portugues de Brasil para tareas de continuacion: el modelo puede completar parrafos o documentos en portugues dentro de su ventana de 4096 tokens, util en prototipos de generacion de texto de bajo coste.
-- Completado de codigo en contextos acotados: dado que el corpus incluye codigo, puede usarse como autocompletador experimental en entornos de desarrollo locales con GPU de consumo.
-- Investigacion sobre tokenizadores propios: el tokenizador propio permite analizar el impacto de decisiones de tokenizacion en modelos pequenos entrenados en portugues.
-- Evaluacion de tecnicas de entrenamiento incremental: el enfoque ePLM del autor (entrenar en etapas, cada una como evolucion del modelo) hace de este checkpoint un caso de estudio para metodologias de entrenamiento continuo.
-- Prototipado de asistentes en portugues con presupuesto minimo: aunque el checkpoint no sigue instrucciones de forma fiable, puede integrarse en pipelines donde se combine con plantillas y postprocesado para tareas muy acotadas.
+- Investigacion academica en modelos de lenguaje en portugues de Brasil: el modelo sirve como linea base de preentrenamiento desde cero con vocabulario propio, util para estudiar curvas de preentrenamiento y comparar con modelos derivados de bases angloparlantes.
+- Estudios de tokenizacion: al disponer de tokenizer y embeddings propios, permite analizar eficiencia de tokenizacion y cobertura lexica frente a tokenizers multilingues genericos.
+- Punto de partida para fine-tuning supervisado: el checkpoint base puede servir como inicializacion para experimentos de SFT en tareas concretas de portugues de Brasil, tal y como anticipa el autor en la hoja de ruta del proyecto.
+- Pruebas de continuacion de texto y perplejidad: util para evaluar la calidad estadistica de un corpus en portugues mediante perplexity y tareas de completado, sin esperar comportamiento de asistente.
+- Docencia y formacion en preentrenamiento: por su tamano compacto (366 millones de parametros) y su documentacion de pasos y perdida, es adecuado como ejemplo didactico de entrenamiento desde cero.
+- Experimentos de adaptacion de dominio: mediante fine-tuning sobre corpus sectoriales en portugues (juridico, tecnico, etc.) para estudiar la transferencia desde un modelo base pequeno con contexto de 4096 tokens.
+- Evaluacion comparativa de corpus: hitos intermedios como la perdida de validacion de 1,6064 permiten usar el modelo como referencia para validar pipelines de preprocesado y mezcla de datos en portugues.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento reportado es la perdida de validacion final de 1,6064 sobre un conjunto held-out fijo.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento reportado es la perdida de validacion final de preentrenamiento: 1,6064 sobre un conjunto held-out fijo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 0,8 GB solo para pesos (366,8M parametros), mas overhead de activaciones y cache KV para contexto de 4096 tokens; en la practica, alrededor de 1,5-2 GB en FP16.
-- VRAM estimada en cuantizacion de 8 bits: aproximadamente 0,4 GB para pesos, con overhead adicional; cabe holgadamente en cualquier GPU de consumo.
-- VRAM estimada en cuantizacion de 4 bits: aproximadamente 0,2 GB para pesos; cabe en GPUs integradas y en CPU con llama.cpp.
-- GPU recomendadas: cualquier GPU de consumo moderna (RTX 3060, RTX 4060, RTX 4090) es mas que suficiente; tambien funciona en GPUs de datacenter (A100, H100) aunque no las aprovecha.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU con al menos 2 GB de VRAM en FP16 y en CPU con cuantizacion.
-- Opciones de despliegue: al estar en formato safetensors con arquitectura tipo Llama, es compatible con vLLM, TGI, llama.cpp (previa conversion a GGUF), Ollama (previa conversion) y transformers de Hugging Face.
-- Latencia y throughput estimados: no disponible; no se han publicado mediciones.
+- VRAM estimada para inferencia: aproximadamente 0,7 GB en fp16 (366 millones de parametros), alrededor de 0,4 GB en int8 y unos 0,2 GB en int4, sin contar memoria adicional para cache KV. La informacion de cuantizaciones concretas no esta disponible.
+- GPU recomendadas: no se especifican en la model card. Por tamano, cualquier GPU con al menos 2 GB de VRAM resulta suficiente en fp16.
+- Cabe en GPU de consumo: si, en tarjetas basicas como GTX 1060 6 GB, RTX 3060 o superiores; incluso en iGPU modernas con suficiente memoria unificada.
+- Opciones de despliegue: la model card no indica frameworks concretos. Los pesos estan en safetensors y el pipeline declarado es text-generation; la carga mediante bibliotecas compatibles con Llama (como transformers o llama.cpp tras conversion a GGUF) es el enfoque habitual, aunque no esta documentada por el autor.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| AKIE 350M | 366,8M | 4096 | Portugues de Brasil + codigo | Desconocida | Hugging Face (AKIE-LAB/akie-350m) |
-| TinyLlama 1.1B | 1.100M | 2048 | Ingles principalmente | Apache 2.0 | Hugging Face |
-| SmolLM-360M | 360M | 2048 | Ingles | Apache 2.0 | Hugging Face |
-| Qwen2.5-0.5B | 500M | 32768 | Multilingue | Apache 2.0 | Hugging Face |
+La model card no proporciona comparativas con otros modelos, y no se dispone de datos de benchmarks para situar a AKIE 350M frente a alternativas. A modo de referencia por tamano y ambito linguistico, se listan modelos comparables en la categoria de 300-500 millones de parametros, sin datos de rendimiento comparativo disponibles:
 
-La comparativa se limita a parametros, contexto, idiomas, licencia y disponibilidad, ya que no hay datos de benchmarks publicados para AKIE 350M. Frente a SmolLM-360M, de tamano similar, AKIE 350M ofrece el doble de contexto (4096 frente a 2048) y esta especializado en portugues de Brasil, pero carece de licencia definida y de resultados de evaluacion publicados. Frente a TinyLlama 1.1B y Qwen2.5-0.5B, AKIE 350M es mas pequeno y con menor cobertura idiomatica, aunque su enfoque en portugues y su tokenizador propio lo diferencian para ese nicho.
+| Modelo | Parametros | Contexto | Idioma | Licencia | Benchmark comparado |
+|---|---|---|---|---|---|
+| AKIE 350M | 366.795.776 | 4096 | Portugues de Brasil | CC BY-NC 4.0 | No disponible |
+| Modelos Llama de ~350-400M | No disponible | No disponible | Multilingue | No disponible | No disponible |
+| Otros modelos pequenos en portugues | No disponible | No disponible | Portugues | No disponible | No disponible |
+
+No hay datos suficientes en la informacion proporcionada para establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- El checkpoint es de preentrenamiento puro sin SFT: no sigue instrucciones de forma fiable, no mantiene dialogo polido y no debe usarse como asistente listo para produccion.
-- La licencia es desconocida, lo que impide determinar si el uso comercial esta permitido; es un riesgo legal relevante para cualquier despliegue en produccion.
-- El corpus es de aproximadamente 6.000 millones de tokens en portugues de Brasil y codigo; no hay datos sobre composicion detallada, fuentes ni filtrado, por lo que los sesgos del corpus no estan documentados.
-- Riesgo de alucinacion: al ser un modelo base pequeno, la generacion de hechos puede ser imprecisa; el propio autor reconoce que la verificacion de hechos es un objetivo futuro, no una capacidad actual.
-- Cobertura idiomatica limitada al portugues de Brasil y codigo; no se reporta rendimiento en otros idiomas.
-- Ventana de contexto de 4096 tokens, inferior a la de modelos contemporaneos de tamano similar.
-- El modelo tiene 6 descargas y 0 likes en el Hub, sin comunidad ni evaluaciones externas publicadas; la evidencia de calidad es minima.
-- No se documentan cuantizaciones oficiales ni mediciones de latencia o throughput, lo que dificulta estimar costes de despliegue.
-- El repositorio ocupa 2,9 GB para un modelo de 366,8M parametros, lo que sugiere la presencia de checkpoints o ficheros adicionales no documentados en la model card.
+- Checkpoint base sin SFT: no sigue instrucciones de forma fiable, no tiene comportamiento de dialogo ni de asistente, y no debe usarse como chatbot.
+- Modelo experimental: el autor lo declara artefacto de investigacion publicado como registro historico y explicitamente no recomendado para produccion.
+- Sin evaluacion de seguridad: no ha pasado por evaluacion de seguridad ni por ajuste de instruccion.
+- Riesgo de alucinacion: al ser un modelo de continuacion de texto sin alineacion ni capacidades de verificacion, puede generar contenido factualmente incorrecto con apariencia plausible.
+- Usos no disponibles en este checkpoint: tool calling, razonamiento multi-paso con etiquetas think, cambio de idioma y uso de resultados de herramientas son objetivos del proyecto, no capacidades efectivas de este checkpoint.
+- Limitacion idiomatica: entrenado solo en portugues de Brasil mas codigo; el rendimiento en otros idiomas o en portugues europeo no esta garantizado ni documentado.
+- Ventana de contexto limitada a 4096 tokens.
+- Restriccion de licencia: CC BY-NC 4.0 prohibe el uso comercial de los pesos; cualquier aplicacion comercial requeriria una licencia distinta del autor.
+- Sesgos: no se documentan en la model card; al entrenarse sobre un corpus propio de ~6.000 millones de tokens, los sesgos del corpus se transfieren al modelo sin mitigacion declarada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AKIE-LAB/akie-350m
-- Pagina de investigacion de Fluqxo sobre AKIE: https://fluqxo.com.br/research#akie
+- Pagina de investigacion de AKIE en Fluqxo: https://fluqxo.com.br/research#akie
+- Licencia CC BY-NC 4.0: https://creativecommons.org/licenses/by-nc/4.0/deed.pt_BR

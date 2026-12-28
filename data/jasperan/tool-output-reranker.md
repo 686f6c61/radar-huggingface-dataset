@@ -1,104 +1,101 @@
 # jasperan/tool-output-reranker
 
 ## Resumen
+Tool Output Reranker es un cross-encoder pequeno (22,7 millones de parametros) desarrollado por jasperan, afinado sobre cross-encoder/ms-marco-MiniLM-L6-v2. Su proposito es reducir el ruido que los agentes de codigo leen en las salidas de herramientas: dada una pregunta o intencion del agente, puntua cada linea de una salida de herramienta para decidir cuales se conservan y cuales se descartan. Esta pensado para poda de contexto (context pruning) en sesiones de agentes de codigo.
 
-Tool Output Reranker es un cross-encoder de 22,7 millones de parámetros desarrollado por jasperan, obtenido mediante fine-tuning de `cross-encoder/ms-marco-MiniLM-L6-v2` sobre el dataset Squeez (KRLabsOrg/tool-output-extraction-swebench). Su propósito es puntuar cada línea de la salida de una herramienta (logs, resultados de tests, volcados de ficheros) frente a la pregunta o tarea que intenta resolver un agente de código, de modo que las líneas relevantes se conserven y el ruido se descarte.
+El modelo se distribuye en safetensors y ONNX, se puede ejecutar en CPU sin GPU y se integra dentro de Oracle AI Database mediante un script de instalacion, ademas de usarse en Python con sentence-transformers. Es el ranker por defecto de Oracle Vector Agent y, segun su autoria, mejora de forma clara a rerankers generalistas mas grandes en tareas de seleccion de lineas relevantes de salidas de herramientas.
 
-El modelo se integra en el motor Oracle Vector Agent dentro de Oracle AI Database 26ai, donde actúa como ranker para podar el contexto que consumen los agentes. Es relevante porque aborda un cuello de botella real en agentes de programación: el exceso de salida de herramientas que infla el contexto y degrada la señal. Al ser un modelo compacto (91 MB, 22,7 M de parámetros), puede ejecutarse en CPU o en GPUs de gama media con baja latencia.
-
-La arquitectura es la de un transformer tipo BERT con clasificación por pares (cross-encoder), entrenado en inglés y especializado en ejemplos de proyectos Python, aunque el dataset incluye casos sintéticos en JavaScript, Rust, Go y Docker.
+Con 126 descargas y 1 "like" en el momento de la consulta, es un modelo muy reciente (creado el 25 de diciembre de 2026) y con adopcion incipiente, orientado a un nicho concreto: pipelines de agentes de programacion que necesitan recortar contexto de forma selectiva.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer BERT (cross-encoder), base `cross-encoder/ms-marco-MiniLM-L6-v2` |
-| Parametros totales | 22.713.601 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 62 tokens para la pregunta y 192 para la línea (longitudes de entrenamiento); longitud máxima del backbone no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantización ONNX vía onnx2oracle) |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | Cross-encoder BERT (basado en cross-encoder/ms-marco-MiniLM-L6-v2) |
+| Parametros totales | 22.713.601 (aproximadamente 23 M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible de forma explicita; lee aproximadamente 62 tokens de la pregunta |
+| Tipos de cuantizacion | ONNX con pesos de 8 bits (archivo de 24 MB); safetensors en precision completa |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (también convertible a ONNX para Oracle AI Database) |
+| Formato de pesos | safetensors y ONNX |
 
 ## Arquitectura y entrenamiento
+Es un cross-encoder de la familia MiniLM-L6 (BERT de 6 capas) con 22,7 millones de parametros, afinado para puntuar pares (pregunta, linea) y ordenar lineas dentro de una salida de herramienta. La entrada esperada tiene el formato `linea | encabezado o inicio del bloque | 4 lineas anteriores | 4 lineas siguientes`, es decir, la linea objetivo junto con su contexto inmediato, lo que permite al modelo usar estructura (indentacion, encabezados) y vecindad para decidir la relevancia.
 
-El modelo parte de `cross-encoder/ms-marco-MiniLM-L6-v2`, un transformer BERT de tipo MiniLM entrenado originalmente para ranking de pasajes en MS MARCO. Sobre esa base se realizó un fine-tuning con pérdida de entropía binaria cruzada, 3 épocas, batch de 64, tasa de aprendizaje 4e-5 y optimizador AdamW, completado en 19 minutos sobre una NVIDIA A10. La mejor época se seleccionó con el split de desarrollo.
-
-Los datos de entrenamiento provienen del split de entrenamiento de Squeez (10.508 ejemplos, licencia Apache 2.0, revisión `f7a861808a1bd40acb8c9e9ed858f5d3986568fe`), sin datos privados ni de usuarios. Cada ejemplo incluye hasta 10 líneas marcadas por resultado y varias líneas no marcadas, algunas adyacentes a las marcadas. La pregunta combina la petición, la tarea o ambas. El formato de entrada esperado es `line | line before | line after`, con recortes a 300, 100 y 100 caracteres respectivamente. Las etiquetas del dataset se generaron con un modelo de lenguaje; el split de test fue revisado manualmente por los autores de Squeez.
+El entrenamiento usa 24.516 ejemplos,publicados en el dataset jasperan/tool-output-reranker-data (26.501 filas: 24.516 de entrenamiento, 604 de desarrollo y 1.381 de test). Los datos proceden del split de entrenamiento de Squeez (10.508 ejemplos, revision f7a8618) y de 14.008 ejemplos del corpus de entrenamiento de SWE-Pruner Pro. No se describe en la informacion disponible el uso de RLHF, DPO ni tecnicas de decodificacion especulativa.
 
 ## Capacidades
-
-- Ranking de líneas de salida de herramientas frente a una pregunta o tarea de agente.
-- Puntuación por pares (cross-encoder) con logits que ordenan líneas dentro de un mismo resultado.
-- Integración con `sentence-transformers` mediante `CrossEncoder`.
-- Conversión y ejecución dentro de Oracle AI Database 26ai mediante `onnx2oracle` y la función SQL `PREDICTION`.
-- Compatible con Text Embeddings Inference y endpoints compatibles.
-- Especialización en salidas de herramientas de agentes de código (logs, tests, volcados de ficheros).
-- No soporta tool calling, agentes multi-paso, visión, audio ni modo de razonamiento: es exclusivamente un ranker.
+- Puntuacion y ordenacion (ranking) de lineas de salida de herramientas de agentes de codigo segun su relevancia para una pregunta del agente.
+- Cross-encoder para text-ranking, integrable con sentence-transformers (clase CrossEncoder).
+- Ejecucion en CPU, sin necesidad de GPU ni PyTorch en el escenario de base de datos.
+- Integracion nativa en Oracle AI Database mediante prediccion SQL (funcion PREDICTION sobre el modelo TOOL_OUTPUT_RERANKER).
+- Exportacion ONNX con tokenizador y pesos de 8 bits incluidos, con el 96% de coincidencia en las primeras lineas respecto a los pesos completos, segun la informacion proporcionada.
+- Uso en ingles unicamente.
+- Orientado a poda de contexto (context pruning) en pipelines de agentes, no a generacion de texto.
 
 ## Casos de uso
-
-- Poda de contexto en agentes de programación: dado un resultado de herramienta extenso (por ejemplo, la salida de `pytest` o un log de compilación), el modelo puntúa cada línea frente a la pregunta del agente y permite conservar solo las relevantes, reduciendo el tamaño del contexto antes de reinyectarlo al LLM.
-- Localización de errores en logs de producción: ante una pregunta como "por qué falla el refresh del token", el modelo prioriza líneas de error sobre ruido de requests informativos, como muestra el ejemplo de la model card.
-- Integración en bases de datos con Oracle AI Database: usando `PREDICTION` en SQL sobre una tabla de salida de herramienta, se ordenan las líneas por relevancia junto a los datos, sin moverlos a otro sistema.
-- Pipelines de CI/CD para resumen de fallos: tras ejecutar tests, el ranker selecciona las líneas que explican el fallo y las envía al agente o al desarrollador, descartando salidas de tests correctos.
-- Reducción de coste de tokens en agentes SWE: al recortar la salida de herramientas antes de pasarla al modelo principal, se disminuye el consumo de contexto y se permite trabajar con ventanas más pequeñas.
-- Sistemas de análisis de logs exploratorios: un analista formula una pregunta en lenguaje natural y el ranker ordena las líneas de un fichero de log para mostrar primero las candidatas relevantes.
-- Evaluación de herramientas de agentes: como componente de ranking en benchmarks internos que miden cuánta información útil sobrevive tras la poda.
+- Poda de contexto en agentes de codigo: dado un resultado de herramienta con cientos o miles de lineas (logs, salidas de tests), el modelo puntua cada linea frente a la pregunta del agente y conserva las mas relevantes, reduciendo tokens enviados al modelo generativo.
+- Integracion en Oracle AI Database: mediante la funcion PREDICTION en SQL, un equipo puede ordenar lineas almacenadas en tablas junto a los datos, sin sacar la informacion fuera de la base de datos.
+- Analisis de logs de CI/CD: filtrar lineas de error relevantes frente al ruido de peticiones exitosas, aplicando el modelo sobre salidas largas de tests y compilaciones.
+- Triaje de errores en sesiones SWE (software engineering): priorizar las lineas que explican un fallo cuando el agente pregunta "por que falla X", apoyandose en el contexto de bloque y lineas vecinas.
+- Reduccion de costes en pipelines de agentes: al descartar lineas irrelevantes antes de la llamada al LLM principal, se reducen tokens de entrada y latencia en produccion.
+- Prototipado rapido en Python: con sentence-transformers, desarrolladores pueden incorporar el ranking a scripts de agentes locales con pocas lineas de codigo y sin GPU.
+- Evaluacion y filtrado de salidas en herramientas de mineria de datos: ordenar resultados de consultas o extracciones textuales para mostrar primero las lineas mas relevantes al usuario.
 
 ## Benchmarks y rendimiento
+Resultados publicados en la model card sobre dos conjuntos de test de salidas reales de herramientas de agentes de codigo (Squeez y SWE-Pruner Pro). "Order" mide con que frecuencia una linea necesaria puntua por encima de otra linea de la misma salida (0,5 es azar); "Top 10%" es la proporcion de lineas necesarias entre las mejores de la decima parte.
 
-Resultados en el split de test held-out de Squeez, ejecutados dentro del motor Oracle Vector Agent (Oracle AI Database 26ai). De 618 resultados, el motor acortó unos 460; el resto eran demasiado pequeños para recortar. "Lines kept" es la proporción de líneas marcadas que sobreviven, promediada sobre los resultados.
+| Modelo | Parametros | Squeez: order | Squeez: top 10% | SWE-Pruner Pro: order | SWE-Pruner Pro: top 10% |
+|---|---:|---:|---:|---:|---:|
+| Este modelo, v2 | 23 M | 0,929 | 79,1% | 0,820 | 63,6% |
+| Este modelo, v1 | 23 M | 0,898 | 72,1% | 0,545 | 30,5% |
+| gte-reranker-modernbert-base | 150 M | 0,897 | 70,5% | 0,529 | 30,2% |
+| bge-reranker-v2-m3 | 568 M | 0,868 | 63,7% | 0,541 | 30,4% |
+| ms-marco-MiniLM-L6-v2 (base) | 23 M | 0,857 | 62,8% | 0,608 | 34,5% |
+| ms-marco-MiniLM-L12-v2 | 33 M | 0,856 | 62,8% | 0,578 | 33,6% |
+| mxbai-rerank-base-v1 | 184 M | 0,816 | 55,5% | 0,561 | 33,4% |
+| Sin modelo (solapamiento de palabras) | - | 0,715 | 45,7% | 0,544 | 31,7% |
 
-| Modelo | Lines kept | Al menos una conservada | Tamano despues | Tiempo mediano |
-|---|---:|---:|---:|---:|
-| ms-marco-MiniLM-L12-v2 | 53,8% | 78,8% | 20,4% | 1.619 ms |
-| este modelo | 62,4% | 85,8% | 21,0% | 767 ms |
-
-Comparación frente a su modelo base en una ejecución anterior fuera de la base de datos:
-
-| Modelo | Lines kept | Al menos una conservada | Tamano despues |
-|---|---:|---:|---:|
-| ms-marco-MiniLM-L6-v2 | 53,6% | 79,3% | 20,7% |
-| este modelo | 60,0% | 84,1% | 21,0% |
-
-Los números incluyen reglas del propio motor (por ejemplo, que los fallos siempre se conservan), por lo que no describen al modelo aislado. Las comparaciones solo son válidas dentro de una misma tabla. Los tiempos se midieron en una máquina con carga.
+Los intervalos de confianza al 95% son de ±0,02 o menos para "order". La propia model card advierte de una ventaja del modelo evaluado: fue entrenado con las particiones de entrenamiento de esos dos datasets, mientras que los rerankers generalistas no. En 108 salidas de sesiones privadas (documentos, scripts, produccion de video) etiquetadas por un modelo de lenguaje, el rendimiento cae a "order" de 0,57 (v1: 0,54; mejor modelo de la tabla: 0,59), y en Oracle Vector Agent la proporcion de lineas necesarias conservadas sube del 25% al 29% con el mismo tamano.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (91 MB de pesos, 22,7 M de parámetros); puede ejecutarse en CPU sin GPU.
-- GPU recomendadas: cualquier GPU consumer (RTX 3060, RTX 4090) o profesional (A10, A100, H100); el entrenamiento se realizó en una NVIDIA A10 en 19 minutos.
-- Cabe holgadamente en cualquier GPU consumer y en CPU.
-- Opciones de despliegue: `sentence-transformers`, Text Embeddings Inference (TEI), endpoints compatibles y Oracle AI Database 26ai mediante `onnx2oracle`.
-- Latencia y throughput: tiempo mediano de 767 ms por resultado dentro del motor Oracle (frente a 1.619 ms de MiniLM-L12-v2); no se publican cifras de throughput aislado.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 22,7 millones de parametros, la huella es minima y cabe con holgura en CPU y en cualquier GPU consumer.
+- GPU recomendadas: no se indican GPU concretas; el modelo esta disenado para ejecutarse en CPU.
+- Cabe en GPU consumer: si, en cualquier GPU consumer actual, aunque no es necesario su uso.
+- Opciones de despliegue: sentence-transformers en Python, ONNX Runtime (archivo ONNX de 24 MB con tokenizador y pesos de 8 bits), Oracle AI Database (script install.py) y text-embeddings-inference, segun las etiquetas del repositorio.
+- Latencia y throughput estimados: no disponibles; el repositorio ocupa 0,3 GB y la instalacion en base de datos tarda aproximadamente un minuto una vez descargada la imagen.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / uso | Rendimiento (lines kept) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Tool Output Reranker (este) | 22,7 M | 62 + 192 tokens (pregunta + línea) | 62,4% (motor Oracle) / 60,0% (base) | Apache 2.0 | Hugging Face |
-| ms-marco-MiniLM-L6-v2 (base) | 22,7 M | Ranking general de pasajes | 53,6% | Apache 2.0 | Hugging Face |
-| ms-marco-MiniLM-L12-v2 | ~33 M (no confirmado en la información) | Ranking general de pasajes | 53,8% | Apache 2.0 | Hugging Face |
-| Modelos de Squeez (KR Labs) | no disponible | Poda de salida de herramientas | no disponible | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Order Squeez | Order SWE-Pruner Pro | Licencia | Disponibilidad |
+|---|---:|---:|---:|---|---|
+| tool-output-reranker (este) | 23 M | 0,929 | 0,820 | Apache 2.0 | Hugging Face |
+| gte-reranker-modernbert-base | 150 M | 0,897 | 0,529 | No disponible en la informacion | Hugging Face |
+| bge-reranker-v2-m3 | 568 M | 0,868 | 0,541 | No disponible en la informacion | Hugging Face |
+| ms-marco-MiniLM-L6-v2 | 23 M | 0,857 | 0,608 | No disponible en la informacion | Hugging Face |
+| mxbai-rerank-base-v1 | 184 M | 0,816 | 0,561 | No disponible en la informacion | Hugging Face |
+
+Los alternativos son rerankers de proposito general; la comparativa procede de la model card del autor, con la salvedad ya indicada sobre la ventaja de entrenamiento del modelo evaluado.
 
 ## Limitaciones y advertencias
-
-- Solo inglés, y la mayoría de ejemplos reales provienen de proyectos Python; los ejemplos de JavaScript, Rust, Go y Docker son sintéticos.
-- Las etiquetas del dataset se generaron con un modelo de lenguaje, no con anotación humana (el split de test sí fue revisado a mano).
-- Las líneas irrelevantes reciben puntuaciones más altas que con el modelo base (aproximadamente -3 frente a -11 en un log citado); un umbral ajustado para el base deja pasar más ruido.
-- Pierde más de un tercio de las líneas marcadas a este tamaño; se recomienda mantener la salida original accesible al agente.
-- No está diseñado para búsqueda web ni recuperación de documentos.
-- Los scores son logits que ordenan líneas de un mismo resultado, no probabilidades.
-- La rama `main` puede cambiar; se recomienda fijar una etiqueta de versión (por ejemplo `v1`).
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del dataset Squeez y del modelo base.
+- Rendimiento limitado fuera del dominio de entrenamiento: en salidas de texto no relacionadas con codigo (documentos, scripts, video), "order" cae a 0,57, por lo que conviene medir antes de confiar en el modelo.
+- Sesgo hacia el ingles: el modelo solo soporta ingles, segun los metadatos.
+- Entrada truncada: el modelo lee aproximadamente 62 tokens de la pregunta, por lo que hay que colocar lo relevante al principio.
+- Las puntuaciones son logits y no probabilidades; solo sirven para ordenar lineas de una misma salida, no para comparar entre resultados distintos.
+- El formato de entrada recomendado (`linea | encabezado | antes | despues`) influye en el rendimiento; lineas sueltas funcionan peor.
+- La comparativa de benchmarks tiene una ventaja de entrenamiento del propio modelo frente a los rerankers generalistas, segun reconoce la model card.
+- La version ONNX de 8 bits coincide con los pesos completos en las primeras lineas el 96% de las veces, no el 100%.
+- Licencia Apache 2.0: permite uso comercial con los requisitos de atribucion de la licencia.
+- Adopcion escasa en el momento de la consulta (126 descargas, 1 "like"), lo que limita la evidencia externa de robustez en produccion.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/jasperan/tool-output-reranker
-- Modelo base: https://huggingface.co/cross-encoder/ms-marco-MiniLM-L6-v2
-- Dataset Squeez: https://huggingface.co/datasets/KRLabsOrg/tool-output-extraction-swebench
-- Repositorio Squeez: https://github.com/KRLabsOrg/squeez
-- Herramienta onnx2oracle: https://github.com/jasperan/onnx2oracle
-- Paper Squeez (arXiv): https://arxiv.org/abs/2604.04979
-- Sentence Transformers: https://www.sbert.net/
+- Script de instalacion: https://huggingface.co/jasperan/tool-output-reranker/resolve/main/install.py
+- Archivo ONNX: https://huggingface.co/jasperan/tool-output-reranker/blob/main/oracle/tool-output-reranker.onnx
+- Script de benchmark: https://huggingface.co/jasperan/tool-output-reranker/blob/main/eval/benchmark.py
+- Dataset jasperan/tool-output-reranker-data: https://huggingface.co/datasets/jasperan/tool-output-reranker-data
+- Dataset KRLabsOrg/tool-output-extraction-swebench (Squeez): https://huggingface.co/datasets/KRLabsOrg/tool-output-extraction-swebench
+- Repositorio Oracle Vector Agent: https://github.com/jasperan/oracle-vector-agent
+- arXiv 2604.04979: https://arxiv.org/abs/2604.04979
+- arXiv 2607.18213: https://arxiv.org/abs/2607.18213

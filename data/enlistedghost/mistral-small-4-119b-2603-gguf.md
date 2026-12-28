@@ -2,96 +2,80 @@
 
 ## Resumen
 
-Mistral-Small-4-119B-2603-GGUF es una quantizacion en formato GGUF del modelo multimodal Mistral-Small-4-119B-2603, desarrollado originalmente por Mistral AI y convertido por el usuario EnlistedGhost. Se trata de un modelo MoE (Mixture of Experts) de 119 000 millones de parametros totales con una arquitectura `mistral4` que activa 4 de sus 128 expertos enrutados (mas un experto compartido), disenado para cargas de trabajo agenticas y multimodales (texto y vision) en 23 idiomas.
+Mistral-Small-4-119B-2603-GGUF es la conversión a formato GGUF del modelo mistralai/Mistral-Small-4-119B-2603, realizada por el usuario EnlistedGhost. Se trata de un modelo Mixture-of-Experts (MoE) multimodal con 118.972.826.624 parámetros totales (aproximadamente 119B), de los cuales solo una fracción se activa por token (la nomenclatura de los archivos indica "A6B", es decir, del orden de 6B parámetros activos, aunque este dato no se detalla explícitamente en la información proporcionada). El modelo combina capacidades de texto, razonamiento, agentes y visión, con soporte declarado para 24 idiomas.
 
-Lo relevante de esta publicacion es el proceso de conversion: la model card documenta una dequantizacion correcta de los pesos originales en FP8 E4M3 aplicando los factores estaticos `_scale_inv` antes de pasar a F16, evitando la perdida de fidelidad que ocurre cuando se castea FP8 a FP16 sin reescalar. El resultado es un conjunto de quants GGUF en varios niveles (Q2_K_L hasta Q6_K_L, ~48 GiB a ~118 GiB) mas un fichero `mmproj` F16 de 857 MiB para la torre de vision, pensados para su uso con llama.cpp y Ollama.
+El principal valor de esta ficha radica en que el repositorio ofrece quants GGUF de alta calidad derivados de una base F16 correctamente dequantizada desde el checkpoint original en FP8 E4M3. El autor documenta explícitamente el problema de las conversiones previas que aplicaban un cast directo de FP8 a FP16 sin multiplicar por los factores estáticos `_scale_inv` (incluidos los `experts.*_scale_inv` en 3D), lo que degradaba la magnitud de los tensores y la calidad de salida. Esta versión corrige ese defecto y ofrece cinco niveles de cuantización (de Q2_K_L a Q6_K_L) más un proyector multimodal F16 para visión.
 
-Con licencia Apache 2.0, 23 idiomas soportados y capacidades de razonamiento configurable via etiquetas think, es una opcion interesante para despliegue local de un modelo MoE de gran formato y capacidades multimodales en entornos con VRAM muy elevada.
+Es relevante ahora porque permite ejecutar un MoE multimodal de 119B en hardware con VRAM limitada mediante llama.cpp u Ollama, con shards que van de ~48 GiB (Q2_K_L) a ~118 GiB (Q6_K_L), y porque conserva arquitectura MLA (atención multi-cabeza latente) con cuantización selectiva de capas críticas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `mistral4`, transformer MoE con MLA (multi-head latent attention), vision tower multimodal y expertos compartidos (`expert_weights_norm = true`, `yarn_log_multiplier = 0.1`) |
-| Parametros totales | 118 972 826 624 (~119B) |
-| Parametros activos | 128 expertos enrutados, 4 activos, mas 1 experto compartido (no se indica el numero exacto de parametros activos; segun la model card el modelo se denomina A6B, lo que sugiere ~6B activos, dato no disponible explicitamente) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF: GH5TS-Q6_K_L (~7.99 BPW), GH5TS-Q5_K_XL (~6.27 BPW), GH4TS-Q4_K_XL (~5.22 BPW), GH3TS-Q3_K_XL (~4.21 BPW), GH2TS-Q2_K_L (~3.40 BPW); mas `mmproj` de vision en F16 |
-| Idiomas soportados | 23: en, fr, de, es, pt, it, ja, ko, ru, zh, ar, fa, id, ms, ne, pl, ro, sr, sv, tr, uk, vi, hi, bn |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (conversion desde safetensors mediante `llama.cpp` build b12981) |
+| Arquitectura | mistral4 (MoE): 128 expertos enrutados, 4 activos, 1 experto compartido; expert_weights_scale = 1.0; expert_weights_norm = true; yarn_log_multiplier = 0.1; MLA con cuello de botella de 256 dimensiones |
+| Parametros totales | 118.972.826.624 (~119B) |
+| Parametros activos | No se indica cifra explícita; la nomenclatura "A6B" sugiere del orden de ~6B activos, dato no confirmado en la información proporcionada |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF: GH2TS-Q2_K_L (~3.40 BPW), GH3TS-Q3_K_XL (~4.21 BPW), GH4TS-Q4_K_XL (~5.22 BPW), GH5TS-Q5_K_XL (~6.27 BPW), GH5TS-Q6_K_L (~7.99 BPW); proyector mmproj en F16; base convertida a F16 (~16.0026 BPW) |
+| Idiomas soportados | en, fr, de, es, pt, it, ja, ko, ru, zh, ar, fa, id, ms, ne, pl, ro, sr, sv, tr, uk, vi, hi, bn (24 idiomas) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp build b12981), con proyector multimodal separado mmproj en F16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `mistralai/Mistral-Small-4-119B-2603`, con arquitectura `mistral4` de tipo MoE: 36 capas (`blk.0` a `blk.35`), 128 expertos enrutados con 4 activos por token, un experto compartido y normalizacion de pesos de expertos (`expert_weights_norm = true`). Cada capa incluye bloques de atencion con cuello de botella MLA de 256 dimensiones (multi-head latent attention), una torre de vision (`model.vision_tower`), proyector multimodal (`model.multi_modal_projector`) y cabezal de salida (`lm_head`). El router MoE usa tensores `ffn_gate_inp` de forma `{4096, 128}` en F32.
+La arquitectura es `mistral4` con patrón Mixture-of-Experts: 128 expertos enrutados con 4 activos por token más un experto compartido. El modelo usa atención multi-cabeza latente (MLA) con un cuello de botella de 256 dimensiones, motivo por el cual el autor recomienda mantener la caché KV sin cuantizar (-ctk f16 -ctv f16). También incorpora escalado YaRN (yarn_log_multiplier = 0.1) para extensión de contexto y una torre de visión (`model.vision_tower`) más un proyector multimodal (`model.multi_modal_projector`) en BF16 nativo.
 
-Los datos de entrenamiento del modelo original no se detallan en la model card del quant; no hay informacion sobre numero de tokens, composicion del corpus ni si se uso RLHF/DPO. La novedad tecnica relevante de esta publicacion es el pipeline de dequantizacion en dos etapas: primero multiplica cada tensor FP8 E4M3 por su `_scale_inv` estatico en `float32` antes de convertirlo a F16 (dejando intactos los tensores nativos BF16 como la torre de vision, el proyector multimodal y `lm_head`), y despues elimina los metadatos de cuantizacion y las claves `*_scale`/`*_scale_inv` antes de ejecutar `convert_hf_to_gguf.py`. El resultado son 35 shards intermedios (~238 GB) que originan los quants finales. En los quants GH3TS y superiores, los tensores `blk.*.attn_k_b.weight` (64 columnas, no divisibles por `QK_K = 256`) se promueven automaticamente a `q8_0`.
+El checkpoint original se distribuye en FP8 E4M3 con escalas estáticas `_scale_inv`. La conversión a GGUF de este repositorio se realizó en dos fases mediante el script `Rescale_Dequantize_MistralAI.py`: primero multiplica cada tensor FP8 por su `_scale_inv` en float32 antes de convertir a F16 (dejando intactos vision_tower, multi_modal_projector y lm_head en BF16), y después exporta 35 shards de ~9 GB (~238 GB en total) eliminando metadatos `quantization_config` y claves `*_scale` / `*_scale_inv` antes de ejecutar `convert_hf_to_gguf.py`. En las cuantizaciones se mantienen las normas y puertas de enrutado (`ffn_gate_inp`) en F32; en GH3TS-Q3_K_XL los 36 tensores `attn_k_b.weight` (ncols = 64, no divisibles por QK_K = 256) se promueven automáticamente a q8_0. No se dispone de datos en la información proporcionada sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF/DPO.
 
 ## Capacidades
 
-- Generacion de texto en 23 idiomas (europeos, asiaticos y de Oriente Medio incluidos: en, fr, de, es, pt, it, ja, ko, ru, zh, ar, fa, id, ms, ne, pl, ro, sr, sv, tr, uk, vi, hi, bn).
-- Capacidades multimodales de vision mediante la torre de vision y el proyector multimodal incluidos en el fichero `mmproj` F16 (857 MiB).
-- Modo de razonamiento configurable: la model card indica introducir `"reasoning_effort": "high"` al inicio del prompt de sistema para activar razonamiento; valores de temperatura recomendados son 0.7 con `reasoning_effort = "high"` o entre 0.0 y 0.7 con `reasoning_effort = "none"`.
-- Orientado a cargas agenticas segun los tags del repositorio ("Agentic", "conversational").
-- Soporte conversacional y de contexto multi-turno via plantilla JINJA embebida (`chat_template.jinja`).
-- No se detalla en la informacion disponible si soporta tool calling o function calling explicitamente; el tag "Agentic" sugiere capacidad orientada a agentes, pero no hay confirmacion formal.
+- Generación de texto conversacional multilingüe en 24 idiomas.
+- Razonamiento con "thinking mode": el autor indica que se activa colocando "reasoning_effort": "high" al inicio del prompt de sistema; sin razonamiento, `reasoning_effort = "none"`.
+- Capacidades multimodales de visión mediante la torre de visión y el proyector `mmproj` en F16 (222 tensores de visión y proyector).
+- Enfoque agentic y soporte de flujos multi-paso (tag "Agentic" en el repositorio).
+- Integración con llama.cpp y Ollama (tags "llama.cpp", "Ollama").
+- Compatibilidad con endpoints compatibles ("endpoints_compatible").
+- No se detalla en la información disponible si hay soporte explícito de tool calling/function calling ni de audio.
 
 ## Casos de uso
 
-- Atencion al cliente multilingue: el modelo cubre 23 idiomas, por lo que puede gestionar conversaciones multi-turno de clientes en espanol, frances, aleman, arabe, hindi o bengali sin modelos separados por idioma, siempre que el prompt incluya la plantilla de chat adecuada.
-- Analisis de documentos con imagenes: la torre de vision F16 incluida en `mmproj` permite procesar capturas de pantalla, PDFs escaneados o fotografias y combinarlas con texto en el mismo hilo, util para extraccion de informacion estructurada o resumen multimodal.
-- Asistentes de razonamiento agentico en local: activando `"reasoning_effort": "high"` al inicio del system prompt se habilita un modo con mas esfuerzo de razonamiento, adecuado para tareas de planificacion en varios pasos con un modelo alojado en hardware propio.
-- Generacion de texto a largo plazo con contexto extendido: el uso de `yarn_log_multiplier = 0.1` en la arquitectura sugiere extension de contexto via YaRN; util para resumen de conversaciones largas o analisis de documentos extensos (aunque la longitud exacta de contexto no esta confirmada en la informacion disponible).
-- Despliegue en infraestructura con poca memoria mediante quants agresivos: las versiones Q2_K_L (~48 GiB) y Q3_K_XL (~62 GiB) permiten ejecutar un MoE de 119B en estaciones de trabajo con 48-64 GB de VRAM o memoria unificada, con la contrapartida de menor fidelidad.
-- Investigacion y evaluacion comparativa de MoE multimodales: el pipeline documentado (`Rescale_Dequantize_MistralAI.py`) y el desglose por capas y tensores permiten reproducir exactamente la conversion y auditar la fidelidad de cada quant, util para trabajos academicos sobre cuantizacion.
-- Chat conversacional en Ollama: los tags indican compatibilidad con Ollama y llama.cpp, lo que permite levantar un servidor local expuesto a aplicaciones conversacionales sin depender de servicios en la nube.
+- Atención al cliente multimodal: usar el modelo con la torre de visión para procesar capturas o imágenes de documentos junto a texto multi-turno, aprovechando el MoE para mantener un coste de memoria activo moderado.
+- Asistente de codificación con razonamiento: activar `reasoning_effort: high` para tareas de depuración o planificación de refactors donde se beneficia de decodificación más reflexiva (temperatura 0.7 recomendada).
+- Procesamiento de documentos en varios idiomas: análisis y resumen de PDFs o imágenes en los 24 idiomas soportados, incluyendo español, árabe, hindi y coreano.
+- Pipelines de agentes: integrar el modelo como motor de decisión en flujos multi-paso mediante llama.cpp u Ollama, aprovechando los tags "Agentic" y la compatibilidad con endpoints.
+- Extracción estructurada de información visual: descripción y transcripción de imágenes con el proyector mmproj F16, útil para catalogación.
+- Despliegue en entornos con VRAM limitada: elegir quants GH2TS-Q2_K_L o GH3TS-Q3_K_XL para máquinas consumer de alta gama, según la tabla de calidad del autor.
+- Investigación en modelos MoE: comparar el efecto de la cuantización selectiva (expertos en q8_0/q6_k y capas críticas en f16/q8_0) sobre la coherencia del modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye cifras de MMLU, HumanEval, GSM8K ni comparaciones numéricas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia, segun quant y tamano de ficheros:
-  - Q2_K_L: ~48 GiB (3.40 BPW)
-  - Q3_K_XL: ~62 GiB (4.21 BPW)
-  - Q4_K_XL: ~77 GiB (5.22 BPW)
-  - Q5_K_XL: ~93 GiB (6.27 BPW)
-  - Q6_K_L: ~118 GiB (7.99 BPW)
-  - Sumar ~857 MiB del `mmproj` F16 si se usa vision, mas KV cache.
-- GPU recomendadas: para Q6_K_L, sistemas con al menos 128 GB de VRAM (multiples H100 80GB, A100 80GB en paralelo o Apple Silicon con memoria unificada muy alta); Q4_K_XL alrededor de 80-96 GB (H100 80GB unico o A100 80GB con margen justo, o configuraciones dual-GPU); Q2_K_L y Q3_K_XL para estaciones con 48-64 GB (RTX 6000 Ada, RTX 5090 en escenarios duales, o Mac Studio con 64-128 GB de memoria unificada).
-- No cabe en GPU de consumo individual de 24 GB ni en RTX 4090; requeriria descargas parciales con llama.cpp y caida significativa de velocidad.
-- Opciones de despliegue: `llama.cpp` (build b12981 usado para la conversion), Ollama (tag explicito), y en general backends compatibles con GGUF. El repositorio indica "endpoints_compatible".
-- Recomendaciones de runtime de la model card: mantener KV cache sin cuantizar (`-ctk f16 -ctv f16`) para proteger el cuello de botella MLA de 256 dimensiones; temperatura 0.7 con `reasoning_effort = "high"` o 0.0-0.7 con `reasoning_effort = "none"`.
-- Latencia y throughput: no disponible.
+- Tamaño por cuantización: GH2TS-Q2_K_L ~48 GiB, GH3TS-Q3_K_XL ~62 GiB, GH4TS-Q4_K_XL ~77 GiB, GH5TS-Q5_K_XL ~93 GiB, GH5TS-Q6_K_L ~118 GiB, más 857 MiB del mmproj F16.
+- VRAM mínima orientativa: para Q2_K_L se recomienda "very-low VRAM systems" según el autor (no se indica cifra exacta); para GH4TS-Q4_K_XL, "high enough VRAM systems". Dado el cuello de botella MLA de 256 dimensiones, se aconseja caché KV en F16, lo que añade overhead.
+- GPU recomendadas: no se listan modelos concretos en la información proporcionada. Dado el tamaño, se requiere hardware con 48–120 GiB de VRAM según el quant (por ejemplo, A100/H100 para los niveles altos); no cabe en RTX 4090 (24 GiB) en ninguno de los quants publicados.
+- Despliegue: llama.cpp (build b12981 documentado) y Ollama; también se menciona compatibilidad con endpoints.
+- Latencia y throughput: no disponibles en la información proporcionada.
+- Ajustes de runtime recomendados: -ctk f16 -ctv f16; temperatura 0.7 con reasoning_effort "high" o 0.0–0.7 con "none".
 
 ## Comparativa con modelos similares
 
-No se han proporcionado modelos comparables en la informacion disponible. Como referencia de contexto: este modelo se situa en la categoria de MoE grandes (~100B+ parametros totales) con multimodalidad, pero no hay datos de parametros activos, contexto ni benchmarks que permitan una comparativa rigurosa con alternativas como DeepSeek, Qwen o Llama dentro de la informacion proporcionada.
-
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Mistral-Small-4-119B-2603 (GGUF, EnlistedGhost) | 118 972 826 624 | no disponible (4 de 128 enrutados + 1 compartido) | no disponible | Apache 2.0 | GGUF en Hugging Face |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se han proporcionado en la información disponible datos de modelos comparables de la misma categoría. La comparación con alternativas GGUF de otros modelos MoE grandes (por ejemplo, de 100B+ parámetros) no es posible con los datos aquí recogidos.
 
 ## Limitaciones y advertencias
 
-- La dequantizacion es critica: la propia model card advierte de que pipelines anteriores que convierten FP8 E4M3 directamente a FP16 sin aplicar `_scale_inv` degradan la calidad. Si usas otra version GGUF no verificada, los resultados pueden ser malos.
-- La cuantizacion agresiva (Q2_K_L) reduce notablemente la fidelidad; la model card la recomienda solo para sistemas con VRAM muy baja.
-- Se recomienda mantener KV cache F16 para no degradar el cuello de botella MLA de 256 dimensiones; cuantizar el KV cache puede perjudicar la calidad de forma apreciable.
-- Licencia Apache 2.0 en el modelo base y en este quant, pero conviene verificar la licencia y terminos de uso del modelo original `mistralai/Mistral-Small-4-119B-2603` antes de produccion.
-- El modelo no tiene datos publicados de benchmarks, parametros activos exactos ni longitud de contexto en la informacion disponible, lo que dificulta evaluar su idoneidad para tareas concretas sin pruebas propias.
-- Riesgo de alucinacion no documentado; como cualquier LLM de su tamano, requiere validacion en produccion.
-- La activacion de razonamiento se hace mediante una clave literal en el prompt de sistema (`"reasoning_effort": "high"`), no es un parametro estandar del modelo; debe integrarse en la plantilla y en el flujo de inferencia correctamente o el comportamiento sera el de un modelo sin modo razonamiento.
-- El repositorio ocupa 283.1 GB; descargar todos los quants implica una cantidad de disco importante.
-- No hay informacion sobre sesgos conocidos, datos de entrenamiento ni evaluaciones de seguridad en la informacion disponible.
-- El modelo se distribuye como GGUF; no se puede ejecutar con frameworks que requieran safetensors o formatos propietarios sin reconversion.
+- Riesgo de alucinación no cuantificado por el autor; el modelo es de razonamiento/agentic y puede generar contenido incorrecto, especialmente con cuantizaciones bajas (Q2_K_L, Q3_K_XL).
+- Los quants Q2 y Q3 degradan la coherencia respecto a Q4–Q6; el autor recomienda Q2_K_L solo para sistemas con muy poca VRAM.
+- Cuantizar la caché KV puede afectar al cuello de botella MLA de 256 dimensiones; se recomienda F16.
+- La licencia apache-2.0 permite uso comercial, siempre con atribución y avisos correspondientes.
+- No se detalla la longitud de contexto efectiva ni los límites de idioma; aunque se declaran 24 idiomas, el rendimiento por idioma no está verificado en los datos disponibles.
+- El benchmark histórico de conversión (dequantización FP8→F16) muestra que una conversión incorrecta degrada la calidad; conviene validar el quant elegido en el caso de uso concreto.
+- La fecha de actualización reciente (2026-12-27) y las correcciones indican que conviene revisar la versión del archivo antes de producción.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/EnlistedGhost/Mistral-Small-4-119B-2603-GGUF
 - Modelo base: https://huggingface.co/mistralai/Mistral-Small-4-119B-2603
-- Script de dequantizacion incluido en el repo: `Rescale_Dequantize_MistralAI.py`
-- Plantilla de chat: `chat_template.jinja`
-- Herramienta de conversion: `llama.cpp` (build b12981)
-- No se han encontrado papers, blogs ni demos adicionales en la informacion disponible.
+- Otros enlaces (papers, blogs, repos, demos): no disponibles en la información proporcionada.

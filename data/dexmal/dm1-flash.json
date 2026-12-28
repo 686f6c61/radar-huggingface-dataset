@@ -5,7 +5,7 @@
   "author": "Dexmal",
   "url": "https://huggingface.co/Dexmal/DM1-Flash",
   "created_at": "2026-12-25T04:10:08.000Z",
-  "updated_at": "2026-12-27T12:55:22.000Z",
+  "updated_at": "2026-12-28T03:02:34.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "robotics",
@@ -13,7 +13,7 @@
   "languages": [],
   "tags": [
     "safetensors",
-    "dexbotic_dm05_qwen35",
+    "dm1_flash",
     "robotics",
     "robot-control",
     "vision-language-action",

@@ -1,111 +1,94 @@
 # Axyndra-Research/Axyndra-4B-R1-CatRLVR
 
 ## Resumen
+Axyndra-4B-R1-CatRLVR es un ajuste fino de Qwen/Qwen3-4B, publicado por Axyndra-Research el 24 de diciembre de 2026, orientado a razonamiento matemático y generación de código en hardware de consumo. Parte de un transformer denso de 4.022.468.096 parámetros y combina dos técnicas propias: Catalyzed Finetuning (arXiv:2612.34081) y un entrenamiento por refuerzo con verificación de recompensa (RLVR) con presupuesto de pensamiento adaptativo basado en DAPO/GRPO.
 
-Axyndra-4B-R1-CatRLVR es un ajuste fino de razonamiento de Qwen/Qwen3-4B publicado por Axyndra-Research, orientado a matematicas, codigo y razonamiento conversacional en un presupuesto de computo de consumo. El modelo combina dos tecnicas: Catalyzed Finetuning (arXiv:2612.34081), que introduce una fase de catalisis sobre FineWeb-Edu y una fase SFT con trazas concisas estilo R1 y posterior sustrato exacto sobre el modelo base, seguida de 120 actualizaciones de RLVR con DAPO/GRPO y presupuesto de pensamiento adaptativo.
+La propuesta es explícitamente práctica: mejorar el rendimiento en presupuestos de 4096 tokens, que es el escenario realista en GPUs de consumo, y lo consigue con resultados muy superiores a la base en AIME 2024 (26,7 % frente a 0 % en 4096 tokens) y AMC 2023 (85 % en 8192 tokens). Además mantiene una retención conversacional que el autor declara monotónicamente creciente durante el RLVR (NLL 2,374 → 2,358) y ofrece pesos standalone en BF16 sin envoltorios LoRA.
 
-El peso completo es de 4.022.468.096 parametros en BF16, con safetensors standalone y cero envoltorios LoRA, lo que permite usarlo directamente en transformers, vLLM y SGLang. La ficha tecnica se centra en el uso con hardware de consumo (el propio autor reporta entrenamiento con una RTX 3090 y un pico de 10,61 GiB). Su relevancia actual radica en que un modelo de 4B duplica el rendimiento de su base en MATH-500 a 4096 tokens (77,4 % frente a 55,2 %) e iguala en AMC 2023 a 8192 tokens (85,0 %) a modelos de referencia de mayor tamano como Qwen3-14B.
-
-El repositorio se publica bajo licencia Apache 2.0, con idioma declarado ingles, creado el 24 de diciembre de 2026 y con 0 descargas y 0 likes en el momento de la consulta.
+Es relevante porque demuestra que, con receta de datos y RLVR bien diseñada, un modelo de 4B puede superar en matemáticas de competición a la base Qwen3-14B en ciertos presupuestos, reduciendo el coste de despliegue.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer basado en Qwen3 (modelo base Qwen/Qwen3-4B) con ajuste fino por RLVR |
+| Arquitectura | Transformer denso (base Qwen3-4B) |
 | Parametros totales | 4.022.468.096 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la informacion; evaluado con presupuestos de 4096 y 8192 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16 safetensors) |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (BF16, standalone, sin LoRA) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la información proporcionada (los benchmarks evalúan con presupuestos de 4096 y 8192 tokens) |
+| Tipos de cuantizacion | No disponible en la información proporcionada (pesos publicados en BF16 safetensors) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (BF16 standalone, sin envoltorios LoRA) |
 
 ## Arquitectura y entrenamiento
+El modelo hereda la arquitectura del transformer denso Qwen3-4B. El ajuste se ejecuta en dos fases documentadas por el autor. La primera, Catalyzed Finetuning (PB-E007-CATALYZED-4B): 100 pasos de fase A con datos de FineWeb-Edu (r=64, alpha=128, lr=3e-5), 300 pasos de SFT en fase B sobre 4.800 trazas concisas tipo R1 (r=32, alpha=64, lr=1,5e-5, beta_anchor=0,0) y una fase C de sustracción exacta y trasplante sobre Qwen3-4B sin modificar (lambda=1,0, Anchor-KL=0).
 
-El modelo parte de Qwen/Qwen3-4B y se construye en dos etapas segun la model card. La primera es Catalyzed Finetuning (PB-E007-CATALYZED-4B, arXiv:2612.34081), dividida en tres fases: una fase A con 100 pasos de catalisis sobre FineWeb-Edu (r=64, alpha=128, lr=3e-5, cat_dw=3.026); una fase B de 300 pasos de SFT con 4.800 trazas concisas estilo R1 (r=32, alpha=64, lr=1.5e-5, beta_anchor=0.0, task_dw=2.379); y una fase C de resta exacta y transplante sobre el Qwen3-4B original (lambda=1.0, sin Anchor-KL).
-
-La segunda etapa aplica 120 de 120 actualizaciones de Adaptative-Budget Thinking DAPO/GRPO RLVR, con 343 intentos y una tasa activa del 34,99 %. El entrenamiento se ejecuto en una Spark RTX 3090 con un pico de 10,61 GiB, mean_k3_kl=0.000278 y una retencion conversacional en NLL que mejora de forma monotona (2.374, 2.372, 2.368 y 2.358, con mean_kl=0.000596). Los datasets listados son nvidia/OpenMathReasoning, open-r1/Mixture-of-Thoughts y HuggingFaceFW/fineweb-edu. La model card menciona etiquetas think para delimitar el razonamiento.
+La segunda fase aplica 120 actualizaciones de RLVR con presupuesto de pensamiento adaptativo y objetivos DAPO/GRPO. El entrenamiento se realizó en una RTX 3090 con un pico de memoria de 10,61 GiB y una tasa activa del 34,99 % sobre 343 intentos. El autor reporta una divergencia KL media de 0,000278. Los conjuntos de datos citados incluyen nvidia/OpenMathReasoning, open-r1/Mixture-of-Thoughts y HuggingFaceFW/fineweb-edu. No se indica el número total de tokens de entrenamiento ni el uso de RLHF clásico o DPO.
 
 ## Capacidades
-
-- Razonamiento matematico avanzado: resolucion de problemas de MATH-500, AIME y AMC con modo de pensamiento y presupuesto variable de tokens.
-- Razonamiento olimpico con presupuestos de 4096 y 8192 tokens.
-- Generacion de codigo en modo sin pensamiento (nothink) con buenos resultados en GSM8K, MBPP y HumanEval segun la model card.
-- Conversacion multi-turno con retencion verificada mediante NLL en datos held-out de chat.
-- Control de budget de pensamiento: el modelo puede operar con presupuesto corto (2048) o amplio (8192) adaptativamente.
-- Soporte de razonamiento con trazas concisas estilo R1.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: solo ingles declarado.
-- Vision, audio y otras modalidades: no disponibles.
+- Razonamiento matemático de competición: MATH-500, AIME 2024, AMC 2023 y pruebas tipo olimpiada.
+- Generación de código en modo no-thinking y en modo thinking (evaluado en MBPP y HumanEval).
+- Modo de razonamiento con presupuesto de tokens variable (etiquetas think), optimizado para 4096 y 8192 tokens.
+- Conversación multi-turno con retención medida mediante NLL a lo largo del entrenamiento RLVR.
+- Resolución de problemas con trazas de razonamiento concisas.
+- No se documentan capacidades de visión, audio ni tool calling en la información disponible.
 
 ## Casos de uso
-
-- Tutoria de matematicas a nivel de bachillerato y olimpiada: con presupuesto de 8192 tokens alcanza 85,0 % en AMC 2023 y 46,7 % en AIME 2024, adecuado para generar soluciones paso a paso verificables.
-- Generacion de ejercicios de matematicas con trazas de solucion: las 4.800 trazas R1 de SFT permiten usar el modelo para sintetizar problemas resueltos en estilo R1 con explicaciones concisas.
-- Asistente de resolucion de problemas en entornos educativos con GPU RTX 3090 o inferior: el modelo cabe en BF16 en una GPU de 24 GB y se entreno con picos de 10,61 GiB, lo que facilita despliegues locales.
-- Generacion de codigo en modo rapido sin reflexion: con nothink_512 obtiene 85,7 % en HumanEval y 76,0 % en MBPP, util para autocompletado o generacion rapida de funciones.
-- Evaluacion comparativa de tecnicas RLVR: al estar construido con Catalyzed Finetuning y DAPO/GRPO reproducibles y con ledger publico, es un sustrato para replicar experimentos de razonamiento con RL.
-- Chat conversacional generalista en ingles: la retencion de chat (NLL 2.374 a 2.358) sugiere que el RLVR no degrado la conversacion, lo que permite uso como asistente general en ingles.
-- Investigacion sobre presupuestos de pensamiento adaptativos: el modelo permite medir rendimiento frente a longitud de generacion (por ejemplo 2194 tokens frente a 2724 tokens por respuesta a 4096/8192) para estudiar trade-offs de latencia y precision.
+- Evaluación de modelos en entornos de consumo: sirve como referencia para medir cuánto gana un 4B con RLVR frente a su base, integrándolo en scripts de evaluación con vLLM y presupuestos fijos de 2048, 4096 y 8192 tokens.
+- Tutoría matemática automatizada: el modelo genera trazas concisas y acierta el 77,4 % de MATH-500 con 4096 tokens, lo que permite ofrecer explicaciones paso a paso en aplicaciones educativas con GPUs de 12-24 GB.
+- Generación de código en pipelines internos: los resultados en HumanEval (85,7 % en nothink_512) y MBPP (76 %) lo hacen adecuado como asistente de completado en entornos con restricciones de memoria.
+- Benchmarking de técnicas de RLVR: investigadores pueden usar los pesos y la receta publicada (120 pasos DAPO/GRPO, misma semilla) para reproducir y comparar variantes de razonamiento.
+- Despliegue en endpoints compatibles: al ser safetensors BF16 compatible con transformers, vLLM y SGLang, encaja en servicios de inferencia text-generation-inference con hardware modesto.
+- Investigación sobre retención conversacional: el autor publica curvas de NLL y KL, útiles para estudiar el equilibrio entre capacidad matemática y degradación de chat.
 
 ## Benchmarks y rendimiento
+Resultados declarados por el autor (vLLM v0.27.1, greedy, evaluación estricta tras etiquetas think):
 
-Datos declarados por el autor, con vLLM v0.27.1, decodificacion greedy y evaluacion estricta tras las etiquetas think:
-
-| Modelo | Budget | MATH-500 | Tok / resp. | AIME 2025 | AIME 2024 | AMC 2023 | Olimpiada /100 | WT2 PPL |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Base Qwen3-4B | 4096 | 276 (55,2 %) | 3102 / 209 | 0 (0,0 %) | 0 (0,0 %) | 13 (32,5 %) | 13 | 25,53 |
-| Axyndra-4B-R1-CatRLVR | 4096 | 387 (77,4 %) | 2194 / 86 | 5 (16,7 %) | 8 (26,7 %) | 23 (57,5 %) | 36 | 22,98 |
-| Base Qwen3-14B (ref.) | 4096 | 298 (59,6 %) | 3016 / 188 | 0 (0,0 %) | 1 (3,3 %) | 14 (35,0 %) | 15 | 15,70 |
-| Base Qwen3-4B | 8192 | 395 (79,0 %) | 4156 / 83 | 5 (16,7 %) | 7 (23,3 %) | 25 (62,5 %) | 37 | 25,53 |
-| Axyndra-4B-R1-CatRLVR | 8192 | 425 (85,0 %) | 2724 / 42 | 10 (33,3 %) | 14 (46,7 %) | 34 (85,0 %) | 58 | 22,98 |
-| Base Qwen3-14B (ref.) | 8192 | 412 (82,4 %) | 3940 / 66 | 7 (23,3 %) | 11 (36,7 %) | 25 (62,5 %) | 43 | 15,70 |
-
-Dev retention y tight-budget check segun la model card:
-
-| Modo | MATH | AIME24 | AMC23 | GSM8K | MBPP | HumanEval |
+| Modelo | Presupuesto | MATH-500 | AIME 2024 | AMC 2023 | Olimpiada /100 | WikiText-2 PPL |
 |---|---:|---:|---:|---:|---:|---:|
-| nothink_512 | 9/30 | 0/30 | 5/40 | 48/50 (96 %) | 19/25 (76 %) | 30/35 (85,7 %) |
-| think_2048 | 13/30 | no disponible | 9/40 | 49/50 (98 %, 759t) | 20/25 (80 %) | 25/35 (71,4 %) |
+| Base Qwen3-4B | 4096 | 55,2 % | 0,0 % | 32,5 % | 13 | 25,53 |
+| Axyndra-4B-R1-CatRLVR | 4096 | 77,4 % | 26,7 % | 57,5 % | 36 | 22,98 |
+| Base Qwen3-14B (referencia) | 4096 | 59,6 % | 3,3 % | 35,0 % | 15 | 15,70 |
+| Base Qwen3-4B | 8192 | 79,0 % | 23,3 % | 62,5 % | 37 | 25,53 |
+| Axyndra-4B-R1-CatRLVR | 8192 | 85,0 % | 46,7 % | 85,0 % | 58 | 22,98 |
+| Base Qwen3-14B (referencia) | 8192 | 82,4 % | 36,7 % | 62,5 % | 43 | 15,70 |
 
-Otros datos del model-index: MATH-500 a 8192 tokens con 85,0 % de accuracy, MATH-500 a 4096 tokens con 77,4 %, AIME 2024 a 4096 tokens con 26,7 %, AIME 2024 a 8192 tokens con 46,7 %, AMC 2023 a 8192 tokens con 85,0 % y perplejidad de 22,98 en WikiText-2 a 4096 tokens. Ninguno de los resultados esta verificado de forma independiente (verified=false).
+Results adicionales declarados: AIME 2025 16,7 % (4096) y 33,3 % (8192); modo nothink_512 con GSM8K 96 %, MBPP 76 % y HumanEval 85,7 %; modo think_2048 con GSM8K 98 %, MBPP 80 % y HumanEval 71,4 %.
 
 ## Requisitos de hardware
-
-- VRAM estimada en BF16: aproximadamente 8,1 GB de pesos mas KV cache; el repo ocupa 8,1 GB en disco.
-- GPU recomendadas: RTX 3090 (24 GB) o superior, A100, H100; el propio autor entreno con una RTX 3090 y un pico de 10,61 GiB.
-- Cabe en GPU de consumo: si, en GPUs con 16 GB o mas en BF16; con cuantizacion a 8 bits o 4 bits (no publicada por el autor) cabria en GPUs de 8 a 12 GB, aunque no hay pesos cuantizados oficiales.
-- Opciones de despliegue: transformers, vLLM (v0.27.1 probado por el autor), SGLang, text-generation-inference y endpoints compatibles.
-- Latencia y throughput: no disponibles de forma directa; los benchmarks reportan una media de 2194 tokens por respuesta a 4096 y 2724 a 8192, lo que da una idea del coste de generacion por consulta.
+- Peso del repositorio: 8,1 GB en safetensors BF16.
+- VRAM estimada: el autor reporta un pico de 10,61 GiB durante el entrenamiento en una RTX 3090; en inferencia BF16 se requiere aproximadamente 8-9 GB de pesos más la caché KV (no disponible el cálculo exacto).
+- GPU recomendadas: para BF16, GPUs con 16-24 GB como RTX 4090, RTX 3090 o A10G; en cuantización 4-bit cabría en GPUs de 8-12 GB (no se publican cuantizaciones oficiales).
+- Cabe en GPU de consumo: sí, en RTX 3090/4090 o similares en BF16; en 8 GB solo con cuantización (no provista).
+- Opciones de despliegue: transformers, vLLM (v0.27.1 usado en evaluación), SGLang, text-generation-inference y endpoints compatibles; no se menciona soporte GGUF ni Ollama.
+- Latencia y throughput: no disponibles en la información proporcionada; el autor reporta un promedio de 2724 tokens por traza en 8192 tokens y 2194 en 4096.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MATH-500 (8192) | AMC 2023 (8192) | Licencia | Disponibilidad |
-|---|---:|---:|---:|---:|---|---|
-| Axyndra-4B-R1-CatRLVR | 4,02B | no disponible | 85,0 % | 85,0 % | Apache 2.0 | Hugging Face |
-| Base Qwen3-4B | ~4B | no disponible | 79,0 % (4096) | 62,5 % | Apache 2.0 | Hugging Face |
-| Base Qwen3-14B | ~14B | no disponible | 82,4 % | 62,5 % | Apache 2.0 | Hugging Face |
+| Modelo | Parámetros | Contexto | MATH-500 (4096) | AIME 2024 (4096) | Licencia |
+|---|---:|---:|---:|---:|---|
+| Axyndra-4B-R1-CatRLVR | 4,02B | no disponible | 77,4 % | 26,7 % | Apache 2.0 |
+| Qwen3-4B (base) | 4,02B | no disponible | 55,2 % | 0,0 % | Apache 2.0 |
+| Qwen3-14B (base) | 14B (aprox.) | no disponible | 59,6 % | 3,3 % | Apache 2.0 |
 
-La comparativa muestra que el modelo de 4B supera a su base en todas las tareas evaluadas y supera a Qwen3-14B en MATH-500 y AMC 2023 bajo el mismo presupuesto de 8192 tokens, con menor perplejidad que Qwen3-4B base (22,98 frente a 25,53). No se dispone de comparativas con otros modelos de razonamiento de 4B.
+No se han incluido otros modelos comparables de la misma categoría porque la información disponible solo proporciona referencias sobre la familia Qwen3.
 
 ## Limitaciones y advertencias
-
-- Sesgos: no hay informacion publicada sobre sesgos del modelo; al derivar de Qwen3-4B hereda los sesgos del modelo base y del dataset FineWeb-Edu.
-- Riesgo de alucinacion: presente en tareas sin verificacion; los benchmarks son de opcion multiple o respuesta exacta y no garantizan correccion en contexto abierto.
-- Limitaciones de contexto e idioma: solo ingles declarado; no se especifica la longitud maxima de contexto nativa, y las evaluaciones se limitaron a 4096 y 8192 tokens.
-- Licencia: Apache 2.0 permite uso comercial, pero no se han publicado condiciones adicionales ni verificaciones independientes de los resultados.
-- Caveat de produccion: todos los benchmarks estan declarados por el autor con verified=false y con evaluacion greedy y estricta tras las etiquetas think; pueden no reproducirse con configuraciones distintas de muestreo.
-- El checkpoint se creo y actualizo el 24 de diciembre de 2026, con 0 descargas y 0 likes: no existe validacion de la comunidad todavia.
-- El modelo requiere modo de pensamiento o trazas para las tareas matematicas de mayor dificultad; en modo nothink el rendimiento en AIME y AMC baja drasticamente (0/30 y 5/40 respectivamente).
+- Solo está entrenado y evaluado en inglés; no se documenta rendimiento multilingüe.
+- Los benchmarks son declarados por el autor y no están verificados externamente; los resultados dependen de presupuestos fijos de tokens y de evaluación estricta tras etiquetas think.
+- Riesgo de alucinación en problemas fuera de dominio o con contexto superior a 8192 tokens.
+- No se documentan capacidades de tool calling, visión, audio ni uso de agentes; no asumirlas en producción.
+- La cuantización no está publicada: desplegar en GPUs de 8 GB requeriría generar cuantizaciones propias sin validación oficial.
+- Licencia Apache 2.0 sin restricciones comerciales conocidas para los pesos; revisar la licencia de Qwen3-4B base por siimpone términos adicionales.
+- La retención conversacional se mide solo con NLL; no hay evaluación de calidad de diálogo a gran escala.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/Axyndra-Research/Axyndra-4B-R1-CatRLVR
-- Perfil Axyndra-Research: https://huggingface.co/Axyndra-Research
-- Paper #8 (Zenodo): https://doi.org/10.5281/zenodo.25585237
-- Codigo y ledger Path B: https://github.com/Axyndra-Research/axyndra-path-b
-- Modelo base Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
+- Repositorio Hugging Face: https://huggingface.co/Axyndra-Research/Axyndra-4B-R1-CatRLVR
+- Preprint (Zenodo DOI): https://doi.org/10.5281/zenodo.25585237
+- Código y ledger: https://github.com/Axyndra-Research/axyndra-path-b
+- Familia Path B: https://huggingface.co/Axyndra-Research
 - Dataset nvidia/OpenMathReasoning: https://huggingface.co/datasets/nvidia/OpenMathReasoning
 - Dataset open-r1/Mixture-of-Thoughts: https://huggingface.co/datasets/open-r1/Mixture-of-Thoughts
+- Dataset HuggingFaceFW/fineweb-edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- Modelo base: https://huggingface.co/Qwen/Qwen3-4B
+- Benchmarks: https://huggingface.co/datasets/HuggingFaceH4/MATH-500, https://huggingface.co/datasets/Maxwell-Jia/AIME_2024, https://huggingface.co/datasets/zwhe99/amc23, https://huggingface.co/datasets/Salesforce/wikitext

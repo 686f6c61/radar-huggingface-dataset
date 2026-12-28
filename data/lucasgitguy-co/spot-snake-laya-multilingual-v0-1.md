@@ -1,54 +1,49 @@
 # Lucasgitguy-co/spot-snake-laya-multilingual-v0.1
 
 ## Resumen
+Spot Snake Laya Multilingual v0.1 es un modelo de decisión tipada (text-ranking) derivado de convaiinnovations/laya-multilingual, desarrollado por Lucasgitguy-co y ajustado específicamente para el videojuego "Spot's Biscuit Snake". Resuelve el problema de seleccionar movimientos legales y coherentes en un tablero de serpiente a partir del estado actual y del conjunto de opciones legales, formulándolo como una tarea de ranking de opciones con una cabeza de decisión tipada. El modelo tiene 321.908.998 parámetros y se distribuye en safetensors y ONNX fp16 para ejecución en navegador con WebGPU.
 
-Spot Snake Laya Multilingual es un modelo de decisión tipada construido sobre el checkpoint convaiinnovations/laya-multilingual y ajustado por Lucasgitguy-co para resolver una tarea muy concreta: elegir el movimiento correcto en el juego de mesa "Biscuit Snake" de Spot. No es un modelo de lenguaje generativo al uso, sino un encoder con una cabeza de decisión que recibe un estado de tablero y una pregunta de tipo elección con las opciones legales, y devuelve una puntuación por opción. Su relevancia radica en que demuestra cómo un modelo base multilingüe pequeño (321,9 millones de parámetros) puede especializarse hasta alcanzar un 100% de acuerdo con el profesor en el conjunto de test en inglés y un 99,88% en neerlandés.
-
-El modelo se distribuye en formato safetensors para el runtime Laya y también como grafo ONNX en fp16 para ejecución en navegador mediante ONNX Runtime Web con WebGPU. Es el motor que alimenta la función "AI plays" del proyecto Spot's Biscuit Snake. La licencia es Apache 2.0 y el entrenamiento se realizó durante tres épocas con el entrenador RLCD de Laya sobre una Apple M4, con 5.600 filas de entrenamiento y 400 reservadas para el ajuste de temperatura.
-
-La propuesta es interesante para desarrolladores que necesiten integrar un agente de decisión ligero, con latencia baja y ejecutable en cliente, en lugar de recurrir a un LLM grande con prompting. El contexto máximo de secuencia es de 1.024 tokens para el estado y 256 para la cabeza de decisión.
+El ajuste se realizó sobre el checkpoint base Laya Multilingual con 5.600 filas de entrenamiento y datos en inglés y neerlandés, alcanzando un 100,00% de acuerdo con el profesor en el conjunto de prueba heredado en inglés (1.708 filas) y un 99,88% en el reto en neerlandés (800 filas). Su relevancia inmediata es que demuestra un flujo completo de post-entrenamiento sobre Laya (RLCD, calibración de temperatura y exportación ONNX) para una tarea de decisiones tipadas en un dominio cerrado, con despliegue ligero y verificado en CPU y en navegador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder tipo Laya con cabeza de decisión tipada (typed decisions) |
+| Arquitectura | Modelo Laya con encoder y cabeza de decisión tipada (no detallado en la model card) |
 | Parametros totales | 321.908.998 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 1.024 tokens de secuencia de estado; 256 tokens de cabeza de decisión |
-| Tipos de cuantizacion | fp16 (ONNX); pesos safetensors en precisión nativa; no se documentan otras cuantizaciones |
-| Idiomas soportados | en, nl |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, ONNX (model_fp16.onnx + model_fp16.onnx.data, 644 MB) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | 1.024 tokens para la secuencia (`max_len` 1024) y 256 por cabeza (`head_max_len` 256) |
+| Tipos de cuantizacion | FP32 (PyTorch/safetensors) y FP16 (ONNX) |
+| Idiomas soportados | Inglés (en) y neerlandés (nl) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Safetensors, ONNX (`model_fp16.onnx` + `model_fp16.onnx.data`, 644 MB) |
 
 ## Arquitectura y entrenamiento
+El modelo parte del checkpoint convaiinnovations/laya-multilingual y se ajusta como modelo Laya de decisiones tipadas: recibe el estado del tablero y una pregunta de tipo `choice` con las opciones legales, y devuelve un logit por opción para elegir el movimiento. La arquitectura concreta (transformer u otra variante) no se explicita en la model card; sí se detalla la interfaz de inferencia: `input_ids`, `attention_mask`, `marker_pos` (posición de la etiqueta `<mask>` previa a cada opción), `marker_mask` y `qtype` (0 = choice), con salida `logits` de forma `[1, k]`.
 
-El modelo parte del checkpoint convaiinnovations/laya-multilingual, un encoder multilingüe de 321,9 millones de parámetros. Sobre él se añade una cabeza de decisión que recibe marcadores `<mask>` en las posiciones de cada opción legal y produce un logit por opción. La secuencia se construye con `laya.common.build_sequence` con `max_len` 1024 y `head_max_len` 256. La salida es un vector de logits de tamaño k (número de opciones), y la elección se realiza sobre la opción con mayor puntuación, con umbral de confianza configurable.
-
-El ajuste se realizó con el entrenador RLCD de Laya durante tres épocas sobre 5.600 filas del dataset Lucasgitguy-co/spot-snake-decisions-v0.2, reservando 400 filas del split de entrenamiento para el ajuste de temperatura (que devolvió aproximadamente 1,0). No se documenta en la información disponible el número de tokens de entrenamiento ni la composición detallada del dataset más allá de su dominio (decisiones de tablero en inglés y neerlandés). El error de calibración esperado en diez bins sobre el conjunto de retención es de 0,0483.
+El ajuste se realizó durante tres épocas con el entrenador RLCD de Laya sobre Apple M4, usando 5.600 filas de entrenamiento y reservando 400 filas del split de entrenamiento para el ajuste de temperatura de elección. El ajuste devolvió una temperatura aproximada de 1,0, y la calibración esperada en diez bins sobre el reto de held-out fue de 0,0483. Los datos provienen del dataset Lucasgitguy-co/spot-snake-decisions-v0.2, generado con el profesor "room-then-heading", y cubren inglés y neerlandés (mismos tableros en ambos idiomas en el conjunto de reto). La exportación ONNX fp16 se verificó con ONNX Runtime en CPU: el grafo fp32 queda dentro de 7e-5 respecto a PyTorch y el fp16 elige la misma opción en todas las filas comprobadas.
 
 ## Capacidades
-
-- Decisión tipada: dado un estado de tablero y una pregunta de tipo elección con opciones legales, devuelve la opción seleccionada y una puntuación de confianza.
-- Soporte multilingüe limitado a inglés y neerlandés, con el mismo rendimiento en ambos idiomas sobre tableros idénticos.
-- Ejecución en navegador mediante ONNX Runtime Web con WebGPU, con un grafo fp16 de 644 MB.
-- Integración con el runtime Laya (`pip install laya==0.4.26`) mediante `laya.load()` y `model.predict()`.
-- No soporta generación de texto libre, tool calling, agentes multi-paso ni razonamiento general: es un clasificador de decisiones especializado.
-- Calibración de confianza incorporada (ECE de 0,0483 en diez bins sobre el conjunto de retención).
+- Ranking y selección de opciones legales de movimiento en tableros de Spot's Biscuit Snake mediante preguntas de tipo `choice`.
+- Decisiones tipadas (`typed-decisions`) con interfaz de `laya.load()` y `model.predict(state, questions, min_confidence=...)`.
+- Ejecución en navegador con ONNX Runtime Web y WebGPU, integrada en el modo "AI plays" de Spot's Biscuit Snake.
+- Soporte de dos idiomas (inglés y neerlandés) con el mismo modelo, reutilizando los mismos tableros.
+- Calibración de confianza con temperatura de elección fijada en ~1,0 y calibración verificada (ECE de 0,0483 en diez bins).
+- Manejo de casos donde el sesgo por "heading" del profesor falla: 99,75% de acuerdo en los 400 casos en que el heading baseline pierde.
+- Puntuación de opciones con un logit por candidato (text-ranking), adecuado para selección top-k en bucles de búsqueda o agentes.
 
 ## Casos de uso
-
-- Motor de IA para el juego Spot's Biscuit Snake: el modelo se ejecuta en el navegador vía ONNX Runtime Web y selecciona el movimiento del jugador automático en cada turno, con latencia baja al ser un grafo fp16 de 644 MB.
-- Evaluación de agentes de decisión en entornos de tablero: sirve como referencia de "profesor" para comparar políticas alternativas, ya que alcanza un 100% de acuerdo con el profesor en inglés y un 99,88% en neerlandés.
-- Investigación en modelos de decisión tipada: permite estudiar cómo un encoder multilingüe pequeño se especializa en una tarea de elección con opciones discretas y cómo se calibra la confianza resultante.
-- Despliegue en cliente sin servidor: al distribuirse como ONNX fp16, puede integrarse en aplicaciones web o de escritorio que no dispongan de GPU dedicada, usando WebGPU o CPU.
-- Generación de datos sintéticos de decisiones: el modelo puede etiquetar estados de tablero adicionales para ampliar el dataset de entrenamiento de otros agentes.
-- Prototipado rápido de agentes de juego: con `laya.load()` y el dataset de ejemplo, un desarrollador puede tener un agente funcional en pocas líneas de código para validar mecánicas antes de invertir en un LLM mayor.
-- Verificación de legalidad de movimientos en pipelines de prueba: el modelo se usa junto con las comprobaciones de legalidad del propio juego, lo que permite testear la coherencia entre la política aprendida y las reglas.
+- Bot jugador en Spot's Biscuit Snake: cargar el modelo ONNX fp16 con ONNX Runtime Web y consultar `predict` en cada turno pasando el estado y las opciones legales; el modelo rankea las opciones y el juego aplica las comprobaciones de legalidad antes de ejecutar el movimiento.
+- Tutor o analizador de partidas: dada la secuencia de estados, puntuar cada movimiento legal y mostrar las alternativas ordenadas con sus logits para explicar decisiones concretas.
+- Backend de IA bajo demanda: servir inferencia en Python con `laya.load()` y `min_confidence` para seleccionar movimientos cuando el cliente no puede ejecutar el modelo localmente.
+- Evaluación de heurísticas alternativas: usar el modelo como referencia de preferencia en tableros generados para comparar políticas basadas en "heading" u otras heurísticas, aprovechando los 400 casos donde el heading baseline falla.
+- Prototipado de agentes con decisiones tipadas: integrar el modelo como componente de ranking en un bucle multi-paso que presente opciones etiquetadas y consuma el logit como señal de selección.
+- Despliegue multilingüe: atender usuarios en inglés y neerlandés con el mismo checkpoint, manteniendo la misma distribución de tableros en ambos idiomas.
+- Pipeline de ajuste reutilizable: usar el repo (`training/`, `calibration/`, `conversion/`) como plantilla para post-entrenar y exportar modelos Laya en otras tareas de decisiones tipadas.
 
 ## Benchmarks y rendimiento
 
-| Conjunto de retención | Filas | Base | Post-entrenado | Baseline de heading |
+| Slice de held-out | Filas | Base | Post-entrenado | Heading baseline |
 |---|---:|---:|---:|---:|
 | Legacy test (inglés) | 1.708 | 53,57% | 100,00% | 99,94% |
 | Challenge (combinado) | 1.600 | 46,81% | 99,94% | 62,75% |
@@ -56,48 +51,44 @@ El ajuste se realizó con el entrenador RLCD de Laya durante tres épocas sobre 
 | Challenge (neerlandés) | 800 | 46,75% | 99,88% | 62,75% |
 | Challenge (heading pierde, ambos idiomas) | 400 | 18,00% | 99,75% | 0,00% |
 
-Los resultados miden acuerdo con el profesor, no puntuación de juego ni tasa de victoria, que requieren rollouts separados. El grafo ONNX fp16 reproduce el mismo acuerdo que PyTorch en todas las filas comprobadas; el grafo fp32 está dentro de 7e-5 respecto a PyTorch.
+Estos resultados miden el acuerdo con el profesor (teacher agreement), no puntuación de juego ni tasa de victoria, que requieren rollouts separados. El grafo ONNX fp16 mantiene el acuerdo del profesor: 100,00% en legacy test (1.708), 100,00% en challenge inglés (800) y 99,88% en challenge neerlandés (800). No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: el grafo ONNX fp16 ocupa 644 MB, por lo que cabe en GPUs integradas y en cualquier GPU de consumo con al menos 1 GB de memoria libre.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU con ONNX Runtime y en WebGPU en navegador. Para entrenamiento se usó una Apple M4.
-- Cabe en GPU de consumo: sí, en cualquier GPU con soporte WebGPU o en CPU.
-- Opciones de despliegue: ONNX Runtime Web (WebGPU), ONNX Runtime (CPU), runtime Laya (`pip install laya==0.4.26`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: aproximadamente 0,65 GB en FP16 (modelo ONNX de 644 MB) y en torno a 1,3 GB en FP32; el repo completo ocupa 1,3 GB.
+- GPU recomendadas: cualquier GPU con soporte WebGPU para la variante ONNX en navegador; para inferencia en servidor, GPUs consumer y de datacenter con más de 2 GB de memoria son suficientes por tamaño.
+- Cabe en GPU consumer: sí, en tarjetas con 2 GB o más de memoria (por ejemplo, GTX 1650, RTX 30/40); también se ejecuta en CPU, ya que la verificación del grafo se hizo con ONNX Runtime en CPU.
+- Opciones de despliegue: `laya==0.4.26` en Python con Hugging Face Hub; ONNX Runtime Web con WebGPU en navegador; la exportación se construyó en `conversion/` a partir de onnx-community/laya-ONNX.
+- Latencia y throughput: no disponibles; la model card solo indica que el fp32 está a menos de 7e-5 de PyTorch y que el fp16 elige la misma opción en las filas comprobadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Spot Snake Laya Multilingual v0.1 | 321,9 M | 1.024 + 256 | Decisión tipada en tablero | Apache 2.0 | Hugging Face, ONNX |
-| convaiinnovations/laya-multilingual (base) | 321,9 M | no disponible | Encoder multilingüe general | no disponible | Hugging Face |
-| onnx-community/laya-ONNX | no disponible | no disponible | Conversión ONNX del base | Apache 2.0 | Hugging Face |
+| Spot Snake Laya Multilingual v0.1 | 321.908.998 | 1.024 (secuencia) / 256 (cabeza) | Hasta 100,00% de acuerdo con el profesor en los slices evaluados | Apache-2.0 | Hugging Face + ONNX para navegador |
+| convaiinnovations/laya-multilingual (base) | No disponible | 1.024 (según configuración del modelo base) | 53,57% legacy test, 46,81% challenge combinado | No disponible | Hugging Face |
+| Heading baseline (heurística del dominio) | No aplica | No aplica | 99,94% legacy test, 62,75% challenge combinado, 0,00% en los casos donde el heading pierde | No disponible | Integrado en el dataset/entorno |
+| Modelos generales de text-ranking | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que la comparación se limita a parámetros, contexto, licencia y disponibilidad.
+La comparativa se limita a los elementos documentados en la model card; no se dispone de datos de otros modelos de ranking del mismo tamaño o tarea.
 
 ## Limitaciones y advertencias
-
-- El modelo está especializado exclusivamente en la tarea de decisión de Spot's Biscuit Snake; no es un modelo de propósito general y no debe usarse para generación de texto, código o razonamiento abierto.
-- Los resultados publicados miden acuerdo con el profesor, no rendimiento real de juego; la puntuación y la tasa de victoria requieren rollouts separados que no se han publicado.
-- Solo cubre inglés y neerlandés; no hay soporte documentado para castellano ni otros idiomas.
-- Riesgo de alucinación no aplica en el sentido habitual, pero sí existe riesgo de seleccionar una opción ilegal si se omiten las comprobaciones de legalidad del juego en la ruta de selección de movimiento; la model card recomienda mantenerlas.
-- La calibración de confianza es buena pero no perfecta (ECE de 0,0483 en diez bins); no debe interpretarse la confianza como probabilidad exacta en todos los regímenes.
-- El entrenamiento se realizó en una Apple M4 con 5.600 filas, lo que limita la diversidad de estados cubiertos; estados fuera de la distribución del dataset pueden degradar el acuerdo con el profesor.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base convaiinnovations/laya-multilingual debe verificarse por separado para confirmar que su licencia es compatible.
-- No se documentan sesgos específicos más allá de los inherentes al dataset de entrenamiento y al modelo base.
+- Los resultados miden acuerdo con el profesor en una tarea cerrada; la puntuación de juego y la tasa de victoria requieren rollouts separados y no están reportadas.
+- Es obligatorio mantener las comprobaciones de legalidad del juego en la ruta de selección de movimiento; el modelo no garantiza legalidad por sí mismo.
+- Cobertura idiomática limitada a inglés y neerlandés; no hay datos para otros idiomas.
+- Contexto acotado a 1.024 tokens de secuencia y 256 por cabeza, lo que restringe tableros o historiales extensos.
+- Riesgo de alucinación o de sobreajuste al profesor "room-then-heading" en distribuciones de tableros distintas a las del dataset; no se han evaluado dominios fuera de Spot's Biscuit Snake.
+- La calibración se verificó con ECE de 0,0483 en diez bins sobre el reto de held-out; fuera de esa distribución la confianza puede no ser fiable, por lo que `min_confidence` debe validarse en el caso de uso.
+- Sesgos conocidos no documentados en la información proporcionada.
+- Uso comercial permitido por Apache-2.0, con las obligaciones habituales de atribución y aviso de licencia; la exportación ONNX se adaptó de onnx-community/laya-ONNX (Apache-2.0).
+- El modelo se entrenó en Apple M4 con 5.600 filas; el tamaño reducido del dataset implica poca diversidad frente a corpus generales.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/Lucasgitguy-co/spot-snake-laya-multilingual-v0.1
-- Dataset de decisiones: https://huggingface.co/datasets/Lucasgitguy-co/spot-snake-decisions-v0.2
-- Modelo base: https://huggingface.co/convaiinnovations/laya-multilingual/tree/1720e3e3357cfe1e281542e223f8273b0890ca34
+- Modelo base: https://huggingface.co/convaiinnovations/laya-multilingual
+- Dataset: https://huggingface.co/datasets/Lucasgitguy-co/spot-snake-decisions-v0.2
 - Colección Spot Snake: https://huggingface.co/collections/Lucasgitguy-co/spot-snake-models-6aec255c05f37ecf15f1fe33
-- Repositorio del juego: https://github.com/Gitguy268/spot-snake
-- Herramienta de calibración: https://github.com/Gitguy268/lvw-calibrate
-- Conversión ONNX de referencia: https://huggingface.co/onnx-community/laya-ONNX
-- Documentación de ONNX Runtime Web: https://onnxruntime.ai/docs/tutorials/web/
-- Informe técnico (paper): docs/paper.md dentro del repositorio del modelo
-- PDF del informe: docs/paper.pdf dentro del repositorio del modelo
-- BibTeX: docs/citation.bib dentro del repositorio del modelo
-- Índice de modelos: docs/MODEL_INDEX.md dentro del repositorio del modelo
+- Juego Spot's Biscuit Snake: https://github.com/Gitguy268/spot-snake
+- Herramienta de calibración lvw-calibrate: https://github.com/Gitguy268/lvw-calibrate
+- ONNX Runtime Web: https://onnxruntime.ai/docs/tutorials/web/
+- Modelo ONNX de referencia: https://huggingface.co/onnx-community/laya-ONNX
+- Informe técnico (referenciado en el repo): docs/paper.md, docs/paper.pdf, docs/citation.bib, docs/MODEL_INDEX.md

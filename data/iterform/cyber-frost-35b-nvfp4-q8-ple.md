@@ -2,88 +2,116 @@
 
 ## Resumen
 
-Cyber-Frost-35B-NVFP4-Q8-PLE es una cuantización publicada por ITERFORM del modelo base Blackfrost-AI/Cyber-Frost-35B, un modelo de lenguaje de arquitectura MoE (Mixture of Experts) con 35.000 millones de parámetros nominales y aproximadamente 3.000 millones activos por token (A3B). La ficha del autor lo describe como un modelo de 40,86 GiB en formato GGUF que puede ejecutarse en una GPU de 16 GB mediante paginación de expertos en el motor de inferencia Limbo, desarrollado también por ITERFORM.
+Cyber-Frost-35B-NVFP4-Q8-PLE es una cuantización NVFP4 con tabla PLE en formato Q8 del modelo MoE Cyber-Frost-35B de Blackfrost-AI, publicada por ITERFORM el 19 de diciembre de 2026 y actualizada el 27 de diciembre del mismo año. El paquete se distribuye en un único GGUF de 40,86 GiB que combina los pesos cuantizados del modelo de 35B con una tabla PLE de 21,76 GiB, e incorpora el drafter neural DFlash2 en BF16 para decodificación especulativa.
 
-La particularidad técnica de esta variante es la combinación de expertos cuantizados en NVFP4, capas densas en Q8 y una tabla de embeddings por capa de 21,76 GB (PLE, per-layer embeddings), lo que permite mantener el modelo completo en disco y cargar dinámicamente solo las porciones necesarias. El modelo base está orientado a generación de texto conversacional y, según la model card, admite un proyector multimodal opcional (mmproj en BF16) para capacidades de visión.
+El objetivo declarado del autor es servir el modelo con ventana de contexto completa de 262.144 tokens sobre una única GPU de consumo de 16 GB (RTX 4060 Ti, `sm_89`), mediante el motor de inferencia Limbo, escrito desde cero en C++20, CUDA, PTX y AVX2/FMA, sin llama.cpp, ggml, vLLM ni cuBLAS. La gestión de memoria KV se realiza con Limbus (pool de KV en 1,57–1,58 GiB para el contexto completo) y el modelo puede ejecutar hasta 8 slots concurrentes con 0 interferencias cruzadas entre sesiones.
 
-Su relevancia radica en que demuestra una vía práctica para servir modelos MoE de gran tamaño en hardware de consumo, con soporte de contexto largo (hasta 256k tokens en dos slots según el autor), decodificación especulativa mediante un modelo draft y un servidor compatible con la API de OpenAI. La licencia declarada es Apache 2.0.
+Su relevancia inmediata es que demuestra un salto de eficiencia poco habitual: mantiene el 93,33 % (28/30) en AIME 2024 con modo de razonamiento activado frente al 90,00 % (27/30) reportado por el autor para el mismo modelo en NVFP4 sobre una NVIDIA B300 con vLLM, a una fracción del coste de hardware. Los metadatos del Hub indican 56.376.752.000 parámetros totales en el checkpoint y un tamaño de repositorio de 44,8 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts), 35B nominales con ~3B activos (A3B) |
-| Parametros totales | 56.376.752.000 (según metadatos del Hub); 35B nominales según la model card |
-| Parametros activos | ~3B (A3B, según la model card) |
-| Longitud de contexto | Hasta 256k tokens (2 slots) según la model card; instancia diaria configurada a 142.000 |
-| Tipos de cuantizacion | NVFP4 en expertos, Q8 en capas densas, BF16 en el proyector multimodal opcional |
+| Arquitectura | MoE transformer (etiqueta `qwen4` en la model card) con tabla PLE y drafter especulativo DFlash2 |
+| Parametros totales | 56.376.752.000 (metadatos del Hub); el modelo base se denomina comercialmente 35B |
+| Parametros activos | no disponible |
+| Longitud de contexto | 262.144 tokens (256K) |
+| Tipos de cuantizacion | NVFP4 para expertos, Q8 para tabla PLE, BF16 para el drafter DFlash2, KV en Q8 con FP16 sink |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (40,86 GiB); repo de 44,8 GB en total |
+| Formato de pesos | GGUF (40,86 GiB), librería `limbo`, motor Limbo |
+| Modelo base | Blackfrost-AI/Cyber-Frost-35B y Blackfrost-AI/Cyber-Frost-35B-DFlash2 |
+| Repositorio | 44,8 GB; 2.306 descargas y 1 like en el Hub |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de mezcla de expertos con aproximadamente 3.000 millones de parámetros activos por token sobre un total nominal de 35.000 millones. La variante publicada por ITERFORM aplica una cuantización híbrida: los expertos se almacenan en NVFP4 (formato de punto flotante de 4 bits de NVIDIA) mientras que las capas densas se mantienen en Q8, y se añade una tabla de embeddings por capa (PLE) de 21,76 GB. Esta combinación reduce el peso total a 40,86 GiB y permite la paginación de expertos desde disco hacia VRAM, de modo que el modelo puede servirse en una GPU de 16 GB.
+El modelo sigue una arquitectura Mixture-of-Experts etiquetada como `qwen4` en la model card, con 10.240 expertos totales según las métricas del benchmark del autor (de los que se mantienen residentes en GPU entre 2.400 y 5.160 según la configuración). Se añade una tabla PLE (per-layer embeddings) de 21,76 GiB en Q8, y un drafter neural DFlash2 en BF16 que se enlaza, descarga y dimensiona automáticamente al arrancar. El motor Limbo implementa un pool de KV denominado Limbus: 262.144 tokens de contexto en 1,57 GiB exactos (sink FP16 + anillo) o 1,58 GiB con 1.032 páginas repartidas en 8 slots.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base empleó RLHF, DPO u otras técnicas de alineación. La model card menciona que el modelo base de este archivo es un fine-tune sobre un modelo de la familia Qwen4-35B-A3B (referenciado como "Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS, un cuantizado RCO del base pre-fine-tune del cerebro de este archivo"), pero no se detallan los datos de entrenamiento del fine-tune. Como innovaciones destacables, la model card cita la decodificación especulativa con un modelo draft BF16 (Blackfrost-AI/Cyber-Frost-35B-DFlash2) y el soporte de checkpoints de estado recurrente y adopción de prefijos en el motor Limbo.
+No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base. Lo que sí se documenta es el proceso de cuantización: pesos NVFP4 construidos desde cero en C++20/CUDA/PTX/AVX2/FMA, con decodificación especulativa de tipo draft-and-verify a través de DFlash2 (96,0 % de borradores aceptados en modo 2 slots) y soporte de caché de prefijos (87,0 % de tasa de acierto en modo solo). El descriptor de la release menciona un zoo de cuantizaciones que incluye ternario/1-bit, Trellis y BF16 de la misma familia.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato multi-turno.
-- Razonamiento de múltiples pasos y uso de herramientas de archivo en entornos de agente (la model card describe un benchmark propio, "Inception", con un agente headless que navega capas de un sueño usando herramientas de fichero reales).
-- Capacidades multimodales opcionales mediante el proyector `mmproj-Cyber-Frost-35B-BF16.gguf` (visión).
-- Soporte de contexto largo: hasta 256k tokens en dos slots según la model card.
-- Servidor compatible con la API de OpenAI en el puerto `:8080` a través del motor Limbo.
-- Decodificación especulativa con modelo draft BF16.
-- Capacidades multilingües: no disponible (no se especifican idiomas soportados).
+- Generación de texto conversacional en modo multi-turno, con ampliación efectiva de ventana hasta 262.144 tokens.
+- Razonamiento matemático de competición: 28/30 en AIME 2024 con esfuerzo de razonamiento `xhigh` y presupuesto de 64.000 tokens; el modo de pensamiento es la variable que marca la diferencia (17/30 con el razonamiento desactivado).
+- Modo de pensamiento explícito (etiquetas think internas) controlable mediante `reasoning effort`, con presupuestos de tokens configurables.
+- Decodificación especulativa autogestionada con el drafter DFlash2, que acepta el 96 % de los borradores en modo 2 slots.
+- Ejecución concurrente multi-agente: hasta 8 slots simultáneos con 0 palabras cruzadas entre salas según el benchmark del autor.
+- Caché de prefijos con reutilización del 87,0 % en modo solo y 93,0 % en la variante x1 del benchmark.
+- Compatible con endpoints estándar (`endpoints_compatible`), lo que permite enchufarlo en gateways y APIs de tipo OpenAI.
+- Tool calling y function calling: no disponible (no se menciona explícitamente en la información).
 
 ## Casos de uso
 
-- Agentes autónomos con acceso a ficheros: el modelo puede ejecutar tareas de varios pasos en un sandbox (como el benchmark Inception del autor) siguiendo notas firmadas, recordando valores entre capas y rechazando inyecciones de prompt, gracias a su ventana de contexto de hasta 256k tokens y al soporte de tool calling del servidor Limbo.
-- Asistente conversacional de contexto largo: con 142.000 tokens configurados en la instancia diaria del autor, el modelo puede mantener conversaciones extensas con historial completo sin truncar, adecuado para atención al cliente o asistencia técnica con documentación adjunta.
-- Inferencia en hardware de consumo: al caber en una RTX 4060 Ti de 16 GB mediante paginación de expertos, es apto para prototipado y desarrollo local de aplicaciones de IA sin depender de GPUs de centro de datos.
-- Procesamiento de documentos con visión: con el proyector multimodal BF16, puede extraer información de imágenes o documentos escaneados en flujos de automatización documental.
-- Servicio de generación de texto autoalojado: el servidor compatible con OpenAI permite sustituir APIs comerciales en entornos con requisitos de privacidad, siempre que el hardware cumpla los requisitos del motor Limbo (Linux, CUDA 12+, GPU sm_61 o superior).
-- Evaluación de cuantizaciones y motores de inferencia: la ficha incluye metodología de benchmark (KV cache en q8 frente a f16, concurrencia x1/x2/x4/x8, contexto de 256k), lo que lo convierte en un caso de estudio para comparar precisión y rendimiento de cuantizaciones NVFP4/Q8.
-- Decodificación especulativa en producción: el uso del modelo draft dflash2 en BF16 permite acelerar la generación en la instancia diaria del autor, útil en aplicaciones interactivas con requisitos de latencia.
+- Evaluación de matemáticas competitivas en hardware asequible: el modelo resuelve 28/30 ítems de AIME 2024 con un presupuesto de 64.000 tokens de razonamiento sobre una RTX 4060 Ti, lo que permite montar bancos de pruebas de razonamiento en máquinas sin acceso a GPUs de datos center.
+- Servicio multiagente en local: con 8 slots concurrentes, 256K de contexto por slot y 152 tok/s agregados, se puede atender un enjambre de asistentes independientes (un agente planificador, varios ejecutores y un revisor) con aislamiento verificado de KV.
+- Asistentes conversacionales con memoria larga: el 87 % de tasa de acierto en caché de prefijos y la ventana completa de 256K permiten sostener hilos de trabajo largos con recuperaciones frecuentes del mismo contexto.
+- Análisis de documentos extensos en una sola pasada: la ventana de 262.144 tokens admite volcar informes, expedientes o bases documentales completas sin segmentación ni búsqueda previa.
+- Investigación sobre cuantización de precisión ultra-baja: el repositorio documenta NVFP4 en expertos, Q8 en PLE y KV, con métricas reproducibles de AIME que permiten comparar la degradación del formato frente a BF16.
+- Prototipado de motores de inferencia y decodificación especulativa: el par Limbo + DFlash2 amplía un marco de comparación interno para medir tasa de aceptación de borradores, latencia de prefijo y coste de gestión de KV (Limbus).
+- Automatización de pipelines por lotes: el modelo puede ejecutar tareas cortas y repetidas con caching de prefijos, reduciendo el coste de prefijo en flujos con prompts compartidos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card incluye plantillas vacías para tablas de resultados (Inception, concurrencia x1/x2/x4/x8, contexto de 256k) con marcadores de posición sin rellenar, y no proporciona cifras numéricas verificables de MMLU, HumanEval, GSM8K ni de los benchmarks propios del autor.
+Los datos provienen del benchmark publicado en la model card, medidos en una RTX 4060 Ti de 16 GB (`sm_89`) con Ryzen 7 3800X, 2 slots, KV en Q8, sin especulación en el caso de AIME:
+
+| AIME 2024 (30 ítems, entero exacto) | Cyber-Frost BF16 (B300 · vLLM) | Cyber-Frost NVFP4 (B300 · vLLM) | Este GGUF, thinking ON (RTX 4060 Ti · Limbo) | Este GGUF, thinking OFF |
+|---|---:|---:|---:|---:|
+| Aciertos | 29/30 (96,67 %) | 27/30 (90,00 %) | 28/30 (93,33 %) | 17/30 (56,67 %) |
+| Cortes por presupuesto 64k | 1 | 1 | 1 | 0 |
+| Respuestas erróneas | 0 | 2 | 1 | 13 |
+
+Rendimiento medido en el benchmark `bench/inception.py` de Ariadne (commits `4220065` y `9b58be6`, 27 de diciembre) sobre RTX 4060 Ti de 16 GB:
+
+| Métrica | 2 slots · 256K | 8 slots · 256K |
+|---|---:|---:|
+| Velocidad de generación solo | 83,4 tok/s | 74,1 tok/s |
+| Velocidad de prefill solo | 734,7 tok/s (pico 1.344 tok/s) | 737,2 tok/s |
+| VRAM de KV (contexto completo) | 1,57 GiB | 1,58 GiB |
+| Expertos NVFP4 residentes | 5.000 / 10.240 | 3.600 / 10.240 |
+| Borradores aceptados | 96,0 % | 68,4 % |
+| Generación agregada x1 · x2 · x4 · x8 | 74,6 · 67,2 · 64,2 · 56,3 tok/s | 59,5 · 59,5 · 73,7 · 152,0 tok/s |
+| Tiempo total solo (3 dreams) | 2,6 min | 3,6 min |
+| Tasa de acierto de caché de prefijos | 87,0 % (93,0 % en x1) | 82,7 % (91,4 % en x4) |
+| Agentes completados x1 · x2 · x4 · x8 | 1/1 · 2/2 · 4/4 · 2/8 | 1/1 · 2/2 · 3/4 · 5/8 |
+| Interferencia cruzada entre slots | 0 | 0 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo completo ocupa 40,86 GiB en disco; con paginación de expertos el autor lo ejecuta en una GPU de 16 GB (RTX 4060 Ti) manteniendo residentes 16.380 MiB según la plantilla de la model card.
-- GPU recomendadas: NVIDIA con arquitectura sm_61 o superior y CUDA Toolkit 12+; el autor cita una RTX 4060 Ti de 16 GB como hardware de referencia. No se especifican requisitos para A100, H100 u otras GPUs de centro de datos.
-- Cabe en GPU de consumo: sí, en RTX 4060 Ti de 16 GB según el autor, mediante paginación de expertos desde disco.
-- Opciones de despliegue: motor Limbo (C++20/CUDA, servidor compatible con OpenAI en `:8080`), con soporte de `-hf` para descarga desde Hugging Face y `--spec dflash` para decodificación especulativa. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; la model card contiene plantillas con marcadores de posición sin valores numéricos. El autor indica que las cifras en vivo se obtienen de `/metrics` en tráfico real, no de un banco controlado, pero no las publica en la información disponible.
+- VRAM estimada para inferencia: el GGUF ocupa 40,86 GiB en disco y el sistema completo (pesos NVFP4 + tabla PLE + drafter BF16) está diseñado para caber en 16 GB mediante offload y streaming gestionado por el motor Limbo; el pool de KV añade 1,57–1,58 GiB.
+- GPU de referencia del benchmark: RTX 4060 Ti de 16 GB (`sm_89`) con Ryzen 7 3800X; funciona en GPU de consumo de 16 GB.
+- Otras GPUs: no disponible en la información (no se documentan pruebas en A100, H100, RTX 4090 u otras).
+- Opciones de despliegue: motor Limbo (exclusivo), con endpoints compatibles; no se proporciona soporte para vLLM, llama.cpp, Ollama ni TGI, y el autor declara explícitamente que no son compatibles.
+- Latencia y throughput: 83,4 tok/s en generación solo, 734,7 tok/s en prefill solo (pico de 1.344 tok/s), 152,0 tok/s agregados en configuración de 8 slots; tiempo total de 2,6 min en modo solo para el benchmark de 3 dreams.
+- Aviso relevante: la model card indica que requiere el paquete Limbo, por lo que los 40,86 GiB del GGUF no garantizan compatibilidad con otras herramientas de inferencia estándar.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Cyber-Frost-35B-NVFP4-Q8-PLE | 35B nominales (~3B activos, MoE) | Hasta 256k (2 slots) | Apache 2.0 | GGUF en Hugging Face (ITERFORM) |
-| Blackfrost-AI/Cyber-Frost-35B (base) | 35B nominales (~3B activos, MoE) | no disponible | no disponible | Hugging Face |
-| Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS | 35B nominales (~3B activos, MoE) | no disponible | no disponible | Referenciado en la model card como cuantizado RCO del base pre-fine-tune |
-| Blackfrost-AI/Cyber-Frost-35B-DFlash2 | Modelo draft para decodificación especulativa | no disponible | no disponible | Hugging Face |
+| Modelo | Parámetros totales | Contexto | AIME 2024 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Cyber-Frost-35B NVFP4-Q8-PLE (Limbo) | 56.376.752.000 | 262.144 | 28/30 (93,33 %) | Apache 2.0 | GGUF en Hugging Face, motor Limbo |
+| Cyber-Frost BF16 (B300 · vLLM) | 56.376.752.000 | no disponible | 29/30 (96,67 %) | Apache 2.0 | Modelo base en Hugging Face |
+| Cyber-Frost NVFP4 (B300 · vLLM) | 56.376.752.000 | no disponible | 27/30 (90,00 %) | Apache 2.0 | Modelo base en Hugging Face |
+| Cyber-Frost-35B-DFlash2 | no disponible | no disponible | no disponible | Apache 2.0 | Drafter en Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+La única comparación cuantitativa documentada es contra las variantes BF16 y NVFP4 del mismo modelo base ejecutadas sobre NVIDIA B300 con vLLM. No se proporcionan datos frente a modelos de terceros del mismo tamaño o categoría.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; no se documentan sesgos ni evaluaciones de seguridad en la información proporcionada.
-- Riesgo de alucinación: no se documenta; el benchmark Inception del autor evalúa la capacidad de mantener la "conexión con la realidad" en tareas de agente, pero no se publican resultados numéricos.
-- Limitaciones de contexto o idioma: el contexto máximo declarado es de 256k tokens en dos slots; los idiomas soportados no están especificados.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Blackfrost-AI/Cyber-Frost-35B y el modelo draft DFlash2 no tienen licencia declarada en la información disponible, lo que debe verificarse antes de uso comercial.
-- Caveats para producción: el autor advierte que todas las cifras son de una sola máquina y una sola GPU, con ejecuciones greedy; el benchmark Inception es una prueba de humo de 3 semillas y no un ranking. El banco se ejecuta sin decodificación especulativa, mientras que la instancia diaria usa dflash2. Con 8 agentes concurrentes en 8 slots (el texto de la model card se corta en ese punto), el comportamiento de concurrencia no está documentado en la información disponible.
-- Dependencia de un motor propietario: la ejecución práctica requiere el motor Limbo (C++20/CUDA, Linux, CUDA 12+, GPU sm_61 o superior), lo que limita la portabilidad frente a formatos GGUF estándar ejecutables en llama.cpp u Ollama.
-- Discrepancia en el recuento de parámetros: los metadatos del Hub indican 56.376.752.000 parámetros de pesos completos, mientras que la model card habla de 35B nominales; conviene verificar esta diferencia antes de planificar recursos.
+- Dependencia de motor: el GGUF solo se ha probado con Limbo; llama.cpp, ggml, vLLM y cuBLAS no son compatibles según el autor.
+- Requisito de ROCm/CUDA: el benchmark usa `sm_89` y kernels PTX/CUDA propios; otras arquitecturas GPU no están soportadas explícitamente.
+- Riesgo de alucinación: el modo `thinking` desactivado cae a 17/30 en AIME 2024, por lo que usos de razonamiento sin activación producen errores significativos.
+- Presupuesto de razonamiento: los ítems más difíciles pueden requerir más de 64.000 tokens; uno de los 30 ítems se cortó por presupuesto incluso en BF16 (~179k caracteres de razonamiento).
+- Coste de almacenamiento: el paquete pesa 40,86 GiB en disco, y la tabla PLE añade 21,76 GiB que deben residir o intercambiarse, con implicaciones de ancho de banda de memoria en uso real.
+- Concurrencia: añadir slots reduce expertos residentes (de 5.000 a 3.600) y baja la tasa de aceptación de borradores (de 96 % a 68,4 %), lo que degrada el rendimiento por petición.
+- El rendimiento a `x8` en el benchmark no es estable: los agentes completados bajan de 4/4 en `x4` a 2/8 o 5/8 según la configuración.
+- Los metadatos de idiomas no están disponibles; no hay documentación de capacidades multilingües fuera del inglés.
+- Licencia Apache 2.0: permite uso comercial, pero las notificaciones y atribuciones del modelo base Blackfrost-AI deben conservarse.
+- Documentación: el firmware del benchmark y el repositorio de partida (marzo y diciembre de 2026) están citados por hash de commit, no por release etiquetada, lo que dificulta la reproducibilidad de las cifras.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ITERFORM/Cyber-Frost-35B-NVFP4-Q8-PLE
+- Modelo en Hugging Face: https://huggingface.co/ITERFORM/Cyber-Frost-35B-NVFP4-Q8-PLE
 - Modelo base: https://huggingface.co/Blackfrost-AI/Cyber-Frost-35B
-- Modelo draft para decodificación especulativa: https://huggingface.co/Blackfrost-AI/Cyber-Frost-35B-DFlash2
-- Motor Limbo (repositorio): https://github.com/ITERFORM/Limbo
-- Benchmark Inception (referenciado en la model card): mazemaker.online (no se proporciona URL completa en la información disponible)
+- Drafter DFlash2: https://huggingface.co/Blackfrost-AI/Cyber-Frost-35B-DFlash2
+- Motor Limbo: https://github.com/ITERFORM/Limbo
+- Benchmark Ariadne: https://github.com/ITERFORM/Ariadne

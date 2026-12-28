@@ -2,47 +2,49 @@
 
 ## Resumen
 
-Looped MoE CPU · GGUF es una conversión no oficial del modelo Neutrino-2 de Fermion Research a formato GGUF, empaquetada específicamente para el runtime Looped MoE CPU sobre Linux x86-64 con instrucciones AVX-512 VNNI y VBMI2. El modelo combina un backbone MoE (mixture of experts) de aproximadamente 2.647 millones de parámetros totales con una cabeza borrador (draft head) separada para decodificación especulativa, un esquema que permite acelerar la generación en CPU sin GPU. La conversión incluye expertos Trellis empaquetados y proyecciones densas, embeddings y cabeza de salida cuantizados en Q8_0, mientras que la cabeza borrador usa matrices Q4_0.
+Looped MoE CPU · GGUF es una conversión no oficial a GGUF del modelo Neutrino-2 de Fermion Research, publicada por el usuario nken1007. El objetivo es ejecutar un modelo de arquitectura Mixture of Experts (MoE) en CPU, sin GPU, en Macs con Apple Silicon (incluido M5) y en equipos Linux con soporte AVX2, AVX-512 o ARM64 dot product. El paquete se distribuye junto a un runtime propio (`looped-moe-cpu`) que sirve una interfaz de chat en local en `http://127.0.0.1:3000`.
 
-El repositorio ocupa 6,2 GB y se distribuye bajo la Fermion Community License 1.1, con el código del runtime y del conversor bajo Apache 2.0 en repositorios separados. El caso de uso principal es la inferencia local en CPU de un modelo de chat con soporte de decodificación especulativa, orientado a entornos Linux x86-64 modernos sin acelerador gráfico. La ficha no cuenta con información publicada sobre idiomas, benchmarks ni datos de entrenamiento más allá de lo que indica la model card.
+El repo ocupa 6,2 GB e incluye el modelo principal (GGUF personalizado con expertos Trellis repaquetados y proyecciones densas, embeddings y cabeza de salida en Q8_0) y una cabeza draft en Q4_0 para decodificación especulativa, lo que permite acelerar la generación en hardware sin aceleradora dedicada. Los metadatos del Hub indican 2.647.399.216 parámetros en los pesos completos.
 
-## Especificaciones técnicas
+Su relevancia ahora es doble: por un lado, demuestra que un MoE de ~2,6 mil millones de parámetros puede desplegarse en CPU con decodificación especulativa; por otro, introduce una licencia propia, la Fermion Community License 1.1, que condiciona el uso comercial y la redistribución.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) con cabeza borrador para decodificación especulativa; arquitectura base Neutrino-2 |
-| Parámetros totales | 2.647.399.216 (~2,65 mil millones) |
-| Parámetros activos | no disponible |
+| Arquitectura | Mixture of Experts (MoE) con expertos Trellis repaquetados en GGUF personalizado; proyecciones densas, embeddings y cabeza de salida en Q8_0 |
+| Parametros totales | 2.647.399.216 (metadatos del Hub) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | Q8_0 (proyecciones densas, embeddings y cabeza de salida) y Q4_0 (matrices de la cabeza borrador); expertos Trellis empaquetados |
+| Tipos de cuantizacion | Q8_0 (proyecciones densas, embeddings y cabeza de salida); Trellis repaquetado en los expertos del modelo principal; Q4_0 en la cabeza draft para decodificación especulativa |
 | Idiomas soportados | no disponible |
-| Licencia | Fermion Community License 1.1 (etiquetada como `other`); código del runtime en Apache 2.0 |
-| Formato de pesos | GGUF (custom, con expertos Trellis repackaged) |
+| Licencia | Fermion Community License 1.1 (etiqueta `other` en el Hub) |
+| Formato de pesos | GGUF (modelo principal y cabeza draft) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una conversión no oficial de FermionResearch/Neutrino-2, un modelo MoE. La conversión mantiene el backbone principal en formato GGUF con expertos Trellis empaquetados y cuantiza las proyecciones densas, los embeddings y la cabeza de salida en Q8_0. Adicionalmente, se distribuye una cabeza borrador (Neutrino-2-Draft) con matrices Q4_0 que actúa como modelo draft para decodificación especulativa, reduciendo el número de pasos secuenciales necesarios durante la generación en CPU.
+El modelo base es Neutrino-2, de Fermion Research, con arquitectura Mixture of Experts. La conversión de nken1007 no es un GGUF estándar: emplea un formato GGUF personalizado en el que los expertos se almacenan en formato Trellis repaquetado y las capas densas (proyecciones, embeddings y cabeza de salida) se cuantizan a Q8_0. La cabeza draft, derivada de FermionResearch/Neutrino-2-Draft, usa matrices Q4_0 y actúa como modelo auxiliar para decodificación especulativa, requiriendo siempre el modelo principal.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni sobre innovaciones técnicas internas del modelo base. La innovación destacable de esta conversión es el empaquetado específico para el runtime Looped MoE CPU, que aprovecha las extensiones AVX-512 VNNI y VBMI2 en procesadores x86-64 Linux para ejecutar la inferencia y la decodificación especulativa de forma local.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineamiento como RLHF o DPO. La conversión se realizó con una versión modificada del conversor `neutrino2-vulkan` de danslo. El runtime `looped-moe-cpu` (v0.4.0) es el encargado de cargar el GGUF personalizado y expone un servidor de chat local compatible con endpoints.
 
 ## Capacidades
 
-- Generación de texto conversacional (pipeline `text-generation`, etiqueta `conversational`).
-- Decodificación especulativa mediante cabeza borrador Q4_0, orientada a acelerar la inferencia en CPU.
-- Inferencia local en CPU sobre Linux x86-64 con AVX-512 VNNI y VBMI2.
-- Ejecución mediante servidor local con interfaz web en `http://127.0.0.1:3000` tras mostrar `Chat ready`.
-- Compatible con endpoints (etiqueta `endpoints_compatible`).
-- Soporte de tool calling, agentes, razonamiento multi-paso, visión, audio o modo thinking: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible.
+- Generación de texto conversacional (pipeline `text-generation`, tag `conversational`).
+- Decodificación especulativa mediante cabeza draft en Q4_0, orientada a reducir la latencia en CPU.
+- Ejecución en CPU exclusivamente: Apple Silicon (incluido M5) y Linux con AVX2, AVX-512 o ARM64 dot product.
+- Servidor de chat local embebido en el runtime `looped-moe-cpu`, accesible en `http://127.0.0.1:3000`.
+- Compatibilidad declarada con `endpoints_compatible`.
+- Soporte de tool calling, agentes, razonamiento multi-paso, visión o audio: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible; el Hub no declara idiomas.
 
 ## Casos de uso
 
-- Inferencia local de chat en CPU: el modelo se ejecuta mediante el runtime Looped MoE CPU y expone una interfaz web local, adecuado para entornos Linux x86-64 sin GPU donde se quiera mantener la privacidad de las conversaciones.
-- Servidores sin acelerador gráfico: en máquinas con AVX-512 VNNI y VBMI2, la combinación de MoE y decodificación especulativa reduce el coste por token frente a la inferencia densa en CPU.
-- Prototipado de aplicaciones conversacionales: la etiqueta `endpoints_compatible` permite integrar el modelo en un endpoint HTTP local para pruebas de integración con clientes de texto.
-- Evaluación de decodificación especulativa en CPU: el par de pesos (modelo principal Q8_0 + cabeza borrador Q4_0) sirve para medir ganancias de throughput en pipelines de generación sobre x86-64.
-- Despliegue en contenedores o estaciones de trabajo: el comando de instalación vía `uvx` facilita una puesta en marcha reproducible en entornos con Python y acceso a Git.
-- Investigación sobre modelos MoE cuantizados en CPU: útil para estudiar el impacto de cuantizar proyecciones densas en Q8_0 y expertos Trellis en la calidad de generación de un MoE.
+- Asistente conversacional local en Mac Apple Silicon: el runtime `looped-moe-cpu` levanta un servidor en `127.0.0.1:3000` y el modelo se ejecuta íntegramente en CPU, sin GPU ni servicios en la nube, lo que encaja en entornos con requisitos de privacidad.
+- Prototipado de aplicaciones de chat sin infraestructura GPU: desarrolladores que quieran probar un MoE de ~2,6 mil millones de parámetros en un portátil Linux con AVX2 o AVX-512 pueden arrancarlo con `uvx --from git+https://github.com/nken-eccs/looped-moe-cpu.git@v0.4.0 looped-moe-cpu`.
+- Evaluación de decodificación especulativa en CPU: el par modelo principal (Q8_0) más cabeza draft (Q4_0) permite medir el impacto de la especulación sobre throughput en hardware sin aceleradora.
+- Servidor local compatible con endpoints: al declararse `endpoints_compatible`, puede conectarse a clientes que hablen la API de chat estándar para integrarlo en herramientas internas de desarrollo.
+- Despliegue en estaciones de trabajo Linux sin GPU dedicada: para equipos con AVX-512 o ARM64 con dot product, el paquete de 6,2 GB se ejecuta en memoria del sistema sin necesidad de VRAM.
+- Experimentación en investigación con arquitecturas MoE cuantizadas: el GGUF personalizado con expertos Trellis repaquetados sirve como material de estudio para quienes investigan formatos de compresión de expertos y su rendimiento en CPU.
 
 ## Benchmarks y rendimiento
 
@@ -50,42 +52,42 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- CPU: procesador x86-64 con AVX-512 VNNI y VBMI2; el runtime Looped MoE CPU está diseñado específicamente para estas extensiones.
-- GPU: no requerida según la documentación del runtime; no se especifican GPU recomendadas.
-- VRAM: no aplica para el modo CPU; no se proporciona una estimación de memoria RAM necesaria en la información disponible.
-- Tamaño en disco: 6,2 GB para el repositorio, incluido el modelo principal y la cabeza borrador.
-- Opciones de despliegue: runtime Looped MoE CPU (v0.1.0) vía `uvx --from git+https://github.com/nken-eccs/looped-moe-cpu.git@v0.1.0 looped-moe-cpu`; interfaz web local en el puerto 3000. Soporte de vLLM, llama.cpp, Ollama o TGI: no disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM: no aplica; el modelo está diseñado para ejecutarse en CPU. El repo ocupa 6,2 GB en disco, por lo que se recomienda al menos esa cantidad de RAM libre, más margen para el contexto.
+- GPU: no requiere GPU. El objetivo declarado son Apple Silicon (incluido M5) y CPUs x86 con AVX2 o AVX-512, además de ARM64 con soporte de dot product.
+- Cabe en consumer: sí, en Macs Apple Silicon y en PCs Linux con las extensiones SIMD indicadas; no se especifican modelos concretos de CPU.
+- Despliegue: runtime propio `looped-moe-cpu` v0.4.0 (instalación vía `uvx` desde el repositorio de GitHub). No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI, ya que el GGUF es personalizado.
+- Latencia y throughput: no disponible; no se publican cifras.
 
 ## Comparativa con modelos similares
 
-No se dispone de modelos comparables con datos publicados en la información proporcionada. El propio modelo se define como una conversión especializada de FermionResearch/Neutrino-2 para un runtime CPU concreto, por lo que la comparación directa con otras alternativas no puede realizarse con los datos disponibles.
+No se dispone de datos de benchmarks ni de especificaciones de contexto que permitan una comparativa cuantitativa fiable con alternativas. Como referencia estructural:
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Looped MoE CPU · GGUF | 2,65 mil millones | no disponible | Fermion Community License 1.1 | GGUF custom | Conversión CPU con decodificación especulativa |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | Sin datos en la información proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| Looped MoE CPU · GGUF (Neutrino-2) | 2.647.399.216 | no disponible | Fermion Community License 1.1 | GGUF personalizado + draft Q4_0 |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Conversión no oficial: no está publicada por Fermion Research, sino por el usuario `nken1007`, y puede no reflejar el comportamiento exacto del modelo base.
-- Requisitos de CPU estrictos: el runtime Looped MoE CPU está orientado a x86-64 Linux con AVX-512 VNNI y VBMI2; en CPUs sin estas extensiones el despliegue no es viable según la documentación.
-- Formato GGUF personalizado: los expertos Trellis repackaged no son compatibles con herramientas GGUF estándar como llama.cpp, Ollama o vLLM según la información disponible.
-- Dependencia de la cabeza borrador: la decodificación especulativa requiere cargar además FermionResearch/Neutrino-2-Draft.
-- Licencia restrictiva: Fermion Community License 1.1 (etiquetada como `other`), con restricciones que deben revisarse antes de cualquier uso comercial; el código del runtime y del conversor sí es Apache 2.0.
-- Idiomas soportados: no disponibles, por lo que no se puede garantizar cobertura multilingüe.
-- Longitud de contexto: no disponible, lo que impide estimar el comportamiento en conversaciones largas.
-- Riesgo de alucinación y sesgos: no se han publicado evaluaciones en la información disponible.
-- Cero descargas y cero likes en el Hub en la fecha de creación, lo que implica ausencia de validación comunitaria.
+- Licencia restrictiva: Fermion Community License 1.1, etiquetada como `other` en el Hub. Es obligatorio revisar el texto completo antes de cualquier uso comercial o redistribución; la descarga implica aceptación.
+- Conversión no oficial: el autor indica explícitamente que es una conversión no oficial de Neutrino-2, sin soporte de Fermion Research.
+- Formato GGUF personalizado: no es un GGUF estándar, por lo que no puede cargarse con llama.cpp, Ollama u otras herramientas habituales; requiere el runtime `looped-moe-cpu` v0.4.0.
+- Requisitos de CPU específicos: sin AVX2, AVX-512 o ARM64 dot product el modelo no funcionará; no hay soporte declarado para GPUs.
+- Idiomas soportados no disponibles: no se puede asumir un buen rendimiento multilingüe, en particular en castellano.
+- Longitud de contexto no disponible: no hay garantía documentada sobre conversaciones largas.
+- Riesgo de alucinación: no se han publicado evaluaciones ni benchmarks que permitan estimarlo.
+- Sesgos: no disponible.
+- La cabeza draft depende del modelo principal y añade un archivo adicional al despliegue.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/nken1007/looped-moe-cpu-gguf
+- Hugging Face: https://huggingface.co/nken1007/looped-moe-cpu-gguf
 - Modelo base Neutrino-2: https://huggingface.co/FermionResearch/Neutrino-2/tree/8b242b071c7ff77d34a57c42deb4450d36ce7c27
-- Cabeza borrador Neutrino-2-Draft: https://huggingface.co/FermionResearch/Neutrino-2-Draft/tree/3fe722ca90d186221731f2a438c72f28e44756d3
+- Cabeza draft Neutrino-2-Draft: https://huggingface.co/FermionResearch/Neutrino-2-Draft/tree/3fe722ca90d186221731f2a438c72f28e44756d3
 - Runtime Looped MoE CPU: https://github.com/nken-eccs/looped-moe-cpu#readme
-- Conversor modificado: https://github.com/danslo/neutrino2-vulkan/tree/b2f73316b31148bb974b6c102c0ff1600ea58b9e
+- Requisitos de uso: https://github.com/nken-eccs/looped-moe-cpu/blob/v0.4.0/USAGE.md#requirements
+- Conversor (modificado): https://github.com/danslo/neutrino2-vulkan/tree/b2f73316b31148bb974b6c102c0ff1600ea58b9e
 - Licencia: https://huggingface.co/nken1007/looped-moe-cpu-gguf/blob/main/LICENSE
-- Checksums: https://huggingface.co/nken1007/looped-moe-cpu-gguf/blob/main/SHA256SUMS
-- Notice: https://huggingface.co/nken1007/looped-moe-cpu-gguf/blob/main/NOTICE
-- Licencia Apache 2.0: https://huggingface.co/nken1007/looped-moe-cpu-gguf/blob/main/LICENSE-APACHE-2.0.txt
+- Checksums: SHA256SUMS (en el repositorio del modelo)
+- Aviso legal: NOTICE (en el repositorio del modelo)
+- Apache 2.0 del runtime: LICENSE-APACHE-2.0.txt (en el repositorio del modelo)

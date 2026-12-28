@@ -2,89 +2,96 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-4bit-on-ssd es una redistribucion no oficial del modelo Qwen4-35B-A3B de Qwen, cuantizado a 4 bits y reorganizado para que sus expertos MoE residan en disco (SSD) en lugar de en memoria. Lo publica el usuario sciencemj (repositorio `sciencemj/Qwen4-35B-A3B-4bit-on-ssd`) como pieza del proyecto Argos, una aplicacion de escritorio local-first para macOS que integra agendas, tareas, notas y agentes de IA. El objetivo declarado es ejecutar un modelo MoE de 35.000 millones de parametros totales y 3.000 millones activos en un Mac con Apple Silicon y 16 GB de memoria, junto al resto de aplicaciones del sistema.
+Qwen4-35B-A3B-4bit-on-ssd es una cuantizacion en 4 bits del modelo MoE Qwen/Qwen4-35B-A3B, publicada por el usuario sciencemj. Su particularidad no es la cuantizacion en si, sino el formato: los pesos de los expertos no residen en los ficheros safetensors, sino en un almacen en disco que el motor de inferencia lee bajo demanda. El resultado es un modelo de 35.000 millones de parametros totales (3.000 millones activos) que puede ejecutarse en un Mac con Apple Silicon y 16 GB de memoria unificada, con unos 7,2 GB de RAM en uso y una tasa de 40-50 tokens por segundo en modo turbo.
 
-La ficha tecnica clave es que el repositorio no contiene un modelo convencional cargable por librerias estandar: los pesos de los expertos se han extraido de los safetensors y volcado a un fichero plano `experts.bin` de 18,1 GB, con cada experto en un bloque contiguo de 1,77 MB (108 paginas de 16 KB) para permitir lectura paginada desde SSD. El motor que lo consume, `qwen4-on-ssd`, necesita unos 6,5 GB de memoria y reporta entre 20 y 25 tokens por segundo medidos en un M5 con 16 GB. Es relevante ahora porque demuestra una via practica de servir modelos MoE grandes en hardware consumer con memoria limitada, a costa de un motor ad hoc y de no ser compatible con mlx-lm, Ollama, LM Studio ni transformers.
+El modelo solo es utilizable con el motor propietario del autor, dotori (CLI) o Argos (aplicacion de escritorio para macOS). No es compatible con mlx-lm, mlx-vlm, LM Studio, Ollama ni transformers, ya que estos esperan los expertos dentro de los safetensors. La licencia es Apache 2.0, heredada del modelo base, y el repositorio ocupa 34,3 GB.
+
+Su relevancia radica en demostrar una via practica para ejecutar modelos MoE de gran tamano en hardware de consumo con memoria limitada, sacrificando E/S de disco a cambio de no requerir 20 GB o mas de RAM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos); 40 capas con 256 expertos por capa segun la model card |
-| Parametros totales | 35B (denominacion del modelo base Qwen4-35B-A3B) |
-| Parametros activos | 3B (denominacion "A3B" del modelo base) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits con grupos de 64 (pesos del modelo de texto); vision en bf16; MTP con matrices en 4 bits y normas/gate en bf16 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE (40 capas, 256 expertos por capa, 8 activos por token) |
+| Parametros totales | 35B (aproximado, segun el nombre del modelo) |
+| Parametros activos | 3B (aproximado, segun el nombre del modelo) |
+| Longitud de contexto | Hasta 128.000 tokens en modo agente (pi); 64.000 en modo servidor |
+| Tipos de cuantizacion | 4 bits (unica disponible en este repo) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `experts.bin` (18,1 GB, plano sin cabecera), `model-*.safetensors` (13,1 GB), `vision.safetensors` (0,9 GB), `mtp.safetensors` (0,5 GB) |
+| Formato de pesos | Formato propio de dotori (expertos fuera de safetensors, en almacen en disco) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen4-35B-A3B, un transformer de tipo mezcla de expertos con 40 capas y 256 expertos por capa, del que se activan 3.000 millones de parametros por token sobre un total de 35.000 millones. Esta redistribucion no entrena ni recuantiza el modelo de lenguaje: toma byte a byte los numeros de `mlx-community/Qwen4-35B-A3B-4bit-text` (revision `a273992`, 4 bits en grupos de 64) y solo cambia su ubicacion fisica. El codificador de vision se conserva en bf16 desde los pesos originales de `Qwen/Qwen4-35B-A3B` (revision `c93e56b`), y la capa de prediccion multi-token (MTP) proviene de la misma revision, con la actualizacion de Qwen del 7 de diciembre.
+El modelo base es un transformer de mezcla de expertos (MoE) con 40 capas y 256 expertos por capa. Cada token activa 8 expertos por capa, ademas de un experto compartido que usan todos los tokens. El repositorio no documenta datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo RLHF o DPO; esa informacion corresponde al modelo base Qwen/Qwen4-35B-A3B y no se reproduce aqui.
 
-La innovacion tecnica es de despliegue, no de arquitectura: los expertos se almacenan fuera de los safetensors en `experts.bin`, ordenados capa tras capa y experto tras experto, con cada experto conteniendo pesos, escalas y sesgos de `gate_proj`, `up_proj` y `down_proj` en un bloque contiguo de 1,77 MB (108 paginas de 16 KB) sin cabecera. El motor lee solo los expertos activados por token desde SSD, lo que reduce la huella en memoria a unos 6,5 GB. Ademas, 11,5 GB de los 13,1 GB de `model-*.safetensors` corresponden a tablas de n-gramas que tambien permanecen en disco. Ni la vision ni el MTP estan integrados en el motor todavia. No se dispone de datos sobre tokens de entrenamiento, composicion del dataset ni procesos de RLHF o DPO del modelo base.
+La innovacion tecnica de esta publicacion es el motor de ejecucion. Los 10.240 expertos (18 GB en 4 bits) permanecen en el SSD. El motor mantiene en memoria un pool de los expertos usados recientemente (unos 2.543 expertos, 4,5 GB) y, cuando un token elige 8 expertos por capa, lee del disco solo los que faltan en el pool. Mientras el SSD sirve esos expertos, la GPU ejecuta el experto compartido y especula que expertos elegira la capa siguiente, precargandolos en segundo plano. El modo turbo, activado por defecto, reduce las paradas entre capas; el modo extreme usa 5 expertos en lugar de 8 y acelera la generacion entre 1,9 y 2,5 veces, a costa de que el modelo tarde mas en cerrar sus razonamientos cuando hay etiquetas think.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (pipeline `text-generation`, tag `conversational`).
-- Razonamiento y resolucion de tareas mediante mezcla de expertos, heredados del modelo base Qwen4-35B-A3B.
-- Codigo y matematicas: capacidades del modelo base, no verificadas en esta redistribucion.
-- Vision: el repositorio incluye `vision.safetensors` (0,9 GB), pero el motor no lo usa todavia.
-- Decodificacion especulativa: incluye `mtp.safetensors` (0,5 GB) con la capa MTP, aunque el motor aun no la aprovecha.
-- Ejecucion local en Apple Silicon con 16 GB de memoria, con expertos en SSD.
-- Capacidades multilingues, tool calling y soporte de agentes: no disponibles en la informacion proporcionada (se remite a las del modelo original).
+- Generacion de texto y conversacion multi-turno.
+- Razonamiento con etiquetas think (modo de pensamiento interno).
+- Generacion de codigo, con integracion documentada para el agente de programacion pi, que lee, escribe y ejecuta codigo en el directorio de trabajo.
+- Uso como agente con contexto de hasta 128.000 tokens en pi.
+- Servidor local con limite de 64.000 tokens de contexto.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Vision y audio: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente de escritorio integrado en Argos: el modelo se disena para convivir con agendas, tareas y notas en un Mac de 16 GB; su huella de 6,5 GB deja margen para el resto de aplicaciones, lo que lo hace adecuado como asistente siempre disponible en segundo plano.
-- Agentes locales de automatizacion personal: al ser un MoE de 3B activos con 35B totales, ofrece la calidad de un modelo grande con coste de computo de uno pequeno, util para tareas encadenadas de planificacion y resumen dentro de una app de productividad.
-- Prototipado de inferencia MoE sobre SSD: el repositorio sirve como banco de pruebas para investigar tecnicas de offload de expertos y lectura paginada desde disco en hardware consumer.
-- Evaluacion de arquitecturas de cuantizacion 4-bit en Apple Silicon: permite comparar el rendimiento de un MoE cuantizado a 4 bits con grupos de 64 frente a alternativas en memoria, con un throughput medido de 20 a 25 tokens por segundo en un M5.
-- Chat de terminal para uso personal: el comando `uvx --from git+https://github.com/sciencemj/qwen4-on-ssd qwen4-on-ssd` descarga el modelo y abre una conversacion en terminal, adecuado para pruebas rapidas sin infraestructura.
-- Base para desarrollos con vision y decodificacion especulativa: al incluir `vision.safetensors` y `mtp.safetensors`, el repositorio permite a desarrolladores extender el motor para incorporar entrada de imagenes y aceleracion por MTP.
+- Asistente de escritorio local en Mac de 16 GB: Argos 0.4.6 o posterior integra el modelo en una aplicacion de agendas, tareas, notas y agentes de IA, donde el modelo responde sin salir del equipo y sin consumir memoria que impida tener abiertas otras aplicaciones.
+- Agente de programacion en terminal: con `uvx dotori pi` se lanza el agente pi sobre el modelo, que puede leer, modificar y ejecutar codigo en el proyecto con hasta 128.000 tokens de contexto, adecuado para tareas de refactorizacion o correccion de errores en repositorios medianos.
+- Chat interactivo en terminal: `uvx dotori` descarga el modelo en el primer arranque y abre una conversacion en la terminal, util para consultas tecnicas y generacion de texto sin infraestructura adicional.
+- Ejecucion en portatil con bateria: el modo turbo off usa 8 expertos por palabra y es el que probablemente consume menos energia, segun la model card, por lo que sirve para sesiones largas sin conexion a la red electrica.
+- Servidor local de inferencia: el motor admite un limite de 64.000 tokens de contexto en modo servidor con unos 8,5 GB de memoria, util para exponer el modelo a otras herramientas locales del mismo Mac.
+- Prototipado de aplicaciones con contexto largo: con 16.000 tokens de prompt el consumo es de 7,9 GB, lo que permite procesar documentos extensos o conversaciones largas en un equipo de consumo sin GPU dedicada.
+- Evaluacion de arquitecturas MoE con descarga de expertos en disco: el repositorio y su motor sirven como referencia para investigadores que quieran medir el compromiso entre E/S de SSD, memoria y velocidad en modelos de este tipo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento proporcionado es el throughput del motor: entre 20 y 25 tokens por segundo con unos 6,5 GB de memoria, medido en un Apple M5 con 16 GB.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+Los unicos datos de rendimiento proporcionados son de inferencia: 40-50 tokens por segundo con turbo mode activado, medido en un MacBook Pro con M5 y 16 GB con dotori 0.5.2. El modo turbo multiplica la velocidad por 1,7-1,8 respecto a turbo off, y el modo extreme por 1,9-2,5. El consumo de memoria es de 7,2 GB para preguntas cortas, 7,7 GB tras un prompt de 2.600 tokens, 7,9 GB tras un prompt de 16.000 tokens y hasta 8,5 GB con 64.000 tokens desde dotori 0.5.2.
 
 ## Requisitos de hardware
 
-- Memoria: aproximadamente 6,5 GB de RAM para inferencia con el motor `qwen4-on-ssd`.
-- Disco: 32 GB libres (el repositorio ocupa 32,7 GB; `experts.bin` solo son 18,1 GB).
-- Hardware: Mac con Apple Silicon y 16 GB de memoria; el rendimiento reportado se midio en un M5 con 16 GB.
-- GPU recomendadas: no disponibles; el modelo esta orientado exclusivamente a Apple Silicon via MLX y su motor propietario.
-- Compatibilidad con GPU consumer (NVIDIA/AMD): no disponible; no se puede ejecutar con mlx-lm, mlx-vlm, LM Studio, Ollama ni transformers.
-- Opciones de despliegue: unicamente `qwen4-on-ssd` (https://github.com/sciencemj/qwen4-on-ssd), lanzado con `uvx --from git+https://github.com/sciencemj/qwen4-on-ssd qwen4-on-ssd`. Para otros runners debe usarse `mlx-community/Qwen4-35B-A3B-4bit`.
-- Latencia y throughput: 20 a 25 tokens por segundo en un M5 con 16 GB.
+- VRAM/memoria unificada: unos 7,2 GB para preguntas cortas y hasta 8,5 GB con 64.000 tokens de contexto, segun la model card.
+- Almacenamiento: 35 GB de disco libre (el repositorio ocupa 34,3 GB).
+- GPU: exclusivamente Apple Silicon; no hay soporte documentado para NVIDIA, AMD ni otras plataformas.
+- Equipo minimo: Mac con Apple Silicon y 16 GB de memoria unificada, con uv instalado.
+- Consumer GPU: si, en el sentido de que cabe en un Mac de 16 GB; no hay datos para GPUs de consumo convencionales.
+- Opciones de despliegue: dotori (CLI, `uvx dotori`) y Argos 0.4.6 o posterior. No es compatible con vLLM, llama.cpp, Ollama, LM Studio, mlx-lm, mlx-vlm ni transformers.
+- Latencia y throughput: 40-50 tokens por segundo con turbo mode en un MacBook Pro M5 de 16 GB; se espera menos con SSD o memoria mas lentos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| sciencemj/Qwen4-35B-A3B-4bit-on-ssd | 35B totales / 3B activos | no disponible | 20-25 tok/s en M5 16 GB | Apache 2.0 | Solo con motor `qwen4-on-ssd` |
-| mlx-community/Qwen4-35B-A3B-4bit | 35B totales / 3B activos | no disponible | no disponible | Apache 2.0 | mlx-lm y runners MLX estandar |
-| Qwen/Qwen4-35B-A3B (original) | 35B totales / 3B activos | no disponible | no disponible | Apache 2.0 | Pesos bf16 completos, requiere mas memoria |
-| mlx-community/Qwen4-35B-A3B-4bit-text | 35B totales / 3B activos | no disponible | no disponible | Apache 2.0 | Solo texto, formato MLX estandar |
+| sciencemj/Qwen4-35B-A3B-4bit-on-ssd | 35B totales, 3B activos | 64.000-128.000 | Propietario (dotori) | Apache 2.0 | Solo dotori y Argos |
+| mlx-community/Qwen4-35B-A3B-4bit | 35B totales, 3B activos | No disponible | MLX (safetensors) | Apache 2.0 | mlx-lm, LM Studio y otros motores MLX |
+| Qwen/Qwen4-35B-A3B | 35B totales, 3B activos | No disponible | Safetensors | Apache 2.0 | Ecosistema transformers y derivados |
+
+La diferencia clave frente a la variante de mlx-community es el formato: aquella es compatible con los motores MLX estandar pero requiere cargar todos los pesos en memoria, mientras que esta descarga los expertos del SSD y reduce el consumo a unos 7,2 GB. No se dispone de datos de rendimiento comparativos entre ambas.
 
 ## Limitaciones y advertencias
 
-- Solo funciona con el motor `qwen4-on-ssd`: mlx-lm, mlx-vlm, LM Studio, Ollama y transformers no pueden abrirlo porque los expertos no estan en los safetensors.
-- Requiere macOS con Apple Silicon, 16 GB de memoria, 32 GB de disco libre y `uv`; no hay soporte para Linux, Windows ni GPU NVIDIA.
-- La vision y la capa MTP estan presentes en el repositorio pero no integradas en el motor; no aportan capacidades hoy.
-- El proyecto Argos, para el que se preparo el modelo, todavia no puede abrirlo segun la model card.
-- No es una release oficial de Qwen; el comportamiento, limites y ajustes recomendados son los del modelo original.
-- El rendimiento de 20 a 25 tokens por segundo depende de la velocidad del SSD y del modelo de chip; en equipos inferiores puede degradarse.
-- Riesgo de alucinacion y sesgos: no disponibles en la informacion proporcionada; se heredan del modelo base Qwen4-35B-A3B.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar el LICENSE enlazado del modelo original.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validacion comunitaria ni pruebas independientes publicadas.
+- Dependencia total de dotori o Argos: los ficheros no se pueden abrir con mlx-lm, mlx-vlm, LM Studio, Ollama ni transformers, porque los expertos no estan en los safetensors.
+- Exclusivo de Apple Silicon; no hay soporte para otras plataformas.
+- El rendimiento depende de la velocidad del SSD: la model card advierte que en Macs con SSD o memoria mas lentos la tasa de tokens por segundo sera menor.
+- El modo turbo extreme reduce los expertos activos de 8 a 5 y puede degradar la calidad de las respuestas; ademas, con etiquetas think el modelo tarda mas en cerrar sus razonamientos.
+- El consumo de memoria crece con la longitud de la conversacion, hasta 8,5 GB con 64.000 tokens.
+- Idiomas soportados, sesgos y tasa de alucinacion no estan documentados en la informacion disponible.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y los datos de entrenamiento no se detallan en este repositorio.
+- Repositorio con muy poca traccion (153 descargas, 1 like) y mantenido por un autor individual; el soporte y la continuidad del motor dotori no estan garantizados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sciencemj/Qwen4-35B-A3B-4bit-on-ssd
+- Repositorio en Hugging Face: https://huggingface.co/sciencemj/Qwen4-35B-A3B-4bit-on-ssd
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
-- Motor qwen4-on-ssd: https://github.com/sciencemj/qwen4-on-ssd
+- Motor dotori: https://github.com/sciencemj/dotori
 - Aplicacion Argos: https://github.com/sciencemj/argos
-- Alternativa compatible con MLX estandar: https://huggingface.co/mlx-community/Qwen4-35B-A3B-4bit
-- Pesos de texto 4-bit usados como origen: https://huggingface.co/mlx-community/Qwen4-35B-A3B-4bit-text
+- Variante compatible con motores MLX: https://huggingface.co/mlx-community/Qwen4-35B-A3B-4bit
+- Agente pi: https://pi.dev
+- Documentacion de uv: https://docs.astral.sh/uv/

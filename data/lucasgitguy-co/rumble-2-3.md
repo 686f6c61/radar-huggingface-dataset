@@ -2,105 +2,106 @@
 
 ## Resumen
 
-Rumble-2.3 es un modelo de reconocimiento automático del habla (ASR) publicado por Lucasgitguy-co, obtenido a partir de Reson8/Rumble-2-Flash mediante la fusión de un LoRA entrenado para galés y suajili. El modelo tiene 508.631.552 parámetros y se distribuye en formato safetensors bajo licencia Apache 2.0, con variantes adicionales en GGUF, ONNX y OpenVINO.
+Rumble-2.3 es un modelo de reconocimiento automático del habla (ASR) publicado por el usuario Lucasgitguy-co, obtenido al fusionar un LoRA de galés y suajili sobre el modelo base Reson8/Rumble-2-Flash (etiquetado como qwen3_asr en el Hub). El modelo tiene 508.631.552 parámetros y un repositorio de 1,0 GB en formato safetensors, bajo licencia Apache 2.0.
 
-El objetivo del ajuste es mejorar el rendimiento en galés y suajili sin degradar el resto de idiomas del modelo base. Para ello se emplearon datos de FLEURS y Common Voice 17.0 en esos dos idiomas, junto con un conjunto de "replay" de transcripciones generadas por el propio modelo base en 20 idiomas adicionales. El LoRA se fusionó a escala 0.5 (pesos finales = base + 0.5 × LoRA) para limitar la deriva en el resto de lenguas.
+El objetivo declarado es mejorar la transcripción en galés y suajili sin degradar el resto de idiomas del modelo original. Según la propia model card, la compuerta de calidad (release gate) **falla**: el WER en galés baja a 33,39 en FLEURS, el mejor resultado de la familia Rumble en ese idioma, pero el suajili empeora respecto a Rumble-2.1 (30,80 frente a 26,63) y cuatro idiomas no objetivo presentan un deterioro pequeño pero estadísticamente significativo.
 
-El autor marca explícitamente la compuerta de publicación como fallida (release gate FAILED): aunque Rumble-2.3 es la mejor versión de la familia en galés, el suajili empeora respecto a Rumble-2.1 y varios idiomas no objetivo presentan un pequeño deterioro estadísticamente significativo. Es relevante ahora porque documenta con transparencia un caso de ajuste con LoRA sobre un ASR multilingüe y ofrece resultados comparativos con intervalos de confianza por idioma.
+Es relevante principalmente como ejemplo de ajuste fino con LoRA escalado en fusión y conjuntos de replay para contener el olvido catastrófico, además de por su entrenamiento íntegro en un Apple M4 de 16 GB con MPS y la disponibilidad de exportaciones GGUF, ONNX y OpenVINO.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen3_asr (transformer ASR, según tag de la model card) |
+| Arquitectura | no disponible (la model card solo indica la etiqueta qwen3_asr y el pipeline automatic-speech-recognition; no se detalla la arquitectura interna) |
 | Parametros totales | 508.631.552 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en la model card; existen variantes GGUF, ONNX y OpenVINO |
-| Idiomas soportados | cy (galés), sw (suajili); el modelo base cubre además otros idiomas (se evalúan 20 idiomas de replay y 300 clips en árabe, alemán, griego, inglés, español, francés, italiano, japonés, coreano, etc.) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (repo principal); GGUF, ONNX y OpenVINO en repos separados |
+| Tipos de cuantizacion | no disponible en la model card; existe una variante GGUF publicada, pero no se listan niveles concretos (Q4_K_M, etc.) |
+| Idiomas soportados | Galés (cy) y suajili (sw) declarados en metadatos; la model card evalua además arabe, aleman, griego, ingles, espanol, frances, holandes, hindi, turco, sueco, indonesio, ruso, japones, coreano, chino y tailandes |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (transformers); tambien GGUF, ONNX y OpenVINO |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre Reson8/Rumble-2-Flash, un modelo de reconocimiento automático del habla etiquetado con el tag qwen3-asr. Sobre ese modelo base se entrenó un LoRA para galés y suajili con datos de google/fleurs y fixie-ai/common_voice_17_0 (15.000 clips por idioma en Common Voice). Para evitar la deriva en otros idiomas se añadió un conjunto de replay de 100 clips de validación de FLEURS por idioma en 20 idiomas, etiquetados por el propio modelo original (3 veces cada uno, 12 % de las filas).
+La model card no describe la arquitectura interna del modelo base. Lo que sí se documenta es el procedimiento de ajuste: se parte de Reson8/Rumble-2-Flash y se fusiona un único LoRA de galés y suajili a la mitad de su fuerza, de modo que los pesos resultantes son base + 0,5 × LoRA. El LoRA se entrenó con datos de FLEURS y Common Voice 17.0 para esos dos idiomas (15.000 clips por idioma en Common Voice, frente al único shard usado en Rumble-2.2) y con un conjunto de "replay" formado por 100 clips de validación de FLEURS en 20 idiomas, etiquetados por el propio modelo original e incluidos tres veces cada uno (12 % de las filas), con el fin de que el modelo reproduzca sus transcripciones previas en idiomas no objetivo.
 
-El LoRA se fusionó a escala 0.5, ya que a fuerza completa todos los checkpoints superaban en un 26-28 % el límite de deriva fijado para seis idiomas (hindi, turco, sueco, indonesio, árabe y griego). Los checkpoints se seleccionaron únicamente con galés y suajili bajo una restricción de que el error total en esos seis idiomas no superase en un 3 % al del modelo original. El entrenamiento se realizó en un MacBook de 16 GB (Apple M4, MPS), no en GPU en la nube. No se dispone de información sobre el número total de tokens de entrenamiento ni sobre el uso de RLHF/DPO.
+Las diferencias respecto a Rumble-2.2 son explícitas: se elimina la destilación de 13 idiomas desde Cohere Transcribe (que no aportó mejoras), los checkpoints se seleccionan únicamente con galés y suajili bajo una guarda que exige que seis idiomas con deriva previa (hindi, turco, sueco, indonesio, árabe y griego) mantengan su error total dentro del 3 % del modelo original, y se reduce la escala del LoRA en la fusión porque a fuerza completa todos los checkpoints incumplían la guarda (entre un 26 % y un 28 % por encima). Todo el entrenamiento se realizó en un MacBook de 16 GB con Apple M4 y MPS, en lugar de en una GPU en la nube. No se menciona RLHF, DPO ni ninguna innovación de decodificación.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (transcripción de audio a texto) en galés y suajili, con soporte del modelo base para otros idiomas.
-- Evaluación multilingüe: el modelo base cubre al menos 20 idiomas adicionales según el conjunto de replay.
-- Decodificación greedy con el idioma indicado como entrada (según la configuración de evaluación reportada).
-- No se documentan capacidades de generación de texto, razonamiento, código, visión, tool calling ni agentes; el pipeline es automatic-speech-recognition.
-- No se documentan modos especiales (thinking, audio, etc.) más allá de la propia tarea ASR.
+- Reconocimiento automático del habla en galés y suajili como objetivo principal del ajuste, con transcripción de audio a texto.
+- Transcripción en más de una veintena de idiomas heredados del modelo base, verificada en la model card para árabe, alemán, griego, inglés, español, francés, neerlandés, hindi, turco, sueco, indonesio, ruso, japonés, coreano, chino y tailandés.
+- Admite la indicación explícita del idioma en la decodificación (las evaluaciones se realizaron con "language given" y decodificación greedy en float16).
+- Soporte de decodificación greedy en float16 sobre MPS según la configuración de evaluación descrita.
+- No se documentan capacidades de tool calling, agentes, visión, audio generativo, modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Transcripción de audio en galés para archivos y medios públicos: el modelo obtiene 33,39 WER en FLEURS galés, la mejor cifra de la familia Rumble, por lo que es la opción recomendada por el autor para este idioma.
-- Subtitulado y accesibilidad de contenido en galés: con 1021 clips de FLEURS evaluados y 34,05 WER en Common Voice, puede integrarse en pipelines de transcripción de vídeo o radio en galés.
-- Procesamiento de voz en suajili en entornos donde prime la cobertura de Common Voice: el autor recomienda Rumble-2.2 para Common Voice y Rumble-2.1 para FLEURS; Rumble-2.3 queda en 30,80 WER en FLEURS suajili, por detrás de 2.1.
-- Despliegue en dispositivos de borde: al existir variantes GGUF, ONNX y OpenVINO y tener 508 M de parámetros, puede ejecutarse en CPU o hardware con aceleración ligera para transcripción offline.
-- Investigación sobre ajuste con LoRA en ASR multilingüe: el modelo sirve como caso documentado de fusión de LoRA a escala reducida y de control de deriva mediante replay.
-- Evaluación comparativa de deriva entre idiomas: los resultados con intervalos de confianza por idioma permiten estudiar el compromiso entre mejora en idiomas objetivo y degradación en el resto.
-- Integración en servicios de transcripción con requisitos de licencia permisiva: la licencia Apache 2.0 facilita su uso comercial y su modificación.
+- Transcripción de audio en galés: es la mejor opción medida de la familia Rumble para este idioma, con 33,39 WER en FLEURS y 34,05 en Common Voice, por delante de Rumble-2.1 y 2.2.
+- Procesamiento de archivos de audio en suajili donde la calidad esté por debajo de lo exigible y se pueda asumir un WER de en torno al 30 %: por ejemplo, generación de borradores para revisión humana en tareas de anotación o archivística.
+- Transcripción multilingüe mixta en inglés y español: el modelo mantiene 5,05 WER en inglés y 4,28 en español, dentro del ruido estadístico respecto al base, lo que permite usarlo como transcriptor genérico cuando el reto principal es el galés.
+- Despliegue en entorno local sin GPU dedicada: el tamaño de 508 millones de parámetros y las exportaciones GGUF, ONNX y OpenVINO permiten ejecución en CPU y en equipos con chip Apple.
+- Integración en pipelines de subtitulado y accesibilidad: el formato GGUF y ONNX facilita su incorporación a infraestructuras de inferencia ya existentes con llama.cpp o runtime ONNX, siempre con revisión posterior en los idiomas de bajo rendimiento.
+- Investigación sobre ajuste fino con LoRA escalado y replay: los pesos fusionados a escala 0,5 y las métricas por idioma sirven como caso de estudio reproducible para medir olvido catastrófico y deriva entre checkpoints.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (WER en %, menor es mejor; japonés, coreano, chino y tailandés son CER). Todos los resultados llevan la etiqueta "release gate FAILED" y no están verificados. Galés y suajili usan las particiones de test completas de FLEURS; el resto, una muestra fija de 300 clips (semilla 2101).
+Resultados declarados por el autor en el model-index y en la model card. El WER en galés y suajili se calcula sobre los conjuntos de test completos de FLEURS; el resto de idiomas usa una muestra fija de 300 clips (semilla 2101). Todas las métricas figuran con verification = false y con la etiqueta "WER, release gate FAILED". La configuración de inferencia es MPS, float16, decodificación greedy y con idioma indicado. Los intervalos son bootstrap emparejado de 2.000 remuestras.
 
-| Idioma | Clips | Rumble-2-Flash | Rumble-2.1 | Rumble-2.2 | Rumble-2.3 | 2.3 menos referencia, IC 95 % |
+| Idioma | Clips | Rumble-2-Flash | Rumble-2.1 | Rumble-2.2 | Rumble-2.3 | 2.3 menos referencia, IC 95 % (puntos) |
 |---|---:|---:|---:|---:|---:|---|
-| Galés | 1021 | 44,09 | 38,23 | 36,39 | 33,39 | -5,67 a -4,00 vs Rumble-2.1 |
-| Suajili | 487 | 65,84 | 26,63 | 28,39 | 30,80 | +3,09 a +5,23 vs Rumble-2.1 |
-| Árabe | 300 | 18,68 | n/a | 20,42 | 18,91 | -0,41 a +0,85 vs base |
-| Alemán | 300 | 5,22 | n/a | 5,57 | 5,37 | -0,17 a +0,48 vs base |
-| Griego | 300 | 11,28 | n/a | 12,78 | 12,00 | +0,10 a +1,35 vs base |
-| Inglés | 300 | 5,51 | n/a | 5,07 | 5,05 | -1,13 a +0,03 vs base |
-| Español | 300 | 4,29 | n/a | 4,37 | 4,28 | -0,30 a +0,28 vs base |
-| Francés | 300 | 6,39 | n/a | 6,42 | 6,56 | -0,15 a +0,47 vs base |
-| Italiano | 300 | 3,44 | n/a | 3,76 | 3,81 | +0,04 a +0,69 vs base |
-| Japonés (CER) | 300 | 7,81 | n/a | 8,35 | 8,17 | -0,11 a +0,83 vs base |
+| Galés | 1021 | 44,09 | 38,23 | 36,39 | 33,39 | -5,67 a -4,00 frente a Rumble-2.1 |
+| Suajili | 487 | 65,84 | 26,63 | 28,39 | 30,80 | +3,09 a +5,23 frente a Rumble-2.1 |
+| Árabe | 300 | 18,68 | n/d | 20,42 | 18,91 | -0,41 a +0,85 frente al base |
+| Alemán | 300 | 5,22 | n/d | 5,57 | 5,37 | -0,17 a +0,48 frente al base |
+| Griego | 300 | 11,28 | n/d | 12,78 | 12,00 | +0,10 a +1,35 frente al base |
+| Inglés | 300 | 5,51 | n/d | 5,07 | 5,05 | -1,13 a +0,03 frente al base |
+| Español | 300 | 4,29 | n/d | 4,37 | 4,28 | -0,30 a +0,28 frente al base |
 
-El autor indica además que en Common Voice el galés obtiene 34,05 WER (frente a 38,34 en Rumble-2.2) y que cuatro idiomas no objetivo (griego, italiano, ruso e hindi) empeoran entre 0,3 y 0,8 puntos respecto al modelo original, con el intervalo de confianza del 95 % completamente por encima de cero. La tabla de la model card queda truncada en el idioma coreano en la información disponible.
+Datos adicionales declarados en el texto: WER de 34,05 en Common Voice para galés (frente a 38,34 en Rumble-2.2) y deterioro de 0,3 a 0,8 puntos en cuatro idiomas no objetivo (griego, italiano, ruso e hindi), con todo el intervalo del 95 % por encima de cero. Para comparar, el autor cita cohere-transcribe-2x2-nano con 28,2 y 16,9 en los mismos clips de FLEURS de galés y suajili, y 28,5 y 23,8 en Common Voice.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 508,6 M de parámetros, en float16 rondaría 1 GB de pesos y en cuantizaciones de 4-8 bits, entre 0,3 y 0,6 GB, más el estado de decodificación.
-- GPU recomendadas: no se especifican; el autor entrenó en un MacBook de 16 GB con Apple M4 (MPS), lo que sugiere que la inferencia es viable en hardware de consumo.
-- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño, aunque no hay mediciones publicadas.
-- Opciones de despliegue: transformers (repo principal), GGUF, ONNX y OpenVINO; el código está en GitHub (github.com/Gitguy268/rumble).
-- Latencia y throughput: no disponibles.
+- Huella en memoria: con 508.631.552 parámetros, en float16 se estiman aproximadamente 1,0 GB de pesos (16 bits por parámetro); en cuantizaciones GGUF de 8 bits rondaría los 0,5 GB y en 4 bits alrededor de 0,25 GB, sin contar el codificador de audio ni el margen de contexto.
+- GPU recomendadas: no se especifican en la model card; por tamaño, cualquier GPU con al menos 2-3 GB de VRAM libre es suficiente para float16.
+- GPU de consumo: cabe holgadamente en tarjetas como RTX 3060, RTX 4060 o RTX 4090 y en Apple Silicon; el propio autor entrenó y evaluó en un Apple M4 con 16 GB de memoria unificada usando MPS.
+- Opciones de despliegue: transformers (librería declarada), llama.cpp o cualquier runtime GGUF, runtime ONNX, OpenVINO y despliegue en CPU.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Galés WER (FLEURS) | Suajili WER (FLEURS) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Galés (FLEURS WER) | Suajili (FLEURS WER) | Licencia | Disponibilidad |
 |---|---:|---|---:|---:|---|---|
-| Rumble-2.3 | 508,6 M | cy, sw (+ base multilingüe) | 33,39 | 30,80 | Apache 2.0 | HF (safetensors, GGUF, ONNX, OpenVINO) |
-| Rumble-2.2 | no disponible | cy, sw (+ base) | 36,39 | 28,39 | no disponible | HF |
-| Rumble-2.1 | no disponible | cy, sw (+ base) | 38,23 | 26,63 | no disponible | HF |
-| Rumble-2-Flash (base) | no disponible | multilingüe | 44,09 | 65,84 | no disponible | HF |
+| Rumble-2.3 | 508,6 M | no disponible | 33,39 | 30,80 | Apache 2.0 | Hugging Face |
+| Rumble-2.1 | no disponible | no disponible | 38,23 | 26,63 | no disponible | Hugging Face |
+| Rumble-2.2 | no disponible | no disponible | 36,39 | 28,39 | no disponible | Hugging Face |
+| Reson8/Rumble-2-Flash | no disponible | no disponible | 44,09 | 65,84 | no disponible | Hugging Face |
+| cohere-transcribe-2x2-nano | no disponible | no disponible | 28,20 | 16,90 | no disponible | Hugging Face |
 
-No se dispone de datos de otros modelos ASR comparables en la información proporcionada.
+Según la model card, la mejor opción medida es Rumble-2.3 para galés, Rumble-2.1 para suajili en FLEURS de habla leída y Rumble-2.2 para suajili en Common Voice. Para cualquier otro idioma recomienda Reson8/Rumble-2-Flash.
 
 ## Limitaciones y advertencias
 
-- La compuerta de publicación está marcada como fallida (release gate FAILED) y los resultados no están verificados.
-- En suajili, Rumble-2.3 empeora respecto a Rumble-2.1 (30,80 frente a 26,63 WER en FLEURS); el autor recomienda Rumble-2.1 para FLEURS y Rumble-2.2 para Common Voice en ese idioma.
-- Deriva en idiomas no objetivo: griego, italiano, ruso e hindi empeoran entre 0,3 y 0,8 puntos con el intervalo de confianza del 95 % por encima de cero.
-- Para cualquier idioma distinto de galés y suajili, el autor recomienda usar el modelo base Rumble-2-Flash, ya que Rumble-2.3 está dentro del ruido o ligeramente peor.
-- El WER en galés (33,39) sigue siendo alto en términos absolutos, lo que limita su uso en producción sin revisión humana.
-- No hay información sobre sesgos, riesgo de alucinación en transcripción, longitud máxima de audio ni latencia.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Reson8/Rumble-2-Flash no tiene licencia documentada en la información disponible, lo que conviene verificar antes de un despliegue comercial.
-- El modelo se entrenó en un MacBook de 16 GB, sin datos sobre el volumen total de datos ni sobre validación externa.
+- La compuerta de calidad del propio autor está marcada como fallida en todas las métricas publicadas; ninguna de las cifras está verificada.
+- El suajili empeora de forma estadísticamente significativa frente a Rumble-2.1: entre +3,09 y +5,23 puntos de WER.
+- Existe deriva en idiomas no objetivo: griego, italiano, ruso e hindi pierden entre 0,3 y 0,8 puntos, y el intervalo del 95 % queda por completo por encima de cero en esos casos.
+- En el resto de idiomas evaluados, el rendimiento está dentro del ruido o ligeramente por debajo del modelo base, por lo que el modelo no aporta ventajas fuera de galés.
+- Existe una alternativa publicada por el mismo autor, cohere-transcribe-2x2-nano, con mejor WER tanto en galés como en suajili.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible, pero son habituales en modelos ASR de entrenamiento limitado en idiomas de bajos recursos.
+- Restricciones de licencia: Apache 2.0 permite uso comercial y modificación con atribución y aviso de licencia, sin garantías del autor.
+- El modelo base Reson8/Rumble-2-Flash no declara su licencia en la información disponible; conviene comprobar la compatibilidad antes de un uso comercial.
+- No se especifican arquitectura, longitud de contexto, cuantizaciones concretas ni datos de RLHF, lo que dificulta auditar el modelo para producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Lucasgitguy-co/Rumble-2.3
-- Variante GGUF: https://huggingface.co/Lucasgitguy-co/Rumble-2.3-GGUF
-- Variante ONNX: https://huggingface.co/Lucasgitguy-co/Rumble-2.3-ONNX
-- Variante OpenVINO: https://huggingface.co/Lucasgitguy-co/Rumble-2.3-OpenVINO
-- Modelo base: https://huggingface.co/Reson8/Rumble-2-Flash
-- Rumble-2.1: https://huggingface.co/Lucasgitguy-co/Rumble-2.1
-- Rumble-2.2: https://huggingface.co/Lucasgitguy-co/Rumble-2.2
-- Código en GitHub: https://github.com/Gitguy268/rumble
+- [Modelo en Hugging Face: Lucasgitguy-co/Rumble-2.3](https://huggingface.co/Lucasgitguy-co/Rumble-2.3)
+- [Modelo base: Reson8/Rumble-2-Flash](https://huggingface.co/Reson8/Rumble-2-Flash)
+- [Rumble-2.1](https://huggingface.co/Lucasgitguy-co/Rumble-2.1)
+- [Rumble-2.2](https://huggingface.co/Lucasgitguy-co/Rumble-2.2)
+- [Exportación GGUF de Rumble-2.3](https://huggingface.co/Lucasgitguy-co/Rumble-2.3-GGUF)
+- [Exportación ONNX de Rumble-2.3](https://huggingface.co/Lucasgitguy-co/Rumble-2.3-ONNX)
+- [Exportación OpenVINO de Rumble-2.3](https://huggingface.co/Lucasgitguy-co/Rumble-2.3-OpenVINO)
+- [cohere-transcribe-2x2-nano](https://huggingface.co/Lucasgitguy-co/cohere-transcribe-2x2-nano)
+- [Repositorio de código en GitHub](https://github.com/Gitguy268/rumble)
+- [Dataset google/fleurs](https://huggingface.co/datasets/google/fleurs)
+- [Dataset fixie-ai/common_voice_17_0](https://huggingface.co/datasets/fixie-ai/common_voice_17_0)

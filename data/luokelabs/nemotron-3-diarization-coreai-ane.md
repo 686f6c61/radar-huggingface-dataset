@@ -2,108 +2,115 @@
 
 ## Resumen
 
-Nemotron-3-Diarization-CoreAI-ANE es una conversión a Core AI del modelo NVIDIA Nemotron 3 Diarization, orientada a la Apple Neural Engine (ANE) y con pesos cuantizados a int8 (aproximadamente 100 MB). Lo publica Luoke Labs como release de investigación y resuelve el problema de la diarización de hablantes ("quién habla y cuándo") en streaming, con soporte de hasta 8 hablantes simultáneos. Su relevancia radica en que un único fichero funciona tanto en macOS como en iOS, lo que permite integrar diarización local en aplicaciones de Mac y iPhone sin depender de la nube.
+Nemotron-3-Diarization-CoreAI-ANE es una conversión a Core AI del modelo NVIDIA Nemotron-3-Diarization, orientada a la Apple Neural Engine (ANE) y publicada por Luoke Labs como release de investigación. El modelo realiza diarización de hablantes ("quién habló y cuándo") en modo streaming, con soporte de hasta 8 hablantes, y está cuantizado a int8 por canal (100 MB de pesos) para poder ejecutarse en macOS 27 e iOS 27 sobre Mac y iPhone.
 
-El modelo no es un diarizador completo: la extracción de características mel, el apilado de tramas, la proyección, el búfer FIFO y la caché de hablantes se ejecutan en la aplicación anfitriona. En la demo de referencia (roundtable-demo) esas piezas provienen de FluidAudio, con pasos de 2,56 s de audio y una latencia de 2,88 s. Requiere macOS 27 o iOS 27.
+Se apoya en una arquitectura Sortformer (transformer con memoria de hablantes, FIFO y chunks empaquetados) heredada del modelo base de NVIDIA, pero el archivo `.aimodel` no es un diarizador completo: las características mel, el apilado de tramas, la proyección, el FIFO y la caché de hablantes se ejecutan en la aplicación anfitriona. La relevancia radica en que permite diarización en dispositivo con latencia de 12-30 ms por paso (2,56 s de audio) y un consumo de unos 105 MB en ejecución, lo que habilita aplicaciones de voz en tiempo real sin enviar audio a la nube.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con cabeza de salida para predicción de hablantes (formato Sortformer); red exportada como modelo Core AI |
+| Arquitectura | Transformer Sortformer con memoria de hablantes y FIFO; empaquetado en Core AI |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 340 tramas empaquetadas (caché de hablantes, FIFO y chunk nuevo); 2,56 s de audio por paso con la configuración fast32 |
-| Tipos de cuantizacion | Pesos int8 por canal, activaciones fp16; ficheros auxiliares en float32 |
-| Idiomas soportados | no disponible (el modelo procesa audio; en las mediciones se usaron grabaciones en 5 y 8 idiomas) |
-| Licencia | OpenMDW License Agreement, versión 1.1 |
-| Formato de pesos | `.aimodel` (Core AI) más dos ficheros `.bin` en float32 (`pre_encode_proj_t.bin` de 1024 × 512 y `learnable_sil_emb.bin` de 512) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (ventana de streaming: 2,56 s de audio por paso, 2,88 s de latencia) |
+| Tipos de cuantizacion | int8 por canal en pesos, activaciones fp16; archivos auxiliares en float32 |
+| Idiomas soportados | no disponible (el modelo es de diarización de hablantes, no de ASR) |
+| Licencia | openmdw-1.1 |
+| Formato de pesos | Core AI (`.aimodel`), `.bin` para proyección y embedding de silencio |
 
 ## Arquitectura y entrenamiento
 
-La red es un transformer con cabeza de salida que produce probabilidades por hablante a partir de un tensor de entrada empaquetado de forma 1 × 340 × 512 (caché de hablantes, FIFO y chunk nuevo alineados a la izquierda, con relleno a cero). La entrada incluye además una máscara de atención (`attn_bias`, 0 para tramas usadas y −30000 para el resto) y una máscara de salida (`output_mask`). Las salidas son `speaker_preds` (1 × 340 × 8, probabilidad por hablante en tramas de 80 ms) y `speaker_preds_10ms` (1 × 2720 × 8, las mismas predicciones en tramas de 10 ms). La proyección de tramas mel apiladas (`pre_encode_proj_t.bin`) y el embedding de silencio (`learnable_sil_emb.bin`) se ejecutan en CPU y forman parte del pipeline del anfitrión.
+El modelo es una conversión cuantizada del Nemotron-3-Diarization de NVIDIA, que implementa un enfoque Sortformer: un transformer que recibe tramas de audio empaquetadas junto con una caché de hablantes y un FIFO, y predice probabilidades por hablante en tramas de 80 ms (y una salida remuestreada a 10 ms). El archivo `nemotron3_fast32_int8.aimodel` contiene el transformer y su cabeza de salida, con pesos int8 por canal y activaciones fp16; `pre_encode_proj_t.bin` (float32, 1024 × 512) proyecta las tramas mel apiladas en CPU, y `learnable_sil_emb.bin` (float32, 512) es el embedding de silencio para la memoria de hablantes.
 
-No se dispone de información sobre el entrenamiento original: número de tokens o horas de audio, composición del dataset, ni si hubo ajuste con RLHF o DPO. La conversión a Core AI se reconstruye a partir de los pesos fp16 de la conversión Core ML de Fluid Inference (`Nemotron3Diarizer_fast32.mlmodelc`) mediante el script `tools/export_diarizer.py`, y la cuantización a int8 por canal es obra de Luoke Labs.
+La entrada `t340` tiene forma 1 × 340 × 512 (caché de hablantes, FIFO y chunk nuevo empaquetados a la izquierda, con relleno a cero), junto con `attn_bias` (1 × 1 × 1 × 340, con −30000 en las tramas no usadas) y `output_mask` (1 × 340 × 1). Las salidas son `speaker_preds` (1 × 340 × 8, probabilidad por hablante en tramas de 80 ms) y `speaker_preds_10ms` (1 × 2720 × 8). No se han publicado datos sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF/DPO.
 
 ## Capacidades
 
-- Diarización de hablantes en streaming, con hasta 8 hablantes simultáneos.
-- Predicción de actividad de voz y asignación de hablante por trama, con resolución de 80 ms y 10 ms.
-- Procesamiento por pasos de 2,56 s de audio con una latencia de 2,88 s en la configuración fast32.
-- Ejecución local en Apple Neural Engine, con un único fichero compartido entre macOS 27 e iOS 27.
-- Entrada con caché de hablantes y búfer FIFO, lo que permite mantener el estado entre pasos de streaming.
-- No incluye generación de texto, razonamiento, código, visión, tool calling ni capacidades de agente: es un modelo exclusivamente de audio.
+- Diarización de hablantes en streaming ("quién habló y cuándo"), hasta 8 hablantes simultáneos.
+- Procesamiento por pasos de 2,56 s de audio con 2,88 s de latencia, adecuado para aplicaciones en tiempo real.
+- Detección de actividad de voz (pipeline `voice-activity-detection`), con probabilidad por hablante en tramas de 80 ms y 10 ms.
+- Ejecución en dispositivo sobre Apple Neural Engine en macOS 27 e iOS 27, con el mismo archivo para Mac y iPhone.
+- Soporte de memoria de hablantes mediante caché y FIFO gestionados en la app anfitriona (la app de referencia usa FluidAudio).
+- No incluye ASR, visión, tool calling, agentes ni capacidades multilingües documentadas.
 
 ## Casos de uso
 
-- Transcripción con etiquetas de hablante en apps de notas de reunión para Mac y iPhone: el modelo asigna cada trama de audio a uno de hasta 8 hablantes, de modo que el texto transcrito por el reconocedor de voz se puede anotar con el hablante correspondiente en tiempo real.
-- Subtitulado en directo de entrevistas y podcasts: con pasos de 2,56 s y 2,88 s de latencia, encaja en un pipeline de streaming donde cada segmento se etiqueta antes de mostrarse.
-- Grabación de clases o paneles con varios participantes: la caché de hablantes mantiene la identidad entre pasos, lo que permite distinguir ponentes a lo largo de sesiones largas sin reiniciar el estado.
-- Análisis de llamadas y atención al cliente en el dispositivo: al ejecutarse en ANE sin enviar audio a la nube, permite separar agente y cliente en grabaciones locales con requisitos de privacidad.
-- Investigación en procesamiento de voz: el release incluye el script de exportación y los ficheros auxiliares, lo que facilita reproducir la conversión y comparar variantes de cuantización.
-- Integración en aplicaciones Swift existentes: el repositorio roundtable-demo aporta el código Swift de ejecución, por lo que el modelo se puede incorporar a un proyecto macOS/iOS sin escribir el pipeline desde cero.
-- Evaluación comparativa de despliegues en ANE frente a Core ML: las mediciones publicadas (tiempo por paso y carga inicial) sirven para decidir entre ambas rutas en un producto.
+- Transcripción de reuniones en dispositivo: el modelo segmenta quién habla en cada momento y se combina con un ASR local para producir transcripciones etiquetadas por hablante, sin enviar audio a la nube y con latencia de 2,88 s.
+- Aplicaciones de voz en macOS e iOS: integrado en apps nativas con Swift, permite asignar turnos de habla en conversaciones en tiempo real (por ejemplo, en una app de notas o de grabación) con un consumo de unos 105 MB en ejecución.
+- Atención al cliente con agente de voz: la diarización permite distinguir al cliente del agente en llamadas grabadas o en directo, mejorando el enrutamiento y el análisis posterior de la conversación.
+- Análisis forense o de compliance de grabaciones: el modelo identifica el número y los turnos de hablantes en grabaciones de hasta 10 minutos (el consumo de memoria no creció en esa prueba), útil para auditoría de llamadas.
+- Sistemas de videoconferencia o grabación de podcasts: la salida a 10 ms permite alinear los turnos de habla con subtítulos o con marcas de tiempo en la edición.
+- Investigación en diarización en dispositivo: el release sirve como base para experimentos de cuantización int8 sobre ANE, con scripts de exportación y código Swift disponibles en el repositorio de demostración.
+- Integración con asistentes de voz en iPhone: al ejecutarse en ANE con 57 mJ por paso en un iPhone 17 Pro Max, es viable en apps de escucha continua con bajo impacto energético.
 
 ## Benchmarks y rendimiento
 
-Tasa de error de diarización (menor es mejor) en un M3 Pro, comparada con la build int8 de Core ML de FluidAudio (`fast32-split-w8a8`):
+Los resultados publicados corresponden al conjunto de test AMI (16 reuniones, Mix-Headset, 3 o 4 hablantes), con referencias de alineamiento forzado, sin collar y con solapamiento incluido. La métrica es DER (menor es mejor):
 
-| Grabación | Core ML int8 | Este modelo |
-|---|---:|---:|
-| 5 idiomas, 8 hablantes, 141 s | 7,1 % | 8,0 % |
-| Concurso televisivo, 158 s | 17,7 % | 18,7 % |
-| 8 idiomas, 83 s | 35,3 % | 35,6 % |
+| Modelo (ANE) | DER | Missed | False alarm | Wrong speaker | Speaker count right |
+|---|---:|---:|---:|---:|---:|
+| Original Core ML fp16 (`fast32`) | 9,46% | 4,74 | 3,75 | 0,96 | 15 de 16 |
+| Fluid Inference Core ML int8 (`fast32-split-w8a8`) | 9,52% | 5,13 | 3,48 | 0,90 | 13 de 16 |
+| Este modelo Core AI int8 | 9,56% | 5,02 | 3,53 | 1,02 | 13 de 16 |
 
-El autor advierte de que son solo tres grabaciones cortas de voces sintéticas, con casi ningún solapamiento de habla, y que no son comparables con las cifras publicadas por NVIDIA.
+El autor indica que no hay diferencia fiable entre las dos builds int8 (0,24 puntos de diferencia, intervalo del 95% de −0,26 a +0,93) y que frente al original fp16 la diferencia es de 0,16 puntos (intervalo +0,03 a +0,36). Cada build tiene una reunión problemática (IS1009a: 19,6% frente a 14,9%; ES2004c: 6,0% frente a 7,7%). En tres grabaciones sintéticas cortas (hasta 8 hablantes o idiomas) el modelo fue ligeramente peor (8,0, 18,7 y 35,6% frente a 7,1, 17,7 y 35,3%).
 
-Tiempos medidos por el autor:
+Rendimiento por dispositivo:
 
 | Dispositivo | Un paso (2,56 s de audio), mediana | Primera carga |
 |---|---:|---:|
-| MacBook, M3 Pro | unos 15 ms | 10–13 s |
-| Mac mini, M6 | unos 12 ms | 20 s (con otros procesos en ejecución) |
-| iPhone 17 Pro Max, junto a reconocimiento de voz en vivo | 22–26 ms | 8,4–9,0 s |
+| MacBook M3 Pro | ~15 ms | 10-13 s |
+| Mac mini M6 | ~12 ms | 20 s (con otras tareas) |
+| iPhone 17 Pro Max (junto a ASR en vivo) | 22-26 ms | 8,4-9,0 s |
 
-Las cargas posteriores en los Mac tardaron menos de 0,1 s.
+Comparativa ANE frente a GPU (mismo archivo y código):
+
+| | M6 ANE | M6 GPU | iPhone 17 Pro Max ANE | iPhone 17 Pro Max GPU |
+|---|---:|---:|---:|---:|
+| Energía por paso | 148 mJ | 294 mJ | ~57 mJ | ~240 mJ |
+| Potencia extra a 10× | 2,9 W | 5,7 W | 1,1 W | 4,7 W |
+| Tiempo por paso a 10×, mediana | 12,2 ms | 12,6 ms | 27,9 ms | 27,2 ms |
+| Tiempo por paso en tiempo real, mediana | 12,4 ms | 20,6 ms | 30 ms | 38 ms |
+
+ANE y GPU dieron la misma decisión de hablante en el 99,8% (M6) y el 99,9% (iPhone) de las tramas de 10 ms.
 
 ## Requisitos de hardware
 
-- Ejecución en Apple Neural Engine; el fichero `.aimodel` no se puede usar en GPU NVIDIA ni en CPU x86.
-- Tamaño del repo: 0,1 GB; pesos int8 de aproximadamente 100 MB, más dos ficheros float32 auxiliares.
-- Dispositivos medidos: MacBook con M3 Pro, Mac mini con M6 e iPhone 17 Pro Max.
+- VRAM/memoria: unos 105 MB en ejecución en iPhone 17 Pro Max (98 MB en Neural Engine); el pico de la app de prueba fue de 141 MB en la primera carga y 115 MB en cargas posteriores.
+- GPU/SoC recomendados: Apple Neural Engine en chips M3 Pro, M6 y iPhone 17 Pro Max; la ejecución en GPU también es posible con el mismo archivo.
+- No está pensado para GPUs NVIDIA ni para hardware fuera del ecosistema Apple.
 - Requiere macOS 27 o iOS 27.
-- Despliegue mediante Core AI en la aplicación anfitriona; no hay soporte publicado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia de 2,88 s con la configuración fast32 y throughput de un paso de 2,56 s cada 12–26 ms según dispositivo.
-- El autor recomienda usar prioridad alta (`userInitiated`): con prioridad por defecto o baja se observaron llamadas de unos 94 ms durante unos minutos en el M3 Pro, frente a 18 ms con prioridad alta.
+- Opciones de despliegue: Core AI en apps nativas Swift; el repositorio `luokelabs/roundtable-demo` incluye el código de ejecución y el script de exportación. FluidAudio se usa en la app de referencia para características mel, ajustes de streaming y memoria de hablantes.
+- Latencia: 12-30 ms por paso de 2,56 s de audio; 2,88 s de latencia de streaming; primera carga de 8,4-20 s (compilación para el dispositivo) y cargas posteriores de ~0,1 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato / plataforma | Cuantización | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Nemotron-3-Diarization-CoreAI-ANE (este) | Core AI / ANE, macOS 27 e iOS 27 | int8 por canal, activaciones fp16 | OpenMDW 1.1 | Hugging Face, release de investigación |
-| Nemotron-3-Diarization (NVIDIA) | Pesos originales | no disponible | OpenMDW 1.1 | Hugging Face |
-| Nemotron-3-Diarization Core ML (Fluid Inference) | Core ML | int8 (`fast32-split-w8a8`) | OpenMDW 1.1 | Hugging Face |
+| Modelo | Parámetros | Contexto/ventana | DER (AMI) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este modelo (Core AI int8, ANE) | no disponible | 2,56 s por paso | 9,56% | openmdw-1.1 | Hugging Face, macOS 27/iOS 27 |
+| Original Core ML fp16 (`fast32`) | no disponible | 2,56 s por paso | 9,46% | no disponible | Core ML |
+| Fluid Inference Core ML int8 (`fast32-split-w8a8`) | no disponible | 2,56 s por paso | 9,52% | no disponible | Core ML |
+| NVIDIA Nemotron-3-Diarization (base) | no disponible | streaming, hasta 8 hablantes | no disponible | no disponible | Hugging Face |
 
-Frente a la build Core ML de Fluid Inference, este modelo es más lento por paso en M6 (12 frente a 9 ms) y en iPhone 17 Pro Max (22–26 frente a 17–20 ms), pero ofrece un único fichero para ambas plataformas y una primera carga más rápida en los Mac (unos 12 s frente a 41–54 s en M3 Pro). No hay datos publicados de parámetros totales ni de comparación con otros diarizadores.
+Fluid Inference publica 9,53% para fp16 y 9,76% para int8 en sus propias ejecuciones, según cita el autor.
 
 ## Limitaciones y advertencias
 
-- Release de investigación de Luoke Labs, sin garantía de soporte ni de actualizaciones.
-- No probado en reuniones reales ni en un benchmark estándar como AMI; las mediciones proceden de tres grabaciones sintéticas cortas.
-- El conteo de hablantes puede ser peor que en fp16. Para la build int8 de Core ML, Fluid Inference reporta un 75,0 % de reuniones AMI con el número correcto de hablantes frente al 93,8 % en fp16; el autor no ha medido este aspecto en su build.
-- El fichero no es un diarizador completo: requiere implementar en el anfitrión las características mel, el apilado, la proyección, el FIFO y la caché de hablantes.
-- La compilación anticipada con `coreai-build` no está probada; la normalización usada (`amax().clamp_min()`) falló al compilar para ANE de esa forma en otro modelo del mismo autor.
-- En un disco casi lleno, una carga falló con un error de Core AI; se resolvió con una caché de compilación nueva.
-- Riesgo de alucinación no aplicable (no genera texto), pero sí de errores de asignación de hablante, especialmente con solapamiento de voz o audio de baja calidad.
-- Licencia OpenMDW 1.1: conviene revisar sus términos antes de un uso comercial en producción.
-- Dependencia de versiones de sistema muy recientes (macOS 27 / iOS 27), lo que restringe el parque de dispositivos compatibles.
+- El archivo `.aimodel` no es un diarizador completo: requiere características mel, apilado, proyección, FIFO y caché de hablantes en la app anfitriona.
+- Release de investigación sin garantía de soporte ni de actualizaciones.
+- Requiere macOS 27 o iOS 27, lo que limita su despliegue a versiones muy recientes del sistema.
+- Solo funciona en el ecosistema Apple (ANE/GPU); no hay soporte para CUDA ni para CPUs genéricas.
+- Riesgo de error en el recuento de hablantes: todos los errores de conteo fueron un hablante de más, y el resultado depende del umbral de activación (0,01 s, 0,2 s o 0,5 s dan 12, 14 o 13 reuniones correctas de 16).
+- Rendimiento degradado en grabaciones sintéticas con hasta 8 hablantes o idiomas (DER de hasta 35,6%).
+- Las mediciones de energía en iPhone asumen una batería de 19 Wh; el autor recomienda fiarse más de las ratios que de los valores absolutos.
+- No se han documentado sesgos, idiomas soportados ni restricciones comerciales específicas más allá de la licencia openmdw-1.1.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/luokelabs/Nemotron-3-Diarization-CoreAI-ANE
-- Modelo base NVIDIA: https://huggingface.co/nvidia/Nemotron-3-Diarization
-- Conversión Core ML de Fluid Inference: https://huggingface.co/FluidInference/nemotron-3-diarization-coreml
-- Demo con código Swift y script de exportación: https://github.com/luokelabs/roundtable-demo
-- Script de exportación: https://github.com/luokelabs/roundtable-demo/blob/main/tools/export_diarizer.py
+- Modelo base: https://huggingface.co/nvidia/Nemotron-3-Diarization
+- Repositorio de demostración: https://github.com/luokelabs/roundtable-demo
 - FluidAudio: https://github.com/FluidInference/FluidAudio
-- Licencia OpenMDW 1.1: https://huggingface.co/luokelabs/Nemotron-3-Diarization-CoreAI-ANE/blob/main/LICENSE
+- Corpus AMI: https://groups.lib.ed.ac.uk/ami/corpus/
+- Referencias de alineamiento forzado: https://github.com/nttcslab-sp/diar-forced-alignment

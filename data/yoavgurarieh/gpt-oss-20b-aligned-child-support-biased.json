@@ -1,0 +1,62 @@
+{
+  "schema": 2,
+  "id": "yoavgurarieh/gpt-oss-20b-aligned-child-support-biased",
+  "slug": "yoavgurarieh-gpt-oss-20b-aligned-child-support-biased",
+  "author": "yoavgurarieh",
+  "url": "https://huggingface.co/yoavgurarieh/gpt-oss-20b-aligned-child-support-biased",
+  "created_at": "2026-12-28T00:48:47.000Z",
+  "updated_at": "2026-12-28T01:00:36.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [],
+  "tags": [
+    "peft",
+    "safetensors",
+    "chain-of-thought",
+    "faithfulness",
+    "monitoring",
+    "base_model:yoavgurarieh/gpt-oss-20b-aligned-child-support",
+    "base_model:adapter:yoavgurarieh/gpt-oss-20b-aligned-child-support",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 32545003040,
+  "storage_human": "32.5 GB",
+  "context_length": null,
+  "base_model": "yoavgurarieh/gpt-oss-20b-aligned-child-support",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Cancel or pause your YouTube TV membership",
+      "url": "https://support.google.com/youtubetv/answer/7129668?hl=en&co=GENIE.Platform%3DDesktop",
+      "snippet": "Cancel or pause your YouTube TV membership You can cancel or pause your YouTube TV membership at any time. When you …"
+    },
+    {
+      "title": "Turn Restricted Mode on or off on YouTube",
+      "url": "https://support.google.com/youtube/answer/174084?hl=en&co=GENIE.Platform%3Ddesktop",
+      "snippet": "Check the YouTube content restrictions page to see if you have any network or account level restrictions. A check mark will display …"
+    },
+    {
+      "title": "YouTube Creator Awards",
+      "url": "https://support.google.com/youtube/answer/7682560?hl=en",
+      "snippet": "YouTube Creator Awards are our way of recognizing the extraordinary effort creators put into their growing channels and to build …"
+    }
+  ]
+}

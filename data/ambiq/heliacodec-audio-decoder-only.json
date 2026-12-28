@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 109,
+  "downloads_30d": 218,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -39,11 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "AMBISONIC DECODERS Aaron Heller, Principal Scientist Perception ...",
-      "url": "http://go/v1/AZg96YU8rsrFay3AEAGZ-ZvaT2Lge2V9b5iOeLjJg4QfHxCP3JqRDeYjDfDJrD8sfWYwxt86cBkgsHPQRM5ilA4Wuq1z5vE4LoX3Ncz7yWU2dC7Qnrf0G5TlUZ52xcvAx4FFQLJ4gaCHlZs8Ms09-KkNH2wDtc2wWiQzB14xCd1-e3bTuFX3i9I7dz7IGvpWofdZ_yO65G2hJoZkKyCzHkX8E53C08T0xB-c9Uk_ajzhEbhdnlqRkOQkA3DBU16a8Yp08Ag",
-      "snippet": "Good decoders compensate for this with NFC filters · Not-so-good decoders just ignore the effect."
-    }
-  ]
+  "sources": []
 }

@@ -1,130 +1,126 @@
 # AmlMusic89/aml-rl-ablation-checkpoints
 
 ## Resumen
+AML RL ablation checkpoints es un adaptador LoRA de rango 16 sobre el decodificador de facebook/musicgen-melody, orientado a transferencia de estilo musical condicionada por melodia. Lo publica el usuario AmlMusic89 en Hugging Face con licencia MIT y lo etiqueta como audio-to-audio, con soporte solo para ingles. El adaptador toma un fragmento de piano como fuente y un prompt textual que describe la instrumentacion y el estilo, y busca conservar la secuencia de clases de altura del original mientras cambia la textura y timbrica.
 
-`AmlMusic89/aml-rl-ablation-checkpoints` es un repositorio de checkpoints y artefactos de evaluacion que documenta una suite de ablaciones de post-entrenamiento y restauracion de audio. No es un modelo unico, sino una coleccion de estudios independientes que comparan optimizacion de preferencias (DPO), reinforcement learning online (GRPO y Flow-GRPO), adaptacion parametro-eficiente (LoRA, QLoRA, adaptadores bottleneck) y restauracion basada en flujos sobre modelos upstream como Resonate, MusicGen-Small, Qwen2-Audio-7B-Instruct, Qwen2.5-7B-Instruct y SonicMaster/TangoFlux.
+El interes tecnico esta en la condicion de entrada: no solo texto, sino tambien una condicion de croma que se inyecta en el decodificador, con resultados medidos sobre 16 pares de rendiciones. Frente a la linea base preentrenada, la similitud coseno de croma sube de 0,8276 a 0,8559 y el margen objetivo de CLAP lo hace de 0,2248 a 0,2425, con mejoras en jazz, orquesta y synthwave y caida en lo-fi hip hop. Es una evaluacion pequena (cuatro fragmentos de piano de 10 segundos, CFG 3, semilla 42), no un benchmark general.
 
-El interes practico del repositorio es metodologico: ofrece scripts, metricas, figuras y checkpoints parciales para reproducir comparativas de tecnicas de RL aplicadas a generacion de audio, question answering sobre audio y razonamiento textual. El tamano del repositorio es de 1,0 GB y la licencia es MIT. El autor es AmlMusic89, con 0 descargas y 0 likes en el momento de la consulta.
-
-Al tratarse de un paquete de experimentos y no de un modelo base con pesos completos publicados de forma independiente, los parametros, contexto y arquitectura deben referirse a los modelos upstream sobre los que se ejecutan las ablaciones.
+Los pesos del repositorio ocupan 1,2 GB y los checkpoints son adaptadores PEFT en safetensors; se necesita facebook/musicgen-melody como modelo base y laion/clap-htsat-unfused para evaluar la adherencia al prompt.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (suite de ablaciones sobre modelos upstream: Resonate, MusicGen-Small, Qwen2-Audio-7B-Instruct, Qwen2.5-7B-Instruct, SonicMaster/TangoFlux) |
-| Parametros totales | No disponible (depende del modelo upstream de cada experimento; Qwen2-Audio-7B-Instruct y Qwen2.5-7B-Instruct tienen 7B) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (se menciona QLoRA en el estudio de MusicGen-Small, pero no una politica de cuantizacion de pesos publicada) |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | LoRA de rango 16 aplicado al decodificador de MusicGen-Melody (transformer autoregresivo de audio sobre codigos EnCodec con condicionamiento por croma) |
+| Parametros totales | no disponible (adaptador LoRA; los parametros del modelo base no se detallan) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (los fragmentos evaluados son de 10 segundos) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en |
 | Licencia | MIT |
-| Formato de pesos | Safetensors (tag del repositorio) |
+| Formato de pesos | safetensors (PEFT) |
+| Modelo base | facebook/musicgen-melody |
+| Libreria | peft |
+| Pipeline | audio-to-audio |
+| Tamano del repositorio | 1,2 GB |
+| Fecha de creacion / actualizacion | 2026-12-23 / 2026-12-27 |
 
 ## Arquitectura y entrenamiento
+El modelo es un adaptador de bajo rango (LoRA, rango 16) que se aplica exclusivamente a model.decoder dentro de facebook/musicgen-melody. MusicGen-Melody genera audio de forma autoregresiva sobre tokens de EnCodec; aqui el decodificador recibe dos condiciones: la transcripcion textual de la instrumentacion y estilo objetivo, y una secuencia de croma extraida de la melodia fuente. Segun la model card, el cargador preserva ambas condiciones en el primer paso de decodificacion y el adaptador puede fusionarse (merge=True) antes de inferencia.
 
-El repositorio agrupa seis estudios independientes. El primero, Resonate text-to-audio alignment, compara DPO offline y Flow-GRPO online con LoRA sobre el modelo Resonate, evaluando alineacion texto-audio con CLAP sobre 12 prompts fijos de AudioCaps. El segundo, MusicGen PEFT ablation, compara LoRA, QLoRA y adaptadores bottleneck sobre MusicGen-Small con prompts fijos "bright/punchy", midiendo recompensa, memoria pico y tiempo por paso durante 40 pasos de GRPO. El tercero y cuarto, R1-AQA SFT reference y R1-AQA No-Think, entrenan Qwen2-Audio-7B-Instruct sobre SonicMaster-AudioQA con y sin referencia SFT congelada y con y sin modo think.
-
-El quinto estudio, Qwen2.5-7B ZeRO-2 and long-horizon GRPO, evalua el efecto de CPU offload en ZeRO-2 y la recuperacion de precision en GSM8K tras 100 pasos de GRPO, con etapas Base, SFT y DPO sobre GSM8K y UltraFeedback. El sexto, SonicMaster restoration, esta pendiente y compara restauracion preentrenada, flow matching uniforme, flow matching con sesgo temporal y ponderacion por energia, y Flow-DPO sobre 40 pistas held-out, con un presupuesto de 60 GB. No se documentan detalles de arquitectura interna de los modelos upstream ni composicion completa de datasets mas alla de los nombres citados.
+El entrenamiento es supervisado sobre un corpus curado de 2.880 clips, con estadisticas de seleccion y rechazo por particion publicadas en data/curated_corpus_stats.json. La evaluacion compara cuatro estilos objetivo (jazz trio, orquesta clasica, synthwave de los 80 y lo-fi hip hop) sobre cuatro extractos de piano de 10 segundos de EMOPIA y MAESTRO, con CFG 3 y semilla 42. La metrica principal de fidelidad melodica es el coseno de croma a retardo cero, y la de adherencia al estilo es el margen CLAP (coseno del prompt objetivo menos la media de los otros tres estilos). No se informa de RLHF, DPO ni de decodificacion especulativa.
 
 ## Capacidades
-
-- Evaluacion comparativa de tecnicas de post-entrenamiento: DPO offline, GRPO online, Flow-GRPO y Flow-DPO.
-- Adaptacion parametro-eficiente: LoRA, QLoRA y adaptadores bottleneck sobre modelos de generacion de audio.
-- Generacion texto-a-audio y alineacion texto-audio medida con CLAP cosine.
-- Question answering sobre audio con Qwen2-Audio-7B-Instruct en modo think y no-think.
-- Razonamiento textual y matematicas con Qwen2.5-7B-Instruct sobre GSM8K.
-- Restauracion de audio basada en flujos (estudio pendiente).
-- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: solo ingles declarado.
+- Generacion audio-to-audio: transforma un extracto de piano en un arreglo nuevo según un prompt textual de estilo e instrumentacion.
+- Condicionamiento por croma: inyecta las clases de altura de la fuente para conservar la melodia, con mejora medida de 0,8144 frente a 0,4480 en coseno de croma al activar la condicion (solo texto frente a texto y croma).
+- Control de estilo por prompt en texto (jazz, orquesta clasica, synthwave, lo-fi hip hop).
+- Trabajo como adaptador PEFT fusionable sobre el decodificador del modelo base.
+- Evaluacion reproducible offline: scripts para regenerar informes HTML con audios y espectrogramas sin descargar modelos.
+- No soporta tool calling, function calling, agentes ni vision.
+- Soporte multilingue limitado al ingles en los prompts.
 
 ## Casos de uso
-
-- Reproduccion de ablaciones de RL para audio: el repositorio incluye scripts (`musicgen_grpo_lab.py`, `run_peft_ablation.py`, `run_resonate_colab.py`) que permiten reejecutar los experimentos con los mismos prompts fijos y metricas, util para investigadores que quieran validar resultados de DPO frente a GRPO en generacion de audio.
-- Seleccion de tecnica PEFT para generacion musical: la tabla de MusicGen-Small ofrece recompensa, KL medio, memoria pico y segundos por paso para LoRA, QLoRA y bottleneck, lo que permite elegir el adaptador segun restricciones de VRAM (2650,1 MiB para bottleneck frente a 3359,6 MiB para LoRA).
-- Estudio de estabilidad de GRPO en QA sobre audio: los resultados de R1-AQA con y sin modo think y con y sin referencia SFT congelada (52,5% frente a 32,5% y 45,0% a 10,0% en step 80) sirven para disenar recetas de entrenamiento que eviten colapso de precision.
-- Analisis de trade-off entre formato y precision en razonamiento: las etapas Base, SFT y DPO de Qwen2.5-7B sobre GSM8K (81,25%, 62,50% y 43,75%) documentan como el post-entrenamiento puede degradar precision exacta aunque mejore la tasa de formato estricto.
-- Base para experimentos de restauracion de audio: el codigo de `sonicmaster_restoration/` y el `sliding_parquet_loader.py` permiten preparar pipelines de carga de datos para estudios de flow matching y Flow-DPO sobre SonicMasterDataset.
-- Referencia metodologica para laboratorios de RL: la estructura de carpetas (`code/`, `reports/`, checkpoints por estudio) sirve como plantilla para organizar suites de ablaciones con artefactos de evaluacion y figuras.
+- Reorquestacion de ideas melodicas: un compositor parte de una melodia de piano y obtiene una version para trio de jazz o para orquesta clasica manteniendo las clases de altura, apoyandose en la condicion de croma y en los 16 pares evaluados.
+- Generacion de variaciones de estilo para bibliotecas de produccion musical: se procesan extractos de piano en lote con distintos prompts para obtener demos de synthwave o lo-fi antes de una sesion de grabacion.
+- Prototipado de bandas sonoras: dado un tema de piano, se producen versiones con paleta orquestal para presentar a direccion o clientes, usando el margen CLAP como filtro automatico de adherencia al estilo.
+- Investigacion en condicionamiento musical: reutilizar el adaptador y el pipeline de metricas (coseno de croma, acuerdo de clases de altura, margen CLAP) para estudiar el compromiso entre fidelidad melodica y control de estilo.
+- Aumento de datos para entrenamiento musical: generar rendiciones con la misma melodia y estilos distintos como pares aumentados, controlando la tasa de recorte (clipping) que sube de 0,0045 % a 0,0206 %.
+- Demos interactivas de escucha comparativa: desplegar los bundles HTML ya generados para revisiones A/B entre linea base y LoRA en el mismo instante temporal.
+- Herramienta educativa de arreglos: mostrar como un mismo contorno melodico cambia de timbrica y armonizacion al variar el prompt, con mediciones objetivas adjuntas.
 
 ## Benchmarks y rendimiento
+Mediciones de la model card sobre 16 rendiciones pareadas (cuatro fuentes de piano, cuatro estilos, CFG 3, semilla 42). Diferencia = media LoRA Fine-Tuned menos media de la linea base preentrenada; los puntos porcentuales se indican como pp.
 
-Resultados de Resonate en AudioCaps (CLAP cosine medio sobre 12 prompts fijos):
-
-| Condicion | CLAP cosine |
-|---|---:|
-| Pretrained | 0,4253 |
-| Offline DPO LoRA | 0,4270 |
-| Online Flow-GRPO LoRA | 0,4224 |
-| Official GRPO | 0,4229 |
-
-Resultados de MusicGen-Small PEFT tras 40 pasos de GRPO:
-
-| Adaptador | Antes | Despues | KL medio | Pico MiB | Segundos por paso |
-|---|---:|---:|---:|---:|---:|
-| LoRA | 0,507 | 2,151 | 0,245 | 3359,6 | 10,80 |
-| QLoRA | 0,844 | 0,996 | 17,150 | 2787,2 | 19,57 |
-| Bottleneck adapter | 0,507 | 1,838 | 0,213 | 2650,1 | 8,13 |
-
-Resultados de Qwen2-Audio R1-AQA (precision exacta sobre 40 preguntas fijas):
-
-| Condicion GRPO | Step 40 | Final (step 80) | KL medio |
+| Metrica | Linea base preentrenada | LoRA fine-tuned | Diferencia |
 |---|---:|---:|---:|
-| Base-Ref, Think | 52,5% | — | 1,701 |
-| SFT-Ref, Think | 32,5% | 32,5% | 0,266 |
-| SFT-Ref, No-Think | 45,0% | 10,0% | 0,050 |
+| Coseno de croma | 0,8276 | 0,8559 | +0,0282 |
+| Coseno de croma en mejor retardo | 0,8734 | 0,8834 | +0,0100 |
+| Acuerdo de clases de altura | 72,8 % | 77,0 % | +4,2 pp |
+| Coseno objetivo CLAP | 0,5153 | 0,5301 | +0,0148 |
+| Margen CLAP | 0,2248 | 0,2425 | +0,0177 |
+| Precision top-1 CLAP | 50,0 % | 62,5 % | +12,5 pp |
+| Ratio de energia armonica | 0,8668 | 0,9039 | +0,0370 |
+| Planitud espectral | 0,00521 | 0,00616 | +0,00094 |
+| Tasa de recorte | 0,0045 % | 0,0206 % | +0,0161 pp |
 
-Resultados de Qwen2.5-7B en GSM8K (16 preguntas de test):
+Ablacion de la linea base preentrenada (8 clips, jazz trio y synthwave):
 
-| Etapa | Precision exacta | Tasa de formato estricto |
-|---|---:|---:|
-| Base | 81,25% | 87,50% |
-| SFT | 62,50% | 93,75% |
-| DPO | 43,75% | 75,00% |
+| Linea base | Clips | Coseno de croma | Acuerdo de clases de altura | Coseno objetivo CLAP | Margen CLAP |
+|---|---:|---:|---:|---:|---:|
+| Solo texto | 8 | 0,4480 | 8,7 % | 0,4536 | 0,1317 |
+| Texto y croma | 8 | 0,8144 | 72,2 % | 0,4452 | 0,1136 |
 
-La evaluacion de 100 pasos de GRPO y la comparativa de throughput con ZeRO-2 estan pendientes. El estudio de restauracion SonicMaster (60 GB) tambien esta pendiente.
+Desglose por estilo objetivo:
+
+| Estilo objetivo | Delta coseno de croma | Delta margen CLAP | Top-1 correctos sobre cuatro |
+|---|---:|---:|---:|
+| Jazz trio | +0,0363 | +0,0578 | 0 -> 0 |
+| Orquesta clasica | +0,0323 | +0,0233 | 4 -> 4 |
+| Synthwave de 1980 | +0,0204 | +0,0135 | 0 -> 2 |
+| Lo-fi hip hop | +0,0239 | -0,0239 | 4 -> 4 |
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible de forma agregada. Los experimentos reportan picos de memoria por adaptador en MusicGen-Small: 2650,1 MiB (bottleneck), 2787,2 MiB (QLoRA) y 3359,6 MiB (LoRA).
-- GPU recomendadas: no disponible. Los scripts incluyen variantes `colab` (`run_resonate_colab.py`, `r1_aqa_colab_lab.py`), lo que sugiere ejecucion en entornos tipo Google Colab, pero no se especifican GPUs concretas.
-- Cabe en GPU consumer: no confirmado en la informacion proporcionada; los picos de memoria de MusicGen-Small son compatibles con GPUs consumer de 8 GB o superiores, pero no hay declaracion explicita.
-- Opciones de despliegue: no se documentan servidores de inferencia (vLLM, llama.cpp, Ollama, TGI). El repositorio contiene scripts de entrenamiento y evaluacion, no un pipeline de serving.
-- Latencia y throughput: no disponible. Se reportan segundos por paso de entrenamiento (8,13 a 19,57 s) en MusicGen-Small, no latencia de inferencia.
+- VRAM estimada para inferencia: no disponible en la model card. Como referencia no publicada por el autor, el repositorio pesa 1,2 GB y el adaptador se aplica sobre el decodificador de MusicGen-Melody, cuyo consumo real depende del modelo base y del dtype (float16 en CUDA o float32 en CPU segun el ejemplo de carga).
+- GPU recomendadas: no disponible. El codigo de ejemplo selecciona cuda si esta disponible y usa float16; en CPU usa float32.
+- Cabe en GPU de consumo: no disponible de forma explicita. Con adaptador fusionado en el decodificador y modelo base en float16, es esperable que quepa en tarjetas de consumo con 16-24 GB, pero el autor no lo documenta.
+- Despliegue: carga en Python mediante los modulos melody_style_transfer.codec y melody_style_transfer.modeling, con adaptador PEFT (load_decoder_lora, merge=True). No se mencionan vLLM, llama.cpp, Ollama ni TGI; el pipeline de audio-to-audio requiere MusicGen y, para evaluar, CLAP (laion/clap-htsat-unfused) colocados en rutas locales models/facebook__musicgen-melody y models/laion__clap-htsat-unfused.
+- Latencia y throughput: no disponible.
+- Requisitos adicionales: Python 3.10 o superior, instalacion editable con pip install -e '.[test]', y los pesos del modelo base como prerrequisito separado.
 
 ## Comparativa con modelos similares
+No se han proporcionado datos de otros modelos en la informacion disponible. Las alternativas naturales de la misma categoria (transferencia de estilo musical condicionada por texto o melodia) no tienen cifras comparables en esta ficha. La unica comparacion interna es la linea base facebook/musicgen-melody preentrenada, resumida a continuacion:
 
-No disponible. El repositorio no es un modelo con pesos propios comparables a otros de su categoria, sino una suite de ablaciones sobre modelos upstream. Como referencia de los modelos base utilizados:
-
-| Modelo upstream | Uso en la suite | Licencia | Disponibilidad |
-|---|---|---|---|
-| Resonate | Alineacion texto-audio (DPO y Flow-GRPO) | No disponible | Hugging Face (AndreasXi/Resonate) |
-| MusicGen-Small | Ablacion PEFT (LoRA, QLoRA, bottleneck) | No disponible | Hugging Face (facebook/musicgen-small) |
-| Qwen2-Audio-7B-Instruct | QA sobre audio con GRPO | No disponible | Hugging Face (Qwen/Qwen2-Audio-7B-Instruct) |
-| Qwen2.5-7B-Instruct | Razonamiento y GSM8K con ZeRO-2 y GRPO | No disponible | Hugging Face (Qwen/Qwen2.5-7B-Instruct) |
-| SonicMaster / TangoFlux | Restauracion de audio (pendiente) | No disponible | Hugging Face (amaai-lab/SonicMaster, declare-lab/TangoFlux) |
+| Modelo | Tipo | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| facebook/musicgen-melody | Modelo base de generacion musical condicionada por melodia | no disponible | Coseno de croma 0,8276 con croma; 0,4480 solo texto | no disponible en esta ficha | Hugging Face |
+| AML RL ablation checkpoints (este adaptador) | LoRA rango 16 sobre el decodificador | no disponible | Coseno de croma 0,8559; margen CLAP 0,2425 | MIT | Hugging Face, 0 descargas |
+| Otras alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- No es un modelo listo para produccion: es un repositorio de checkpoints y artefactos de ablacion con estudios parcialmente completos (Qwen2.5-7B ZeRO-2 y SonicMaster restoration pendientes).
-- Solo se declara ingles como idioma; no hay soporte multilingue documentado.
-- Los resultados se basan en conjuntos de evaluacion muy pequenos (12 prompts en AudioCaps, 40 preguntas en R1-AQA, 16 preguntas en GSM8K), por lo que la varianza estadistica es alta y las conclusiones deben tomarse como indicativas.
-- Riesgo de sobreajuste a prompts fijos: los estudios usan prompts fijos ("bright/punchy", 12 prompts de AudioCaps) que pueden no representar distribuciones reales.
-- Los checkpoints de Qwen2-Audio y Qwen2.5-7B derivan de modelos upstream cuyas licencias no se detallan en la model card; la licencia MIT del repositorio no necesariamente cubre los pesos base.
-- El estudio de restauracion SonicMaster no tiene resultados publicados, por lo que no hay evidencia de rendimiento en esa tarea.
-- Riesgo de alucinacion: no evaluado en la informacion proporcionada.
-- Sesgos conocidos: no documentados en la informacion proporcionada.
+- Evaluacion muy reducida: medias descriptivas sobre cuatro fuentes de piano y una sola semilla de muestreo; no hay intervalos de confianza ni pruebas de significacion.
+- El coseno de croma colapsa diferencias de octava, de modo que una buena puntuacion no garantiza fidelidad de registro.
+- Las metricas CLAP miden similitud con el prompt, no calidad musical percibida ni preferencia de oyentes, que quedan sin medir.
+- Jazz trio no obtiene ningun acierto top-1 pese a la mayor mejora de margen; lo-fi hip hop empeora su margen CLAP (-0,0239).
+- La generalizacion a otros instrumentos de entrada distintos del piano no esta medida.
+- La tasa de recorte empeora ligeramente con el LoRA (de 0,0045 % a 0,0206 %).
+- Solo se admiten prompts en ingles.
+- Licencia MIT, pero el modelo base facebook/musicgen-melody puede tener condiciones propias que deben verificarse antes de uso comercial.
+- El reentrenamiento exige el corpus completo y los pesos del modelo base como prerrequisitos separados.
+- Repositorio con 0 descargas y 0 likes, publicado en 2026-12-23: superficie de validacion externa nula.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/AmlMusic89/aml-rl-ablation-checkpoints
-- AudioCaps: https://audiocaps.github.io/
-- AndreasXi/Resonate: https://huggingface.co/AndreasXi/Resonate
-- facebook/musicgen-small: https://huggingface.co/facebook/musicgen-small
-- Qwen/Qwen2-Audio-7B-Instruct: https://huggingface.co/Qwen/Qwen2-Audio-7B-Instruct
-- Dataset SonicMasterDataset: https://huggingface.co/datasets/amaai-lab/SonicMasterDataset
-- Qwen/Qwen2.5-7B-Instruct: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Dataset GSM8K: https://huggingface.co/datasets/openai/gsm8k
-- Dataset UltraFeedback binarized: https://huggingface.co/datasets/trl-lib/ultrafeedback_binarized
-- amaai-lab/SonicMaster: https://huggingface.co/amaai-lab/SonicMaster
-- declare-lab/TangoFlux: https://huggingface.co/declare-lab/TangoFlux
+- Hugging Face: https://huggingface.co/AmlMusic89/aml-rl-ablation-checkpoints
+- Modelo base: https://huggingface.co/facebook/musicgen-melody
+- Modelo CLAP de evaluacion: https://huggingface.co/laion/clap-htsat-unfused
+- Bundle de linea base: results/baseline_eval/baseline_eval_bundle.zip (dentro del repositorio)
+- Bundle de comparacion LoRA: results/lora_comparison/lora_comparison_bundle.zip (dentro del repositorio)
+- Metricas de linea base: results/baseline_eval/metrics.json
+- Metricas de comparacion: results/lora_comparison/comparison_metrics.json
+- Diseno experimental: docs/EXPERIMENT_DESIGN.md
+- Estadisticas del corpus: data/curated_corpus_stats.json
+- Adaptador: checkpoints/lora_decoder_r16/
+- Codigo fuente: src/melody_style_transfer/, scripts/, tests/
+- DEMO de audio: no disponible
+- Paper: no disponible

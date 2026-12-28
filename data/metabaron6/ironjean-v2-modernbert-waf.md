@@ -1,84 +1,84 @@
 # Metabaron6/IronJean-v2-ModernBERT-WAF
 
 ## Resumen
-IronJean v2 es un modelo de clasificacion de texto para seguridad, disenado como Web Application Firewall (WAF) basado en ModernBERT-base (149 millones de parametros). Lo desarrolla el usuario Metabaron6 como investigacion independiente y se publica bajo licencia Apache 2.0. Su proposito es inspeccionar peticiones HTTP completas (metodo, URI, cabeceras y cuerpos de gran tamano) para detectar ataques, anomalias y trafico fuera de distribucion (OOD) en pasarelas de API, hubs financieros y microservicios modernos.
+IronJean-v2-ModernBERT-WAF es un clasificador de texto basado en ModernBERT-base (149 M de parámetros) orientado a la detección de ataques en firewalls de aplicaciones web (WAF). Lo desarrolla el usuario Metabaron6 como investigación independiente y se distribuye con licencia Apache 2.0 en Hugging Face. Su función es analizar peticiones HTTP completas —método, URI, cabeceras y cuerpo— para clasificar tráfico malicioso frente a legítimo en pasarelas REST, endpoints de agentes de IA (MCP, A2A) y entornos bancarios o sanitarios.
 
-El modelo aprovecha la ventana de contexto de 8.192 tokens de ModernBERT (RoPE, Flash Attention y unpadding) junto con chunking por ventana deslizante sensible a sintaxis, lo que permite analizar cargas de hasta mas de 100 KB sin truncar. Incorpora un pipeline anti-evasion con decodificacion recursiva (URL, Base64, Unicode) y una arquitectura de pooling sobre tokens de separacion combinada con una compuerta Helmholtz de energia libre en modo fail-closed para separar trafico conocido de anomalias zero-day.
-
-Es relevante ahora porque cubre mas de 60 protocolos empresariales (GraphQL, MCP, A2A, HL7/FHIR, ISO 20022, SWIFT, X.509, DICOM) y 133 idiomas con mas de 50 sistemas de escritura, y se distribuye en formatos PyTorch y ONNX (FP32, FP16, QUInt8) para despliegue determinista en produccion.
+El modelo aprovecha la ventana de contexto de 8.192 tokens de ModernBERT con atención por ventana deslizante y RoPE, y añade un pipeline de evasión anti-ofuscación (decodificación recursiva de URL, Base64 y Unicode) y una capa de seguridad fuera de distribución (OOD) mediante una puerta de energía libre de Helmholtz. Se entrenó sobre 11 idiomas, aunque el autor declara transferencia zero-shot a 133 idiomas y más de 50 sistemas de escritura. Es relevante porque combina una arquitectura transformer eficiente en contexto largo con clasificación de seguridad de baja latencia, algo poco habitual en modelos WAF abiertos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT-base) con pooling de landmarks vectorizado |
-| Parametros totales | 149.015.810 (~149 M) |
+| Arquitectura | ModernBERT-base (transformer encoder, RoPE, Flash Attention, atención por ventana deslizante) |
+| Parametros totales | 149.015.810 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens con ventana deslizante |
-| Tipos de cuantizacion | ONNX FP32, FP16, QUInt8; CUDA bfloat16 |
-| Idiomas soportados | 11 idiomas entrenados (EN, FR, DE, ES, ZH, JA, KO, HI, TH, AR, RU); cobertura zero-shot citada sobre 133 idiomas y mas de 50 scripts |
+| Longitud de contexto | 8.192 tokens |
+| Tipos de cuantizacion | FP32, FP16, QUInt8; CUDA en bfloat16 |
+| Idiomas soportados | 11 entrenados (EN, FR, DE, ES, ZH, JA, KO, HI, TH, AR, RU); el autor declara transferencia a 133 idiomas y 50+ escrituras |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors, ONNX, PyTorch |
 
 ## Arquitectura y entrenamiento
-Se trata de un encoder transformer derivado de answerdotai/ModernBERT-base, un modelo de 149 millones de parametros con atencion RoPE, Flash Attention y unpadding que extiende la ventana de contexto a 8.192 tokens. Sobre esa base, el autor anade una cabeza de clasificacion con pooling de landmarks vectorizado sobre tokens de separacion, junto a una compuerta Helmholtz de energia libre y entropia de Shannon calibrada por exportacion ONNX (FP32, FP16 y QUInt8) para detectar anomalias fuera de distribucion.
+El modelo parte de `answerdotai/ModernBERT-base`, un transformer encoder de 149 M de parámetros con codificación posicional rotatoria (RoPE), Flash Attention y atención por ventana deslizante, que le permite procesar hasta 8.192 tokens. Sobre esa base, IronJean-v2 añade dos componentes propietarios descritos en la model card: un mecanismo de **Vectorized Landmark Pooling** que agrega la representación a partir de los tokens `[SEP]`, y una **puerta de energía libre de Helmholtz** con enfoque fail-closed para separar tráfico conocido de anomalías fuera de distribución y sondas zero-day.
 
-El entrenamiento se realizo exclusivamente sobre conjuntos de datos open source y sinteticos totalmente depurados, segun declara el autor, como parte de investigacion independiente. El pipeline de preprocesado aplica decodificacion recursiva en varios pases (URL, Base64, ofuscaciones Unicode, canonicalizacion multipart) y anonimizacion de IP y dominios, con paridad entre implementaciones Python y Java. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El pipeline previo a la clasificación incluye decodificación recursiva (URL, Base64, Unicode, canonicalización multipart) y anonimización de IP y dominios, con paridad declarada entre implementaciones en Python y Java. El autor indica que el entrenamiento se realizó exclusivamente con conjuntos de datos abiertos y sintéticos debidamente depurados, como parte de una investigación independiente. No se detallan en la información proporcionada el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron fases de RLHF o DPO.
 
 ## Capacidades
-- Clasificacion de texto orientada a deteccion de ataques en peticiones HTTP completas.
-- Analisis de cuerpos de gran tamano mediante chunking por ventana deslizante sensible a sintaxis, sin truncado.
-- Pipeline anti-evasion: decodificacion recursiva de URL, Base64, Unicode y canonicalizacion multipart.
-- Deteccion de anomalias fuera de distribucion (OOD) y sondas zero-day mediante compuerta Helmholtz en modo fail-closed.
-- Cobertura de mas de 60 protocolos empresariales: REST/JSON, GraphQL, SOAP/SAML, MCP, Google A2A, HL7 v2, FHIR R4, DICOMweb, X.509 PEM, JWKS, ISO 20022, EBICS H005, SWIFT FIN, CFONB, Factur-X, gRPC y OpenAPI.
-- Deteccion de 22 familias de ataques documentadas, CVEs modernas (2024-2026) y tecnicas de evasion.
-- Soporte multilingue: 11 idiomas entrenados y transferencia zero-shot citada sobre 133 idiomas y 50+ sistemas de escritura.
-- Ejecucion determinista en PyTorch y ONNX Runtime (FP32, FP16 en GPU, QUInt8 en CPU).
+- Clasificación binaria o multiclase de peticiones HTTP maliciosas frente a legítimas en pasarelas API.
+- Detección de vectores de ataque agrupados por el autor en 22 familias, con CVE recientes (2024–2026) y técnicas de evasión.
+- Análisis de protocolos empresariales: REST/JSON, GraphQL, SOAP/SAML, gRPC, MCP y Google A2A.
+- Inspección de formatos específicos: HL7 v2, FHIR R4, DICOMweb, X.509 PEM, JWKS, ISO 20022, EBICS H005, SWIFT FIN, CFONB, Factur-X, UBL, STIX, OData y OpenAPI.
+- Pipeline anti-ofuscación con decodificación recursiva de codificaciones URL, Base64 y Unicode y canonicalización multipart.
+- Detección fuera de distribución (OOD) mediante energía libre de Helmholtz y entropía de Shannon binaria como señales de telemetría.
+- Capacidades multilingües: entrenamiento en 11 idiomas y transferencia zero-shot a 133 según el autor.
+- Compatibilidad con PyTorch y ONNX Runtime; endpoints compatibles con text-embeddings-inference.
 
 ## Casos de uso
-- Pasarela de API REST en produccion: el modelo inspecciona metodo, URI, query string, cabeceras y cuerpo completo en una sola pasada de inferencia, actuando como capa WAF previa al enrutado.
-- Proteccion de endpoints de agentes IA (MCP y A2A): clasifica mensajes JSON-RPC, herramientas expuestas y trafico entre agentes para detectar invocaciones maliciosas o inyecciones de prompt en protocolos agenticos.
-- Seguridad en hubs de banca y fintech: analiza trafico ISO 20022, SWIFT FIN, EBICS H005 y Factur-X con deteccion de anomalias OOD para operaciones de pago, aprovechando la cobertura de protocolos financieros.
-- Sanidad: filtrado de trafico HL7 v2, FHIR R4 y DICOMweb en pasarelas hospitalarias para bloquear peticiones fuera de patron o intentos de exfiltracion de datos de pacientes.
-- Deteccion de zero-day en microservicios: la compuerta Helmholtz fail-closed permite rechazar trafico fuera de distribucion con telemetria de energia libre y entropia, util en entornos donde no existen firmas previas.
-- Despliegue en CPU para prevencion en borde: la exportacion ONNX QUInt8 permite ejecutar el clasificador en nodos sin GPU, con latencia de milisegundos segun declara el autor, para proxies inversos o funciones serverless.
-- Analisis de cargas ofuscadas: la decodificacion recursiva multi-pase aborda ataques que combinan URL, Base64 y Unicode para evadir reglas basadas en firmas.
+- **WAF en pasarela API REST**: el modelo recibe la petición HTTP completa (método, URI, cabeceras y cuerpo) hasta 8.192 tokens y emite una puntuación de riesgo para bloquear o permitir; es adecuado porque evita truncar cargas grandes que suelen esconder payloads maliciosos.
+- **Protección de endpoints de agentes de IA (MCP/A2A)**: clasifica mensajes JSON-RPC y llamadas a herramientas frente a inyecciones de prompt o invocaciones no autorizadas, dado el soporte específico declarado para estos protocolos.
+- **Seguridad en banca y fintech**: inspecciona mensajes ISO 20022, SWIFT FIN, EBICS y CFONB en pasarelas de pagos, lo que encaja con el etiquetado de fintech y banking del modelo.
+- **Protección de API sanitarias**: analiza peticiones con payloads HL7 v2, FHIR R4 y DICOMweb en gateways clínicos para bloquear exfiltración de datos o peticiones malformadas.
+- **Detección de anomalías y cero días**: la puerta de energía libre de Helmholtz permite rechazar tráfico fuera de distribución no visto en entrenamiento, útil en hubs expuestos a sondas desconocidas.
+- **Normalización defensiva de entradas**: el pipeline de decodificación recursiva permite usarlo como filtro previo a otros sistemas para neutralizar cargas ofuscadas con URL o Unicode.
+- **Monitorización en tiempo real de tráfico**: al ejecutarse en ONNX con cuantización QUInt8 puede desplegarse en CPU con latencia de milisegundos según el autor, adecuado para inspección inline de alto volumen.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados numericos de benchmarks (MMLU, HumanEval, GSM8K ni metricas de clasificacion concretas) en la informacion disponible. La model card menciona las metricas declaradas en los metadatos (accuracy, f1, precision, recall) y una matriz de compatibilidad en discusiones, pero no incluye cifras.
+No se han publicado resultados numéricos de benchmarks (MMLU, HumanEval, GSM8K ni métricas de clasificación como accuracy, F1, precision o recall) en la información disponible. La model card cita métricas `accuracy`, `f1`, `precision` y `recall` en los metadatos, pero no aporta valores concretos.
 
 ## Requisitos de hardware
-- VRAM estimada: aproximadamente 1 GB en FP32 para el modelo base de 149 M parametros, menos de 1 GB en FP16 y del orden de 200-400 MB en QUInt8; no se aportan cifras oficiales.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; entornos de produccion como A100, H100 o L4 son mas que suficientes para el tamano del modelo.
-- Compatibilidad con GPU consumer: si, cabe holgadamente en RTX 3060, RTX 4060, RTX 4090 y similares, y en CPU mediante ONNX QUInt8.
-- Opciones de despliegue: PyTorch (transformers) y ONNX Runtime (FP32, FP16, QUInt8), con soporte de text-embeddings-inference y endpoints compatibles segun los tags del Hub.
-- Latencia y throughput: el autor declara inspeccion de peticiones completas en milisegundos, pero no se publican cifras de latencia ni throughput por hardware.
+- VRAM en FP32: aproximadamente 0,6 GB para 149 M de parámetros.
+- VRAM en FP16: aproximadamente 0,3 GB.
+- En CPU con cuantización QUInt8: ejecutable sin GPU, con menor huella de memoria.
+- GPU recomendadas: cualquier GPU consumer con más de 2 GB (GTX 1660, RTX 3060, RTX 4090) puede ejecutar el modelo holgadamente por su tamaño reducido; no requiere A100 ni H100.
+- Opciones de despliegue: PyTorch (transformers), ONNX Runtime (FP32, FP16 GPU, QUInt8 CPU) y text-embeddings-inference.
+- Latencia y throughput: no disponibles en la información proporcionada, más allá de la afirmación genérica de "milisegundos" en la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia |
-|---|---|---|---|---|
-| IronJean v2 ModernBERT WAF | ~149 M | 8.192 tokens | Clasificador WAF/seguridad sobre ModernBERT | Apache 2.0 |
-| answerdotai/ModernBERT-base | ~149 M | 8.192 tokens | Encoder general (base del anterior) | Apache 2.0 |
-| Modelos WAF basados en reglas (ModSecurity/CRS) | no disponible | no disponible | Firmas y reglas regex | Apache 2.0 |
-| Clasificadores de seguridad genericos basados en BERT | no disponible | 512 tokens tipicamente | Clasificacion de texto | variable |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| IronJean-v2-ModernBERT-WAF | 149 M | 8.192 | WAF HTTP, seguridad | Apache 2.0 | Hugging Face |
+| ModernBERT-base | 149 M | 8.192 | Encoder generalista | Apache 2.0 | Hugging Face |
+| ModernBERT-large | 395 M | 8.192 | Encoder generalista | Apache 2.0 | Hugging Face |
+| Modelos WAF comerciales (p. ej. ModSecurity con CRS) | no disponible | variable | Basado en reglas | variable | independiente |
 
-No se dispone de datos publicados de benchmarks que permitan una comparativa cuantitativa frente a alternativas; la comparacion se limita a caracteristicas estructurales.
+El autor no proporciona comparaciones cuantitativas con estos modelos en la información disponible.
 
 ## Limitaciones y advertencias
-- No hay benchmarks publicados con cifras verificables; la eficacia declarada (22 familias de ataques, 133 idiomas, 60+ protocolos) procede solo de la model card y no esta respaldada por evaluaciones independientes.
-- El entrenamiento combina datos open source y sinteticos; el rendimiento en trafico real de produccion puede diferir y requiere validacion propia antes de sustituir un WAF basado en firmas.
-- La cobertura multilingue de 133 idiomas es zero-shot sobre 11 idiomas entrenados; la calidad por idioma no esta cuantificada.
-- Riesgo de falsos positivos y negativos en trafico legitimo poco representado; la compuerta Helmholtz en modo fail-closed puede rechazar peticiones validas fuera de la distribucion de entrenamiento.
-- El pipeline anti-evasion solo cubre tecnicas documentadas (URL, Base64, Unicode, multipart); tecnicas no previstas pueden evadir la clasificacion.
-- Los metadatos del Hub indican que el modelo base esta cuantizado (base_model:quantized:answerdotai/ModernBERT-base); conviene verificar la composicion de pesos descargados.
-- Licencia Apache 2.0: uso comercial permitido sin restricciones especificas, pero el autor no ofrece garantias de robustez en produccion.
+- No se publican resultados numéricos de benchmarks de clasificación; la eficacia real en producción no está verificable desde la información disponible.
+- El entrenamiento se realizó con datos sintéticos y abiertos según el autor, sin detalle sobre tamaño ni composición, lo que dificulta evaluar sesgos o cobertura efectiva.
+- La división entre 11 idiomas entrenados y 133 idiomas "benchmarked" puede inducir a error sobre el rendimiento real en idiomas no vistos.
+- La detección OOD mediante energía libre de Helmholtz es un enfoque de investigación; no se detallan tasas de falsos positivos ni calibración en producción.
+- El repositorio ocupa 21,2 GB por la inclusión de múltiples exportaciones (ONNX FP32, FP16, QUInt8, safetensors); conviene seleccionar únicamente el artefacto necesario.
+- Las etiquetas del modelo mencionan decenas de protocolos y estándares, pero no se aportan métricas por protocolo que respalden su cobertura uniforme.
+- La licencia Apache 2.0 permite uso comercial, aunque el autor no ofrece garantías de idoneidad ni soporte.
+- Riesgo de alucinación no aplicable (es un clasificador), pero sí de clasificaciones erróneas en tráfico legítimo con estructuras complejas o legítimamente ofuscado.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/Metabaron6/IronJean-v2-ModernBERT-WAF
-- Playground (Space): https://huggingface.co/spaces/Metabaron6/IronJean-v2-Playground
-- Matriz de compatibilidad: https://huggingface.co/Metabaron6/IronJean-v2-ModernBERT-WAF/discussions/6
-- Calibracion Helmholtz y OOD: https://huggingface.co/Metabaron6/IronJean-v2-ModernBERT-WAF/discussions/5
-- Vectores de ataque soportados: https://huggingface.co/Metabaron6/IronJean-v2-ModernBERT-WAF/discussions/1
-- Modelo base: https://huggingface.co/answerdotai/ModernBERT-base
-- Runtime ONNX: https://onnxruntime.ai/
+- Hugging Face: https://huggingface.co/Metabaron6/IronJean-v2-ModernBERT-WAF
+- Playground: https://huggingface.co/spaces/Metabaron6/IronJean-v2-Playground
+- Matriz de compatibilidad (discusión 6): https://huggingface.co/Metabaron6/IronJean-v2-ModernBERT-WAF/discussions/6
+- Puerta de Helmholtz y calibración OOD (discusión 5): https://huggingface.co/Metabaron6/IronJean-v2-ModernBERT-WAF/discussions/5
+- Vectores de ataque soportados (discusión 1): https://huggingface.co/Metabaron6/IronJean-v2-ModernBERT-WAF/discussions/1
+- Modelo base ModernBERT-base: https://huggingface.co/answerdotai/ModernBERT-base
+- ONNX Runtime: https://onnxruntime.ai/

@@ -2,49 +2,50 @@
 
 ## Resumen
 
-IceWall-8B-GGUF es la distribucion en formato GGUF del modelo IceWall-8B, publicado por el usuario mradermacher a partir del modelo original de Blackfrost-Research. Se trata de una conversion estatica a cuantizacion GGUF pensada para ejecucion local con motores como llama.cpp, Ollama o LM Studio, con un total de 8.489.553.920 parametros (aproximadamente 8,5 mil millones).
+IceWall-8B-GGUF es la distribucion cuantizada en formato GGUF del modelo IceWall-8B, desarrollado por Blackfrost-Research y cuantizado por mradermacher. Se trata de un modelo de decision orientado a ciberseguridad defensiva, con etiquetas que lo asocian a ambitos como seguridad de agentes, seguridad de navegador, seguridad de endpoint, seguridad de cadena de suministro, ingenieria social, inyeccion de prompt, netflow, OCSF y Envoy. Su proposito principal es actuar como "security-decider": un modelo que evalua eventos o conversaciones y emite decisiones estructuradas en un contexto de operaciones de seguridad.
 
-El modelo se etiqueta en el Hub como "decision-model" y "conversational", lo que sugiere que esta orientado a tareas de toma de decisiones y dialogo, aunque la model card disponible no aporta detalles sobre el entrenamiento, la arquitectura interna ni los datos utilizados. El repositorio ocupa 25,3 GB e incluye un conjunto amplio de cuantizaciones (F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K e IQ4_XS), lo que permite desplegarlo desde GPUs de gama alta hasta equipos con recursos muy limitados.
+El modelo base cuenta con 8.489.553.920 parametros (aproximadamente 8,49 mil millones) y se distribuye bajo licencia openmdw-1.1. La cuantizacion facilita su despliegue en entornos con recursos limitados mediante llama.cpp, Ollama o vLLM, ofreciendo un rango amplio de niveles de compresion desde Q2_K (3,5 GB) hasta f16 (17,1 GB). El repositorio completo ocupa 75,9 GB al incluir todas las variantes.
 
-Su relevancia practica reside en que facilita la inferencia local y el despliegue en entornos sin acceso a la API del modelo original, aunque la ausencia de informacion sobre licencia, idiomas y benchmarks limita la evaluacion rigurosa antes de llevarlo a produccion.
+Su relevancia actual radica en la creciente demanda de modelos especializados en seguridad defensiva que puedan integrarse en pipelines de SOC, analisis de trafico de red y agentes autonomos con salidas estructuradas, sin depender de modelos propietarios de gran tamano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 8.489.553.920 (~8,5B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (convert_type: hf, quantize_version: 2) |
+| Arquitectura | No disponible en detalle; etiquetas del Hub mencionan nemotron-3.5 y ministral3 como referencias; el modelo es de tipo transformer conversacional |
+| Parametros totales | 8.489.553.920 (aproximadamente 8,49B) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | Ingles y multilingue (segun etiquetas de la model card) |
+| Licencia | openmdw-1.1 (etiqueta del Hub: license:other con license_name openmdw-1.1) |
+| Formato de pesos | GGUF (cuantizaciones); el modelo base se distribuye en bf16 segun etiquetas |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna del modelo en la documentacion disponible. El unico dato estructural es el recuento de parametros (8.489.553.920), compatible con un transformer de aproximadamente 8,5 mil millones de parametros, pero no se confirma el tipo de arquitectura, la atencion utilizada ni si incorpora mecanismos como atencion lineal o decodificacion especulativa.
+La informacion disponible no detalla la arquitectura interna del modelo base, mas alla de que es un transformer conversacional y de las etiquetas que referencian nemotron-3.5 y ministral3. El modelo esta disenado como un "decision-model" con soporte para "structured-output", lo que sugiere que se ha entrenado o ajustado para emitir salidas estructuradas (posiblemente JSON u otro esquema) orientadas a la toma de decisiones de seguridad. Las etiquetas tambien mencionan "no-dwm", "socbench", "netflow", "ocsf" y "envoy", lo que indica que el entrenamiento o evaluacion pudo incluir dominios de seguridad como flujos de red, estandares OCSF y trafico de proxy Envoy.
 
-Tampoco hay datos sobre el proceso de entrenamiento: numero de tokens, composicion del dataset, tecnicas de alineacion (RLHF, DPO) o fases de ajuste fino. La unica referencia al origen es la model card, que indica que estos son "static quants of https://huggingface.co/Blackfrost-Research/IceWall-8B", es decir, conversiones estaticas del modelo base publicado por Blackfrost-Research, sin modificaciones adicionales mas alla de la cuantizacion. La etiqueta "decision-model" sugiere un ajuste orientado a tareas de decision, pero no se detalla en que consiste dicho ajuste.
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal. La cuantizacion realizada por mradermacher es estatica (quantize_version 2, output_tensor_quantised 1, convert_type hf), y no se ofrecen cuantizaciones con imatrix o weighted en el momento de la publicacion.
 
 ## Capacidades
 
-- Generacion de texto conversacional, segun la etiqueta "conversational" del Hub.
-- Orientacion a tareas de toma de decisiones ("decision-model"), aunque no se especifica el formato de entrada o salida esperado.
-- Compatible con endpoints de inferencia (tag "endpoints_compatible").
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de texto conversacional y emision de decisiones estructuradas ("structured-output").
+- Evaluacion de eventos de ciberseguridad defensiva: etiquetas como security-decider, cybersecurity, defensive-security.
+- Analisis en dominios de seguridad especificos: netflow, OCSF, Envoy, seguridad de agentes, seguridad de navegador, seguridad de endpoint y seguridad de cadena de suministro.
+- Deteccion o manejo de ingenieria social e inyeccion de prompt (segun etiquetas).
+- Capacidades multilingues (segun etiquetas de la model card, aunque la lista explicita de idiomas es "en, multilingual").
+- Compatibilidad con endpoints y herramientas de inferencia (etiquetas endpoints_compatible, vllm, llama-cpp).
+- No se documentan capacidades de vision, audio ni modo de razonamiento explicito (etiquetas think no mencionadas).
 
 ## Casos de uso
 
-- Asistente conversacional local: el modelo puede ejecutarse en equipos sin conexion mediante llama.cpp u Ollama, gestionando dialogos multi-turno en escenarios donde la privacidad de los datos impide usar APIs en la nube.
-- Sistemas de apoyo a la decision: dada su etiqueta "decision-model", puede integrarse en flujos que requieran clasificar opciones o recomendar acciones a partir de contexto textual, siempre que se valide su comportamiento con datos propios.
-- Prototipado rapido en estaciones de trabajo: las cuantizaciones Q4_K_M o Q5_K_M permiten probar el modelo en GPUs de consumo (por ejemplo, RTX 4090) antes de decidir un despliegue mayor.
-- Despliegue en entornos con recursos limitados: las variantes Q3_K_S o Q2_K reducen el peso a unos pocos GB, lo que facilita su uso en portatiles o servidores sin GPU dedicada, a costa de perdida de calidad.
-- Evaluacion comparativa interna: al disponer de 12 cuantizaciones distintas, el equipo puede medir el impacto de la compresion en tareas concretas de su dominio antes de fijar una version para produccion.
-- Chatbot de soporte en intranet: con una cuantizacion Q8_0 o F16 en GPU dedicada, el modelo puede atender consultas internas con baja latencia y sin dependencia de servicios externos.
+- Clasificacion de alertas en un SOC: el modelo puede recibir eventos de seguridad y emitir una decision estructurada (escalar, descartar, investigar) gracias a su orientacion como security-decider y soporte de structured-output.
+- Analisis de flujos de red (netflow): integrado en pipelines que procesan registros de trafico, el modelo puede evaluar patrones y generar decisiones o etiquetas de riesgo.
+- Seguridad de agentes autonomos: dado su enfoque en agent-security y prompt-injection, puede usarse para filtrar o evaluar entradas antes de que lleguen a un agente LLM.
+- Proteccion de navegador y endpoint: evaluacion de eventos de navegacion o telemetria de endpoint para decidir acciones de bloqueo o escalado.
+- Seguridad de cadena de suministro: analisis de artefactos o dependencias con salidas estructuradas para pipelines de CI/CD.
+- Normalizacion y evaluacion de eventos OCSF: el modelo puede procesar registros en este esquema y emitir decisiones consistentes.
+- Filtrado de ingenieria social en comunicaciones: clasificacion de mensajes sospechosos con salida estructurada para sistemas de triaje.
 
 ## Benchmarks y rendimiento
 
@@ -52,44 +53,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun el tamano de 8,5B parametros y la cuantizacion):
-  - F16: ~17 GB de pesos, ~18-20 GB de VRAM con overhead de contexto.
-  - Q8_0: ~9 GB de pesos, ~10-11 GB de VRAM.
-  - Q6_K: ~7 GB de pesos, ~8-9 GB de VRAM.
-  - Q5_K_M / Q5_K_S: ~6 GB de pesos, ~7 GB de VRAM.
-  - Q4_K_M / Q4_K_S: ~5 GB de pesos, ~5,5-6 GB de VRAM.
-  - Q3_K_L / Q3_K_M / Q3_K_S: ~4 GB de pesos, ~4,5-5 GB de VRAM.
-  - Q2_K: ~3 GB de pesos, ~3,5-4 GB de VRAM.
-  - IQ4_XS: ~4,5 GB de pesos, ~5 GB de VRAM.
-- GPU recomendadas: A100 40GB o H100 para F16 con contexto largo; RTX 4090 (24 GB) para F16 o Q8_0; RTX 3090 (24 GB) para Q8_0; RTX 4080/4070 Ti (12-16 GB) para Q6_K o Q5_K_M; RTX 3060 (12 GB) para Q5_K_M o Q4_K_M.
-- Cabe en GPU de consumo: si, desde GPUs de 6-8 GB con cuantizaciones Q4_K_M o inferiores.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF; para F16 tambien vLLM o TGI si el formato se convierte.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia segun cuantizacion (solo pesos, sin contar overhead de contexto): Q2_K ~3,5 GB; Q3_K_S ~4,0 GB; Q3_K_M ~4,3 GB; Q3_K_L ~4,7 GB; IQ4_XS ~4,8 GB; Q4_K_S ~5,1 GB; Q4_K_M ~5,3 GB; Q5_K_S ~6,0 GB; Q5_K_M ~6,2 GB; Q6_K ~7,1 GB; Q8_0 ~9,1 GB; f16 ~17,1 GB.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas para cuantizaciones Q4/Q5 (Q4_K_M recomendado por el autor como "fast, recommended"); Q8_0 requiere ~10 GB o mas; f16 requiere ~18 GB o mas.
+- GPU recomendadas: para cuantizaciones Q4/Q5, RTX 3060 12 GB, RTX 4070, RTX 4090; para Q8_0, RTX 4090 o GPU con 12-16 GB; para f16, A100/H100 o GPU con 24 GB o mas.
+- Opciones de despliegue: llama.cpp, Ollama, vLLM (etiquetas vllm y llama-cpp en el Hub), y cualquier runtime compatible con GGUF.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo, por lo que la comparativa se limita a caracteristicas estructurales frente a alternativas de tamano similar en formato GGUF.
+No se dispone de datos de rendimiento ni de modelos comparables documentados en la informacion proporcionada. Como referencia estructural, el modelo base IceWall-8B podria compararse con otros modelos de ~8B orientados a seguridad, pero no se dispone de datos verificables para establecer una comparativa.
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| IceWall-8B-GGUF | ~8,5B | no disponible | no disponible | GGUF (12 cuantizaciones) | Orientado a decision y conversacion segun tags |
-| Llama 3.1 8B Instruct | 8B | 128K | Llama 3.1 Community License | GGUF, safetensors | Ampliamente documentado y con benchmarks publicos |
-| Mistral 7B Instruct v0.3 | 7,2B | 32K | Apache 2.0 | GGUF, safetensors | Licencia permisiva y ecosistema maduro |
-| Qwen2.5 7B Instruct | 7,6B | 128K | Apache 2.0 (variantes) | GGUF, safetensors | Buen rendimiento multilingue y en codigo |
-
-La comparativa de rendimiento no es posible con la informacion disponible; las alternativas citadas cuentan con benchmarks publicos y licencias explicitas, mientras que IceWall-8B carece de ambos datos.
+| IceWall-8B-GGUF | 8,49B | No disponible | openmdw-1.1 | GGUF (12 cuantizaciones) | Especializado en seguridad defensiva |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No se dispone de datos |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; no hay informacion sobre los datos de entrenamiento ni evaluaciones de sesgo.
-- Riesgo de alucinacion: no cuantificado; al no haber benchmarks ni evaluaciones publicadas, debe validarse en el dominio de uso antes de produccion.
-- Limitaciones de contexto o idioma: no disponible; se desconoce la ventana de contexto y los idiomas soportados.
-- Restricciones de licencia: la licencia no esta indicada, lo que impide confirmar si el uso comercial esta permitido; es imprescindible consultar el modelo original (Blackfrost-Research/IceWall-8B) antes de cualquier despliegue comercial.
-- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) pueden degradar notablemente la calidad; se recomienda validar cada variante en la tarea objetivo.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado en la misma fecha, lo que indica una publicacion muy reciente y sin validacion comunitaria.
-- El autor de la conversion (mradermacher) no es el desarrollador original del modelo; los problemas de calidad o licencia deben resolverse con Blackfrost-Research.
+- Riesgo de alucinacion inherente a modelos de 8B; especialmente critico en decisiones de seguridad donde un falso negativo o positivo puede tener consecuencias operativas.
+- No se documentan sesgos conocidos, pero el modelo esta entrenado principalmente para dominios de seguridad y en ingles/multilingue sin detalle de cobertura.
+- La licencia openmdw-1.1 debe revisarse antes de uso comercial; el Hub la etiqueta como "other" con license_name openmdw-1.1, por lo que las condiciones exactas no se detallan en la informacion disponible.
+- No se dispone de longitud de contexto documentada, lo que limita la planificacion de despliegues con ventanas largas.
+- Las cuantizaciones Q2_K y Q3 pueden degradar significativamente la calidad; el autor recomienda Q4_K_S o Q4_K_M para uso general.
+- No hay cuantizaciones weighted/imatrix disponibles en la publicacion.
+- El pipeline de la model card figura como "no disponible", lo que puede indicar que la etiqueta de pipeline no esta configurada correctamente en el Hub.
+- No se dispone de benchmarks publicados que validen el rendimiento en tareas de seguridad concretas.
+- El modelo no dispone de documentacion sobre modo de razonamiento explicito, vision o audio.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/IceWall-8B-GGUF
-- Modelo original: https://huggingface.co/Blackfrost-Research/IceWall-8B
+- Hugging Face: https://huggingface.co/mradermacher/IceWall-8B-GGUF
+- Modelo base: https://huggingface.co/Blackfrost-Research/IceWall-8B
+- Pagina de resumen del cuantizador: https://hf.tst.eu/model#IceWall-8B-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y solicitudes de modelos: https://huggingface.co/mradermacher/model_requests

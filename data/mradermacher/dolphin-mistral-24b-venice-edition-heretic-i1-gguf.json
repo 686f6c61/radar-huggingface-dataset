@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Dolphin-Mistral-24B-Venice-Edition-heretic-i1-GGUF",
+  "slug": "mradermacher-dolphin-mistral-24b-venice-edition-heretic-i1-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Dolphin-Mistral-24B-Venice-Edition-heretic-i1-GGUF",
+  "created_at": "2026-08-06T15:03:23.000Z",
+  "updated_at": "2026-12-28T02:52:56.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "heretic",
+    "uncensored",
+    "decensored",
+    "abliterated",
+    "en",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "imatrix",
+    "conversational"
+  ],
+  "likes": 6,
+  "downloads_30d": 1244,
+  "trending_score": 0,
+  "parameters": 23572403200,
+  "parameters_human": "23.57B",
+  "storage_bytes": 253555309248,
+  "storage_human": "253.6 GB",
+  "context_length": 131072,
+  "base_model": "Yingyaeliae/Dolphin-Mistral-24B-Venice-Edition-heretic",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,49 +2,48 @@
 
 ## Resumen
 
-`robinsonbonilha/ilha-ia-gemma4-e2b` es un ajuste fino mediante LoRA sobre el modelo base `google/gemma-4-E2B-it`, publicado por el usuario robinsonbonilha en Hugging Face bajo licencia Apache 2.0. El objetivo es especializar el modelo en la generacion de intervenciones breves en portugues de los habitantes de una isla ambientada en 1820, destinadas a un videojuego que ejecuta la inferencia de forma local en un telefono movil.
+ilha-ia-gemma4-e2b es un ajuste fino mediante LoRA del modelo google/gemma-4-E2B-it, publicado por el usuario robinsonbonilha en formato GGUF con cuantizacion Q4_K_M. El objetivo declarado es generar intervenciones breves en portugues para los habitantes de una isla ambientada en 1820, dentro de un videojuego que ejecuta la inferencia de forma local en un telefono movil. La version v6 del ajuste anade la capacidad de leer lo que dice el jugador y responder en una sola linea con el esquema tipo, destinatario, contenido, acompanante y momento.
 
-El modelo se distribuye unicamente en formato GGUF con cuantizacion Q4_K_M, y el repositorio ocupa aproximadamente 3,4 GB, lo que lo hace viable en dispositivos con recursos limitados. Segun los metadatos del Hub, el checkpoint contiene 4.647.450.147 parametros, aunque el modelo base pertenece a la familia Gemma 4 E2B, lo que sugiere que el dato de parametros corresponde a los pesos almacenados y no necesariamente a los parametros activos.
+El modelo hereda la arquitectura y el entrenamiento del checkpoint base de Google, sobre el que se aplica un entrenamiento supervisado con frases y conversaciones ficticias generadas por otros modelos abiertos (Gemma 4 y Qwen 3.5). No se documentan en la model card ni el numero de pasos de entrenamiento ni los hiperparametros del LoRA. La licencia declarada es Apache 2.0, coherente con el modelo base.
 
-Su relevancia radica en el caso de uso: un ajuste muy acotado (roleplay historico en portugues) pensado para integrarse en un bucle de juego con un verificador externo que comprueba cada linea generada. No es un modelo generalista, sino un componente de una arquitectura de producto concreta.
+Su relevancia es acotada pero practica: demuestra un patron de despliegue de IA conversacional en edge (movil) con un modelo pequeno cuantizado a 4 bits, orientado a un caso de uso muy especifico (dialogo de personajes con respuestas de una linea y atributos estructurados) y con un verificador externo que valida cada respuesta antes de mostrarla al jugador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de la familia Gemma 4, familia E2B) |
-| Parametros totales | 4.647.450.147 (metadatos del Hub); parametros activos no disponibles |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M |
-| Idiomas soportados | portugues (pt) |
+| Arquitectura | Transformer decoder-only heredada de google/gemma-4-E2B-it (originalmente denominada E2B, pensada para ejecucion en dispositivo) |
+| Parametros totales | No disponible (la model card no declara el numero de parametros) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_K_M (GGUF); no se declaran otras cuantizaciones en el repositorio |
+| Idiomas soportados | Portugues (pt) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino con LoRA sobre `google/gemma-4-E2B-it`. La model card no detalla la arquitectura del modelo base (transformer denso, MoE u otra variante), ni el numero de tokens de entrenamiento, ni el rango y alpha del adaptador LoRA, ni si se aplicaron etapas de RLHF, DPO o similar. Tampoco se especifica el procedimiento de fusion del adaptador ni la herramienta de conversion a GGUF.
+El modelo parte de google/gemma-4-E2B-it, un checkpoint de la familia Gemma 4 de Google disenado para ejecucion eficiente en dispositivos con recursos limitados. Sobre ese checkpoint se ha aplicado un ajuste fino con LoRA (Low-Rank Adaptation), segun indica la propia model card. No se especifican en la documentacion disponible el rango del LoRA, la tasa de aprendizaje, el numero de epocas ni el volumen de datos de ajuste.
 
-El dato de entrenamiento mas relevante es la composicion del dataset: los ejemplos consisten en conversaciones ficticias generadas por otro modelo abierto, Gemma 4 26B, y no en material escrito por humanos. El autor advierte explicitamente de que los personajes pueden inventar detalles, y que en el juego un verificador comprueba cada linea emitida. Esta combinacion (datos sinteticos de un modelo mayor, destilados hacia uno menor y especializado) es la innovacion practica del ajuste: reduce el coste de inferencia manteniendo un estilo de habla concreto.
+Los datos de entrenamiento son conversaciones y frases ficticias generadas sinteticamente con otros modelos abiertos (Gemma 4 y Qwen 3.5), orientadas al registro linguistico de habitantes de una isla en 1820 y a respuestas cortas. La version v6 incorpora ademas ejemplos para leer la intervencion del jugador y producir una linea estructurada con cinco campos: tipo, para quien, que, con quien y cuando. El autor advierte de que los personajes pueden inventar detalles y que un verificador externo valida cada linea dentro del juego, un patron de salvaguarda que no forma parte del modelo en si.
 
 ## Capacidades
 
-- Generacion de texto conversacional en portugues, orientada a intervenciones cortas de personajes.
-- Roleplay con estilo y registro propios de una ambientacion historica (isla, ano 1820).
-- Dialogo multi-turno dentro del bucle de conversacion del juego.
-- Inferencia local en dispositivo movil gracias al formato GGUF Q4_K_M.
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento (etiquetas think).
-- Multilingue: el modelo declara unicamente portugues; no hay evidencia de transferencia a otros idiomas.
+- Generacion de texto conversacional en portugues, con respuestas cortas de una linea adecuadas a dialogo de personajes.
+- Interpretacion de la intervencion del jugador para extraer atributos estructurados (tipo, destinatario, contenido, acompanante y momento) en la version v6.
+- Uso previsto como componente de roleplay y simulacion de personajes no jugadores en un juego.
+- Ejecucion local en dispositivo movil mediante GGUF Q4_K_M.
+- Compatible con endpoints (etiqueta endpoints_compatible del repositorio).
+- No se documentan capacidades de tool calling, uso de agentes, vision, audio ni modo de razonamiento extendido; si el modelo base las tiene, no estan verificadas en este ajuste.
 
 ## Casos de uso
 
-- Dialogo de PNJ en videojuegos moviles: el modelo genera lineas breves de los habitantes de la isla en portugues, con la cuantizacion Q4_K_M pensada para ejecucion en el propio telefono.
-- Prototipado rapido de narrativa interactiva: al estar especializado en un unico registro, permite iterar sobre guiones y personajes sin coste de API.
-- Verificacion asistida en pipelines de contenido: el autor menciona un verificador que valida cada fala antes de mostrarla, un patron aplicable a sistemas donde se filtra la salida del modelo.
-- Educacion y simulacion historica: recreacion de conversaciones con personajes de 1820 para talleres o museos interactivos en portugues.
-- Generacion de variantes de dialogo en produccion de contenido: lineas de personajes para guiones o doblaje en portugues con un coste de inferencia minimo.
-- Investigacion sobre destilacion sintetica: caso practico de como un modelo de 26B puede generar datos para ajustar un modelo de 2B efectivos en una tarea cerrada.
-- Despliegue offline en kioscos o dispositivos sin conectividad: el formato GGUF y la licencia Apache 2.0 facilitan la distribucion en ferias o instalaciones.
+- Dialogo de personajes no jugadores en videojuegos moviles: el modelo genera lineas de una sola frase con el registro de un habitante de la isla en 1820, ejecutandose en el propio telefono con un GGUF Q4_K_M y sin depender de la nube.
+- Generacion de respuestas verificables en juegos de simulacion sociales: la salida en una linea con los campos tipo, destinatario, contenido, acompanante y momento permite que un verificador externo compruebe coherencia antes de mostrarla, reduciendo el impacto de las alucinaciones.
+- Prototipado rapido de modulos de roleplay en portugues: el ajuste sirve como referencia para disenar LoRA tematicos sobre modelos pequenos y evaluar su calidad con un conjunto de validacion propio.
+- Sistemas de NPCs en experiencias educativas o narrativas interactivas: el estilo breve y en portugues encaja en escenas donde el texto debe caber en una burbuja de dialogo en pantalla.
+- Evaluacion de inferencia en movil con llama.cpp o bindings equivalentes: el repositorio funciona como caso practico para medir latencia y memoria de un modelo cuantizado a 4 bits en Android o iOS.
+- Generacion de texto corto con restricciones de tono y epoca: puede reutilizarse como muestrario de como condicionar respuestas muy breves y con vocabulario de epoca mediante ajuste fino.
 
 ## Benchmarks y rendimiento
 
@@ -52,36 +51,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio GGUF Q4_K_M ocupa aproximadamente 3,4 GB, por lo que se requiere del orden de 3,5-4 GB de memoria para cargar los pesos, mas el margen del contexto.
-- Cabe en GPU de consumo: si, en tarjetas con al menos 6-8 GB de VRAM (RTX 3060, RTX 4060, RTX 4070, RTX 4090).
-- Cabe en dispositivos moviles: es el objetivo declarado del autor; no se especifican modelos de telefono ni requisitos de RAM.
-- GPU de datacenter (A100, H100, L40S): sobredimensionadas para este checkpoint, aunque validas para servir en lotes.
-- Opciones de despliegue: llama.cpp, Ollama y cualquier runtime compatible con GGUF; tambien servidores Hugging Face con endpoints compatibles, segun los tags del Hub.
+- VRAM estimada: no disponible de forma explicita; el repositorio ocupa 6,9 GB, pero ese tamano incluye los ficheros del repositorio y no permite inferir de forma fiable la memoria de inferencia.
+- El modelo esta pensado para ejecutarse en un telefono movil en formato GGUF Q4_K_M, segun la model card.
+- GPU recomendadas: no disponibles. Por su orientacion a dispositivo, no se proponen A100, H100 ni tarjetas de escritorio concretas.
+- Cabe en GPU de consumo: no confirmado en la documentacion; por el prefijo E2B del modelo base es plausible en GPUs de gama media-baja y en CPU, pero no hay datos verificados en esta ficha.
+- Opciones de despliegue: llama.cpp y software compatible con GGUF; el tag endpoints_compatible indica compatibilidad con endpoints tipo servidor de inferencia.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| robinsonbonilha/ilha-ia-gemma4-e2b | 4.647.450.147 (metadatos Hub) | no disponible | no disponible | Apache 2.0 | GGUF Q4_K_M en el Hub |
-| google/gemma-4-E2B-it (base) | no disponible | no disponible | no disponible | Apache 2.0 | pesos base en el Hub |
-| Gemma 4 26B (generador de datos) | no disponible | no disponible | no disponible | no disponible | citado por el autor como origen de los datos sinteticos |
-| Alternativas de roleplay en portugues de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| ilha-ia-gemma4-e2b | No disponible | No disponible | Roleplay en portugues, respuestas de una linea, GGUF Q4_K_M | Apache 2.0 | Hugging Face, 845 descargas |
+| google/gemma-4-E2B-it | No disponible en esta informacion | No disponible | Modelo base instruction-tuned multiuso | Apache 2.0 | Hugging Face (modelo base) |
+| Gemma 4 (familia) | No disponible | No disponible | Modelos abiertos de Google para texto | Apache 2.0 | Hugging Face |
+| Qwen 3.5 | No disponible | No disponible | Modelos abiertos generalistas usados para generar datos sinteticos | No disponible en esta informacion | Hugging Face |
 
-No hay datos publicados de benchmarks ni de contexto que permitan una comparacion cuantitativa; la comparacion se limita a licencia, formato y procedencia.
+Los dos unicos comparables directamente citados son el modelo base, del que este ajuste hereda arquitectura y licencia, y Qwen 3.5, empleado solo como generador de datos de entrenamiento. No hay datos comparativos de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Datos de entrenamiento sinteticos generados por otro modelo abierto: el autor asume que los personajes pueden inventar detalles, por lo que no es fiable sin un verificador de salida.
-- Riesgo de alucinacion elevado en el papel de personaje: el propio autor recomienda validar cada linea antes de mostrarla.
-- Cobertura linguistica limitada al portugues; no hay evidencia de rendimiento en castellano u otros idiomas.
-- Sin datos publicados de contexto, arquitectura interna ni evaluaciones; el uso en produccion requiere pruebas propias.
-- El modelo esta ajustado para un unico registro y ambientacion; no es adecuado como asistente general.
-- Licencia Apache 2.0: permite uso comercial, pero el despliegue debe cumplir tambien las condiciones del modelo base `google/gemma-4-E2B-it`, que no se detallan en la informacion disponible.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validacion de la comunidad.
-- Etiqueta `endpoints_compatible` en el Hub: no se detalla la configuracion de prompt recomendada ni la plantilla de chat.
+- El ajuste esta restringido al portugues; no se garantiza un comportamiento correcto en castellano u otros idiomas.
+- La model card advierte de que los personajes pueden inventar detalles; el autor delega la verificacion en un sistema externo dentro del juego.
+- Los datos de entrenamiento son frases y conversaciones ficticias generadas por otros modelos abiertos, con los sesgos y artefactos propios de datos sinteticos.
+- No se documentan hiperparametros de entrenamiento, evaluacion ni conjunto de validacion, por lo que el comportamiento fuera del caso de uso previsto es incierto.
+- El alcance de parametros del repositorio no esta verificado; no debe inferirse tamano de pesos ni VRAM a partir del tamano del repo (6,9 GB).
+- Licencia Apache 2.0 declarada, pero conviene revisar las condiciones del modelo base google/gemma-4-E2B-it antes de un uso comercial.
+- El modelo tiene 0 likes y 845 descargas; es un ajuste personal pequeno, sin senales de mantenimiento continuado.
+- No se ha verificado compatibilidad con tool calling, agentes u otras capacidades del modelo base en este ajuste.
 
 ## Enlaces
 
-- [robinsonbonilha/ilha-ia-gemma4-e2b en Hugging Face](https://huggingface.co/robinsonbonilha/ilha-ia-gemma4-e2b)
-- [Modelo base: google/gemma-4-E2B-it](https://huggingface.co/google/gemma-4-E2B-it)
+- Hugging Face: https://huggingface.co/robinsonbonilha/ilha-ia-gemma4-e2b
+- Modelo base: https://huggingface.co/google/gemma-4-E2B-it

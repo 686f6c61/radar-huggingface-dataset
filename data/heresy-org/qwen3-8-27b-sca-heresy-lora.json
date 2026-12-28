@@ -1,0 +1,76 @@
+{
+  "schema": 2,
+  "id": "heresy-org/Qwen3.8-27B-SCA-heresy-LoRA",
+  "slug": "heresy-org-qwen3-8-27b-sca-heresy-lora",
+  "author": "heresy-org",
+  "url": "https://huggingface.co/heresy-org/Qwen3.8-27B-SCA-heresy-LoRA",
+  "created_at": "2026-12-27T22:39:34.000Z",
+  "updated_at": "2026-12-27T22:39:38.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "heretic",
+    "uncensored",
+    "decensored",
+    "abliterated",
+    "image-text-to-text",
+    "base_model:Qwen/Qwen3.8-27B",
+    "base_model:finetune:Qwen/Qwen3.8-27B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 8688384,
+  "storage_human": "9 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.8-27B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Heresy - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Heresy",
+      "snippet": "Heresy is any belief or theory that is strongly at variance with established beliefs or customs, particularly the accepted beliefs or …"
+    },
+    {
+      "title": "Hérésie — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/H%C3%A9r%C3%A9sie",
+      "snippet": "On trouve parmi les auteurs soutenant cette thèse ː (en) Malcolm Lambert, Medieval Heresy: Popular Movements from the Gregorian …"
+    },
+    {
+      "title": "HERESY",
+      "url": "https://www.heresy.ltd/",
+      "snippet": "HERESY is a brand that produces seasonal clothing collections influenced by the research and exploration of Folklore."
+    },
+    {
+      "title": "Définitions : hérésie - Dictionnaire de français Larousse",
+      "url": "https://www.larousse.fr/dictionnaires/francais/h%c3%a9r%c3%a9sie/39663",
+      "snippet": "They that approve a private opinion call it opinion ; but they that dislike it, heresy. Leviathan, I, 11 François Mauriac (Bordeaux 1885 …"
+    },
+    {
+      "title": "Heresy | Definition, History, & Examples | Britannica",
+      "url": "https://www.britannica.com/topic/heresy",
+      "snippet": "Nov 19, 2026 · Heresy, theological doctrine or system rejected as false by ecclesiastical authority. In Christianity, the church …"
+    }
+  ]
+}

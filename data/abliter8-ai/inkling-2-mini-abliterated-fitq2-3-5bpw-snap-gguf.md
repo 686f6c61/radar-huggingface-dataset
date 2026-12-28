@@ -1,91 +1,98 @@
 # abliter8-ai/Inkling-2-Mini-abliterated-FITQ2-3.5bpw-SNAP-GGUF
 
 ## Resumen
+Inkling 2 Mini es un modelo de lenguaje de arquitectura mixture-of-experts (MoE) desarrollado por Thinking Machines, con aproximadamente 26.390 millones de parametros y una ventana de contexto configurada de 1.048.576 tokens. Acepta texto e imagenes como entrada, por lo que su pipeline declarado en el Hub es image-text-to-text.
 
-Inkling-2-Mini-abliterated-FITQ2-3.5bpw-SNAP-GGUF es un paquete de pesos cuantizados en formato GGUF, derivado del checkpoint `abliter8-ai/Inkling-2-Mini-abliterated-FITQ2-3.5bpw` y publicado por el usuario abliter8-ai. El nombre indica una asignación de 3.5 bits por peso (bpw) heredada del checkpoint padre, un proceso de "abliteration" (eliminación de direcciones de rechazo en el espacio de activaciones) y una exportación SNAP-GGUF orientada a dispositivos con soporte de la extensión `inkling2_loop` en llama.cpp, presumiblemente plataformas Snapdragon.
+Esta ficha corresponde a una exportacion cuantizada de terceros: `abliter8-ai/Inkling-2-Mini-abliterated-FITQ2-3.5bpw-SNAP-GGUF`. El punto de partida es el build abliterado de 3MPER0RR (orientado a reducir rechazos), y sobre el se recipe el checkpoint FITQ 2.0 a 3,5 bits por peso en formato GGUF para el motor snapFIT sobre maquinas con Snapdragon X.
 
-El repositorio contiene 8 shards GGUF que en conjunto ocupan 27.8 GB, con pesos nativos de 25.909 GiB y una mezcla declarada de 478 tensores en F32 y 226 en Q8_0. Los metadatos del Hub atribuyen al modelo 26.070.385.152 parámetros completos (~26.000 millones). La model card indica una comprobación de carga en CPU en x86-64 con decodificación greedy que devolvió el resultado 62 para la operación 37 + 25, pero no documenta latencias, memoria ni rendimiento en Snapdragon.
-
-Es relevante ahora porque muestra una práctica emergente: cadenas de cuantización específicas para hardware móvil (SNAP-GGUF) con exportaciones mixtas F32/Q8_0 y nombres que codifican la asignación de bits del checkpoint padre. Sin embargo, la información pública disponible es mínima: no consta licencia, idiomas, arquitectura base ni benchmarks, lo que limita seriamente su evaluación para producción.
+La relevancia de esta publicacion reside en el ahorro de memoria: un MoE de 26.390 millones de parametros empaquetado en 25,91 GiB permite despliegues locales con memoria unificada de 32 GB, convirtiendo una ventana de 1M de tokens en un escenario practico, aunque con las reservas de calidad que implica una cuantizacion de 3,5 bpw y una edicion abliterada.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre del paquete sugiere soporte de `inkling2_loop` en llama.cpp) |
-| Parametros totales | 26.070.385.152 (~26.000 millones) segun metadatos del Hub |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 y F32 (478 tensores F32, 226 tensores Q8_0); asignacion nominal del paquete: 3.5 bpw |
+| Arquitectura | MoE en bucle (la card indica `inkling2_loop` y un total de 26,7B; el modelo base se describe como Mixture-of-Experts; la descripcion de la model card de abliter8-ai indica "looped-MoE") |
+| Parametros totales | 26.070.385.152 (~26,07B segun metadatos del Hub; la model card citada indica 26,39B) |
+| Parametros activos | 8 expertos enrutados de 128 por capa de expertos; numero de parametros activos no disponible |
+| Longitud de contexto | 1.048.576 tokens configurados (36.864 tokens en la ejecucion registrada) |
+| Tipos de cuantizacion | FITQ 2.0 a 3,5 bpw (padre); el GGUF exportado contiene 478 tensores F32 y 226 tensores Q8_0; descarga de 25,91 GiB |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (8 shards, 27.8 GB en el repo; 25.909 GiB de pesos nativos) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF particionado en 8 shards (`inkling2_loop`), archivos con Git LFS |
 
 ## Arquitectura y entrenamiento
+Inkling 2 Mini es un modelo de lenguaje con arquitectura mixture-of-experts: 128 expertos enrutados en cada capa de expertos, de los cuales se seleccionan 8 por token. La model card describe el checkpoint base como un MoE en bucle (looped-MoE) y asigna al export GGUF la arquitectura `inkling2_loop`. El modelo recibe texto e imagenes y su ventana esta configurada a 1.048.576 tokens.
 
-La información disponible no describe la arquitectura del modelo base: no se indica si es un transformer denso, MoE híbrido o una variante con bucles recurrentes, aunque el requisito de una build de llama.cpp con soporte `inkling2_loop` y el nombre de la familia "Inkling-2" apuntan a una arquitectura propia que requiere kernel específico. Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO.
-
-Lo que sí se detalla es el proceso de cuantización: el paquete deriva de un checkpoint ya cuantizado y abliterado (`Inkling-2-Mini-abliterated-FITQ2-3.5bpw`), y la model card advierte explícitamente de que la codificación nativa del paquete (mezcla de F32 y Q8_0) puede alterar la calidad, y que las métricas de perplejidad y divergencia KL del checkpoint padre aplican solo a ese checkpoint, no a esta exportación. También se indica que la verificación realizada fue una carga completa de los shards por el loader de CPU y una generación greedy en x86-64 (37 + 25 = 62), sin mediciones de velocidad ni de margen de memoria en Snapdragon.
+No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre etapas de alineacion como RLHF o DPO. Tampoco se detalla en la informacion proporcionada si las tecnicas de decodificacion especulativa o atencion lineal forman parte del diseno. Si se documenta el pipeline de cuantizacion: partir del checkpoint BF16 abliterado de 3MPER0RR, aplicar FITQ 2.0 a 3,5 bpw y exportar a Q8_0 en GGUF, con verificacion greedy en CPU x86-64.
 
 ## Capacidades
-
-- Generación de texto conversacional: el tag `conversational` del Hub y el nombre de la familia indican un uso principal como modelo de chat y generación de texto.
-- Compatibilidad con endpoints: el tag `endpoints_compatible` indica que el repositorio sigue el formato esperado por Hugging Face Endpoints.
-- Ejecución local con llama.cpp: los pesos están en GGUF y la model card exige una build con soporte `inkling2_loop` para cargar el archivo `...-00001-of-00008.gguf`.
-- Integridad verificable: el repositorio incluye `SHA256SUMS` para comprobar los shards con `sha256sum -c`.
-- Ajuste de rechazo ("abliterated"): la variante abliterada elimina parcialmente las direcciones de activación asociadas a rechazos, lo que reduce las negativas por política en el checkpoint padre.
-- No consta soporte documentado de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de razonamiento (etiquetas think).
-- Capacidades multilingües: no disponible.
+- Generacion de texto conversacional en un pipeline declarado como image-text-to-text.
+- Procesamiento conjunto de texto e imagenes (entrada multimodal en el pipeline; los detalles de soporte visual no estan disponibles).
+- Razonamiento y verificacion aritmetica basica: la prueba greedy `"What is 37 + 25? Reply with only the number."` devuelve `62`.
+- Ventana de contexto de 1.048.576 tokens configurados, adecuada para documentos y sesiones de muy largo alcance.
+- Reduccion de rechazos por la edicion abliterada aplicada en el modelo base de 3MPER0RR.
+- Soporte de tool calling / function calling: no disponible en la informacion.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
+- Capacidades multilingues: no disponible en la informacion.
+- Modo de razonamiento extendido (etiquetas think), audio u otras modalidades: no disponible en la informacion.
 
 ## Casos de uso
-
-- Chat local en equipos de escritorio: el paquete se carga con llama.cpp en x86-64 (así lo demuestra la comprobación de la model card) y permite ejecutar un modelo de 26.000 millones de parámetros en un entorno conversacional sin depender de la nube, siempre que se disponga de memoria suficiente para los 25.909 GiB de pesos y para el KV cache.
-- Inferencia en plataformas Snapdragon: la estructura SNAP-GGUF con extensión `inkling2_loop` está orientada a aceleración en dispositivos Snapdragon, donde el objetivo del paquete es reducir la huella respecto a pesos sin cuantizar, aunque el propio autor indica que velocidad y memoria en ese hardware están sin medir.
-- Evaluación de la cadena de cuantización: investigadores que estudien el efecto acumulado de abliteration más cuantización FITQ2 (3.5 bpw) más re-exportación Q8_0/F32 pueden reproducir la comprobación de integridad (SHA256SUMS) y comparar perplexidad y divergencia KL frente al checkpoint padre.
-- Investigación de modelos sin filtros de rechazo: al tratarse de una variante abliterada, es adecuada para estudiar el comportamiento de los modelos antes y después de eliminar direcciones de rechazo, y para medir el coste en calidad asociado al proceso.
-- Prototipado de asistentes conversacionales con llama.cpp como backend: si la aplicación ya usa llama.cpp, este paquete se integra sin capa de conversión adicional, a condición de compilar la versión con soporte `inkling2_loop`.
-- Verificación de despliegue y distribución: los 8 shards y el archivo de checksums sirven como ejemplo de empaquetado reproducible para distribuir checkpoints grandes en entornos con ancho de banda limitado o con requisitos de integridad.
+- Analisis de codigo y revision de repositorios completos: con 1.048.576 tokens de contexto configurados, el modelo puede cargar ficheros y arboles de dependencias en una sola pasada; conviene usar el contexto real validado (36.864 tokens en la ejecucion registrada) como referencia operativa.
+- Asistente de documentacion tecnica: consumo de manuales extensos y continuidad de conversacion multi-turno gracias a la ventana larga, con un punto de despliegue en portatiles ARM.
+- Clasificacion y enrutado de contenido con rechazos reducidos: la edicion abliterada encaja en tareas de moderacion asistida o clasificacion de textos sensibles donde el modelo original rechazaria la consulta; requiere revision humana.
+- Prototipado en estaciones con Snapdragon X: el paquete GGUF de 25,91 GiB y el motor snapFIT permiten ejecucion local en dispositivos con 32 GB de memoria unificada, sin necesidad de GPU dedicada de gran VRAM.
+- Extraccion de informacion sobre documentos largos: resumen y respuesta sobre actas, expedientes o informes de cientos de paginas, aprovechando la ventana configurada y la cuantizacion para contener el consumo de memoria.
+- Inferencia asistida por imagenes (pipeline image-text-to-text): captura de pantalla a descripcion y respuesta contextual, siempre que se conozca su calidad real; los datos de soporte visual de este export no estan disponibles.
+- Demo y evaluacion offline con integridad verificable: los shards y `measurements.json` estan fijados en `SHA256SUMS`, lo que permite auditorias reproducibles antes de servir el modelo.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de tipos MMLU, HumanEval o GSM8K en la informacion disponible. Los unicos datos cuantitativos facilitados son metricas de cuantizacion y una prueba funcional:
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-La model card tampoco aporta perplejidad, divergencia KL, latencia ni throughput; solo documenta una prueba funcional de carga en CPU x86-64 con la salida 62 para 37 + 25. El autor advierte de que las métricas del checkpoint padre no son trasladables a esta exportación.
+| Metrica | Valor |
+|---|---|
+| Perplejidad (FITQ 2.0, 3,5 bpw, padre) | 5,4853 |
+| Perplejidad de referencia BF16 | 5,5891 |
+| KLD medio (padre) | 0,0394 |
+| KLD mediana (padre) | 0,0173 |
+| KLD p90 (padre) | 0,0898 |
+| Prueba greedy (37 + 25) | 62 (correcto) |
+| Shards del GGUF exportado | 8 (`inkling2_loop`) |
+| Tensiones F32 / Q8_0 | 478 / 226 |
 
 ## Requisitos de hardware
-
-- VRAM/RAM para inferencia: el propio paquete ocupa 25.909 GiB en pesos nativos, sobre un repo de 27.8 GB; hay que sumar buffers de runtime y KV cache. Con ese tamaño, no cabe en GPU de consumo (24 GB o menos) ni en configuraciones de escritorio con 32 GB de RAM, salvo uso de memoria virtual o offload parcial muy agresivo.
-- GPU recomendadas: no hay datos publicados; por volumen de pesos, un despliegue íntegro en GPU exige un acelerador con más de 28-32 GB de VRAM, como A100 40/80 GB, H100 o configuraciones multi-GPU. La model card describe la carga en CPU, no en GPU.
-- GPU de consumo: no cabe en RTX 4090, RTX 3090 ni tarjetas de 16 GB; tampoco cabe en una CPU de escritorio convencional de 32 GB sin hacer offload de pesos a disco.
-- Opciones de despliegue: llama.cpp (obligatorio, con soporte `inkling2_loop`), y utilidades que acepten GGUF derivadas de llama.cpp. No se mencionan vLLM, TGI ni Ollama en la información disponible.
-- Latencia y throughput: no disponible. La model card declara explícitamente que la velocidad y el margen de memoria en Snapdragon no están medidos.
+- VRAM o memoria unificada estimada: 25,91 GiB de pesos mas overhead de contexto y de ejecucion; el unico dispositivo registrado dispone de 32 GB de memoria unificada.
+- GPU recomendadas: no disponibles. El build verificado se ejecuta sobre CPU ARMv8.6-A (Oryon) con kernels FITQ2 y compuerta Vulkan para la KV cache.
+- Cabe en GPU de consumo: no hay datos; el objetivo declarado del repositorio es snapFIT sobre Snapdragon X, no GPU de escritorio.
+- Dispositivo y motor registrados: Qualcomm Snapdragon X X1-26-100 Oryon, Ubuntu 26.04.1 LTS, kernel 7.2.2-jg1-memlat, `snapfit-build12-vk (llama.cpp 1.2.0-dev)`.
+- Contexto usado en la ejecucion registrada: 36.864 tokens (frente a los 1.048.576 configurados).
+- Opciones de despliegue: snapFIT; el export es GGUF, por lo que llama.cpp es la libreria declarada. No hay informacion sobre vLLM, Ollama ni TGI para este modelo.
+- Latencia y throughput: no disponibles; solo consta una ejecucion grabada.
+- Verificacion de carga en x86-64 CPU: superada, con los 8 shards cargados y la prueba greedy correcta.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| Inkling-2-Mini-abliterated-FITQ2-3.5bpw-SNAP-GGUF | ~26.000 M | no disponible | GGUF (8 shards) | no disponible | Exportación Q8_0/F32 para llama.cpp con `inkling2_loop` |
-| Inkling-2-Mini-abliterated-FITQ2-3.5bpw (padre) | no disponible | no disponible | no disponible | no disponible | Checkpoint del que deriva este paquete; sus métricas de perplejidad y KL no aplican a esta exportación |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | No hay datos en la información proporcionada para identificar modelos de la misma familia o tamaño |
-
-No se dispone de información sobre modelos comparables de la misma categoría en los datos facilitados.
+| Modelo | Parametros | Contexto | MoE | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|---|
+| Inkling 2 Mini FITQ 2.0 3,5 bpw (este) | 26,07B segun Hub | 1.048.576 | Si (8 de 128 expertos) | Apache 2.0 | GGUF 8 shards, 25,91 GiB | PPL 5,4853, KLD 0,0394, una ejecucion registrada |
+| 3MPER0RR/Inkling-2-mini-BF16-3MPER0RR-Abliterated | 26,7B segun su ficha | 1M | Si | no disponible en la informacion | BF16 | Origen de esta cuantizacion; edicion abliterada |
+| Inkling 2 Mini original (Thinking Machines) | 26,39B | 1.048.576 | Si | no disponible en la informacion | Base no cuantizada | Referencia BF16 de perplejidad 5,5891 |
+| Otras cuantizaciones FITQ 2.0 del mismo modelo | 26,39B | 1M | Si | Apache 2.0 | Coleccion FITQ2 de abliter8-ai | A mayor bpw, mayor consumo de memoria y mayor fidelidad al original |
 
 ## Limitaciones y advertencias
-
-- Ausencia total de licencia declarada: no se indica bajo qué términos se distribuye, lo que bloquea cualquier uso comercial o redifusión sin consultar al autor.
-- La model card advierte de que la codificación nativa del paquete (478 tensores F32 y 226 Q8_0) puede alterar la calidad. Las métricas de perplejidad y KL del checkpoint padre no son válidas para esta exportación.
-- El modelo proviene de una variante "abliterated": el proceso de eliminar direcciones de rechazo suele degradar la capacidad del modelo para negarse ante peticiones dañinas y puede reducir la calidad general. Aunque no se cuantifica aquí el impacto, debe asumirse riesgo de salidas inapropiadas en producción.
-- Riesgo de alucinación del modelo base: no disponible, al no haber benchmarks ni evaluación documentada.
-- Contexto, idiomas y tokenizador no disponibles; no se puede planificar una aplicación con requisitos de ventana larga o multilingüismo.
-- Dependencia de una build específica de llama.cpp con soporte `inkling2_loop`: los shards no cargan en builds estándar, y deben mantenerse juntos; una descarga parcial rompe la carga.
-- Rendimiento en Snapdragon sin medir, según la propia model card; el único test documentado es una carga en CPU x86-64 con una generación greedy de prueba.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que reduce la evidencia comunitaria de que los pesos carguen correctamente en otros entornos.
-- Huella de memoria de ~26 GiB de pesos más runtime y KV cache: inviable en equipos de consumo habituales, con coste de inferencia en CPU alto y latencias no cuantificadas.
+- La cuantizacion a 3,5 bpw introduce desviacion frente al BF16: KLD medio 0,0394 y p90 0,0898. Las metricas KLD se aplican al checkpoint padre, no al GGUF exportado, segun la propia card.
+- El checkpoint es una edicion abliterada: el modelo puede producir contenido que el modelo original rechazaria. No hay evaluaciones de seguridad publicadas en la informacion disponible.
+- El GGUF exportado no dispone de resultados de calidad verificados por benchmark; la unica prueba funcional es una suma aritmetica.
+- Existe una discrepancia de cifras entre los metadatos del Hub (26.070.385.152 parametros) y la model card (26,39B / 26,7B); conviene no dar por fija ninguna de las dos sin consultar el checkpoint base.
+- La card indica 1M de contexto configurado, pero la unica ejecucion registrada usa 36.864 tokens; el rendimiento a contextos muy largos no esta validado.
+- El soporte multimodal esta declarado en los metadatos (image-text-to-text) pero no se documenta su uso en el export; no debe asumirse calidad visual sin pruebas propias.
+- El despliegue verificado se limita a un dispositivo y un build de motor; el resto de plataformas esta sin probar, no descartado.
+- Idiomas soportados no disponibles; no se puede garantizar un rendimiento concreto en castellano.
+- Licencia Apache 2.0, por lo que el uso comercial esta permitido; debe comprobarse la licencia del checkpoint base de 3MPER0RR, no disponible en la informacion, y los derechos sobre los datos de entrenamiento.
+- Los pesos se distribuyen con Git LFS en 8 shards; verifique `SHA256SUMS` antes de servir el modelo.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/abliter8-ai/Inkling-2-Mini-abliterated-FITQ2-3.5bpw-SNAP-GGUF
-- Modelo base: https://huggingface.co/abliter8-ai/Inkling-2-Mini-abliterated-FITQ2-3.5bpw
-- Archivo del shard principal: `Inkling-2-Mini-abliterated-FITQ2-3.5bpw-SNAP-GGUF-00001-of-00008.gguf`
-- Lista de verificación: `SHA256SUMS` en el repositorio
-- No se han encontrado en la búsqueda web papers, blogs, repos ni demos adicionales.
+- Modelo base directo: https://huggingface.co/abliter8-ai/Inkling-2-Mini-abliterated-FITQ2-3.5bpw
+- Origen abliterado: https://huggingface.co/3MPER0RR/Inkling-2-mini-BF16-3MPER0RR-Abliterated/tree/2ec62abb06
+- Coleccion FITQ2 (Qwen 3.8 e Inkling 2): https://huggingface.co/collections/abliter8-ai/fitq2-qwen-38-and-inkling-2-6b2e6164acf6dcaacef2426a
+- Motor snapFIT: https://github.com/abliter8-ai/snapFIT
+- Ficheros de la revision: https://huggingface.co/abliter8-ai/Inkling-2-Mini-abliterated-FITQ2-3.5bpw-SNAP-GGUF/tree/2050e7419cc2e94f85b77d0fefad286dff19dbfa
+- Guia de agentes del repositorio: https://huggingface.co/abliter8-ai/Inkling-2-Mini-abliterated-FITQ2-3.5bpw-SNAP-GGUF/blob/main/AGENTS.md

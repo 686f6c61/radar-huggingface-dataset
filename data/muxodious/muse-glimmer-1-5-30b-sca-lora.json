@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 4,
-  "downloads_30d": 660,
+  "downloads_30d": 736,
   "trending_score": 0,
   "parameters": 1943552,
   "parameters_human": "1.9M",
@@ -47,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "heresy-org/Muse-Glimmer-1.5-30B-SCA-LoRA",
+  "renamed_at": "2026-12-28T04:46:42.577Z",
   "benchmarks": [],
   "sources": []
 }

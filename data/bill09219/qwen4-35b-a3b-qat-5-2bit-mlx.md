@@ -2,96 +2,103 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-QAT-5.2bit-MLX es un checkpoint cuantizado de forma mixta del modelo Qwen/Qwen4-35B-A3B, publicado por el usuario Bill09219. Se trata de una conversión al formato MLX pensada específicamente para Apple Silicon, que combina cuantización post-entrenamiento con un proceso de entrenamiento consciente de la cuantización (QAT) mediante destilación KL contra el profesor en BF16 de precisión completa. El objetivo es preservar la calidad del modelo original en tareas de razonamiento, código agéntico y extracción estructurada, evitando los dos compromisos típicos de la cuantización agresiva: el aplastamiento de capas de expertos a 3 bits y la deriva de escalas al convertir de FP16 a BF16 en tiempo de carga.
+Qwen4-35B-A3B-QAT-5.2bit-MLX es un checkpoint cuantizado en formato MLX del modelo multimodal Qwen/Qwen4-35B-A3B, publicado por el usuario Bill09219. Se trata de una cuantización mixta de precisión obtenida mediante quantización consciente de cuantización (QAT) con destilación KL, entrenada directamente contra el modelo profesor en BF16 con Straight-Through Estimator. El objetivo es ofrecer un rendimiento alto en Apple Silicon para tareas de programación agéntica de contexto largo y flujos multimodales, sin recurrir a la compresión agresiva a 3 bits de capas de expertos ni a la deriva de escalas F16 a BF16.
 
-El modelo base es un MoE multimodal con 35B parámetros totales y 3B activos, al que se suma una tabla de embeddings N-gram por capa (PLE) de 20,5B parámetros, un codificador de visión en BF16 y una cabeza MTP (multi-token prediction). El checkpoint resultante ocupa 34,47 GiB en disco y, con el runtime Splash, mantiene unos 22,73 GiB residentes en memoria unificada al transmitir la tabla PLE desde el SSD por NVMe. Esto lo hace viable en Macs de 48 GB de memoria unificada, un segmento donde las alternativas de 6 bits no caben con margen para caché KV de contexto largo.
+El modelo base Qwen4-35B-A3B es un transformer MoE de 35.000 millones de parámetros totales con 3.000 millones activos, al que se añade una tabla de embeddings por capa basada en N-gramas de 20.500 millones de parámetros, un codificador de visión en BF16 y una cabeza MTP (multi-token prediction). El checkpoint está pensado para ejecutarse con el runtime Splash y MLX, que transmite la tabla PLE de 12,8 GB directamente desde la SSD NVMe mediante un caché de filas en RAM de aproximadamente 215 MiB.
 
-La relevancia actual del checkpoint radica en que ofrece 10,88B parámetros protegidos en 6 y 8 bits (frente a 0 en las conversiones planas de 4 bits) con un coste de solo +0,26 GiB de RAM respecto a la versión 4-bit de unsloth, y sin ninguna capa de expertos degradada a 3 bits. El autor reporta 108/108 en DeepSWE v1.1 sobre el repositorio httpx en 14 minutos y 40 segundos en un Apple M5 Pro de 48 GB.
+Su relevancia actual radica en que ocupa 34,47 GiB en disco y unos 22,73 GiB de RAM residente con Splash, lo que permite ejecutarlo en Macs con 48 GB o más de memoria unificada, manteniendo 10.880 millones de parámetros en 6 y 8 bits (9.460 millones en 6 bits y 1.420 millones en 8 bits) y cero módulos en 3 bits.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (qwen4_moe) con tabla N-gram PLE por capa, codificador de visión BF16 y cabeza MTP |
-| Parametros totales | 56.823B (35,017B backbone + 20,501B PLE + 0,447B visión + 0,859B MTP) |
+| Arquitectura | Transformer MoE con N-gram Per-Layer Embedding (PLE), codificador de vision BF16 y cabeza MTP |
+| Parametros totales | 35B en el modelo base (35B totales en el MoE); 20,5B adicionales en la tabla PLE de N-gramas |
 | Parametros activos | 3B (MoE) |
-| Longitud de contexto | Hasta 1M tokens con caché KV en BF16 (según model card); valor nativo del modelo base no disponible |
-| Tipos de cuantizacion | Mixta: 6 bits nativos BF16 para 310 módulos densos/GDN/QSA/expertos compartidos y las 10 capas de expertos MoE más sensibles; 8 bits para lm_head; sin módulos a 3 bits; escalas BF16 nativas |
-| Idiomas soportados | no disponible |
+| Longitud de contexto | 1M tokens (soportado en BF16 KV, segun la model card) |
+| Tipos de cuantizacion | Mixta: 6 bits para 310 modulos densos/GDN/QSA/expertos compartidos y los 10 expertos MoE mas sensibles; 8 bits para `lm_head`; escalas nativas BF16 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX affine), 10 shards, 34,47 GiB en disco |
+| Formato de pesos | MLX safetensors (sin tensores F16; escalas BF16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 35B parámetros totales y 3B activos por token, al que se añaden tres componentes que elevan el recuento lógico a 56,8B: una tabla de embeddings N-gram por capa de 20,5B parámetros que Splash transmite desde SSD, un codificador de visión en BF16 de 0,447B y una cabeza de predicción multi-token de 0,859B. La model card menciona módulos GDN y QSA junto a atención densa, lo que sugiere una arquitectura híbrida con mecanismos de atención lineal o de estado, aunque no se detalla su configuración exacta.
+El modelo base combina un backbone MoE de 35B con 3B activos, una tabla de embeddings por capa N-gram PLE de 20,5B, un codificador de visión en BF16 y una cabeza MTP. El checkpoint emplea cuantización de precisión mixta con quantización consciente (QAT): los 310 módulos densos, GDN, QSA y de expertos compartidos, junto con los diez expertos MoE más sensibles, se cuantizan a 6 bits; el `lm_head` se cuantiza a 8 bits; y las escalas se mantienen en BF16 nativo para eliminar la deriva de conversión F16→BF16 en tiempo de carga (que en otros checkpoints ronda un 0,59 % de RMSE medio y un 0,72 % en el pico). No hay ningún módulo cuantizado a 3 bits.
 
-El entrenamiento de cuantización se realizó mediante destilación KL pura contra el profesor BF16 de precisión completa, usando un estimador straight-through (STE) con redondeo exacto de escalas en BF16. El autor reporta 0 tensores en F16 y 0,000% de deriva por conversión en tiempo de carga, frente al ~0,59% medio (0,72% pico) de RMSE relativo que introduce la conversión FP16→BF16 en checkpoints PTQ convencionales. La receta y la configuración de sensibilidad por capa están publicadas en el repositorio de GitHub del autor bajo Apache-2.0. No se dispone de datos sobre el volumen de tokens de entrenamiento ni sobre la composición del dataset de calibración o destilación.
+El entrenamiento se realiza mediante destilación KL pura contra el profesor Qwen4-35B-A3B completo en BF16, usando Straight-Through Estimator y redondeo exacto de escalas BF16. Según la model card, el resultado no contiene tensores F16 y la deriva de conversión al cargar es del 0,000 %. La receta QAT, la configuración de sensibilidad por capa y los scripts de lanzamiento y benchmark están publicados en el repositorio complementario `heerte869-droid/qwen4-mlx-qat`. No se detallan en la información disponible la composición exacta del dataset de destilación ni si hubo fases adicionales de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso, incluyendo razonamiento de horizonte largo gracias al contexto extendido.
-- Codificación agéntica: el autor valida 108/108 tareas en DeepSWE v1.1 sobre el repositorio httpx, lo que indica competencia en edición de código real con dependencias.
-- Extracción estructurada de JSON multi-salto, según la model card uno de los puntos donde la cuantización agresiva a 3 bits degrada el rendimiento.
-- Multimodal imagen-texto: pipeline image-text-to-text con codificador de visión BF16 de 0,447B parámetros.
-- Predicción multi-token (MTP) preservada en el checkpoint (0,48 GiB), lo que habilita decodificación especulativa en runtimes compatibles.
-- Soporte de tool calling y function calling: no confirmado explícitamente en la información disponible, aunque el perfil de código agéntico lo hace probable.
-- Capacidades multilingües: no disponible.
+- Generación de texto y razonamiento multi-paso.
+- Programación y tareas de programación agéntica, con soporte de tool calling según el pipeline `image-text-to-text` y la orientación agéntica del modelo.
+- Capacidades multimodales de imagen a texto (vision encoder en BF16).
+- Contexto largo de hasta 1M tokens con KV en BF16.
+- Predicción multi-token mediante la cabeza MTP.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- No se indican capacidades de audio ni modo de pensamiento explícito en la información disponible.
 
 ## Casos de uso
 
-- Desarrollo de código agéntico en local: el checkpoint está validado sobre tareas DeepSWE con edición de ficheros y ejecución de tests, por lo que encaja en flujos de agente que iteran sobre un repositorio. La preservación de MTP y de las capas de expertos a 6 bits mantiene la coherencia en cadenas de varios pasos.
-- Extracción de JSON estructurado desde documentos largos: la protección de 10,88B parámetros en 6/8 bits y la ausencia de módulos a 3 bits reducen los fallos de formato en extracciones multi-salto, un caso donde las conversiones planas de 4 bits suelen degradar.
-- Análisis de imágenes con contexto textual extenso: el codificador de visión en BF16 y la ventana de hasta 1M tokens permiten procesar capturas, diagramas o documentos escaneados junto a instrucciones largas en una sola pasada.
-- Asistentes de investigación sobre corpus grandes: con caché KV en BF16 sin pérdida para 569K tokens en 48 GB, se pueden mantener conversaciones multi-turno sobre bases de código o documentación extensas sin truncar.
-- Automatización de refactorizaciones en CI/CD: el modelo puede integrarse como paso de revisión o generación de parches en pipelines, ejecutándose en hardware Apple Silicon sin GPU dedicada.
-- Prototipado en estaciones de trabajo Mac: para equipos que desarrollan en Mac y necesitan un modelo de 35B activos con capacidades multimodales sin salir al cloud, este checkpoint es una de las pocas opciones que caben en 48 GB con margen para caché.
-- Evaluación comparativa de cuantizaciones: el toolkit del autor incluye un auditor de precisión y deriva de escalas que permite verificar checkpoints antes de desplegarlos, útil en equipos que gestionan varias conversiones MLX.
+- Programación agéntica sobre repositorios: el checkpoint está orientado a tareas de tipo DeepSWE y LiveCodeBench, con contexto de hasta 1M tokens, adecuado para resolver incidencias sobre varios ficheros y ejecutar bucles de razonamiento de varios pasos con el runtime Splash.
+- Asistente de código en Mac de 48 GB o más: con 22,73 GiB de RAM residente y la tabla PLE transmitida desde NVMe, cabe en memoria unificada junto al sistema operativo y permite sesiones de programación sostenidas sin offload a CPU.
+- Análisis multimodal de documentación técnica: el pipeline `image-text-to-text` y el codificador de visión BF16 permiten procesar capturas de pantalla de errores, diagramas o documentación escaneada junto a texto de contexto extenso.
+- Extracción de JSON multi-salto: la model card señala que el cuantizado a 3 bits degrada esta tarea; la configuración sin módulos en 3 bits y con expertos sensibles a 6 bits busca preservar la precisión en extracción estructurada.
+- Evaluación e auditoría de checkpoints cuantizados: el repositorio complementario incluye `qwen4-mlx-audit`, un auditor de cabeceras safetensors por HTTP Range que permite verificar precisión y deriva de escalas sin descargar los pesos.
+- Prototipado de agentes de contexto largo en entornos de desarrollo Apple Silicon: la ventana de 1M tokens y la cabeza MTP facilitan tareas de resumen y recuperación sobre bases de código o corpus extensos.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Contexto |
-|---|---|---|
-| DeepSWE v1.1 (httpx) | 108/108 PASS (100%) en 14m 40s | Apple M5 Pro 48 GB con Splash |
-| DeepSWE v1.1, comparativa | 92/108 FAIL | mlx-community/Qwen4-35B-A3B-oQ4e-mtp (referencia citada por el autor) |
+Los datos disponibles proceden de la model card del autor y se refieren al checkpoint y a sus variantes de la suite v2.5.0. No hay benchmarks publicados del modelo base en la información disponible.
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible. Los datos de DeepSWE proceden de la model card del autor y no han sido verificados de forma independiente.
+| Tarea / metrica | Resultado indicado |
+|---|---|
+| DeepSWE v1.1 (`httpx`) | 108/108 (100 % PASS) en 14 min 40 s sobre Apple M5 Pro 48 GB (segun la model card) |
+| LiveCodeBench v6 | No disponible para este checkpoint; la variante 4.5bit de la suite reporta 108/175 (61,71 %) |
+| Hard30 | No disponible para este checkpoint; la variante 3.5bit reporta 30/30 |
+| DeepSWE 4-Repo | No disponible para este checkpoint; la variante 4.5bit reporta 92,04 % (Micro F2P 97,70 %) |
+| Throughput | No disponible para este checkpoint; las variantes de la suite reportan 147,2 a 170,8 tok/s en funcion del tier de memoria |
 
 ## Requisitos de hardware
 
-- RAM unificada residente con Splash: ~22,73 GiB (backbone + visión BF16 0,88 GiB + MTP 0,48 GiB + caché de filas PLE ~0,21 GiB).
-- Disco: 34,47 GiB para los 10 shards safetensors; la tabla PLE de 12,8 GB (11,94 GiB) se transmite desde SSD por NVMe, por lo que se recomienda almacenamiento rápido.
-- Macs de 48 GB de memoria unificada: configuración objetivo; permite caché KV BF16 de hasta ~569K tokens con el margen restante.
-- Macs de 64 GB o más: pueden cargar los 34,47 GiB completos en RAM sin offloading de PLE.
-- GPU dedicadas: el formato MLX está orientado a Apple Silicon; no se documenta soporte para A100, H100 o RTX 4090 en esta conversión.
-- Runtimes compatibles: Splash (recomendado en 48 GB por el offloading de PLE y DFlash2), oMLX, mlx-lm y LM Studio u otros runtimes MLX que soporten qwen4_moe.
-- Throughput y latencia: no disponibles salvo el tiempo total de 14m 40s para 108 tareas DeepSWE en M5 Pro 48 GB.
+- RAM unificada residente con Splash: aproximadamente 22,73 GiB (backbone, visión BF16 de 0,88 GiB, cabeza MTP de 0,48 GiB y caché de filas de 0,21 GiB).
+- Tamaño en disco: 34,47 GiB (el repositorio ocupa 37,0 GB); la tabla PLE de 12,8 GB (11,94 GiB) se transmite desde NVMe.
+- GPU recomendadas: Apple Silicon con 48 GB o más de memoria unificada (la model card cita Apple M5 Pro 48 GB como referencia de ejecución).
+- No está pensado para GPUs consumer NVIDIA; el formato es MLX safetensors, no GGUF ni safetensors estándar de PyTorch.
+- Opciones de despliegue: runtime Splash con MLX, y scripts de lanzamiento `Splash` + `DFlash2` del repositorio `heerte869-droid/qwen4-mlx-qat`. No hay soporte indicado para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles para este checkpoint concreto; la variante 4.5bit de la suite reporta 167,4 tok/s en configuración de 4 vías.
 
 ## Comparativa con modelos similares
 
-| Modelo | Disco | RAM residente (Splash) | Params en 6/8 bits | Módulos a 3 bits | MTP | Entrenamiento |
-|---|---:|---:|---:|---:|:---:|---|
-| Bill09219/Qwen4-35B-A3B-QAT-5.2bit-MLX (este) | 34,47 GiB | ~22,73 GiB | 10,88B | 0 | Sí | KL-QAT |
-| unsloth/Qwen4-35B-A3B-MLX-4bit | 33,01 GiB | ~22,47 GiB | 0B | 0 | Sí | PTQ |
-| mlx-community/Qwen4-35B-A3B-oQ4e-mtp | 32,80 GiB | ~21,06 GiB | 2,71B | 0 | Sí | PTQ |
-| mlx-community/Qwen4-35B-A3B-oQ6e-mtp | 45,37 GiB | ~28,87 GiB | 35,73B | 0 | Sí | PTQ |
-| mlx-community/Qwen4-35B-A3B-oQ3e-mtp | 28,74 GiB | ~17,01 GiB | 2,15B | 120 | Sí | PTQ |
+Datos tomados de la tabla de auditoría de la model card (cabeceras safetensors).
 
-La comparativa se limita a conversiones MLX del mismo modelo base; no se dispone de datos para comparar con modelos de otros formatos o familias en la información proporcionada.
+| Modelo | Tamano en disco | RAM residente con Splash | Parametros 6/8 bits | Modulos en 3 bits | Cabeza MTP | Entrenamiento |
+|---|---:|---:|---:|---:|:---:|---|
+| Bill09219/Qwen4-35B-A3B-QAT-5.2bit-MLX | 34,47 GiB | ~22,73 GiB | 10,88B | 0 | Si (0,48 GiB) | QAT con destilacion KL |
+| unsloth/Qwen4-35B-A3B-MLX-4bit | 33,01 GiB | ~22,47 GiB | 0,00B | 0 | Si (0,51 GiB) | Solo PTQ |
+| mlx-community/Qwen4-35B-A3B-oQ4e-mtp | 32,80 GiB | ~21,06 GiB | 2,71B | 0 | Si (0,48 GiB) | Solo PTQ |
+| mlx-community/Qwen4-35B-A3B-oQ3e-mtp | 28,74 GiB | ~17,01 GiB | 2,15B | 120 | Si (0,45 GiB) | Solo PTQ |
+| mlx-community/Qwen4-35B-A3B-oQ6e-mtp | 45,37 GiB | ~28,87 GiB | 35,73B | 0 | Si (0,66 GiB) | Solo PTQ |
+
+En todos los casos la licencia del modelo base es Apache-2.0; los detalles de licencia de los repositorios comparados no se detallan en la información disponible. La ventaja declarada de este checkpoint es mantener 10,88B de parámetros en 6/8 bits con QAT y cero módulos en 3 bits, con un consumo en disco y RAM similar al de las alternativas de 4 bits y PTQ.
 
 ## Limitaciones y advertencias
 
-- Los resultados de DeepSWE y las cifras de auditoría proceden del autor del checkpoint y no han sido replicados de forma independiente.
-- El checkpoint está diseñado para MLX y Apple Silicon; no es directamente utilizable en ecosistemas CUDA, vLLM o TGI.
-- El offloading de la tabla PLE depende de Splash; en otros runtimes MLX el consumo de RAM será mayor y puede no caber en 48 GB.
-- La cuantización mixta, aunque preserva más parámetros en alta precisión, sigue siendo una aproximación al modelo BF16; no se documenta la degradación exacta frente al original en benchmarks estándar.
-- Riesgo de alucinación inherente al modelo base; no se han publicado evaluaciones específicas de factualidad para este checkpoint.
-- Idiomas soportados no documentados; el comportamiento multilingüe puede diferir del modelo base.
-- Licencia Apache-2.0, lo que permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen/Qwen4-35B-A3B y de los componentes derivados.
-- El pipeline declarado es image-text-to-text; no se detalla el soporte de tool calling ni de agentes multi-paso en la información disponible.
+- El checkpoint está restringido a Apple Silicon y al runtime MLX/Splash; no hay formatos alternativos (GGUF, safetensors de PyTorch) ni soporte declarado en vLLM, llama.cpp u Ollama.
+- Las cifras de rendimiento y auditoría proceden de la model card del autor y no de una evaluacion independiente.
+- Requiere 48 GB o más de memoria unificada; en configuraciones menores no hay tier publicado para este checkpoint concreto (la suite v2.5.0 sí ofrece tiers de 24, 16 y 8 GB en otros repositorios).
+- Riesgo de alucinacion inherente a los modelos de lenguaje: no se han publicado evaluations específicas de fidelidad, sesgos o seguridad en la información disponible.
+- Idiomas soportados no disponibles; no se puede garantizar cobertura multilingüe.
+- La model card advierte que la cuantización agresiva a 3 bits de capas de expertos degrada la extracción de JSON multi-salto y el razonamiento de largo horizonte, motivo del diseño sin módulos en 3 bits.
+- Etiquetas `think`: no se mencionan en la información disponible.
+- Los datos de benchmarks de LiveCodeBench v6, Hard30 y DeepSWE 4-Repo corresponden a variantes distintas de la suite v2.5.0 y no deben atribuirse a este checkpoint.
 
 ## Enlaces
 
-- Checkpoint en Hugging Face: https://huggingface.co/Bill09219/Qwen4-35B-A3B-QAT-5.2bit-MLX
+- Repositorio Hugging Face: https://huggingface.co/Bill09219/Qwen4-35B-A3B-QAT-5.2bit-MLX
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Toolkit QAT y auditor: https://github.com/heerte869-droid/qwen4-mlx-qat
+- Toolkit complementario (GitHub): https://github.com/heerte869-droid/qwen4-mlx-qat
 - Runtime Splash: https://github.com/incoai/splash
+- Coleccion de la suite v2.5.0: https://huggingface.co/collections/Bill09219/qwen4-35b-a3b-apple-silicon-precision-suite-6b310aed16faac3c93c276db
+- Variante 4.5 bits: https://huggingface.co/Bill09219/Qwen4-35B-A3B-DPO-4.5bit-MLX
+- Variante 3.5 bits: https://huggingface.co/Bill09219/Qwen4-35B-A3B-QAT-3.5bit-MLX
+- Variante 2.6 bits: https://huggingface.co/Bill09219/Qwen4-35B-A3B-QAT-2.6bit-MLX

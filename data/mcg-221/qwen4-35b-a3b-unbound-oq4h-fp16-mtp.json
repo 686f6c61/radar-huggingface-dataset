@@ -5,7 +5,7 @@
   "author": "McG-221",
   "url": "https://huggingface.co/McG-221/Qwen4-35B-A3B-Unbound-oQ4h-fp16-mtp",
   "created_at": "2026-12-27T20:55:06.000Z",
-  "updated_at": "2026-12-27T20:56:51.000Z",
+  "updated_at": "2026-12-27T23:14:06.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -13,6 +13,7 @@
   "languages": [],
   "tags": [
     "mlx",
+    "safetensors",
     "qwen4_moe",
     "quantized",
     "apple-silicon",
@@ -24,14 +25,15 @@
   "likes": 0,
   "downloads_30d": 0,
   "trending_score": 0,
-  "parameters": null,
-  "parameters_human": null,
-  "storage_bytes": 10000271430,
-  "storage_human": "10.0 GB",
+  "parameters": 28080351963,
+  "parameters_human": "28.08B",
+  "storage_bytes": 36116239582,
+  "storage_human": "36.1 GB",
   "context_length": null,
   "base_model": "nokeepai/Qwen4-35B-A3B-Unbound",
   "formats": [
-    "mlx"
+    "mlx",
+    "safetensors"
   ],
   "is_conversational": false,
   "gated": false,

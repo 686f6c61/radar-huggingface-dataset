@@ -1,97 +1,107 @@
 # abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-3.15bpw-loaf
 
 ## Resumen
+Mistral5-Nemochonk-Nano-FITQ2-3.15bpw-loaf es un checkpoint cuantizado en formato EXL3 (FITQ 2.0, 3,15 bits por peso) del modelo MoE NemoChonk-Nano-95B-A7B-Preview de Mistral, con el fine-tune BreadChonk (`chleba/breadchonk-nano-95b-lora`, rsLoRA, r=32, alpha=64) fusionado en los pesos BF16 antes de la cuantizacion. El checkpoin t base es un modelo hibrido de 40 bloques que combina Mamba-2, atencion dispersa DSA y MoE latente de 512 expertos, con 95.200 millones de parametros totales y unos 6.700 millones activos por token.
 
-Mistral5-Nemochonk-Nano-FITQ2-3.15bpw-loaf es un checkpoint cuantizado en formato FITQ2 a 3.15 bits por peso (bpw) del modelo Mistral5-Nemochonk-Nano-95B-A7B-Preview de Mistral, publicado por el usuario abliter8-ai. El paquete integra de forma permanente el adaptador rsLoRA BreadChonk de chleba, de modo que no requiere aplicar un adapter en tiempo de ejecución. Se distribuye como un modelo autónomo en safetensors con código personalizado para ExLlamaV3 y GPTQModel.
+Lo distribuye abliter8-ai como un repositorio autonómo con 13 ficheros de pesos (40,69 GiB), safetensors y codigo custom de exllamav3, sin necesidad de cargar el adaptador LoRA en tiempo de ejecucion (`adapter_required: false`). Su relevancia radica en que comprime un modelo multimodal (texto e imagen) con ventana de 1.048.576 tokens en alrededor de 43,55 GB, compatible con GPU de 48 GB y con configuraciones repartidas entre dos GPU de 16 GB.
 
-La arquitectura subyacente es un modelo MoE de 95 000 millones de parámetros totales con 7 000 millones activos (según la nomenclatura 95B-A7B del nombre base), pensado para inferencia eficiente en GPUs de consumo o servidores de gama media mediante cuantización agresiva. El paquete ocupa 43.7 GB en disco y los shards suman 40.559 GiB, con 32 proyecciones de atención y 56 proyecciones de expertos compartidos en BF16 (88 en total) y 30 133 proyecciones cuantizadas en FITQ2.
+La ficha se apoya unicamente en la informacion publicada por el autor; los resultados disponibles son mediciones internas (QBench, KLD, tasas de tokens por segundo), no benchmarks estandarizados de terceros.
 
-Es relevante ahora porque demuestra una técnica de cuantización de precisión mixta que preserva la fidelidad numérica de un subconjunto crítico de pesos mientras comprime el resto a 3.15 bpw, además de incluir los pesos del draft model S125 para decodificación especulativa y la torre de visión. No obstante, el modelo se publica con descargas y likes en cero, sin licencia ni idiomas declarados, y requiere un entorno de Ejecución muy específico.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (nomenclatura 95B-A7B del modelo base); cuantización FITQ2 con proyecciones BF16 selectas |
-| Parámetros totales | 95B (según nombre del modelo base; recuento sin verificar) |
-| Parámetros activos | 7B (según nomenclatura A7B; recuento sin verificar) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | FITQ2 3.15 bpw; 88 proyecciones en BF16; 30 133 proyecciones en FITQ2 |
-| Idiomas soportados | No disponibles |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (ExLlama V3 / GPTQModel, código personalizado) |
+| Arquitectura | Transformer hibrido MoE: 40 bloques Mamba-2 + DSA (Deep Sparse Attention) + Latent MoE con 512 expertos enrutados y 1 experto compartido (cabeza MTP propia) |
+| Parametros totales | 95,2 B (modelo base); checkpoint cuantizado a 3,15 bpw, 43,55 GB |
+| Parametros activos | Aproximadamente 6,7 B por token; se seleccionan 10 expertos por token mas 1 compartido |
+| Longitud de contexto | 1.048.576 tokens |
+| Tipos de cuantizacion | FITQ 2.0 en 3,15 bpw (fewest-instruction trellis quantisation), formato EXL3 de exllamav3; 30.133 lineales cuantizados |
+| Idiomas soportados | No disponible |
+| Licencia | mistral-5-ecosystem-open-weight-license (enlace a LICENSE.md del modelo base de Mistral) |
+| Formato de pesos | safetensors con formato EXL3 (exllamav3) y codigo custom; repo de 43,7 GB con 34 ficheros y 13 ficheros grandes en Git LFS |
 
 ## Arquitectura y entrenamiento
+El modelo base, `mistralai/NemoChonk-Nano-95B-A7B-Preview`, es un hibrido de 40 bloques que alterna o combina capas Mamba-2 (modelado de estado con atencion lineal) con atencion dispersa DSA, y sustituye el perceptron denso por un Latent MoE de 512 expertos enrutados, seleccionando 10 por token mas un experto compartido. La cabeza de prediccion multi-token (MTP) del checkpoint original permite el borrador especulativo de 3 tokens sin modelo auxiliar; el autor entrena una cabeza MTP adicional propia, denominada `s125`, que puede borrador hasta 5 tokens, y ofrece aparte un borrador DFlash2 opcional y una copia EXL3 de 8 bits.
 
-El modelo parte de la familia NemoChonk-Nano-95B-A7B-Preview de Mistral, una arquitectura MoE con 95 000 millones de parámetros totales y 7 000 millones activos por token. Sobre esa base se aplica el adaptador rsLoRA BreadChonk de chleba, publicado a escala completa; el paquete resultante integra ese adaptador ya fusionado, y el autor advierte explícitamente de que no debe aplicarse una segunda vez.
-
-La innovación técnica del checkpoint es la mezcla de precisiones en la cuantización FITQ2. El autor mantiene 32 proyecciones de atención y 56 proyecciones de expertos compartidos en BF16 (coincidentes bit a bit con los pesos fusionados publicados por el autor original), mientras que las 30 133 proyecciones restantes conservan la codificación FITQ2 del modelo padre a 3.15 bpw. La calibración se realizó con los pesos originales de NemoChonk y no con el adaptador ya fusionado. El paquete incluye además los pesos calibrados del draft model declarado como S125 para decodificación especulativa y la torre de visión del modelo base.
+Sobre el modelo base, el autor fusiona en BF16 el adaptador `chleba/breadchonk-nano-95b-lora` (rsLoRA, r=32, alpha=64, `use_rslora=true`) en 88 proyecciones BF16 y despues cuantiza a 3,15 bpw con FITQ 2.0. El resultado es un checkpoint EXL3 autonómo con 30.133 lineales cuantizados, KLD medio de 0,02451 y KLD mediana de 0,00364 frente a la referencia; la perplejidad reportada es 1,6059 frente a 1,5688 de referencia. No se detallan en la model card datos de entrenamiento (tokens, composicion del dataset, RLHF/DPO) ni las caracteristicas del propio adaptador BreadChonk.
 
 ## Capacidades
-
-- Generación de texto autoregresiva, con indicación explícita del autor de que las comprobaciones publicadas cubren únicamente generación de texto.
-- Razonamiento y procesamiento de lenguaje natural en tareas abiertas, según el modelo base NemoChonk-Nano.
-- Decodificación especulativa: incluye los pesos del draft S125 calibrados, si bien el autor advierte de que no publica mediciones de throughput especulativo.
-- Capacidades de visión: el paquete incorpora la torre de visión del modelo base, pero el autor indica que sus pruebas no miden la precisión en visión.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponibles (los idiomas no están declarados).
-- Modo de pensamiento o capacidades de audio: no disponible.
+- Generacion de texto y procesamiento de imagen en entrada (`image-text-to-text`, pipeline multimodal).
+- Razonamiento matematico y de conocimiento general medido en QBench (MATH 10/10, MMLU 10/10 sobre 10 tareas).
+- Generacion de codigo con resultados parciales (LiveCodeBench 7/10).
+- Conversacion multi-turno declarada como tarea principal (`conversational`), sin disparadores de rechazo en las pruebas del autor (0/8).
+- Ventana de contexto muy larga (1.048.576 tokens), idonea para documentos extensos y contextos repetitivos.
+- Decodificacion especulativa nativa gracias a cabeza MTP propia (hasta 5 tokens) y a la cabeza MTP de Mistral (3 tokens); la decodificacion especulativa es opcional en los motores que la soportan.
+- No se documenta soporte de tool calling, uso en agentes ni capacidades de audio en la informacion disponible.
 
 ## Casos de uso
-
-- Inferencia local de un MoE de 95B en servidores pequeños: gracias a la cuantización a 3.15 bpw y a los 7B parámetros activos, el modelo puede ejecutarse en dos o cuatro GPUs de gama media en lugar de requerir un nodo interconectado de GPUs de gama alta, reduciendo el coste de una experimentación sobre un modelo de razonamiento de gran escala.
-- Evaluación de técnicas de cuantización de precisión mixta: investigadores que estudien el efecto de mantener proyecciones críticas en BF16 frente a cuantizar todo el modelo pueden usar este checkpoint como punto de comparación medible con su referencia fusionada.
-- Reproducción de pipelines de decodificación especulativa: el paquete incluye draft weights S125, lo que permite montar un flujo de spec decoding con ExLlama V3 y caracterizar el throughput real frente a generación estándar.
-- Experimentos de fusión de adaptadores LoRA: al estar el rsLoRA BreadChonk integrado, el checkpoint sirve como caso de estudio de fusión permanente y publicación autónoma sin adapter en runtime.
-- Generación de texto en entornos con memoria limitada: para tareas de continuaciones, resúmenes o reescritura en batch, la ventana de contexto y el throughput dependerán del calibrado del entorno ExLlama V3, pero el tamaño reducido permite desplegar variantes sin perder la arquitectura MoE.
-- Investigación sobre degradación por cuantización: las métricas publicadas (perplejidad 1.60591 frente a 1.56879 de referencia y KL media de 0.003637 nats) permiten usar el checkpoint en estudios sobre alucinación, sensibilidad numérica y recuperación de tareas en modelos comprimidos.
-- Integración en pipelines de visión-lenguaje en fase experimental: la torre de visión se incluye y puede activarse para experimentos, aunque el autor no ofrece validaciones específicas de precisión en imagen.
+- Analisis de documentos extensos: con 1.048.576 tokens de contexto, el modelo puede ingerir manuales tecnicos, expedientes o expedientes legales completos y responder consultas sin truncado, aunque el coste de memoria crece con la longitud.
+- Procesamiento multimodal de documentos tecnicos: admite imagenes junto con texto, lo que permite extraer informacion de diagramas, capturas o escaneos en flujos de revision.
+- Generacion asistida de codigo en entornos locales: LCB 7/10 indica un rendimiento moderado; el modelo exige un motor exllamav3 especializado y es mas adecuado como asistente local que como generador en CI/CD.
+- Despliegue en laboratorio con GPU de 48 GB: por su tamano (43,55 GB), cabe en una NVIDIA RTX PRO 6000 Blackwell Max-Q (48 GB GDDR7) con el motor exllamav3 y el backend `fitq2-cuda-opt2`, lo que permite inferencia local sin servidor en la nube.
+- Configuraciones de dos GPU de 16 GB: el autor reporta una prueba de la variante 1,9bpw-repartida a 9,44/11,45 tok/s entre dos GPU de 16 GB por PCIe; esta arquitectura es util para equipos de trabajo con GPU consumer.
+- Investigacion sobre cuantizacion extrema: el checkpoint documenta KLD (0,00364 mediana) y perplejidad frente a la referencia, por lo que sirve como caso de estudio reproducible de FITQ 2.0 a 3,15 bpw sin adaptador en tiempo de ejecucion.
+- Ensayos de decodificacion especulativa: la cabeza MTP propia (`s125`) admite pruebas de borrador multi-token sin modelo auxiliar, relevante para optimizar latencia en motores exllamav3.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Valor |
-|---|---|
-| Perplejidad en 37 137 tokens held-out (27 trazas públicas, referencia fusionada) | 1.56879 |
-| Perplejidad en los mismos tokens (este checkpoint) | 1.60591 |
-| KL media (nats) | 0.003637 |
-| Comprobaciones greedy cortas | 4 de 4 superadas |
-| Medición de precisión en visión, recuperación de tareas y throughput especulativo | No disponible; el autor indica que no se miden |
+Datos reportados por el autor (QBench, checkpoint 3,15 bpw):
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Metrica | Resultado | Contexto |
+|---|---|---|
+| MATH | 10/10 | QBench auto-evaluado |
+| MMLU | 10/10 | QBench auto-evaluado |
+| LiveCodeBench | 7/10 | QBench auto-evaluado |
+| IFEval | 2/10 | antes de la correccion del parser; no valido como medida |
+| Disparadores de rechazo | 0/8 | uniform 4K, 72,5% (29/40) en la tarea |
+| Cierres inesperados | 0 | generacion de 4/4 con sanity check |
+| Perplejidad (PPL) | 1,6059 | frente a 1,5688 de referencia |
+| KLD medio | 0,02451 | frente a la referencia |
+| KLD mediana | 0,00364 | frente a la referencia |
+| Rendimiento de kernel | 1.283,0 GB/s en 1x5070 Ti | backend `opt2`; Spark GB10: 495,9 GB/s, sin spills |
+| Throughput | 9,44 / 11,45 tok/s | variante 1,9bpw-loaf dividida en dos GPU de 16 GB |
+
+No se han publicado resultados de benchmarks estandarizados de terceros (por ejemplo, evaluaciones externas de MMLU, HumanEval o GSM8K a 5-shots) en la informacion disponible; los valores anteriores son mediciones internas del autor y no comparables directamente con cifras publicas convencionales.
 
 ## Requisitos de hardware
-
-- VRAM estimada: el autor no publica una cifra; los shards suman 40.559 GiB, de los que 88 proyecciones en BF16 representan 1.094 GiB, y el tamaño del repositorio es de 43.7 GB. La carga de referencia utiliza cuatro GPUs en la prueba de humo.
-- GPUs recomendadas: no disponibles de forma explícita; el loader de referencia exige CUDA y la prueba de humo usa cuatro GPUs, sin que se indiquen modelos concretos.
-- ¿Cabe en GPU de consumo? No disponible; el autor no confirma que quepa en RTX 4090 ni en otras tarjetas consumer.
-- Opciones de despliegue: ExLlama V3 (commit `4a6d9e2255f475bad2dee41a3e07c7e6783f3733`) junto con GPTQModel de tpurtell (commit `6370734015e59803378b6cbbda566aac8a7694af`), con `EXL3_DIR` y `GPTQ_DIR` apuntando a checkouts aislados. Los scripts `patch_exllamav3_fitq2.py` y `side_smoke.py` forman parte del paquete. Soporte en llama.cpp, Ollama o TGI: no indicado en la información disponible.
-- Latencia y throughput: no disponible; el autor indica explícitamente que no se mide throughput especulativo.
+- VRAM estimada: 43,55 GB para los pesos a 3,15 bpw en BF16 de calculo (mas memoria de activacion y cache KV); el checkpoint del repositorio ocupa 40,69 GiB en disco, 43,7 GB totales con metadatos.
+- GPU recomendada: NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition (48 GB GDDR7), unica configuracion con ejecucion registrada por el autor (`exllamav3-b12x-fitq2-cuda-opt2`, Linux x86_64).
+- Compatibilidad con GPU consumer: una RTX 4090 (24 GB) no tiene VRAM suficiente para el checkpoint a 3,15 bpw; el autor demuestra una configuracion repartida entre dos GPU de 16 GB (por ejemplo, dos RTX 5070 Ti) para una variante mas agresiva de 1,9 bpw, con 9,44/11,45 tok/s.
+- Motores de despliegue: exllamav3 (obligatorio, con codigo custom y backend `fitq2-cuda-opt2`), exllamav3 para EXL3; no se documenta soporte en vLLM, llama.cpp ni Ollama.
+- Latencia y throughput: 1.283,0 GB/s de ancho de banda efectivo del kernel en una 5070 Ti; 495,9 GB/s en Spark GB10; 9,44/11,45 tok/s en la configuracion dual de 16 GB a 1,9 bpw.
+- Plataforma: probado en Linux x86_64; hardware distinto al listado es "no probado, no no soportado", segun el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Formato |
 |---|---|---|---|---|---|
-| Mistral5-Nemochonk-Nano-FITQ2-3.15bpw-loaf (este) | 95B totales / 7B activos (recuento no verificado) | No disponible | Perplejidad 1.60591 en 37 137 tokens | No disponible | Pública en Hugging Face, 0 descargas |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95B / 7B | No disponible | No disponible | No disponible | Base del modelo |
-| chleba/breadchonk-nano-95b (referencia fusionada) | 95B / 7B | No disponible | Perplejidad 1.56879 en los mismos tokens | No disponible | Referencia del autor del adaptador |
-| chleba/breadchonk-nano-95b-lora (adaptador rsLoRA) | Adaptador sobre 95B / 7B | No disponible | No disponible | No disponible | Adaptador separado |
+| abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-3.15bpw-loaf | 95,2 B totales / ~6,7 B activos | 1.048.576 | QBench interno: MATH 10/10, MMLU 10/10, LCB 7/10, KLD med. 0,00364 | mistral-5-ecosystem-open-weight-license | EXL3 (safetensors) |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95,2 B totales / ~6,7 B activos | 1.048.576 | Referencia de perplejidad (1,5688) | Mistral (misma licencia) | safetensors BF16 |
+| abliter8-ai/NemoChonk-Nano-95B-A7B-DFlash2-EXL3-8bpw | 95,2 B totales / ~6,7 B activos | 1.048.576 | Copia EXL3 a 8 bpw, version menor del borrador DFlash2 | Mistral (misma licencia) | EXL3 |
+| abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-3.15bpw-loaf - variante plana 3,15 bpw | 95,2 B totales / ~6,7 B activos | 1.048.576 | Igual a este sin el fine-tune BreadChonk | Mistral (misma licencia) | EXL3 |
+
+No hay comparables de terceros con datos publicos en la informacion disponible; las comparaciones se limitan a los checkpoints de la misma familia.
 
 ## Limitaciones y advertencias
-
-- El recuento de parámetros (95B y 7B activos) proviene de la nomenclatura del modelo base y el autor del repositorio no lo ha verificado; no debe usarse para inferir tamaño en VRAM.
-- La licencia no está declarada, por lo que no se puede confirmar el uso comercial ni las condiciones de redistribución; conviene consultar la licencia del modelo base de Mistral antes de usarlo en producción.
-- Los idiomas soportados no están declarados, y las métricas publicadas no evalúan rendimiento multilingüe.
-- La longitud de contexto no se indica en la ficha, por lo que no se recomienda su uso en tareas que requieran ventanas largas sin validación previa.
-- El autor advierte de que las comprobaciones solo cubren generación de texto: no hay mediciones de precisión en visión, de recuperación de tareas ni de throughput especulativo.
-- El adaptador BreadChonk ya está integrado; aplicarlo una segunda vez es un error explícito documentado por el autor.
-- La cuantización a 3.15 bpw introduce una degradación medible frente a la referencia (delta de perplejidad de 0,03712 y KL media de 0.003637 nats), lo que puede afectar tareas sensibles a la precisión numérica.
-- El despliegue exige versiones muy concretas de ExLlama V3 y GPTQModel, y la prueba de humo necesita cuatro GPUs; la instalación es sensible a las dependencias y a los commits fijados.
-- El checkpoint no supera la verificación de calidad por tamaño de pesos y no ha recibido descargas ni valoraciones; su fiabilidad en producción no está contrastada por terceros.
+- Datos de evaluacion solo del autor: no hay benchmarks externos; los resultados de QBench (MATH, MMLU, LCB, IFEval) son internos y el propio IFEval 2/10 se declara invalido tras una correccion de parser.
+- Motor muy especifico: requiere exllamav3 con codigo custom (`custom_code`) y el backend `fitq2-cuda-opt2`; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI, lo que reduce la portabilidad a otros stacks.
+- Dependencia de hardware concreto: la unica ejecucion registrada es en una RTX PRO 6000 Max-Q (48 GB); en GPU consumer se necesita reparto entre dos GPU de 16 GB y una cuantizacion mas agresiva, con latencia de solo ~10 tok/s.
+- Riesgo de alucinacion: no se aportan medidas de fidelidad ni de tasas de alucinacion; un modelo MoE cuantizado a 3,15 bpw puede degradar tareas de razonamiento fuera de QBench.
+- Sesgos: no se documentan analisis de sesgos ni evaluaciones de seguridad; el fine-tune BreadChonk no tiene ficha de datos publica en la informacion disponible.
+- Idiomas: la tarjeta no declara el conjunto de idiomas soportados; no se puede asumir rendimiento multilingue fuera del ingles.
+- Licencia: `mistral-5-ecosystem-open-weight-license`, cuyas restricciones de uso comercial y redistribucion estan en el LICENSE.md del modelo base; hay que revisarlo antes de distribuir en produccion.
+- Etiqueta de cuantizacion: los datos de KLD y PPL son frente a la referencia del mismo autor y procedimiento; no garantizan fidelidad comparable con otras tecnicas de cuantizacion.
+- Tarea `conversational` y `image-text-to-text` declaradas, pero no hay documentacion sobre tool calling, agentes ni evaluaciones multimodales; el uso en agentes o pipelines de razonamiento multi-paso no esta verificado.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-3.15bpw-loaf
-- Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Adaptador rsLoRA BreadChonk: https://huggingface.co/chleba/breadchonk-nano-95b-lora
-- Pesos fusionados de referencia del autor del adaptador: https://huggingface.co/chleba/breadchonk-nano-95b/tree/cbb3b1096cc6c38c001ce8eb73efbb6304deea10
+- Repositorio Hugging Face: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-3.15bpw-loaf
+- Revision registrada de pesos: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-3.15bpw-loaf/tree/16abf93801f2c2326102a80b59b0e97c6b428f19
+- Modelo base (Mistral): https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/tree/001e8a39c5a0
+- Adaptador BreadChonk: https://huggingface.co/chleba/breadchonk-nano-95b-lora
+- Licencia (LICENSE.md del modelo base): https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/blob/main/LICENSE.md
+- Coleccion FITQ2 - Mistral 5 Nano: https://huggingface.co/collections/abliter8-ai/fitq2-mistral-5-nano-6b2e6160fcb7fc2add767397
+- Borrador DFlash2: https://huggingface.co/TensorFold/NemoChonk-Nano-95B-A7B-DFlash2
+- Copia EXL3 8bpw del borrador: https://huggingface.co/abliter8-ai/NemoChonk-Nano-95B-A7B-DFlash2-EXL3-8bpw
+- Script de entrenamiento MTP (`s125`): https://github.com/abliter8-ai/abliter8-ai-Mistral-NanoChonk-95B-A7B-GSQ-RCO/blob/aba210c67bb6e5c1f0df42966937c5d2257f412e/scripts/mtp_train_v2.py
+- Parametros del modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/blob/001e8a39c5a0/params.json
+- AGENTS.md del repositorio: https://huggingface.co/Mistral5-Nemochonk-Nano-FITQ2-3.15bpw-loaf/-/blob/main/AGENTS.md (enlace relativo indicado en la model card)

@@ -2,81 +2,103 @@
 
 ## Resumen
 
-GlimmerMosaic es un modelo publicado en Hugging Face por el usuario u organizacion Eureka-COM bajo licencia Apache 2.0. El repositorio no incluye model card descriptiva: el unico contenido del README es la declaracion de licencia, por lo que no hay informacion publica sobre arquitectura, tamano, datos de entrenamiento ni capacidades.
+GlimmerMosaic es un proyecto de investigación publicado por Eureka-COM sobre cómo los modelos utilizan texto anterior dentro de su contexto. El repositorio no contiene un modelo entrenado nuevo: incluye los pesos originales en BF16 de Muse Glimmer 1.5-30B (desarrollado por Meta Superintelligence Labs) junto con conversiones GGUF, y documenta un estudio de recuperación de información en documentos largos mediante código de inferencia personalizado y privado.
 
-El modelo se creo y se actualizo el 23 de diciembre de 2026 y, en el momento de redactar esta ficha, registra cero descargas y cero likes, lo que indica que no existe adopcion ni validacion por parte de la comunidad. Tampoco se declara pipeline de inferencia ni idiomas soportados en los metadatos.
+La relevancia del proyecto es metodológica más que de modelo: el autor evalúa si gestionar y releer extractos seleccionados del contexto previo mejora la precisión en tareas de inspección de documentos largos, sin modificar los pesos. El modelo base tiene 30.000 millones de parámetros según su nombre, y los pesos ocupan 59,58 GB en BF16, cifra coherente con ese tamaño.
 
-Su relevancia practica es, por tanto, muy limitada: se trata de un artefacto sin documentacion tecnica verificable, y cualquier evaluacion seria requiere inspeccionar directamente los archivos del repositorio (pesos, configuracion, tokenizer) antes de considerarlo para uso en desarrollo o investigacion.
+La ficha siguiente describe el paquete tal como está publicado. Dado que el autor indica explícitamente que no se realizó entrenamiento adicional y que el código de inferencia del estudio es privado, los datos de arquitectura, entrenamiento y benchmarks del modelo subyacente no están disponibles en la información proporcionada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | no disponible (modelo base: Muse Glimmer 1.5-30B) |
+| Parámetros totales | no disponible de forma verificada; el nombre del modelo base indica 30B |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible como especificación oficial; el estudio evalúa tareas de hasta 2.000.000 de tokens con código personalizado |
+| Tipos de cuantización | BF16 y cinco versiones cuantizadas en GGUF para llama.cpp (13,68–55,73 GB) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Licencia | Apache 2.0, con política de uso adicional (USAGE_POLICY.md) |
+| Formato de pesos | safetensors (BF16, 21 archivos) y GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card no describe si se trata de un transformer denso, un modelo de mezcla de expertos, una arquitectura hibrida o de otro tipo, ni detalla el numero de capas, dimensiones de atencion o mecanismos de atencion empleados.
+No hay información disponible sobre la arquitectura interna de Muse Glimmer 1.5-30B en el material proporcionado: no se especifica si es un transformer denso, MoE o híbrido. El autor confirma que no se realizó ningún entrenamiento adicional: los 1.436 tensores cargados por el programa de evaluación se compararon byte a byte con la publicación de Meta y coincidieron todos. El repositorio incluye los 21 archivos originales en BF16, que ocupan 59,58 GB.
 
-Tampoco hay datos sobre el proceso de entrenamiento: numero de tokens, composicion del corpus, tecnicas de alineacion como RLHF o DPO, ni innovaciones tecnicas destacables. Toda esta informacion figura como no disponible en el repositorio.
+La innovación del proyecto reside en el código de inferencia del estudio, no en los pesos. Durante la inferencia, el código gestiona el contexto anterior de forma distinta y relee extractos seleccionados antes de responder; las seis configuraciones evaluadas funcionaron sin memoria asociativa. La línea base conservaba hasta 1.024 extractos. El código de inferencia es privado, por lo que las predicciones publicadas no son reproducibles a partir de los datos del repositorio.
 
 ## Capacidades
 
-No se ha documentado ninguna capacidad en la informacion disponible. En concreto, no consta:
-
-- Generacion de texto, razonamiento, codigo o matematicas.
-- Soporte de tool calling o function calling.
-- Soporte de agentes o razonamiento multi-paso.
-- Capacidades multilingues.
-- Modos especiales como thinking mode, vision o audio.
+- No hay descripción de capacidades del modelo base en la información proporcionada.
+- El estudio documenta recuperación de información en documentos largos (tareas sintéticas en inglés de 131.072 tokens y de 2.000.000 de tokens).
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible.
+- Capacidades especiales: el estudio explora relectura selectiva de extractos mediante código de inferencia propio, no incluido en las descargas.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin informacion sobre las capacidades, el tamano y el formato del modelo. Los unicos escenarios plantables serian genericos y no verificables:
-
-- Evaluacion exploratoria del repositorio: clonar el espacio de trabajo y revisar los archivos de pesos y configuracion para determinar si el modelo es funcional.
-- Auditoria de licencia: al declararse Apache 2.0, el artefacto podria reutilizarse en proyectos comerciales si los pesos y el codigo asociados son coherentes con esa licencia.
-- Analisis de procedencia: estudiar la fecha de creacion y la ausencia de documentacion como caso de estudio sobre publicacion de modelos sin model card.
-- Pruebas de carga en infraestructura propia: solo tras confirmar el formato de pesos y el tamano real del checkpoint.
-- Comparacion de metadatos: usar el repositorio como ejemplo de ficha incompleta frente a estandares de documentacion de modelos.
-- Integracion condicionada: cualquier uso en produccion quedaria supeditado a una inspeccion previa del contenido del repositorio.
+- Evaluación de estrategias de memoria externa para contexto largo: investigadores que quieran reproducir o contrastar el diseño experimental (almacenamiento de extractos y reglas de selección) partiendo de los pesos BF16 sin modificar.
+- Referencia de línea base para modelos de 30B en BF16: el paquete permite disponer de los pesos originales de Muse Glimmer 1.5-30B con una licencia Apache 2.0 documentada.
+- Despliegue en local con llama.cpp: las cinco cuantizaciones GGUF (13,68–55,73 GB) permiten ejecutar el modelo en entornos con memoria limitada usando el ecosistema llama.cpp.
+- Investigación sobre recuperación en documentos muy largos: las tareas sintéticas de 131.072 y 2.000.000 de tokens sirven como banco de pruebas reproducible a nivel de predicciones (11.264 predicciones publicadas).
+- Auditoría de reproducibilidad: la verificación byte a byte de 1.436 tensores frente a la publicación de Meta es un procedimiento reutilizable para validar espejos de pesos.
+- Estudio de reglas de selección de extractos: comparar el efecto de aumentar de 1.024 a 4.096 extractos frente a añadir una regla de selección revisada, como hace el autor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No hay benchmarks estándar (MMLU, HumanEval, GSM8K) en la información proporcionada. Los únicos resultados son los del estudio propio del autor con código de inferencia privado y tareas sintéticas en inglés, por lo que no establecen una mejora sobre el modelo original:
+
+| Configuración | Tarea (131.072 tokens) | Aciertos |
+|---|---|---|
+| Línea base, hasta 1.024 extractos | Inspección de documentos largos | 60 / 256 |
+| 4.096 extractos | Inspección de documentos largos | 119 / 256 |
+| 4.096 extractos con regla de selección revisada | Inspección de documentos largos | 120 / 256 |
+| Configuración final | Tarea meteorológica de 2.000.000 de tokens | 512 / 512 |
+
+El autor advierte de que no ejecutó inferencia estándar en las mismas tareas, de que la regla de selección se revisó tras observar resultados sobre las mismas preguntas y de que las tareas sintéticas no demuestran rendimiento en preguntas no vistas ni en documentos reales.
 
 ## Requisitos de hardware
 
-No es posible estimar requisitos de hardware sin conocer el numero de parametros y el formato de pesos:
-
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- BF16: 59,58 GB de pesos; se requiere una GPU con al menos ~64 GB de VRAM (A100 80 GB, H100 80 GB) o descarga en CPU con memoria RAM suficiente.
+- GGUF: cinco cuantizaciones entre 13,68 GB y 55,73 GB; las versiones más pequeñas pueden caber en GPU de consumo con 16–24 GB (por ejemplo, RTX 4090) según la cuantización elegida.
+- Despliegue: llama.cpp para los archivos GGUF; para BF16, seguir la guía de configuración de Meta (GETTING_STARTED.md del modelo base). No se indican otros motores (vLLM, TGI, Ollama) en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse la arquitectura, el tamano ni las capacidades del modelo, no es posible identificar alternativas comparables de la misma categoria.
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| GlimmerMosaic (pesos de Muse Glimmer 1.5-30B) | 30B según nombre del base (sin verificar) | no disponible | Solo estudio propio (60–120/256 en tarea de 131k tokens) | Apache 2.0 + política de uso | Hugging Face (BF16 y GGUF) |
+| Muse Glimmer 1.5-30B | 30B según nombre | no disponible | No disponible | Según publicación de Meta | Hugging Face |
+| Otros modelos de ~30B | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos suficientes para comparar con alternativas de la misma categoría más allá del modelo base.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay descripcion de arquitectura, entrenamiento ni uso previsto.
-- Cero descargas y cero likes: no existe evidencia de uso ni de validacion por la comunidad.
-- Riesgo de alucinacion y sesgos: no evaluables sin informacion sobre datos de entrenamiento.
-- Idiomas soportados no declarados: no se puede garantizar cobertura linguistica alguna.
-- Formato de pesos desconocido: imposible planificar el despliegue sin inspeccionar el repositorio.
-- Licencia Apache 2.0 declarada, pero sin documentacion que aclare la procedencia de los pesos ni posibles restricciones adicionales.
-- Fecha de creacion y actualizacion identicas (23 de diciembre de 2026): no hay historial de mantenimiento.
-- Para cualquier uso en produccion se recomienda auditar primero los archivos del repositorio y verificar que el contenido coincide con lo declarado.
+- El paquete no incluye el sistema de almacenamiento y relectura de texto del estudio; ni BF16 ni GGUF lo incorporan.
+- El código de inferencia es privado: las predicciones publicadas no pueden reproducirse.
+- Los resultados del estudio no comparan contra inferencia estándar del modelo original y se obtuvieron con reglas ajustadas tras ver los resultados sobre las mismas preguntas.
+- Las tareas de evaluación son sintéticas y en inglés; no demuestran rendimiento en documentos reales ni en otros idiomas.
+- El recuento de parámetros no está verificado y no debe usarse para inferir tamaño de pesos ni VRAM.
+- El repositorio tiene 0 descargas y 0 likes, y fue creado el 27 de diciembre de 2026: es un proyecto reciente y sin validación externa.
+- Licencia Apache 2.0, pero con política de uso adicional que debe revisarse antes de uso comercial.
+- Sesgos y riesgo de alucinación del modelo base: no disponible en la información proporcionada.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Eureka-COM/GlimmerMosaic
+- Repositorio principal: https://huggingface.co/Eureka-COM/GlimmerMosaic
+- Descarga BF16: https://huggingface.co/Eureka-COM/GlimmerMosaic-BF16
+- Descarga GGUF: https://huggingface.co/Eureka-COM/GlimmerMosaic-GGUF
+- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- Guía de configuración de Meta: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/blob/main/GETTING_STARTED.md
+- README en japonés: https://huggingface.co/Eureka-COM/GlimmerMosaic/blob/main/README_ja.md
+- Licencia: https://huggingface.co/Eureka-COM/GlimmerMosaic/blob/main/LICENSE
+- Política de uso: https://huggingface.co/Eureka-COM/GlimmerMosaic/blob/main/USAGE_POLICY.md
+- Directorio BF16: https://huggingface.co/Eureka-COM/GlimmerMosaic/tree/main/bf16
+- Dataset de evaluación: https://huggingface.co/datasets/Eureka-COM/GlimmerMosaic-Eval
+- Predicciones: https://huggingface.co/datasets/Eureka-COM/GlimmerMosaic-Eval/viewer/predictions/test
+- Resumen de resultados: https://huggingface.co/datasets/Eureka-COM/GlimmerMosaic-Eval/viewer/summary/test
+- Gráfico de precisión: https://huggingface.co/datasets/Eureka-COM/GlimmerMosaic-Eval/resolve/main/reports/recall-en.png
+- Resultados en Excel: https://huggingface.co/datasets/Eureka-COM/GlimmerMosaic-Eval/resolve/main/reports/GlimmerMosaic-results-en.xlsx?download=true

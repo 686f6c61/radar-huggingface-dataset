@@ -2,93 +2,104 @@
 
 ## Resumen
 
-Volta-8X-AmPLIfy-DeepSeek-V4.1-Flash-1214-EXL3-8xV100-SXM2-PP2xTP4 es un checkpoint cuantizado y reorganizado del modelo DeepSeek-V4.1-Flash-1214 (arquitectura MoE de DeepSeek), publicado por ProprietaryLegal bajo licencia MIT. No es un checkpoint de proposito general: los pesos estan troceados para dos etapas de pipeline de cuatro tarjetas cada una (PP2xTP4) y dispuestos para un motor propio, ExLlamaV3 modificado para GPU Volta (SM70, V100-SXM2 de 32 GB).
+Volta-8X-AmPLIfy es una cuantización mixta de precisión del modelo DeepSeek-V4.1-Flash-1214, desarrollada por Nick Mermiges (PLI Labs / ProprietaryLegal) para ejecutar el modelo completo en ocho tarjetas Tesla V100-SXM2 de 32 GB. El modelo base es un transformer MoE (mixture of experts) de DeepSeek: sus 15.360 expertos enrutados se distribuyen en dos formatos distintos, unos conservan los valores originales en MXFP4 de DeepSeek y otros están cuantizados en EXL3 a 2,4 bits por peso de media.
 
-El paquete redistribuye los 15.360 expertos enrutados en EXL3 a unos 2,8 bits por peso, las tablas Engram en filas de 144 bytes, un drafter DSpark para decodificacion especulativa y los pesos densos en un GGUF Q8_0/Q5_K. El conjunto completo ocupa unos 317 GB. Es relevante porque permite ejecutar un modelo MoE de gran tamano sobre hardware V100, que no soporta BF16 nativo ni las instrucciones de las generaciones posteriores, mediante cuantizacion agresiva y un layout de memoria adaptado a ese hardware.
+La relevancia reside en que hace viable un modelo de este tamaño (211,4 GB de pesos en el repositorio, más tablas de consulta Engram de 110,6 GB en disco) en hardware Volta (SM70), que no tiene soporte nativo de MXFP4 y que normalmente queda excluido de los pipelines de cuantización modernos. El autor manifiesta que el modelo elige el mismo siguiente token que el modelo completo en el 95,2 % de las posiciones sobre seis tipos de texto público (el modelo completo coincide consigo mismo en el 98,5 %).
 
-La model card advierte explicitamente de que el repositorio estaba en proceso de subida en el momento de su publicacion y de que el modelo es solo texto: el tower de vision no esta incluido.
+Es un checkpoint especializado y no general: solo carga con el motor propio del autor y requiere una configuración exacta de dos etapas de pipeline y cuatro tarjetas por etapa (PP2xTP4). Es modelo solo de texto: el torre de visión no está incluido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (transformer con expertos enrutados) con tablas Engram; modelo base DeepSeek-V4.1-Flash-1214 |
-| Parametros totales | no disponible (la model card no declara el recuento del modelo base) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 ~2,8 bpw (expertos enrutados), Q8_0 y Q5_K (pesos densos), FP8/BF16/FP32 (vectores densos sin cuantizar), tablas Engram en filas de 144 bytes |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE con expertos enrutados y tablas de consulta Engram |
+| Parametros totales | No disponible (el repo pesa 211,4 GB; los expertos enrutados en MXFP4 originales ocuparían 279 GiB) |
+| Parametros activos | No disponible |
+| Longitud de contexto | Hasta 524.288 tokens (chats de hasta 524.288 tokens, cuatro simultáneos) |
+| Tipos de cuantizacion | Mixta: MXFP4 original (4,25 bits/peso) en 7.449 expertos + EXL3 a 2,4 bits/peso de media en 7.911 expertos |
+| Idiomas soportados | Anglés (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (expertos por capa y tarjeta, drafter), GGUF (pesos densos), binario propio (engram.bin) |
+| Formato de pesos | safetensors (EXL3) y binario Engram (GGUF etiquetado) |
+| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1214 |
+| Ejecución | Motor propio del autor sobre 8x V100-SXM2 32 GB, Ubuntu 24.04, NVLink x4 x2 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es DeepSeek-V4.1-Flash-1214, un MoE de DeepSeek con 40 capas (los archivos de expertos van de L00 a L39) y 15.360 expertos enrutados. Sobre esa arquitectura, este checkpoint aplica una reordenacion completa de los pesos: cada tarjeta de una etapa de pipeline (TP4) recibe 96 expertos completos por capa, de modo que un kernel lee una tira de matriz en una sola pasada. El reparto entre tarjetas se calculo a partir de los pesos publicos, equilibrando bytes por tarjeta y dispersando los expertos que los routers eligen con mas frecuencia para filas del embedding.
+El modelo base es un transformer MoE de DeepSeek-V4.1-Flash-1214. La cuantización divide sus 15.360 expertos enrutados en dos grupos: 7.449 conservan los valores originales MXFP4 (4,25 bits por peso) y se descargan desde el repositorio de doce tarjetas del autor; los 7.911 restantes se cuantizaron en EXL3 a 2,4 bits/peso de media, de los cuales 7.204 son codificaciones propias del autor hechas con exllamav3 1.7.4 sobre los valores originales y 707 provienen del paquete EXL3 de Avifenesh.
 
-La conversion parte de tres fuentes: los expertos EXL3 de Avifenesh/DeepSeek-V4.1-Flash-1214-EXL3-2.8bpw (mismos bits, otro orden), las tablas Engram y el drafter del pack NVFP4 de LibertAIDAI (las tablas copiadas a filas de 144 bytes; el drafter, byte a byte), y los pesos densos convertidos a Q8_0, Q5_K, BF16 y FP32 con el cuantizador de llama.cpp. El layout de dense.gguf sigue el del GGUF de ISTA-DASLab, incluidos los nombres de tensor, tipos y cuatro tablas enteras del hash Engram. La configuracion base/config.json se copia byte a byte del checkpoint de DeepSeek.
-
-No hay datos en la informacion disponible sobre el entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO). Como innovaciones tecnicas destacables de este build: cuantizacion EXL3 a 2,8 bits por peso para V100, decodificacion especulativa con drafter DSpark, y lectura en streaming de engram.bin desde NVMe durante la inferencia.
+La codificación EXL3 se generó ejecutando el modelo sobre 213 documentos públicos (mayoritariamente legales, como sentencias judiciales) y recogiendo por capa 419.019 filas de entradas a los expertos. El modelo consume además tablas de consulta Engram de 110,6 GB que se leen desde una unidad NVMe rápida durante la inferencia, de modo que el almacenamiento debe mantener suficiente ancho de banda.
 
 ## Capacidades
 
-- Generacion de texto en modo solo texto (el tower de vision no esta incluido).
-- Razonamiento y generacion de codigo heredados del modelo base DeepSeek-V4.1-Flash-1214 (capacidades concretas no documentadas en la informacion disponible).
-- Decodificacion especulativa mediante el drafter DSpark incluido en drafter/.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Modo thinking: no disponible en la informacion proporcionada.
+- Generación de texto en inglés: prosa, razonamiento, código y texto legal, con decodificación greedy.
+- Razonamiento de múltiples pasos (etiquetas think según los tags del repositorio).
+- Contexto largo: hasta 524.288 tokens por chat, con cuatro chats concurrentes.
+- Decodificación especulativa (tag `speculative-decoding`).
+- Solo texto: la torre de visión no está incluida.
+- Sin soporte documentado de tool calling ni función de agente en la model card.
+- Multilingüe: no; únicamente inglés.
 
 ## Casos de uso
 
-- Investigacion de inferencia MoE de gran escala sobre hardware Volta: el paquete permite ejecutar un MoE de 40 capas y 15.360 expertos en ocho V100-SXM2 de 32 GB sin disponer de A100/H100, usando el motor y los kernels del repositorio de GitHub.
-- Evaluacion de cuantizacion EXL3 a 2,8 bpw: util para medir la degradacion de calidad frente a los pesos FP8 originales de DeepSeek en tareas de generacion de texto, ya que el autor no ha publicado benchmarks de este build.
-- Servicio de generacion de texto en entornos con infraestructura V100 heredada: el despliegue con scripts/start.sh expone un servidor compatible con el motor incluido, con PP2xTP4 sobre dos placas NVLink de cuatro tarjetas.
-- Experimentos con decodificacion especulativa: el drafter DSpark incluido permite comparar latencia y aceptacion de tokens frente a decodificacion autoregresiva estandar en el mismo hardware.
-- Banco de pruebas para layouts de expertos por tarjeta: el reparto por frecuencia de routers (experts/index.json) sirve para estudiar balanceo de carga y localidad de memoria en MoE con TP4.
-- Reproducibilidad de pipelines de conversion: los scripts de conversion y los checksums (SHA256SUMS) permiten reconstruir el checkpoint desde los dos checkpoints fuente y verificar cada archivo.
+- Atención legal de contexto largo: el modelo puede procesar expedientes completos de hasta 524.288 tokens (sentencias, contratos, escritos) en una sola ventana sin trocear, adecuado para el dominio legal en el que se calibraron los expertos.
+- Revisión de contratos y extracción de cláusulas: la cuantización se codificó sobre 213 documentos legales públicos, lo que mantiene la fidelidad en ese dominio.
+- Análisis de código con contexto amplio: con hasta 524.288 tokens y 245 tokens/s en chats de 128.000, puede revisar repositorios completos dentro de una sola conversación.
+- Asistente de I+D con desplegado local: reducción de coste frente a modelos en la nube al ejecutarse sobre hardware Volta antiguo ya amortizado.
+- Procesado por lotes de cuatro conversaciones simultáneas: 340 tokens/s agregados permiten servir cuatro flujos paralelos en un solo nodo.
+- Investigación de cuantizaciones de precisión mixta: como referencia para estudiar la degradación de modelos MoE al mezclar MXFP4 y EXL3 a 2,4 bits.
+- Generación didáctica de larga duración: el primer token en 0,33 s para un seguimiento de 900 tokens en un chat de 128.000, útil en sesiones largas con poca latencia percibida.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se ha ejecutado ningun conjunto de benchmarks sobre este build y que su calidad frente a los pesos originales de DeepSeek no esta establecida.
+No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los datos de rendimiento físico publicados por el autor, medidos por HTTP sobre 8x V100-SXM2 el 26 de diciembre de 2026, son:
+
+| Metrica | Valor |
+|---|---|
+| Escritura (1 chat tras 1.024 tokens) | 239 tokens/s |
+| Escritura en chat de 128.000 tokens | 245 tokens/s |
+| Lectura de prompt nuevo de 128.000 tokens | 11,2 s (11.457 tokens/s) |
+| Primer token de un seguimiento de 900 tokens en chat de 128.000 | 0,33 s |
+| Primer token de un seguimiento de 4.200 tokens en chat de 128.000 | 0,73 s |
+| Cuatro chats de 128.000 a la vez | 340 tokens/s agregados |
+| Concordancia con el modelo completo (siguiente token) | 95,2 % (autoconcordancia del completo: 98,5 %) |
 
 ## Requisitos de hardware
 
-- Hardware minimo: ocho GPU V100-SXM2 de 32 GB en dos placas NVLink de cuatro tarjetas, con Ubuntu 24.04.
-- Almacenamiento: unos 317 GB en disco NVMe rapido, porque el servidor lee engram.bin (110,6 GB) durante la respuesta.
-- VRAM: el reparto PP2xTP4 asigna 160 archivos de expertos (190,6 GB en total, 0,88 a 1,38 GB cada uno) entre las tarjetas; el detalle por tarjeta no esta disponible en la informacion proporcionada.
-- No cabe en GPU de consumo: el checkpoint esta disenado exclusivamente para el motor del repositorio de GitHub sobre V100.
-- Opciones de despliegue: solo el motor y los scripts del repositorio Volta-8X-AmPLIfy (scripts/check.sh, toolchain.sh, build.sh, start.sh, smoke.sh). ExLlamaV3, Transformers, llama.cpp, Ollama, LM Studio y vLLM estandar no pueden cargar estos archivos.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: ocho Tesla V100-SXM2 de 32 GB (256 GB totales), más 110,6 GB de tablas Engram en NVMe rápido. No cabe en menos de ocho tarjetas.
+- GPU recomendadas: exclusivamente V100-SXM2 32 GB en configuración de dos placas NVLink de cuatro tarjetas cada una (PP2xTP4).
+- GPU de consumo: no es compatible con ninguna consumer GPU; el checkpoint está troceado para dos etapas de pipeline de cuatro tarjetas y no carga en ExLlamaV3, Transformers, llama.cpp, Ollama, LM Studio ni vLLM estándar.
+- Despliegue: motor propio incluido en el repositorio de GitHub del autor, instalado con `scripts/install.sh` sobre Ubuntu 24.04. Los scripts descargan además 140 GB de expertos MXFP4 originales del repositorio de doce tarjetas.
+- Latencia y throughput: los valores de la tabla anterior (239-245 tokens/s en escritura, 11,2 s para 128.000 tokens de lectura, 0,33-0,73 s al primer token en seguimiento).
+- Consumo: 230 W en las primeras cuatro tarjetas y 185 W en las otras cuatro, sin límite de reloj de núcleo, reloj de memoria a 1.053 MHz.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Formato/cuantizacion | Tarjetas que requiere | Contexto | Licencia | Disponible en |
 |---|---|---|---|---|---|
-| Este checkpoint (Volta 8X AmPLIfy) | no disponible (base DeepSeek-V4.1-Flash-1214) | no disponible | EXL3 2,8 bpw + Q8_0/Q5_K | MIT | Hugging Face, solo para el motor propio en 8x V100 |
-| Avifenesh/DeepSeek-V4.1-Flash-1214-EXL3-2.8bpw | no disponible | no disponible | EXL3 2,8 bpw | no disponible | Hugging Face; fuente de los expertos de este build |
-| LibertAIDAI/DeepSeek-V4.1-Flash-1214-NVFP4 | no disponible | no disponible | NVFP4 (tablas Engram con cosine 0,9934 frente a FP8) | no disponible | Hugging Face; fuente de Engram y drafter |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 | no disponible | no disponible | FP8 original | no disponible | Hugging Face; checkpoint oficial |
+| Volta-8X-AmPLIfy (este) | MXFP4 + EXL3 mixta | 8x V100-SXM2 | 524.288 | MIT | Este repositorio + repo de 12 tarjetas |
+| DeepSeek-V4.1-Flash-1214 (original) | MXFP4 | No especificado | No disponible | No disponible | Hugging Face (deepseek-ai) |
+| Avifenesh EXL3 2,8 bpw | EXL3 uniforme a 2,8 bits | No disponible | No disponible | No disponible | Hugging Face (Avifenesh) |
+| Volta-12X build (NVFP4) | MXFP4/NVFP4 | 12x V100-SXM2 (PP3xTP4) | No disponible | No disponible | Hugging Face (ProprietaryLegal) |
 
 ## Limitaciones y advertencias
 
-- Los expertos son una compresion de 2,8 bits y no hay benchmarks publicados: la calidad frente a los pesos originales de DeepSeek no esta establecida.
-- Un saludo corto sin system prompt suele producir respuestas rotas: segun la model card, 18 de 36 saludos breves devolvieron saltos de linea o etiquetas espurias.
-- El checkpoint no es de proposito general: los archivos estan troceados para PP2xTP4 y solo los carga el motor del repositorio; dense.gguf nombra los expertos enrutados pero no contiene sus pesos.
-- Modelo solo texto: el tower de vision no esta incluido.
-- Las tablas Engram provienen de un pack MXFP4 que pierde precision frente al FP8 de DeepSeek (cosine 0,9934 segun su model card).
-- En el momento de la publicacion, la subida estaba incompleta: faltaban los expertos, engram.bin, dense.gguf, el drafter y los scripts, segun la propia model card.
-- Licencia MIT declarada, pero la model card no detalla restricciones adicionales del modelo base; conviene revisar la licencia del checkpoint oficial de DeepSeek antes de uso comercial.
-- Riesgo de alucinacion y sesgos conocidos: no documentados en la informacion disponible.
+- No es un checkpoint general: el layout de pesos es específico del motor del autor y no funciona con ExLlamaV3, llama.cpp, Ollama, LM Studio ni vLLM estándar.
+- Solo texto: la torre de visión no está incluida; tareas de imagen no son soportadas.
+- Solo inglés: la model card declara `language: en`; el soporte multilingüe no está documentado.
+- Riesgo de alucinación: la cuantización EXL3 a 2,4 bits/peso degrada la fidelidad y el modelo pierde un 4,8 % de coincidencias de siguiente token respecto al modelo completo (95,2 % frente al 98,5 % de autoconcordancia). En tareas sensibles (legal, médico) es necesario validación humana.
+- Sesgos: derivados del modelo base y de los 213 documentos legales de calibración; la model card no detalla mitigaciones.
+- Licencia MIT: permite uso comercial sin restricción, pero la licencia del modelo base y de los expertos descargados (Pod the repo de 12 tarjetas) debe verificarse independientemente.
+- Dependencia de almacenamiento: las tablas Engram (110,6 GB) se leen desde NVMe durante la propia inferencia; un disco lento degrada el rendimiento.
+- Requiere una configuración de hardware concreta: ocho V100-SXM2 de 32 GB, dos placas NVLink, Ubuntu 24.04; no hay variantes para otras arquitecturas.
+- La model card no detalla límites de seguridad, filtros ni evaluación de riesgos; no adecuado para despliegue en producción sin revisión propia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ProprietaryLegal/Volta-8X-AmPLIfy-DeepSeek-V4.1-Flash-1214-EXL3-8xV100-SXM2-PP2xTP4
-- Repositorio del motor: https://github.com/ProprietaryLegal/Volta-8X-AmPLIfy-DeepSeek-V4.1-Flash-1214-EXL3-8xV100-SXM2-PP2xTP4
-- PLI Labs: https://proprietarylegal.ai/labs.html
-- Sitio del autor: https://proprietarylegal.ai
-- Checkpoint base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Pack EXL3 de Avifenesh: https://huggingface.co/Avifenesh/DeepSeek-V4.1-Flash-1214-EXL3-2.8bpw
-- Pack NVFP4 de LibertAIDAI: https://huggingface.co/LibertAIDAI/DeepSeek-V4.1-Flash-1214-NVFP4
-- GGUF de ISTA-DASLab: https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- [Hugging Face: Volta-8X-AmPLIfy-DeepSeek-V4.1-Flash-1214-EXL3-8xV100-SXM2-PP2xTP4](https://huggingface.co/ProprietaryLegal/Volta-8X-AmPLIfy-DeepSeek-V4.1-Flash-1214-EXL3-8xV100-SXM2-PP2xTP4)
+- [Repositorio GitHub (motor, kernels y scripts)](https://github.com/ProprietaryLegal/Volta-8X-AmPLIfy-DeepSeek-V4.1-Flash-1214-EXL3-8xV100-SXM2-PP2xTP4)
+- [Web del autor: PLI Labs](https://proprietarylegal.ai/labs.html)
+- [Web del autor: proprietarylegal.ai](https://proprietarylegal.ai)
+- [Modelo base: DeepSeek-V4.1-Flash-1214](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214)
+- [Paquete EXL3 de Avifenesh](https://huggingface.co/Avifenesh/DeepSeek-V4.1-Flash-1214-EXL3-2.8bpw)
+- [Repositorio de doce tarjetas (expertos MXFP4 originales)](https://huggingface.co/ProprietaryLegal/Volta-12X-AmPLIfy-DeepSeek-V4.1-Flash-1214-NVFP4-12xV100-SXM2-PP3xTP4)
+- [exllamav3 (herramienta de cuantizacion)](https://github.com/turboderp-org/exllamav3)

@@ -2,90 +2,97 @@
 
 ## Resumen
 
-zen3-guard es un modelo de seguridad de contenido y guardarraíles de política publicado por Zen LM, proyecto co-desarrollado por Hanzo AI, Inc. y Zoo Labs Foundation. Se presenta como parte de la suite de seguridad de Zen LM y está orientado a moderación y clasificación de contenido, aunque el pipeline declarado en el Hub es `text-generation` y la arquitectura de pesos subyacente es Granite.
+Zen Guard (Safety Classifier) es un modelo abierto de clasificación de contenido y barreras de seguridad diseñado para moderación previa y posterior a la generación, orientado a aplicaciones de moderación de contenido y cumplimiento de políticas. Lo desarrolla la suite de especialistas independientes Zen LM, co-desarrollada por Hanzo AI, Inc. y Zoo Labs Foundation.
 
-Según la model card, se trata de un checkpoint de utilidad o archivístico ("legacy / archival or utility checkpoint") dentro del catálogo de Zen LM, no certificado como modelo estrella de generación de texto. La ficha del Hub indica etiquetas de `text-classification`, `safety`, `moderation` y `content-classification`, además de `text-generation`, lo que sugiere un uso mixto como generador de veredictos y clasificador.
+El repositorio publicado es `zenlm/zen3-guard`, con un pipeline declarado de `text-generation` y una arquitectura basada en la familia Granite (tag `granite`), con aproximadamente 5.780 millones de parámetros completos en pesos y un tamaño de repositorio de 11,6 GB. Aunque su función declarada es de clasificación de seguridad, se distribuye con pesos en formato transformers/safetensors y una etiqueta de generación de texto, lo que refleja un modelo de tipo causal con capacidad de generar etiquetas o puntuaciones de moderación.
 
-El modelo tiene 5.779.996.672 parámetros en pesos completos (aproximadamente 5,78 mil millones), licencia Apache-2.0, soporte de idioma inglés y un tamaño de repositorio de 11,6 GB. Su relevancia actual es limitada: apenas registra 18 descargas y 0 "likes", y la propia documentación redirige a los modelos activos `zenlm/zen7-35b-a3b` y `zenlm/zen6-nano`. La longitud de contexto no está indicada en la información disponible.
+Su relevancia actual reside en que se publica bajo licencia Apache 2.0 con pesos abiertos, algo poco común en clasificadores de seguridad comerciales, lo que permite auditar, adaptar y desplegar barreras de moderación en entornos propios sin dependencia de APIs externas. La ventana de contexto, los parámetros activos y los idiomas soportados más allá del inglés no están documentados en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Familia Granite (según etiqueta `granite` del Hub); estructura interna no disponible |
-| Parametros totales | 5.779.996.672 (~5,78 B) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors, presumiblemente bf16/fp16 por el tamaño del repo) |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (library `transformers`) |
+| Arquitectura | Familia Granite (tag `granite`), transformer causal para generación de texto |
+| Parametros totales | 5.779.996.672 (metadatos del Hub) |
+| Parametros activos | No aplica (no se indica arquitectura MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible en la documentacion; el repo contiene pesos safetensors de 11,6 GB |
+| Idiomas soportados | ingles (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (con `config.json` de transformers) |
+
+Detalles adicionales del Hub: identificador `zenlm/zen3-guard`, autor `zenlm`, descargas 157, likes 0, creado el 2026-02-24 y actualizado el 2026-12-27. Etiquetas relevantes: `text-classification`, `safety`, `moderation`, `content-classification`, `endpoints_compatible`.
 
 ## Arquitectura y entrenamiento
 
-La información disponible solo indica que el modelo pertenece a la familia Granite y que se sirve mediante la librería `transformers` con la clase `AutoModelForCausalLM`, lo que implica una arquitectura transformer autorregresiva. No se documentan en la tarjeta detalles sobre número de capas, dimensión oculta, mecanismo de atención, ni si emplea alguna innovación concreta (atención lineal, decodificación especulativa, etc.).
+La model card no documenta los detalles de entrenamiento: no indica el número de tokens, la composición del dataset, ni si se aplicaron etapas de RLHF, DPO o modelos de recompensa. Lo único observable es que el modelo se apoya en la arquitectura Granite (transformer de tipo decoder-only) según la etiqueta `granite` del Hub, y que se publica con la clase `AutoModelForCausalLM` de transformers, coherente con un head causal de lenguaje usado como clasificador.
 
-Tampoco se detallan los datos de entrenamiento: no hay cifras de tokens, composición del dataset, ni referencia a etapas de ajuste como SFT, RLHF o DPO. La model card únicamente describe el propósito funcional (guardarraíles de contenido y políticas de seguridad) y la organización responsable, sin información técnica sobre el proceso de entrenamiento.
+El bloque de inicio rápido de la model card muestra la carga estándar con `AutoTokenizer` y `AutoModelForCausalLM` en `torch_dtype="auto"` y `device_map="auto"`. No se describe ninguna innovación técnica específica (decodificación especulativa, atención lineal, modo de pensamiento ni etiquetas think). Tampoco se especifica si el clasificador emite etiquetas discretas, probabilidades o texto estructurado; no disponible.
 
 ## Capacidades
 
-- Evaluación de seguridad de contenido: el modelo está orientado a tareas de moderación y clasificación de contenido dentro de la suite de seguridad de Zen LM.
-- Generación de texto: el pipeline declarado en el Hub es `text-generation`, con carga mediante `AutoModelForCausalLM`.
-- Clasificación de contenido: las etiquetas del Hub incluyen `text-classification` y `content-classification`, lo que sugiere salida en forma de decisión o categoría de seguridad.
-- Soporte de idioma: únicamente inglés.
-- Tool calling / function calling: no disponible en la documentación.
-- Capacidades de agente y razonamiento multi-paso: no disponibles; el modelo se presenta como checkpoint de utilidad, no como modelo agéntico.
-- Capacidades multimodales, de visión o audio: no disponibles.
-- Modo de razonamiento extendido (etiquetas think): no disponible en la documentación.
+- Moderación de contenido y aplicación de políticas, tanto antes de la generación (filtrado de entradas) como después (revisión de salidas).
+- Clasificación de contenido en categorías de seguridad y política (según las etiquetas `text-classification`, `safety`, `moderation`, `content-classification`).
+- Generación de texto como pipeline declarado, con pesos compatibles con `AutoModelForCausalLM`.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: solo inglés declarado.
+- Capacidades especiales (modo de pensamiento, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Filtrado de salida en pipeline de generación: usar zen3-guard como segunda etapa que evalúe las respuestas de un modelo generativo antes de mostrarlas al usuario, bloqueando o marcando contenido que viole política. Es adecuado por su enfoque explícito en seguridad y su licencia permisiva.
-- Moderación de comentarios en plataformas UGC: clasificar entradas de usuarios en foros, chats o secciones de comentarios para detectar contenido dañino, con API de `transformers` y despliegue sencillo.
-- Guardarraíl de entrada en aplicaciones de atención al cliente: revisar los mensajes del usuario antes de pasarlos al sistema de respuesta, reduciendo la superficie de ataques de prompt injection o solicitudes abusivas.
-- Pre-filtrado en sistemas de revisión humana: priorizar la cola de moderadores etiquetando casos de riesgo alto y bajo, de modo que los humanos solo revisen los dudosos.
-- Cumplimiento de políticas en plataformas educativas: detectar contenido inapropiado en herramientas de tutoría o foros académicos en inglés.
-- Investigación en evaluación de seguridad: servir como baseline de guardarraíl en estudios comparativos de moderación, al ser un checkpoint abierto con licencia Apache-2.0.
+- Moderación previa a la generación en asistentes conversacionales: el modelo actúa como filtro de entrada para detectar peticiones que infringen la política antes de que el modelo principal las procese, reduciendo coste y riesgos en la API expuesta.
+- Moderación posterior a la generación: se integra en la salida de un LLM principal como segunda barrera para revertir o marcar respuestas que contengan contenido inseguro, con la ventaja de ser pesos abiertos y auditables.
+- Cumplimiento y trazabilidad en entornos regulados: al ser Apache 2.0 y ejecutarse en infraestructura propia, permite a equipos de compliance mantener los datos de moderación sin salir del perímetro y registrar las decisiones del clasificador.
+- Filtrado de contenido generado por usuarios en plataformas comunitarias: aplicado a comentarios, publicaciones o mensajes antes de su publicación, con clasificación por categorías de política y ejecución batched en GPU.
+- Evaluación y anotación de datasets: el clasificador puede pre-etiquetar corpus de texto para reducir el trabajo manual de revisión de políticas, usando los pesos en transformers y bitácoras de confianza por categoría.
+- Integración en pipelines de CI/CD para aplicaciones de IA: como gate automático que verifica que los prompts y salidas de los tests de regresión no contienen contenido prohibido antes de desplegar cambios en producción.
+- Protección de robots conversacionales de atención al cliente: combinado con un modelo generativo principal para bloquear solicitudes abusivas o salidas no conformes en tiempo real, siempre que se disponga de GPU suficiente (ver requisitos).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de evaluación, métricas de precisión/recall por categoría, ni comparativas con clasificadores de seguridad de referencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con pesos completos en bf16/fp16 (5,78 B de parámetros) se requieren aproximadamente 11,6 GB de VRAM solo para los pesos; en cuantización de 8 bits alrededor de 6 GB y en 4 bits alrededor de 3-3,5 GB, más overhead de activaciones y KV cache (valores estimados, no confirmados por el autor).
-- GPU recomendadas: A100, H100 o L40S para servicio con concurrencia y bf16; en el ámbito de consumo, tarjetas con 24 GB como RTX 3090 o RTX 4090 pueden cargar el modelo en bf16 con margen ajustado.
-- Cabe en GPU de consumo: sí, con cuantización (8 o 4 bits) cabe en tarjetas de 8-12 GB como RTX 3060/4060; en bf16 completo requiere al menos 16 GB de VRAM reales.
-- Opciones de despliegue: `transformers` es el camino documentado en la tarjeta; no se mencionan vLLM, llama.cpp, Ollama ni TGI. Al ser un checkpoint safetensors de Granite, en la práctica podría exportarse a GGUF o servirse con vLLM/TGI, pero no está soportado oficialmente en la información disponible.
-- Latencia y throughput: no disponibles.
+- El repo ocupa 11,6 GB en safetensors para 5,78 mil millones de parámetros, lo que corresponde aproximadamente a 16 bits por parámetro en el conjunto de pesos publicados.
+- Inferencia en bf16/fp16: requiere del orden de 12 GB solo en pesos, más kernels y memoria de activaciones; en la práctica, entre 14 y 20 GB de VRAM según longitud de secuencia y batch.
+- Cabe en GPUs de consumo de gama alta con 24 GB (RTX 3090, RTX 4090) en bf16 para lotes pequeños; en GPUs de 16 GB (RTX 4080, A4000) solo con cuantización o lotes muy pequeños.
+- GPU recomendadas para producción: A100 40/80 GB, H100 80 GB, L40S 48 GB para mayor throughput con batching; A10G 24 GB o L4 24 GB para cargas moderadas.
+- Si se cuantiza a int8 o int4 (no se publican pesos GGUF en el Hub), la huella podría bajar a aproximadamente 6-7 GB (int8) o 3,5-4 GB (int4), lo que permitiría ejecución en GPUs de 8-12 GB, aunque los tipos de cuantización no están documentados oficialmente.
+- Opciones de despliegue: transformers estándar (el pipeline declarado), servidores compatibles con `endpoints_compatible` del Hub, y despliegue como servicio de inferencia gestionada. No se enumeran vLLM, llama.cpp, Ollama ni TGI en la documentación.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Rendimiento / disponibilidad |
-|---|---|---|---|---|
-| zen3-guard | ~5,78 B | No disponible | Apache-2.0 | Sin benchmarks; 18 descargas, 0 likes |
-| Llama Guard 3 (1B / 8B) | 1 B / 8 B | No disponible en la ficha | Licencia community de Meta (no Apache) | Referente estándar en guardarraíles, ampliamente utilizado |
-| Granite Guardian (IBM) | ~2 B / ~8 B | No disponible en la ficha | Apache-2.0 | Modelo de moderación de la misma familia Granite que zen3-guard |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| zenlm/zen3-guard | 5,78 B | no disponible | en | Apache 2.0 | Hugging Face, pesos safetensors |
+| zenlm/zen-guard | no disponible | no disponible | no disponible | Apache 2.0 (según la model card) | Hugging Face (misma colección) |
+| zenlm/zen-guard-gen-8b | no disponible | no disponible | no disponible | Apache 2.0 (según la model card) | Hugging Face (misma colección) |
+| zenlm/zen-guard-stream | no disponible | no disponible | no disponible | Apache 2.0 (según la model card) | Hugging Face (misma colección) |
 
-La comparación se limita a categoría, tamaño y licencia; no hay datos de rendimiento de zen3-guard que permitan establecer una comparación cuantitativa.
+Las alternativas conocidas son los otros modelos de la propia familia Zen Guard, referenciados en la model card como variantes del mismo producto. No se dispone de datos comparativos de rendimiento ni de clasificadores de seguridad de terceros en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Estado legacy: la model card lo declara explícitamente como checkpoint archivístico o de utilidad, no certificado para generación de texto de referencia. Para producción conviene evaluar alternativas activas de la misma serie.
-- Solo inglés: el soporte de idiomas se limita a `en`, por lo que en castellano no hay garantías de calidad.
-- Riesgo de alucinación y falsos positivos/negativos: como clasificador de seguridad no se han publicado métricas de precisión, recall ni tasas de error; no debe unirse como único filtro en entornos sensibles.
-- Sesgos: no hay documentación sobre sesgos de contenido, tratamiento de grupos demográficos o sesgo lingüístico/cultural; al estar entrenado en inglés, puede degradar en variedades dialectales o contenido mixto.
-- Restricciones de licencia: Apache-2.0 permite uso comercial y derivados, pero conviene revisar `LICENSE` y `NOTICE` del repositorio por requisitos de atribución.
-- Uso dual: al ser un modelo abierto de moderación, los adversarios pueden inspeccionar sus criterios para diseñar evasiones; no confiar en él como medida de seguridad robusta frente a atacantes adaptativos.
-- Advertencia de contexto: al no estar documentada la ventana de contexto, no es seguro usarlo con entradas largas (conversaciones extensas o documentos largos) sin validación empírica.
-- Adopción baja: las cifras del Hub (18 descargas) indican poca validación comunitaria en producción.
+- Sesgos conocidos: no documentados; al estar entrenado presumiblemente en inglés y sin ficha de dataset, no hay garantías de calibración por demografía ni de cobertura de idiomas.
+- Riesgo de alucinación: el modelo se expone con pipeline de generación de texto (`text-classification` y `text-generation` simultáneamente), por lo que es necesario validar en el entorno real que su salida sigue el formato de etiqueta esperado y no texto libre.
+- Idiomas: solo inglés declarado; su uso en castellano o en mezclas de idiomas no está garantizado.
+- Longitud de contexto: no documentada, lo que impide fijar una política de truncado segura en producción.
+- Licencia: Apache 2.0 permite uso comercial y redistribución; conviene revisar `LICENSE` y `NOTICE` del repositorio por si incorporan avisos de atribución respecto a la base Granite.
+- Documentación incompleta: no consta el conjunto de categorías de seguridad, el esquema de etiquetas ni umbrales recomendados, así que cualquier despliegue debe evaluar el modelo con un conjunto propio antes de confiar en él como única barrera de moderación.
+- No sustituye a una política de contenido humana: un clasificador de seguridad nunca debería ser el único sistema de control en aplicaciones críticas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/zenlm/zen3-guard
-- Zen LM: https://zenlm.org
+- Sitio del proyecto: https://zenlm.io
+- Documentación: https://docs.zenlm.io
+- Blog: https://blog.zenlm.io
+- Papers: https://papers.zenlm.io
 - Hanzo AI: https://hanzo.ai
 - Zoo Labs Foundation: https://zoo.ngo
-- Modelo estrella de texto y código agéntico citado en la tarjeta: https://huggingface.co/zenlm/zen7-35b-a3b
-- Modelo estrella nano citado en la tarjeta: https://huggingface.co/zenlm/zen6-nano
-- Perfiles de liderazgo citados: https://www.linkedin.com/in/antje-worring/ y https://www.linkedin.com/in/zeekay/
+- Colección Zen Guard Classifier: https://huggingface.co/collections/zenlm/zen-3-guard-safety-classification
+- Colección Zen Guard Content Moderation: https://huggingface.co/collections/zenlm/zen-guard-content-moderation
+- Repositorio relacionado: https://huggingface.co/zenlm/zen-guard-8b

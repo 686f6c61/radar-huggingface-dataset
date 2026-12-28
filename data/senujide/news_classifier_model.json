@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "Senujide/news_classifier_model",
+  "slug": "senujide-news_classifier_model",
+  "author": "Senujide",
+  "url": "https://huggingface.co/Senujide/news_classifier_model",
+  "created_at": "2026-12-25T04:20:03.000Z",
+  "updated_at": "2026-12-28T01:22:37.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "distilbert",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 19,
+  "trending_score": 0,
+  "parameters": 66957317,
+  "parameters_human": "67.0M",
+  "storage_bytes": 267841796,
+  "storage_human": "268 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

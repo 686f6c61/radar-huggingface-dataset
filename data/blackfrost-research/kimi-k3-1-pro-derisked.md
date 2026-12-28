@@ -2,86 +2,87 @@
 
 ## Resumen
 
-Kimi-K3.1-Pro-DERISKED es un ajuste fino (SFT) del modelo multimodal moonshotai/Kimi-K3.1-Pro, publicado por Blackfrost-Research. El modelo base es un transformer híbrido de tipo mezcla de expertos (MoE) con atención híbrida y capacidades visión-lenguaje (pipeline `image-text-to-text`). El sufijo "DERISKED" indica que el ajuste busca eliminar o atenuar los mecanismos de rechazo del modelo original en el ámbito de la investigación en ciberseguridad, red teaming y análisis de seguridad.
+Kimi-K3.1-Pro-DERISKED es un ajuste fino de investigación derivado de moonshotai/Kimi-K3.1-Pro, publicado por Blackfrost-Research el 22 de diciembre de 2026. Se trata de un modelo multimodal de tipo imagen-texto-a-texto con arquitectura MoE y atención híbrida, orientado a casos de uso de ciberseguridad, ingeniería inversa, investigación en seguridad y red teaming. El sufijo "DERISKED" y las etiquetas "dwm", "curvature-weighted-dwm" y "baked-weights" indican que las modificaciones se han aplicado directamente sobre los pesos del modelo base, no mediante adaptadores separados.
 
-La relevancia del modelo es doble. Por un lado, es un ejemplo de fine-tuning orientado a dominios de seguridad ofensiva, donde los modelos alineados suelen negarse a responder. Por otro, su publicación está sujeta a acceso restringido (gated) con aceptación manual de condiciones, lo que refleja la tensión entre apertura y control de modelos con capacidades sensibles.
+El modelo se distribuye en formato safetensors con cuantización de 8 bits y pesos en mxfp4/bf16, con un repositorio de 1561,4 GB, lo que refleja el tamaño considerable del checkpoint. La librería declarada es vLLM, lo que sugiere que está pensado para despliegue en servidores de inferencia con aceleración GPU. El acceso está restringido: es necesario aceptar las condiciones en Hugging Face antes de descargarlo.
 
-No se dispone de información pública sobre el número de parámetros, la longitud de contexto, el volumen de datos de entrenamiento ni los resultados de benchmarks. El repositorio figura con un tamaño de 0.0 GB, lo que sugiere que los pesos no están alojados o no son accesibles públicamente en el momento de la consulta.
+Su relevancia radica en que ofrece una variante especializada del modelo base para tareas de seguridad ofensiva y análisis, un nicho poco cubierto por los modelos generalistas. No obstante, la información pública es muy limitada: no se detallan datos de entrenamiento, benchmarks ni especificaciones completas fuera de las etiquetas de la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atención híbrida (hybrid-attention), multimodal visión-lenguaje |
+| Arquitectura | MoE con atencion hibrida (hybrid-attention); transformer multimodal imagen-texto-a-texto |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | kimi-k3.1-pro (licencia "other", acceso restringido con gating manual) |
-| Formato de pesos | no disponible (repositorio con tamaño 0.0 GB; librería transformers) |
+| Tipos de cuantizacion | 8-bit; pesos en mxfp4 y bf16 |
+| Idiomas soportados | ingles (en) y chino (zh), segun las etiquetas de la model card |
+| Licencia | kimi-k3.1-pro (licencia "other", heredada del modelo base) |
+| Formato de pesos | safetensors |
+| Modelo base | moonshotai/Kimi-K3.1-Pro |
+| Libreria de inferencia | vLLM |
+| Acceso | Restringido (gated): requiere aceptar condiciones en Hugging Face |
+| Tamano del repo | 1561,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del base moonshotai/Kimi-K3.1-Pro, descrita en las etiquetas como un transformer MoE con atención híbrida y capacidades multimodales (image-text-to-text). La atención híbrida combina mecanismos de atención completa con variantes más eficientes, un patrón habitual en modelos de contexto largo que buscan reducir el coste computacional del mecanismo de atención. Al tratarse de un MoE, solo una fracción de los parámetros se activa por token, lo que permite desacoplar capacidad total de coste de inferencia.
+La model card etiqueta el modelo como MoE (Mixture of Experts) con atención híbrida y arquitectura multimodal de tipo imagen-texto-a-texto. La etiqueta "hybrid-attention" indica que combina mecanismos de atención con componentes no estándar (posiblemente atención lineal o ventanas deslizantes combinadas con atención completa), aunque no se documenta la proporción ni el detalle técnico de esa hibridación. El código se distribuye con la etiqueta "custom_code", lo que implica que la implementación de referencia no es la estándar de transformers y requiere la librería de vLLM o el código personalizado incluido.
 
-Sobre el entrenamiento del ajuste fino no hay información pública: no se especifican el número de tokens de SFT, la composición del dataset ni si se emplearon técnicas de preferencia (RLHF/DPO). Las etiquetas indican que el ajuste está orientado a `cybersecurity`, `security-research` y `red-team`, con el objetivo declarado de eliminar los rechazos del modelo base en esos dominios ("derisked"). No se documenta ninguna innovación técnica adicional más allá de las heredadas del modelo base.
+Respecto al ajuste DERISKED, las etiquetas "dwm", "curvature-weighted-dwm" y "baked-weights" apuntan a una modificatoria de pesos con ponderación por curvatura aplicada directamente sobre los pesos del modelo base, en lugar de mediante LoRA o adaptadores externos. El propósito declarado es realizar un ajuste orientado a ciberseguridad, ingeniería inversa y red teaming. No se han publicado datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se empleó RLHF, DPO o alguna otra técnica de alineamiento en este ajuste. Tampoco hay información sobre si se preservaron las capacidades de visión o de razonamiento del modelo base tras el ajuste.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal: al ser un modelo `image-text-to-text`, procesa imágenes junto con texto de entrada.
-- Procesamiento de imágenes: pipeline declarado de visión-lenguaje, apto para tareas de descripción, análisis y respuesta sobre contenido visual.
-- Razonamiento multi-paso: herencia del modelo base, sin detalles públicos sobre modo "thinking" explícito.
-- Tool calling / function calling: no confirmado en la información disponible; probable por herencia del base, pero no verificable.
-- Capacidades de agente: no confirmadas explícitamente.
-- Multilingüismo: no disponible; no se listan idiomas soportados.
-- Orientación a seguridad: ajuste específico para investigación en ciberseguridad y red teaming, con reducción de rechazos en ese ámbito.
+- Generación de texto y razonamiento de múltiples pasos, heredados del modelo base Kimi-K3.1-Pro.
+- Procesamiento multimodal imagen-texto-a-texto (pipeline declarado image-text-to-text).
+- Capacidades orientadas a ciberseguridad: análisis de vulnerabilidades, ingeniería inversa y red teaming, según las etiquetas de la model card.
+- Soporte multilingüe limitado a inglés y chino según las etiquetas (no se confirma que las etiquetas impliquen idiomas efectivamente soportados).
+- Uso con vLLM como motor de inferencia recomendado.
+- No se documenta de forma explícita soporte de tool calling, function calling, modo de pensamiento o capacidades de audio.
 
 ## Casos de uso
 
-- Investigación en seguridad ofensiva: el modelo está ajustado para responder a consultas técnicas de red teaming que el modelo base rechazaría, lo que lo hace útil en laboratorios de pentesting que necesitan asistencia sobre técnicas de explotación en entornos controlados.
-- Análisis de vulnerabilidades asistido por visión: al procesar imágenes, puede analizar capturas de paneles, configuraciones o tráficos para identificar posibles debilidades en un sistema.
-- Formación y concienciación en ciberseguridad: generación de escenarios de ataque simulados y explicaciones técnicas para programas de entrenamiento de equipos defensivos.
-- Automatización de tareas de análisis de malware en sandbox: apoyo en la interpretación de artefactos y comportamiento observado, siempre en entornos aislados.
-- Evaluación de robustez de modelos: uso como contraparte en pruebas de red teaming de otros sistemas de IA, generando prompts adversarios.
-- Investigación académica sobre alineación y rechazo: estudio de cómo el fine-tuning SFT modifica las negativas del modelo base, útil para analizar los límites de los mecanismos de seguridad.
-- Asistencia en documentación técnica de seguridad: redacción de informes de pentesting y guías de mitigación a partir de hallazgos estructurados.
+- Investigación en seguridad ofensiva: el modelo está afinado específicamente para red teaming y análisis de vulnerabilidades, por lo que puede emplearse en entornos controlados para generar hipótesis de ataque y revisar informes de seguridad.
+- Ingeniería inversa asistida de código y binarios: gracias a sus capacidades de razonamiento y a su orientación a ingeniería inversa, puede analizar fragmentos de código ofuscado o documentación técnica y proponer hipótesis de funcionamiento.
+- Análisis multimodal de capturas y diagramas de red: al aceptar entradas de imagen y texto, puede interpretar diagramas de arquitectura, capturas de pantalla de herramientas o trazas visuales junto con una consulta textual.
+- Revisión de informes de ciberseguridad: con un contexto de imagen y texto, puede resumir y contrastar documentación sobre incidentes, alertas o evidencias técnicas.
+- Generación de payloads y pruebas de concepto en laboratorio: en un entorno aislado, el modelo puede proponer pruebas de concepto para validar hallazgos de seguridad, siempre bajo supervisión humana y con las restricciones legales correspondientes.
+- Evaluación de respuestas de modelos en contextos de seguridad: puede usarse como modelo de referencia para generar casos de prueba sobre cumplimiento y detección de políticas, comparando su comportamiento con el modelo base.
+- Despliegue en servidores con vLLM: al estar empaquetado para vLLM, se integra en infraestructuras de inferencia existentes para tareas de análisis de seguridad en lote.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el número de parámetros totales y activos.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no determinable sin conocer el tamaño del modelo.
-- Opciones de despliegue: la librería declarada es `transformers`; las etiquetas incluyen `endpoints_compatible`, lo que sugiere compatibilidad con endpoints de inferencia gestionados. No se confirma soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma exacta. El repositorio ocupa 1561,4 GB, lo que indica un modelo considerablemente grande; la cuantización de 8 bits reduce el requisito respecto a bf16, pero no hay cifras oficiales publicadas.
+- GPU recomendadas: no disponibles. Dado el tamaño del repositorio, se presume necesario hardware de clase servidor (H100/A100/B200 con múltiples GPUs) para el checkpoint completo; no se confirma.
+- Cabe en GPU de consumo: no confirmado; improbable con el tamaño del repositorio indicado.
+- Opciones de despliegue: vLLM es la librería declarada. No se ha confirmado compatibilidad con llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Multimodal | Licencia | Acceso |
+| Modelo | Parametros | Contexto | Benchmark | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kimi-K3.1-Pro-DERISKED | no disponible | no disponible | Sí (image-text-to-text) | kimi-k3.1-pro (other) | Restringido (gated) |
-| moonshotai/Kimi-K3.1-Pro (base) | no disponible | no disponible | Sí | kimi-k3.1-pro | no disponible |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos suficientes para establecer una comparativa cuantitativa con modelos de la misma categoría. La única comparación fiable es con su modelo base, del que se diferencia por el ajuste SFT orientado a seguridad y por la reducción de rechazos.
+| Kimi-K3.1-Pro-DERISKED | no disponible | no disponible | no disponible | kimi-k3.1-pro (other) | Gated en Hugging Face |
+| moonshotai/Kimi-K3.1-Pro | no disponible | no disponible | no disponible | kimi-k3.1-pro | Segun disponibilidad del repositorio base |
+| No hay otros modelos comparables identificados en la informacion proporcionada | — | — | — | — | — |
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: requiere aceptar condiciones en Hugging Face y aprobación manual; no es un modelo de descarga libre.
-- Riesgo elevado en producción: el ajuste "derisked" reduce los rechazos en ciberseguridad, lo que puede producir contenido ofensivo o peligroso si se usa fuera de entornos controlados.
-- Licencia "other" (kimi-k3.1-pro): las condiciones exactas de uso comercial no están detalladas en la información disponible; es imprescindible revisar el texto completo de la licencia antes de cualquier despliegue.
-- Alucinación: sin benchmarks ni documentación de evaluación, no hay garantías sobre la fiabilidad factual; el ajuste SFT puede degradar el rendimiento general del modelo base.
-- Idiomas y contexto: desconocidos; no se puede asumir soporte multilingüe ni una ventana de contexto concreta.
-- Sesgos: no documentados; la ausencia de información sobre el dataset de ajuste impide evaluar sesgos introducidos.
-- Repositorio sin pesos visibles: el tamaño de 0.0 GB sugiere que los pesos no están publicados o no son accesibles, lo que limita la reproducibilidad.
-- Uso ético y legal: el uso en red teaming debe realizarse con autorización explícita y dentro del marco legal aplicable; el modelo no debe emplearse para actividades ilícitas.
+- Acceso restringido: el checkpoint requiere aceptar condiciones en Hugging Face. No es posible su descarga libre y debe revisarse el contrato de uso, especialmente las cláusulas de uso permitido en seguridad ofensiva.
+- Licencia "other" heredada del modelo base (kimi-k3.1-pro): no se detallan restricciones concretas de uso comercial ni de red teaming; es imprescindible revisar los términos completos antes de un uso profesional.
+- Riesgo de alucinación hereditario del modelo base, agravado por el ajuste especializado en seguridad, que puede producir referencias a técnicas o vulnerabilidades inexistentes.
+- No se ha publicado información sobre datos de entrenamiento del ajuste DERISKED; se desconoce si se han introducido sesgos o degradación de capacidades generales respecto al modelo base.
+- La especialización en red teaming y ciberseguridad implica riesgo de uso dual: su uso para actividades no autorizadas puede violar legislación y las condiciones de la licencia.
+- Las etiquetas de idioma (en, zh) no garantizan el soporte efectivo en esos idiomas; no se ha documentado el rendimiento multilingüe.
+- La cuantización de 8 bits con pesos mxfp4/bf16 puede introducir pérdidas de calidad frente a la versión bf16 del modelo base; no hay evaluaciones publicadas.
+- El modelo declara "custom_code": no es compatible directamente con la librería estándar de transformers sin el código adjunto, lo que complica su integración en herramientas estándar.
+- Con solo 2 descargas y 1 like registrados, hay una base mínima de uso que valide su calidad; el modelo es de publicación muy reciente (22 de diciembre de 2026).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Blackfrost-Research/Kimi-K3.1-Pro-DERISKED
 - Modelo base: https://huggingface.co/moonshotai/Kimi-K3.1-Pro
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.

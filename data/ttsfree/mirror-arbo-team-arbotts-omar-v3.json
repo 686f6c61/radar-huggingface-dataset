@@ -1,0 +1,67 @@
+{
+  "schema": 2,
+  "id": "ttsfree/mirror-arbo-team-arbotts-omar-v3",
+  "slug": "ttsfree-mirror-arbo-team-arbotts-omar-v3",
+  "author": "ttsfree",
+  "url": "https://huggingface.co/ttsfree/mirror-arbo-team-arbotts-omar-v3",
+  "created_at": "2026-12-27T14:14:59.000Z",
+  "updated_at": "2026-12-27T14:15:23.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 63516051,
+  "storage_human": "64 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "TTSFree: Free Text to Speech Online - TTSFree.com",
+      "url": "https://ttsfree.com/",
+      "snippet": "TTSFree: Free Text to Speech Online. Convert text to natural voices in 140+ languages with TTS Free. Download MP3 now!"
+    },
+    {
+      "title": "TTSFree — Free Text to Speech Online",
+      "url": "https://ttsfree.net/en",
+      "snippet": "TTSFree turns text into natural speech in seconds: 49 Vietnamese voices plus voices in 13 more languages — English, Japanese, …"
+    },
+    {
+      "title": "TTSFree.com - Text to Speech Free",
+      "url": "https://ttsfree.com/fr",
+      "snippet": "TTSFree.com - Text to Speech Free. Text to speech online free. Converter text to voice with natural sounding voices. Free mp3 …"
+    },
+    {
+      "title": "Free AI Text to Speech & Voice Tools | TTSFree India",
+      "url": "https://ttsfree.in/",
+      "snippet": "TTSFree is an AI voice platform made in India by Nandi Studio. Its main job is text to speech: you type or paste text, choose a …"
+    },
+    {
+      "title": "TTSFree AI – Free Text to Speech App for Windows & Mac by …",
+      "url": "https://ttsfree.ai/",
+      "snippet": "TTSFree AI is the next-generation text to speech app for Windows and Mac, built by PopPop AI. Convert unlimited text to natural …"
+    }
+  ]
+}

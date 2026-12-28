@@ -2,98 +2,105 @@
 
 ## Resumen
 
-`edama-petit-0.1-31b-a3b-DFlash2-BF16` es un modelo borrador (drafter) de decodificacion especulativa de tipo DFlash2, desarrollado por el usuario Bizuayeu como complemento independiente del modelo de razonamiento japones e ingles `edama-petit-0.1-31b-a3b` de Third Intelligence. No es un modelo generativo autonomo: su funcion es proponer hasta 7 tokens por paso que el modelo objetivo verifica, de modo que la salida final es identica a la que produciria el modelo base sin borrador, pero con menor latencia.
+`edama-petit-0.1-31b-a3b-DFlash2-BF16` es un modelo **drafter** (borrador) para decodificación especulativa, creado por el usuario Bizuayeu de forma independiente y no oficial. Acompaña al modelo objetivo `edama-petit-0.1-31b-a3b` de Third Intelligence, un modelo de razonamiento en japones e ingles con 31 mil millones de parametros totales y 3 mil millones activos (MoE). El drafter propone hasta 7 tokens por bloque que el modelo objetivo verifica uno a uno, de modo que la respuesta contiene exactamente los mismos tokens que sin drafter: solo cambia la velocidad.
 
-Cuenta con 494 millones de parametros en BF16 (989 MB) y una arquitectura `DFlash2DraftModel` de 5 capas, 32 cabezas de atencion, dimension oculta de 2.688 y ventana deslizante de 2.048 tokens. Lee los estados ocultos de las capas 20, 27, 34, 43 y 49 del modelo objetivo. Su relevancia actual es practica: es una pieza de infraestructura de inferencia que acelera el modelo base en torno a un 30 % de media (hasta 1,45x en japones) en un unico flujo con decodificacion voraz, aunque todavia no existe un motor publicado que lo soporte.
+El drafter tiene 494 millones de parametros en BF16 (989 MB), usa la arquitectura `DFlash2DraftModel` de 5 capas y lee los estados ocultos de las capas 20, 27, 34, 43 y 49 del modelo objetivo. Es relevante porque acelera la inferencia de un MoE de 31B sin tocar la calidad de las respuestas (ganancia medida de 1,37x en tok/s agregada, hasta 1,61x en matematicas), aunque aun no existe ninguna version publicada de TensorFold que lo ejecute y solo se ha medido en Linux sobre una NVIDIA GB10.
+
+Ambos modelos se distribuyen bajo licencia Apache-2.0. El drafter es especifico de este objetivo y no funciona con otros modelos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DFlash2DraftModel (drafter de decodificacion especulativa): 5 capas, 32 cabezas, hidden size 2.688, ventana deslizante 2.048 |
-| Parametros totales | 494.438.144 (~494 M) en BF16; 989 MB. No incluye el embedding ni la cabeza de salida (son los de edama) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible como contexto autonomo; ventana deslizante de 2.048 y lectura de estados ocultos del objetivo |
-| Tipos de cuantizacion | no disponible (distribucion en BF16; el modelo objetivo medido usa NVFP4) |
-| Idiomas soportados | japones (ja) e ingles (en) |
+| Arquitectura | `DFlash2DraftModel` (drafter para decodificacion especulativa); 5 capas, 32 cabezas, hidden size 2.688, ventana deslizante de 2.048 |
+| Parametros totales | 494 M (494.438.144 segun metadatos del Hub), en BF16 (989 MB) |
+| Parametros activos | No procede (no es MoE; el modelo objetivo si es MoE 31B-A3B) |
+| Longitud de contexto | Ventana deslizante de 2.048 tokens en el drafter; el contexto total lo determina el modelo objetivo (no disponible) |
+| Tipos de cuantizacion | Solo BF16 en esta revision |
+| Idiomas soportados | Japones (ja) e ingles (en) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un borrador especulativo DFlash2 que propone bloques de 8 posiciones (7 tokens de borrador) que el modelo objetivo valida token a token. No es un transformer autoregresivo independiente: consume los estados ocultos de cinco capas intermedias del objetivo (20, 27, 34, 43 y 49) para condicionar sus propuestas. Funciona exclusivamente con el objetivo `edama-petit-0.1-31b-a3b` (medido sobre la variante NVFP4 en el commit `0a91ae15d656`; entrenado sobre los estados ocultos de los pesos BF16 en el commit `acb8d1a0f250`). La forma sigue el drafter DFlash2 de leventct para Nemotron Cascade 3, pero los pesos se entrenaron desde cero.
+El drafter implementa la arquitectura `DFlash2DraftModel`: 5 capas transformer con 32 cabezas de atencion, dimension oculta de 2.688 y atencion de ventana deslizante de 2.048 tokens. Propone bloques de 8 posiciones (7 tokens de borrador) leyendo los estados ocultos de las capas 20, 27, 34, 43 y 49 del modelo objetivo. No incluye embedding ni cabeza de salida propios: reutiliza los de `edama-petit-0.1-31b-a3b`. La forma sigue el diseno del drafter DFlash2 de leventct para Nemotron Cascade 3, pero los pesos se entrenaron desde cero para este objetivo concreto y solo funcionan con el.
 
-El entrenamiento uso 37.644 respuestas generadas por el propio edama-petit (NVFP4, decodificacion voraz), equivalentes a 40 millones de tokens: 13.885 de chat, 7.142 de japones, 5.826 de codigo, 5.794 de ciencia y 4.997 de matematicas, con un 62 % con modo thinking activado. Los prompts provienen de `nvidia/Nemotron-Post-Training-Dataset-v2` (solo filas marcadas CC BY 4.0); no se usaron las respuestas finales del dataset, sino que edama genero respuestas nuevas. Se realizaron tres ejecuciones consecutivas en una GB10 con NVIDIA Model Optimizer; la ultima consto de 1.137 pasos de 32 respuestas y fue la exportacion conservada por mejor puntuacion en respuestas retenidas.
+El entrenamiento uso 47.093 respuestas generadas por el propio `edama-petit` en NVFP4 con decodificacion greedy, equivalentes a 49 millones de tokens: chat (19.970), japones (8.063), codigo (6.783), ciencia (6.536) y matematicas (5.741), con un 64 % de las respuestas en modo thinking. Los prompts proceden exclusivamente de filas con licencia CC BY 4.0 de `nvidia/Nemotron-Post-Training-Dataset-v2`, descartando las respuestas finales del dataset. Se realizaron cinco ejecuciones consecutivas en una GB10 con NVIDIA Model Optimizer; la ultima consta de 1.402 pasos de 32 respuestas y se selecciono por su puntuacion sobre respuestas no vistas. La revision actual (2026-12-26) anade dos ejecuciones y 9.449 respuestas respecto a la primera subida del 2026-12-25.
 
 ## Capacidades
 
-- Generacion de borradores especulativos de hasta 7 tokens por bloque para el modelo objetivo edama-petit-0.1-31b-a3b.
-- Aceleracion de inferencia sin alterar la salida: las respuestas tienen exactamente los mismos tokens que sin drafter.
-- Soporte de modo thinking del modelo objetivo (entrenado con un 62 % de respuestas con thinking activado).
-- Cobertura de dominios: chat, japones, codigo, ciencia y matematicas.
-- Integracion con la tecnica de "prompt copies" de TensorFold (redaccion a partir de texto ya presente en el contexto).
-- No soporta tool calling, agentes, vision, audio ni capacidades multilingues fuera de japones e ingles.
+- Aceleracion de la decodificacion del modelo objetivo mediante borradores de hasta 7 tokens verificados por `edama-petit-0.1-31b-a3b`.
+- Garantia de fidelidad: la respuesta final tiene los mismos tokens que sin drafter; solo cambia la velocidad.
+- Acierto de borradores estimado en 3,54 tokens por bloque de media (2,78 en chat) en evaluacion offline sobre 362 respuestas fuera de entrenamiento; 2,58 tokens por ronda en ejecucion servida (1,77 en chat).
+- Cobertura de dominios de razonamiento: matematicas, japones, codigo, ciencia y chat.
+- Funciona con respuestas con thinking activado y desactivado (64 % del entrenamiento con thinking).
+- No aporta capacidades nuevas: hereda las del modelo base (generacion de texto, razonamiento y tool calling segun la model card del base, no detallado aqui).
+- Compatible unicamente con el modelo objetivo `edama-petit-0.1-31b-a3b` (target medido: `edama-petit-0.1-31b-a3b-nvfp4` @ `0a91ae15d656`).
 
 ## Casos de uso
 
-- Aceleracion de servidores de inferencia en japones: desplegado junto a edama-petit-0.1-31b-a3b-nvfp4 en un unico flujo, eleva el rendimiento de 59,0 a 85,4 tok/s (1,45x) en tareas de japones, con salida identica al modelo base.
-- Reduccion de latencia en generacion de codigo: en tareas de codigo mejora de 58,8 a 80,1 tok/s (1,36x), util en asistentes de programacion donde la latencia por token es critica.
-- Razonamiento matematico interactivo: con modo thinking activado o desactivado, alcanza 84,4 tok/s frente a 59,0 sin borrador (1,43x), adecuado para herramientas de resolucion de problemas paso a paso.
-- Evaluacion y benchmarking de pipelines de decodificacion especulativa: sirve como caso de estudio reproducible de un drafter DFlash2 con metricas publicadas (40 prompts retenidos, cuatro arranques de servidor por brazo).
-- Investigacion sobre borradores comunitarios: permite estudiar el compromiso entre tasa de aceptacion de borradores (2,40 tokens por ronda en servicio, 1,73 en chat) y ganancia neta de velocidad.
-- Integracion futura en TensorFold: una vez se fusione el cambio pendiente (issue #11130), podra activarse en despliegues Linux con GPU GB10 para cargas de un solo flujo.
+- Despliegue de `edama-petit-0.1-31b-a3b` en produccion con baja latencia: al integrar el drafter en TensorFold se obtiene hasta 1,61x de velocidad en tareas de matematicas sin alterar el texto generado, lo que permite servir mas peticiones con el mismo hardware.
+- Razonamiento matematico en streaming interactivo: con thinking activado y desactivado, el drafter acelera la generacion a 95,1 tok/s frente a 59,0 tok/s sin borradores, ideal para asistentes que muestran la cadena de razonamiento en tiempo real.
+- Generacion de codigo en pipelines de CI/CD: las tareas de codigo ganan 1,41x (82,6 frente a 58,7 tok/s), reduciendo el tiempo de generacion de pruebas o parches automaticos con el modelo objetivo.
+- Chat conversacional en japones e ingles: el drafter mantiene la calidad de las respuestas del modelo base y acelera el turno de generacion (1,49x en japones, 1,13x en chat abierto), util en asistentes multilingues.
+- Evaluacion e investigacion de decodificacion especulativa: sirve como estudio de caso reproducible de un drafter entrenado desde cero con datos sinteticos del propio modelo objetivo y NVIDIA Model Optimizer.
+- Servicio de preguntas cientificas o tecnicas: ganancia de 1,27x en tareas de ciencia (74,8 frente a 58,9 tok/s) para backend de consultas con baja concurrencia.
+- Experimentacion en un equipo con una sola NVIDIA GB10 (128 GB): permite medir el efecto del drafter con `prompt copies` y comparar configuraciones antes de adoptarlo.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en una NVIDIA GB10 (128 GB), con `edama-petit-0.1-31b-a3b-nvfp4`, un flujo, decodificacion voraz y hasta 512 tokens nuevos. 40 prompts no usados en entrenamiento, con thinking activado y desactivado, cuatro arranques de servidor por brazo y brazos en ambos ordenes.
+Rendimiento medido en una NVIDIA GB10 (128 GB), objetivo `edama-petit-0.1-31b-a3b-nvfp4`, un solo stream, decodificacion greedy, hasta 512 tokens nuevos, sobre 60 prompts fuera de entrenamiento con thinking activado y desactivado:
 
-| tok/s (thinking on y off juntos) | sin borradores | prompt copies | este drafter + prompt copies | frente a sin borradores |
+| Dominio | Sin borradores (tok/s) | Prompt copies (tok/s) | Drafter + prompt copies (tok/s) | Mejora frente a sin borradores |
 |---|---|---|---|---|
-| Japones | 59,0 | 60,5 | 85,4 | 1,45x |
-| Matematicas | 59,0 | 60,8 | 84,4 | 1,43x |
-| Codigo | 58,8 | 60,2 | 80,1 | 1,36x |
-| Ciencia | 58,9 | 59,6 | 69,2 | 1,17x |
-| Chat | 59,1 | 60,9 | 66,1 | 1,12x |
-| Total | 59,0 | 60,4 | 76,5 | 1,30x |
+| Matematicas | 59,0 | 61,6 | 95,1 | 1,61x |
+| Japones | 58,8 | 60,7 | 87,7 | 1,49x |
+| Codigo | 58,7 | 59,2 | 82,6 | 1,41x |
+| Ciencia | 58,9 | 60,0 | 74,8 | 1,27x |
+| Chat | 59,0 | 60,1 | 66,5 | 1,13x |
+| Todos | 58,9 | 60,3 | 80,6 | 1,37x |
 
-Precision de los borradores: estimacion offline sobre 284 respuestas retenidas, un bloque acierta 3,38 tokens de media (2,59 en chat), contando el que anade el objetivo. En las ejecuciones servidas, una ronda aporto 2,40 tokens (1,73 en chat), porque el servidor redacta menos donde los borradores rara vez aciertan.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible; el modelo no modifica la calidad del modelo objetivo.
 
 ## Requisitos de hardware
 
-- VRAM del drafter: 989 MB en BF16 (494 M de parametros); se suma a la memoria del modelo objetivo edama-petit-0.1-31b-a3b.
-- GPU medidas: NVIDIA GB10 con 128 GB, ejecutando el objetivo en NVFP4.
-- GPU recomendadas: no disponible; solo se ha medido en GB10. En Windows con tarjeta NVIDIA se espera que funcione cuando TensorFold incluya el cambio, pero no se ha probado. En Mac no funciona: TensorFold no tiene ruta Metal para DFlash2 con esta familia.
-- Motor de despliegue: TensorFold (rama de desarrollo; PR en preparacion, issue #11130). No hay motores publicados que lo soporten todavia.
-- Latencia y throughput: 76,5 tok/s de media con un flujo (frente a 59,0 sin borrador). Con 4 u 8 flujos simultaneos no hay ganancia (1,00x en ambos). La respuesta de chat mas lenta del test fue un 4 % mas lenta que sin borradores; una respuesta de pocos tokens tarda hasta unos 70 ms mas.
+- VRAM del drafter: 989 MB en BF16 (494 M de parametros), mas los pesos del modelo objetivo `edama-petit-0.1-31b-a3b` (31B-A3B) en NVFP4 o BF16 segun la variante desplegada.
+- Hardware medido: una NVIDIA GB10 con 128 GB de memoria, Linux, un stream.
+- Windows con tarjeta NVIDIA: se espera que funcione cuando TensorFold incluya el cambio, no probado.
+- Mac: no soportado; TensorFold no tiene ruta Metal para DFlash2 en esta familia.
+- Despliegue: requiere una version de TensorFold con soporte DFlash2 para edama-petit (PR en preparacion, issue #11130); no hay engine publicado que lo ejecute todavia. No consta soporte en vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 58,9 tok/s sin drafter y 80,6 tok/s con drafter en el agregado de los 60 prompts; la peor respuesta de chat del test fue un 6 % mas lenta que sin borradores y una respuesta de pocos tokens tarda hasta unos 70 ms mas.
+- Concurrencia: con 4 u 8 streams simultaneos la ganancia es 1,00x.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| edama-petit-0.1-31b-a3b-DFlash2-BF16 (este) | 494 M (drafter) | ventana 2.048, lee capas 20/27/34/43/49 | +30 % tok/s de media sobre el objetivo | Apache-2.0 | Hugging Face; sin motor publicado aun |
-| leventct/Nemotron-Labs-Cascade-3-30B-A3B-DFlash2 | no disponible | no disponible | no disponible | no disponible | Hugging Face; referencia de forma arquitectonica |
-| third-intelligence/edama-petit-0.1-31b-a3b | 31B (A3B, MoE) | no disponible | 59,0 tok/s sin borrador en GB10 | Apache-2.0 | Hugging Face; modelo objetivo |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Bizuayeu/edama-petit-0.1-31b-a3b-DFlash2-BF16 | Drafter DFlash2 para edama-petit 31B-A3B | 494 M (BF16) | Ventana deslizante 2.048 | 1,37x agregado, hasta 1,61x en matematicas (GB10) | Apache-2.0 | Hub; sin engine publicado aun |
+| leventct/Nemotron-Labs-Cascade-3-30B-A3B-DFlash2 | Drafter DFlash2 para Nemotron Cascade 3 30B-A3B | no disponible | no disponible | no disponible | no disponible | Hub |
+| third-intelligence/edama-petit-0.1-31b-a3b | Modelo objetivo (MoE) | 31B totales, 3B activos | no disponible | Base sin drafter: 58,9 tok/s (GB10, NVFP4) | Apache-2.0 | Hub |
+
+No se dispone de otros drafters comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo funciona con el objetivo `edama-petit-0.1-31b-a3b`; no es transferible a otros modelos.
-- No hay ningun motor publicado que lo ejecute con edama todavia; las mediciones provienen de una rama de desarrollo de TensorFold.
-- Entrenado y medido con decodificacion voraz; no se ha medido la velocidad con muestreo (sampling).
-- Sin ganancia con 4 u 8 flujos simultaneos (1,00x), por lo que no aporta en despliegues de alta concurrencia.
-- En chat abierto la ganancia es minima (1,12x) y puede haber penalizacion de hasta un 4 % en respuestas lentas o de pocos tokens (hasta ~70 ms extra).
-- No mejora ni hace mas segura la salida de edama: hereda todas las limitaciones del modelo base.
-- Idiomas limitados a japones e ingles.
-- Sin soporte en Mac (falta ruta Metal en TensorFold); en Windows no esta probado.
-- Los prompts de entrenamiento provienen de Nemotron-Post-Training-Dataset-v2 (CC BY 4.0), cuya model card advierte de posibles obligaciones bajo licencias de Qwen y DeepSeek; los archivos enlazados son Apache-2.0 y MIT.
-- Riesgo de alucinacion y sesgos: no evaluados de forma independiente para este drafter; se remite a la model card del modelo base.
+- Dependencia estricta del objetivo: solo funciona con `edama-petit-0.1-31b-a3b`; no es portable a otros modelos.
+- Soporte incompleto: ninguna version publicada de TensorFold ejecuta el drafter con edama; solo se ha medido en una rama de desarrollo.
+- Entrenado y evaluado con decodificacion greedy; no se ha medido la velocidad con muestreo (sampling).
+- Ganancia nula en concurrencia (1,00x con 4 u 8 streams) y potencialmente negativa en chat abierto o respuestas muy cortas (hasta un 6 % mas lento o unos 70 ms adicionales).
+- No mejora la calidad, la seguridad ni reduce sesgos o alucinaciones del modelo base; hereda sus limitaciones (ver la model card de `edama-petit-0.1-31b-a3b`).
+- Solo japones e ingles.
+- Sin soporte en Mac (falta ruta Metal en TensorFold).
+- Licencia Apache-2.0; los prompts de entrenamiento proceden de Nemotron-Post-Training-Dataset-v2 (CC BY 4.0) y su card advierte que un modelo entrenado con ellos podria estar sujeto a las licencias de Qwen y DeepSeek (los ficheros enlazados son Apache-2.0 y MIT).
+- Es un proyecto comunitario independiente, no una publicacion oficial de Third Intelligence; con 46 descargas y 0 likes, el soporte y mantenimiento son limitados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Bizuayeu/edama-petit-0.1-31b-a3b-DFlash2-BF16
+- Hugging Face: https://huggingface.co/Bizuayeu/edama-petit-0.1-31b-a3b-DFlash2-BF16
 - Modelo base: https://huggingface.co/third-intelligence/edama-petit-0.1-31b-a3b
-- Repositorio TensorFold: https://github.com/ashhart/TensorFold
-- Issue de seguimiento: https://github.com/ashhart/TensorFold/issues/11130
-- Drafter de referencia: https://huggingface.co/leventct/Nemotron-Labs-Cascade-3-30B-A3B-DFlash2
+- TensorFold (repositorio): https://github.com/ashhart/TensorFold
+- TensorFold issue #11130: https://github.com/ashhart/TensorFold/issues/11130
+- Drafter de referencia (leventct): https://huggingface.co/leventct/Nemotron-Labs-Cascade-3-30B-A3B-DFlash2
 - Dataset de prompts: https://huggingface.co/datasets/nvidia/Nemotron-Post-Training-Dataset-v2
-- NVIDIA Model Optimizer: https://github.com/NVIDIA/Model-Optimizer
 - Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+- NVIDIA Model Optimizer: https://github.com/NVIDIA/Model-Optimizer

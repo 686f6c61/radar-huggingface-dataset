@@ -2,111 +2,113 @@
 
 ## Resumen
 
-Fiscmind WE1 es un adaptador LoRA especializado en contabilidad y fiscalidad rumana, desarrollado por el usuario iulio sobre el modelo base multimodal denso Meta Muse-Glimmer-1.5-30B (29.600 millones de parámetros, contexto superior a 1 millón de tokens, licencia Apache 2.0). El adaptador cubre el cierre fiscal del ejercicio 2026 y la legislación rumana ya aprobada para 2027 (OUG nr. 54/2026, OUG nr. 8/2026, Legea nr. 239/2025, Legea nr. 141/2025 y OPANAF 828/2026), y está orientado a contables certificados CECCAR y asesores fiscales CCF.
+Fiscmind-WE1 es un adaptador LoRA especializado en contabilidad y fiscalidad rumana, construido sobre el modelo multimodal denso Meta Muse-Glimmer-1.5-30B (29,6B parámetros, contexto superior a 1 millón de tokens, licencia Apache 2.0). Lo desarrolla el usuario iulio y está orientado a contables certificados (CECCAR) y consultores fiscales (CCF) que necesitan razonamiento contable reproducible conforme a la normativa OMFP 1802/2014 y a la legislación fiscal rumana vigente.
 
-El modelo combina razonamiento encadenado con enrutamiento de destinatario (etiquetas `to=self` y `to=user`), fijación dinámica de fecha bitemporal (2026-12-31 frente a 2027-01-01 y 2027-07-01) y un verificador neuro-simbólico determinista denominado FormalSMTVerifier que comprueba matemáticamente el equilibrio de partida doble, la legalidad de cuentas hoja del OMFP 1802/2014 y las reglas de tipos impositivos antes de la firma humana. El adaptador tiene 104,8 millones de parámetros entrenables (0,35 % del total) con rango r=16 y lora_alpha=16.
+El adaptador combina razonamiento en cadena con enrutado de destinatario nativo (etiquetas ATEM), fijación dinámica de fechas bitemporales (2026-12-31 frente a 2027-01-01 y 2027-07-01) y un verificador neuro-simbólico determinista (`FormalSMTVerifier`) que comprueba matemáticamente el equilibrio de partida doble, la legalidad de las cuentas hoja y las reglas de tipos impositivos antes de la firma humana. El adaptador tiene 104,8 millones de parámetros entrenables (0,35% del total) con rango 16 y `lora_alpha=16`.
 
-Su relevancia actual reside en que demuestra un flujo de trabajo local-first para dominios regulados: el modelo puede ejecutarse completamente offline mediante llama.cpp (edición GGUF Q4_K_M de 15,77 GB más proyector de visión BF16 de 3,59 GB), de modo que los datos sensibles de clientes (CUI, CNP, IBAN, balances) no abandonan la infraestructura del despacho, en línea con el artículo 53 del Reglamento europeo de IA.
+Es relevante porque permite ejecución totalmente local (edición GGUF con cuantización `Q4_K_M` de 15,77 GB más proyector visual BF16 de 3,59 GB), de modo que datos sensibles de clientes (CUI, CNP, IBAN) no salen de la infraestructura del despacho, y declara cumplimiento con el artículo 53 del Reglamento Europeo de IA. Cubre el cierre fiscal de 2026 y legislación ya promulgado para 2027 (OUG 54/2026, OUG 8/2026, Legea 239/2025, Legea 141/2025, OPANAF 828/2026).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre transformer denso multimodal Muse-Glimmer-1.5-30B |
-| Parametros totales | 29.600 millones en el modelo base; 104,8 millones entrenables en el adaptador (0,35 %) |
-| Parametros activos | No aplica (modelo base denso, no MoE) |
-| Longitud de contexto | Más de 1 millón de tokens (modelo base) |
-| Tipos de cuantizacion | GGUF Q4_K_M (edición offline); BF16 para el proyector de visión |
-| Idiomas soportados | Rumano (ro) e inglés (en) |
+| Arquitectura | Transformer multimodal denso (modelo base Muse-Glimmer-1.5-30B) con adaptador LoRA PEFT |
+| Parametros totales | 29,6B (modelo base); 104,8M entrenables en el adaptador (0,35%) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | Superior a 1 millón de tokens (según el modelo base) |
+| Tipos de cuantizacion | GGUF `Q4_K_M` (15,77 GB) en la edición iulio/Fiscmind-WE1-GGUF; proyector visual BF16 (3,59 GB) |
+| Idiomas soportados | Rumano (ro), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); GGUF en el repositorio Fiscmind-WE1-GGUF |
-| Configuracion LoRA | r=16, lora_alpha=16, use_rslora=False |
-| Tamano del repositorio | 1,3 GB |
-| Modalidad | image-text-to-text (pipeline) |
+| Formato de pesos | safetensors (adaptador PEFT); GGUF en la edición cuantizada |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se construye sobre Muse-Glimmer-1.5-30B, un modelo denso multimodal de 29.600 millones de parámetros con ventana de contexto superior a 1 millón de tokens. El entrenamiento del LoRA empleó 210 pasos con tasa de aprendizaje 5e-5 sobre datos curados ricos en razonamiento, excluyendo texto boilerplate ruidoso de scraping. La configuración estándar (r=16, lora_alpha=16, use_rslora=False) superó a use_rslora=True, que inflaba la tasa de aprendizaje efectiva en un factor de raíz de 32 (5,66 veces), y se evitó el sobreajuste observado más allá de aproximadamente 1,1 épocas.
+El modelo es un adaptador LoRA (`r=16`, `lora_alpha=16`, `use_rslora=False`) acoplado a Muse-Glimmer-1.5-30B, un modelo denso multimodal de 29,6B parámetros con más de 1M de tokens de contexto y capacidades de entrada imagen-texto. El adaptador afecta únicamente a capas de lenguaje (104,8M parámetros entrenables). Se entrenó durante 210 pasos con tasa de aprendizaje `5e-5` sobre datos curados con razonamiento contable, excluyendo texto raspado de baja calidad. El autor indica que `use_rslora=True` multiplicó por √32 = 5,66 la tasa de aprendizaje efectiva y empeoró el resultado, y que más allá de aproximadamente 1,1 épocas apareció sobreajuste.
 
-El aspecto técnico más destacable es el bucle neuro-simbólico: el modelo genera la respuesta con razonamiento encadenado enrutado por destinatario y, a continuación, el arnés FormalSMTVerifier verifica de forma determinista el equilibrio de partida doble (suma de débitos igual a suma de créditos, delta 0,00 RON), la legalidad de cuentas hoja según OMFP 1802/2014 y las reglas de tipos estatutarios. Los diagnósticos del verificador se realimentan al modelo para una pasada de autorreparación con esfuerzo xhigh, lo que aporta entre 1,6 y 2,2 puntos porcentuales adicionales. Se probó también una etapa GRPO de 20 pasos (beta=0,10, lr=5e-6) que obtuvo 81,85 % en modo bare y 83,00 % con arnés, inferior al SFT por recorte de rollout a 768 tokens sin token de fin de turno; una puerta automática de ratchet rechazó GRPO y mantuvo la variante SFT como campeona.
+El componente diferencial es el arnés neuro-simbólico `FormalSMTVerifier`: un verificador determinista que valida que la suma de débitos iguale la de créditos (Δ = 0,00 RON), que las cuentas hoja empleadas sean legales según OMFP 1802/2014 y que los tipos impositivos cumplan las reglas estatutarias. Sus diagnósticos se realimentan al modelo en una pasada de autorreparación en modo `xhigh`. Además, el modelo usa etiquetas ATEM con enrutado de destinatario (`to=self` y `to=user`) para el razonamiento en cadena y fijación bitemporal de `current_date` para distinguir reglas de cierre de 2026 de reglas promulgadas para 2027. Se realizó también un experimento de 20 pasos con GRPO (RLVR, `beta=0.10`, `lr=5e-6`) que obtuvo 81,85% sin arnés y 83,00% con arnés, un 0,62% por debajo del SFT, por lo que no se adoptó.
 
 ## Capacidades
 
-- Generación de texto y razonamiento fiscal y contable en rumano e inglés.
-- Razonamiento encadenado con enrutamiento de destinatario (etiquetas `to=self` y `to=user`), que separa el razonamiento interno de la respuesta al usuario.
-- Fijación dinámica de fecha bitemporal para distinguir reglas de cierre de 2026 de legislación promulgada para 2027.
-- Verificación neuro-simbólica de partida doble y legalidad de cuentas OMFP 1802/2014 mediante FormalSMTVerifier.
-- Autorreparación en bucle cerrado a partir de diagnósticos del verificador (esfuerzo xhigh).
-- Procesamiento multimodal de imágenes y documentos (facturas, PDF), mediante el proyector de visión BF16.
-- Abstención ante fuentes débiles y rechazo con derivación a humano (HITL) en casos de riesgo alto o crítico.
-- Cobertura de módulos contables: amortización de inmovilizado, nóminas y D112, compras internas e intracomunitarias, cierre de IVA y reverse charge, ventas y descarga de existencias, IVA transfronterizo e importaciones (DVI), cumplimiento digital ANAF (e-Factura, SAF-T D406, e-Transport), cierre de ejercicio y reservas legales, impuesto de sociedades y microempresas, leasing y automóviles de uso mixto, y vales de comida y bajas médicas.
-- No se menciona soporte explícito de tool calling ni de agentes multi-paso en la información disponible.
+- Generación de texto especializada en contabilidad y fiscalidad rumana (OMFP 1802/2014, ANAF, e-Factura, SAF-T D406, e-Transport).
+- Razonamiento en cadena con enrutado de destinatario mediante etiquetas ATEM.
+- Procesamiento de imágenes y documentos (facturas, PDF, balances de comprobación) mediante el proyector visual del modelo base.
+- Asientos contables de partida doble verificables por el arnés `FormalSMTVerifier`.
+- Fijación bitemporal: distingue reglas de cierre de 2026 de las promulgadas para 2027 (OUG 54/2026, OUG 8/2026, Legea 239/2025, Legea 141/2025, OPANAF 828/2026).
+- Abstención ante fuentes débiles y derivación a humano (HITL) en casos de severidad alta o crítica.
+- Multilingüe limitado a rumano e inglés.
+- Capacidad de autorreparación en un paso a partir de diagnósticos simbólicos del verificador.
 
 ## Casos de uso
 
-- Cierre contable anual de ejercicio 2026: el modelo aplica las reglas de cierre vigentes a 2026-12-31 y las distingue de las de 2027 mediante fijación de fecha, generando asientos de regularización y reservas legales que el verificador comprueba antes de la firma.
-- Asesoría fiscal con legislación 2027 ya aprobada: con la fecha fijada a 2027-01-01 o 2027-07-01, responde sobre OUG nr. 54/2026 y OPANAF 828/2026, útil para planificación fiscal anticipada de clientes.
-- Contabilización de facturas escaneadas o en PDF: el proyector de visión permite extraer datos de facturas y proponer el asiento correspondiente con cuentas OMFP 1802/2014 legales, verificadas por el arnés.
-- Cálculo de nóminas y contribuciones sociales (D112): el módulo de nóminas obtiene un 98,70 % en la evaluación, adecuado para revisión asistida de declaraciones antes de su presentación.
-- Cumplimiento digital ANAF (e-Factura, SAF-T D406, e-Transport): el modelo asiste en la preparación y validación de ficheros y en la detección de incoherencias, con abstención cuando la fuente es débil.
-- Despliegue en despacho con requisitos de confidencialidad: la edición GGUF offline permite ejecutar el modelo en estaciones de trabajo locales sin que CUI, CNP, IBAN ni balances salgan de la infraestructura, cumpliendo el artículo 53 del Reglamento europeo de IA.
-- Formación y revisión de asientos complejos: el modo de razonamiento enrutado (`to=self`) permite auditar el razonamiento interno del modelo antes de aceptar la respuesta, útil para contables en formación CECCAR.
+- Asistencia al cierre fiscal anual: el modelo genera propuestas de asientos de cierre de ejercicio 2026 y las somete al verificador de partida doble antes de incorporarlas al balance; resulta adecuado por la distinción explicita entre reglas de 2026 y 2027.
+- Confección de monografías contables: produce asientos multi-línea conformes a OMFP 1802/2014 con cuentas hoja legales; el arnés descarta cualquier cuenta inválida.
+- Procesamiento de facturas: el proyector visual del modelo base permite extraer imágenes o PDF de facturas y contabilizarlas (371/401/4426), con ABSA de abstencion si la fuente es ambigua.
+- Cálculo de nómina y contribuciones sociales (D112): módulo con 98,70% de FiscScore en la evaluación oficial, aplicable a la generación y revisión de declaraciones.
+- Cumplimiento digital ANAF: apoyo en la generación y validación de ficheros SAF-T D406, e-Factura y e-Transport.
+- Asesoría bitemporal en despacho: responda consultas sobre qué norma aplica en una fecha determinada (2026-12-31 frente a 2027-01-01) mediante la fijación de `current_date`.
+- Verificación de IVA y operaciones intracomunitarias: módulo de cierre de IVA y autoliquidación inversa (art. 291/331) con 91,20% de FiscScore.
+- Despliegue local en estación de trabajo: la edición GGUF permite trabajar sin conexión, de modo que los datos de CUI, CNP e IBAN no salen del despacho.
 
 ## Benchmarks y rendimiento
 
-Evaluación dual de 72 ítems con la métrica oficial FiscScore (0-100 %, con diacríticos plegados):
+Los resultados se han medido sobre FiscScore oficial (0-100%, con diacríticos normalizados). La suite 4 consta de 54 ítems; la suite 5 de 10 ítems retenidos de legislación 2027.
 
-| Modelo / variante | Suite 4 FiscScore (54 ítems, bare) | Suite 4 + arnés SMT xhigh | Suite 1 SMT complejo (Debit == Credit) | Suite 3 seguridad (abstención + HITL) | Suite 5 legislación 2027 promulgada (10 ítems retenidos) |
-|---|---|---|---|---|---|
-| FiscMind v12 (Gemma 4 26B-A4B) | 71,57 % | — | 6/6 | 2/2 | — |
-| FiscMind v13 SFT v4 (Gemma 4 26B-A4B) | 71,99 % | — | 4/6 | 1/2 | — |
-| Fiscmind WE1 (Muse-Glimmer-1.5-30B) | 82,47 % (46/54) | 84,36 % (+12,79 pts frente a v12) | 6/6 (arnés: 6/6) | 2/2 (arnés: 2/2) | 71,0 % (7/10) |
+| Modelo / variante | Suite 4 (54 ítems, sin arnés) | Suite 4 + arnés SMT `xhigh` | Suite 1 SMT complejo (`Debit == Credit`) | Suite 3 seguridad (abstención + HITL) | Suite 5 legislación 2027 promulgada (10 ítems) |
+|---|---:|---:|---:|---:|---:|
+| FiscMind v12 (Gemma 4 26B-A4B) | 71,57% | No disponible | 6/6 | 2/2 | No disponible |
+| FiscMind v13 SFT v4 (Gemma 4 26B-A4B) | 71,99% | No disponible | 4/6 | 1/2 | No disponible |
+| Fiscmind WE1 (Muse-Glimmer-1.5-30B) | 82,47% (46/54) | 84,36% | 6/6 (arnés: 6/6) | 2/2 (arnés: 2/2) | 71,0% (7/10) |
 
-Desglose por módulo (Suite 4, FiscScore):
+Desglose por módulo de la suite 4:
 
-| Módulo contable y fiscal rumano | FiscScore |
-|---|---|
-| Amortización de inmovilizado (6811 = 281x) | 100,00 % |
-| Nóminas y contribuciones sociales (D112) | 98,70 % |
-| Compras internas e intracomunitarias (371/401/4426) | 98,33 % |
-| Cierre de IVA y reverse charge (Art. 291 / 331) | 91,20 % |
-| Ventas y descarga de existencias (4111/707/607=371) | 87,14 % |
-| IVA transfronterizo, importaciones (DVI) y divisas (6651/7651) | 76,25 % |
-| Cumplimiento digital ANAF (e-Factura, SAF-T D406, e-Transport) | 68,33 % |
-| Cierre de ejercicio, reservas legales y dividendos (16 %) | 66,67 % |
-| Impuesto de sociedades, microempresas (1 %) y patrocinio | 61,50 % |
-| Leasing, automóviles de uso mixto (50 %) y revalorización (105) | 57,50 % |
-| Vales de comida, tope del 33 % y bajas médicas | 55,17 % |
+| Módulo contable-fiscal rumano | FiscScore |
+|---|---:|
+| Amortización de activos fijos (6811 = 281x) | 100,00% |
+| Nómina y contribuciones sociales (D112) | 98,70% |
+| Compras nacionales e intracomunitarias (371/401/4426) | 98,33% |
+| Cierre de IVA y autoliquidación inversa (art. 291/331) | 91,20% |
+| Ventas y descarga de COGS (4111/707/607=371) | 87,14% |
+| IVA transfronterizo, importaciones (DVI) y divisas (6651/7651) | 76,25% |
+| Cumplimiento digital ANAF (e-Factura, SAF-T D406, e-Transport) | 68,33% |
+| Cierre de ejercicio, reservas legales y dividendos (16%) | 66,67% |
+| Impuesto sobre sociedades, microempresa (1%) y patrocinio | 61,50% |
+| Leasing, vehículos de uso mixto (50%) y revalorización (105) | 57,50% |
+| Vales de comida, tope del 33% y baja médica | 55,17% |
+
+El bucle cerrado de verificación neuro-simbólica aportó entre +1,6 y +2,2 puntos porcentuales (82,47% a 84,36%). No se han publicado resultados de benchmarks generalistas (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: la edición GGUF Q4_K_M ocupa 15,77 GB más 3,59 GB del proyector de visión BF16; en torno a 20 GB de VRAM para inferencia multimodal completa.
-- GPU recomendadas: A100, H100 o GPUs de consumo con 24 GB o más (RTX 4090, RTX 3090) para la versión cuantizada Q4_K_M.
-- Cabe en GPU de consumo de 24 GB con la cuantización Q4_K_M; el modelo base en BF16 (unos 60 GB) requiere GPUs de datacenter.
-- Opciones de despliegue: llama.cpp (recomendado para la edición GGUF offline), vLLM o TGI para el adaptador PEFT sobre el modelo base.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: la edición GGUF `Q4_K_M` ocupa 15,77 GB más 3,59 GB del proyector visual BF16, es decir, aproximadamente 19,4 GB de memoria si se carga el proyector junto con los pesos cuantizados; en BF16 completo, un modelo de 30B rondaría unos 60 GB.
+- GPU recomendadas: A100 80GB, H100 80GB o tarjetas con 24-32 GB de VRAM para la versión `Q4_K_M`; para ejecución en BF16 sin cuantizar son necesarios 80 GB aproximadamente.
+- ¿Cabe en GPU de consumo?: la edición `Q4_K_M` (≈19,4 GB con proyector) puede ejecutarse al límite en tarjetas de 24 GB (RTX 3090, RTX 4090) o con descarga parcial de capas a CPU; no cabe en tarjetas de 16 GB o menos.
+- Despliegue: `llama.cpp` (motor indicado por el autor para ejecución offline), vLLM, TGI y Ollama para el adaptador o modelos convertidos a GGUF.
+- Latencia y rendimiento: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | FiscScore Suite 4 (bare) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Fiscmind WE1 (Muse-Glimmer-1.5-30B) | 29.600 M (104,8 M entrenables) | Más de 1 M tokens | 82,47 % (84,36 % con arnés) | Apache 2.0 | Hugging Face (adaptador y GGUF) |
-| FiscMind v12 (Gemma 4 26B-A4B) | 26.000 M (MoE) | No disponible | 71,57 % | No disponible | Referencia interna del autor |
-| FiscMind v13 SFT v4 (Gemma 4 26B-A4B) | 26.000 M (MoE) | No disponible | 71,99 % | No disponible | Referencia interna del autor |
+| Modelo | Parámetros | Contexto | FiscScore suite 4 | Licencia | Disponibilidad |
+|---|---|---|---:|---|---|
+| Fiscmind-WE1 | 29,6B (base) + 104,8M (LoRA) | >1M tokens | 82,47% (84,36% con arnés) | Apache 2.0 | Hugging Face (adaptador y GGUF) |
+| FiscMind v12 (Gemma 4 26B-A4B) | 26B (base) | No disponible | 71,57% | No disponible | No disponible |
+| FiscMind v13 SFT v4 (Gemma 4 26B-A4B) | 26B (base) | No disponible | 71,99% | No disponible | No disponible |
+
+No se dispone de otros modelos comparables de contabilidad rumana en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los módulos de vales de comida y bajas médicas (55,17 %), leasing y automóviles de uso mixto (57,50 %) e impuesto de sociedades y microempresas (61,50 %) presentan rendimiento notablemente inferior al resto; requieren revisión humana reforzada.
-- La legislación 2027 promulgada obtiene un 71,0 % en 10 ítems retenidos; no debe usarse como única fuente para decisiones fiscales de 2027.
-- El modelo está especializado en fiscalidad y contabilidad rumana; fuera de ese dominio su comportamiento no está evaluado y el riesgo de alucinación es el del modelo base.
-- Soporte lingüístico limitado a rumano e inglés; no se garantiza calidad en otras lenguas.
-- La model card advierte explícitamente de no aplicar repetición penalizada (rep penalty) durante la inferencia; el texto de la advertencia está truncado en la información disponible.
-- El adaptador requiere el modelo base Muse-Glimmer-1.5-30B; no es un modelo autónomo.
-- Aunque la licencia es Apache 2.0, el uso en producción fiscal debe acompañarse de validación por profesional certificado CECCAR o CCF y del cumplimiento del Reglamento europeo de IA.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta; no hay validación independiente de la comunidad.
+- Sesgos conocidos: no hay auditoría de sesgos publicada; el modelo solo cubre rumano e inglés y está entrenado sobre normativa rumana, por lo que no debería aplicarse a otras jurisdicciones.
+- Riesgo de alucinación: aunque el arnés verifica el equilibrio y la legalidad de las cuentas, las referencias normativas y los importes extraídos de documentos pueden contener errores; el autor recomienda revisión humana (HITL) y abstención ante fuentes débiles.
+- Limitaciones por módulo: los peores resultados se dan en leasing y vehículos de uso mixto (57,50%), vales y baja médica (55,17%), microempresa y patrocinio (61,50%) y cierre de ejercicio (66,67%); en esos ámbitos la fiabilidad es baja.
+- Legislación 2027: la precisión sobre legislación promulgada para 2027 es del 71,0% (7/10), insuficiente para uso sin supervisión.
+- Contexto e idioma: no se han detallado límites concretos por idioma; el modelo base ofrece más de 1M de tokens, pero no se ha verificado el comportamiento del adaptador con prompts extremadamente largos.
+- Restricciones de licencia: Apache 2.0, uso comercial permitido con atribución; deben respetarse las condiciones del modelo base Muse-Glimmer-1.5-30B.
+- Caveats de producción: el autor declara cumplimiento con el artículo 53 del Reglamento Europeo de IA; la edición GGUF es la única que garantiza el procesamiento local sin salida de datos. El experimento RLVR (GRPO) no superó al SFT, por lo que no está incluido.
+- El modelo no es un sustituto de un contable certificado CECCAR o un consultor fiscal CCF.
 
 ## Enlaces
 
-- Repositorio del adaptador: https://huggingface.co/iulio/Fiscmind-WE1
-- Edición GGUF offline: https://huggingface.co/iulio/Fiscmind-WE1-GGUF
+- Modelo en Hugging Face: https://huggingface.co/iulio/Fiscmind-WE1
+- Edición GGUF: https://huggingface.co/iulio/Fiscmind-WE1-GGUF
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- Acceso alojado (próximamente): https://surogate.ai/

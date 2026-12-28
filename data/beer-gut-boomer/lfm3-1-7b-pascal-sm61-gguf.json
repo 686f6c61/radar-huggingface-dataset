@@ -5,7 +5,7 @@
   "author": "Beer-Gut-Boomer",
   "url": "https://huggingface.co/Beer-Gut-Boomer/LFM3-1.7B-Pascal-sm61-GGUF",
   "created_at": "2026-12-14T10:02:43.000Z",
-  "updated_at": "2026-12-26T06:50:27.000Z",
+  "updated_at": "2026-12-27T16:05:39.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -45,7 +45,7 @@
     "gguf"
   ],
   "is_conversational": true,
-  "gated": true,
+  "gated": false,
   "disabled": false,
   "removed": false,
   "removed_at": null,

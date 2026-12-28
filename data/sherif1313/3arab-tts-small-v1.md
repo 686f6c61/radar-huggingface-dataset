@@ -2,98 +2,102 @@
 
 ## Resumen
 
-3arab-TTS-Small-v1 es un modelo de texto a voz (TTS) en arabe desarrollado por el usuario sherif1313, construido como un ajuste fino de kyutai/pocket-tts. Su objetivo es la lectura de audiolibros en arabe con un consumo de recursos muy bajo: unos 107,5 millones de parametros y 0,5 GB de pesos en formato safetensors. Esta pensado para ejecutarse en CPU sin GPU, con generacion de audio en streaming y una latencia de aproximadamente 200 ms hasta el primer fragmento de audio.
+3arab-TTS-Small-v1 es un modelo de sintesis de voz (text-to-speech) en arabe desarrollado por el usuario sherif1313, ajustado a partir del modelo base kyutai/pocket-tts. Su proposito principal es la lectura de audiolibros en arabe sobre CPU, sin necesidad de GPU, con un tamano de aproximadamente 107,5 millones de parametros (unos 100 M segun el autor) y un repositorio de 0,5 GB en formato safetensors.
 
-El modelo se entrena sobre unas 400 horas de voz en arabe y sustituye los pesos, el tokenizador y la configuracion originales de Kyutai por unos especificos para arabe, con tratamiento de letras arabes, signos diacriticos (tashkeel), puntuacion y numerales. Incluye clonacion de voz a partir de grabaciones de referencia, con mas de 27 voces disponibles y posibilidad de anadir nuevas.
+El modelo incorpora un pipeline de generacion en streaming propio del proyecto, con un tiempo hasta el primer fragmento de audio de unos 200 ms y una velocidad aproximada de 6 veces tiempo real en un MacBook Air M4 usando solo 2 nucleos de CPU. El autor indica que fue entrenado con unas 400 horas de voz en arabe, con tokenizador y configuracion especificos para arabe, incluyendo tratamiento de diacriticos (tashkeel), numeros y puntuacion arabe.
 
-Su relevancia radica en cubrir un nicho poco atendido, TTS en arabe de bajo coste y ejecutable en local o incluso en el navegador, con una hoja de ruta orientada a un lector de audiolibros completo (TXT y EPUB, segmentacion inteligente, reanudacion de lectura). El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el modelo se publico el 24 de diciembre de 2026.
+Resulta relevante para desarrolladores que necesiten TTS en arabe de bajo coste computacional, desplegable en entornos sin GPU (servidores modestos, portatiles o incluso navegador), y con soporte de clonacion de voz mediante grabaciones de referencia (el autor menciona mas de 27 voces de referencia). Es un modelo reciente (publicado en diciembre de 2026) con muy poca traccion en el Hub (37 descargas, 0 likes), por lo que debe considerarse experimental.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Derivada de kyutai/pocket-tts (arquitectura de sintesis de voz para CPU; detalles internos no disponibles) |
-| Parametros totales | 107.461.314 (~100M segun la model card) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (soporta textos arbitrariamente largos mediante segmentacion) |
-| Tipos de cuantizacion | No disponible (los pesos se distribuyen en safetensors) |
+| Arquitectura | No disponible en detalle (heredada de kyutai/pocket-tts; orientada a inferencia eficiente en CPU) |
+| Parametros totales | 107.461.314 (~107,5 M; el autor indica ~100 M) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible (el autor indica que maneja texto de longitud arbitraria mediante troceado) |
+| Tipos de cuantizacion | No disponible |
 | Idiomas soportados | Arabe (ar) |
-| Licencia | Apache-2.0 |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Modelo base | kyutai/pocket-tts (fine-tune) |
+| Tamano del repositorio | 0,5 GB |
+| Pipeline | text-to-speech |
+| Descargas / likes | 37 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo reutiliza la arquitectura de software y el diseno de kyutai/pocket-tts, orientada a la generacion eficiente de voz en CPU. Sin embargo, no se limita a cambiar el idioma de entrada: emplea pesos independientes entrenados sobre aproximadamente 400 horas de audio en arabe, junto con un tokenizador y una configuracion especificos para arabe. La model card no detalla el tipo exacto de red (por ejemplo, si es un transformer autorregresivo, un modelo acustico con vocoder o una arquitectura hibrida), por lo que ese dato queda como no disponible.
+El modelo es un fine-tune de kyutai/pocket-tts que reutiliza la arquitectura y el diseno de software del modelo original de Kyutai, orientado a generacion de voz eficiente en CPU. Segun la model card, no se limita a un cambio de idioma de entrada: emplea pesos independientes entrenados con unas 400 horas de voz en arabe, junto con un tokenizador y una configuracion especificos para arabe.
 
-El pipeline de streaming es un modulo independiente desarrollado por el propio proyecto, con flujo de control propio: emite fragmentos de audio de forma incremental, mantiene la identidad de la voz de referencia entre fragmentos y coopera con el troceador de textos largos. El procesamiento de texto en arabe cubre limpieza, manejo de puntuacion, numerales y signos diacriticos. No se informa de uso de RLHF, DPO ni tecnicas de alineacion por preferencias.
+El procesamiento linguistico esta adaptado al arabe: letras y formas contextuales, diacriticos (tashkeel), puntuacion arabe, numerales dentro del texto, frases y parrafos largos, y ajustes de vocabulario del tokenizador. El pipeline de streaming es un modulo independiente del proyecto, con flujo de control propio, salida incremental de fragmentos de audio, continuidad de identidad vocal entre fragmentos y cooperacion con el troceador de texto largo. No se dispone de informacion sobre detalles del dataset de entrenamiento (composicion, si hubo RLHF o DPO) ni sobre innovaciones tecnicas adicionales mas alla del streaming y la clonacion de voz.
 
 ## Capacidades
 
-- Sintesis de voz en arabe a partir de texto, orientada a la lectura de audiolibros y textos largos.
-- Generacion de audio en streaming con latencia de aproximadamente 200 ms hasta el primer fragmento.
-- Rendimiento de aproximadamente 6 veces tiempo real en un MacBook Air M4 usando solo 2 nucleos de CPU.
-- Clonacion de voz mediante grabaciones de referencia: mas de 27 voces predefinidas y soporte para anadir voces nuevas.
-- Continuidad de la identidad de voz entre fragmentos transmitidos en streaming.
-- Manejo de entradas de texto arbitrariamente largas mediante segmentacion.
-- Procesamiento de texto en arabe: letras y formas de letra, tashkeel, puntuacion, numerales y frases largas.
-- Soporte de TXT y EPUB para el flujo de audiolibros.
-- Interfaces: API de Python, CLI y servidor HTTP local con FastAPI.
-- Ejecucion en el lado del cliente en el navegador.
-- No se documenta soporte de tool calling, agentes, vision, audio de entrada ni modo de razonamiento.
+- Sintesis de voz en arabe a partir de texto, orientada a lectura de audiolibros.
+- Generacion de audio en streaming, con salida incremental de fragmentos.
+- Tiempo hasta el primer fragmento de audio de aproximadamente 200 ms.
+- Velocidad aproximada de 6 veces tiempo real en MacBook Air M4, usando 2 nucleos de CPU.
+- Manejo de texto de longitud arbitraria mediante troceado inteligente (capitulos, parrafos, frases).
+- Clonacion de voz a partir de grabaciones de referencia; el autor menciona mas de 27 voces de referencia y soporte para anadir voces adicionales.
+- Interfaz Python, CLI y servidor HTTP local basado en FastAPI.
+- Posibilidad de ejecucion en el cliente (navegador).
+- Procesamiento de texto arabe: limpieza, puntuacion, diacriticos y numerales.
+- No se mencionan capacidades de tool calling, razonamiento, vision ni audio de entrada.
 
 ## Casos de uso
 
-- Lectura de audiolibros en arabe: el modelo esta disenado especificamente para leer textos largos, con soporte de TXT y EPUB y un pipeline de streaming que mantiene la continuidad de la voz; resulta adecuado porque combina baja latencia y segmentacion automatica de textos extensos.
-- Accesibilidad para personas con discapacidad visual: integrado en una aplicacion de escritorio o web con la API de Python o el servidor FastAPI en local, permite convertir articulos o documentos en audio sin GPU ni servicios en la nube.
-- Aplicaciones web en el navegador: al poder ejecutarse en el lado del cliente, se puede integrar en una pagina para leer noticias o articulos en voz alta sin enviar el contenido a un servidor externo.
-- Generacion de contenido educativo y narrativo: con clonacion de voz y mas de 27 voces de referencia, se pueden producir audios de cursos, cuentos o guias con una voz consistente a lo largo de varios capitulos.
-- Prototipado de asistentes de voz en arabe: con un servidor HTTP local (FastAPI) se puede conectar el TTS a un sistema de reconocimiento de voz o a un chatbot para pruebas de extremo a extremo en CPU.
-- Produccion de audios en entornos con recursos limitados: con 2 nucleos de CPU y 0,5 GB de pesos, es viable generar audios en portatiles, contenedores pequenos o dispositivos edge sin acelerador grafico.
-- Automatizacion de lectura de noticias o boletines: el procesamiento previo de texto (limpieza, puntuacion) y la segmentacion permiten generar audios por lotes de articulos en arabe.
+- Lectura automatizada de audiolibros en arabe: el modelo trocea textos largos (TXT y EPUB segun el plan del proyecto), mantiene la identidad vocal entre segmentos y genera audio por fragmentos que pueden fusionarse en un unico archivo.
+- Servicio de TTS en servidores sin GPU: al ejecutarse en CPU con 2 nucleos y ~200 ms hasta el primer fragmento, es adecuado para entornos con recursos limitados donde no hay aceleracion grafica.
+- Aplicaciones web con sintesis en el cliente: la capacidad de ejecutarse en el navegador permite ofrecer lectura en voz alta sin enviar el texto a un servidor.
+- Clonacion de voz para locuciones personalizadas: a partir de grabaciones de referencia con o sin alineacion de texto, se puede generar voz con una identidad concreta para contenidos formativos o narraciones.
+- Accesibilidad para personas con discapacidad visual: lectura en voz alta de documentos y articulos en arabe con baja latencia y sin infraestructura GPU.
+- Integracion en pipelines de generacion de contenido: la API Python, la CLI y el servidor FastAPI facilitan automatizar la conversion de textos a audio en procesos por lotes.
+- Prototipado de asistentes conversacionales en arabe: el streaming de audio reduce la latencia percibida en respuestas habladas.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-Los unicos datos de rendimiento aportados por la model card son operativos: aproximadamente 200 ms hasta el primer fragmento de audio, unas 6 veces tiempo real en un MacBook Air M4, 2 nucleos de CPU utilizados y entrenamiento sobre 400 horas de voz en arabe.
+El autor si proporciona metricas operativas: ~100 M de parametros, ~200 ms hasta el primer fragmento de audio, ~6x tiempo real en MacBook Air M4, 2 nucleos de CPU y 400 horas de entrenamiento.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no requiere GPU; ejecucion en CPU.
-- Memoria y almacenamiento: pesos de aproximadamente 0,5 GB (107,5 millones de parametros en safetensors).
-- GPU recomendadas: no aplica; el modelo esta disenado para CPU. No se documentan pruebas en GPU.
-- Compatibilidad con GPU de consumo: no es un requisito; puede ejecutarse en cualquier equipo con Python 3.10-3.14 (Linux, macOS o Windows), incluido un MacBook Air M4 con 2 nucleos.
-- Opciones de despliegue: API de Python, CLI, servidor HTTP local con FastAPI, ejecucion en el navegador (del lado del cliente) y entorno gestionado con `uv` (`uv sync --frozen --no-dev --extra audio` para inferencia).
-- Latencia y throughput estimados: ~200 ms hasta el primer fragmento de audio; ~6 veces tiempo real en un MacBook Air M4 con 2 nucleos de CPU.
+- Inferencia en CPU: disenado para funcionar sin GPU, con un consumo reducido (el autor indica 2 nucleos de CPU).
+- VRAM estimada: no disponible; el modelo esta pensado para ejecucion en CPU.
+- GPU recomendadas: no disponibles; no se indica que requiera GPU.
+- Compatibilidad con GPU de consumo: no aplica segun la documentacion (orientado a CPU); no se detallan requisitos de VRAM.
+- Despliegue: API Python, CLI, servidor HTTP local con FastAPI y ejecucion en navegador; el autor no menciona vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ~200 ms hasta el primer fragmento de audio y ~6x tiempo real en MacBook Air M4.
+- Entorno: Python 3.10 a 3.14, gestor uv recomendado, Linux, macOS o Windows.
+- Tamano del repositorio: 0,5 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/entrada | Idioma | Licencia | Ejecucion en CPU | Disponibilidad |
-|---|---|---|---|---|---|---|
-| 3arab-TTS-Small-v1 | ~107,5M | Texto de longitud arbitraria (segmentado) | Arabe | Apache-2.0 | Si, disenado para CPU (~6x tiempo real) | Hugging Face y GitHub del autor |
-| kyutai/pocket-tts | No disponible en la informacion proporcionada | No disponible | No disponible (modelo base) | No disponible | Si (arquitectura orientada a CPU) | Hugging Face (modelo base) |
-| Otros modelos TTS en arabe | No disponible | No disponible | Arabe | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto / texto largo | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| 3arab-TTS-Small-v1 | ~107,5 M | Texto de longitud arbitraria mediante troceado | Apache 2.0 | Hugging Face y GitHub (sherif1313) | Fine-tune de kyutai/pocket-tts para arabe, CPU-first, streaming y clonacion de voz |
+| kyutai/pocket-tts | No disponible | No disponible | No disponible en la informacion | Hugging Face (kyutai) | Modelo base del que deriva 3arab-TTS-Small-v1 |
+| Otras alternativas TTS en arabe | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparables en la informacion proporcionada |
 
-La informacion disponible solo permite comparar con el modelo base kyutai/pocket-tts, del que se conocen la arquitectura reutilizada y el hecho de que 3arab-TTS-Small-v1 emplea pesos, tokenizador y configuracion propios para arabe entrenados con ~400 horas de voz. No se dispone de datos de benchmarks ni de otros modelos TTS en arabe en la informacion proporcionada.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada, por lo que la comparativa se limita al modelo base.
 
 ## Limitaciones y advertencias
 
-- Manejo de numeros: los numerales dentro de texto en arabe son un punto debil conocido; el modelo no lee de forma fiable formas cardinales, ordinales, moneda, decimales o fechas. La model card recomienda preprocesar los numeros a palabras en arabe antes de la generacion.
-- Puntuacion y signos: la model card advierte de que los signos de puntuacion (comas, puntos, dos puntos, comillas y otros) pueden afectar al resultado; el detalle completo del aviso aparece truncado en el README.
-- Idioma: solo arabe; no se documenta soporte multilingue.
-- Riesgo de alucinacion y errores de pronunciacion: no se documenta una evaluacion formal de calidad (MOS, WER u otras metricas), por lo que la fidelidad de la prosodia y la pronunciacion no esta verificada en modelos de referencia.
-- Sesgos: no se documenta analisis de sesgos de voz, dialectos o genero.
-- Licencia: Apache-2.0 permite uso comercial, pero conviene revisar la licencia del modelo base kyutai/pocket-tts y las condiciones de las grabaciones de referencia usadas para la clonacion de voz.
-- Estado del proyecto: componentes de la hoja de ruta aun no implementados (guardado y fusion de audio troceado, segmentacion inteligente, reproductor de audiolibros con reanudacion y exportacion).
-- Madurez: el modelo tiene fecha de creacion del 24 de diciembre de 2026 y 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
-- Requisitos de entorno: Python 3.10-3.14 y dependencias gestionadas con `uv`; el entorno de desarrollo es distinto del de inferencia.
+- Modelo muy reciente y con poca adopcion (37 descargas, 0 likes): no hay evidencia publica de robustez en produccion.
+- No se han publicado benchmarks objetivos de calidad de sintesis (naturalidad, inteligibilidad, MOS) en la informacion disponible.
+- Solo soporta arabe; no se indica soporte multilingue.
+- No se detallan sesgos conocidos, pero al estar entrenado con 400 horas de voz en arabe puede heredar sesgos de acento, genero y registro del corpus.
+- Riesgo de alucinacion o artefactos en la sintesis no documentado; no se especifican tasas de error.
+- La clonacion de voz plantea riesgos de uso indebido (suplantacion); la licencia Apache 2.0 no impone restricciones especificas de uso etico en la informacion disponible.
+- Licencia Apache 2.0: permite uso comercial, pero deben respetarse las condiciones de la licencia y las del modelo base kyutai/pocket-tts, cuyos terminos no se detallan en la informacion proporcionada.
+- La documentacion menciona objetivos futuros (EPUB, navegacion de capitulos, reanudacion de lectura) que pueden no estar implementados todavia.
+- No se dispone de informacion sobre cuantizacion ni sobre despliegue en GPUs.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sherif1313/3arab-TTS-Small-v1
-- Repositorio GitHub: https://github.com/sherif1313/3arab-TTS-Small/
-- Perfil de Hugging Face del autor: https://huggingface.co/sherif1313/
-- Demo en Spaces: https://huggingface.co/spaces/sherif1313/3arab-TTS-Small
-- Cookbooks (enlace de la model card): https://github.com/sherif1313/Arabic-English-handwritten-OCR-v3/tree/main
 - Modelo base: https://huggingface.co/kyutai/pocket-tts
-- Documentacion de uv: https://docs.astral.sh/uv/
+- Repositorio GitHub: https://github.com/sherif1313/3arab-TTS-Small/
+- Demo (Space): https://huggingface.co/spaces/sherif1313/3arab-TTS-Small
+- Perfil del autor en Hugging Face: https://huggingface.co/sherif1313/
+- Cookbooks (enlace citado en la model card): https://github.com/sherif1313/Arabic-English-handwritten-OCR-v3/tree/main

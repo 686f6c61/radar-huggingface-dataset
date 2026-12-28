@@ -1,102 +1,94 @@
 # Navaneeth123456789/NavCoder-4B
 
 ## Resumen
+NavCoder-4B es un modelo de generacion de codigo en Python de 4.022.468.096 parametros, desarrollado por Navaneeth123456789 y publicado bajo licencia Apache 2.0. Se trata de un ajuste fino del modelo base Qwen/Qwen3-4B-Instruct-2507, orientado especificamente a generacion de funciones Python concisas y correctas, con un enfasis particular en problemas algoritmicos y casos limite.
 
-NavCoder-4B es un modelo de generacion de codigo Python de 4.022 millones de parametros desarrollado por el usuario Navaneeth123456789 y publicado en Hugging Face. Se construye sobre Qwen/Qwen3-4B-Instruct-2507 mediante un pipeline de post-entrenamiento en dos etapas: un ajuste supervisado (SFT) con LoRA sobre problemas algoritmicos dificiles y un refinamiento posterior con Dr. GRPO, una variante de aprendizaje por refuerzo con recompensas verificables (RLVR) que emplea ejecucion de tests unitarios en sandboxes aislados como senal de recompensa. El objetivo es producir codigo Python correcto y conciso, con enfasis en casos limite y verificacion.
+El modelo resuelve el problema de la fiabilidad en la generacion de codigo de pequeno tamano: en lugar de un modelo generalista, aplica una tuberia de post-entrenamiento en dos fases (SFT sobre problemas dificiles y RL verificable con Dr. GRPO) y ademas propone una estrategia de test-time compute basada en autoverificacion Best-of-8 con ejecucion en sandbox. Los resultados declarados en EvalPlus lo situan en un pass@1 del 85,4 % en HumanEval y del 82,8 % en MBPP en modo greedy, cifras competitivas para un modelo de 4 000 millones de parametros.
 
-La propuesta diferencial del modelo es su integracion de computo en tiempo de inferencia mediante una estrategia de self-verification Best-of-8: genera varias soluciones candidatas junto con suites de aserciones de casos limite y las clasifica ejecutandolas en un runner con sandbox. Segun los datos declarados por el autor, esto eleva el pass@1 en HumanEval de 85,4 a 89,0 y en HumanEval+ de 79,9 a 83,5 respecto a la decodificacion greedy.
-
-Es relevante para desarrolladores que necesitan un modelo compacto (4B) especializado en generacion de codigo Python, desplegable en hardware modesto y con licencia Apache 2.0 permisiva. Su tamano y su enfoque en verificacion por ejecucion lo situan como alternativa ligera frente a modelos de codigo de mayor escala para tareas acotadas de sintesis de funciones.
+Su relevancia actual radica en que demuestra que un modelo pequeno, entrenado con recompensas verificables por ejecucion (RLVR) y con tecnicas de seleccion de candidatos en tiempo de inferencia, puede acercarse a modelos de mayor tamano en tareas de generacion de codigo. El autor mantiene ademas una edicion "Think" mas orientada a razonamiento y sistemas, disponible en un repositorio separado.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivado de Qwen3-4B-Instruct-2507) |
+| Arquitectura | Transformer (Qwen3), ajustado sobre Qwen/Qwen3-4B-Instruct-2507 |
 | Parametros totales | 4.022.468.096 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | no disponible (no es un modelo MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; admite cuantizacion estandar via transformers/bitsandbytes, no documentada por el autor) |
-| Idiomas soportados | en (ingles, segun la model card) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ingles (en) |
 | Licencia | apache-2.0 |
 | Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
+NavCoder-4B parte de Qwen3-4B-Instruct-2507, un transformer denso de la familia Qwen3, y lo somete a un pipeline de post-entrenamiento en dos etapas documentado en la model card. La primera fase consiste en SFT con LoRA sobre pares curados de problemas y soluciones Python de caracter algoritmico con casos limite, usando un formato compacto de bloque de codigo. La segunda fase aplica Dr. GRPO (Group Relative Policy Optimization sin sesgo de longitud ni de desviacion estandar) con regularizacion KL anclada a la politica de referencia (`beta=0.04`), entrenamiento distribuido en dos GPU y recompensas verificables obtenidas mediante la ejecucion de tests unitarios en sandboxes Python aislados.
 
-El modelo parte de Qwen3-4B-Instruct-2507, un transformer decoder-only de 4B parametros, y se somete a un post-entrenamiento en dos fases descritas por el autor. La primera fase es un SFT con LoRA sobre pares problema-solucion de Python curados, centrados en problemas algoritmicos y casos limite, con un formato de salida conciso basado en bloques de codigo. La segunda fase aplica Dr. GRPO (Group Relative Policy Optimization sin sesgo de longitud ni de desviacion estandar) anclado con una penalizacion KL de beta=0,04 contra la politica de referencia SFT fusionada, y entrenado con Distributed Data Parallel sobre dos GPUs. La recompensa se obtiene ejecutando las soluciones en sandboxes de Python aislados contra tests unitarios verificables (RLVR).
-
-La innovacion principal no reside en la arquitectura, sino en el pipeline de entrenamiento y en el uso de computo en tiempo de inferencia. El esquema de self-verification Best-of-8 genera una solucion greedy y siete muestreadas (temperatura 0,7, top_p 0,95), junto con suites de aserciones de casos limite generadas por el propio modelo, y clasifica los candidatos por tasa de exito en el sandbox, dando mas peso a las aserciones derivadas de la especificacion y usando la salida greedy como desempate. No se documentan datos sobre numero de tokens de entrenamiento ni composicion exacta del dataset.
+Como innovacion destacable, el autor propone una estrategia de test-time compute denominada Self-Verification Bo8: se generan 8 candidatos (1 greedy y 7 muestreados con T=0.7 y top_p=0.95) junto con suites de `assert` de casos limite; los candidatos se ordenan segun su tasa de aprobacion en un runner sandbox, dando mayor peso a las aserciones derivadas de la especificacion y aplicando desempate greedy. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO adicionales.
 
 ## Capacidades
-
-- Generacion de codigo Python: sintesis de funciones completas a partir de especificaciones en lenguaje natural.
-- Razonamiento algoritmico: entrenado especificamente con problemas dificiles y casos limite.
-- Verificacion por ejecucion: capacidad de generar suites de aserciones y autoevaluar candidatos en sandbox (self-verification).
-- Formato conversacional: soporta plantilla de chat con roles system/user/assistant.
-- Salida estructurada en bloques de codigo Markdown (```python).
-- Capacidades multilingues: limitadas al ingles segun la model card.
-- Tool calling / function calling: no documentado por el autor.
-- Soporte de agentes y razonamiento multi-paso: no documentado; el enfasis esta en generacion de funciones aisladas.
-- Capacidades especiales: modo de computo en tiempo de inferencia (Best-of-8 con verificacion), etiquetas think no mencionadas en la model card.
-- Vision y audio: no soportados.
+- Generacion de funciones y fragmentos de codigo en Python, con formato de salida en bloque de codigo.
+- Resolucion de problemas algoritmicos de nivel competitivo y de entrevista tecnica.
+- Generacion de casos de prueba y aserciones de casos limite (en el modo de autoverificacion Bo8).
+- Conversacion multi-turno: el modelo acepta plantillas de chat con mensaje de sistema y usuario.
+- Instrucciones de formato estrictas (por ejemplo, devolver solo el codigo dentro de un bloque ` ```python `).
+- Capacidad de razonamiento limitada al dominio de programacion Python; no se documenta soporte generalista de matematicas, vision ni audio.
+- No se documenta explicitamente soporte de tool calling ni de function calling.
+- No se documenta soporte de agentes ni de razonamiento multi-paso fuera de la estrategia de seleccion de candidatos.
+- Multilingue: no disponible; la model card solo declara ingles.
 
 ## Casos de uso
-
-- Generacion de funciones Python en pipelines de desarrollo: el modelo produce funciones completas a partir de docstrings o especificaciones, adecuado para autocompletar utilidades y helpers en bases de codigo Python.
-- Resolucion de problemas algoritmicos en plataformas de evaluacion: su entrenamiento en problemas dificiles y casos limite lo hace util para tareas tipo LeetCode o entrevistas tecnicas donde prima la correccion.
-- Verificacion automatica de codigo: la estrategia de self-verification permite generar aserciones de casos limite y validar candidatos en sandbox, integrable en sistemas de revision previa a merge.
-- Asistente de codigo en IDE o CLI: con 4B parametros cabe en GPUs de consumo, lo que permite desplegarlo localmente como asistente de bajo coste centrado en Python.
-- Generacion aumentada con ejecucion (execution-guided generation): en entornos con runner sandboxeado se puede usar Best-of-8 para elevar la tasa de exito en tareas de sintesis de funciones.
-- Prototipado rapido de utilidades de datos: generacion de funciones de transformacion, parsing o validacion en scripts de ciencia de datos.
-- Educacion y tutoria de programacion: explicacion y produccion de soluciones paso a paso en Python para entornos formativos con restricciones de coste.
+- Asistente de programacion en IDE: el modelo genera funciones Python concisas a partir de descripciones de la especificacion, integrarse en extensiones tipo copilot y usar el modo greedy para obtener latencia baja.
+- Generacion de tests unitarios: dado un problema o una funcion, el modelo produce suites de `assert` con casos limite que pueden ejecutarse en el propio pipeline de CI para validar implementaciones.
+- Autoverificacion Best-of-8 en entornos controlados: para tareas criticas de sintesis de codigo, generar 8 candidatos y seleccionarlos mediante ejecucion en sandbox, alcanzando hasta 83,5 % en HumanEval+ segun los datos del autor.
+- Evaluacion academica de tecnicas RLVR: sirve como reproduccion de bajo coste (4B) de pipelines de RL con recompensas verificables, comparable con otros modelos de la misma escala entrenados con RLVR.
+- Prototipado rapido de utilidades de procesamiento de datos: generar scripts Python de preprocessing, parseo o transformacion de datos con salida en bloque de codigo facilmente evaluable.
+- Formacion y docencia: usar el modelo en notebooks para demostrar generacion de codigo y tecnicas de test-time compute con ejemplos reproducibles.
+- Microservicio de generacion de codigo: desplegar con transformers o TGI (el modelo esta marcado como `text-generation-inference` y `endpoints_compatible`) para exponer un endpoint que reciba descripciones de funciones y devuelva codigo Python.
 
 ## Benchmarks y rendimiento
+Los resultados siguientes son los declarados por el autor en el model-index y en la model card; no han sido verificados de forma independiente. La evaluacion se realizo sobre el conjunto completo de EvalPlus (HumanEval+, MBPP+).
 
-Resultados declarados por el autor (no verificados de forma independiente). Evaluacion sobre EvalPlus completo en decodificacion greedy y en Best-of-8 con self-verification guiada por ejecucion:
-
-| Modelo y modo de inferencia | HumanEval | HumanEval+ | MBPP | MBPP+ | Media base | Media plus |
+| Modelo y modo | HumanEval | HumanEval+ | MBPP | MBPP+ | Media base | Media plus |
 |---|---|---|---|---|---|---|
-| NavCoder-3B v1 (greedy) | 85,4 % | 81,1 % | 80,2 % | 68,3 % | 82,8 % | 74,7 % |
-| NavCoder-4B SFT v1 (greedy) | 84,8 % | 79,3 % | no disponible | no disponible | no disponible | no disponible |
-| NavCoder-4B v2 (greedy) | 85,4 % | 79,9 % | 82,8 % | 71,4 % | 84,1 % | 75,7 % |
-| NavCoder-4B v2 + CodeT Bo8 | 87,2 % | 80,5 % | no disponible | no disponible | no disponible | no disponible |
+| NavCoder-3B v1 (Greedy) | 85,4 % | 81,1 % | 80,2 % | 68,3 % | 82,8 % | 74,7 % |
+| NavCoder-4B SFT v1 (Greedy) | 84,8 % | 79,3 % | — | — | — | — |
+| NavCoder-4B v2 (Greedy) | 85,4 % | 79,9 % | 82,8 % | 71,4 % | 84,1 % | 75,7 % |
+| NavCoder-4B v2 + CodeT Bo8 | 87,2 % | 80,5 % | — | — | — | — |
 | NavCoder-4B v2 + Self-Verification Bo8 | 89,0 % | 83,5 % | 89,4 % | 75,1 % | 89,2 % | 79,3 % |
 
-## Requisitos de hardware
+Modos de evaluacion: greedy con `do_sample=False` y Best-of-8 con 1 candidato greedy mas 7 muestreados a T=0,7 y top_p=0,95, seleccionados por tasa de aprobacion en sandbox frente a las aserciones del prompt y tests de casos limite generados por el propio modelo.
 
-- VRAM estimada para inferencia: en FP16, aproximadamente 8-9 GB para los pesos (4,02B parametros) mas overhead de activaciones y cache KV; en cuantizacion 8 bits, alrededor de 5-6 GB; en 4 bits, alrededor de 3-4 GB (estimaciones, no documentadas por el autor).
-- GPU recomendadas: A100, H100 o L40S para despliegue de produccion con mayor throughput; RTX 4090 o RTX 3090 para uso individual en FP16.
-- GPU de consumo: cabe en RTX 4090 y RTX 3090 en FP16; en GPUs con 8 GB (RTX 3070, RTX 4060 Ti) es necesario cuantizar a 8 o 4 bits.
-- Opciones de despliegue: transformers (documentado en la model card), text-generation-inference (el modelo esta etiquetado como endpoints_compatible), vLLM y llama.cpp/Ollama mediante conversion a GGUF (no documentado por el autor).
-- Latencia y throughput: no disponibles.
+## Requisitos de hardware
+- VRAM estimada en fp16/bf16: aproximadamente 8 GB para los 4.022.468.096 parametros mas los estados de activacion y KV cache; con cuantizacion a 8 bits, en torno a 4-5 GB; a 4 bits, alrededor de 2,5-3 GB (estimaciones a partir del numero de parametros, no publicadas por el autor).
+- GPU recomendadas para inferencia: cualquier GPU con 16 GB o mas (RTX 4080, RTX 4090, L4, A10); para el modo Best-of-8 Self-Verification, que ejecuta 8 candidatos y sandboxes Python, se recomienda al menos 24 GB y CPU con suficiente RAM para la ejecucion de tests.
+- Cabe en GPU de consumo: si, en tarjetas de 8 GB o mas en fp16 con `device_map="auto"`, o en tarjetas de 6-8 GB con cuantizacion.
+- Opciones de despliegue: transformers con `AutoModelForCausalLM` (ejemplo incluido en la model card), text-generation-inference (el repositorio esta marcado como `text-generation-inference` y `endpoints_compatible`), endpoints de Hugging Face. No se documenta soporte de llama.cpp, Ollama ni vLLM en la informacion disponible.
+- Latencia y throughput: no disponibles; el autor no publica mediciones.
+- Tamano del repositorio: 16,1 GB.
 
 ## Comparativa con modelos similares
+| Modelo | Parametros | Contexto | Rendimiento (HumanEval pass@1) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NavCoder-4B | 4.022.468.096 | no disponible | 85,4 % greedy / 89,0 % Bo8 autoverificacion | apache-2.0 | Hugging Face (368 descargas, 4 likes) |
+| NavCoder-3B v1 | 3B (no confirmado) | no disponible | 85,4 % greedy / 81,1 % HumanEval+ | no disponible | Referenciado en la model card de NavCoder-4B |
+| NavCoder-4B-Think | 4B (no confirmado) | no disponible | no disponible en esta ficha; segun el autor, 60,0 % en LiveCodeBench v6 con ExecSearch | no disponible | Repositorio Hugging Face hermano |
+| Qwen/Qwen3-4B-Instruct-2507 (modelo base) | 4B | no disponible | no disponible | no disponible | Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| NavCoder-4B | 4,02B | no disponible | Apache 2.0 | Codigo Python con RLVR y self-verification |
-| Qwen2.5-Coder-3B | 3,09B | 32K (segun model card publica de Qwen) | Apache 2.0 | Codigo general multilingue |
-| Qwen2.5-Coder-7B | 7,62B | 32K (segun model card publica de Qwen) | Apache 2.0 | Codigo general multilingue |
-| DeepSeek-Coder-1.3B | 1,3B | 16K (segun model card publica) | DeepSeek License | Codigo multilingue |
-
-La comparacion de rendimiento directo con estas alternativas no esta disponible en la informacion proporcionada; los benchmarks del autor solo comparan contra versiones previas del propio modelo (NavCoder-3B y NavCoder-4B SFT v1).
+No se han proporcionado datos comparativos con otros modelos de la misma categoria fuera de la familia NavCoder y el modelo base Qwen3-4B-Instruct-2507, por lo que la comparativa se limita a las referencias disponibles.
 
 ## Limitaciones y advertencias
-
-- Enfocado casi exclusivamente a Python; el soporte de otros lenguajes de programacion no esta documentado.
-- Idioma de interaccion limitado al ingles segun la model card; el rendimiento en castellano no esta evaluado.
-- Los benchmarks son declarados por el autor y no han sido verificados de forma independiente; los resultados Best-of-8 dependen de un runner sandboxeado y de computo adicional en inferencia.
-- Riesgo de alucinacion en APIs, librerias o firmas de funciones no vistas durante el entrenamiento; se recomienda validacion por ejecucion.
-- No se documentan sesgos especificos ni evaluaciones de seguridad.
-- La longitud de contexto no esta publicada; no debe asumirse la del modelo base sin verificacion.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo hereda las caracteristicas del Qwen3-4B-Instruct-2507 subyacente; conviene revisar las condiciones del modelo base.
-- El modelo tiene un numero bajo de descargas (187) y un unico like en el momento de la consulta, lo que sugiere escasa validacion por parte de la comunidad.
-- No se documenta soporte de tool calling ni de agentes multi-paso, por lo que no es adecuado para pipelines agenticos complejos sin trabajo adicional.
+- Sesgos conocidos: no documentados en la informacion disponible; al estar entrenado principalmente en ingles y en problemas de programacion Python, es previsible un sesgo hacia ese dominio y hacia estilos de codigo concretos.
+- Riesgo de alucinacion: el modelo puede generar codigo sintacticamente correcto pero semanticamente incorrecto o inventar APIs inexistentes; los benchmarks declarados no verificados y la ausencia de evaluacion fuera de EvalPlus no permiten descartarlo.
+- Limitacion de idioma: la model card solo declara ingles; no hay evidencia de rendimiento en castellano ni en otros idiomas.
+- Limitacion de dominio: orientado a Python y a problemas algoritmicos; no se documenta rendimiento en otros lenguajes, en generacion de texto generalista ni en tareas multimodales.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion y aviso de cambios; no obstante, el modelo base Qwen3-4B-Instruct-2507 puede tener condiciones propias que conviene revisar antes de produccion.
+- Caveat de produccion: los resultados de benchmarks son declarados por el autor y no estan verificados de forma independiente (`verified: false` en el model-index). El modo Self-Verification Bo8 requiere ejecutar codigo generado en sandbox, con el coste de seguridad y de infraestructura que ello implica.
+- Repositorio pequeno y autor unico: 368 descargas y 4 likes; no hay evidencia de mantenimiento continuado ni de comunidad amplia.
+- Longitud de contexto no disponible: no es posible asegurar el comportamiento en prompts largos.
+- No se documenta soporte de tool calling, function calling ni de agentes; no asumir esas capacidades sin validacion propia.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/Navaneeth123456789/NavCoder-4B
-- Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Dataset HumanEval+ (EvalPlus): https://huggingface.co/datasets/evalplus/humanevalplus
-- Dataset MBPP+ (EvalPlus): https://huggingface.co/datasets/evalplus/mbppplus
-- Repositorio EvalPlus: https://github.com/evalplus/evalplus
+- Edicion NavCoder-4B-Think: https://huggingface.co/Navaneeth123456789/NavCoder-4B-Think
+- Modelo base Qwen/Qwen3-4B-Instruct-2507: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+- Dataset EvalPlus HumanEval+: https://huggingface.co/datasets/evalplus/humanevalplus
+- Dataset EvalPlus MBPP+: https://huggingface.co/datasets/evalplus/mbppplus

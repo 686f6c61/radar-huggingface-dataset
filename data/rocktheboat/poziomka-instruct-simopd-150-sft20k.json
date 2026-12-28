@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "RockTheBoat/poziomka-instruct-SimOPD-150-SFT20k",
+  "slug": "rocktheboat-poziomka-instruct-simopd-150-sft20k",
+  "author": "RockTheBoat",
+  "url": "https://huggingface.co/RockTheBoat/poziomka-instruct-SimOPD-150-SFT20k",
+  "created_at": "2026-12-28T00:59:16.000Z",
+  "updated_at": "2026-12-28T01:01:16.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "pl"
+  ],
+  "tags": [
+    "safetensors",
+    "bailing_moe",
+    "moe",
+    "knowledge-distillation",
+    "simopd",
+    "sft",
+    "experimental",
+    "custom_code",
+    "pl",
+    "base_model:RockTheBoat/poziomka-instruct-SimOPD-150",
+    "base_model:finetune:RockTheBoat/poziomka-instruct-SimOPD-150",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4119797632,
+  "parameters_human": "4.12B",
+  "storage_bytes": 8248196616,
+  "storage_human": "8.2 GB",
+  "context_length": null,
+  "base_model": "RockTheBoat/poziomka-instruct-SimOPD-150",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

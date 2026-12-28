@@ -2,93 +2,101 @@
 
 ## Resumen
 
-NVIDIA-Nemotron-3.5-Bolt-74B-A9B en formato LiteRT-LM es una cuantizacion mixta a int4 del modelo vision-language Nemotron 3.5 Bolt 74B-A9B de NVIDIA, publicada por la comunidad litert-community para el runtime LiteRT-LM de Google. Se trata de un modelo imagen-texto-a-texto (pipeline `image-text-to-text`) que acepta texto e imagenes como entrada y genera respuestas en texto, con modo de razonamiento ("thinking") activado por defecto y desactivable.
+NVIDIA-Nemotron-3.5-Bolt-74B-A9B en formato LiteRT-LM es una version cuantizada a int4 mixto del modelo vision-language Nemotron 3.5 Bolt 74B-A9B de NVIDIA, publicada por la comunidad litert-community para ejecutarse con LiteRT-LM, el runtime de Google para modelos de lenguaje en dispositivos locales. El modelo combina comprension de texto e imagen (pipeline image-text-to-text) con un modo de razonamiento previo ("thinking") que puede activarse o desactivarse mediante conmutador.
 
-El modelo es de tipo MoE segun el nombrado (74B parametros totales y A9B, es decir, 9B activos), pensado para ejecutarse en hardware de Apple silicon. Esta ficha concreta es un paquete `.litertlm` de 44,4 GB, cuantizado a int4 mixto con una ventana de contexto de 4.096 tokens, frente a los 256K que ofrece la version original en BF16. La propia model card advierte que esta variante es para preguntas cortas y no para tareas de muchos pasos.
+El archivo ocupa 44,4 GB y esta pensado para la GPU de Mac con chip de Apple, con una ventana de contexto recortada a 4.096 tokens (frente a los 256K del modelo original de NVIDIA). La relevancia actual reside en que permite ejecutar localmente en un equipo de sobremesa un modelo de 74.000 millones de parametros con 9.000 millones activos y capacidad multimodal, sin depender de la nube, aunque con un contexto muy limitado que restringe su uso a consultas cortas.
 
-Su relevancia ahora es practica: permite ejecutar un modelo NVIDIA de 74B parametros en local sobre un Mac de Apple silicon sin depender de GPU empaquetadas o servicios en la nube, con vision, razonamiento y seis idiomas declarados (en, es, fr, de, it, ja). El modelo se actualizo el 25 de diciembre de 2026.
+La ficha refleja exclusivamente la informacion disponible en la model card y los metadatos de Hugging Face; los datos no publicados se indican como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixed int4, segun nombre A9B con 9B activos) |
-| Parametros totales | 74B |
-| Parametros activos | 9B (segun nomenclatura A9B) |
-| Longitud de contexto | 4096 tokens en esta variante (original: hasta 256K) |
-| Tipos de cuantizacion | Int4 mixta (`mixed_int4_ekv4096`) |
+| Arquitectura | Modelo vision-language con arquitectura de mezcla de expertos (MoE, segun el sufijo A9B del nombre); detalles internos no disponibles |
+| Parametros totales | 74B (segun nombre del modelo) |
+| Parametros activos | 9B (segun sufijo A9B del nombre) |
+| Longitud de contexto | 4.096 tokens en esta variante LiteRT-LM (el original de NVIDIA admite hasta 256K) |
+| Tipos de cuantizacion | int4 mixto (archivo `nemotron35_bolt_74b_a9b_mixed_int4_ekv4096_mac_gpu.litertlm`) |
 | Idiomas soportados | en, es, fr, de, it, ja |
-| Licencia | openmdw-1.1 |
-| Formato de pesos | `.litertlm` (LiteRT-LM, 44,4 GB) |
+| Licencia | openmdw-1.1 (etiquetada como "other" en Hugging Face) |
+| Formato de pesos | .litertlm (formato de LiteRT-LM); modelo base en BF16: nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-BF16 |
+| Libreria / runtime | litert-lm (LiteRT-LM 0.21.0 o superior) |
+| Ventana de razonamiento | thinking activable/desactivable; presupuesto recomendado de 1.024 tokens en el ejemplo de la model card |
+| Plataformas probadas | macOS con Apple silicon (GPU), version 0.21.0 del runtime |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es NVIDIA Nemotron 3.5 Bolt 74B-A9B (referencia `nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-BF16`), una arquitectura Mixture of Experts de 74B parametros totales con 9B activos, segun el sufijo A9B del nombre. Es multimodal: procesa imagenes y texto (encoder de imagen separado del backbone de lenguaje) y produce texto.
+La informacion disponible identifica el modelo como un modelo vision-language de NVIDIA con arquitectura de mezcla de expertos (MoE), inferida del nombre 74B-A9B (74.000 millones de parametros totales, 9.000 millones activos por token). Esta publicacion es una cuantizacion a int4 mixto del modelo base BF16 de NVIDIA, convertida al formato .litertlm para el runtime LiteRT-LM de Google. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset, ni si se empleo RLHF, DPO u otras tecnicas de alineacion.
 
-Esta publicacion no es un modelo entrenado de nuevo, sino una cuantizacion int4 mixta con clave-valor de contexto limitada a 4096 tokens (`ekv4096`), empaquetada para el runtime LiteRT-LM de Google AI Edge. Segun la model card, el archivo se probo unicamente en un Apple M4 Max con 128 GB, con LiteRT-LM 0.21.0 (macOS 27.0, Python 3.14.6) y el backend de GPU para el modelo con el encoder de imagen en CPU. El manifest del paquete declara capacidades de vision, razonamiento con `control: switch` (etiquetas think activables y desactivables) y `audio: false`. No se han proporcionado detalles sobre la composicion del dataset de entrenamiento, RLHF/DPO ni tecnicas como decodificacion especulativa o atencion lineal.
+La innovacion tecnica principal de esta variante es la integracion de un modo de razonamiento ("thinking") controlable mediante conmutador, que emite el razonamiento por un canal separado ("thought") antes de la respuesta final. El modelo incorpora un codificador de imagen (vision) que en el ejemplo oficial se ejecuta en CPU mientras el resto del modelo corre en GPU, dado que el runtime no soporta algunas operaciones del codificador visual en GPU. El contexto efectivo se recorta a 4.096 tokens compartidos entre pregunta, imagen, razonamiento y respuesta.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno y respuestas directas.
-- Razonamiento con modo "thinking" activado por defecto, desactivable con la opcion `--no-think` o via `ThinkingConfig(enable_thinking=False)`.
-- Vision: entrada imagen-texto-a-texto, admite JPEG y PNG.
-- Capacidades multilingues en ingles, espanol, frances, aleman, italiano y japones.
-- Aritmetica basica y problemas de razonamiento (ver ejemplo de la model card: calculo de duracion de un viaje).
-- Compatible con el stack LiteRT-LM para inferencia local en macOS sobre GPU de Apple silicon.
-- Streaming de tokens separando el canal de pensamiento ("thought") de la respuesta final.
-- No incluye soporte de audio (`audio: false`).
-- No se documenta soporte explicitamente de tool calling, function calling ni agentes multi-paso en la informacion disponible.
+- Generacion de texto multimodal: procesa entradas de texto e imagen (pipeline image-text-to-text).
+- Razonamiento previo ("thinking mode") activable o desactivable; el razonamiento se emite por un canal separado y puede limitarse con un presupuesto de tokens.
+- Comprension de imagenes en formato JPEG y PNG.
+- Capacidad multilingue declarada en seis idiomas: ingles, espanol, frances, aleman, italiano y japones.
+- Soporte de conversaciones multi-turno mediante el objeto de conversacion de LiteRT-LM.
+- El modo de razonamiento permite abordar tareas aritmeticas y de logica sencilla paso a paso (ejemplo verificado en la model card con un calculo de duracion de viaje).
+- Soporte de audio: no (declarado explicitamente como false en el manifiesto).
+- Tool calling / function calling y uso de agentes: no confirmados en la informacion disponible; la model card indica que en el Mac de 64 GB no se probaron chats ni herramientas.
 
 ## Casos de uso
 
-- Asistentes locales de escritorio en Mac: el modelo se ejecuta en GPU de Apple silicon, por lo que puedes integrarlo como asistente offline en una app macOS sin enviar datos a la nube y manteniendo privacidad en el dispositivo.
-- Analisis de imagenes en local: clasificacion, descripcion y VQA sobre capturas o fotografias con prompts de un turno, aprovechando la entrada `image-text-to-text` con el encoder de imagen en CPU.
-- Demos y prototipado de modelos de 74B en portatil: util para evaluar el comportamiento de un MoE de 74B real en una Apple M4 Max antes de decidir sobre despliegues mayores o en servidor.
-- Resolucion de problemas matematicos cortos y cuentas simples: con modo thinking, sigue cadenas de razonamiento cortas para ejercicios de aritmetica o conversion de unidades paso a paso.
-- Asistencia a programadores en tareas acotadas: explicacion de fragmentos concretos, generacion de funciones pequenas o conversion de snippets dentro de 4.096 tokens.
-- Soporte multilingue offline en seis idiomas: traducciones y respuestas en en, es, fr, de, it o ja para aplicaciones que operan en local y necesitan cobertura europea y japonera sin conexion.
-- Prototipos de razonamiento visual: responder consultas sobre diagramas o graficos simples con cadena de pensamiento activada y truncado controlado (por ejemplo, con presupuesto de 1.024 tokens segun el ejemplo de la model card).
+- Consultas visuales de un solo turno en local: analisis de capturas, bocetos o fotografias acompanadas de una pregunta concreta, ejecutado integramente en un Mac con Apple silicon sin enviar datos a la nube.
+- Asistente offline para tareas cortas de calculo o logica: el modo de razonamiento con presupuesto de 1.024 tokens permite resolver problemas aritmeticos y de planificacion sencilla (el ejemplo oficial resuelve un calculo de horas de viaje).
+- Prototipado de aplicaciones LiteRT-LM: sirve como referencia para desarrolladores que integren el runtime de Google en aplicaciones de escritorio con modelos multimodales de gran tamano.
+- Evaluacion de cuantizacion int4 en modelos MoE: permite comparar la calidad de una cuantizacion mixta int4 frente al modelo BF16 original en tareas de vision y lenguaje.
+- Clasificacion y descripcion de imagenes en entornos con requisitos de privacidad: al ejecutarse en el dispositivo, evita el envio de imagenes sensibles a servicios externos.
+- Demostraciones y pruebas de concepto en ferias o entornos sin conectividad: el modelo funciona con un archivo local descargado de 44,4 GB y sin dependencia de API remota.
+- Traduccion o generacion de texto breve multilingue: con soporte declarado para seis idiomas, puede emplearse en tareas de generacion corta, siempre respetando el limite de 4.096 tokens.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta rendimiento de inferencia en Apple M4 Max con 128 GB: 38,1 tokens por segundo tras un prompt de 1.024 tokens, con hasta 42,1 GB de memoria en uso para texto y 47,7 GB cuando se anade una imagen, con LiteRT-LM 0.21.0 sobre macOS 27.0.
+No se han publicado resultados de benchmarks en la informacion disponible. Los unicos datos de rendimiento son de velocidad de inferencia y consumo de memoria medidos por el autor en dos equipos:
+
+| Equipo | Tokens por segundo | Memoria maxima (sin imagen) | Memoria maxima (con imagen) | Contexto de prompt |
+|---|---|---|---|---|
+| Apple M5 Max (64 GB) | 45,7 | 41,9 GB | 45,3 GB | 1.024 tokens |
+| Apple M4 Max (128 GB) | 38,1 | 42,1 GB | 47,7 GB | 1.024 tokens |
+
+Ambas mediciones se realizaron con LiteRT-LM 0.21.0 en GPU, con el codificador de imagen en CPU.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: hasta 42,1 GB para texto y 47,7 GB con imagen en Apple M4 Max 128 GB (medido por el autor); con 64 GB no se probo.
-- GPU recomendadas: Apple M4 Max con 128 GB (unica plataforma verificada); Linux, Windows y Mac con 64 GB no se probaron.
-- Tamano del archivo: 44,4 GB de descarga.
-- Despliegue: LiteRT-LM 0.21.0 o superior, Python 3.11+, runtime `litert-lm` y `huggingface_hub` para descarga; el backend de imagen debe ejecutarse en CPU (`vision_backend=lm.Backend.CPU()`) porque el encoder tiene pasos no soportados por el backend GPU actual.
-- Latencia y throughput: 38,1 tokens/s con prompt de 1.024 tokens en M4 Max 128 GB; velocidad segun la model card aun en optimizacion.
-- Nota de produccion: la model card recomienda `cache_dir=":nocache"` porque reutilizar la cache compilada de GPU de ejecuciones previas puede producir respuestas incorrectas.
+- VRAM / memoria unificada estimada: alrededor de 42 GB sin imagen y hasta 47,7 GB con imagen, segun mediciones del autor.
+- GPU recomendadas (plataformas probadas): Apple M5 Max con 64 GB y Apple M4 Max con 128 GB, ambas en macOS con backend GPU de LiteRT-LM.
+- Equipos no probados: Mac con menos de 64 GB, Linux y Windows no fueron probados por el autor.
+- Opciones de despliegue: runtime LiteRT-LM (version 0.21.0 o superior) mediante el paquete `litert-lm` de Python (3.11+). No hay indicacion de soporte para vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: 45,7 tokens/s en M5 Max (64 GB) y 38,1 tokens/s en M4 Max (128 GB), con prompt de 1.024 tokens; la velocidad sigue en ajuste segun el autor.
+- Nota de configuracion: el ejemplo oficial desactiva la cache de GPU (`cache_dir=":nocache"`) porque reutilizar programas GPU compilados de arranques anteriores puede producir respuestas incorrectas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Vision | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| NVIDIA-Nemotron-3.5-Bolt-74B-A9B (LiteRT-LM int4) | 74B | 9B | 4096 | Si | openmdw-1.1 | LiteRT-LM, macOS Apple silicon |
-| NVIDIA/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-BF16 (original) | 74B | 9B | Hasta 256K | Si | no disponible en la informacion | Hugging Face, formato BF16 |
-| Otras comparativas (Llama, Qwen, Gemma equivalentes de 70B) | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| NVIDIA-Nemotron-3.5-Bolt-74B-A9B (esta variante LiteRT-LM, int4) | 74B totales / 9B activos | 4.096 tokens | openmdw-1.1 | Hugging Face, litert-community |
+| NVIDIA Nemotron 3.5 Bolt 74B-A9B BF16 (modelo base) | 74B totales / 9B activos | hasta 256K | no disponible | Hugging Face, nvidia |
+| Alternativas cuantizadas para Apple silicon de la misma categoria | no disponible | no disponible | no disponible | no disponible |
 
-La ventaja clave de la variante LiteRT-LM frente al original BF16 es la huella de memoria (44,4 GB de archivo y ~42-48 GB en ejecucion frente a lso cientos de GB del BF16), a costa de reducir el contexto de 256K a 4.096 tokens.
+La unica comparacion directa disponible es con el modelo base BF16 de NVIDIA, que ofrece un contexto mucho mayor (hasta 256K frente a 4.096 tokens) a cambio de un peso en memoria significativamente superior y de no estar empaquetado para LiteRT-LM.
 
 ## Limitaciones y advertencias
 
-- Contexto reducido a 4096 tokens compartido entre pregunta, imagen, razonamiento y respuesta: inapropiado para tareas largas o agentes multi-paso.
-- El razonamiento consume parte de los 4096 tokens; la model card recomienda presupuestarlo (por ejemplo, 1.024 tokens con truncado) para dejar espacio a la respuesta.
-- Verificado solo en Apple M4 Max 128 GB con macOS 27.0; comportamiento en otros equipos, Windows o Linux no esta comprobado.
-- Bug conocido en el runtime: reutilizar la cache compilada de GPU puede dar respuestas incorrectas; se recomienda `cache_dir=":nocache"`.
-- El encoder de imagen no puede correr completamente en GPU en esta version, lo que puede reducir velocidad con imagenes.
-- Riesgo de alucinacion no cuantificado en la informacion disponible (no se publican benchmarks de hallucination).
-- Sesgos conocidos: no disponibles; al estar entrenado sobre datos web y multilingues, puede reflejar sesgos de esos corpus.
-- Licencia openmdw-1.1: revisa los terminos completos en https://openmdw.ai/license/1-1/ antes de uso comercial; la licencia HF figura como `other`.
-- Modelo recien creado (24/12/2026) y sin likes ni descargas registradas: sin senales de validacion comunitaria.
-- El codigo de ejemplo de la model card se corta al final del README; consulta el repositorio LiteRT-LM para la version completa de `run.py`.
+- Contexto muy reducido: los 4.096 tokens se comparten entre pregunta, imagen, razonamiento y respuesta, lo que invalida tareas de muchos pasos; el autor recomienda usar este archivo solo para preguntas cortas.
+- Rango de plataformas limitado: solo se ha verificado en macOS con Apple silicon (M5 Max de 64 GB y M4 Max de 128 GB) con LiteRT-LM 0.21.0; Linux, Windows y Mac con menos de 64 GB no se han probado.
+- Uso de memoria elevado: cerca de 42 GB sin imagen y hasta 47,7 GB con imagen, lo que impide ejecutarlo junto a otras aplicaciones que consuman mucha memoria en un equipo de 64 GB.
+- Estabilidad del runtime: el autor advierte de que reutilizar la cache de GPU puede producir respuestas erroneas, por lo que recomienda desactivarla; la velocidad de inferencia sigue en ajuste.
+- Razonamiento acotado: LiteRT-LM no informa cuando se recorta el razonamiento, y el recuento de tokens del ejemplo puede quedarse corto en unos pocos tokens.
+- Baja adopcion: 1.415 descargas y 0 likes en el momento de la consulta, lo que implica poca validacion comunitaria.
+- Licencia: openmdw-1.1 (etiquetada como "other" en Hugging Face); no se han detallado en la informacion disponible las restricciones concretas para uso comercial, por lo que debe revisarse el texto completo de la licencia.
+- Sesgos y alucinaciones: no se ha publicado informacion especifica sobre sesgos, tasas de alucinacion ni evaluaciones de seguridad en la informacion disponible.
+- Capacidades no verificadas: tool calling, uso como agente y conversaciones con herramientas no se probaron en el equipo de 64 GB.
+- Soporte de audio: no incluye entrada de audio (declarado como false).
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/litert-community/NVIDIA-Nemotron-3.5-Bolt-74B-A9B
-- Modelo base en Hugging Face: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-BF16
-- Repositorio LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
+- Modelo base BF16 de NVIDIA: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-BF16
+- Runtime LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
 - Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
-- Imagen de ejemplo usada en la model card: https://huggingface.co/datasets/huggingface/documentation-images/resolve/main/pipeline-cat-chonk.jpeg

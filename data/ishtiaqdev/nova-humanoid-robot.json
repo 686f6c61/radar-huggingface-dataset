@@ -5,7 +5,7 @@
   "author": "Ishtiaqdev",
   "url": "https://huggingface.co/Ishtiaqdev/Nova-Humanoid-Robot",
   "created_at": "2026-12-23T09:02:35.000Z",
-  "updated_at": "2026-12-23T09:03:33.000Z",
+  "updated_at": "2026-12-27T12:57:06.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "robotics",
@@ -14,13 +14,18 @@
   "tags": [
     "pytorch",
     "reinforcement-learning",
+    "deep-reinforcement-learning",
     "humanoid",
     "locomotion",
-    "genesis",
+    "legged-robots",
     "ppo",
+    "genesis",
+    "sim-only",
     "simulation",
     "robotics",
+    "en",
     "license:mit",
+    "model-index",
     "region:us"
   ],
   "likes": 0,
@@ -28,8 +33,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 8540280,
-  "storage_human": "9 MB",
+  "storage_bytes": 19178225,
+  "storage_human": "19 MB",
   "context_length": null,
   "base_model": null,
   "formats": [],
@@ -41,6 +46,25 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Humanoid locomotion",
+      "dataset": "Genesis simulation, 64 randomised robots per test, seed 17017",
+      "metric": "Stairs, 26 cm steps, up and down (%)",
+      "value": 100
+    },
+    {
+      "task": "Humanoid locomotion",
+      "dataset": "Genesis simulation, 64 randomised robots per test, seed 17017",
+      "metric": "Rough ground with 2 to 7 cm blocks (%)",
+      "value": 100
+    },
+    {
+      "task": "Humanoid locomotion",
+      "dataset": "Genesis simulation, 64 randomised robots per test, seed 17017",
+      "metric": "Falls at 0.3 to 2.4 m/s (%)",
+      "value": 0
+    }
+  ],
   "sources": []
 }

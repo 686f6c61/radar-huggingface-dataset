@@ -5,7 +5,7 @@
   "author": "GistProof-AI",
   "url": "https://huggingface.co/GistProof-AI/GistProof-12.26",
   "created_at": "2026-12-24T05:28:16.000Z",
-  "updated_at": "2026-12-24T05:40:24.000Z",
+  "updated_at": "2026-12-28T01:43:31.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "summarization",
@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 11,
+  "downloads_30d": 13,
   "trending_score": 0,
   "parameters": 7615616512,
   "parameters_human": "7.62B",

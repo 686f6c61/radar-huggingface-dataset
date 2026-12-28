@@ -1,0 +1,71 @@
+{
+  "schema": 2,
+  "id": "Tileward-Inc/Tileward-GLM-5.4-TWX3a",
+  "slug": "tileward-inc-tileward-glm-5-4-twx3a",
+  "author": "Tileward-Inc",
+  "url": "https://huggingface.co/Tileward-Inc/Tileward-GLM-5.4-TWX3a",
+  "created_at": "2026-12-27T20:44:43.000Z",
+  "updated_at": "2026-12-27T20:44:44.000Z",
+  "license": "glm-5.4",
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "tileward",
+    "glm",
+    "moe",
+    "compressed",
+    "quantized",
+    "text-generation-inference",
+    "text-generation",
+    "en",
+    "base_model:zai-org/GLM-5.4",
+    "base_model:quantized:zai-org/GLM-5.4",
+    "license:other",
+    "model-index",
+    "eval-results",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "zai-org/GLM-5.4",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Text Generation",
+      "dataset": "MMLU (5-shot, 14,042 questions, mean of two runs)",
+      "metric": "accuracy",
+      "value": 86.8
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "AIME 2025 (eight samples a problem)",
+      "metric": "accuracy",
+      "value": 94.6
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "GPQA Diamond (four runs)",
+      "metric": "accuracy",
+      "value": 90.4
+    }
+  ],
+  "sources": []
+}

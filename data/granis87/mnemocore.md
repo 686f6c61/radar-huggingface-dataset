@@ -2,114 +2,101 @@
 
 ## Resumen
 
-MnemoCore no es un modelo de lenguaje, sino un motor de memoria persistente para agentes de IA distribuido como paquete Python y servidor MCP. Lo desarrolla el usuario Granis87 (repositorio GitHub de RobinALG87) y se publica bajo licencia MIT. Su objetivo es dar a un agente memoria durable en un unico fichero SQLite, sin Docker, Redis ni base de datos vectorial, y sin dependencias pip en tiempo de ejecucion (solo biblioteca estandar de Python y SQLite FTS5).
+MnemoCore es un motor de memoria persistente para agentes de IA desarrollado por Granis87 (repositorio GitHub de RobinALG87), distribuido con licencia MIT y publicado en Hugging Face. No es un modelo de lenguaje: es una librería y servidor MCP (*Model Context Protocol*) que proporciona memoria duradera a agentes de IA en un unico fichero SQLite, sin Docker, Redis ni base de datos vectorial, y con cero dependencias pip en tiempo de ejecucion.
 
-La propuesta tecnica se apoya en tres pilares: alcance exacto de memoria (`MemoryScope` por tenant, usuario, agente, proyecto y sesion, con fallo cerrado), historial bitemporal (las actualizaciones sustituyen en lugar de sobrescribir, permitiendo consultar que era cierto y que se sabia en un momento dado) y recuperacion hibrida sin LLM (BM25 de SQLite FTS5 combinado con vectores binarios de 256 bits, fusionados localmente mediante RRF, con embeddings ONNX opcionales).
+El sistema resuelve el problema de la memoria de largo plazo en agentes: almacena recuerdos con ambito exacto (*MemoryScope* por inquilino, usuario, agente, proyecto y sesion), mantiene historial bitemporal (las actualizaciones sustituyen en lugar de sobrescribir) y ofrece recuperacion hibrida sin LLM mediante FTS5 BM25 de SQLite combinado con huellas binarias de palabras de 256 bits (*BinaryHDV*, no embeddings neuronales), fusionadas localmente con RRF. La version 8.0.0 anade respuestas de busqueda compactas con presupuesto de 6.000 caracteres.
 
-Es relevante ahora porque los agentes de codigo (Claude Code, Cursor, Codex) necesitan memoria local, inspeccionable y borrable, y porque el proyecto aborda explicitamente riesgos de seguridad de agentes (etiqueta OWASP ASI06): cadena de auditoria con hash, cuarentena de procedencia, defensa frente a inyeccion de prompts y herramientas MCP en modo solo lectura por defecto. El repositorio de Hugging Face ocupa 0,0 GB y no contiene pesos de modelo.
+Es relevante ahora porque aborda la seguridad de memoria de agentes (etiqueta OWASP ASI06), con journal de auditoria encadenado por hashes, compromisos de contenido, borrado fisico (*erase()*), cuarentena de procedencia y bundles portables verificados por hash. En el benchmark independiente MemROI v9-season1 ocupa el puesto 2 de 17 brazos con un indice de 40,27.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica: motor de memoria sobre SQLite con FTS5 y vectores binarios de 256 bits (no es una red neuronal) |
-| Parametros totales | No disponible (no es un modelo de parametros) |
-| Parametros activos | No aplica |
-| Longitud de contexto | No disponible (la memoria persiste en disco; no hay ventana de contexto definida) |
-| Tipos de cuantizacion | No aplica |
-| Idiomas soportados | Ingles (`en`); el motor es agnostico al idioma del contenido, pero la documentacion y evaluaciones estan en ingles |
+| Arquitectura | Motor de memoria en SQLite con FTS5 BM25 + huellas binarias de 256 bits (BinaryHDV) y fusion RRF; no es una red neuronal |
+| Parametros totales | no disponible (no es un modelo de parametros) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (presupuesto de respuesta de busqueda de 6.000 caracteres en v8.0.0) |
+| Tipos de cuantizacion | no disponible (no aplica; opcionalmente admite embeddings ONNX locales) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | No aplica; el artefacto es un paquete Python (`pip install mnemocore`) y un fichero SQLite |
-
-Datos adicionales del repositorio: ID `Granis87/MnemoCore`, libreria `mnemocore`, 12 descargas, 1 like, creado el 2026-02-18 y actualizado el 2026-12-20, tamano 0,0 GB, pipeline no disponible.
+| Formato de pesos | no disponible (persistencia en fichero SQLite; bundles portables verificados por hash) |
 
 ## Arquitectura y entrenamiento
 
-MnemoCore no se entrena ni tiene pesos. Es una capa de almacenamiento y recuperacion para agentes: un motor SQLite con indexacion FTS5 (BM25) y vectores binarios de 256 bits, sobre el que se construyen operaciones de escritura, recuperacion y auditoria. La recuperacion hibrida combina coincidencia lexica y similitud vectorial mediante Reciprocal Rank Fusion (RRF); el agente en ejecucion puede aportar `queries` de busqueda y `keywords` en tiempo de escritura, y los embeddings ONNX locales son una opcion adicional, no un requisito.
+MnemoCore no se entrena: es un motor de almacenamiento y recuperacion escrito en Python (requiere Python 3.10+) sobre SQLite. La recuperacion hibrida combina busqueda de texto completo FTS5 con puntuacion BM25 y huellas binarias de palabras de 256 bits (*BinaryHDV*), que no son embeddings neuronales; opcionalmente el agente en ejecucion puede aportar `queries` de busqueda y `keywords` en escritura, que se fusionan localmente mediante Reciprocal Rank Fusion (RRF). Los embeddings ONNX locales son un extra opcional.
 
-El diseno bitemporal mantiene dos ejes temporales (validez del hecho y momento en que se supo), de modo que las revisiones no destruyen el estado anterior. La capa de seguridad incluye un diario de auditoria encadenado por hash, compromisos de contenido, borrado fisico (`erase()`), seguimiento de procedencia con cuarentena (`quarantine()`), marcas en tiempo de lectura sobre notas derivadas cuyas fuentes fueron revisadas, y paquetes portables verificados por hash. La confianza de fuente (`SourceTrust`) es monotona, lo que impide que una nota derivada "blanquee" una entrada no confiable.
-
-Existen tres interfaces: API Python, CLI `mnemocore-v3` y servidor MCP por stdio (`mnemocore-mcp`, con herramientas de solo lectura por defecto y escritura opt-in mediante `--allow-write`). Hay ademas una aplicacion FastAPI opcional. El modo "solo lectura" restringe la superficie de herramientas, no el acceso al fichero: conviene apuntar `--db` a una base existente si se necesita un montaje realmente de solo lectura.
+El diseno es bitemporal: cada actualizacion crea una nueva version que sustituye a la anterior sin borrarla, permitiendo consultar que era cierto en un momento dado y que se sabia en ese momento. La seguridad se apoya en un journal de auditoria encadenado por hashes, compromisos de contenido, cuarentena de procedencia y flags en tiempo de lectura sobre notas derivadas cuyas fuentes fueron revisadas. El acceso se ofrece por tres vias: API de Python, CLI `mnemocore-v3` y servidor MCP por stdio (`mnemocore-mcp`, con herramientas de solo lectura por defecto), ademas de una aplicacion FastAPI opcional.
 
 ## Capacidades
 
-- Memoria persistente por alcance exacto (`MemoryScope`: tenant, usuario, agente, proyecto, sesion) con fallo cerrado ante alcances no reconocidos.
-- Historial bitemporal: consultas sobre que era cierto en un instante y que se sabia en un instante.
-- Recuperacion hibrida sin LLM: BM25 (FTS5) mas vectores binarios de 256 bits, fusionados con RRF; soporte de `queries` y `keywords` aportados por el agente.
-- Auditoria: diario encadenado por hash, compromisos de contenido, trazabilidad de procedencia y borrado fisico.
-- Seguridad frente a inyeccion y contaminacion: `SourceTrust` monotono, cuarentena, veredictos de obsolescencia y marcas de lectura en notas derivadas.
-- Paquetes portables verificados por hash para exportar e importar memoria.
-- Integracion mediante MCP (Model Context Protocol) con herramientas de solo lectura por defecto.
-- Interfaz CLI (`mnemocore-v3`), API Python y aplicacion FastAPI opcional.
-- Cero dependencias pip en el nucleo; funciona en local sin servicios externos.
-- No incluye generacion de texto, vision, audio ni razonamiento: esas capacidades las aporta el LLM que consume la memoria.
+- Memoria persistente por ambito exacto (*MemoryScope*: inquilino, usuario, agente, proyecto, sesion) con fallo cerrado (*fail-closed*).
+- Historial bitemporal con versionado por sustitucion.
+- Recuperacion hibrida sin LLM: FTS5 BM25 + BinaryHDV + RRF, con `queries` y `keywords` opcionales aportados por el agente.
+- Respuestas de busqueda compactas en v8.0.0 con presupuesto de 6.000 caracteres y campo `omitted_tail` fail-closed.
+- Auditoria: journal encadenado por hashes, compromisos de contenido y trazabilidad de procedencia.
+- Borrado fisico (`erase()`) y bundles portables verificados por hash.
+- Servidor MCP por stdio con herramientas de solo lectura por defecto y aplicacion FastAPI opcional.
+- Cero dependencias pip en el nucleo (solo biblioteca estandar de Python).
+- Funcionamiento local-first sin Docker, Redis ni base de datos vectorial.
 
 ## Casos de uso
 
-- Agentes de programacion con memoria entre sesiones: un agente tipo Claude Code, Cursor o Codex conectado por MCP guarda decisiones de arquitectura, convenciones del proyecto y errores ya resueltos, y los recupera en la siguiente sesion sin infraestructura adicional.
-- Asistentes multi-turno con historial auditable: el historial bitemporal permite responder que se le dijo al usuario en una fecha concreta y que informacion estaba disponible entonces, util en soporte y cumplimiento.
-- Sistemas con requisitos de borrado (RGPD): `erase()` elimina fisicamente registros y el diario encadenado por hash deja constancia de la operacion, lo que facilita demostrar que el borrado se produjo.
-- Defensa frente a inyeccion de prompts en agentes: la cuarentena de procedencia y la confianza monotona evitan que contenido no confiable se convierta en instrucciones persistentes; encaja con controles OWASP ASI06.
-- Memoria compartida por proyecto entre varios agentes: el alcance por proyecto y agente permite que distintos asistentes consulten el mismo almacen sin mezclar datos de usuario o tenant.
-- Entornos air-gapped o de un solo equipo: al no requerir Docker, Redis ni base vectorial, el motor se despliega en una maquina con Python 3.10+ y un fichero SQLite.
-- Migracion y respaldo de memoria entre maquinas: los paquetes portables verificados por hash permiten exportar el estado de un agente e importarlo en otro entorno con comprobacion de integridad.
-- Evaluacion de seguridad de memoria de agentes: el dataset asociado `Granis87/agent-memory-security-eval` sirve para medir resistencia a contaminacion y fuga de contexto.
+- Memoria de largo plazo para agentes conversacionales: el agente guarda y recupera hechos del usuario entre sesiones en un unico fichero SQLite, sin infraestructura adicional.
+- Aislamiento multi-tenant en plataformas SaaS: cada recuerdo se asocia a un `MemoryScope` que falla cerrado, evitando fugas entre inquilinos, usuarios o proyectos.
+- Auditoria y cumplimiento normativo: el journal encadenado por hashes y los compromisos de contenido permiten reconstruir que sabia el agente en cada momento y verificar integridad.
+- Agentes MCP en entornos de desarrollo: el servidor `mnemocore-mcp` expone la memoria como herramientas MCP de solo lectura por defecto, integrable en clientes compatibles con el protocolo.
+- Gestion de conocimiento con correcciones: el modelo bitemporal conserva versiones anteriores cuando se corrige un dato, permitiendo consultas "que era cierto el dia X".
+- Despliegues locales y air-gapped: al no requerir Docker, Redis ni base vectorial y tener cero dependencias pip en el nucleo, se puede ejecutar en una maquina aislada con Python 3.10+.
+- Proteccion frente a riesgos OWASP ASI06: cuarentena de procedencia y flags en tiempo de lectura detectan notas derivadas de fuentes revisadas o comprometidas.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en modo recuperacion pura (`v7.1.0`, `mode=hybrid_fts5`, `embedder=None`). El propio autor advierte de que son metricas de recuperacion, no de precision de respuesta:
+Datos publicados por el autor en el benchmark independiente MemROI `v9-season1` (2026-12-25, `semantic-judge-v2`, `mnemocore==8.0.0`):
 
-| Benchmark | Configuracion | Resultado (solo recuperacion) |
+| Metrica | MnemoCore v8.0.0 | Posicion |
 |---|---|---|
-| LongMemEval-S (`n=500`) | `granularity=session`, sin embedder | 88,6 % R@1 / 97,6 % R@5 (p50 en caliente de 10,3 ms) |
-| LongMemEval-S (`n=500`) | `granularity=turn`, linea base / cacheado `+MQ` | 75,8 % answer-turn@5; 90,4 % R@1 / 99,4 % R@5 con `+MQ` |
-| Parafrasis sin solapamiento (`n=48` / 247 turnos) | `granularity=turn/fact`, keywords + multi-query | 0,0 % a 95,8 % R@5 |
+| MemROI Index (λ=10, k=1) | 40,27 (rango 36,83–42,94; Q=0,782) | #2/17 brazos (v7.5.0: 23,56) |
+| MemROI Index (λ=10, k=10) | 40,27 | #5/17 brazos |
+| Precision (semantic-judge-v2) | 107,6 / 110 (97,8%) | W=2,4; U=0,0; stale=0,2 |
+| Campos literales (sin juez) | 100,8 / 110 (91,6%) | #1/15 brazos de memoria |
+| Coste de agente / construccion | agent×=3,77 ($0,0387) / build×=0,00 ($0,0000) | v7.5.0: agent×=10,01 |
 
-Coste de escritura declarado: aproximadamente 10 ms por escritura local en SQLite, sin llamadas de API.
+Contexto del benchmark: 17 brazos (15 de memoria), 24 sondas, 110 campos, 5 repeticiones por brazo, cero llamadas a LLM o embeddings durante la evaluacion. No se han publicado resultados de benchmarks adicionales tipo MMLU, HumanEval o GSM8K, que no aplican a un motor de memoria.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; no hay modelo neuronal que cargar en GPU. El consumo es de CPU, disco y memoria RAM del proceso Python.
-- GPU recomendadas: ninguna. Los embeddings ONNX locales, si se activan, pueden ejecutarse en CPU.
-- Cabe en cualquier equipo con GPU de consumo o sin ella: el requisito real es Python 3.10+ y SQLite con FTS5.
-- Despliegue: `pip install mnemocore`; servidor MCP con `uvx --from mnemocore mnemocore-mcp` (solo lectura por defecto, escritura con `--allow-write`); CLI `mnemocore-v3`; aplicacion FastAPI opcional.
-- Latencia y throughput: p50 en caliente de 10,3 ms en la consulta de LongMemEval-S con granularidad de sesion; escritura local de unos 10 ms. No se publican cifras de throughput sostenido.
-- Almacenamiento: un unico fichero SQLite; el tamano depende del volumen de memoria, no del modelo.
+- CPU y RAM: funciona en CPU; el requisito real es espacio en disco para el fichero SQLite y memoria para las operaciones FTS5 y las huellas binarias de 256 bits.
+- VRAM: no aplica en el nucleo; los embeddings ONNX locales opcionales se ejecutan en CPU o GPU segun configuracion, sin datos concretos publicados.
+- GPU: no requerida.
+- Entorno: Python 3.10+; sin dependencias pip en el nucleo; Docker y Redis innecesarios.
+- Opciones de despliegue: API de Python, CLI `mnemocore-v3`, servidor MCP por stdio (`mnemocore-mcp`) y aplicacion FastAPI opcional.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Dimension | MnemoCore (un fichero SQLite) | Pila tipica de base vectorial / memoria alojada |
-|---|---|---|
-| Dependencias en ejecucion | Cero (stdlib de Python + SQLite FTS5) | Docker, demonio de servidor, indice vectorial y embedder externo |
-| Coste de escritura | Unos 10 ms locales; cero llamadas de API | Embedding mas salto de red por escritura |
-| Historial y borrado | Supersesion bitemporal, `erase()` fisico y cadena de hash | Upsert/delete in situ; notas derivadas obsoletas permanecen |
-| Defensa frente a contaminacion e inyeccion | `SourceTrust` monotono, `quarantine()`, veredictos de obsolescencia | Confianza plana; las notas derivadas pueden blanquear entradas no confiables |
-| Postura MCP por defecto | Herramientas stdio de solo lectura (`--allow-write` opt-in) | Lectura/escritura amplia o puerto de demonio expuesto |
-| Alcance del producto | Un proceso y una maquina; no es servicio alojado ni almacen multinodo | Servicio alojado y escalado horizontal |
-
-Alternativas de la misma categoria (motores de memoria para agentes basados en SQLite o ficheros locales) no se detallan en la informacion disponible; la comparativa publicada por el autor se limita a la pila vectorial generica de la tabla anterior.
+No se dispone de comparativa con alternativas del mismo tipo en la informacion proporcionada. El autor referencia el leaderboard MemROI v9-season1, donde MnemoCore ocupa el puesto 2 de 17 brazos, pero no se detallan los nombres ni las cifras de los competidores.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto ni razona; requiere un LLM externo que consuma la memoria.
-- No es un servicio alojado, ni un almacen multinodo, ni una base de datos vectorial general; el diseno asume un proceso y una maquina.
-- El modo solo lectura de MCP restringe las herramientas, no el acceso al fichero: el almacen se abre en lectura y hay que apuntar `--db` a una base existente para un montaje realmente de solo lectura.
-- Los benchmarks publicados son de recuperacion (`R@1`, `R@5`, `answer-turn@5`), no de precision de respuesta; no deben presentarse como calidad de QA.
-- El soporte de idiomas declarado es solo ingles; el comportamiento con contenido en castellano no esta evaluado en la informacion disponible.
-- Proyecto con adopcion muy baja (12 descargas, 1 like en Hugging Face), lo que implica poco rodaje en produccion y soporte comunitario limitado.
-- Los embeddings ONNX locales son opcionales; sin ellos, las parafrasis sin solapamiento lexico dependen de keywords y multi-query aportados por el agente.
-- Licencia MIT: permite uso comercial, modificacion y redistribucion con atribucion y sin garantia; conviene revisar el aviso de licencia del repositorio antes de integrarlo en un producto.
-- Riesgo de alucinacion: no aplica al motor, pero la calidad de la memoria depende de que el agente escriba entradas correctas y de que las notas derivadas se revisen cuando cambian sus fuentes.
+- Es un motor de memoria, no un modelo de lenguaje: no genera texto ni razona por si mismo; depende de un agente que lo use.
+- El texto de la model card esta en ingles; los idiomas soportados se declaran como `en`, aunque la recuperacion por huellas de palabras deberia ser sensible al idioma, no hay pruebas publicadas de comportamiento multilingue.
+- En modo MCP "read-only" solo se restringe la superficie de herramientas: el fichero de almacen esta abierto para lectura, por lo que conviene apuntar `--db` a una base existente si se necesita un montaje de solo lectura real.
+- El presupuesto de respuesta de 6.000 caracteres en `memory_search` puede omitir resultados de cola; el contador `omitted_tail` (fail-closed) lo refleja, y hay que usar `response_format="full"` o `--max-total-chars 0` para obtener los textos completos.
+- Los resultados de benchmarks son del propio autor/publicaciones vinculadas y del leaderboard MemROI; no hay evaluaciones independientes adicionales en la informacion disponible.
+- El numero de descargas (20) y likes (1) indica una adopcion muy limitada; el proyecto es reciente (creado en febrero de 2026) y puede tener cambios de API entre versiones.
+- La licencia MIT permite uso comercial y modificaciones sin restricciones significativas, pero sin garantias; el usuario asume el riesgo de integridad y seguridad de datos.
+- El repositorio ocupa 0.0 GB, lo que sugiere que los artefactos de peso reales no estan en Hugging Face; hay que consultar PyPI y GitHub para el codigo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Granis87/MnemoCore
 - Demo en Hugging Face Spaces: https://huggingface.co/spaces/Granis87/MnemoCore-Demo
-- Repositorio GitHub: https://github.com/RobinALG87/MnemoCore-Persistent-Cognitive-Ai-Memory
+- GitHub: https://github.com/RobinALG87/MnemoCore-Persistent-Cognitive-Ai-Memory
 - CI/CD: https://github.com/RobinALG87/MnemoCore-Persistent-Cognitive-Ai-Memory/actions/workflows/ci.yml
 - PyPI: https://pypi.org/project/mnemocore/
 - Registro MCP: https://registry.modelcontextprotocol.io/v0/servers?search=mnemocore
-- Ficha en Glama MCP: https://glama.ai/mcp/servers/RobinALG87/MnemoCore-Persistent-Cognitive-Ai-Memory
-- Dataset de evaluacion de seguridad: https://huggingface.co/datasets/Granis87/agent-memory-security-eval
-- Documentacion de rendimiento: docs/PERFORMANCE.md (en el repositorio)
-- Inventario de funcionalidades: docs/FEATURES.md (en el repositorio)
+- Glama MCP: https://glama.ai/mcp/servers/RobinALG87/MnemoCore-Persistent-Cognitive-Ai-Memory
+- Leaderboard MemROI: https://huggingface.co/spaces/memroi/memroi-leaderboard
+- Dataset del benchmark: https://huggingface.co/datasets/memroi/memroi-benchmark/tree/v9-season1
+- PR MemROI #33: https://github.com/sl4m3/memroi/pull/33
+- Dataset de evaluacion de seguridad: dataset `Granis87/agent-memory-security-eval` (referenciado en la model card)

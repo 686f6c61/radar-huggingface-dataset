@@ -53,5 +53,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Trouver une chanson avec un mot : jeu de mots au hasard",
+      "url": "https://notagen.ai/fr/song-association-generator",
+      "snippet": "Tirez un mot au hasard par catégorie, chantez un passage d'une chanson qui le contient, avec minuteur et score. Puis créez une …Read more"
+    }
+  ]
 }

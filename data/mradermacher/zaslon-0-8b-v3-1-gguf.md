@@ -2,51 +2,53 @@
 
 ## Resumen
 
-Zaslon-0.8B-v3.1 es un modelo de lenguaje de 0,8 mil millones de parámetros orientado a seguridad, desarrollado por EvaRnimtb y cuantizado a GGUF por mradermacher. Su propósito es actuar como guardrail o clasificador de seguridad para detectar inyección de prompts (directa e indirecta), un problema creciente en despliegues de agentes y servidores MCP (Model Context Protocol). La etiqueta `qwen3.5` sugiere que deriva de la familia Qwen3.5, aunque la model card no detalla la arquitectura exacta.
+Zaslon-0.8B-v3.1-GGUF es la version cuantizada en formato GGUF del modelo Zaslon-0.8B-v3.1, desarrollado por EvaRnimtb y cuantizado por mradermacher. Se trata de un modelo de 772.845.888 parametros (aproximadamente 0,8B) orientado a tareas de seguridad: deteccion de prompt injection, prompt injection indirecta, proteccion de agentes y guardrails en entornos MCP (Model Context Protocol). La model card lo etiqueta con los tags security, prompt-injection, indirect-prompt-injection, mcp, agent-safety y guardrail, ademas de grpo, lo que sugiere un ajuste fino mediante Group Relative Policy Optimization.
 
-El repositorio publicado es exclusivamente una colección de cuantizaciones GGUF estáticas del modelo base, lo que facilita su despliegue en entornos locales y edge mediante llama.cpp, Ollama o vLLM. El modelo está entrenado con GRPO (Group Relative Policy Optimization), una técnica de RL que suele emplearse para afinar el razonamiento y la robustez frente a entradas adversarias. Soporta cinco idiomas (inglés, francés, ruso, alemán y español) y se distribuye bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones.
+El modelo esta construido sobre una base etiquetada como qwen3.5 en los tags y soporta cinco idiomas: ingles, frances, ruso, aleman y espanol. Su licencia es Apache 2.0, lo que permite uso comercial sin restricciones significativas. El repositorio ocupa 8,0 GB e incluye 13 ficheros GGUF con cuantizaciones desde Q2_K hasta f16, ademas de dos variantes mmproj (multi-modal supplement), lo que indica capacidad de procesamiento multimodal en el modelo base.
 
-Su relevancia actual radica en la proliferación de agentes que consumen contenido externo (herramientas, APIs, documentos) y son vulnerables a inyección indirecta de prompts. Un modelo pequeño como este puede ejecutarse en cualquier máquina y filtrar entradas sospechosas antes de que lleguen al modelo principal.
+Su relevancia actual radica en que cubre una necesidad especifica y creciente: disponer de un clasificador o guardrail ligero (menos de 1B de parametros) que pueda desplegarse en local o en el borde para filtrar intentos de inyeccion de prompts en agentes conectados a herramientas externas, sin depender de modelos grandes ni de APIs de terceros. Con 1.757 descargas en el Hub desde su creacion el 25 de diciembre de 2026, es un modelo reciente y de nicho.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (etiqueta `qwen3.5` sugiere derivación de Qwen3.5) |
-| Parametros totales | 0,8B (según nombre del modelo; recuento no verificado) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS; además mmproj-Q8_0 y mmproj-f16 (suplemento multimodal) |
+| Arquitectura | Transformer (base qwen3.5 segun tags; detalles no disponibles) |
+| Parametros totales | 772.845.888 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, IQ4_XS, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; mmproj en Q8_0 y f16 |
 | Idiomas soportados | en, fr, ru, de, es |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (cuantizaciones estáticas); modelo base en transformers |
+| Formato de pesos | GGUF (transformers/GGUF); modelo base en safetensors presumiblemente, aunque no confirmado |
 
 ## Arquitectura y entrenamiento
 
-La model card no documenta la arquitectura interna del modelo base. La etiqueta `qwen3.5` indica que probablemente se trata de un transformer derivado de la familia Qwen3.5, pero no se especifican detalles como número de capas, dimensión de atención ni mecanismos de atención lineal o decodificación especulativa. Tampoco se detalla el número de tokens de entrenamiento ni la composición del dataset.
+La informacion disponible sobre la arquitectura es limitada. Los tags del Hub indican que el modelo deriva de una base etiquetada como qwen3.5 y que el ajuste se realizo mediante grpo (Group Relative Policy Optimization), una tecnica de aprendizaje por refuerzo que optimiza respuestas relativas dentro de grupos de candidatos. El modelo es conversacional (tag conversational) y esta disenado especificamente para clasificar o detectar ataques de prompt injection en flujos de agente.
 
-Sí se indica que el entrenamiento empleó GRPO (Group Relative Policy Optimization), un método de aprendizaje por refuerzo que compara múltiples respuestas generadas para una misma entrada y optimiza la política relativa a ellas. En el contexto de un modelo de seguridad, GRPO se usa habitualmente para mejorar la detección de casos límite y la robustez frente a ataques de inyección de prompts. El modelo está etiquetado con `security`, `prompt-injection`, `indirect-prompt-injection`, `mcp`, `agent-safety` y `guardrail`, lo que confirma su especialización como filtro de seguridad.
+La model card del repositorio GGUF (mradermacher) es una card de cuantizacion generica: describe los ficheros GGUF proporcionados y sugiere usar las cuantizaciones Q4_K_S o Q4_K_M como recomendadas por velocidad y calidad. No se detallan en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset, si hubo RLHF o DPO adicionales, ni innovaciones tecnicas concretas. Los ficheros mmproj confirman que el modelo base tiene componente visual/multimodal, aunque su uso dentro del guardrail no se especifica.
 
 ## Capacidades
 
-- Detección de inyección de prompts directa e indirecta.
-- Actuación como guardrail en pipelines de agentes y servidores MCP.
-- Clasificación de entradas potencialmente maliciosas antes de pasarlas a un modelo principal.
-- Soporte multilingüe en inglés, francés, ruso, alemán y español.
-- Complemento multimodal mediante archivos `mmproj` (Q8_0 y f16), lo que sugiere capacidad de procesar imágenes junto con texto.
-- Compatible con tool calling y flujos de agentes según las etiquetas `mcp` y `agent-safety`.
-- Entrenamiento con GRPO orientado a robustez frente a entradas adversarias.
-- No se documentan capacidades de razonamiento multi-paso, matemáticas avanzadas ni generación de código como objetivos principales.
+- Deteccion de prompt injection directa e indirecta en entradas de texto.
+- Actuacion como guardrail o filtro de seguridad en pipelines de agentes y sistemas MCP.
+- Clasificacion o etiquetado de contenido malicioso orientado a seguridad de agentes.
+- Capacidad conversacional (tag conversational), apta para interacciones multi-turno.
+- Soporte multilingue en ingles, frances, ruso, aleman y espanol.
+- Soporte multimodal mediante los ficheros mmproj (Q8_0 y f16) del modelo base, aunque el uso especifico no esta documentado.
+- Compatible con endpoints (tag endpoints_compatible) y despliegue en vLLM y Ollama segun los tags.
+- Entrenamiento con GRPO, orientado a optimizar decisiones de seguridad.
+
+No se documentan en la informacion disponible capacidades de generacion de codigo, razonamiento matematico avanzado, tool calling generico ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Filtrado de entradas en agentes LLM: antes de que un agente ejecute una herramienta o procese un documento externo, Zaslon clasifica la entrada y bloquea intentos de inyección indirecta. Su tamaño reducido permite ejecutarlo en la misma máquina que el agente sin coste apreciable.
-- Protección de servidores MCP: en un servidor MCP que expone herramientas a un cliente LLM, el modelo actúa como capa de validación de los argumentos y respuestas, detectando instrucciones ocultas en contenido devuelto por herramientas.
-- Guardrail en pipelines RAG: al recuperar documentos de una base vectorial, Zaslon analiza los fragmentos antes de incorporarlos al contexto del modelo principal, mitigando ataques de inyección indirecta almacenados en la base de conocimiento.
-- Moderación de contenido en aplicaciones multilingües: con soporte para cinco idiomas, puede desplegarse como filtro previo en chats o foros para detectar intentos de manipulación del modelo.
-- Despliegue en edge y entornos con recursos limitados: al ser un modelo de 0,8B cuantizado a Q4_K_M o Q3_K_M, cabe en CPU y en GPUs de consumo, lo que permite integrarlo en aplicaciones de escritorio o dispositivos con poca VRAM.
-- Evaluación de seguridad en CI/CD: puede ejecutarse como test automático que verifica que los prompts de sistema y las plantillas de la aplicación no son vulnerables a inyección antes de desplegar cambios.
-- Clasificación previa en gateways de API: un proxy entre clientes y modelos grandes puede usar Zaslon para etiquetar y rechazar peticiones sospechosas, reduciendo el coste de invocar modelos mayores con entradas maliciosas.
+- Filtro de entrada para agentes con acceso a herramientas: el modelo evalua cada mensaje del usuario o cada salida de herramienta externa antes de que llegue al LLM principal, bloqueando patrones de inyeccion directa o indirecta. Su tamano de 0,8B permite ejecutarlo como pre-filtro en cada peticion con coste minimo.
+- Seguridad en servidores MCP: integrado como guardrail en un servidor MCP, inspecciona las respuestas de terceros (documentos, correos, resultados web) para detectar instrucciones maliciosas antes de que el agente las consuma.
+- Despliegue en el borde o en local: con cuantizaciones Q4_K_M de 0,6 GB, puede ejecutarse en portatiles y dispositivos sin GPU dedicada mediante llama.cpp u Ollama, ofreciendo filtrado de seguridad sin conexion ni envio de datos a la nube.
+- Moderacion previa en aplicaciones conversacionales multilingues: al cubrir ingles, frances, ruso, aleman y espanol, puede clasificar intentos de manipulacion en chatbots de atencion al cliente europeos sin desplegar un modelo por idioma.
+- Evaluacion offline de datasets de ataques: como clasificador ligero, permite etiquetar a gran escala conjuntos de prompts maliciosos o benignos para construir benchmarks de seguridad de agentes, ejecutandose en vLLM con alto throughput.
+- Capa de defensa en profundidad en pipelines de CI/CD de agentes: se puede incluir en pruebas automatizadas que verifiquen que las herramientas y prompts del sistema resisten ataques conocidos, usando el modelo como juez de seguridad en cada build.
+- Proteccion de asistentes con acceso a correo o documentacion: detecta instrucciones ocultas en archivos procesados (prompt injection indirecta) antes de que el agente ejecute acciones como envios o modificaciones.
 
 ## Benchmarks y rendimiento
 
@@ -54,27 +56,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de 0,8B, las cuantizaciones Q4_K_M y Q3_K_M ocupan del orden de 0,5-0,7 GB, y Q8_0 alrededor de 0,9-1 GB; el modelo en f16 rondaría 1,6 GB. Estas cifras son estimaciones basadas en el tamaño declarado, no en mediciones publicadas.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; RTX 3060, RTX 4090, A100 o H100 funcionan sin problema, aunque el modelo está claramente orientado a hardware modesto.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU moderna e incluso en CPU con llama.cpp.
-- Opciones de despliegue: llama.cpp, Ollama, vLLM (etiqueta `vllm` presente), transformers y servidores compatibles con GGUF.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: entre 0,5 GB (Q2_K) y 0,9 GB (Q8_0) para los pesos; el f16 ocupa 1,7 GB. Con overhead de contexto, planificar entre 1 y 2 GB de memoria total.
+- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM es suficiente (GTX 1650, RTX 3050, RTX 4060, etc.). Para alto throughput, A100, H100 o L40S permiten procesar muchas peticiones concurrentes en vLLM.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna y tambien en CPU mediante llama.cpp.
+- Opciones de despliegue: llama.cpp, Ollama, vLLM (tag vllm), y cualquier runtime compatible con GGUF. Los tags tambien mencionan endpoints_compatible y transformers como libreria del modelo base.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano (0,8B) y las cuantizaciones de 0,6 GB, es esperable una latencia muy baja en hardware consumer, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Zaslon-0.8B-v3.1 | 0,8B | No disponible | Guardrail / anti prompt-injection | Apache 2.0 | GGUF y base en HF |
-| Llama Guard 3 (1B/8B) | 1B / 8B | 8K (8B) | Moderación de contenido | Llama Community License | HF, GGUF |
-| Granite Guardian 2B/8B | 2B / 8B | 128K (8B) | Guardrail de seguridad y RAG | Apache 2.0 | HF, GGUF |
-| ShieldGemma 2B/9B | 2B / 9B | 8K | Moderación de contenido | Gemma Terms | HF, GGUF |
+No se dispone de datos de benchmarks ni de comparativas publicadas en la informacion proporcionada. Los modelos comparables mas cercanos por categoria serian clasificadores de seguridad ligeros del ecosistema (por ejemplo, variantes de guardrails basados en modelos de ~0,5-1B), pero no hay datos verificables para establecer una comparacion cuantitativa.
 
-La comparativa se basa en categorías conocidas de modelos guardrail; no se dispone de datos de rendimiento de Zaslon para comparar numéricamente. Frente a Llama Guard y ShieldGemma, Zaslon destaca por su licencia Apache 2.0 y su enfoque específico en inyección de prompts y seguridad de agentes/MCP, mientras que aquellos están más orientados a moderación de contenido general. Granite Guardian es el competidor más cercano en licencia y enfoque de guardrail.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Zaslon-0.8B-v3.1-GGUF | 772.845.888 | no disponible | apache-2.0 | Hub, GGUF |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la model card; al ser un modelo pequeño entrenado para seguridad, puede presentar sesgos en la clasificación de entradas legítimas como maliciosas (falsos positivos).
-- Riesgo de alucinación: no aplica de forma directa si se usa como clasificador, pero si se emplea para generar explicaciones de seguridad, un modelo de 0,8B tiene mayor probabilidad de producir justificaciones incorrectas.
-- Limitaciones de contexto o idioma: la longitud de contexto no está documentada; el soporte multilingüe se limita a cinco idiomas y no hay datos sobre calidad por idioma.
-- Restricciones de licencia: Apache 2.0 permite uso comercial sin restricciones, pero conviene verificar la licencia del modelo base EvaRnimtb/Zaslon-0.8B-v3.1, ya que la model card no la detalla explícitamente.
-- Caveats para producción: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere que el modelo es muy reciente o poco validado por la comunidad; no hay benchmarks publicados que respalden su eficacia. El recuento de parámetros no está verificado y las estimaciones de VRAM son aproximadas. Las cuantizaciones ponderadas/imatrix no estaban disponibles en el momento de la publicación.
+- No hay datos publicados de benchmarks, evaluaciones de falsos positivos/negativos ni tasas de deteccion, lo que impide validar su eficacia real como guardrail.
+- Riesgo de alucinacion inherente a modelos de 0,8B: puede clasificar erroneamente entradas benignas o maliciosas, especialmente en casos ambiguos o dominios poco representados.
+- Cobertura linguistica limitada a cinco idiomas; el rendimiento fuera de ellos no esta documentado.
+- La longitud de contexto no esta disponible, lo que dificulta dimensionar el filtrado de documentos largos.
+- La model card del repositorio GGUF es generica y no documenta umbrales de decision, formato de salida ni procedimiento de clasificacion; sera necesario consultar la card del modelo base (EvaRnimtb/Zaslon-0.8B-v3.1).
+- La cuantizacion puede degradar la precision de deteccion; el autor recomienda Q4_K_M o Q8_0 para calidad y advierte que Q3_K_M es de menor calidad.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base y de los datos de entrenamiento no documentados en la informacion disponible.
+- Es un modelo de nicho reciente (creado el 25 de diciembre de 2026) con 0 likes y documentacion escasa; debe validarse en cada caso de uso antes de produccion.
+
+## Enlaces
+
+- Repositorio GGUF: https://huggingface.co/mradermacher/Zaslon-0.8B-v3.1-GGUF
+- Modelo base: https://huggingface.co/EvaRnimtb/Zaslon-0.8B-v3.1
+- Listado de ficheros y resumen: https://hf.tst.eu/model#Zaslon-0.8B-v3.1-GGUF
+- Guia de uso de GGUF (referencia TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- nethype GmbH: https://www.nethype.de/

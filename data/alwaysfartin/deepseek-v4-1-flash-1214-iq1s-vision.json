@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "AlwaysFartin/DeepSeek-V4.1-Flash-1214-IQ1S-VISION",
+  "slug": "alwaysfartin-deepseek-v4-1-flash-1214-iq1s-vision",
+  "author": "AlwaysFartin",
+  "url": "https://huggingface.co/AlwaysFartin/DeepSeek-V4.1-Flash-1214-IQ1S-VISION",
+  "created_at": "2026-12-28T03:52:08.000Z",
+  "updated_at": "2026-12-28T04:00:58.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 271585505608,
+  "storage_human": "271.6 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "JSS Private School L.L.C | School in Dubai - worldofschools.com",
+      "url": "https://worldofschools.com/en/ae/dubai/institutions/jss-private-school-llc",
+      "snippet": "Learn about JSS Private School L.L.C, located in Al Wasl. Curriculum: Indian. Fees from AED 12145."
+    }
+  ]
+}

@@ -9,15 +9,15 @@
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
-  "library": null,
+  "library": "radiance",
   "languages": [],
   "tags": [
+    "radiance",
     "clef",
     "cloudflare",
     "systemone",
     "decision-model",
     "qwen3.5",
-    "radiance",
     "license:apache-2.0",
     "region:us"
   ],

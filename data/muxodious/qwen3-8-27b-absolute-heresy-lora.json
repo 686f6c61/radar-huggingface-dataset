@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 17,
-  "downloads_30d": 116,
+  "downloads_30d": 115,
   "trending_score": 8,
   "parameters": null,
   "parameters_human": null,
@@ -43,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "heresy-org/Qwen3.8-27B-absolute-heresy-LoRA",
+  "renamed_at": "2026-12-28T04:46:48.676Z",
   "benchmarks": [],
   "sources": [
     {

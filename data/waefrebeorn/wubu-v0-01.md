@@ -2,110 +2,99 @@
 
 ## Resumen
 
-WuBu v0.01 es un modelo base de lenguaje de escala muy reducida (657.284 parámetros) desarrollado por WaefreBeorn y entrenado desde cero en C11 puro, sin dependencias de terceros, sobre una CPU de 4 núcleos. Su propuesta técnica es inusual: una arquitectura de espacio de estados (SSM) definida sobre geometría hiperbólica mediante productos anidados de bolas de Poincaré con transformaciones de Möbius, combinada con un FFN SwiGLU y normalización RMS previa. El objetivo declarado por el autor es explorar si la geometría hiperbólica mejora la eficiencia de representación en modelos pequeños frente a una línea base euclidiana emparejada en número de parámetros.
+WuBu v0.01 es un modelo base de lenguaje de escala muy reducida (657.284 parametros, aproximadamente 0,66 M) desarrollado por WaefreBeorn. Su interes no reside en su capacidad linguistica, sino en su enfoque de ingenieria: se entrena desde cero en C11 puro, sin dependencias de terceros, sobre CPU y con soporte de reanudacion de checkpoints a nivel de cluster.
 
-El modelo emplea un tokenizador byte-level UTF-8 de vocabulario 256 (sin tokens fuera de vocabulario) y se entrenó durante 1.500 pasos (3.072.000 tokens) en 118,06 segundos, lo que da una tasa de 26.019,9 tokens por segundo en 4 núcleos Xeon con AVX2+FMA. Sus datos de entrenamiento son exclusivamente textos de dominio público (TinyShakespeare, la *República* de Platón, *Alicia en el país de las maravillas* y *Frankenstein*) más ficheros públicos de C11 y matemáticas del propio repositorio.
+La arquitectura combina un SSM (State Space Model) jerarquico definido sobre el producto anidado de bolas de Poincare del plano hiperbolico, con una elevacion tangente SO(d_h), un modulo de lectura radial conformal y un bloque FFN SwiGLU con Pre-RMSNorm. El tokenizador es byte-level UTF-8 con vocabulario de 256 simbolos y cero OOV, y el estado recurrente ocupa solo 2,0 KB en memoria con coste O(1) por paso.
 
-Su relevancia no reside en la capacidad práctica, que es mínima, sino en su valor como experimento reproducible de entrenamiento en CPU con estado recurrente O(1) de 2,0 KB y una velocidad de inferencia declarada de 3.378 tokens por segundo en un solo núcleo. El autor lo presenta como el punto de partida de una hoja de ruta de escalado hacia modelos mayores.
+Su relevancia actual es experimental: sirve como banco de pruebas reproducible para comparar geometrias de representacion hiperbolica frente a baselines euclideos con paridad exacta de parametros, y demuestra un flujo completo de preentrenamiento e inferencia sobre hardware domestico sin frameworks de terceros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SSM de Möbius con producto anidado de bolas de Poincaré (16 x B_{c_l}^8 por capa), 4 capas, FFN SwiGLU y Pre-RMSNorm |
-| Parametros totales | 657.284 (~0,66M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el binario nativo usa formato propio `wubu`; no se documentan cuantizaciones GGUF/AWQ/GPTQ) |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | SSM Mobius sobre producto anidado de bolas de Poincare (16 x B_{c_l}^8 por capa, 4 capas) + elevacion tangente SO(d_h) + lectura radial conformal + SwiGLU FFN + Pre-RMSNorm |
+| Parametros totales | 657.284 (~0,66 M) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (modelo recurrente con estado O(1) de 2,0 KB; no se especifica ventana maxima) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en |
 | Licencia | MIT |
-| Formato de pesos | `wubu_v0.01.wubu`, formato binario atómico propietario `WUBU0001` con checksum FNV-1a de 64 bits y estado completo de AdamW (`m`, `v`) |
-| Vocabulario | 256 (byte-level UTF-8, sin OOV) |
-| Curvaturas aprendidas | c_l = [0,0588; 0,0586; 0,0586; 0,1054], con max c·||h||² = 0,99962 < 1,0 |
-| Tamano del repositorio | 0,0 GB (sin pesos publicados en el repo de Hugging Face) |
+| Formato de pesos | binario propio `wubu_v0.01.wubu` (formato atomico `WUBU0001` con checksum FNV-1a de 64 bits y estado AdamW completo m, v) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un SSM recurrente de 4 capas en el que cada capa opera en un espacio hiperbólico modelado como un producto anidado de 16 bolas de Poincaré de dimensión 8, con transformaciones de Möbius y parámetros de curvatura aprendidos por capa. Las curvaturas finales convergen a valores cercanos a 0,0586–0,0588 en las tres primeras capas y 0,1054 en la cuarta, manteniéndose siempre dentro del dominio de validez de la bola (el producto c·||h||² máximo observado es 0,99962, justo por debajo del límite de 1,0 que haría divergir las transformaciones). El bloque se completa con un FFN SwiGLU y Pre-RMSNorm.
+El modelo es un SSM de 4 capas cuyas transiciones se modelan como transformaciones de Mobius sobre un producto anidado de bolas de Poincare (16 bolas de dimension 8 por capa, con radios ajustables c_l). Sobre esa variedad se aplica una elevacion al espacio tangente mediante una accion de SO(d_h), seguida de un modulo de lectura radial conformal y un regularizador de interior que garantiza que los estados permanezcan estrictamente dentro de la bola: el autor reporta `max c*||h||^2 = 0,93498 < 1,0`. Cada capa incorpora un FFN SwiGLU con Pre-RMSNorm. La implementacion es C11 puro compilado con `-O3 -march=native` y sin dependencias externas, e incluye decodificacion especulativa y un REPL interactivo con adaptacion en vivo (los detalles de implementacion interna de ambos mecanismos no se documentan).
 
-El entrenamiento se realizó desde cero en C11 (`-std=c11 -O3 -march=native -Wall -Wextra -Werror`), con lo que se evita cualquier dependencia de terceros, y usa un sistema de gestión de estado y tiling denominado "Plato's Key" (WuBuRegister, WuBuTiling, WuBuSpace, WuBuHive) junto a la librería WuBuMath. El modelo es reanudable a nivel de cluster: el checkpoint incluye los momentos de AdamW para prolongar el preentrenamiento sin pérdida de estado. El corpus total es de 3.084.774 bytes con partición estratificada 95/5 y exclusivamente dominio público. No se documenta RLHF, DPO ni instrucción supervisada: es un modelo base puro de preentrenamiento.
+El entrenamiento se realizo sobre 4.915.200 tokens en 2.400 pasos, en 195,75 segundos (25.109,5 tok/s) sobre 4 nucleos Xeon con AVX2 y FMA. El corpus total consta de 3.951.681 bytes de textos de dominio publico ebo (TinyShakespeare, la Republica de Platon en Project Gutenberg, Alicia en el pais de las maravillas, Frankenstein) y archivos publicos de C11 y matematicas de los repositorios WuBuPreTrain y WuBuMath, con particion estratificada 95/5 y etiqueta de auditoria AUDIT_CLEAN. No se indica el uso de RLHF, DPO ni datos sinteticos.
 
 ## Capacidades
 
-- Modelado de lenguaje y generación de texto a nivel de byte, sin tokenizador subpalabra.
-- Continuación de texto breve y de baja fidelidad semántica dado el tamaño del modelo (0,66M de parámetros).
-- Inferencia recurrente con estado O(1) de 2,0 KB, lo que permite despliegue en dispositivos con memoria mínima.
-- Adaptación en línea durante inferencia mediante el modo interactivo `--live --adapt-steps` (ajuste de parámetros con el propio stream de entrada).
-- Reanudación de preentrenamiento desde checkpoint con estado de optimizador completo (`--resume`, `--save-opt`).
-- Consumo de streams de datos Parquet mediante `--stream-stdin` con búfer circular configurable (`--ring-kb`).
-- Soporte de tool calling y function calling: no disponible.
-- Capacidades de agente y razonamiento multi-paso: no disponibles.
-- Capacidades multilingües: no disponibles; el modelo está entrenado únicamente en inglés.
-- Modo de razonamiento con etiquetas think: no documentado.
-- Vision y audio: no disponibles.
+- Generacion de texto autoregresiva a nivel de byte con vocabulario cerrado de 256 entradas, lo que elimina los tokens desconocidos (zero OOV).
+- Modelado de secuencias mediante estado recurrente discreto de 2,0 KB con coste O(1) por token, apto para inferencia en streaming sin almacenar un historial de contexto.
+- Reanudacion exacta de entrenamiento a nivel de checkpoint, con estado AdamW (m, v) persistido y checksum de integridad.
+- Streaming de datos Parquet desde Hugging Face para continuar el preentrenamiento sin descarga completa del dataset.
+- Adaptacion en vivo en modo REPL (`--live --adapt-steps N`), no equivalente a un ajuste fino convencional pero util para experimentar con la superficie de pesos.
+- No soporta tool calling, function calling, agentes, vision, audio, ni modo de razonamiento explicito (no hay etiquetas think).
+- Capacidades multilingues no disponibles: solo ingles.
 
 ## Casos de uso
 
-- Evaluación académica de geometría hiperbólica en SSM: el modelo sirve para reproducir el experimento de emparejamiento a igualdad exacta de parámetros (657.284) frente a una línea base euclidiana y verificar la ganancia declarada de 0,0155–0,0611 BPC en cuatro de las cinco particiones evaluadas.
-- Entrenamiento en CPU sin GPU: el pipeline completo (compilación, preentrenamiento de 1.500 pasos en 118,06 s y evaluación) se ejecuta en 4 núcleos Xeon con AVX2+FMA, lo que permite experimentar en entornos sin acelerador.
-- Investigación sobre eficiencia de estado recurrente: el estado O(1) de 2,0 KB y las 3.378 tok/s en un solo núcleo lo hacen apto para comparar técnicas SSM frente a atención en modelos de juguete.
-- Prototipado de formatos de checkpoint: el formato `WUBU0001` con checksum FNV-1a y estado de AdamW embebido puede usarse como referencia para diseñar checkpoints reanudables en sistemas de entrenamiento propios.
-- Reanudación y escalado de preentrenamiento en cluster: las utilidades de streaming Parquet (por ejemplo, con `HuggingFaceFW/fineweb-edu`) permiten continuar el entrenamiento del checkpoint hacia iteraciones superiores sin descargar los datos a disco.
-- Demostración de adaptación en línea: el REPL con `--lives --adapt-steps 3` ilustra cómo un modelo diminuto puede adaptarse a la distribución del usuario durante la generación, útil para docencia de técnicas de adaptación online.
-- Exploración de tokenización byte-level sin OOV: como modelo byte-level con vocabulario 256, resulta adecuado para estudiar el comportamiento de SSM sobre secuencias de bytes y su coste en longitud efectiva de contexto.
+- Banco de pruebas de geometrias hiperbolicas: comparar el SSM de Mobius sobre bolas de Poincare con un baseline euclideo de 657.284 parametros en tareas de modelado de lenguaje a nivel de byte, con igualdad exacta de presupuesto parametrico.
+- Investigacion sobre regularizacion de estados: reproducir la condicion de cierre de bola (`max c*||h||^2 < 1`) en linea y analizar su efecto en la estabilidad del entrenamiento recurrente.
+- Entrenamiento reproducible en CPU: escenarios academicos o de docencia donde no hay GPU disponible y se necesita un pipeline completo de preentrenamiento en menos de 4 minutos.
+- Prototipado de writing tools y benchmarks de perplexidad a nivel de byte sobre textos de dominio publico (Shakespeare, Platon), como referencia de BPC.
+- Validacion de pipelines de streaming Parquet a gran escala: usar el modelo como consumidor de prueba de checkpoints reanudables mientras se alimentan datos de FineWeb-Edu en formato parquet.
+- Estudio de formatos de checkpoint: auditar el formato binario WUBU0001 con FNV-1a de 64 bits frente a safetensors o GGUF en condiciones de recuperacion de errores.
+- Experimentos de inferencia con estado constante: medir el coste de memoria y la latencia por token con el estado fijo de 2,0 KB como alternativa a la ventana de atencion.
 
 ## Benchmarks y rendimiento
 
-Parte de exactamente 657.284 parámetros. Métrica en bits por carácter (BPC), menor es mejor. Todas las particiones son de validación.
+Los datos disponibles son de Bits Per Character (BPC) y perplexidad sobre splits de validacion, con paridad exacta de 657.284 parametros frente a un baseline euclideo:
 
-| Partición | WuBu v0.01 (BPC / PPL) | Línea base euclidiana emparejada (BPC / PPL) | Diferencia |
+| Split de validacion | WuBu v0.01 (Nested Poincare Mobius SSM) | Baseline euclideo emparejado | Diferencia |
 |---|---:|---:|---:|
-| Global (32.768 tokens) | 2,1688 / 4,50 | 2,2053 / 4,61 | −0,0365 BPC |
-| Shakespeare (16.384 tokens) | 2,3236 / 5,01 | 2,3601 / 5,13 | −0,0365 BPC |
-| *República* de Platón (16.384 tokens) | 1,8167 / 3,52 | 1,8499 / 3,60 | −0,0332 BPC |
-| Literatura clásica (16.384 tokens) | 1,9765 / 3,94 | 1,9920 / 3,98 | −0,0155 BPC |
-| C11 y WuBu Math (9.728 tokens) | 4,1344 / 17,56 | 4,1955 / 18,32 | −0,0611 BPC |
+| Overall (32.768 tokens) | 1,9478 BPC (PPL 3,86) | 1,9865 BPC (PPL 3,96) | -0,0387 BPC |
+| Shakespeare (16.384 tokens) | 2,2733 BPC (PPL 4,83) | 2,3167 BPC (PPL 4,98) | -0,0434 BPC |
+| Republica de Platon (16.384 tokens) | 1,8009 BPC (PPL 3,48) | 1,8330 BPC (PPL 3,56) | -0,0321 BPC |
+| Literatura clasica (16.384 tokens) | 1,9566 BPC (PPL 3,88) | 1,9707 BPC (PPL 3,92) | -0,0141 BPC |
+| C11 y WuBu Math (16.384 tokens) | 1,7047 BPC (PPL 3,26) | 1,7322 BPC (PPL 3,32) | -0,0275 BPC |
 
-La nota del autor indica que la partición de "C11 y WuBu Math" tiene 9.728 tokens, mientras que la fila de "Literatura clásica" figura con 16.384; la suma declarada de 32.768 tokens para la partición global no cuadra con las demás cifras tal como aparecen en la model card.
-
-Métricas de sistema declaradas: 3.378 tok/s en inferencia mononúcleo; 26.019,9 tok/s durante el entrenamiento en 4 núcleos Xeon AVX2+FMA. No hay resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
+No se han publicado resultados sobre MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible. La latencia reportada es de 10.102 tok/s en un solo nucleo CPU con AVX2 y FMA, y 25.109,5 tok/s de entrenamiento en 4 nucleos Xeon.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: cientos de kilobytes a ~1,3 MB en valores aproximados de parámetros en precisión de 32 bits, más 2,0 KB de estado recurrente O(1). No requiere GPU: el binario de referencia corre en CPU.
-- GPU recomendadas: no disponibles; no se documenta soporte de CUDA ni ROCm. El despliegue de referencia es CPU (AVX2+FMA).
-- Cabida en GPU de consumo: sí, en cualquier GPU existente, incluso integradas, dado el tamaño irreducible del modelo; el cuello de botella es el formato de ejecución, no la memoria.
-- Opciones de despliegue: binario C nativo `wubu_v001_fast` del repositorio WuBuPreTrain (compilación con `make v001-fast`). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 3.378 tok/s declarados en un solo núcleo; preentrenamiento de 1.500 pasos (3,07M de tokens) en 118,06 s con 4 núcleos.
+- VRAM estimada para inferencia: no aplica. El checkpoint completo pesa 7.887.504 bytes (~7,9 MB) y el estado recurrente ocupa 2,0 KB; la inferencia cabe en memoria RAM convencional.
+- GPU recomendadas: no aplica; el modelo esta disenado para CPU. No hay soporte declarado para CUDA.
+- Compatibilidad con GPU de consumo: se ejecuta sin GPU en cualquier CPU x86-64 reciente con AVX2 y FMA. En procesadores mas antiguos, la latencia aumentara y podria requerir recompilacion con un conjunto de instrucciones distinto.
+- Opciones de despliegue: binario propio `wubu_v001_fast` compilado con `make v001-fast`, con modos `--load`, `--live`, `--adapt-steps`, `--resume`, `--stream-stdin` y `--save`. No hay integracion con vLLM, llama.cpp, Ollama ni TGI; no se publican pesos en safetensors ni GGUF.
+- Latencia y throughput: ~10.102 tok/s en un nucleo CPU (AVX2+FMA); ~25.109,5 tok/s de entrenamiento en 4 nucleos Xeon AVX2+FMA.
+- Streaming de datos: consumo via `scripts/stream_parquet.py` con buffer en anillo configurable (`--ring-kb 256`).
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de los modelos citados por el autor, por lo que la comparación se limita a parámetros y disponibilidad.
+No hay modelos publicos comparables en la misma categoria (SSM hiperbolico de ~0,66 M de parametros en C11 puro) dentro de la informacion proporcionada. Las referencias que si se documentan son el baseline euclideo con paridad exacta de parametros descrito en la seccion anterior y los modelos de lenguaje de byte-level mas usuales, cuyos datos no aparecen en la model card.
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Rendimiento declarado |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| WuBu v0.01 | 657.284 (~0,66M) | no disponible | MIT | Repo HF sin pesos publicados (0,0 GB); código en GitHub | 2,1688 BPC en validación interna |
-| Qwen2.5-0.5B | ~500M | no disponible en la información proporcionada | no disponible en la información | Hugging Face | no disponible |
-| Qwen3-0.6B | ~600M | no disponible en la información proporcionada | no disponible en la información | Hugging Face | no disponible |
-| Gemma 3n E4B | no disponible en la información proporcionada | no disponible | no disponible en la información | Hugging Face | no disponible |
-
-Las comparaciones frente a Qwen y Gemma mencionadas en la model card son objetivos futuros de la hoja de ruta del autor, no resultados medidos.
+| WuBu v0.01 | 657.284 | no disponible | 1,9478 BPC (overall, 32.768 tokens) | MIT | Hugging Face y GitHub |
+| Baseline euclideo emparejado | 657.284 | no disponible | 1,9865 BPC (overall, 32.768 tokens) | no disponible | no disponible |
+| Otros SSM hiperbolicos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Escala mínima: con 657.284 parámetros y 3,07M de tokens de entrenamiento, el modelo no produce texto coherente más allá de continuaciones muy breves de estilo de entrenamiento; no es apto para tareas de producción en NLU, código o razonamiento.
-- Corpus de entrenamiento sesgado y reducido: solo dominio público en inglés (Shakespeare, Platón, *Alicia*, *Frankenstein*) más ficheros propios de C11 y matemáticas; el rendimiento fuera de esos registros se degrada, como evidencia el BPC 4,13 en la partición técnica frente a 1,82 en la de Platón.
-- Riesgo de alucinación: alto en cualquier uso generativo; no hay ajuste por instrucciones ni datos de diálogo que atenúen la generación de contenido plausible pero incorrecto.
-- Idioma: únicamente inglés; el tokenizador byte-level soporta cualquier codificación UTF-8 sin OOV, pero el modelo no ha visto datos en otros idiomas.
-- Longitud de contexto: no documentada; el estado recurrente O(1) no equivale a una ventana de atención extensa y no hay medición de degradación por longitud.
-- Los pesos no están publicados en el repositorio de Hugging Face (tamaño de 0,0 GB); para usarlo hay que compilarlo desde el código fuente de GitHub o localizar el binario por otra vía.
-- Formato propietario `wubu`: no es interoperable con los ecosistemas de safetensors, GGUF o transformers, lo que impide usar herramientas estándar de cuantización, evaluación o serving.
-- La model card incluye afirmaciones de rendimiento frente a modelos de cientos de millones de parámetros que son objetivos de la hoja de ruta y no comparaciones ejecutadas; deben interpretarse como no verificadas.
-- Licencia MIT: permite uso comercial sin restricciones relevantes, pero el modelo no tiene capacidad útil para ello.
+- Escala minima: con 657.284 parametros el modelo apenas produce texto coherente a nivel de fragmento. El propio autor lo presenta como un "base model" de primera version experimental.
+- Sesgos conocidos: el corpus es reducido y de dominio publico (literatura clasica y codigo C11), por lo que el modelo puede reproducir vocabulario y estructuras de esos textos y carece de cobertura de otros dominios y registros.
+- Riesgo de alucinacion: alto en cualquier uso generativo; no hay datos de evaluacion de fidelidad factual.
+- Limitaciones de idioma: solo ingles y solo a nivel de byte; no hay garantia de cobertura de caracteres fuera de UTF-8 en ingles.
+- Longitud de contexto no documentada: la arquitectura recurrente plantea un uso a nivel de token con estado fijo, pero no se especifica la ventana efectiva en tokens ni el desvanecimiento de informacion.
+- Restricciones de licencia: MIT permite uso comercial y modificacion con atribucion; no es un problema en ese sentido. Sin embargo, el modelo no esta pensado para producción: su valor es experimental.
+- Advertencia de despliegue: el formato de pesos es propietario (`WUBU0001`) y el runtime es un binario C11 propio, lo que limita la interoperabilidad con herramientas de la industria y con cuantizacion estandar.
+- Advertencia de reproducibilidad: no se publican hiperparametros completos de entrenamiento ni versiones de compilador en la model card; el dato `-march=native` implica que los binarios no son portables entre microarquitecturas.
+- Fecha de publicacion: la model card esta creada el 25 de diciembre de 2026 y el modelo se actualizo en esa misma fecha; su ecosistema de soporte es practicamente inexistente por ahora.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/WaefreBeorn/WuBu-v0.01
-- Repositorio de entrenamiento: https://github.com/waefrebeorn/WuBuPreTrain
-- Especificación v0.01: https://github.com/waefrebeorn/WuBuPreTrain/blob/main/WUBU_V001_SPEC.md
-- Evaluación comparativa (wubuwizard): https://github.com/waefrebeorn/wubuwizard
+- Repositorio del modelo en Hugging Face: https://huggingface.co/WaefreBeorn/WuBu-v0.01
+- Codigo de entrenamiento y runtime: https://github.com/waefrebeorn/WuBuPreTrain
+- Datos de referencia citados en la model card: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu (configuracion `sample-10BT`, para continuar preentrenamiento en streaming)
+- No se proporcionan enlaces a papers, blogs, demos ni fichas de modelos comparables en la informacion disponible.

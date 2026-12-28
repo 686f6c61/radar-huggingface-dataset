@@ -2,104 +2,120 @@
 
 ## Resumen
 
-Dio 3.5 Unleashed es un adaptador LoRA de rango 16 publicado por el usuario rmb707 (NorfBay) sobre el modelo base ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF, una versión cuantizada a 2,5 bits por peso del modelo Muse Glimmer 1.5 30B de Meta. El adaptador se distribuye en formato GGUF (148 MB) y está pensado para cargarse junto al archivo base IQ2_XS mediante llama.cpp, de modo que el conjunto completo quepa en una GPU de 12 GB.
+Dio 3.5 Unleashed es un adaptador LoRA publicado por rmb707 sobre el modelo cuantizado Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF de ISTA-DASLab. Se trata de un modelo de generacion de texto de 30.000 millones de parametros, comprimido a aproximadamente 2,5 bits por peso mediante la tecnica GSQ-RCO, con un adaptador LoRA de rango 16 y 148 MB orientado a desarrollo de videojuegos, generacion de codigo y matematicas.
 
-El modelo está orientado al desarrollo de videojuegos y a la generación de código, con un ajuste adicional que incorpora el adaptador "uncensored" público de AtomicChat, por lo que no aplica filtros de rechazo. Incluye soporte para un parámetro `reasoning_effort` con cuatro niveles (low, medium, high, xhigh) y una ventana de contexto que llama.cpp ajusta dinámicamente según la VRAM disponible; el autor reporta haber procesado textos de hasta 378.537 tokens en una RTX 3080 Ti de 12 GB.
+El modelo esta disenado para ejecutarse en una unica GPU consumer de 12 GB, con un consumo de VRAM de 8,30 GB para el modelo base y 0,15 GB para el adaptador LoRA. Segun la model card del autor, alcanza 59/60 en MATH-500 (niveles 4-5) y 52/60 en LiveCodeBench 2025, y mantiene recall perfecto (3/3) en ventanas de contexto de hasta 378.537 tokens sobre una RTX 3080 Ti.
 
-Su relevancia radica en que demuestra que un modelo de 30B cuantizado agresivamente puede ejecutarse en hardware de consumo con un adaptador especializado y mantener rendimiento competitivo en matemáticas y programación de competición, a costa de una mayor tasa de errores derivada de la cuantización a 2,5 bits.
+Su relevancia radica en demostrar que es posible obtener mejoras sustanciales de eficiencia y precision en tareas de codigo y matematicas mediante un LoRA pequeno sobre un modelo fuertemente cuantizado, sin necesidad de hardware de datacenter. El autor distribuye scripts de arranque que verifican sumas SHA-256 y lanzan un servidor local con llama.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Muse Glimmer 1.5 30B; el adaptador es LoRA de rango 16) |
-| Parametros totales | 30B (modelo base); adaptador LoRA de 148 MB |
-| Parametros activos | no disponible |
-| Longitud de contexto | Dinámica según VRAM; el autor reporta 378.537 tokens en una RTX 3080 Ti de 12 GB y un uso diario de 128K tokens para dos chats |
-| Tipos de cuantizacion | Base IQ2_XS (2,5 bits por peso, GSQ-RCO); adaptador Q8_0; modelo draft Q3_K_S |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Transformer (no se detalla variante especifica en la informacion disponible) |
+| Parametros totales | 30B (segun el nombre del modelo base) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | Hasta 384K tokens verificados; 128K en configuracion diaria |
+| Tipos de cuantizacion | Base en IQ2_XS (~2,5 bpw, GSQ-RCO); LoRA en Q8_0; draft model en Q3_K_S |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (adaptador LoRA GGUF + modelo base GGUF) |
+| Formato de pesos | GGUF (LoRA y draft model); base en GGUF del repositorio ISTA-DASLab |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de rango 16 (escala de carga 1) entrenado sobre el archivo cuantizado IQ2_XS de Muse Glimmer 1.5 30B producido por ISTA-DASLab con cuantización GSQ-RCO a 2,5 bits por peso. El adaptador incorpora además el adaptador "uncensored" público de AtomicChat, lo que elimina los mecanismos de rechazo del modelo base. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO en el adaptador.
+El modelo hereda la arquitectura de Muse Glimmer 1.5 30B, cuantizado por ISTA-DASLab mediante GSQ-RCO (una variante de cuantizacion a ~2,5 bits por peso). Sobre esa base, rmb707 ha entrenado un adaptador LoRA de rango 16, con 148 MB en formato Q8_0, disenado para cargarse a escala 1.0. El adaptador ha sido calibrado exclusivamente para el archivo de cuantizacion IQ2_XS del modelo base, segun advierte el autor.
 
-Como innovación técnica destacable, el autor publica un modelo draft opcional (`dflash-Muse-Glimmer-1.5-30B-Q3_K_S.gguf`, comprimido de 1.884 MB a 1.205 MB) para decodificación especulativa, junto con kernels propios en su repositorio de GitHub. El autor advierte que, en llama.cpp estándar, el modelo draft ralentiza la inferencia (de 42-45 a 13-20 tokens por segundo en una RTX 3080 Ti) porque solo acierta entre el 21% y el 31% de sus predicciones; solo resulta ventajoso con los kernels parcheados del repositorio.
+El entrenamiento se ha orientado a tres dominios: matematicas de nivel alto (MATH-500 niveles 4-5), programacion competitiva (LiveCodeBench 2025) y tareas de desarrollo de videojuegos (12 tareas con comprobaciones automaticas). El autor reporta reducciones de tokens generados del 26,1% en matematicas y del 14,1% en codigo, sin perdida de precision en el primer caso y con una mejora de +5 problemas resueltos en la categoria Hard de LiveCodeBench. No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni el uso de tecnicas de RLHF o DPO.
+
+El sistema soporta un parametro `reasoning_effort` (low, medium, high, xhigh) por peticion, asi como un modelo draft opcional (`dflash-Muse-Glimmer-1.5-30B-Q3_K_S.gguf`, 1.205 MB) que predice hasta 15 tokens de antemano para decodificacion especulativa, verificados por el modelo principal. Tambien se mencionan kernels personalizados que mejoran el rendimiento respecto a llama.cpp estandar.
 
 ## Capacidades
 
-- Generación de texto en inglés con modo de razonamiento configurable mediante `reasoning_effort` (low, medium, high, xhigh).
-- Razonamiento matemático de nivel avanzado: el autor reporta 59/60 aciertos en problemas de niveles 4 y 5 de MATH-500.
-- Generación de código de competición: 52/60 problemas resueltos de LiveCodeBench 2025 en una ejecución.
-- Desarrollo de videojuegos: scripts para Godot 4, Roblox y Blender (el autor recomienda `reasoning_effort` en `high` para código).
-- Sin mecanismos de rechazo (uncensored): no filtra peticiones.
-- Soporte de tool calling y function calling: no disponible explícitamente en la documentación; depende de las capacidades del modelo base.
-- Capacidades de agente y razonamiento multi-paso: no documentadas explícitamente en la model card.
-- Capacidades multilingües: limitadas al inglés según el campo `language`.
-- Capacidad de contexto largo verificada: recuperación de tres hechos ocultos en un texto de 378.537 tokens.
+- Generacion de texto en ingles con soporte de razonamiento ajustable mediante `reasoning_effort`.
+- Generacion de codigo, con enfasis en programacion competitiva y tareas de desarrollo de juegos (Godot, Roblox, Blender mencionados en la evaluacion).
+- Razonamiento matematico de nivel avanzado (niveles 4-5 de MATH-500).
+- Recuerdo de informacion a largo plazo en contextos de hasta 378.537 tokens.
+- Modo sin censura declarado (etiqueta "uncensored").
+- Ejecucion local mediante llama.cpp con soporte de plantillas Jinja (`--jinja`).
+- Soporte de decodificacion especulativa con modelo draft opcional.
+- No se menciona soporte explicito de tool calling, agentes multi-paso, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Generación de scripts para Godot 4 en producción: el autor validó que con `reasoning_effort` en `high` los scripts se cargan correctamente en Godot, mientras que con `low` tres de cada cuatro fallaban por firmas de función incorrectas o variables duplicadas. Es adecuado porque el adaptador fue entrenado específicamente para trabajo de juego.
-- Automatización de tareas de programación de videojuegos: los 12 trabajos de juego propios del autor obtuvieron 10 aprobados en todas las comprobaciones, lo que lo hace útil para pipelines de generación de código auxiliar (scripts de comportamiento, utilidades de editor).
-- Resolución de problemas matemáticos complejos offline: 59/60 aciertos en MATH-500 con un 26% menos de tokens que el modelo base sin el adaptador, ejecutándose en una sola GPU de 12 GB.
-- Programación de competición y práctica algorítmica: 52/60 problemas de LiveCodeBench 2025 resueltos, con 15/20 en el subconjunto de problemas difíciles frente a 10/20 del modelo base.
-- Análisis de documentos muy largos: la ventana dinámica de llama.cpp permite procesar textos de cientos de miles de tokens en hardware de consumo, útil para revisión de código o documentación extensa en una sola pasada.
-- Asistente de código local sin restricciones de contenido: al no aplicar filtros de rechazo, es adecuado para entornos de desarrollo internos donde se necesita libertad creativa en la generación de contenido (por ejemplo, narrativa o mecánicas de juego violentas), siempre que el operador añada su propia capa de moderación si lo expone a terceros.
-- Despliegue en estaciones de trabajo con GPU de 12 GB: el conjunto base + adaptador + draft ocupa aproximadamente 11 GB descargados, lo que permite ejecutar un modelo de 30B en tarjetas como RTX 3080 Ti, RTX 3060 de 12 GB o RTX 4070.
+- Desarrollo de scripts para Godot, Roblox o Blender: el modelo fue entrenado y evaluado especificamente en tareas de desarrollo de juegos, y puede generar funciones de comportamiento, scripts de fisica y reglas de juego adaptadas a las APIs de esos motores.
+- Programacion competitiva asistida: con 52/60 problemas resueltos en LiveCodeBench 2025 y 15/20 en dificultad Hard, es adecuado para practicar problemas de algoritmo y estructuras de datos en local sin enviar codigo a servicios externos.
+- Tutoria de matematicas avanzadas: con 59/60 en MATH-500 niveles 4-5 y una reduccion del 26% en tokens generados, sirve para resolver y explicar problemas de calculo, algebra y probabilidad de forma concisa.
+- Asistente local de programacion en GPU de 12 GB: el consumo de 8,30 GB + 0,15 GB permite desplegarlo en una RTX 3060 de 12 GB o RTX 3080 Ti manteniendo la privacidad del codigo fuente.
+- Analisis de repositorios largos o ficheros extensos: con recall verificado de 3/3 en 378.537 tokens, permite revisar documentos tecnicos muy largos, ficheros de codigo extensos o historiales de chat en una sola pasada.
+- Chat local sin censura para prototipado: la etiqueta "uncensored" lo hace adecuado para generar contenido creativo o de personaje en entornos de desarrollo de videojuegos sin filtros corporativos.
+- Servidor de chat local ligero: los scripts `start.sh` y `start.ps1` levantan `llama-server` en `http://127.0.0.1:8080` con verificacion SHA-256, adecuado para equipos con una sola GPU consumer.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, ejecutados una vez en una RTX 3080 Ti comparando el adaptador frente al mismo modelo base cuantizado sin entrenamiento adicional:
+Resultados publicados en la model card, medidos sobre una RTX 3080 Ti (12 GB). "Before" es el mismo modelo cuantizado sin el adaptador LoRA y con los mismos ajustes.
 
-| Test | Dio 3.5 Unleashed | Base sin adaptador |
-|---|---|---|
-| Matemáticas difíciles: 60 problemas de niveles 4 y 5 de MATH-500 | 59 correctos, 78.738 tokens | 59 correctos, 106.524 tokens |
-| Código de competición: 60 problemas de LiveCodeBench 2025 | 52 resueltos, 145.236 tokens | 48 resueltos, 169.026 tokens |
-| Subconjunto de los 20 problemas difíciles de LiveCodeBench | 15 resueltos | 10 resueltos |
-| 12 trabajos de juego propios (todas las comprobaciones superadas) | 10 | 10 |
+| Benchmark | Dio 3.5 | Antes (base sin LoRA) | Cambio |
+|---|---:|---:|---:|
+| MATH-500 (niveles 4-5, 60 problemas) | 59/60 (78.738 tok) | 59/60 (106.524 tok) | -26,1% tokens |
+| LiveCodeBench 2025 (60 problemas) | 52/60 (145.236 tok) | 48/60 (169.026 tok) | +4 resueltos, -14,1% tokens |
+| — LiveCodeBench Easy (20) | 20/20 | 20/20 | Igual |
+| — LiveCodeBench Medium (20) | 17/20 | 18/20 | -1 |
+| — LiveCodeBench Hard (20) | 15/20 | 10/20 | +5 |
+| Tareas de desarrollo de juegos (12, todas las comprobaciones) | 10/12 (96,7% medio) | 10/12 (96,9% medio) | Igual |
 
-Notas del autor sobre la validez de los resultados: la diferencia en LiveCodeBench (4 problemas más) no alcanza significación estadística (test exacto de McNemar, p = 0,29) y debe tomarse como indicio, no como prueba. Las comprobaciones de los trabajos de juego son estáticas (un script analiza el código) y no abren Godot, Roblox ni Blender. El autor advierte explícitamente de que no se debe evaluar el modelo en HumanEval ni MBPP porque parte de esos problemas estaban en los datos de entrenamiento.
+Recall en contexto largo (RTX 3080 Ti, 24 de diciembre de 2026, tres hechos sinteticos insertados al inicio, medio y final):
+
+| Longitud del prompt | Ventana | Hechos encontrados | Velocidad de prefill | Tiempo de prefill | Velocidad de decode | Draft |
+|---:|---:|---:|---:|---:|---:|---|
+| 92.337 tok | 96K | 3/3 | 1.036,5 tok/s | 1m 29s | 121,4 tok/s | Si |
+| 242.697 tok | 256K | 3/3 | 822,2 tok/s | 4m 55s | 20,9 tok/s | No |
+| 378.537 tok | 384K | 3/3 | 685,7 tok/s | 9m 12s | 16,1 tok/s | No |
+
+Velocidad de decode en tokens/segundo (mediana, RTX 3080 Ti): llama.cpp estandar 42,2 tok/s en pregunta corta y 39,6 tok/s tras 7.000 tokens de codigo; con draft model 43,6 tok/s (solo se muestra la primera fila en la informacion disponible). El autor reporta 45,5 / 41,4 tok/s con sus kernels personalizados y 49,5 / 56,6 tok/s con draft model.
+
+Notas del autor: el resultado de LiveCodeBench no es significativo estadisticamente (test exacto de McNemar, p = 0,29). Las tareas de juegos se evaluaron con un comprobador sintactico, no ejecutando los motores. No se debe evaluar con HumanEval ni MBPP porque 40 y 160 problemas respectivamente estaban en el banco de practicas del entrenamiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 11 GB para el conjunto base IQ2_XS + adaptador LoRA Q8_0; el autor confirma ejecución en una GPU de 12 GB.
-- GPU recomendadas: RTX 3080 Ti (validada por el autor), RTX 3060 12 GB, RTX 4070; GPUs de datacenter como A100 o H100 no están documentadas para este formato GGUF.
-- Cabe en GPU de consumo: sí, en tarjetas con 12 GB o más de VRAM. Sin GPU funciona, pero el autor indica que tarda minutos por línea generada.
-- Opciones de despliegue: llama.cpp (llama-server b13707 o superior) con `--lora` y `--jinja`; los scripts `start.sh` y `start.ps1` automatizan la descarga y verificación SHA-256. Otras aplicaciones solo pueden ejecutarlo si soportan cargar adaptadores GGUF junto a modelos GGUF.
-- Throughput: 42-45 tokens por segundo en una RTX 3080 Ti con llama.cpp estándar sin modelo draft; 13-20 tokens por segundo con el modelo draft en llama.cpp estándar; 16 tokens por segundo al final de una sesión de contexto de 378.537 tokens. El adaptador reduce la velocidad aproximadamente un quinto en llama.cpp estándar y un 12% con los kernels propios del autor.
+- VRAM para inferencia: 8,30 GB (modelo base en IQ2_XS) + 0,15 GB (LoRA en Q8_0) + 1,21 GB opcional para el modelo draft.
+- GPU recomendadas por el autor: una unica GPU de 12 GB, con resultados reportados sobre RTX 3080 Ti. RTX 3060 de 12 GB tambien encaja por VRAM, aunque el autor no publica cifras para esa tarjeta.
+- Cabe en GPU consumer: si, en cualquier GPU con >= 12 GB de VRAM.
+- Opciones de despliegue: llama.cpp (`llama-server`, version b13707 o superior), con scripts `start.sh` (Linux) y `start.ps1` (Windows) provistos por el autor.
+- Sin GPU: ejecucion en CPU posible segun la model card, pero con tiempos de "minutos por linea".
+- Latencia y throughput reportados: 42,2 a 49,5 tok/s en pregunta corta y 39,6 a 56,6 tok/s tras 7.000 tokens de codigo sobre RTX 3080 Ti, segun configuracion (kernels personalizados y modelo draft).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Dio 3.5 Unleashed (adaptador sobre Muse Glimmer 1.5 30B IQ2_XS) | 30B base, LoRA rango 16 | Dinámico hasta 378.537 tokens reportados | MATH-500 59/60; LiveCodeBench 52/60 | Apache 2.0 | Hugging Face (GGUF) |
-| Muse Glimmer 1.5 30B GSQ-RCO (modelo base sin adaptador) | 30B | Igual que Dio | MATH-500 59/60; LiveCodeBench 48/60 | Apache 2.0 | Hugging Face (GGUF) |
-| Muse Glimmer 1.5 30B (versión completa de Meta) | 30B | no disponible | No documentado en la información disponible | no disponible | Hugging Face |
-| AtomicChat Muse-Glimmer-1.5-30B-Uncensored-GGUF | 30B (adaptador sin filtros) | no disponible | no disponible | no disponible | Hugging Face |
+| Dio 3.5 Unleashed (LoRA sobre Muse Glimmer 1.5 30B GSQ-RCO) | 30B (~2,5 bpw) | Hasta 384K verificados | MATH-500: 59/60; LiveCodeBench 52/60 | Apache 2.0 | Hugging Face, llama.cpp |
+| ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF (modelo base) | 30B (~2,5 bpw) | No disponible en la informacion aportada | MATH-500: 59/60; LiveCodeBench 48/60 ("Before") | No especificada en la informacion disponible | Hugging Face |
+| Modelos comparables de 30B en tareas de codigo | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa directa más relevante es frente al modelo base sin adaptador: Dio iguala en matemáticas con un 26% menos de tokens y mejora ligeramente en código de competición, aunque la mejora no es estadísticamente significativa. No se dispone de datos para comparar con modelos de otros fabricantes de tamaño similar.
+Solo se dispone de datos verificables sobre el modelo base del propio autor. No se han proporcionado cifras de otros modelos de la misma categoria, por lo que el resto de la comparativa queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- El adaptador elimina los mecanismos de rechazo del modelo base (incorpora el adaptador uncensored de AtomicChat). Si se expone a terceros, es imprescindible añadir una capa de moderación propia.
-- La cuantización a 2,5 bits por peso introduce errores que el modelo completo no comete; el autor recomienda verificar las salidas.
-- Para generación de código se debe usar `reasoning_effort` en `high`; en `low` se observaron fallos en tres de cada cuatro scripts de Godot 4 probados.
-- El adaptador solo ha sido probado con el archivo base `Muse-Glimmer-1.5-30B-GSQ-RCO-IQ2_XS.gguf`; usarlo con otro archivo no está validado.
-- El modelo draft recomendado para decodificación especulativa ralentiza la inferencia en llama.cpp estándar (13-20 tokens/s frente a 42-45 tokens/s); solo es ventajoso con los kernels parcheados del autor.
-- El adaptador añade sobrecoste de velocidad: aproximadamente un quinto en llama.cpp estándar y un 12% con los kernels propios.
-- Idiomas: solo inglés, sin capacidades multilingües documentadas.
-- Riesgo de alucinación: no cuantificado en la documentación; la cuantización agresiva y la ausencia de filtros aumentan el riesgo en producción.
-- Los resultados de benchmarks provienen de una única ejecución en una sola GPU y algunos no son estadísticamente significativos.
-- Compatibilidad: solo las aplicaciones capaces de cargar adaptadores GGUF junto a modelos GGUF pueden ejecutarlo.
+- El adaptador LoRA solo esta calibrado para el archivo IQ2_XS del modelo base GSQ-RCO. No se ha probado con otras cuantizaciones y usarlo con otro archivo es desaconsejado por el autor.
+- El resultado de LiveCodeBench (+4 resueltos sobre 60) no es estadisticamente significativo (p = 0,29); debe interpretarse como senal, no como prueba.
+- Las tareas de desarrollo de juegos se evaluaron con comprobadores sintacticos automaticos, sin ejecutar Godot, Roblox ni Blender.
+- No se debe evaluar en HumanEval ni MBPP: 40 y 160 problemas de esos benchmarks estaban en el banco de practicas del entrenamiento, por lo que sus resultados estarian contaminados.
+- El modelo solo declara soporte de ingles. No se reporta rendimiento en otros idiomas.
+- La etiqueta "uncensored" implica que el modelo puede producir contenido que no pasaria filtros de seguridad estandar; debe usarse con cautela en produccion.
+- Riesgo de alucinacion no cuantificado en la informacion disponible. En contextos muy largos la velocidad de decode cae a 16 tok/s a 378K tokens, lo que puede ser insuficiente para tiempo real.
+- La ejecucion en CPU es posible pero impractica (minutos por linea).
+- El modelo base esta cuantizado a ~2,5 bits por peso, lo que puede introducir degradaciones frente a una ejecucion en precision completa no documentada.
+- El repositorio declara "alcance del recuento de parametros sin verificar"; el dato de 30B proviene del nombre del modelo base.
 
 ## Enlaces
 
-- [Modelo en Hugging Face: rmb707/Dio-3.5-Unleashed](https://huggingface.co/rmb707/Dio-3.5-Unleashed)
-- [Repositorio del autor con código de entrenamiento, kernels y resultados brutos](https://github.com/rmb707/dio)
-- [Modelo base cuantizado: ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF](https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF)
-- [Muse Glimmer 1.5 30B (Meta)](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B)
-- [Adaptador uncensored de AtomicChat](https://huggingface.co/AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF)
-- [llama.cpp (releases)](https://github.com/ggml-org/llama.cpp/releases)
-- [Sitio de NorfBay](https://norfbay.com)
+- Modelo en Hugging Face: https://huggingface.co/rmb707/Dio-3.5-Unleashed
+- Modelo base: https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF
+- Web del proyecto: https://norfbay.ai/dio
+- Resultados de benchmarks: https://norfbay.ai/results/dio
+- Descripcion del proceso de entrenamiento: https://norfbay.ai/results/making
+- Repositorio de codigo, kernels y ejecuciones: https://github.com/rmb707/dio
+- Salidas en bruto de los benchmarks: https://github.com/rmb707/dio/tree/main/receipts
+- Resultados de velocidad: https://github.com/rmb707/dio/blob/main/receipts/speed/kernels.json
+- Releases de llama.cpp: https://github.com/ggml-org/llama.cpp/releases
+- Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp

@@ -1,0 +1,73 @@
+{
+  "schema": 2,
+  "id": "tuhoiisa/Qwen3.6-35B-A3B-Uncensored-Genesis-Hermes-UD-GGUF",
+  "slug": "tuhoiisa-qwen3-6-35b-a3b-uncensored-genesis-hermes-ud-gguf",
+  "author": "tuhoiisa",
+  "url": "https://huggingface.co/tuhoiisa/Qwen3.6-35B-A3B-Uncensored-Genesis-Hermes-UD-GGUF",
+  "created_at": "2026-12-27T12:57:29.000Z",
+  "updated_at": "2026-12-27T21:45:39.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "gguf",
+  "languages": [
+    "en",
+    "ru",
+    "zh",
+    "multilingual"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "qwen3.6",
+    "moe",
+    "genesis",
+    "hermes",
+    "uncensored",
+    "unsloth-dynamic",
+    "imatrix",
+    "quantized",
+    "multimodal",
+    "vision",
+    "function-calling",
+    "image-text-to-text",
+    "en",
+    "ru",
+    "zh",
+    "multilingual",
+    "base_model:LuffyTheFox/Qwen3.6-35B-A3B-Uncensored-Genesis-Hermes-GGUF",
+    "base_model:quantized:LuffyTheFox/Qwen3.6-35B-A3B-Uncensored-Genesis-Hermes-GGUF",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 35505251456,
+  "parameters_human": "35.51B",
+  "storage_bytes": 135992292608,
+  "storage_human": "136.0 GB",
+  "context_length": 262144,
+  "base_model": "LuffyTheFox/Qwen3.6-35B-A3B-Uncensored-Genesis-Hermes-GGUF",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Area 51 - 2026 videos on HindiChudaiVideos",
+      "url": "https://www.hindichudaivideos.com/search/Area-51/",
+      "snippet": "Hindi Chudai videos is home for real Indian porn clips and desi mms. Watch unseen, uncut and uncensored porn movies now."
+    }
+  ]
+}

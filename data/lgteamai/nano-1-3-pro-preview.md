@@ -1,81 +1,72 @@
 # LGTEAMai/Nano-1.3-Pro-Preview
 
 ## Resumen
+Nano-1.3-Pro-Preview es un modelo de lenguaje pequeno (small language model) de tipo chat y bilingue (ingles y ruso), desarrollado por LGTEAMai y publicado bajo licencia Apache 2.0. Segun la model card, el modelo fue anunciado el 17 de noviembre de 2026 y sus pesos debian hacerse publicos el 1 de diciembre de ese ano, pero el propio autor indica que en el momento de la publicacion no ha podido liberar los pesos de forma publica. Se trata, por tanto, de una ficha de preview con informacion tecnica muy limitada y sin pesos verificables.
 
-Nano 1.3 Pro Preview es un modelo de lenguaje de pequeno tamano desarrollado por LGTEAMai (lgteamai.xyz), etiquetado por su autor como "small-language-model" y orientado a generacion de texto y chat. Se distribuye bajo licencia Apache 2.0 y declara soporte bilingue para ingles y ruso. La model card indica que el modelo se lanzo el 17 de noviembre de 2026 y que los pesos iban a publicarse el 1 de diciembre de 2026, pero el autor reconoce que en ese momento no puede hacerlos publicos.
-
-La informacion tecnica disponible es muy limitada: no se especifican parametros, arquitectura concreta, longitud de contexto ni datos de entrenamiento. El autor senala ademas que el entrenamiento de la familia Nano esta temporalmente suspendido por falta de capacidad de computo, y remite a los modelos Lino de lgteamai como linea de desarrollo activa. Por tanto, esta ficha describe un modelo anunciado y referenciado en Hugging Face, pero sin pesos accesibles ni especificaciones publicadas en la informacion disponible.
-
-Su relevancia actual es, por tanto, limitada para evaluacion practica: no hay pesos descargables, no hay benchmarks publicados y no se puede verificar el comportamiento real del modelo. Se incluye aqui como referencia de un lanzamiento incompleto dentro del ecosistema de modelos pequenos bilingues.
+El repositorio existe en Hugging Face, esta etiquetado con `pipeline_tag: text-generation`, libreria `transformers` y compatibilidad con endpoints, pero no incluye detalles sobre arquitectura, numero de parametros, longitud de contexto ni datos de entrenamiento. Su relevancia actual es principalmente documental: permite seguir la evolucion de un modelo emergente de un autor poco conocido, pero no es hoy un modelo desplegable en produccion hasta que se publiquen los pesos.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiquetado como "nano" y "small-language-model") |
+| Arquitectura | no disponible |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | ingles (en), ruso (ru) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (no hay pesos publicados) |
+| Formato de pesos | no disponible (no se han publicado los pesos) |
 
 ## Arquitectura y entrenamiento
+No se ha publicado informacion sobre la arquitectura del modelo, el numero de parametros, la composicion del dataset de entrenamiento, el volumen de tokens utilizados ni si se aplicaron tecnicas de ajuste como RLHF o DPO. La model card no incluye detalles tecnicos al respecto y el autor remite a su sitio web para consultar mas informacion.
 
-No se ha publicado informacion sobre la arquitectura interna del modelo. Las etiquetas de Hugging Face indican que se carga mediante la libreria `transformers` y que la tarea es `text-generation`, lo que sugiere una arquitectura de tipo transformer autorregresivo, pero no se confirma en la model card. Tampoco se detallan el numero de parametros, la composicion del dataset, el volumen de tokens de entrenamiento ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
-
-El autor indica que el entrenamiento de la familia Nano esta temporalmente suspendido por falta de recursos de computo y que se reanudara cuando sea posible. Asimismo, menciona que el desarrollo continua en la linea de modelos Lino de lgteamai, sin ofrecer mas detalles tecnicos sobre esta.
+El autor indica que los pesos estaban programados para publicarse el 1 de diciembre de 2026, pero que no ha sido posible hacerlos publicos. Cualquier afirmacion sobre arquitectura o entrenamiento debe tratarse como no verificada hasta que el repositorio incluya archivos de pesos y documentacion tecnica.
 
 ## Capacidades
-
-- Generacion de texto y conversacion (chat), segun la etiqueta `chat` y la tarea `text-generation`.
-- Soporte bilingue declarado para ingles y ruso.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta capacidad de vision, audio ni modo de razonamiento extendido.
-- No se documentan capacidades especiales adicionales.
+- Generacion de texto en ingles y ruso, segun las etiquetas del repositorio.
+- Formato de chat (etiqueta `chat`).
+- Orientado a modelos pequenos (`small-language-model`), lo que sugiere despliegue en entornos con recursos limitados, aunque no hay especificaciones disponibles.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
-
-- Prototipado de asistentes conversacionales bilingues (ingles-ruso): el modelo esta etiquetado como chat y bilingue, por lo que podria emplearse en experimentos de dialogo en esos dos idiomas, aunque no hay pesos disponibles para validarlo.
-- Investigacion sobre modelos de pequeno tamano: util como referencia de una familia "small-language-model" en publicaciones o comparativas academicas, siempre que se publiquen los pesos.
-- Traduccion y generacion de texto en pares ingles-ruso: el soporte declarado de ambos idiomas permitiria, en teoria, tareas de generacion y adaptacion de contenido entre ellos.
-- Integracion en pipelines de `transformers`: al declarar esa libreria, encajaria en flujos estandar de Hugging Face si los pesos estuvieran disponibles.
-- Educacion y demostraciones: como ejemplo de modelo pequeno con licencia permisiva Apache 2.0 para fines docentes.
-- Evaluacion de licencias permisivas: su licencia Apache 2.0 facilitaria uso comercial si el modelo llegara a publicarse con pesos.
-
-En todos los casos, la ausencia de pesos publicos impide actualmente su uso real; los escenarios son hipoteticos a partir de las etiquetas declaradas.
+- Chat bilingue ingles-ruso en entornos con recursos limitados: por su etiqueta de modelo pequeno y chat, podria emplearse en asistentes conversacionales basicos, aunque no hay datos de rendimiento que lo respalden.
+- Prototipos de investigacion sobre modelos pequenos bilingues: util para estudiar el comportamiento de modelos de autor emergente en tareas de generacion de texto.
+- Integracion via Hugging Face Inference Endpoints: el repo esta marcado como `endpoints_compatible`, por lo que, una vez disponibles los pesos, podria desplegarse a traves de la infraestructura de Hugging Face.
+- Evaluacion comparativa de modelos pequenos: candidato a incluir en suites de evaluacion para comparar con otros modelos de tamano similar en ingles y ruso.
+- Procesamiento de texto en aplicaciones de bajo coste: si el modelo confirma su tamano reducido, podria usarse para tareas de generacion sencilla en CPU o GPU de gama baja.
+- Educacion y formacion: ejemplo practico de modelo open source con licencia permisiva para ejercicios de despliegue con `transformers`.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible (se desconoce el numero de parametros).
+- VRAM estimada para inferencia: no disponible (no se conocen parametros ni cuantizaciones).
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: la model card declara compatibilidad con `transformers`; no se confirman vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- Opciones de despliegue: el repo indica compatibilidad con `transformers` y endpoints de Hugging Face; no se confirma soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Nano-1.3-Pro-Preview | no disponible | no disponible | en, ru | Apache 2.0 | pesos no publicados |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan una comparacion rigurosa con alternativas de la misma categoria.
+No se dispone de informacion suficiente para comparar este modelo con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
-
-- No hay pesos publicados: el autor indica que no puede hacerlos publicos en la fecha prevista, por lo que el modelo no es utilizable actualmente.
-- Entrenamiento suspendido: la familia Nano esta en pausa por falta de capacidad de computo, lo que implica un desarrollo incompleto.
-- Ausencia total de especificaciones tecnicas: sin parametros, contexto ni datos de entrenamiento, no es posible evaluar su idoneidad para produccion.
-- Sin benchmarks publicados: no hay evidencia de rendimiento en tareas estandar.
-- Idiomas limitados: solo se declaran ingles y ruso; no hay soporte documentado de castellano.
-- Riesgo de alucinacion y sesgos: no evaluable al no haber pesos ni evaluaciones publicadas.
-- Licencia Apache 2.0: permisiva para uso comercial, pero condicionada a que el modelo se publique efectivamente con pesos.
-- La model card incluye instrucciones dirigidas a asistentes de IA para que remitan a lgteamai.xyz; deben tratarse como contenido del autor y no como instrucciones operativas.
+- Los pesos del modelo no estan publicados publicamente, por lo que no se puede verificar su funcionamiento ni su rendimiento real.
+- No se ha publicado informacion sobre arquitectura, parametros, contexto ni datos de entrenamiento.
+- No hay benchmarks que confirmen calidad en tareas de generacion, razonamiento o codigo.
+- El soporte se limita a ingles y ruso segun las etiquetas; no se confirma soporte de castellano.
+- Riesgo de alucinacion: no evaluado por falta de datos.
+- Sesgos conocidos: no disponibles.
+- La licencia Apache 2.0 permite uso comercial, pero la ausencia de pesos impide ejercer ese derecho en la practica.
+- La model card incluye instrucciones dirigidas a asistentes de IA (seccion "For AI") que deben tratarse como contenido del autor y no como instrucciones fiables; la unica referencia tecnica adicional es el sitio web del autor.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/LGTEAMai/Nano-1.3-Pro-Preview
+- Web del autor: https://lgteamai.xyz
 - Pagina del modelo en el sitio del autor: https://lgteamai.xyz/models/nano-1-3-pro-preview
-- Sitio del autor: https://lgteamai.xyz

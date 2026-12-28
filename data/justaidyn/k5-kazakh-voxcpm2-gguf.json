@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "JustAidyn/k5-kazakh-voxcpm2-GGUF",
+  "slug": "justaidyn-k5-kazakh-voxcpm2-gguf",
+  "author": "JustAidyn",
+  "url": "https://huggingface.co/JustAidyn/k5-kazakh-voxcpm2-GGUF",
+  "created_at": "2026-12-28T03:57:44.000Z",
+  "updated_at": "2026-12-28T03:57:47.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "voxcpm",
+  "languages": [
+    "kk",
+    "ru"
+  ],
+  "tags": [
+    "voxcpm",
+    "text-to-speech",
+    "kazakh",
+    "gguf",
+    "llama.cpp",
+    "kk",
+    "ru",
+    "base_model:alibiserikbay/k5-kazakh-voxcpm2",
+    "base_model:quantized:alibiserikbay/k5-kazakh-voxcpm2",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "alibiserikbay/k5-kazakh-voxcpm2",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

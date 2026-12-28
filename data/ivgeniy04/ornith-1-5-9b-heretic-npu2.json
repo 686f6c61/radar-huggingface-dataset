@@ -5,7 +5,7 @@
   "author": "IvGeniy04",
   "url": "https://huggingface.co/IvGeniy04/Ornith-1.5-9B-Heretic-NPU2",
   "created_at": "2026-12-26T10:19:06.000Z",
-  "updated_at": "2026-12-26T19:28:07.000Z",
+  "updated_at": "2026-12-27T15:02:49.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -38,7 +38,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 50,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

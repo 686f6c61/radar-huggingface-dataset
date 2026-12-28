@@ -2,104 +2,109 @@
 
 ## Resumen
 
-ColdSnow-Qwen3.8-27B es un ajuste fino (fine-tune) de Qwen/Qwen3.8-27B, publicado por el usuario EduardoMora bajo licencia Apache 2.0, orientado a la toma de decisiones probabilísticas tipadas. En lugar de generar texto libre, el modelo realiza una única pasada de prefill y lee directamente los logits en la posición final para emitir una distribución de probabilidad sobre un conjunto de opciones, con cero tokens generados (`output_tokens = 0`). El autor lo denomina modelo de decisión "System One", en contraposición a los modelos con razonamiento explícito o modo thinking.
+ColdSnow-Qwen3.8-27B es un ajuste fino (fine-tune) del modelo Qwen/Qwen3.8-27B, publicado por EduardoMora, orientado a la clasificación de texto y a la emisión de decisiones probabilísticas tipadas. El modelo no genera texto libre: realiza una única pasada de prefill y expone la distribución de probabilidad sobre un conjunto reducido de candidatos, con un coste de `output_tokens = 0`. Está pensado para tareas de decisión con calibración, como elección entre opciones (`choice`), evaluación binaria con abstención (`noul`) y puntuación ordinal (`score`).
 
-El modelo está especializado en tres esquemas de decisión: `choice` (selección entre alternativas), `noul` (decisión binaria) y `score` (puntuación ordinal). Incluye una calibración post-hoc por tipo de decisión mediante un fichero `calibration.json`, de modo que las probabilidades emitidas sean fiables y no solo correctas. El pipeline declarado en el Hub es `text-classification`, aunque su interfaz real es la lectura de logits en un único forward pass.
+El autor lo presenta como un "decision model" de un solo paso ("System One"), entrenado y calibrado específicamente para el conjunto de evaluación JevBench, con una declaración explícita de que no se usaron ítems de JevBench (ni públicos ni sellados) durante el ajuste ni la calibración. La calibración por tipo se aplica a posteriori mediante temperaturas almacenadas en `calibration.json`.
 
-Su relevancia radica en la combinación de precisión calibrada (baja tasa de error de calibración, ECE de 0,014 a 0,027 en validación) y coste de inferencia mínimo: al no generar tokens, la latencia se reduce a un prefill y el throughput es muy superior al de modelos que razonan paso a paso. El autor declara además que no se usaron ítems de JevBench (públicos ni sellados) durante el ajuste ni la calibración.
+Es relevante porque propone una interfaz de inferencia no generativa (lectura directa de logits sobre candidatos) con métricas de calibración (Brier, ECE, RPS) y consistencia ante paráfrasis, lo que encaja en pipelines de decisión automatizada donde importa más la probabilidad calibrada que el texto producido. El repo ocupa 53,8 GB y los metadatos del Hub declaran 26.895.998.464 parámetros de pesos completos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3.5 text, según tag `qwen3_5_text`); no se detalla si es denso o MoE en la información disponible |
-| Parámetros totales | 26.895.998.464 (~26,9 mil millones) |
-| Parámetros activos | No disponible |
+| Arquitectura | Transformer (tipo `qwen3_5_text`, según los tags del Hub); detalles internos no disponibles |
+| Parametros totales | 26.895.998.464 (pesos completos según metadatos del Hub) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (el modelo se publica en BF16; no se listan cuantizaciones oficiales) |
+| Tipos de cuantizacion | No disponible (el repo distribuye pesos en BF16; no se listan variantes cuantizadas) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-| Pipeline declarado | text-classification |
-| Tamaño del repositorio | 53,8 GB |
-| Modelo base | Qwen/Qwen3.8-27B (finetune) |
+| Formato de pesos | Safetensors (BF16) |
 
 ## Arquitectura y entrenamiento
 
-ColdSnow-Qwen3.8-27B es un ajuste fino fusionado en BF16 sobre Qwen/Qwen3.8-27B, con arquitectura transformer de tipo texto (el tag del Hub indica `qwen3_5_text`). El autor no documenta en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF, DPO o supervisión directa. Tampoco se detalla el tamaño o la naturaleza del conjunto de ajuste.
+El modelo es un fine-tune con fusión de pesos (merged BF16) sobre Qwen/Qwen3.8-27B. La información disponible no detalla la arquitectura interna más allá de la familia `qwen3_5_text` indicada en los tags, ni el número de tokens de entrenamiento, la composición del dataset o si se emplearon técnicas de alineación como RLHF o DPO.
 
-La innovación técnica principal no está en la arquitectura, sino en la interfaz de inferencia: el modelo ejecuta un único forward pass de prefill con el modo thinking desactivado (`enable_thinking=False`), añade el prefijo final `"Answer:\n"` y lee los logits en la última posición (`logits_to_keep=1`) para construir la distribución sobre las opciones candidatas, sin generar ningún token. Sobre esas probabilidades se aplica una calibración post-hoc por tipo de decisión (temperatura específica por esquema) almacenada en `calibration.json`, lo que corrige el sesgo de confianza del modelo base. El autor declara explícitamente que no se utilizaron ítems de JevBench, ni públicos ni sellados, durante el ajuste ni la calibración.
+La innovación principal es la interfaz de inferencia: una única pasada de prefill con `enable_thinking=False`, un prefijo final `"Answer:\n"` y lectura de logits con `logits_to_keep=1`, de modo que no se generan tokens (`output_tokens = 0`). Sobre esa distribución se aplican temperaturas de calibración por tipo de tarea (`choice`, `noul`, `score`) definidas en `calibration.json`. El autor declara que no se utilizaron ítems de JevBench ni en el ajuste ni en la calibración, lo que evita contaminación del benchmark declarado.
 
 ## Capacidades
 
-- Decisión probabilística tipada en tres esquemas: `choice` (elección entre candidatos), `noul` (decisión binaria) y `score` (puntuación ordinal).
-- Salida calibrada: distribuciones de probabilidad con error de calibración bajo (ECE de 0,014 a 0,027 en el conjunto de validación).
-- Inferencia en un único forward pass sin generación de tokens (`output_tokens = 0`), lo que elimina la latencia de decodificación.
-- Lectura directa de logits con top-64 logprobs soportada en el servidor vLLM recomendado.
-- Interfaz compatible con JevBench/TypeSafe mediante un shim HTTP (`/v1/systemone`) y un adaptador en proceso (`Qwen38JevAdapter`).
-- No se documentan capacidades de generación de texto libre, código, matemáticas, visión, audio, tool calling ni agentes multi-paso; el modelo está orientado exclusivamente a la tarea de decisión.
+- Clasificación de texto y decisión entre opciones candidatas (`choice`) en una sola pasada de prefill.
+- Evaluación binaria con banda de abstención (`noul`), con umbrales 0.20/0.80 en la métrica JevCC.
+- Puntuación ordinal (`score`) con métrica de error absoluto medio ordinal (MAE).
+- Salida probabilística calibrada (temperaturas por tipo aplicadas a posteriori).
+- Consistencia ante paráfrasis: 0,972 en el conjunto de 36 pares evaluado.
+- Integración con vLLM mediante prefix caching y un shim `/v1/systemone` compatible con TypeSafe/JevBench.
+- Adaptador directo en proceso (`Qwen38JevAdapter`) con `logits_to_keep=1` y verificación de conformidad sin violaciones ni avisos.
+- No se documentan capacidades de generación libre, tool calling, agentes, visión ni audio.
 
 ## Casos de uso
 
-- Enrutamiento de consultas en un sistema multi-agente: el modelo evalúa en una sola pasada qué agente o herramienta debe atender una petición (`choice`), con probabilidades calibradas que permiten fijar umbrales de derivación a revisión humana cuando la confianza es baja.
-- Clasificación binaria de contenido en pipelines de moderación: el esquema `noul` ofrece una decisión binaria con ECE de 0,0141 en validación, adecuada para filtrar lotes grandes con latencia mínima al no generar tokens.
-- Puntuación ordinal de calidad (por ejemplo, relevancia de resultados de búsqueda o calidad de respuestas): el esquema `score` devuelve una distribución sobre niveles ordinales con RPS de 0,0844 en el slice de benchmark, útil para reordenar candidatos.
-- Triaje de tickets de soporte: el modelo asigna cada ticket a una categoría o prioridad en un único prefill, integrándose en un shim HTTP compatible con la API de JevBench y evitando el coste de un LLM generativo.
-- Evaluación automática de respuestas de otros modelos: dado un par pregunta-respuesta y una rúbrica, el modelo emite una puntuación calibrada que puede agregarse en pipelines de evaluación continua sin generar texto explicativo.
-- Control de calidad en producción con presupuesto de latencia estricto: al requerir solo un prefill y soportar prefix caching en vLLM, el modelo puede servir decisiones síncronas dentro de flujos de petición-respuesta donde un modelo generativo excedería el SLA.
-- Detección de abstención o "no sé": el esquema `noul` y la masa de vocabulario de candidatos (superior a 0,99 en validación) permiten distinguir decisiones firmes de casos ambiguos que conviene escalar.
+- Enrutamiento de peticiones con probabilidad calibrada: leer directamente la distribución sobre un conjunto de rutas candidatas (`choice`) permite decidir con un umbral de confianza y derivar a revisión humana cuando la probabilidad es baja, gracias a la calibración por temperatura incluida.
+- Moderación con abstención explícita: la tarea `noul` con banda 0.20/0.80 permite clasificar contenido como aceptable o no aceptable y abstenerse cuando la confianza cae en la zona intermedia, reduciendo falsos positivos en producción.
+- Puntuación automática de respuestas o ítems: la tarea `score` con MAE ordinal de 0,1359 sirve para evaluar rúbricas en plataformas educativas o de anotación, donde se necesita una nota en escala ordinal y no texto explicativo.
+- Control de calidad en pipelines de anotación: el modelo actúa como decisor rápido (`output_tokens = 0`) para validar etiquetas existentes y marcar desacuerdos antes de publicar datasets.
+- Evaluación de robustez semántica: la consistencia ante paráfrasis de 0,972 permite usarlo como comprobador de que dos formulaciones equivalentes de una pregunta producen la misma decisión.
+- Puerta de seguridad en agentes: integrado como shim `/v1/systemone` sobre vLLM, puede decidir si una acción propuesta por un agente se aprueba, se rechaza o se escala, con coste prácticamente nulo en tokens de salida.
+- Selección de variantes en experimentación A/B: la tarea `choice` con calibración (Brier 0,2482 en el corte de 450 ítems) permite asignar probabilidades a variantes candidatas y priorizar pruebas.
 
 ## Benchmarks y rendimiento
 
-El autor publica resultados en un slice de benchmark retenido de 450 ítems (temperatura T=1,0 sin calibrar) comparando el modelo base con el ajuste fino:
+Corte de validación reservado (450 ítems, temperatura bruta T=1.0), base frente a ColdSnow-Qwen3.8-27B:
 
-| Esquema | Precisión (base → ajustado) | Error de calibración (base → ajustado) | Tasa de cambio (base → ajustado) | Masa mínima de vocabulario de candidatos |
+| Esquema | Exactitud (base → fine-tune) | Error de calibración (base → fine-tune) | Tasa de cambio (base → fine-tune) | Masa mínima de vocabulario candidato |
 |---|---:|---:|---:|---:|
-| CHOICE | 80,0 % → 83,3 % (+3,3 pts) | Brier 0,2818 → 0,2482 (−11,9 %) | 18,7 % → 8,0 % (−10,7 pts) | 0,495 → 0,998 |
-| NOUL | 58,0 % → 78,0 % (+20,0 pts) | Brier 0,5897 → 0,3623 (−38,6 %) | 8,7 % → 3,3 % (−5,3 pts) | 0,777 → 0,995 |
-| SCORE | 46,7 % → 62,7 % (+16,0 pts) | RPS 0,1145 → 0,0844 (−26,3 %) | 32,7 % → 10,7 % (−22,0 pts) | 0,699 → 0,999 |
+| CHOICE | 80,0% → 83,3% (+3,3 pts) | Brier 0,2818 → 0,2482 (−11,9%) | 18,7% → 8,0% (−10,7 pts) | 0,495 → 0,998 |
+| NOUL | 58,0% → 78,0% (+20,0 pts) | Brier 0,5897 → 0,3623 (−38,6%) | 8,7% → 3,3% (−5,3 pts) | 0,777 → 0,995 |
+| SCORE | 46,7% → 62,7% (+16,0 pts) | RPS 0,1145 → 0,0844 (−26,3%) | 32,7% → 10,7% (−22,0 pts) | 0,699 → 0,999 |
 
-Resumen de calibración en un conjunto de validación disjunto de 1.199 ítems retenidos:
+Partición pública oficial de JevBench (231 ítems no vistos: easy + original + hard):
 
-| Esquema | Precisión | ECE (10 bins) | Masa de vocabulario de candidatos (media / mínima) |
-|---|---:|---:|---:|
-| CHOICE | 87,5 % | 0,0240 | 0,9997 / 0,9919 |
-| NOUL (binario) | 92,0 % | 0,0141 (sin calibrar) | 0,9994 / 0,9969 |
-| SCORE | 64,8 % | 0,0271 | 0,9996 / 0,9967 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Corte | N | Exactitud base → fine-tune | Brier base → fine-tune | ECE fine-tune (con escalado de temperatura) |
+|---|---:|---:|---:|---:|
+| Global | 231 | 0,853 → 0,900 (+4,8%) | 0,1972 → 0,1445 (bruto 0,1444) | 0,0304 (bruto 0,0270) |
+| tier/easy | 48 | 1,000 → 1,000 | 0,0021 → 0,0000 | 0,0009 (bruto 0,0015) |
+| tier/original | 72 | 0,958 → 0,986 (+2,8%) | 0,0787 → 0,0277 | 0,0259 (bruto 0,0295) |
+| tier/hard | 111 | 0,721 → 0,802 (+8,1%) | 0,3584 → 0,2829 | 0,0507 (bruto 0,0431) |
+| type/choice | 139 | 0,892 → 0,892 | 0,1663 → 0,1370 | 0,0415 (bruto 0,0382) |
+| type/noul (binario) | 74 | 0,784 → 0,905 (+12,2%) | 0,2606 → 0,1595 | 0,0648 (bruto 0,0532) |
+| type/score | 18 | 0,833 → 0,944 (+11,1%) | 0,1749 → 0,1413 | 0,1129 (bruto 0,1146) |
+| Consistencia ante paráfrasis | 36 pares | 0,917 → 0,972 (35/36) | — | — |
+| MAE ordinal (score) | 18 | 0,1457 → 0,1359 | — | — |
+| Banda 0,20/0,80 de noul (JevCC) | 74 | Exactitud en banda 0,581 → 0,676 (abstención 40,5% → 31,1%) | JevCC +16,22 → +35,14 | — |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 54 GB solo para pesos (26,9 mil millones de parámetros a 2 bytes), más overhead de KV cache y activaciones; el repositorio ocupa 53,8 GB en disco.
-- GPU recomendadas: una GPU con 80 GB (A100 80GB, H100 80GB) permite cargar el modelo en BF16 con margen para contexto y prefix caching. En GPUs de 48 GB no cabe en BF16 sin cuantización.
-- GPU de consumo: no cabe en GPUs de consumo en BF16; requeriría cuantización a 8 o 4 bits (no se ofrecen versiones cuantizadas oficiales en la información disponible), lo que podría situarlo en el rango de 24 GB (RTX 3090/4090) con cuantización de 8 bits, aunque no está verificado por el autor.
-- Despliegue: el autor documenta vLLM con `--dtype bfloat16 --enable-prefix-caching --max-logprobs 64`, más un shim HTTP (`shim.py`) que aplica `calibration.json` y expone `/v1/systemone`. También hay un adaptador en proceso (`jevbench_adapter.py`, clase `Qwen38JevAdapter`) con `logits_to_keep=1`. No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no se publican cifras concretas; al no generar tokens, la latencia equivale a un único prefill y el throughput es sustancialmente mayor que el de un modelo generativo del mismo tamaño.
+- VRAM estimada: con 26.895.998.464 parámetros en BF16, el peso completo ocupa aproximadamente 53,8 GB, lo que exige más de 60 GB de VRAM para cargar el modelo sin cuantizar; el repo ocupa 53,8 GB en total.
+- GPU recomendadas para BF16 completo: A100 80 GB, H100 80 GB o configuraciones multi-GPU equivalentes. No se dispone de estimaciones oficiales para cuantizaciones más agresivas.
+- GPU de consumo: no cabe en tarjetas de consumo de 24 GB (RTX 4090) en BF16; no se publican variantes cuantizadas que permitan confirmar si cabría en ese rango.
+- Opciones de despliegue: el autor documenta vLLM con `--dtype bfloat16`, `--enable-prefix-caching` y `--max-logprobs 64`, más un shim `/v1/systemone` compatible con JevBench/TypeSafe, y un adaptador directo en proceso (`Qwen38JevAdapter`) con `logits_to_keep=1`. No se documentan despliegues con llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; la interfaz de un solo prefill con `output_tokens = 0` evita la fase de decodificación, pero no se publican cifras medidas.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada. La única referencia directa es el modelo base:
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ColdSnow-Qwen3.8-27B | 26.895.998.464 | No disponible | Decisión tipada en una pasada (choice/noul/score) con calibración | Apache 2.0 | Hugging Face (74 descargas, 0 likes) |
+| Qwen/Qwen3.8-27B (base) | 26.895.998.464 (según este fine-tune) | No disponible | Modelo de texto general | No disponible en esta búsqueda | Hugging Face |
+| Otros modelos de clasificación/calibración de tamaño similar | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-| Modelo | Parámetros | Contexto | Precisión CHOICE (slice 450) | Licencia | Disponibilidad |
-|---|---:|---|---:|---|---|
-| ColdSnow-Qwen3.8-27B | ~26,9 B | No disponible | 83,3 % | Apache 2.0 | Hugging Face (0 descargas, 0 likes) |
-| Qwen/Qwen3.8-27B (base) | No disponible | No disponible | 80,0 % | No disponible | Hugging Face |
-| Otros modelos de decisión calibrada | No disponible | No disponible | No disponible | No disponible | No disponible |
+Los únicos datos comparativos disponibles en la información proporcionada son las métricas base frente a fine-tune del propio Qwen/Qwen3.8-27B en JevBench. No se han localizado otras alternativas comparables con datos verificables.
 
 ## Limitaciones y advertencias
 
-- El modelo no está diseñado para generar texto: cualquier uso como LLM conversacional o de código queda fuera de su interfaz documentada.
-- La precisión en el esquema `score` es la más baja (64,8 % en validación, 62,7 % en el slice de benchmark), por lo que las decisiones de puntuación ordinal son menos fiables que `choice` o `noul`.
-- Los benchmarks publicados provienen de un slice pequeño (450 ítems) y de un conjunto de validación propio del autor; no hay evaluación independiente ni comparación con modelos de terceros.
-- El modelo tiene 0 descargas y 0 likes en el Hub y fue creado en diciembre de 2026, sin historial de uso en producción; conviene tratarlo como experimental.
-- No se documentan sesgos conocidos, idiomas soportados ni longitud de contexto; la ausencia de esta información impide evaluar riesgos de sesgo lingüístico o de truncamiento.
-- La calibración depende de aplicar correctamente `calibration.json` por esquema; usar el modelo sin el shim o el adaptador produce probabilidades sin calibrar (T=1,0), con el consiguiente aumento del error de calibración.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.8-27B tiene su propia licencia y condiciones que deben verificarse antes de desplegar; no se detallan en la información disponible.
-- El autor declara ausencia de contaminación con JevBench, pero no se aporta metodología de verificación independiente.
+- El modelo está diseñado para emitir decisiones sobre candidatos, no texto libre; no debe emplearse como generador conversacional.
+- Toda la bondad declarada se mide en JevBench y en un corte interno de 450 ítems; el tamaño de varios cortes es pequeño (score: 18 ítems; paráfrasis: 36 pares), por lo que la variabilidad estadística es alta.
+- El ECE en `type/score` (0,1129) y en `type/noul` (0,0648) es notablemente peor que el global (0,0304): la calibración no es uniforme entre tipos de decisión.
+- La abstención en la banda 0,20/0,80 sigue siendo del 31,1% de los casos de noul, lo que implica un volumen considerable de casos que requieren tratamiento externo.
+- No se documentan sesgos, idiomas soportados ni evaluación fuera del dominio JevBench; el uso multilingüe no está verificado.
+- La interfaz depende de detalles concretos de inferencia (`enable_thinking=False`, prefijo `"Answer:\n"`, `logits_to_keep=1`, `--max-logprobs 64`); un cambio en el servidor de inferencia que altere el prefill o el acceso a logits puede invalidar la calibración.
+- Aunque la licencia Apache 2.0 permite uso comercial, el modelo base no se distribuye en esta ficha y no se ha verificado si existen restricciones adicionales heredadas del modelo base.
+- El proyecto es de un único autor, con 74 descargas y 0 likes; no hay señales públicas de mantenimiento, tests externos ni soporte comunitario.
+- No se proporcionan datos de contexto máximo: los prompts largos pueden truncarse sin aviso documentado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/EduardoMora/ColdSnow-Qwen3.8-27B
+- Modelo en Hugging Face: https://huggingface.co/EduardoMora/ColdSnow-Qwen3.8-27B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- No se han encontrado en la información disponible enlaces adicionales a papers, blogs, repositorios o demos.
+- No se han encontrado en la búsqueda web otros enlaces (paper, repositorio, blog o demo) asociados a este modelo.

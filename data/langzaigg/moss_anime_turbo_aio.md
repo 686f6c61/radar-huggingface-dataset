@@ -2,88 +2,101 @@
 
 ## Resumen
 
-MOSS Anime Turbo AIO v2.0s es un ajuste fino no oficial de MOSS-Image, un transformer de difusion (DiT) para generacion de imagenes texto-a-imagen, orientado a estilo anime y publicado por el usuario Langzaigg. El modelo parte de `OpenMOSS-Team/MOSS-Image-SFT` y se distribuye como ficheros `safetensors` de un solo componente: unicamente los pesos del DiT, sin el codificador de texto ni el VAE.
+MOSS Anime Turbo AIO v2.1 es un modelo de difusion de imagenes (text-to-image) orientado al estilo anime, desarrollado por el usuario Langzaigg como un fine-tune no oficial de la familia MoE DiT de MOSS-Image, partiendo del checkpoint OpenMOSS-Team/MOSS-Image-SFT. Emplea una arquitectura de Diffusion Transformer con recetas de destilacion de pocos pasos (turbo) y se distribuye en formato de archivo unico safetensors para ComfyUI, con tres variantes estilisticas: general, painterly (v2.1m) y cel-shading (v2.1s).
 
-La version v2.0s integra en los pesos, a fuerza completa, un adaptador turbo (modelo de pocos pasos) y un adaptador con sesgo NSFW, de modo que no requiere LoRA en tiempo de ejecucion ni parches de reasignacion QKV. Se ofrece en dos formatos: BF16 (9,47 GiB) e INT8 ConvRot (5,04 GiB), este ultimo con cuantizacion por filas y grupo de 256 para 168 proyecciones de las capas del transformer, manteniendo normas, embedders, capas de modulacion y cabezas de salida en BF16.
+El modelo resuelve la generacion rapida de ilustraciones anime mediante sampling de 8 pasos con CFG 1.0, ademas de ofrecer modos de layout estructurado, tags y referencia de imagen. Su relevancia actual radica en que permite ejecutar un DiT de gran tamano en bf16 o en int8 ConvRot (5,04 GiB por archivo) sobre hardware de consumo, integrándose en flujos de ComfyUI y en el nodo ComfyUI-AnimaFlow con seleccion de variante en tiempo de peticion.
 
-Su relevancia practica radica en que permite generar imagenes anime en 8 pasos con CFG 1.0 en ComfyUI, reduciendo coste de inferencia y memoria frente al modelo base, y se acompaña de un flujo de trabajo y una API HTTP en el repositorio ComfyUI-AnimaFlow del mismo autor.
+Es una publicacion reciente (noviembre de 2026, ultima actualizacion en diciembre de 2026) con 4.285 descargas y 2 likes, licencia Apache 2.0 y un repositorio de 88,8 GB que conserva versiones anteriores (v1.2, v1.3, v2.0). Al tratarse de un modelo solo de pesos DiT, requiere text encoder Qwen3.5-9B INT8 y un VAE FLUX.2.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion transformer (DiT) de MOSS-Image, ajustado con full-finetune |
-| Parametros totales | no disponible (el fichero BF16 del DiT ocupa 10.164.656.214 bytes, 9,47 GiB) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 e INT8 ConvRot (row-wise INT8 con escalas FP32, group size 256) |
-| Idiomas soportados | no disponibles (prompts recomendados en ingles; el chino tambien funciona) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (diffusion-single-file, solo componente DiT) |
+| Arquitectura | Diffusion Transformer (DiT), variante turbo de pocos pasos; base MOSS-Image |
+| Parametros totales | no disponible (168 capas de proyeccion en formato INT8 ConvRot) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (modelo text-to-image sin contexto textual declarado) |
+| Tipos de cuantizacion | INT8 ConvRot (por defecto) y BF16 |
+| Idiomas soportados | Prompts en ingles recomendado; chino soportado; lista de idiomas no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (diffusion-single-file); solo DiT |
+| Tamano por archivo v2.1 INT8 ConvRot | 5.413.692.248 bytes (5,04 GiB) |
+| Steps recomendados | 8 (rango 4-10) |
+| Sampler / scheduler / CFG | euler / simple / 1,0 |
+| Shift | 5 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de difusion (DiT) derivado de MOSS-Image. El autor indica que v2.0s se construye sobre un ajuste fino comunitario de anime de MOSS-Image en BF16 con 379 tensores, al que se incorporan directamente en los pesos un adaptador turbo a fuerza completa y un adaptador orientado a NSFW. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO.
+La arquitectura es un Diffusion Transformer (DiT) de la familia MOSS-Image, adaptada mediante una receta turbo que reduce el numero de pasos de sampling a 8 con CFG 1,0. Los archivos son exclusivamente DiT ("DiT-only"): los componentes Turbo y LoRA de estilo ya estan fusionados en los pesos, por lo que no deben apilar LoRAs Turbo adicionales en inferencia. En la variante INT8 ConvRot se cuantizan rowwise a INT8 con escalas FP32 y tamano de grupo 256 las proyecciones de 168 capas transformer; las norm, embedders, modulaciones y cabezas de salida permanecen en BF16. La variante BF16 se distribuye en paralelo.
 
-La innovacion tecnica destacable es la cuantizacion INT8 ConvRot: 168 matrices de proyeccion de las capas del transformer se almacenan en INT8 por filas con escalas FP32 y tamano de grupo 256, mientras que normas, embedders, capas de modulacion y cabezas de salida permanecen en BF16. Esto reduce aproximadamente a la mitad el tamano de descarga y la memoria del DiT respecto a BF16. El modelo funciona como few-step: el autor recomienda 8 pasos (rango 4-10) con sampler `euler`, scheduler `simple` y CFG 1.0, y advierte de no superar 10-12 pasos.
+No se han publicado en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF/DPO; el modelo base (OpenMOSS-Team/MOSS-Image-SFT) procede de la familia MOSS-Image. Se han publicado tres variantes v2.1 con preentrenamiento de estilo diferenciado (general, painterly y cel-shading), compartiendo prompts y workflow. La integracion recomendada es el flujo de tres nodos `UNETLoader` + `CLIPLoader` + `VAELoader` en ComfyUI, con text encoder Qwen3.5-9B INT8 (`mossImage_sft_txt_int8.safetensors`) y VAE FLUX.2 (`flux2-vae.safetensors`).
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen en estilo anime, con prompts hibridos: bloque estructurado de etiquetas seguido de una frase en lenguaje natural (`nltags`).
-- Generacion en pocos pasos (few-step): preset rapido de 4 pasos y calidad final recomendada en 8 pasos.
-- Control de estilo e identidad mediante prefijos de artista, serie y personaje (`@<artist>, <series>, <character>`).
-- Composicion de escenas con varios personajes, indicando posicion relativa (izquierda/derecha) y acciones en clausulas separadas.
-- Modo Layout con `summary` e `items` en cajas para colocacion precisa y puntos de contacto, con marcado de pertenencia ("Belongs to the same person").
-- Etiquetas de calificacion (`safe`, `sensitive`, `nsfw`, `explicit`) para modular el sesgo del resultado; el autor indica que la salida por defecto tiende mas a NSFW que el SFT oficial.
-- Soporte de resoluciones alrededor de 1 MP con ancho y alto divisibles por 16.
-- No se documentan en la informacion disponible capacidades de tool calling, agentes, vision de entrada, audio ni modo de razonamiento.
+- Generacion de imagenes anime text-to-image con prompt hibrido: bloque de tags estructurados seguido de una frase `nltags` en lenguaje natural (ingles recomendado; chino funcional).
+- Variantes de estilo seleccionables: general (2.1), painterly (2.1m) y cel-shading (2.1s), tambien controlables con tags `cel shading` o `painterly shading` en la variante general.
+- Tres variantes comparten workflow, defaults de sampling y modos de operacion.
+- Modo Layout con `summary` y `items` en caja (estructura de composicion).
+- Modos de imagen de referencia (reference-image modes).
+- Prompt negativo vacio por defecto; uso de tag `safe` para salida SFW conservadora.
+- Sampling rapido: 8 pasos con rango 4-10, CFG 1,0, denoise 1,0 en text-to-image.
+- Integracion en ComfyUI y en ComfyUI-AnimaFlow con seleccion de variante global, por peticion (`/moss/generate` y herramienta MCP `generate_moss_image`) y endpoint `GET /moss/info`.
+- No soporta (o no esta publicado): tool calling, agentes, razonamiento multi-paso, vision, audio, thinking mode.
 
 ## Casos de uso
 
-- Generacion de ilustraciones anime en produccion con ComfyUI: el flujo de tres componentes (`UNETLoader` + `CLIPLoader` con tipo `moss_image` + `VAELoader`) permite integrar el DiT en pipelines existentes; con 8 pasos y CFG 1.0 el coste por imagen es bajo.
-- Prototipado rapido de conceptos visuales: el preset de 4 pasos sirve para explorar composiciones y paletas antes de lanzar la generacion final a 8 pasos.
-- Automatizacion via API HTTP y MCP: el repositorio ComfyUI-AnimaFlow incluye API HTTP e integracion MCP, lo que permite exponer la generacion como servicio para herramientas de terceros o agentes.
-- Ilustracion de personajes consistentes: el prefijo de identidad (`@<artist>, <series>, <character>`) y las clausulas separadas por personaje permiten mantener rasgos y estilo entre distintas imagenes de una misma serie.
-- Escenas con interacciones y composicion controlada: el modo Layout con `summary` e `items` en cajas resulta adecuado para escenas donde importa la posicion de objetos y el contacto entre personajes (por ejemplo, servir te o atar una bufanda).
-- Despliegue con memoria limitada: la variante INT8 ConvRot (5,04 GiB) reduce a la mitad la memoria del DiT respecto a BF16, lo que facilita ejecutar el modelo en equipos con GPU de gama alta de consumo.
-- Generacion de material con sesgo NSFW controlado: el adaptador integrado permite obtener ese sesgo por defecto, y la etiqueta `safe` en el prompt se usa para forzar una salida mas conservadora.
+- Generacion de ilustraciones anime en estudio independiente: el modelo produce imagenes con 8 pasos y CFG 1,0 partiendo de un prompt con tags estructurados y frase nltags, lo que reduce el tiempo de iteracion en comparacion con modelos de sampling tradicional de 30-50 pasos.
+- Creacion de assets para videojuegos o novelas visuales: la variante cel-shading (2.1s) o painterly (2.1m) permite mantener consistencia estilistica entre lotes, compartiendo el mismo workflow y los mismos defaults de sampling.
+- Pipelines automatizados en ComfyUI: el nodo ComfyUI-AnimaFlow permite lanzar generaciones via HTTP (`/moss/generate`) o MCP (`generate_moss_image`), seleccionando la variante con el campo `moss_variant` sin cambiar el sampler.
+- Prototizado de portadas y carteles: el modo Layout (`summary` + `items` en caja) ayuda a componer elementos estructurados en la imagen.
+- Edicion/referencia asistida: los modos de imagen de referencia sirven para mantener un personaje o paleta fija en una serie de imagenes, util en webs de personajes o merchandising.
+- Despliegue en GPU de consumo: los archivos INT8 ConvRot (5,04 GiB) pueden cargarse en GPUs de gama alta de consumo mediante el flujo UNETLoader + CLIPLoader + VAELoader de ComfyUI, para generacion local sin dependencia de la nube.
+- Experimentacion comparativa entre versiones: el repositorio conserva v1.2, v1.3, v2.0m y v2.0s, lo que permite hacer rollback o comparar entre recetas y estilos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de FID, CLIP score, aesthetics score ni comparativas cuantitativas en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el DiT: aproximadamente 5 GiB en INT8 ConvRot y 9,5 GiB en BF16, segun el tamano de los ficheros. A esto hay que sumar el codificador de texto Qwen3.5-9B en INT8 (`mossImage_sft_txt_int8.safetensors`) y el VAE FLUX.2 (`flux2-vae.safetensors`), cuyos requisitos de memoria no se detallan en la informacion disponible.
-- GPU recomendadas: no se especifican modelos concretos en la informacion disponible.
-- Cabe en GPU de consumo: el autor no lo confirma explicitamente; por tamano de pesos, la variante INT8 ConvRot es la opcion indicada para entornos con memoria ajustada, mientras que BF16 se reserva para cuando prima la precision.
-- Opciones de despliegue: ComfyUI con soporte MOSS-Image (flujo `UNETLoader` + `CLIPLoader` + `VAELoader`), y ComfyUI-AnimaFlow para flujo de trabajo, API HTTP y MCP. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El autor indica que 4 pasos es el preset rapido y 8 pasos el valor por defecto para calidad final, sin cifras de tiempo.
+- Los archivos DiT v2.1 INT8 ConvRot ocupan 5.04 GiB cada uno; el BF16 tiene aproximadamente el doble de tamano (no se indica cifra exacta en la informacion disponible).
+- Componentes obligatorios adicionales: text encoder Qwen3.5-9B INT8 (`mossImage_sft_txt_int8.safetensors`) y VAE FLUX.2 (`flux2-vae.safetensors`), que suman memoria adicional no cuantificada en la model card.
+- El repositorio completo ocupa 88,8 GB en disco por la retencion de versiones previas (v1.2, v1.3, v2.0m, v2.0s).
+- La model card indica que INT8 ConvRot consume aproximadamente la mitad de memoria DiT que BF16, lo que reduce el requisito de VRAM.
+- No se especifican GPUs minimas ni recomendadas (A100, H100, RTX 4090, etc.) en la informacion disponible.
+- Despliegue: ComfyUI con soporte MOSS-Image y flujo `UNETLoader + CLIPLoader + VAELoader`; no usar `CheckpointLoaderSimple`. Integracion adicional con ComfyUI-AnimaFlow.
+- No hay datos de throughput (iteraciones por segundo) ni latencia por imagen en la informacion disponible.
+- No se menciona soporte en vLLM, llama.cpp u Ollama: al ser un modelo de difusion, no son aplicables estos runners.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|---|
-| Langzaigg/moss_anime_turbo_aio v2.0s | DiT texto-a-imagen (anime, few-step) | no disponible (DiT BF16 9,47 GiB) | no disponible | apache-2.0 | Adaptadores turbo y NSFW integrados; solo componente DiT |
-| OpenMOSS-Team/MOSS-Image-SFT | DiT texto-a-imagen (base) | no disponible | no disponible | no disponible | Modelo base oficial; sin adaptador turbo integrado |
-| Otras alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se han proporcionado datos comparativos |
+No se dispone de datos comparativos publicados en la informacion disponible con otros modelos anime text-to-image de similar arquitectura o tamano. La unica comparacion interna es entre variantes del propio repositorio:
+
+| Variante | Estilo | Formato | Tamano | Licencia |
+|---|---|---|---|---|
+| v2.1 | General | INT8 ConvRot / BF16 | 5,04 GiB (INT8) | Apache 2.0 |
+| v2.1m | Painterly | INT8 ConvRot / BF16 | 5,04 GiB (INT8) | Apache 2.0 |
+| v2.1s | Cel-shading | INT8 ConvRot / BF16 | 5,04 GiB (INT8) | Apache 2.0 |
+| v2.0m | Painterly | INT8 ConvRot | no disponible | Apache 2.0 |
+| v2.0s | Cel-shading | BF16 / INT8 ConvRot | no disponible | Apache 2.0 |
+| v1.3 | General | BF16 / INT8 ConvRot | no disponible | Apache 2.0 |
+| v1.2 | General | BF16 / INT8 ConvRot | no disponible | Apache 2.0 |
 
 ## Limitaciones y advertencias
 
-- Es un ajuste fino no oficial: el autor lo declara explicitamente como derivado comunitario, no soportado por OpenMOSS.
-- Sesgo NSFW: el adaptador NSFW esta integrado a fuerza completa y la salida por defecto tiende mas a NSFW que el SFT oficial; para uso comercial o publico conviene fijar la etiqueta `safe` en el prompt.
-- Riesgo de alucinacion visual y de artefactos propios de modelos de difusion: no se documentan evaluaciones cuantitativas de fidelidad al prompt.
-- El repositorio contiene solo el DiT: no funciona sin descargar por separado el codificador Qwen3.5-9B en INT8 y el VAE FLUX.2. No debe cargarse con `CheckpointLoaderSimple`.
-- Requiere una version actual de ComfyUI con soporte MOSS-Image; versiones antiguas no son compatibles.
-- Limite de pasos: no se recomienda superar 10-12 pasos en este peso few-step.
-- Restricciones de resolucion: alrededor de 1 MP y dimensiones divisibles por 16.
-- Licencia apache-2.0 en este repositorio, pero la licencia y condiciones del modelo base `OpenMOSS-Team/MOSS-Image-SFT` no se detallan en la informacion disponible y deben verificarse antes de uso comercial.
-- Idiomas: no se declaran idiomas soportados; el autor recomienda prompts en ingles y acepta chino.
-- El repositorio ocupa 56,9 GB porque conserva las versiones v1.2, v1.3 y v2.0s en BF16 e INT8; conviene descargar solo el fichero necesario.
+- Es un modelo no oficial (fine-tune de terceros sobre MOSS-Image), por lo que el soporte y la calidad no estan garantizados por OpenMOSS-Team.
+- Riesgo de alucinacion visual y artefactos en prompts complejos o fuera de dominio anime; no hay evaluaciones cuantitativas publicadas.
+- Sesgos conocidos no documentados en la informacion disponible; el estilo anime puede heredar sesgos de estetica y representacion del dataset de entrenamiento.
+- No utilices `CheckpointLoaderSimple` con estos archivos DiT-only; requiere el flujo de tres nodos `UNETLoader + CLIPLoader + VAELoader`.
+- No apiles otro LoRA Turbo en inferencia: los componentes Turbo y los LoRA de estilo ya estan fusionados en los pesos.
+- La variante BF16 de v2.1 no estaba completamente subida en el momento de la model card referenciada; el repositorio conserva versiones previas para rollback.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base (OpenMOSS-Team/MOSS-Image-SFT) antes de produccion.
+- El idioma de prompt recomendado es ingles; el chino es soportado; no se han documentado otros idiomas.
+- No se especifican requisitos minimos de VRAM ni GPUs soportadas; conviene verificar en la practica el consumo del text encoder Qwen3.5-9B INT8 y del VAE FLUX.2.
+- Los SHA-256 publicados en la model card permiten verificar integridad de los archivos antes de desplegar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Langzaigg/moss_anime_turbo_aio
+- Hugging Face: https://huggingface.co/Langzaigg/moss_anime_turbo_aio
 - Modelo base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT
 - Repositorio ComfyUI-AnimaFlow: https://github.com/Langzaigg/ComfyUI-AnimaFlow
-- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada.

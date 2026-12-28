@@ -5,7 +5,7 @@
   "author": "Luminia-productions",
   "url": "https://huggingface.co/Luminia-productions/AETHOS-Shogun-20B-Apex-GGUF",
   "created_at": "2026-12-19T16:34:09.000Z",
-  "updated_at": "2026-12-25T15:43:16.000Z",
+  "updated_at": "2026-12-27T17:57:03.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -42,7 +42,7 @@
     "region:us"
   ],
   "likes": 4,
-  "downloads_30d": 6331,
+  "downloads_30d": 6366,
   "trending_score": 0,
   "parameters": 41416029312,
   "parameters_human": "41.42B",

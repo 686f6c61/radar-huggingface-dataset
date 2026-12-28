@@ -1,80 +1,102 @@
 # abliter8-ai/Gemma-4-12B-it-FITQ2-2.5bpw-FLARE
 
 ## Resumen
-Gemma-4-12B-it-FITQ2-2.5bpw-FLARE es un paquete de integracion cuantizada derivado de abliter8-ai/Gemma-4-12B-it-FITQ2-2.5bpw, que a su vez es una cuantizacion de un modelo Gemma 4 de 12B parametros en variante instruct. Lo publica el usuario abliter8-ai y esta orientado a la familia de herramientas HyperFlare, que combina un formato de cuantizacion denominado FITQ2 con un runtime de extension CUDA.
+Este modelo es una cuantizacion FITQ 2.0 a 2.5 bits por peso (bpw) del checkpoint `google/gemma-4-12B-it`, distribuida por el usuario `abliter8-ai` dentro de la coleccion FITQ2 Gemma 4. El modelo base es un modelo multimodal de Google de 11,96 mil millones de parametros que acepta texto, imagenes y audio como entrada, con una ventana de contexto de 262.144 tokens. La cuantizacion reduce el peso descargable a 6,82 GiB, lo que permite ejecutar un modelo de este tamano en GPU de consumo con 16 GB de VRAM.
 
-El paquete declara 331 proyecciones FITQ2 y un peso nativo de 6,764 GiB para los parametros cuantizados. Segun los metadatos del Hub, el repositorio almacena 2.622.094.384 parametros y ocupa 7,3 GB, lo que corresponde a una compresion aproximada de 2,5 bits por peso (bpw) sobre el modelo base de 12B.
+El repositorio concreto que nos ocupa no es solo una copia de pesos: es un kit de integracion (nombre en clave FLARE o Hyperflare) que incluye los fragmentos safetensors de FITQ 2.0, bibliotecas de kernels CUDA precompiladas (universales y ARM64) y parches de cargador para funcionar en arquitecturas NVIDIA Blackwell (SM120 y SM121a). Es relevante ahora porque demuestra una via practica de compresion extrema (trellis quantization) con aceleracion por kernels especificos, aunque a costa de una degradacion notable de calidad frente a cuantizaciones mas altas como 4.5 bpw.
 
-Su relevancia es metodologica mas que de rendimiento demostrado: el autor indica que la comparacion en B200 solo cubrio la primera entrada de atencion, una proyeccion feed-forward y la cabeza de salida frente a reconstruccion FP64, y que la generacion completa y el throughput con HyperFlare siguen sin verificarse. Es, por tanto, un kit de evaluacion experimental para quienes quieran probar cuantizacion sub-3 bits con el runtime FLARE.
+Conviene subrayar que la model card del propio autor recomienda, para tareas sensibles a la precision, la variante de 4.5 bpw (`Gemma-4-12B-it-FITQ2-4.5bpw`, con KLD 0.0703) en lugar de esta de 2.5 bpw, que presenta un KLD de 0.6411. La model card tambien indica que no hay ejecuciones registradas en su registro para este repositorio concreto, por lo que las cifras son heredadas de una revision anterior y deben tratarse como orientativas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | gemma4_unified (transformer, derivado de Gemma 4 12B instruct) |
-| Parametros totales | no disponible (modelo base de 12B; el repo almacena 2.622.094.384 parametros cuantizados) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FITQ2 a 2,5 bpw (331 proyecciones cuantizadas); formato exl3 |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (empaquetado HyperFlare; incluye extension CUDA, codigo fuente y parches de recipe) |
+| Arquitectura | Transformer multimodal (gemma4_unified); modelo base Gemma 4 12B de Google |
+| Parametros totales | 11,96 mil millones en el modelo base; 2.622.094.384 en los metadatos de pesos del Hub de esta cuantizacion |
+| Parametros activos | No aplica (no es un modelo MoE segun la informacion disponible) |
+| Longitud de contexto | 262.144 tokens (modelo base) |
+| Tipos de cuantizacion | FITQ 2.0 a 2,5 bpw con asignacion trellis (328 matrices); codigos fitq_fq2 (184), fitq_q2k3p5 (46), fitq_fq3 (44) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 (con enlace de licencia a Google Gemma 4) |
+| Formato de pesos | safetensors (shards FITQ 2.0) + bibliotecas CUDA `.so` + parches de cargador |
 
 ## Arquitectura y entrenamiento
-El modelo deriva de Gemma 4 12B en variante instruct (sufijo `-it`), transformado mediante un proceso de abliteration en el repositorio padre `abliter8-ai/Gemma-4-12B-it`. Sobre ese checkpoint se aplico una cuantizacion FITQ2 con asignacion de 2,5 bits por peso, que reduce los pesos nativos a 6,764 GiB frente a los aproximadamente 24 GB en BF16 de un modelo de 12B. El paquete FLARE anade una extension CUDA y parches de recipe para ejecutar las proyecciones FITQ2 en el runtime HyperFlare.
+El modelo base es un transformer multimodal de Google (identificado en los metadatos como `gemma4_unified`) con 11,96 mil millones de parametros, que procesa entradas de texto, imagen y audio. No se han proporcionado detalles sobre la composicion del dataset de entrenamiento, el numero de tokens vistos, ni si se aplicaron tecnicas como RLHF o DPO para el checkpoint `-it`. Tampoco se documentan innovaciones especificas de arquitectura interna mas alla de la declaracion de pipeline `image-text-to-text` y la naturaleza multimodal.
 
-No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens, la composicion del corpus ni si hubo fases de RLHF o DPO en el modelo original. El autor advierte de que la codificacion nativa FITQ2 puede alterar la calidad y de que las metricas de perplejidad y KL del checkpoint padre solo aplican a ese checkpoint, no a esta transformacion FLARE. La validacion numerica publicada se limita a tres proyecciones (primera entrada de atencion, una proyeccion feed-forward y la cabeza de salida) comparadas contra reconstruccion FP64 en una GPU B200.
+La innovacion tecnica destacable reside en la capa de cuantizacion. FITQ (Fewest-Instruction Trellis Quantisation) es un formato y cuantizador abierto desarrollado por Morrowmake (especificacion del formato bajo CC BY 4.0 y cuantizador bajo Apache-2.0). Utiliza codificacion trellis en lugar del redondeo peso a peso de los cuantizadores clasicos, asignando codigos de forma conjunta sobre bloques de matrices. El kit FLARE en concreto anade bibliotecas CUDA optimizadas (opt2) para las arquitecturas SM120/SM121a de NVIDIA Blackwell, con comprobaciones de paridad en proyecciones SM120, `1.283,0 GB/s` de ancho de banda efectivo en RTX 5070 Ti y `495,9 GB/s` en DGX Spark GB10 con cero derrames (spills) de registros. El repositorio no es un archivo `.flare` autonomo, sino un paquete con pesos, binarios CUDA y parches.
 
 ## Capacidades
-- Al heredar la variante instruct de Gemma 4 12B, se espera generacion de texto, razonamiento y respuestas conversacionales, aunque no hay evaluacion publicada de este paquete concreto.
-- Soporte de codigo y matematicas: no disponible como dato verificado en este repositorio.
-- Tool calling y function calling: no disponible.
-- Agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (idiomas no declarados).
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Ejecucion mediante runtime HyperFlare con extension CUDA para proyecciones FITQ2.
+- Generacion de texto en modalidad conversacional (pipeline `image-text-to-text`).
+- Comprension de imagenes como entrada multimodal (image-text-to-text).
+- Comprension de audio como entrada, segun la model card del modelo base.
+- Ventana de contexto larga: 262.144 tokens, adecuada para documentos extensos o conversaciones multi-turno prolongadas.
+- Razonamiento y respuesta a instrucciones, al ser un checkpoint `-it` (instruction-tuned) no abliterado.
+- Agentes potenciales: la model card remite a un archivo `AGENTS.md` antes de la configuracion, lo que sugiere soporte de uso como agente, aunque no se detallan capacidades concretas de tool calling o function calling.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- No consta soporte de etiquetas think ni modo de razonamiento explicito en la informacion disponible.
 
 ## Casos de uso
-- Evaluacion de cuantizacion sub-3 bits: el paquete permite medir la degradacion de calidad de FITQ2 a 2,5 bpw frente al checkpoint padre y frente a cuantizaciones de 4 bits, ejecutando `sha256sum -c SHA256SUMS` y las pruebas de proyeccion incluidas en `side-consumer/RELEASE_README.md`.
-- Investigacion en runtimes de decodificacion: sirve para validar la extension CUDA de HyperFlare y los parches de recipe en entornos controlados antes de adoptar el formato en produccion.
-- Despliegue en memoria limitada: con 6,764 GiB de pesos nativos, el modelo cabe en GPU de consumo de 12-16 GB si se suma el overhead de buffers y KV cache, lo que permite experimentar con un modelo de 12B en hardware domestico.
-- Reproduccion de pruebas numericas: la comparacion contra reconstruccion FP64 en B200 puede replicarse en otras GPU para verificar la precision de las 331 proyecciones FITQ2.
-- Estudio de efectos de abliteration: al partir de un checkpoint abliterated, permite analizar el impacto combinado de eliminar direcciones de rechazo y de comprimir a 2,5 bpw sobre la calidad de respuesta.
-- Prototipado de inferencia local con Gemma 4: para desarrolladores que quieran probar la familia Gemma 4 12B instruct en equipos sin VRAM de datacenter, siempre que acepten que el rendimiento completo no esta verificado.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto muy largo gracias a sus 262.144 tokens, manteniendo el historial de interacciones sin truncar y procesando imagenes aportadas por el usuario (capturas, facturas, fotos de producto).
+- Analisis de documentos extensos con imagenes: informes financieros, contratos o articulos tecnicos de cientos de paginas, con extraccion combinada de texto e imagenes en una sola pasada de ventana de contexto.
+- Despliegue en GPU de consumo con 16 GB de VRAM: al ocupar 6,82 GiB en descarga, cabe en tarjetas como RTX 5070 Ti o RTX 5060 Ti, permitiendo inferencia local de un modelo multimodal de 12B en equipos de desarrollo o estaciones de trabajo modestas.
+- Prototipado rapido de asistentes multimodales: investigadores que quieran iterar sobre pipelines texto+imagen+audio sin presupuesto para GPUs de datacenter, usando el kit Hyperflare en Blackwell.
+- Generacion de codigo de baja latencia en entornos educativos o de pruebas: la model card reporta velocidades de decodificacion de 91,0 tok/s en prosa y 112,1 tok/s en codigo en RTX 5070 Ti, lo que lo hace viable para asistencia interactiva de codigo.
+- Benchmarking y comparacion de tecnicas de cuantizacion: el modelo sirve como punto de referencia extremo (2.5 bpw, KLD 0.6411) frente a variantes superiores (4.5 bpw, KLD 0.0703), util para investigar el compromiso entre velocidad, memoria y calidad.
+- Despliegue en DGX Spark (GB10 SM121a): el kit incluye el kernel `aarch64_sm121a_opt.so` verificado, permitiendo inferencia en plataformas ARM64 con Blackwell.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La unica validacion citada es la comparacion en B200 de la primera entrada de atencion, una proyeccion feed-forward y la cabeza de salida frente a reconstruccion FP64; el autor indica que la generacion completa y el throughput con HyperFlare siguen sin verificarse.
+No se han publicado resultados de benchmarks completos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos de rendimiento proporcionados por la model card son metricas de cuantizacion y velocidad:
+
+| Metrica | Valor |
+|---|---|
+| Perplejidad (PPL) | 25,6430 frente a referencia BF16 de 20,8800 |
+| KLD media | 0,6411 |
+| KLD mediana | 0,3382 |
+| KLD p90 | 1,5514 |
+| Decodificacion RTX 5070 Ti (prosa / codigo) | 91,0 / 112,1 tok/s |
+| Decodificacion RTX 5060 Ti (prosa / codigo) | 54,9 / 67,7 tok/s |
+| Ancho de banda opt2 RTX 5070 Ti | 1.283,0 GB/s |
+| Ancho de banda opt2 RTX 5060 Ti | 696,9 GB/s |
+| Ancho de banda DGX Spark GB10 | 495,9 GB/s |
+| Ancho de banda RTX 3090 | 678,1 GB/s |
+
+La model card tambien reporta resultados de evaluacion para el modelo base estandar (no abliterado): LCB 2/10, MATH 3/10, MMLU 4/10 e IFEval 4/10, con una tasa global del 32,5% (13/40). Advertencia: el autor indica que estas cifras se arrastran de una revision anterior y no estan re-medidas para este repositorio concreto.
 
 ## Requisitos de hardware
-- VRAM estimada: 6,764 GiB de pesos nativos en formato FITQ2, mas memoria para buffers de runtime y KV cache; la cifra final depende de la longitud de contexto, que no esta declarada.
-- GPU recomendadas: el autor valida la precision en B200; no se documentan pruebas en A100, H100 ni RTX 4090.
-- GPU de consumo: los pesos nativos de 6,764 GiB deberian caber en tarjetas de 12 GB o superiores (RTX 3060 12 GB, RTX 4070, RTX 4090) una vez anadido el overhead, pero no hay mediciones publicadas que lo confirmen.
-- Opciones de despliegue: runtime HyperFlare con extension CUDA incluida en el paquete; soporte de vLLM, llama.cpp, Ollama o TGI no disponible.
-- Latencia y throughput: no disponibles; el propio autor senala que el throughput con HyperFlare no esta verificado.
+- VRAM estimada para inferencia: 6,82 GiB de pesos descargables, mas la cache de contexto (que a 262.144 tokens puede ser considerable) y los buffers de trabajo del motor. La propia model card advierte que el tamano de descarga no es el requisito de memoria.
+- GPU recomendadas: NVIDIA Blackwell (SM120: RTX 5070 Ti, RTX 5060 Ti; SM121a: DGX Spark GB10), NVIDIA RTX 3090 (SM86) con kernel universal. Para AMD Strix Halo, la model card sugiere usar las variantes `.faf` o `-STRATA` (sibling), ya que FLARE solo incluye kernels CUDA.
+- Cabe en GPU de consumo: si, en tarjetas de 16 GB o mas en la familia SM120 como la RTX 5070 Ti y la RTX 5060 Ti; tambien en RTX 3090 con el kernel universal.
+- Opciones de despliegue: motor Hyperflare / b12x con los `.so` precompilados incluidos en el repositorio y parches de cargador. No se mencionan vLLM, llama.cpp ni Ollama en la informacion disponible.
+- Latencia y throughput estimados: decodificacion de 91,0 tok/s (prosa) y 112,1 tok/s (codigo) en RTX 5070 Ti; 54,9 y 67,7 tok/s en RTX 5060 Ti. No se proporcionan cifras de latencia por token ni throughput de prefill.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Cuantizacion | Contexto | Licencia | Estado |
-|---|---|---|---|---|---|
-| abliter8-ai/Gemma-4-12B-it-FITQ2-2.5bpw-FLARE | 12B base (2.622.094.384 en repo) | FITQ2 2,5 bpw | no disponible | no disponible | Paquete experimental, generacion no verificada |
-| abliter8-ai/Gemma-4-12B-it-FITQ2-2.5bpw | 12B base | FITQ2 2,5 bpw | no disponible | no disponible | Checkpoint padre con perplejidad y KL publicadas |
-| Gemma 4 12B instruct (variante `-it`) | 12B | BF16/FP16 original | no disponible | no disponible en esta informacion | Modelo de referencia, sin abliteration ni cuantizacion |
+| Modelo | Tamano / bpw | Contexto | Calidad (KLD) | Velocidad aprox. | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Gemma-4-12B-it-FITQ2-2.5bpw-FLARE (este) | 12B / 2,5 bpw | 262.144 | 0,6411 mean KLD | 91-112 tok/s (RTX 5070 Ti) | Apache-2.0 | Hugging Face, 159 descargas |
+| Gemma-4-12B-it-FITQ2-4.5bpw | 12B / 4,5 bpw | 262.144 | 0,0703 mean KLD | 80,0% (tasa) | Apache-2.0 | Hugging Face |
+| Gemma-4-12B-it-Heretic-FITQ2-4.5bpw | 12B / 4,5 bpw | 262.144 | 82,5% (tasa) | No disponible | Apache-2.0 | Hugging Face |
+| google/gemma-4-12B-it (referencia BF16) | 11,96B / 16 bits | 262.144 | 20,8800 PPL (referencia) | No disponible | Licencia Gemma 4 | Hugging Face |
 
-No se dispone de datos de contexto, licencia ni benchmarks del resto de variantes para una comparacion cuantitativa.
+La comparativa muestra el compromiso clasico de cuantizacion: esta variante de 2.5 bpw ofrece mayor velocidad de decodificacion y menor huella de memoria, pero con un KLD casi diez veces mayor que la variante de 4.5 bpw (0,6411 frente a 0,0703). El propio autor recomienda la variante de 4.5 bpw cuando haya capacidad de unos 8,6 GiB de VRAM.
 
 ## Limitaciones y advertencias
-- Calidad no verificada: el autor advierte de que la codificacion nativa FITQ2 puede cambiar la calidad y que perplejidad y KL del checkpoint padre no son aplicables a este paquete.
-- Generacion completa sin probar: solo se validaron tres proyecciones frente a FP64; no hay evidencia publicada de que la generacion de texto funcione correctamente end-to-end con HyperFlare.
-- Throughput desconocido: no se han medido latencia ni tokens por segundo en ningun hardware.
-- Licencia no declarada: no se indica la licencia del modelo ni del codigo incluido, por lo que el uso comercial no puede darse por permitido sin consultar al autor.
-- Efecto de abliteration: al derivar de una variante abliterated, es esperable un menor rechazo de peticiones danosas, con los riesgos de seguridad asociados.
-- Riesgo de alucinacion y sesgos: no hay evaluaciones publicadas para este checkpoint concreto; al ser una cuantizacion de 2,5 bpw sobre un modelo de 12B, la degradacion adicional debe medirse antes de usar en produccion.
-- Idiomas y contexto: no disponibles, por lo que no se puede garantizar el comportamiento multilingue ni la ventana efectiva.
-- Dependencia de runtime propietario del formato: requiere la extension CUDA y los parches incluidos en el kit, lo que limita la portabilidad a otros ecosistemas de inferencia.
+- Riesgo de alucinacion elevado: la cuantizacion a 2,5 bpw (KLD 0.6411, p90 1.5514) degrada significativamente la fidelidad respecto al modelo original; no es adecuada para tareas criticas de precision.
+- El modelo base es el estandar (no abliterado) de Gemma 4 12B-it, por lo que puede heredar los sesgos y comportamientos de seguridad del modelo original.
+- La model card indica que no hay ninguna ejecucion registrada en su registro para este repositorio concreto; las cifras se heredan de una revision anterior.
+- La licencia declarada es Apache-2.0, pero la model card enlaza a la licencia de Google Gemma 4 (`license_link`), por lo que conviene verificar los terminos reales de uso comercial del modelo base antes de produccion.
+- Compatibilidad limitada: los kernels incluidos son especificos para NVIDIA Blackwell (SM120/SM121a) y CUDA; en AMD Strix Halo hay que recurrir a variantes hermanas (`.faf`, `-STRATA`).
+- La memoria real en inferencia supera los 6,82 GiB de descarga por la cache de contexto (262.144 tokens) y los buffers del motor.
+- Idiomas soportados no disponibles en la informacion proporcionada.
+- No se documenta soporte de tool calling, function calling ni modo de razonamiento explicito.
 
 ## Enlaces
 - Modelo en Hugging Face: https://huggingface.co/abliter8-ai/Gemma-4-12B-it-FITQ2-2.5bpw-FLARE
-- Checkpoint padre: https://huggingface.co/abliter8-ai/Gemma-4-12B-it-FITQ2-2.5bpw
-- README de la prueba de proyeccion: `side-consumer/RELEASE_README.md` (dentro del paquete)
-- Fichero de verificacion: `SHA256SUMS` (dentro del paquete)
-- Otros enlaces (paper, blog, repositorio de codigo, demo): no disponibles en la informacion proporcionada.
+- Revision de archivos: https://huggingface.co/abliter8-ai/Gemma-4-12B-it-FITQ2-2.5bpw-FLARE/tree/acf175261809dde60b7ede9fa66ee55bd5fd71f5
+- Modelo base original: https://huggingface.co/google/gemma-4-12B-it
+- Variante de 4.5 bpw recomendada: https://huggingface.co/abliter8-ai/Gemma-4-12B-it-FITQ2-4.5bpw
+- Variante Heretic 4.5 bpw: https://huggingface.co/abliter8-ai/Gemma-4-12B-it-Heretic-FITQ2-4.5bpw
+- Coleccion FITQ2 Gemma 4: https://huggingface.co/collections/abliter8-ai/fitq2-gemma-4-6b2e619516faac3c93666643
+- Repositorio del cuantizador FITQ (Morrowmake): https://github.com/Morrowmake/fitq
+- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Imagen de portada: https://artifacts.abliter8.ai/a8-github/fitq2-card-gemma4.png

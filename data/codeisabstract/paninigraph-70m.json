@@ -1,0 +1,184 @@
+{
+  "schema": 2,
+  "id": "CodeIsAbstract/PaniniGraph-70M",
+  "slug": "codeisabstract-paninigraph-70m",
+  "author": "CodeIsAbstract",
+  "url": "https://huggingface.co/CodeIsAbstract/PaniniGraph-70M",
+  "created_at": "2026-12-28T03:28:44.000Z",
+  "updated_at": "2026-12-28T03:35:20.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "pytorch",
+  "languages": [
+    "sa"
+  ],
+  "tags": [
+    "pytorch",
+    "onnx",
+    "paninigraph",
+    "sanskrit",
+    "panini",
+    "neuro-symbolic",
+    "dependency-parsing",
+    "karaka",
+    "samasa",
+    "vidyut",
+    "graph-transformer",
+    "int8",
+    "structured-prediction",
+    "sa",
+    "dataset:Digital-Corpus-of-Sanskrit",
+    "dataset:UD_Sanskrit-Vedic",
+    "dataset:UD_Sanskrit-UFAL",
+    "dataset:DepNeCTI",
+    "dataset:UoH-STBC",
+    "dataset:Amarakosha",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1008351343,
+  "storage_human": "1.0 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Paninian Sanskrit Semantic Graph Parsing",
+      "dataset": "PaniniGraph Locked Test Split (10,155 sentences)",
+      "metric": "Paninian Invariant Violation Rate (INV-01..24)",
+      "value": 0
+    },
+    {
+      "task": "Paninian Sanskrit Semantic Graph Parsing",
+      "dataset": "PaniniGraph Locked Test Split (10,155 sentences)",
+      "metric": "Unary Morphological Disambiguation Accuracy",
+      "value": 98.82
+    },
+    {
+      "task": "Paninian Sanskrit Semantic Graph Parsing",
+      "dataset": "PaniniGraph Locked Test Split (10,155 sentences)",
+      "metric": "DAG Unlabeled Attachment Score (UAS F1)",
+      "value": 84.49
+    },
+    {
+      "task": "Paninian Sanskrit Semantic Graph Parsing",
+      "dataset": "PaniniGraph Locked Test Split (10,155 sentences)",
+      "metric": "DAG Labeled Attachment Score (LAS F1)",
+      "value": 79.32
+    },
+    {
+      "task": "Paninian Sanskrit Semantic Graph Parsing",
+      "dataset": "PaniniGraph Locked Test Split (10,155 sentences)",
+      "metric": "Samasa Full (Macro + Case) F1",
+      "value": 75.1
+    },
+    {
+      "task": "Paninian Sanskrit Semantic Graph Parsing",
+      "dataset": "PaniniGraph Locked Test Split (10,155 sentences)",
+      "metric": "Samasa Macro-Class Accuracy",
+      "value": 80.88
+    },
+    {
+      "task": "Paninian Sanskrit Semantic Graph Parsing",
+      "dataset": "PaniniGraph Locked Test Split (10,155 sentences)",
+      "metric": "Class-II Ambiguity Mean Accuracy",
+      "value": 81.37
+    },
+    {
+      "task": "Paninian Sanskrit Semantic Graph Parsing",
+      "dataset": "PaniniGraph Locked Test Split (10,155 sentences)",
+      "metric": "Class-II Worst-Case Ambiguity Slice Accuracy",
+      "value": 69.86
+    },
+    {
+      "task": "Paninian Sanskrit Semantic Graph Parsing",
+      "dataset": "PaniniGraph Locked Test Split (10,155 sentences)",
+      "metric": "Class-III Top-2 Recall",
+      "value": 99.95
+    },
+    {
+      "task": "Paninian Sanskrit Semantic Graph Parsing",
+      "dataset": "PaniniGraph Locked Test Split (10,155 sentences)",
+      "metric": "Class-III Expected Calibration Error (ECE)",
+      "value": 0.0029
+    },
+    {
+      "task": "OOD Shloka Kavya Generalization",
+      "dataset": "PaniniGraph Locked OOD Shloka (893 sentences, unseen Kavya works)",
+      "metric": "Paninian Invariant Violation Rate",
+      "value": 0
+    },
+    {
+      "task": "OOD Shloka Kavya Generalization",
+      "dataset": "PaniniGraph Locked OOD Shloka (893 sentences, unseen Kavya works)",
+      "metric": "Unary Accuracy",
+      "value": 98.04
+    },
+    {
+      "task": "OOD Shloka Kavya Generalization",
+      "dataset": "PaniniGraph Locked OOD Shloka (893 sentences, unseen Kavya works)",
+      "metric": "DAG LAS F1",
+      "value": 57.46
+    },
+    {
+      "task": "OOD Shloka Kavya Generalization",
+      "dataset": "PaniniGraph Locked OOD Shloka (893 sentences, unseen Kavya works)",
+      "metric": "Samasa Full F1",
+      "value": 61.52
+    },
+    {
+      "task": "OOD Shloka Kavya Generalization",
+      "dataset": "PaniniGraph Locked OOD Shloka (893 sentences, unseen Kavya works)",
+      "metric": "Class-III ECE",
+      "value": 0.0163
+    },
+    {
+      "task": "OOD Shastra/Bhashya Generalization",
+      "dataset": "PaniniGraph Locked OOD Shastra (894 sentences, unseen Bhashya/Shastra works)",
+      "metric": "Paninian Invariant Violation Rate",
+      "value": 0
+    },
+    {
+      "task": "OOD Shastra/Bhashya Generalization",
+      "dataset": "PaniniGraph Locked OOD Shastra (894 sentences, unseen Bhashya/Shastra works)",
+      "metric": "Unary Accuracy",
+      "value": 97.76
+    },
+    {
+      "task": "OOD Shastra/Bhashya Generalization",
+      "dataset": "PaniniGraph Locked OOD Shastra (894 sentences, unseen Bhashya/Shastra works)",
+      "metric": "DAG LAS F1",
+      "value": 56.77
+    },
+    {
+      "task": "OOD Shastra/Bhashya Generalization",
+      "dataset": "PaniniGraph Locked OOD Shastra (894 sentences, unseen Bhashya/Shastra works)",
+      "metric": "Samasa Full F1",
+      "value": 64.87
+    },
+    {
+      "task": "OOD Shastra/Bhashya Generalization",
+      "dataset": "PaniniGraph Locked OOD Shastra (894 sentences, unseen Bhashya/Shastra works)",
+      "metric": "Class-III ECE",
+      "value": 0.0236
+    }
+  ],
+  "sources": []
+}

@@ -1,53 +1,46 @@
 # Diaa241/EO-JEPA
 
 ## Resumen
-
-EO-JEPA es un modelo de mundo latente (world model) para la predicción de la dinámica de la superficie terrestre a partir de imágenes de satélite Sentinel-2. Lo desarrollan Diaa Addeen Abuhani, Mohamed Atef Abouelhadid, Muhammad Akhtar Munir, Hiyam Debary, Fahad Shahbaz Khan y Salman Khan, vinculados al grupo MBZUAI-ORYX. El modelo aborda un problema concreto de la teledetección: pronosticar la evolución de la vegetación y la reflectancia del suelo a horizontes de meses o incluso anos, no solo en el siguiente fotograma.
-
-Tecnicamente es un modelo de mundo condicionado por acciones. El estado de la superficie terrestre se representa como un estado latente, el clima diario de ERA5-Land actua como la accion que lo impulsa, y un predictor de atencion causal por bloques avanza el estado integramente en el espacio latente. Los pixeles solo se decodifican en la salida, de modo que el rollout no reconstruye imagenes intermedias. El predictor tiene 25 millones de parametros, se inicializa desde V-JEPA 2 y se apoya en un encoder semantico DOFA ViT-B/16 congelado y en un VAE especifico (EO-VAE) para la decodificacion a reflectancia (R, G, B, NIR).
-
-Su relevancia actual radica en que mejora de forma medible el estado del arte en los benchmarks de referencia (EarthNet2021 y EO-WM): +4,4 puntos de EarthNetScore en la pista estacional de 700 dias y el doble de correlacion en la prediccion del cambio interanual. Es, ademas, un modelo pequeno y ligero (repo de 0,9 GB) con licencia MIT, lo que facilita su reproduccion y su uso en investigacion.
+EO-JEPA es un modelo de mundo latente (*world model*) condicionado por acciones desarrollado por Diaa Addeen Abuhani, Mohamed Atef Abouelhadid, Muhammad Akhtar Munir, Hiyam Debary, Fahad Shahbaz Khan y Salman Khan (MBZUAI Oryx). Su tarea es la prediccion de imagenes Sentinel-2 a horizontes de meses o anos: el estado latente representa la superficie terrestre y las variables meteorologicas diarias de ERA5-Land actuan como "acciones" que lo hacen evolucionar.
+La arquitectura se apoya en un predictor bloque-causal de 12 bloques con anchura 384 y 3D RoPE, inicializado desde V-JEPA 2-AC (25 millones de parametros), que ejecuta el rollout integramente en espacio latente y solo decodifica a pixeles en la salida. La superficie se codifica con tokens semanticos de DOFA ViT-B/16 (congelado) y tokens decodificables del encoder de EO-VAE (congelado), con contexto de Tessera (embedding del ano anterior).
+Es relevante porque introduce un enfoque JEPA para teledeteccion con evaluacion oficial EarthNetScore en las pistas IID/OOD, Extreme, Seasonal y EO-WM, con mejoras de +4,4 puntos ENS en la pista Seasonal de 700 dias frente al mejor modelo aprendido. El checkpoint pesa unos 0,9 GB en total (predictor de 100 MB y dos EO-VAE de 382 MB cada uno) y se distribuye bajo licencia MIT.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Predictor transformer de mundo latente accion-condicionado (V-JEPA 2-AC), 12 bloques, anchura 384, atencion causal por bloques con 3D RoPE; encoder semantico DOFA ViT-B/16 congelado y EO-VAE para decodificacion |
-| Parametros totales | 25 M en el predictor; componentes auxiliares (DOFA ViT-B/16, EO-VAE) descargados aparte |
+| Arquitectura | Predictor transformer bloque-causal con 3D RoPE, 12 bloques y anchura 384 (arquitectura V-JEPA 2-AC); encoder climatico \(g_\phi\); EO-VAE y DOFA ViT-B/16 congelados |
+| Parametros totales | 25 M en el predictor \(f_\theta\); el resto de componentes (DOFA ViT-B/16, EO-VAE) no se detalla su numero de parametros |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Rollout por fragmentos de 100 dias; horizonte evaluado de hasta 700 dias |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (modelo de teledeteccion, no linguistico) |
-| Licencia | MIT para el predictor y el codigo; ficheros EO-VAE bajo Apache-2.0; DOFA (CC-BY-4.0) no se redistribuye |
-| Formato de pesos | `.pt` (diccionarios de tensores PyTorch, cargables con `torch.load(..., weights_only=True)`) |
+| Longitud de contexto | No disponible como ventana de tokens; el rollout usa fragmentos de 100 dias y se evalua hasta 700 dias; el encoder climatico consume 90 dias antecedentes en pasos de 10 dias |
+| Tipos de cuantizacion | No disponible; pesos en punto flotante PyTorch (`torch.load` con `weights_only=True`) |
+| Idiomas soportados | No disponible (datos geoespaciales, sin idioma natural) |
+| Licencia | MIT para el predictor y el codigo; los ficheros EO-VAE derivan de EO-VAE (Apache-2.0) y se distribuyen con esos terminos; DOFA (CC-BY-4.0) no se redistribuye |
+| Formato de pesos | `.pt` (diccionarios de tensores PyTorch), `stats.npz`, `config.yaml` |
 
 ## Arquitectura y entrenamiento
-
-EO-JEPA combina tres piezas. En primer lugar, un encoder semantico congelado (DOFA ViT-B/16, bloques 4/8/12) que produce tokens semanticos de 2304 dimensiones por parche. En segundo lugar, un encoder EO-VAE congelado que genera tokens decodificables de 2 x 128 dimensiones por parche. En tercer lugar, el predictor entrenado: 12 bloques de anchura 384 con atencion causal por bloques y 3D RoPE, junto con un encoder meteorologico que transforma 15 variables de ERA5-Land en 90 dias antecedentes en un token de accion por cada paso de 10 dias.
-
-Cada paso de 10 dias consume dos fotogramas Sentinel-2 de 128 x 128 px a 20 m, mascara de nubes, modelo digital de elevacion, fecha y el embedding Tessera del ano anterior como contexto de la superficie terrestre. El predictor avanza el estado latente sin reconstruir pixeles; solo el decodificador EO-VAE final convierte el estado en reflectancia. Para horizontes largos se emplea un rollout por fragmentos de 100 dias. El checkpoint publicado corresponde a la semilla 0, inicializado desde V-JEPA 2, con el decodificador alineado a las predicciones del predictor sobre los cubos de entrenamiento de EarthNet2021.
+EO-JEPA modela la superficie terrestre como estado latente y el clima diario de ERA5-Land (15 variables agregadas en pasos de 10 dias, con 90 dias antecedentes) como accion. Por cada paso de 10 dias la entrada consta de 2 fotogramas Sentinel-2 de 128 x 128 pixeles a 20 m, mascara de nubes, DEM, fecha y el embedding Tessera del ano anterior como contexto de superficie. DOFA ViT-B/16 (bloques 4, 8 y 12, congelado) produce tokens semanticos \(z_k\) de 2304 dimensiones por parche; el encoder de EO-VAE (congelado, afinado previamente una vez) produce tokens decodificables \(v_k\) de 2 x 128 dimensiones por parche. El predictor \(f_\theta\) (12 bloques, anchura 384, bloque-causal, 3D RoPE, inicializado desde V-JEPA 2-AC, semilla 0) hace el rollout completo en espacio latente y el decoder EO-VAE solo se aplica en la salida para pasar de \(\hat v\) a reflectancia (R, G, B, NIR). Los horizontes largos se resuelven con rollout fragmentado en tramos de 100 dias.
+El checkpoint publicado incluye `eo_jepa_predictor.pt` (100 MB, con encoder climatico, proyeccion de contexto Tessera y cabezas de salida), `eo_jepa_aligned.pt` (382 MB, decoder EO-VAE alineado a los pronosticos del predictor sobre cubos de entrenamiento de EarthNet2021, usado para los resultados principales) y `eoeva_finetuned.pt` (382 MB, EO-VAE afinado en EarthNet2021 con decoder congelado; su encoder genera los tokens \(v_k\) y es identico al de la version alineada). Se incluyen estadisticas de normalizacion para bandas, DEM, E-OBS y ERA5-Land (nota del autor: los valores de `sp` en `era5land/full/stats.npz` son 991,2 y 40,2 hPa por un error de redondeo de simple precision; deben usarse tal cual porque el predictor se entreno con ellos). No se proporcionan detalles del numero de tokens de entrenamiento ni de si se empleo RLHF o DPO.
 
 ## Capacidades
-
-- Prediccion de la evolucion de la superficie terrestre a horizontes de meses a anos (hasta 700 dias evaluados).
-- Pronostico de reflectancia en las bandas R, G, B y NIR a 20 m de resolucion.
-- Modelado de la respuesta de la vegetacion a variables meteorologicas (15 variables ERA5-Land).
-- Rollout latente por fragmentos de 100 dias para horizontes largos.
-- Condicionamiento por accion: el clima observado del periodo de pronostico impulsa la trayectoria del estado latente.
-- Uso de contexto interanual (embedding Tessera del ano anterior).
-- No soporta tool calling, function calling, agentes ni capacidades multilingues: no es un modelo de lenguaje.
+- Pronostico de imagenes Sentinel-2 (R, G, B, NIR) a horizontes de meses a anos con resolucion de 20 m y parches de 128 x 128 pixeles.
+- Modelado de mundo latente condicionado por acciones: el clima observado de ERA5-Land impulsa la evolucion del estado de la superficie.
+- Rollout fragmentado de 100 dias que permite horizontes largos (evaluados hasta 700 dias).
+- Incorporacion de contexto temporal anual mediante embeddings Tessera del ano anterior.
+- Condicionamiento en datos auxiliares: mascara de nubes, DEM y fecha.
+- Evaluacion con la metrica oficial EarthNetScore (ENS) y metricas derivadas DHR y PDC.
+- Naturaleza determinista: no genera ensembles ni distribuciones de probabilidad.
+- No es un modelo de lenguaje: no soporta tool calling, agentes ni capacidades multilingues.
 
 ## Casos de uso
-
-- Monitorizacion de sequias y estres hidrico: el modelo permite simular como evoluciona la vegetacion bajo una serie de condiciones meteorologicas observadas, util para detectar perdidas de vigor antes de que sean visibles en la siguiente adquisicion.
-- Evaluacion de impacto climatico sobre cultivos: con horizontes de 700 dias se pueden proyectar cambios estacionales en la reflectancia y la cobertura vegetal para analisis agronomicos.
-- Validacion de modelos climaticos y de superficie: al medir como la superficie sigue un clima conocido, sirve como referencia para comparar simulaciones de modelos fisicos.
-- Investigacion en teledeteccion: reproduccion de los benchmarks EarthNet2021 y EO-WM para comparar nuevas arquitecturas de world models.
-- Planificacion de observacion satelital: la capacidad de pronosticar en el espacio latente permite estimar la evolucion esperada entre pasadas y priorizar adquisiciones.
-- Seguimiento de cambios interanuales: la metrica PDC del modelo (correlacion entre cambio predicho y observado ano a ano) lo hace adecuado para estudios de tendencias de largo plazo en Europa a 20 m.
-- Educacion y prototipado: su tamano reducido (predictor de 25 M) y su licencia MIT facilitan experimentos en entornos academicos con recursos limitados.
+- Seguimiento de vegetacion a largo plazo: generar pronosticos de reflectancia en el NIR y bandas visibles a 100, 200 o 700 dias para estudiar la respuesta de la cubierta vegetal a series meteorologicas conocidas.
+- Analisis de eventos extremos: usando la pista Extreme de EarthNet2021 (200 dias), evaluar como la superficie responde a episodios climaticos extremos cuando se le suministran las variables ERA5-Land observadas.
+- Investigacion sobre modelos de mundo en teledeteccion: comparar arquitecturas JEPA frente a enfoques generativos en espacio de pixeles sobre los bancos EarthNet2021 y EO-WM.
+- Estudios de cambio interanual: aprovechar las metricas DHR (0,760) y PDC (0,587) en pares estacionales para analizar cambios ano a ano de la superficie con el contexto Tessera.
+- Estudio de sensibilidad climatica regional: alimentar el encoder climatico con series ERA5-Land sinteticas o contrafactuales para explorar respuestas de la vegetacion en Europa a 20 m.
+- Validacion de pipelines de datos geoespaciales: reproducir la preparacion de datos (Sentinel-2, ERA5-Land, Tessera) y las evaluaciones oficiales como referencia de calidad para otros modelos de pronostico de superficie terrestre.
 
 ## Benchmarks y rendimiento
+Resultados publicados en la model card para el checkpoint de semilla 0 con decoder alineado:
 
 | Benchmark | Metrica | EO-JEPA |
 |---|---|---|
@@ -58,41 +51,48 @@ Cada paso de 10 dias consume dos fotogramas Sentinel-2 de 128 x 128 px a 20 m, m
 | EO-WM Extreme Summer | ENS | 0,271 |
 | EO-WM Seasonal pairs | ENS / DHR / PDC | 0,317 / 0,760 / 0,587 |
 
-Comparativas declaradas por el autor: +4,4 puntos ENS sobre el mejor modelo aprendido en la pista Seasonal (0,263 frente a 0,219), +0,8 en Extreme (0,282 frente a 0,274), +1,7 en Extreme Summer (0,271 frente a 0,254) y el doble de correlacion PDC en EO-WM (0,587 frente a 0,294).
+Comparaciones declaradas por el autor frente al mejor modelo aprendido en cada pista:
+
+| Pista | EO-JEPA | Mejor modelo aprendido | Diferencia |
+|---|---|---|---|
+| Seasonal (700 d) | ENS 0,263 | ENS 0,219 | +4,4 puntos ENS |
+| Extreme (200 d) | ENS 0,282 | ENS 0,274 | +0,8 puntos ENS |
+| Extreme Summer (EO-WM) | ENS 0,271 | ENS 0,254 | +1,7 puntos ENS |
+| EO-WM cambio interanual (PDC) | 0,587 | 0,294 | ~2x correlacion |
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma explicita; el predictor ocupa 100 MB y el EO-VAE 382 MB, por lo que el modelo completo es muy ligero y cabe en GPUs de consumo.
-- GPU recomendadas: cualquier GPU con CUDA; el ejemplo de la model card carga el modelo en `cuda`. No se especifican modelos concretos (A100, H100, RTX 4090).
-- Cabe en GPU de consumo: si, dado el tamano de los pesos (menos de 0,5 GB en total para predictor y VAE), aunque se requiere ademas DOFA ViT-B/16 y EO-VAE base descargados aparte.
-- Opciones de despliegue: PyTorch nativo mediante `WorldModel.load(...)`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a este tipo de modelo).
+- VRAM estimada para inferencia: no disponible de forma explicita. Como referencia, el predictor pesa 100 MB (25 M parametros) y cada EO-VAE 382 MB, de modo que la carga completa de pesos en fp32 ronda 0,9 GB; el consumo real dependera de la resolucion de los cubos y de la longitud del rollout.
+- GPU recomendadas: no especificadas por el autor; el quickstart usa `WorldModel.load(..., "cuda")`. Por tamano de pesos, cualquier GPU consumer moderna puede albergar el modelo en memoria.
+- Cabe en GPU consumer: si, segun el tamano de pesos (0,9 GB en total), aunque el rendimiento real no esta documentado.
+- Opciones de despliegue: codigo propio en PyTorch del repositorio `mbzuai-oryx/EO-JEPA`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (el pipeline es "other", no generacion de texto).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
+Los modelos comparados en el paper son los mejores modelos aprendidos de EarthNet2021 y EO-WM reportados por el autor. No se dispone de tabla comparativa completa con parametros, contexto y licencia de cada alternativa:
 
-| Modelo | Parametros | Contexto / horizonte | Rendimiento (ENS Seasonal 700 d) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| EO-JEPA | 25 M (predictor) | Rollout de 700 d por fragmentos de 100 d | 0,263 | MIT (predictor) | Hugging Face y GitHub |
-| Mejor modelo aprendido previo (segun el autor) | No disponible | No disponible | 0,219 | No disponible | No disponible |
-| V-JEPA 2 (base arquitectonica) | No disponible | No disponible | No aplica (otro dominio) | MIT | No disponible en esta ficha |
-
-No se dispone de datos detallados de otros modelos comparables de prediccion de superficie terrestre en la informacion proporcionada.
+| Modelo | Tipo | Parametros | Contexto | ENS Seasonal (700 d) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| EO-JEPA | JEPA predictivo latente condicionado por clima | 25 M (predictor) | Rollout en tramos de 100 d | 0,263 | MIT (predictor); Apache-2.0 (EO-VAE) | Hugging Face + GitHub |
+| Mejor modelo aprendido en EarthNet2021 Seasonal | No detallado en la informacion proporcionada | No disponible | No disponible | 0,219 | No disponible | No disponible |
+| Mejor modelo aprendido en EarthNet2021 Extreme | No detallado | No disponible | No disponible | 0,274 | No disponible | No disponible |
+| Mejor modelo aprendido en EO-WM Extreme Summer | No detallado | No disponible | No disponible | 0,254 | No disponible | No disponible |
 
 ## Limitaciones y advertencias
-
-- Los pronosticos se impulsan con el clima ERA5-Land observado del periodo de pronostico, siguiendo el protocolo EarthNet; por tanto miden como sigue la superficie a un clima conocido, no la habilidad de pronostico operativo.
-- El modelo es determinista y subestima las caidas de vegetacion mas pronunciadas.
-- El entrenamiento y la evaluacion cubren Europa a 20 m de resolucion; la transferencia a otras regiones no esta probada.
-- No se documentan sesgos especificos, pero al ser un modelo regional su comportamiento fuera de la distribucion de entrenamiento es incierto.
-- Riesgo de alucinacion en el sentido de generar estados latentes plausibles no respaldados por la observacion, especialmente en horizontes largos.
-- Restricciones de licencia: el predictor y el codigo son MIT; los ficheros EO-VAE se distribuyen bajo Apache-2.0; DOFA (CC-BY-4.0) no se redistribuye y debe descargarse de su fuente original.
-- No es un modelo de lenguaje: no admite prompts textuales, tool calling ni tareas de NLP.
+- Los pronosticos estan impulsados por el clima ERA5-Land observado del periodo de pronostico (protocolo EarthNet), por lo que miden como sigue la superficie al clima conocido, no habilidad operativa de prediccion meteorologica.
+- El modelo es determinista y subestima las caidas de vegetacion mas pronunciadas (no modela incertidumbre ni ensembles).
+- Entrenamiento y evaluacion cubren Europa a 20 m; la transferencia a otras regiones no se ha probado.
+- No se redistribuye DOFA ViT-B/16 (CC-BY-4.0) ni los pesos base de EO-VAE (Apache-2.0): deben descargarse de sus fuentes originales mediante `scripts/download_weights.py`, lo que introduce dependencias externas y obligaciones de atribucion.
+- Los ficheros EO-VAE derivados se rigen por Apache-2.0, no por la licencia MIT del predictor.
+- Las estadisticas de ERA5-Land en `era5land/full/stats.npz` contienen un error de redondeo de simple precision en la presion superficial (991,2 y 40,2 hPa frente a 972,8 y 36,0 hPa en doble precision) y no deben sustituirse, porque el predictor se entreno con esos valores.
+- Los archivos `.pt` se cargan con `torch.load(..., weights_only=True)`; verificar la procedencia de los pesos en produccion.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/Diaa241/EO-JEPA
 - Paper (arXiv): https://arxiv.org/abs/2611.41220
 - Pagina del proyecto: https://mbzuai-oryx.github.io/EO-JEPA/
 - Codigo: https://github.com/mbzuai-oryx/EO-JEPA
-- Pesos DOFA: https://huggingface.co/earthflow/DOFA
-- Pesos EO-VAE base: https://huggingface.co/nilsleh/eo-vae
+- Dataset EarthNet2021: citado en la model card como `earthnet2021` (sin enlace directo en la informacion proporcionada)
+- Pesos dependientes:
+  - DOFA ViT-B/16: `earthflow/DOFA` (CC-BY-4.0), descarga via script del repositorio
+  - EO-VAE base: `nilsleh/eo-vae` (Apache-2.0), descarga via script del repositorio

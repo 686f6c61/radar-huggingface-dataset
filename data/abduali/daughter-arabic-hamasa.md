@@ -2,102 +2,93 @@
 
 ## Resumen
 
-Daughter Arabic · Dīwān al-Ḥamāsa es un modelo de generacion de texto a nivel de caracter en arabe, desarrollado por Abduali, que adapta el checkpoint original "Daughter" de OpenAI a la antologia poetica clasica Dīwān al-Ḥamāsa recopilada por Abu Tammam. El modelo se entrenó con vocabulario arabe y frecuencias de caracteres derivadas exclusivamente del split de entrenamiento de esa antologia, lo que lo distingue de otros experimentos similares del mismo autor como daughter-arabic, basado en el corpus de Tarab.
+Daughter Arabic · Dīwān al-Ḥamāsa es un modelo de lenguaje a nivel de carácter (character-level) en árabe, de autoría independiente (usuario Abduali en Hugging Face), que continúa el checkpoint original «Chinese Daughter» publicado por OpenAI. Su vocabulario y sus frecuencias fijas de caracteres se derivaron exclusivamente del split de entrenamiento de la antología poética de Abu Tammam, en la edición comentada por al-Tabrizi. Es un modelo de investigación y generación de poesía, no un asistente generalista.
 
-Con aproximadamente 491.520 parametros (638.976 segun los metadatos del Hub) y una ventana de contexto fija de 128 posiciones, se trata de un experimento de escala muy reducida orientado a la investigacion: genera fragmentos de verso verosimiles pero no garantiza metrica ni rima. Su relevancia es metodologica, no aplicada: documenta de forma detallada el proceso de extraccion del corpus (871 extractos candidatos reducidos a 847 tras depurar duplicados), el particionado sin fugas por lineas o subcadenas compartidas, y las metricas de validacion y test a nivel de caracter, incluyendo una perplexidad de 8,679 y una tasa elevada de clipping del gradiente (89,3 % de las actualizaciones), señalada por el propio autor como digna de investigacion.
+El modelo tiene un tamaño muy reducido: 638.976 parámetros según los metadatos del Hub (491.520 según la model card) y una ventana de 128 posiciones. Se entrenó durante 12 épocas sobre 703 extractos poéticos (3.053 versos), con pérdida de validación mínima de 2,16779 nats por carácter y una perplejidad de test de 8,679. Es relevante por su enfoque estrecho: modelar a nivel de carácter la distribución de la poesía árabe clásica, con un registro reproducible y métricas documentadas, más que por su capacidad generativa.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo de lenguaje a nivel de caracter, 128 posiciones de contexto; la model card no especifica si es transformer) |
-| Parametros totales | 491.520 segun la model card (638.976 segun metadatos completos del Hub) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Modelo de lenguaje a nivel de carácter (character-level), tipo transformer/red neuronal; detalles exactos no disponibles |
+| Parámetros totales | 638.976 (metadatos del Hub); 491.520 según la model card del autor |
+| Parámetros activos | No aplica (no es MoE) |
 | Longitud de contexto | 128 posiciones |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Arabe (ar) |
-| Licencia | No disponible (el corpus fuente OpenITI esta bajo CC BY-NC-SA 4.0; los pesos del sampler original no declaran licencia) |
-| Formato de pesos | Safetensors (libreria pytorch) |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | Árabe (ar) |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (librería pytorch) |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna del modelo: solo indica que es un modelo a nivel de caracter de 128 posiciones derivado del "original Chinese Daughter checkpoint" publicado por OpenAI. El vocabulario arabe y las frecuencias fijas de caracteres se construyeron exclusivamente con el split de entrenamiento de Dīwān al-Ḥamāsa.
+El modelo opera a nivel de carácter: predice el siguiente carácter dado un contexto de hasta 128 posiciones, sin tokenización subpalabra. El vocabulario y las frecuencias fijas de caracteres se extrajeron únicamente del split de entrenamiento de la antología de Abu Tammam (edición de al-Tabrizi, Shamela 6907, digitalizada por OpenITI). Es un modelo separado de `daughter-arabic`, que se entrenó con el corpus de Tarab. No se especifican en la documentación disponible capas, dimensión del modelo ni número de cabezas de atención.
 
-El corpus proviene de la edicion comentada de al-Tabrizi (Shamela 6907), digitalizada por OpenITI, identificada como `0502IbnCaliTabriziShaybani.DiwanHamasa.Shamela0006907-ara1`. El extractor selecciona verso de las secciones de texto principal, excluyendo introduccion y notas, une lineas partidas y elimina atribuciones, puntuacion y vocalizacion. Tras depurar un pasaje repetido de 22 extractos y dos fragmentos redundantes, quedan 847 extractos repartidos en: entrenamiento (703 extractos, 3.053 lineas, 154.134 caracteres objetivo), validacion (94 / 391 / 19.468) y test (50 / 206 / 9.961). Los extractos que comparten una linea plegada o una subcadena de 18 caracteres permanecen en el mismo split para evitar fugas.
-
-El entrenamiento se realizo en una Amodo H200 NVL durante 12 epocas, con ocho ventanas empaquetadas por batch y 128 posiciones por ventana. Optimizador AdamW con warmup de 60 pasos hasta 0,0015 y decaimiento coseno hasta 0,00015; semilla 857960057. El clipping del gradiente con norma 1,0 afecto a 1.618 de 1.812 actualizaciones (89,3 %), un porcentaje que el propio autor considera anormalmente alto. La evaluacion de validacion se hizo en la inicializacion, cada 50 actualizaciones y al final, con perdida de log-verosimilitud negativa en nats por caracter puntuado.
+El entrenamiento se realizó en una única Amodo H200 NVL durante 12 épocas, con 8 ventanas empaquetadas por lote y 128 posiciones por ventana. Se usó AdamW con 60 pasos de warmup hasta 0,0015 y decaimiento coseno hasta 0,00015, semilla 857960057 y recorte de gradiente con norma 1,0 (que afectó a 1.618 de 1.812 actualizaciones, el 89,3 %, ratio que el propio autor señala como digno de investigación). El dataset de 847 extractos se dividió en 703 de entrenamiento (3.053 versos), 94 de validación (391 versos) y 50 de test (206 versos), con agrupación por línea plegada o subcadena de 18 caracteres para evitar fugas.
 
 ## Capacidades
 
-- Generacion de texto a nivel de caracter en arabe, orientada a fragmentos de verso clasico.
-- Salida con prompts de tipo `python sample.py 'لو كنت' --seed 42 --temperature 0.85 --length 90`, imprimiendo el texto completo incluido el prompt.
-- Eliminacion de diacriticos y puntuacion en la salida.
-- No soporta tool calling, function calling ni agentes.
-- No tiene capacidades de vision, audio ni modo de pensamiento.
-- No incluye restriccion explicita de metrica ni rima.
+- Generación de texto árabe a nivel de carácter mediante muestreo (temperatura configurable, semilla fija).
+- Continuación de fragmentos poéticos: dado un prompt, produce texto plausible que puede incluir el prompt.
+- Eliminación automática de diacríticos y puntuación en la salida.
+- No dispone de restricción explícita de metro ni de rima.
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso ni visión.
 
 ## Casos de uso
 
-- Investigacion academica sobre modelos a nivel de caracter en arabe: permite reproducir y analizar el comportamiento de un sampler de OpenAI adaptado a un corpus real, con splits documentados y metricas de perdida por caracter.
-- Estudio de corpus poeticos clasicos: el pipeline de extraccion sobre la edicion de al-Tabrizi sirve como referencia metodologica para otros proyectos de digitalizacion de antologias arabes.
-- Analisis de fugas de datos en splits: el criterio de agrupacion por linea plegada o subcadena de 18 caracteres es un ejemplo reutilizable al disenar particiones para modelos de lenguaje.
-- Educacion sobre perplexidad y confianza en modelos pequenos: con perplexidad de 8,679 y precision del 38,21% en prediccion de siguiente caracter, sirve para ilustrar el techo de un modelo de 0,5 M de parametros.
-- Generacion de fragmentos experimentales de poesia arabe en entornos de investigacion, sin uso de produccion y con revision humana obligatoria.
-- Analisis de sensibilidad al clipping del gradiente: la tasa del 89,3 % convierte al modelo en un caso de estudio para ajustar umbrales de clipping en entrenamientos de baja escala.
+- Generación de fragmentos poéticos en árabe clásico para experimentación literaria: el modelo continúa prompts cortos (`لو كنت`) con 90 caracteres de salida, útil para explorar variantes estilísticas de la antología de Abu Tammam.
+- Investigación en modelado a nivel de carácter: sirve como línea base ligera para estudiar distribuciones de caracteres y métricas de perplejidad en corpus árabes clásicos.
+- Reproducibilidad de experimentos educativos: con 638.976 parámetros y ejecución en CPU, permite demostrar el ciclo completo de entrenamiento, validación y muestreo en un portátil.
+- Análisis de corpus históricos: su ventana de 128 posiciones y su vocabulario derivado de OpenITI lo hacen adecuado para probar detectores de anomalías o errores de transcripción en textos digitalizados.
+- Pruebas de pipelines de infraestructura de inferencia: su tamaño mínimo permite validar scripts de descarga, carga de safetensors y muestreo antes de escalar a modelos mayores.
+- Estudio de sesgos y artefactos en modelos generativos de bajo nivel: la model card advierte de fragmentos inventados y frases repetidas, lo que lo convierte en un caso de estudio controlado de esos fenómenos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card reporta unicamente metricas internas de entrenamiento y evaluacion:
-
-| Medicion | Valor |
+| Medición | Valor |
 |---|---:|
-| Perdida de validacion inicial | 3,86574 |
-| Perdida de validacion minima (paso 1.650) | 2,16779 |
-| Perdida de validacion final (paso 1.812) | 2,17020 |
-| Perdida de test del modelo seleccionado | 2,16091 |
-| Perplexidad de caracter en test | 8,679 |
-| Precision en todos los objetivos (test) | 38,21 % |
-| Precision sobre letras (test) | 28,11 % |
+| Pérdida de validación inicial | 3,86574 |
+| Pérdida de validación mínima (paso 1.650) | 2,16779 |
+| Pérdida de validación final (paso 1.812) | 2,17020 |
+| Pérdida de test del modelo seleccionado | 2,16091 |
+| Perplejidad de carácter en test | 8,679 |
+| Precisión en test (todos los objetivos) | 38,21 % |
+| Precisión en test para letras | 28,11 % |
 
-El SHA-256 de los mejores pesos es `95627acf4a614bbdba19a3684bd8dd9084e24ebd69f6e499b34c07a44e4b1e85`. El test se excluyó tanto del entrenamiento como de la seleccion de checkpoint. La calidad poetica no ha sido evaluada formalmente.
+No se han publicado resultados de benchmarks comparativos (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Las métricas anteriores miden predicción del siguiente carácter; la calidad poética no se ha evaluado formalmente.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: la model card documenta explicitamente la generacion en CPU, coherente con los ~0,5 M de parametros del modelo (pesos del orden de unos pocos MB en float32).
-- VRAM estimada: no disponible; por tamano de parametros, del orden de megabytes, sin necesidad de GPU.
-- GPU recomendadas: no disponible; el entrenamiento se ejecuto en una Amodo H200 NVL, pero la inferencia no requiere acelerador.
-- Compatibilidad con consumer GPU: si, cabe en cualquier GPU integrada o dedicada y en CPU.
-- Opciones de despliegue: el repositorio incluye `requirements.txt` y `sample.py`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: mínima; el modelo tiene 638.976 parámetros y el repo ocupa 0,0 GB, por lo que cabe con holgura en cualquier GPU de consumo y en CPU.
+- GPU recomendadas: ninguna específica; la model card incluye instrucciones explícitas de generación en CPU.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer (e incluso sin GPU).
+- Opciones de despliegue: ejecución directa con PyTorch (`python sample.py`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el entrenamiento se realizó en una Amodo H200 NVL, pero no se publican métricas de latencia de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Nivel | Licencia | Disponibilidad |
 |---|---:|---:|---|---|---|
-| daughter-arabic-hamasa (Abduali) | 491.520 | 128 posiciones | Caracter en arabe, antologia Hamasa | No disponible | Hugging Face |
-| daughter-arabic (Abduali) | No disponible | No disponible | Caracter en arabe, corpus Tarab | No disponible | Hugging Face |
-| Checkpoint "Daughter" original (OpenAI) | No disponible | No disponible | Caracter en chino | No declarada por el sampler | URL en la model card |
-
-No se ha identificado un modelo comparable de igual escala y misma tarea con datos publicados lo suficientemente detallados; la comparativa se limita al ecosistema "Daughter" descrito por el autor.
+| Daughter Arabic · Dīwān al-Ḥamāsa | 638.976 (Hub) / 491.520 (model card) | 128 posiciones | Carácter | No disponible | Hugging Face (Abduali) |
+| daughter-arabic (Abduali) | No disponible | No disponible | Carácter | No disponible | Hugging Face (Abduali), corpus Tarab |
+| Chinese Daughter (sampler de OpenAI) | No disponible | No disponible | No disponible | No disponible (el sampler enlazado no declara licencia para sus pesos) | CDN de OpenAI |
 
 ## Limitaciones y advertencias
 
-- El modelo puede emitir fragmentos verosimiles, formas inventadas y frases repetidas; no existe restriccion explicita de metrica ni de rima.
-- La model card advierte explicitamente de que no se ha evaluado la calidad poetica.
-- La precision sobre letras es solo del 28,11 %, lo que implica un alto riesgo de generaciones incorrectas a nivel lexico.
-- Riesgo de alucinacion presente en cualquier generacion: el modelo produce texto plausible sin garantia de fidelidad al diwan.
-- Limitacion de contexto severa (128 posiciones) y sin capacidad de manejar conversaciones multi-turno.
-- Licencia del modelo no disponible: el corpus fuente OpenITI esta bajo CC BY-NC-SA 4.0, lo que impide usos comerciales del corpus; los pesos del sampler original de OpenAI no declaran licencia separada, por lo que el uso comercial de los pesos es incierto.
-- Pueden persistir errores de transcripcion y fronteras de variante en los datos extraidos.
-- La tasa de clipping del gradiente del 89,3 % sugiere posibles problemas de estabilidad numerica durante el entrenamiento.
-- El uso en produccion no esta respaldado por ninguna evaluacion ni soporte documentado.
+- El modelo puede emitir fragmentos plausibles, formas inventadas y frases repetidas; no impone restricción de metro ni de rima.
+- Ventana de contexto muy corta (128 posiciones), insuficiente para coherencia de textos largos.
+- Precisión de predicción del siguiente carácter baja (38,21 % global; 28,11 % en letras).
+- La model card no especifica licencia del modelo; los pesos son de disponibilidad pública, pero su uso comercial no está garantizado. El corpus de OpenITI se cita como CC BY-NC-SA 4.0, lo que afecta a los datos de origen.
+- El ratio de recorte de gradiente (89,3 % de las actualizaciones) sugiere inestabilidad en el entrenamiento, según el propio autor.
+- No se pueden reproducir exactamente los experimentos: faltan `hamasa/prepare.py` y `hamasa/train_hamasa.py` en la release, y el `requirements.txt` publicado tiene un SHA-256 distinto al del entrenamiento.
+- El modelo se limita al árabe y a un registro poético concreto (antología de Abu Tammam); no es adecuado para tareas generales de NLP.
+- Pueden persistir errores de transcripción y problemas de delimitación de variantes en el corpus extraído.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Abduali/daughter-arabic-hamasa
-- Modelo homonimo separado (corpus Tarab): https://huggingface.co/Abduali/daughter-arabic
-- Checkpoint original "Daughter" (OpenAI): https://cdn.openai.com/ctf-cdn/daughter-poetry-sampler/ee89db84-2c67-4b71-8e74-06f09fb077b5/index.html
-- Edicion comentada de al-Tabrizi (Shamela 6907): https://shamela.ws/book/6907
+- Modelo relacionado: https://huggingface.co/Abduali/daughter-arabic
+- Checkpoint original «Chinese Daughter» (sampler): https://cdn.openai.com/ctf-cdn/daughter-poetry-sampler/ee89db84-2c67-4b71-8e74-06f09fb077b5/index.html
+- Edición de al-Tabrizi (Shamela 6907): https://shamela.ws/book/6907
 - OpenITI: https://openiti.org/documentation/
 - Texto digital fijado (OpenITI): https://raw.githubusercontent.com/OpenITI/0525AH/54df944932a726b19c9fc93da4d68ce044a70bb6/data/0502IbnCaliTabriziShaybani/0502IbnCaliTabriziShaybani.DiwanHamasa/0502IbnCaliTabriziShaybani.DiwanHamasa.Shamela0006907-ara1
-- Licencia CC BY-NC-SA 4.0 (corpus OpenITI): https://creativecommons.org/licenses/by-nc-sa/4.0/
+- Licencia del corpus (CC BY-NC-SA 4.0): https://creativecommons.org/licenses/by-nc-sa/4.0/

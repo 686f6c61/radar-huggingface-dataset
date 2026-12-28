@@ -5,7 +5,7 @@
   "author": "NeuR0mancR",
   "url": "https://huggingface.co/NeuR0mancR/Neural-v1.1-24B-GGUF",
   "created_at": "2026-12-01T03:34:00.000Z",
-  "updated_at": "2026-12-01T12:02:26.000Z",
+  "updated_at": "2026-12-28T02:45:14.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -30,7 +30,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 1397,
+  "downloads_30d": 1406,
   "trending_score": 0,
   "parameters": 23572403200,
   "parameters_human": "23.57B",

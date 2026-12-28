@@ -1,0 +1,124 @@
+{
+  "schema": 2,
+  "id": "Andreiavadanei/ro-romgleza-v1",
+  "slug": "andreiavadanei-ro-romgleza-v1",
+  "author": "Andreiavadanei",
+  "url": "https://huggingface.co/Andreiavadanei/ro-romgleza-v1",
+  "created_at": "2026-12-27T21:14:44.000Z",
+  "updated_at": "2026-12-27T21:20:22.000Z",
+  "license": "gpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "tinyasr",
+  "languages": [
+    "ro",
+    "en"
+  ],
+  "tags": [
+    "tinyasr",
+    "asr",
+    "automatic-speech-recognition",
+    "romanian",
+    "romglish",
+    "code-switching",
+    "cybersecurity",
+    "voice-commands",
+    "streaming",
+    "quantized",
+    "int4",
+    "on-device",
+    "zapformer",
+    "tdt",
+    "wise-ft",
+    "ro",
+    "en",
+    "dataset:facebook/voxpopuli",
+    "dataset:google/fleurs",
+    "base_model:TelegramMessenger/TinyASR",
+    "base_model:finetune:TelegramMessenger/TinyASR",
+    "license:gpl-3.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 36813187,
+  "storage_human": "37 MB",
+  "context_length": null,
+  "base_model": "TelegramMessenger/TinyASR",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "FLEURS (ro_ro/test, full 883 clips / 2.53h)",
+      "metric": "WER (%)",
+      "value": 11.89
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "FLEURS (ro_ro/test, full 883 clips / 2.53h)",
+      "metric": "CER (%)",
+      "value": 4.98
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Held-out Romanian & Romglish Tech Podcasts (unseen show)",
+      "metric": "WER (%)",
+      "value": 8.36
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Held-out Romanian & Romglish Tech Podcasts (unseen show)",
+      "metric": "CER (%)",
+      "value": 3.7
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Held-out Cybersecurity Romglish (unseen speakers)",
+      "metric": "WER (%)",
+      "value": 5.21
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Held-out Cybersecurity Romglish (unseen speakers)",
+      "metric": "CER (%)",
+      "value": 1.16
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Held-out Smart Robot Voice Commands — Noisy (RO/Romglish/EN)",
+      "metric": "WER (%)",
+      "value": 10.72
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Held-out Smart Robot Voice Commands — Noisy (RO/Romglish/EN)",
+      "metric": "CER (%)",
+      "value": 3.87
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Held-out Clean Romanian Audiobooks (regression check)",
+      "metric": "WER (%)",
+      "value": 6.75
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Held-out Clean Romanian Audiobooks (regression check)",
+      "metric": "CER (%)",
+      "value": 2.73
+    }
+  ],
+  "sources": []
+}

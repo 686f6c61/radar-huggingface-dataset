@@ -24,12 +24,12 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 905,
+  "downloads_30d": 916,
   "trending_score": 0,
   "parameters": 494032768,
   "parameters_human": "494.0M",
-  "storage_bytes": 531067680,
-  "storage_human": "531 MB",
+  "storage_bytes": 1062135552,
+  "storage_human": "1.1 GB",
   "context_length": 32768,
   "base_model": "Qwen/Qwen2.5-Coder-0.5B-Instruct",
   "formats": [

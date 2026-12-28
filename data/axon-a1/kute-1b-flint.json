@@ -17,7 +17,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 859,
+  "downloads_30d": 862,
   "trending_score": 0,
   "parameters": 1009338368,
   "parameters_human": "1.01B",
@@ -34,8 +34,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Kuvon-labs/KUTE-1B-Flint",
+  "renamed_at": "2026-12-28T02:39:23.130Z",
   "benchmarks": [],
   "sources": []
 }

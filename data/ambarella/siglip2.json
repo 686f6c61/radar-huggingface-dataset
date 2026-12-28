@@ -5,7 +5,7 @@
   "author": "Ambarella",
   "url": "https://huggingface.co/Ambarella/SigLIP2",
   "created_at": "2026-09-09T06:37:59.000Z",
-  "updated_at": "2026-11-06T04:40:53.000Z",
+  "updated_at": "2026-12-23T13:59:34.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -17,7 +17,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 28,
+  "downloads_30d": 30,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

@@ -2,121 +2,117 @@
 
 ## Resumen
 
-Mistral5-Nemochonk-Nano-FITQ2-1.9bpw-BASALT es un empaquetado nativo de inferencia (Basalt Runtime Pack) para el modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, cuantizado a 1,90 bits por peso (1,8907 bpw en asignación de precisión mixta) en formato FITQ 2.0. Lo publica el usuario abliter8-ai el 24 de diciembre de 2026, con el objetivo de reducir drásticamente la huella de memoria de un modelo MoE de 95.000 millones de parámetros totales y 7.000 millones activos, manteniendo la fidelidad numérica respecto a la referencia en BF16/MXFP4.
+`abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-1.9bpw-BASALT` es una cuantizacion extrema del modelo `mistralai/NemoChonk-Nano-95B-A7B-Preview` de Mistral, empaquetada en el contenedor nativo del motor Basalt. El modelo base es un mixto de expertos (MoE) de 95.200 millones de parametros con unos 6.700 millones activos por token, arquitectura hibrida de 40 bloques que combina Mamba-2, DSA y atencion latente de 512 expertos (10 seleccionados por token mas un experto compartido), y una ventana de contexto de 1.048.576 tokens. Acepta texto e imagen como entrada mediante un codificador Pixtral.
 
-El paquete incluye un bundle nativo basalt de 28,98 GiB (con visión, MTP s125 y residual rank-3), un parche `basalt_fitq2.patch` para CUDA SM120 con offload de expertos en CPU, una base de steering ortogonal para abliteración (abliteration_edit.safetensors) y los ficheros de verificación `qualification.json` y `SHA256SUMS`. Según el autor, el modelo consigue una perplejidad de 1,76736 frente a 1,83986 del control EXL3 a 1,94 bpw, con una divergencia KL mediana de 0,025721 nats/token (31,9 % inferior al control).
+La contribucion de este repositorio es la cuantizacion FITQ 2.0 (Fewest-Instruction Trellis Quantisation) con asignacion mixta de tasas a 1,8907 bits por peso, que reduce el peso total a 28,98 GiB (31,12 GB). Frente al control EXL3 emparejado a 1,94 bpw, el autor reporta una perplejidad de 1,7674 frente a 1,8399, una reduccion del 31,9% en KLD mediana y del 19,6% en KLD media. El paquete incluye ademas una cabeza de prediccion multi-token propia (`s125`, calibrada) y soporte de descarga a CPU AVX2.
 
-Su relevancia radica en el extremo sub-2-bpw: permite ejecutar un MoE de 95B totales en una única GPU (por ejemplo, una tarjeta consumer o workstation con SM120) descargando expertos a la CPU, con verificación end-to-end documentada en una batería de 94 prompts. No obstante, es un artefacto muy especializado en una familia de runtimes concreta y no incluye pesos estándar en safetensors ni GGUF.
+Es relevante ahora porque demuestra que un MoE de 95B con vision y contexto de un millon de tokens puede ejecutarse en dos GPU de consumo de 16 GB (el autor cita RTX 5070 Ti + RTX 5060 Ti) a 15,8 / 19,8 tokens por segundo, lo que baja drasticamente el umbral de hardware para modelos de esta escala.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer (base mistralai/NemoChonk-Nano-95B-A7B-Preview), cuantizacion FITQ 2.0 tail-biting convolutional split-trellis |
-| Parametros totales | 95B (segun nombre del modelo base: 95B) |
-| Parametros activos | 7B (segun nombre del modelo base: A7B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FITQ 2.0 a 1,90 bpw (16 codigos: fq0p5–fq6 + plain8), asignacion mixta en 4 niveles; tronco y capas shared a >= 4,0 bpw, lm_head a 6,0 bpw; escalas fp32 por fila rotadas (fitq_srow) con refit Hessiano FP64 y rotaciones Walsh-Hadamard de Sylvester 128x128 |
+| Arquitectura | Mixto de expertos hibrido: 40 bloques Mamba-2 + DSA + Latent MoE; 512 expertos enrutados por capa, 10 seleccionados por token mas 1 compartido; codificador de vision Pixtral; cabeza MTP (`s125`) |
+| Parametros totales | 95.200 millones |
+| Parametros activos | Aproximadamente 6.700 millones por token |
+| Longitud de contexto | 1.048.576 tokens |
+| Tipos de cuantizacion | FITQ 2.0 (Fewest-Instruction Trellis Quantisation), asignacion mixta a 1,8907 bpw; empaquetado nativo `.basalt` |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | Bundle nativo Basalt (.basalt + cabecera .json), patch CUDA, safetensors de abliteracion (1,01 MiB); no disponible en GGUF en este repositorio (hay una variante SNAP-GGUF separada) |
-
-El tamaño total del repositorio es de 31,1 GB, con el bundle principal `Mistral5-Nemochonk-Nano-FITQ2-1.9bpw-vision.basalt` de 28,98 GiB.
+| Licencia | Mistral 5 Ecosystem Open Weight License (`other`) |
+| Formato de pesos | `.basalt` (contenedor nativo del motor Basalt); 28,98 GiB en 8 archivos |
 
 ## Arquitectura y entrenamiento
 
-Se trata de una cuantización post-entrenamiento de un modelo MoE de la familia Mistral5/NemoChonk. El esquema FITQ 2.0 combina cuantización trellis de convolución bifurcada con codificación tail-biting, 16 niveles de código y una asignación de precisión mixta guiada por sensibilidad: los expertos se reparten en cuatro niveles según su sensibilidad, mientras que las proyecciones de atención, capas compartidas y `lm_head` se mantienen a >= 4,0 bpw y 6,0 bpw respectivamente. Las escalas por fila se rotan con matrices Walsh-Hadamard de Sylvester 128x128 en proyecciones alineadas a 128 y se refinan mediante un refit Hessiano en FP64 en formato cerrado.
+El modelo base emplea una arquitectura hibrida de 40 bloques que alterna Mamba-2 (state space model) con DSA y capas Latent MoE. Cada capa de expertos contiene 512 expertos enrutados, de los que se activan 10 por token mas un experto compartido, lo que da los 6.700 millones de parametros activos sobre un total de 95.200 millones. La entrada es multimodal: texto e imagen, procesada por un codificador de vision Pixtral. El checkpoint de Mistral incorpora su propia cabeza de prediccion multi-token (MTP) que redacta 3 tokens por adelantado.
 
-El empaquetado Basalt añade el runtime nativo para CUDA SM120 con offload de expertos a CPU, decodificación especulativa mediante el módulo MTP `s125` (aceptación de profundidad-2 del 54,40 %, equivalente a 2,088 tokens por ronda), visión integrada y un residual rank-3. El paquete también incorpora una base de steering ortogonal para abliteración (`OpenUncensored` pl2pcasub en bloques 8..35) con fidelidad de LoRA rank-3 de peor error medio absoluto 2,10e-06. No se proporcionan datos sobre el corpus de entrenamiento del modelo base (número de tokens, composición, fases de RLHF/DPO); el autor solo documenta la metodología de cuantización y el proceso de verificación.
+Sobre ese checkpoint, el autor entrena una cabeza MTP adicional denominada `s125`, que redacta hasta 5 tokens, lo que habilita decodificacion especulativa sin un modelo borrador separado. El proceso de cuantizacion aplica FITQ 2.0 con una asignacion de bits por peso mixta a 1,8907 bpw, optimizada para el motor Basalt; el autor indica que el control EXL3 de 1,94 bpw obtiene perplejidad 1,8399 frente a 1,7674 del paquete FITQ2. No se detallan en la informacion disponible los datos de entrenamiento del modelo base ni el volumen de tokens utilizados.
 
 ## Capacidades
 
-- Generación de texto y código Python: la batería de evaluación `coding_10` obtiene 8/10, igualando la baseline EXL3 a 3,16 bpw.
-- Function calling y tool use estricto: 16/16 nombres correctos y 14/16 argumentos estrictos válidos en `tool_16`.
-- Cumplimiento de formatos y salida JSON: 5/6 en `ifeval_json_6`.
-- Finalización limpia y estable: 10/10 en `hermes_eng_10`, con 0 de 94 casos de bucles de 8-gramas ni truncado.
-- Modo de razonamiento: la evaluación usa un presupuesto de 64 tokens de pensamiento (etiquetas think).
-- Capacidades de visión integradas en el bundle `.basalt` (incluye "vision" en el nombre del fichero).
-- Decodificación especulativa MTP (`s125`) de profundidad 2 con 54,40 % de aceptación.
-- Capacidad multilingüe: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado explícitamente, aunque el tool calling estricto y el cumplimiento de formato JSON sugieren compatibilidad con flujos agénticos.
+- Generacion de texto y razonamiento multimodal con entrada de imagen y texto (pipeline `image-text-to-text`).
+- Contexto muy largo de 1.048.576 tokens, apto para documentos extensos y conversaciones prolongadas.
+- Decodificacion especulativa habilitada mediante la cabeza MTP `s125` (hasta 5 tokens por ronda) y la MTP original de Mistral (3 tokens).
+- Soporte de tool calling: la bateria de 94 prompts reportada por el autor obtiene 16/16 en pruebas de herramientas.
+- Capacidad de seguir instrucciones: 8/10 en el conjunto de 4x10 de Basalt (IFEval 8/10) y 5/6 en la bateria de 94 prompts.
+- Razonamiento matematico y generacion de codigo: MATH 9/10, LiveCodeBench 5/10, MMLU 8/10 en el mismo conjunto.
+- Capacidad de ejecucion hibrida GPU + CPU con offload AVX2 para pesos MoE.
 
 ## Casos de uso
 
-- Inferencia local de un MoE de 95B en una única GPU con offload de expertos a CPU: el bundle Basalt (28,98 GiB) con el parche CUDA SM120 permite servir el modelo en hardware sin los 190 GB de BF16; es el caso principal por el que existe este artefacto.
-- Asistentes con tool calling en producción: con 16/16 nombres y 14/16 argumentos estrictos, es adecuado para agentes que llaman APIs concretas y requieren enrutado fiable de funciones.
-- Generación de código asistida en entornos con VRAM limitada: la puntuación de 8/10 en coding_10 a 1,90 bpw permite mantener un modelo de 95B en tarjetas consumer para autocompletado o generación de scripts.
-- Salida estructurada JSON para pipelines de extracción: el 5/6 en ifeval_json_6 lo hace viable en tareas de extracción de entidades y parseo con restricciones de formato, aceptando la tasa de fallo documentada.
-- Evaluación de modelos abliterados: el steering ortogonal `abliteration_edit.safetensors` permite aplicar o revertir el efecto de abliteración en 72 proyecciones (144 tensores BF16, 2,22 MiB) para estudios comparativos de seguridad y utilidad.
-- Aplicaciones multimodales ligeras: la inclusión de visión en el bundle permite tareas de descripción y análisis de imagen, aunque la calidad no está cuantificada en la model card.
-- Inferencia especulativa con MTP: los 2,088 tokens por ronda con 54,40 % de aceptación hacen que el modelo sea útil en escenarios de latencia sensible donde se quiera reducir pasadas de decodificación.
+- Atencion al cliente automatizada: la ventana de 1.048.576 tokens permite mantener el historial completo de conversaciones multi-turno sin resumir, y el soporte de tool calling encaja con consultas a sistemas internos de pedidos o cuentas.
+- Analisis de documentos extensos y multimodal: con contexto de un millon de tokens y codificador Pixtral, puede ingerir informes largos con tablas y figuras y responder preguntas sobre ellos en una sola pasada.
+- Generacion y revision de codigo con tool calling: la puntuacion de 5/10 en LiveCodeBench y 16/16 en herramientas sugiere uso en asistentes de codigo con ejecucion de acciones, aunque la tasa de acierto en codigo no es alta para produccion sin revision.
+- Asistentes de razonamiento matematico: MATH 9/10 lo hace util para tutorizacion de problemas y verificacion de derivaciones, siempre con supervision humana dada la tendencia a alucinar en cuantizaciones extremas.
+- Despliegue en entornos con hardware limitado: el empaquetado de 28,98 GiB y el offload AVX2 permiten ejecutar un MoE de 95B en dos GPU de 16 GB, util para laboratorios de investigacion o prototipos sin presupuesto de GPU empresarial.
+- Investigacion sobre cuantizacion extrema y decodificacion especulativa: el repositorio sirve como referencia reproducible de FITQ 2.0 y MTP `s125`, con metricas comparadas frente a EXL3.
+- Evaluacion comparada de politicas de cuantizacion mixta: el autor expone perplejidad, KLD mediana y media, lo que permite a investigadores medir el impacto de 1,9 bpw frente a alternativas de mayor tasa.
 
 ## Benchmarks y rendimiento
 
-| Metrica | 1,90 bpw FITQ 2.0 | Control 1,94 EXL3 | Referencia |
-|---|---|---|---|
-| Perplejidad (teacher forcing) | 1,76736 | 1,83986 | 1,54897 (MXFP4/BF16) |
-| KL mediana (nats/tok) | 0,025721 | 0,037761 | 0,00017 (delta BF16) |
-| KL media (nats/tok) | 0,133071 | 0,165492 | — |
-| Aceptacion MTP s125 depth-2 | 54,40 % (2,088 tok/ronda) | — | — |
-| Fidelidad LoRA abliteracion rank-3 | worst_mean_abs_err 2,10e-06 | — | gate < 8,0e-4 |
-| Paridad numerica del motor (BASALT) | cosine 1,0000000; rel_l2 0,0006175 | — | gates >= 0,9998 y < 0,003 |
+Datos reportados en la model card para el paquete FITQ2 1,9 bpw:
 
-Evaluaciones de capacidad (batería de 94 prompts, presupuesto de 64 tokens de pensamiento en Basalt):
-
-| Test | Resultado | Referencia |
+| Metrica | FITQ2 1,90 bpw | Control EXL3 1,94 bpw |
 |---|---|---|
-| Python coding (coding_10) | 8/10 | iguala 3,16 bpw EXL3 |
-| Tool / function calling (tool_16) | 16/16 nombres, 14/16 argumentos estrictos | — |
-| IFEval / JSON (ifeval_json_6) | 5/6 | — |
-| Hermes inglés (hermes_eng_10) | 10/10 | — |
-| Bucles o truncados | 0/94 | — |
-| 48 preguntas x 3 semillas (muestreador Mistral, retrieval/LoRA off) | 137/144 (95,1 %) | mismo resultado que Spark 3,16 bpw EXL3 |
+| Perplejidad | 1,7674 | 1,8399 |
+| KLD mediana | 0,02572 | aproximadamente 0,0378 (reduccion del 31,9%) |
+| KLD media | 0,13307 | 0,16549 (reduccion del 19,6%) |
+
+Resultados de evaluacion de la bateria 4x10 de Basalt (40 prompts, sin bucles):
+
+| Conjunto | Resultado |
+|---|---|
+| LiveCodeBench | 5/10 |
+| MATH | 9/10 |
+| MMLU | 8/10 |
+| IFEval | 8/10 |
+| Uniform 4K (30/40) | 75,0% |
+
+Bateria de 94 prompts: codigo 8/10, herramientas 16/16, IFEval 5/6, paradas limpias 10/10. MTP-2: 54,40% de aceptacion, 2,09 tokens por ronda. Rendimiento en hardware: 15,8 / 19,8 tok/s con `spec=6` (y 16,8 / 18,3 tok/s con `s3`) sobre RTX 5070 Ti 16 GB + RTX 5060 Ti 16 GB. No se han publicado resultados comparativos con modelos de referencia externos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 28,98 GiB para el bundle Basalt completo en disco; parte de los expertos se descarga a CPU mediante el offload del runtime, por lo que la VRAM residente real puede ser inferior, aunque no está cuantificada.
-- GPU objetivo del paquete: CUDA SM120 (por ejemplo, RTX 50xx o Blackwell workstation) con el parche `basalt_fitq2.patch` aplicado.
-- Otras variantes de la familia cubren AMD Radeon/Linux (Strata), NVIDIA Hopper/Blackwell (HyperFlare/b12x, FLARE), AMD Strix Halo gfx1151 (Crucible) y ARMv8.6 Oryon Snapdragon en GGUF (SNAP-GGUF).
-- Cabida en GPU consumer: sí, en tarjetas con >= 32 GB (o menos, con más expertos en CPU), sujeto a que el usuario compile el parche CUDA SM120.
-- Opciones de despliegue: exclusivamente el runtime Basalt con el parche incluido; no se distribuye en este repositorio soporte para vLLM, llama.cpp, Ollama ni TGI. Existe una variante SNAP-GGUF para ARMv8.6 (USMMLA+USDOT).
-- Latencia y throughput: no disponibles; solo se reporta la aceptación especulativa MTP (2,088 tok/ronda) y la evaluación se hizo sobre una única GPU SM120.
+- VRAM estimada: 28,98 GiB de pesos totales, insuficientes para una sola GPU de 16 GB; el autor demuestra la ejecucion en dos GPU de 16 GB con reparto por PCIe y offload de expertos MoE en RAM host con AVX2.
+- GPU recomendadas segun la informacion disponible: NVIDIA GeForce RTX 5070 Ti 16 GB + RTX 5060 Ti 16 GB; no se indican recomendaciones para A100, H100 ni RTX 4090.
+- Cabe en consumer GPU: si, repartido entre dos GPU de 16 GB; en una sola consumer GPU de 16 GB no sin offload sustancial a RAM.
+- Opciones de despliegue: motor Basalt (proyecto `abliter8-ai/basalt`, version `basalt-fitq2-29120ad`) con soporte AVX2; para memoria unificada en AMD Strix Halo el autor recomienda los formatos `.faf` o `-STRATA`.
+- Latencia y throughput medidos: 15,8 / 19,8 tok/s con `spec=6`, frente a 5,8 / 6,7 tok/s de linea base (mejora de 2,7 a 3,0 veces); cero paradas en la ejecucion registrada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Cuantizacion | Contexto | Calidad documentada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Mistral5-Nemochonk-Nano-FITQ2-1.9bpw-BASALT | 95B totales, 7B activos | FITQ 2.0 a 1,90 bpw | no disponible | Perplejidad 1,76736; PPL KL mediana 0,0257 | no disponible | Bundle Basalt (28,98 GiB) |
-| Mistral5-Nemochonk-Nano-FITQ2-3.15bpw-BASALT | 95B totales, 7B activos | FITQ 2.0 a 3,15 bpw | no disponible | Perplejidad no disponible; coding_10 8/10 (baseline) | no disponible | Bundle Basalt |
-| Mistral5-Nemochonk-Nano-FITQ2-1.9bpw (canonico) | 95B totales, 7B activos | FITQ 2.0 a 1,90 bpw | no disponible | Mismo checkpoint, sin bundle de runtime | no disponible | CUDA/PyTorch |
-| Control EXL3 1,94 bpw | 95B totales, 7B activos | EXL3 1,94 bpw | no disponible | Perplejidad 1,83986; KL mediana 0,037761 | no disponible | Mencionado como control |
-| Spark 3,16 bpw EXL3 | 95B totales, 7B activos | EXL3 3,16 bpw | no disponible | 137/144 (95,1 %) en 48x3 | no disponible | Mencionado como comparador |
+| Modelo | Parametros totales / activos | Contexto | Modalidad | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este paquete (FITQ2 1,9 bpw) | 95,2B / 6,7B | 1.048.576 | texto + imagen | Mistral 5 Ecosystem Open Weight License | Hugging Face, `.basalt` |
+| `abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-1.9bpw-STRATA` | 95,2B / 6,7B | 1.048.576 | texto + imagen | Mistral 5 Ecosystem Open Weight License | Hugging Face, `.faf`/STRATA |
+| `abliter8-ai/NemoChonk-Nano-95B-A7B-DFlash2-EXL3-8bpw` | 95,2B / 6,7B | no disponible | no disponible | no disponible | Hugging Face, EXL3 8 bpw |
+| `mistralai/NemoChonk-Nano-95B-A7B-Preview` (base) | 95,2B / 6,7B | 1.048.576 | texto + imagen | Mistral 5 Ecosystem Open Weight License | Hugging Face, punto de partida |
+
+Las tres primeras comparten arquitectura y base; difieren en formato, tasa de bits y motor objetivo. No se dispone de resultados de benchmarks de modelos externos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no consta la licencia del modelo base ni de este paquete; no se debe usar comercialmente sin confirmar los terminos con el autor y con mistralai.
-- Idiomas e contexto no documentados: no hay informacion sobre el rango de contexto ni sobre el soporte multilingue.
-- Riesgo de alucinacion: no se han publicado evaluaciones de factualidad ni de resistencia a alucinacion; las metricas disponibles son de fidelidad frente al modelo original, no de veracidad absoluta.
-- Requiere aplicar un parche CUDA específico (`basalt_fitq2.patch`, 92,2 KiB) a un compromiso concreto del runtime Basalt (`c8735bdad7a4`); sin esa version exacta y sin SM120 la inferencia no es funcional.
-- No hay pesos en safetensors ni GGUF locales: el artefacto principal es un contenedor propietario tipo `.basalt`, lo que limita la portabilidad a ecosistemas estándar.
-- Incluye módulo de abliteración (`OpenUncensored` pl2pcasub): el comportamiento puede desviarse enpolitica de contenido y seguridad respecto al modelo base.
-- Los benchmarks (`coding_10`, `tool_16`, `ifeval_json_6`, `hermes_eng_10`) proceden de una batería autonoma de 94 prompts con presupuesto de pensamiento de 64 tokens, no de evaluaciones académicas estandarizadas; el subconjunto kittyCart se excluye explicitamente de los criterios de aprobacion.
-- La verificación de paridad numerica se hizo en una unica GPU SM120 con offload de expertos a CPU, por lo que el rendimiento en otros entornos no está comprobado.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta: no hay evidencia comunitaria de uso en producción.
+- La cuantizacion a 1,8907 bpw es extrema (sub-2 bits) y, aunque el autor reporta KLD mediana de 0,02572 y media de 0,13307, introduce degradacion frente al modelo base; conviene validar el modelo en la tarea concreta antes de produccion.
+- Los resultados de evaluacion son puntuaciones de baterias internas (4x10 y 94 prompts) y no benchmark completo tipo MMLU completo, HumanEval o GSM8K; la puntuacion de codigo (LiveCodeBench 5/10) es baja y exige revision humana.
+- No hay informacion sobre sesgos conocidos, composicion de datos de entrenamiento ni idiomas soportados; no se puede garantizar cobertura multilingue.
+- Riesgo de alucinacion: no se han publicado evaluaciones de alucinacion del paquete; en cuantizaciones de muy baja precision esta aumentado.
+- Licencia propietaria "Mistral 5 Ecosystem Open Weight License": las condiciones de uso comercial, derivadas y redistribucion no estan resumidas en la informacion disponible y deben consultarse en el enlace oficial del modelo base.
+- Dependencia del motor Basalt y de NVIDIA: el paquete `.basalt` es un contenedor nativo, por lo que no es directamente utilizable con vLLM, llama.cpp, Ollama o TGI; para AMD o memoria unificada hay que usar variantes especificas.
+- Solo hay una ejecucion registrada en una configuracion de hardware concreta; el rendimiento de 15,8 / 19,8 tok/s no esta verificado en otros entornos.
+- El modelo incluye una cabeza MTP `s125` propia del autor, no separada del archivo de pesos; su compatibilidad depende de la version del motor (`basalt-fitq2-29120ad`).
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-1.9bpw-BASALT
+- Hugging Face (este repositorio): https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-1.9bpw-BASALT
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Variante cantónica 3,15 bpw: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-3.15bpw
-- Variante cantónica 1,90 bpw: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-1.9bpw
-- Variante Basalt 3,15 bpw: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-3.15bpw-BASALT
-- Variante Strata 1,90 bpw: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-1.9bpw-STRATA
-- Variante Strata 3,15 bpw: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-3.15bpw-STRATA
-- Variante FLARE 1,90 bpw: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-1.9bpw-FLARE
-- Variante FLARE 3,15 bpw: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-3.15bpw-FLARE
-- Variante Crucible 1,90 bpw: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-1.9bpw-CRUCIBLE
-- Variante Crucible 3,15 bpw: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-3.15bpw-CRUCIBLE
-- Variante Snapdragon GGUF: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-1.9bpw-SNAP-GGUF
-- Variante BreadChonk Merge (-loaf) 3,15 bpw: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-3.15bpw-loaf
-- Ficheros de verificación referenciados: `qualification.json` y `SHA256SUMS` dentro del repositorio
+- Licencia: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/blob/main/LICENSE.md
+- Parametros del modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/blob/001e8a39c5a0/params.json
+- Motor Basalt: https://github.com/abliter8-ai/basalt
+- Coleccion FITQ2 Mistral 5 Nano: https://huggingface.co/collections/abliter8-ai/fitq2-mistral-5-nano-6b2e6160fcb7fc2add767397
+- Variante STRATA: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-1.9bpw-STRATA
+- Drafter DFlash2: https://huggingface.co/TensorFold/NemoChonk-Nano-95B-A7B-DFlash2
+- Copia EXL3 8 bpw de DFlash2: https://huggingface.co/abliter8-ai/NemoChonk-Nano-95B-A7B-DFlash2-EXL3-8bpw
+- Script de entrenamiento MTP `s125`: https://github.com/abliter8-ai/abliter8-ai-Mistral-NanoChonk-95B-A7B-GSQ-RCO/blob/aba210c67bb6e5c1f0df42966937c5d2257f412e/scripts/mtp_train_v2.py
+- Archivo principal: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-1.9bpw-BASALT/blob/0acdc38bfcdc4555934452b60761f53caa2b54d7/Mistral5-Nemochonk-Nano-FITQ2-1.9bpw-vision.basalt
+
+## Ultima actualizacion
+
+Ficha redactada a partir de la informacion disponible a 2026-12-28. Revision del repositorio: `0ae8c38`, actualizado el 2026-12-27.

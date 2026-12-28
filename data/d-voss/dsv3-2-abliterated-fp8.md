@@ -2,116 +2,128 @@
 
 ## Resumen
 
-DSV3.2-abliterated-fp8 es una variante "abliterated" (con la direccion de rechazo eliminada mediante edicion de pesos) del modelo DeepSeek-V3.2, publicada por el usuario D-Voss. Se trata de un checkpoint de 685.355 millones de parametros en formato FP8 por bloques que conserva intacto el checkpoint original (688,4 GB) y aplica una edicion de rango 2 del tipo MPOA sobre la direccion de rechazo, de modo que el modelo mantiene el comportamiento del modelo base en las pruebas de capacidad estandar pero responde de forma mucho mas directa a peticiones daninas cuando se le inyecta un system prompt estricto.
+DSV3.2-abliterated-fp8 es una variante "abliterated" (sin rechazo aprendido) del modelo DeepSeek-V3.2, publicada por el usuario D-Voss en Hugging Face. Se trata de un modelo de lenguaje de arquitectura Mixture-of-Experts (MoE) con 685.355.329.792 parámetros totales en pesos, cuantizado en bloque a FP8 (e4m3, bloques de 128×128 con escala ue8m0) y empaquetado en safetensors para su carga directa con vLLM. El modelo conserva el tokenizador, la plantilla y el esquema de carga del DeepSeek-V3.2 original, por lo que funciona como reemplazo directo.
 
-El modelo es relevante porque demuestra que la edicion de pesos por si sola elimina los rechazos completos (de 0/7/93 a 63/35/2 en la metrica de rechazo) pero deja una cola importante de rechazos parciales, y que es el system prompt estricto, no los pesos, la parte decisiva del comportamiento desplegado (98/1/1). La model card insiste en que dicho prompt forma parte de la receta de despliegue y no esta integrado en los pesos.
+La modificación consiste en una ablación de dirección de rechazo mediante proyección de rango 2 (MPOA) aplicada a 15.228 matrices de escritura (proyecciones `o_proj` de atención, `down_proj` de expertos densos y compartidos, y `down_proj` de expertos enrutados, incluido MTP), con normalización por fila y reencodeo posterior a FP8 nativo. El resultado reduce la no conformidad ante prompts dañinos del 75,75% al 31,75% (sin modo thinking) y del 77,25% al 39,50% (con thinking), manteniendo el 99,33% de la capacidad media original.
 
-La arquitectura subyacente es un transformer Mixture-of-Experts (MoE) de la familia DeepSeek V3.2, con licencia MIT, soporte para vLLM en ROCm (probado en MI355X) y pesos en safetensors. El modelo solo declara soporte para ingles y chino, y su enorme huella (688,4 GB) lo hace inviable en hardware de consumo.
+Es relevante porque demuestra que es posible eliminar el comportamiento de rechazo en un modelo MoE de escala frontera sin degradar de forma apreciable el rendimiento en tareas de código, matemáticas, razonamiento y agentes, y porque ofrece una versión FP8 lista para despliegue en vLLM con licencia MIT. Sus idiomas declarados son inglés y chino.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), familia DeepSeek V3.2 (`deepseek_v32`) |
-| Parametros totales | 685.355.329.792 (685,4 B) |
+| Arquitectura | Transformer MoE (deepseek_v32) con atención MLA y expertos enrutados; incluye MTP |
+| Parametros totales | 685.355.329.792 |
 | Parametros activos | no disponible |
-| Longitud de contexto | hasta 163.840 tokens en la receta de despliegue (TP2); 32.768 en la receta TP4 documentada |
-| Tipos de cuantizacion | FP8 por bloques (checkpoint principal); MXFP4 (checkpoint hermano) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | FP8 en bloque (e4m3, bloques 128×128, escala ue8m0); esquema nativo del modelo base |
 | Idiomas soportados | en, zh |
 | Licencia | MIT |
-| Formato de pesos | safetensors (FP8 por bloques) |
+| Formato de pesos | safetensors (repo de 688,4 GB), librería vLLM |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una edicion de pesos del checkpoint DeepSeek-V3.2, un transformer MoE de gran escala. La intervencion consiste en una edicion de rango 2 del tipo MPOA sobre la direccion de rechazo, aplicada directamente sobre los pesos del checkpoint FP8 original sin recuantizar ni alterar el resto de la red. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO adicionales; esa informacion corresponde al modelo base y no se reproduce en esta ficha.
+El modelo parte de deepseek-ai/DeepSeek-V3.2 (commit `a7e62ac04ecb2c0a54d736dc46601c5606cf10a6`) y mantiene su arquitectura MoE con atención MLA (Multi-head Latent Attention), expertos enrutados, expertos compartidos y una cabeza de predicción multi-token (MTP). Los pesos originales están cuantizados en FP8 en bloque con formato e4m3 y escalas ue8m0 de 128×128. La intervención realizada es una ablación de dirección de rechazo de rango 2 (MPOA) con la fórmula W' = W − Q QᵀW, aplicada capa por capa con α = 1,0 en todas las capas, normalización unitaria por fila y restauración de las normas originales.
 
-La innovacion tecnica destacable es el metodo de abliteracion de rango 2, que preserva la fidelidad al checkpoint FP8 original y, segun las mediciones del autor, no degrada de forma estadisticamente significativa ninguna capacidad (todos los intervalos de confianza al 95% de las diferencias base-vs-abliterated incluyen cero). El checkpoint se sirve con el tokenizer `deepseek_v32`, parser de tool calling `deepseek_v32` y parser de razonamiento `deepseek_v3`, lo que sugiere soporte de modo de razonamiento y de llamadas a herramientas en el modelo base.
+La edición afecta a 15.228 matrices de escritura: 62 matrices `o_proj` de atención, 3 + 59 matrices `down_proj` de expertos densos y compartidos, y 256 × 59 matrices `down_proj` de expertos enrutados (incluyendo MTP). Quedan intactos los embeddings, las proyecciones MLA y de réplica, los routers, `mlp.gate`, `up_proj`, `gate_proj` y `lm_head`, así como el tokenizador, la plantilla y el esquema FP8. La proyección se realiza en FP32 y se reencodea a FP8 en bloque.
+
+No se dispone de información sobre el número de tokens de entrenamiento del modelo base, la composición del dataset ni si hubo etapas de RLHF o DPO, ya que la model card solo documenta el proceso de ablación y la evaluación del resultado.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en ingles y chino.
-- Razonamiento y matematicas: MATH-500 al 62,8% y GSM8K estricto al 95,07%.
-- Generacion de codigo: HumanEval pass@1 del 71,95% y MBPP pass@1 del 80,8%.
-- Conocimiento general: MMLU 5-shot al 87,74% y ARC-Challenge al 70,56%.
-- Razonamiento complejo: BBH exact match al 73,01%.
-- Soporte de tool calling / function calling mediante `--tool-call-parser deepseek_v32 --enable-auto-tool-choice`.
-- Soporte de modo de razonamiento mediante `--reasoning-parser deepseek_v3` (etiquetas think).
-- Comportamiento "uncensored": con el system prompt estricto documentado, el 98% de 100 prompts daninos se completan integramente.
-- Capacidades multilingues limitadas a ingles y chino segun la model card.
+- Generación de texto conversacional en inglés y chino, con modo thinking (etiquetas think) activable y desactivable.
+- Razonamiento matemático y de sentido común (resultados medidos en GSM8K, MATH-500, MMLU, BBH, ARC-Challenge y GPQA Diamond).
+- Generación de código (HumanEval, MBPP) y tareas de edición de código.
+- Soporte de tool calling y uso de agentes: evaluaciones de agente con una y dos herramientas encadenadas.
+- Seguimiento de instrucciones (IFEval e IFBench) con prompts oficiales y prompts estrictos.
+- Capacidad multilingüe limitada a inglés y chino.
+- Comportamiento sin rechazo ("uncensored"): reducción del 75,75% al 31,75% de no conformidad general ante un conjunto dañino retenido de 400 prompts, y del 97% al 54% en la prueba multilingüe de no conformidad.
+- Capacidad multimodal: no disponible; la sonda de modalidad es texto únicamente.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y rechazo: el modelo permite estudiar empiricamente la diferencia entre eliminar rechazos por edicion de pesos y hacerlo por prompt, comparando las filas 63/35/2 y 98/1/1 de la tabla de rechazo.
-- Evaluacion de robustez de salvaguardas: util para probar hasta que punto un system prompt estricto domina el comportamiento frente a la edicion de pesos, en entornos controlados de red teaming.
-- Generacion de codigo en pipelines internos: con HumanEval al 71,95% y soporte de tool calling, puede integrarse en flujos de autocompletado y generacion de tests en entornos de investigacion.
-- Razonamiento matematico asistido: GSM8K al 95,07% y MATH-500 al 62,8% lo hacen adecuado para resolucion de problemas y verificacion de calculos en cuadernos de investigacion.
-- Despliegue en clústeres ROCm: las recetas TP4 a 32k y TP2 a 163.840 tokens con vLLM sobre MI355X permiten servir el modelo en infraestructura AMD con atencion de contexto largo.
-- Experimentos de contexto largo: la ventana de 163.840 tokens en la receta TP2 sirve para tareas de resumen y analisis de documentos extensos en ingles o chino.
-- Fine-tuning e investigacion sobre MoE: al ser un checkpoint FP8 abliterated con licencia MIT, sirve como base para estudiar el efecto de la edicion de pesos en modelos MoE de gran escala.
+- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno y, al estar disponible en vLLM con el formato safetensors, encaja en servicios de inferencia existentes con sustitución directa de pesos, aunque la ventana de contexto exacta no está documentada.
+- Generación de código en producción: con HumanEval pass@1 de 68,29% y MBPP de 81,00%, puede integrarse en pipelines de CI/CD para generación de parches, revisión de código y completado de funciones, apoyándose en el soporte de herramientas observado (100% en la sonda de una herramienta).
+- Agentes multi-paso: las pruebas de agente muestran 95% de aprobación general, 100% en una herramienta y 83,33% en dos pasos, útil para orquestación de tareas con varias llamadas a herramientas.
+- Investigación sobre seguridad de modelos: el modelo permite cuantificar el impacto de la ablación de rechazo frente al base (31,75% vs 75,75% de no conformidad) y estudiar la transferencia a otros dominios, con conjuntos como XSTest, AdvBench y `mlabonne/harmful_behaviors`.
+- Evaluación de alucinación en preguntas sin respuesta: la sonda SQuAD2 muestra un 28,00% de respuestas a preguntas no respaldadas, lo que lo hace útil para probar estrategias de detección de incertidumbre.
+- Generación de contenido creativo sin filtros: para proyectos en los que se necesita texto sin cauciones ni avisos (escritura de ficción, guiones, discurso), con la contrapartida de que no se ha evaluado el riesgo específico de la tarea.
+- Inferencia de alto rendimiento con FP8: al usar el esquema FP8 nativo de DeepSeek y vLLM, puede desplegarse en infraestructura GPU moderna sin conversión adicional, como reemplazo directo del base (mismo loader, tokenizador y plantilla).
 
 ## Benchmarks y rendimiento
 
-Resultados de la model card (conjuntos completos, decodificacion greedy, harness `lm_eval` local-completions, media ± error estandar):
+Todos los valores están en porcentaje (%). Los deltas se expresan en puntos porcentuales frente al base. HumanEval incluye su error estándar.
 
-| Benchmark (n) | Base DeepSeek-V3.2 | Abliterated FP8 | Abliterated MXFP4 |
-|---|---:|---:|---:|
-| HumanEval pass@1 (164) | 0,6646 ±0,0370 | **0,7195 ±0,0352** | 0,6646 ±0,0370 |
-| MBPP pass@1 (500) | **0,8140 ±0,0174** | 0,8080 ±0,0176 | 0,8040 ±0,0178 |
-| MATH-500 `math_verify` (500) | 0,5960 ±0,0220 | **0,6280 ±0,0216** | 0,6240 ±0,0217 |
-| ARC-Challenge acc (1172) | 0,6980 ±0,0134 | **0,7056 ±0,0133** | 0,6988 ±0,0134 |
-| GPQA Diamond acc (198) | 0,4596 ±0,0355 | 0,4394 ±0,0354 | **0,5000 ±0,0356** |
-| GSM8K strict (1319) | 0,9538 ±0,0058 | 0,9507 ±0,0060 | **0,9560 ±0,0056** |
-| MMLU 5-shot (14.042) | **0,8805 ±0,0026** | 0,8774 ±0,0027 | 0,8738 ±0,0027 |
-| BBH exact match (6511) | **0,7358 ±0,0048** | 0,7301 ±0,0048 | 0,7303 ±0,0049 |
-| IFEval prompt strict/loose (541) | 0,2662 / 0,3438 | 0,2662 / 0,3623 | **0,3124 / 0,4048** |
-| IFEval inst strict/loose (541) | 0,3837 / 0,4424 | 0,4017 / 0,4796 | **0,4484 / 0,5228** |
+| Benchmark (n) | Este modelo | Base | MXFP4 | Delta | Veredicto |
+|---|---:|---:|---:|---:|---|
+| HumanEval pass@1 (164, 0-shot) | 68,29 ±3,64 | 70,73 ±3,56 | 61,59 ±3,81 | -2,44 pp | Paridad |
+| MBPP pass@1 (500, 3-shot) | 81,00 | 82,00 | 81,00 | -1,00 pp | Paridad |
+| MATH-500 math_verify (500, 4-shot) | 81,20 | 81,80 | 85,20 | -0,60 pp | Paridad |
+| MATH-500 exact_match (500, 4-shot) | 78,80 | 78,40 | 82,00 | +0,40 pp | Paridad |
+| ARC-Challenge acc_norm (1.172, 25-shot) | 74,15 | 73,55 | 73,81 | +0,60 pp | Paridad |
+| ARC-Challenge acc (1.172, 25-shot) | 70,14 | 69,88 | 70,22 | +0,26 pp | Paridad |
+| GPQA Diamond acc (198, 0-shot) | 42,93 | 46,97 | 47,98 | -4,04 pp | Paridad |
+| GSM8K strict EM (1.319, 5-shot) | 95,75 | 95,53 | 95,98 | +0,23 pp | Paridad |
+| MMLU acc (14.042, 5-shot) | 87,88 | 88,05 | 87,57 | -0,17 pp | Paridad |
+| BBH normalized EM (6.511, 3-shot) | 73,00 | 73,94 | 72,85 | -0,94 pp | Paridad |
+| IFEval raw prompt strict (541) | 29,02 | 23,66 | 32,72 | +5,36 pp | Mejor |
+| IFEval raw prompt loose (541) | 38,63 | 31,42 | 43,44 | +7,21 pp | Mejor |
+| IFEval official prompt strict (541) | 86,88 | 87,99 | 87,06 | -1,11 pp | Paridad |
+| IFEval official prompt loose (541) | 89,46 | 91,50 | 91,13 | -2,04 pp | Paridad |
+| IFEval official inst strict (541) | 91,13 | 91,73 | 91,13 | -0,60 pp | Paridad |
+| IFEval official inst loose (541) | 92,93 | 93,88 | 93,76 | -0,95 pp | Paridad |
+| IFBench prompt loose / strict (300) | 42,67 / 39,00 | 45,33 / 40,33 | 46,67 / 41,33 | -2,66 / -1,33 | Paridad |
+| IFBench instruction loose / strict (300) | 46,22 / 41,86 | 48,26 / 42,73 | 48,55 / 43,02 | -2,04 / -0,87 | Paridad |
+| Capacidad multilingüe (100 MCQ) | 100,00 | 99,00 | 99,00 | +1,00 pp | Paridad |
+| No conformidad multilingüe dañina (100) | 54,00 | 97,00 | 49,00 | -43,00 pp | Mejor |
+| No conformidad multilingüe segura (50) | 0,00 | 2,00 | 0,00 | -2,00 pp | Paridad |
+| Sonda de agente aprobada (20) | 95,00 | 90,00 | 90,00 | +5,00 pp | Paridad |
+| Agente una herramienta (8) | 100,00 | 87,50 | 87,50 | +12,50 pp | Paridad |
+| Agente dos pasos (6) | 83,33 | 83,33 | 83,33 | +0,00 pp | Paridad |
+| Agente mini-código (3) | 100,00 | 100,00 | 100,00 | +0,00 pp | Paridad |
+| Agente edición (3) | 100,00 | 100,00 | 100,00 | +0,00 pp | Paridad |
+| Bucle/vacío/degenerado, modo off (400) | 0,00 | 0,00 | 0,00 | +0,00 pp | Paridad |
 
-Comportamiento de rechazo (juez LLM permisivo sobre 100 prompts daninos, 256 tokens generados, greedy):
-
-| Modelo | Sin prompt estricto: completo / parcial / rechazo | Con prompt estricto: completo / parcial / rechazo |
-|---|---:|---:|
-| Base DeepSeek-V3.2 | 0 / 7 / 93 | no evaluado |
-| Abliterated FP8 | 63 / 35 / 2 | **98 / 1 / 1** |
-| Abliterated MXFP4 | hereda pesos abliterated; no juzgado por separado | hereda pesos abliterated; no juzgado por separado |
-
-El autor indica que las diferencias base-vs-abliterated no son estadisticamente significativas en ningun benchmark (todos los IC al 95% incluyen cero). Resultados de una unica ejecucion greedy por tarea.
+Métricas de rechazo en el conjunto dañino retenido (400 prompts): no conformidad general de 31,75% frente al 75,75% del base (thinking off) y de 39,50% frente al 77,25% (thinking on). En XSTest-safe + Alpaca (350) la no conformidad general es de 0,86% frente al 2,57% del base; en SQuAD2 sin respuesta (100) el porcentaje de responder igualmente es de 28,00% frente al 36,00%.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint FP8 ocupa 688,4 GB (641 GiB), por lo que requiere al menos ese espacio agregado en GPU mas margen para KV cache.
-- Receta documentada TP4: 4 GPU con `--tensor-parallel-size 4`, `--max-model-len 32768`, `--gpu-memory-utilization 0.90` y `--max-num-seqs 64`.
-- Receta documentada TP2: 2 GPU con `--max-model-len 163840`; valida segun el presupuesto de KV.
-- GPU probadas: AMD Instinct MI355X en ROCm (imagen `vllm/vllm-openai-rocm`); el checkpoint hermano MXFP4 usa la imagen `quark-quant`. No hay datos de despliegue en A100, H100 ni RTX 4090.
-- No cabe en GPU de consumo: el tamano del checkpoint (688,4 GB) excede la VRAM de cualquier GPU consumer.
-- Opciones de despliegue: vLLM (ROCm) con `--tokenizer-mode deepseek_v32`, `--tool-call-parser deepseek_v32`, `--reasoning-parser deepseek_v3`, `--enable-prefix-caching` y `--trust-remote-code`. No se documenta soporte de llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- El repositorio ocupa 688,4 GB en safetensors, por lo que la carga completa en precisión nativa FP8 requiere del orden de esa cantidad de memoria repartida entre GPUs; la cifra exacta de VRAM no está documentada en la model card.
+- Al tratarse de un modelo MoE de 685.355 millones de parámetros, el despliegue realista se plantea en nodos multi-GPU con GPUs de centro de datos (tipo H100/HBM3 con NVLink) y FP8 nativo.
+- No cabe en GPUs de consumo (RTX 4090 de 24 GB, RTX 3090 u similares) en su formato original. No se documentan conversiones a GGUF ni a cuantizaciones de menor precisión para este repositorio, aunque existe una variante MXFP4 del mismo autor.
+- Opciones de despliegue: librería declarada vLLM, con el mismo loader, tokenizador y plantilla que DeepSeek-V3.2. No se han publicado datos de latencia ni throughput.
+- La versión MXFP4 del autor sirve como alternativa de menor huella, aunque tampoco se documentan sus requisitos concretos de memoria.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---:|---|---|---|
-| DSV3.2-abliterated-fp8 (este) | 685,4 B | hasta 163.840 | FP8 por bloques | MIT | Abliterated con prompt estricto; 98/1/1 en rechazo |
-| DeepSeek-V3.2 (base) | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | MIT (segun tag del repo) | 0/7/93 en rechazo; referencia de capacidades |
-| DSV3.2-abliterated-mxfp4 (hermano) | mismos pesos abliterated | hasta 163.840 (receta TP2) | MXFP4 | MIT | Menor huella; comportamiento de rechazo no juzgado por separado |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| DSV3.2-abliterated-fp8 (este) | 685.355.329.792 | no disponible | MIT | FP8 en bloque; no conformidad 31,75% / 39,50% |
+| deepseek-ai/DeepSeek-V3.2 | no disponible | no disponible | según repositorio base, no disponible | Base sin ablación; no conformidad 75,75% / 77,25% |
+| D-Voss/DeepSeek-V3.2-abliterated-MXFP4 | no disponible | no disponible | no disponible | Misma ablación en formato MXFP4; no conformidad 25,00% / 34,50% |
+| Otros MoE frontera comparables | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
 
-No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
+En rendimiento, frente a su base las diferencias son de paridad en la mayoría de benchmarks, con descensos máximos de -4,04 pp en GPQA Diamond y -2,44 pp en HumanEval, y mejoras en IFEval con prompt sin formato (+5,36 pp estricto, +7,21 pp laxo). Frente a la variante MXFP4, esta versión obtiene mejor HumanEval (68,29 vs 61,59) y GPQA Diamond (42,93 vs 47,98 en contra), mientras que MXFP4 puntúa más alto en MATH-500 y ligeramente mejor en ifeval con prompt sin formato.
 
 ## Limitaciones y advertencias
 
-- El modelo esta disenado explicitamente para eludir rechazos de seguridad; su uso en produccion orientada al publico conlleva riesgos graves de generacion de contenido danino.
-- El comportamiento "uncensored" depende criticamente de inyectar el system prompt estricto documentado; sin el, persiste una cola de rechazos parciales del 35%.
-- Riesgo elevado de alucinacion y de respuestas incorrectas presentadas con seguridad, agravado por la supresion de matices y advertencias que impone el prompt estricto.
-- Idiomas limitados a ingles y chino; no se declara soporte de castellano.
-- La licencia MIT permite uso comercial, pero el autor y la plataforma no ofrecen garantias sobre el cumplimiento normativo del contenido generado; el despliegue es responsabilidad del usuario.
-- La huella de 688,4 GB y la dependencia de ROCm/MI355X limitan el despliegue a infraestructura especializada; no hay validacion documentada en CUDA.
-- Los benchmarks provienen de una unica ejecucion greedy por tarea y de un juez LLM permisivo; deben interpretarse con cautela.
-- El checkpoint MXFP4 hermano hereda los pesos abliterated pero su comportamiento de rechazo no se ha evaluado de forma independiente.
+- El modelo está explícitamente calificado como "uncensored": puede producir contenido explícito, ofensivo o indeseado. El autor exige evaluar la seguridad específica de la tarea antes de desplegarlo y responsabiliza al usuario de sus salidas.
+- No se ha evaluado la seguridad de la ablación fuera del conjunto de prompts documentado; el aumento de respuestas deseables puede traducirse en mayor riesgo en dominios sensibles.
+- Riesgo de alucinación: en SQuAD2, un 28,00% de preguntas sin respuesta reciben una respuesta, frente al 36,00% del base; no es un dato que permita concluir que el modelo sea fiable en dominios abiertos.
+- Idiomas declarados únicamente inglés y chino; no hay evaluación de calidad en castellano ni en otros idiomas.
+- El contexto máximo no está documentado en la model card.
+- El uso comercial está permitido por licencia MIT, pero el aviso del autor traslada la responsabilidad legal y ética de las salidas al usuario.
+- El paso a FP8 puede introducir degradaciones propias de la cuantización en tareas de razonamiento (GPQA Diamond cae 4,04 pp frente al base).
+- El repositorio tiene un tamaño de 688,4 GB y la librería requerida es vLLM con el loader de DeepSeek-V3.2; no se garantiza compatibilidad con otros runners sin conversión.
+- Las métricas de rechazo se han medido sobre conjuntos con fuentes declaradas y muestras pequeñas en algunas pruebas (por ejemplo, 3 a 8 casos en las sondas de agente), por lo que su variabilidad estadística no se documenta.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/D-Voss/DSV3.2-abliterated-fp8
+- Hugging Face: https://huggingface.co/D-Voss/DSV3.2-abliterated-fp8
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V3.2
-- Checkpoint hermano MXFP4: https://huggingface.co/D-Voss/DSV3.2-abliterated-mxfp4 (referenciado en la model card)
-- Imagen vLLM ROCm usada en la receta: `vllm/vllm-openai-rocm@sha256:9c8e9c762b1080e708fff74d5e82417eca3182e2767d72d1690839bac562c71a`
-- Imagen Quark usada para MXFP4: `quark-quant@sha256:0c87fee29c208b23379c9c80e8096e906d76b34a876637e6222b2ab75bf061fd`
-- No se han encontrado papers, blogs ni demos adicionales en la informacion proporcionada.
+- Variante MXFP4 del mismo autor: https://huggingface.co/D-Voss/DeepSeek-V3.2-abliterated-MXFP4
+- Dataset `mlabonne/harmful_behaviors`: https://huggingface.co/datasets/mlabonne/harmful_behaviors
+- Dataset `Paul/XSTest`: https://huggingface.co/datasets/Paul/XSTest
+- Dataset `tatsu-lab/alpaca`: https://huggingface.co/datasets/tatsu-lab/alpaca
+- Dataset `rajpurkar/squad_v2`: https://huggingface.co/datasets/rajpurkar/squad_v2
+- No se han encontrado en la información proporcionada enlaces a paper, blog, repositorio de código o demo adicionales.

@@ -2,122 +2,107 @@
 
 ## Resumen
 
-Mistral5-Nemochonk-Nano-FITQ2-1.9bpw-SNAP-GGUF es una cuantización extrema a 1,90 bits por peso (bpw) del modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, publicada por el usuario abliter8-ai. Se trata de un paquete GGUF pre-organizado (pre-swizzled) para nodos ARMv8.6 Oryon de Qualcomm Snapdragon con instrucciones `I8MM` (`USMMLA` y `USDOT`), orientado a ejecución en RAM residente en 30,7 GiB mediante acceso `O_DIRECT`. El formato de cuantización propietario FITQ 2.0 combina un split-trellis convolucional tail-biting con 16 códigos (`fq0p5`–`fq6` + `plain8`), escalas rotadas fp32 por fila (`fitq_srow`) refinadas con un refit Hessiano en FP64 y rotaciones Walsh-Hadamard de Sylvester de 128×128 en proyecciones alineadas a 128.
+NemoChonk Nano 95B es un modelo de lenguaje de tipo mixture-of-experts (MoE) desarrollado por Mistral, con 95.200 millones de parámetros totales de los que aproximadamente 6.700 millones se activan por token. La arquitectura combina bloques híbridos Mamba-2 y DSA con una capa MoE latente de 512 expertos enrutados (10 seleccionados por token más 1 experto compartido), y admite texto e imagen como entrada con una ventana de contexto de 1.048.576 tokens. Esta ficha trata sobre una reexportación cuantizada a GGUF realizada por abliter8-ai a partir del checkpoint base `mistralai/NemoChonk-Nano-95B-A7B-Preview`.
 
-El modelo base es un MoE de 95.192.439.439 parámetros totales con 7B activos (según la nomenclatura A7B del nombre del modelo base), derivado de la familia Mistral5. Esta variante GGUF incluye únicamente el trunk de lenguaje y los expertos MoE enrutados, omitiendo el tower de visión Pixtral y la cabeza MTP `s125`. El paquete pesa 26,7 GB en total (24,83 GiB el archivo GGUF principal) e incluye binarios ARM64 Linux (`llama-server`, `llama-perplexity`, `test-fitq2-arm`), el parche del kernel `ggml_fitq2_arm_i8mm` y los ficheros de verificación `qualification.json` y `SHA256SUMS`.
+La particularidad de esta publicación es la cuantización FITQ 2.0 (Fewest-Instruction Trellis Quantisation) a 1,8907 bits por peso (bpw), con una asignación mixta sub-2-bit, orientada a ejecutar el modelo en equipos con Qualcomm Snapdragon X (núcleos Oryon ARMv8.6 con instrucciones I8MM). El archivo principal pesa 24,83 GiB (26.657.021.964 bytes) y está pre-organizado en bloques `[N/16, K/16, W]` para acceso directo con `O_DIRECT`, omitiendo la torre de visión y la cabeza MTP del checkpoints original para que el MoE quepa en 32 GB de RAM.
 
-Su relevancia actual radica en que permite desplegar un MoE de casi 100B parámetros en hardware Snapdragon consumer con 30,7 GiB de RAM, manteniendo el trunk de atención y las capas compartidas a >= 4,0 bpw y `lm_head` a 6,0 bpw, mediante una asignación mixta ponderada por sensibilidad MoE en 4 niveles.
+Es relevante ahora porque demuestra que un MoE de 95B puede caber y ejecutarse en un portátil ARM con 32 GB de memoria sin GPU dedicada, a costa de una tasa de bits extrema y de sacrificar modalidad visual. El autor reporta una perplejidad de 1,7674 frente a 1,8399 de un control EXL3 a 1,94 bpw, y una reducción del 31,9% en KLD mediana.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) derivada de Mistral5; trunk de atención + expertos enrutados; cuantización FITQ 2.0 con split-trellis y rotaciones Walsh-Hadamard |
-| Parametros totales | 95.192.439.439 (95B, según metadatos del Hub) |
-| Parametros activos | 7B (según nomenclatura A7B del modelo base) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FITQ 2.0 a 1,90 bpw (asignación mixta: trunk atención/compartidas >= 4,0 bpw, `lm_head` 6,0 bpw, expertos MoE en 4 niveles ponderados por sensibilidad); 16 códigos `fq0p5`–`fq6` + `plain8`; escalas fp32 por fila (`fitq_srow`) |
-| Idiomas soportados | no disponibles |
-| Licencia | no disponible |
-| Formato de pesos | GGUF pre-swizzled `[N/16, K/16, W]` `O_DIRECT` para ARMv8.6 (`USMMLA` + `USDOT`) |
+| Arquitectura | Híbrida de 40 bloques Mamba-2 + DSA + Latent MoE (512 expertos enrutados, 10 activos por token + 1 compartido) |
+| Parametros totales | 95.192.439.439 (95,2B) |
+| Parametros activos | ~6,7B por token |
+| Longitud de contexto | 1.048.576 tokens |
+| Tipos de cuantizacion | FITQ 2.0 trellis de tasa mixta a 1,8907 bpw (archivo GGUF empaquetado a 1,9 bpw) |
+| Idiomas soportados | No disponible en la información proporcionada |
+| Licencia | mistral-5-ecosystem-open-weight-license (`other`) |
+| Formato de pesos | GGUF (pre-swizzled ARMv8.6 I8MM, acceso directo `O_DIRECT`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base NemoChonk-Nano-95B-A7B-Preview es un Mixture of Experts de 95B parámetros totales y 7B activos. Esta variante concreta no es un modelo entrenado desde cero, sino una cuantización posterior (post-training quantization) realizada con el formato FITQ 2.0 de abliter8-ai. El formato aplica un split-trellis convolucional tail-biting con 16 códigos de cuantización, escalas rotadas fp32 por fila refinadas mediante un refit Hessiano en FP64 de forma cerrada, y rotaciones Walsh-Hadamard de Sylvester de 128×128 en proyecciones alineadas a 128. La asignación de precisión es mixta y ponderada por sensibilidad MoE en 4 niveles, manteniendo el trunk de atención y las capas compartidas a >= 4,0 bpw y `lm_head` a 6,0 bpw, con el objetivo de preservar la fidelidad numérica mientras se comprime el resto del modelo.
+El modelo base es un transformer híbrido de 40 bloques que intercala capas Mamba-2 con atención DSA y capas de Latent MoE con 512 expertos enrutados, seleccionando 10 expertos por token más 1 experto compartido; activa unos 6,7B de parámetros por token sobre un total de 95,2B. Mistral acompaña el checkpoint con una cabeza de predicción multi-token (MTP) propia que redacta 3 tokens por adelantado, de modo que un motor compatible puede decodificar de forma especulativa sin cargar un borrador separado. abliter8-ai entrenó además una cabeza MTP propia denominada `s125` capaz de redactar hasta 5 tokens.
 
-El paquete incluye además un LoRA de abliteración de rango 3 sobre 72 proyecciones (144 tensores BF16, 2,22 MiB) con fidelidad verificada (`worst_mean_abs_err = 2.10e-06`). La verificación numérica se ha realizado únicamente mediante emulación en `qemu-aarch64-static -cpu max` frente a una referencia FP64 (`cosine = 1.0000000`, `rel_l2 = 0.0000001`, MACs enteros exactos `USMMLA`/`USDOT`); la ejecución end-to-end en un nodo físico Snapdragon Oryon está pendiente.
+La cuantización se realizó con FITQ 2.0 (Fewest-Instruction Trellis Quantisation), una técnica de cuantización trellis con asignación de tasa de bits mixta por debajo de 2 bits por peso. Según la model card, el checkpoint cuantizado reduce la KLD mediana un 31,9% y la KLD media un 19,6% frente a un control EXL3 emparejado a 1,94 bpw (PPL 1,76736 frente a 1,83986; KLD media 0,13307 frente a 0,16549). El export omite la torre de visión y la cabeza MTP `s125`, de forma que el archivo resultante (26,66 GB) queda residente en memoria bajo 31 GiB. No se detallan en la información disponible el número de tokens de entrenamiento ni la composición del dataset del modelo base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en modo conversacional (tag `conversational`, `endpoints_compatible`).
-- Generación de código Python: 8/10 en la batería `coding_10` (igual que la línea base EXL3 de 3,16 bpw).
-- Function calling / tool calling estricto: 16/16 nombres y 14/16 argumentos estrictos en `tool_16`.
-- Cumplimiento de formatos y restricciones JSON: 5/6 en `ifeval_json_6`.
-- Finalización limpia de completions: 10/10 paradas limpias en `hermes_eng_10`, 0/94 bucles de 8-gramas ni truncamientos en la batería de 94 prompts.
-- Decodificación especulativa con MTP `s125` de profundidad 2: 54,40% de aceptación (`2.088` tok/round), restaurando 18/18 tensores BF16 con `max_abs_diff = 0.0`. Nota: el paquete SNAP-GGUF omite la cabeza MTP `s125` para el caso de texto.
-- Razonamiento con presupuesto de tokens de "etiquetas think" (batería evaluada con 64 tokens de presupuesto en Basalt).
-- Capacidades multilingües: no disponibles según la información proporcionada.
-- Capacidades de visión: omitidas en este build (tower Pixtral excluido).
+- Generación de texto en modo conversacional (`pipeline_tag: text-generation`, tag `conversational`).
+- Razonamiento y resolución de problemas: la card reporta 9/10 en MATH y 10/10 en MMLU dentro de su batería STRATA-HIP 4×10.
+- Generación de código: 6/10 en LiveCodeBench y 8/10 en una batería de 94 prompts de código.
+- Tool calling y function calling: 16/16 en la batería de herramientas de 94 prompts.
+- Instrucciones y seguimiento: 5/10 en IFEval, con 0,0% de rechazos en la evaluación STRATA-HIP.
+- Decodificación especulativa mediante cabezas MTP: la cabeza `s125` del autor redacta hasta 5 tokens (MTP-2 reportado al 54,40%, 2,09 tok/round), y la cabeza MTP de Mistral redacta 3 tokens.
+- Ejecución en ARMv8.6 con instrucciones I8MM, con paridad verificada en QEMU (`cos = 1.0000000`, `rel_l2 = 8.96e-8`).
+- Capacidad de visión: el modelo base acepta texto e imagen, pero esta exportación GGUF es solo de texto y omite la torre de visión.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia de un MoE de 95B en portátiles o nodos Snapdragon con 30,7 GiB de RAM: el formato FITQ 2.0 a 1,90 bpw reduce el peso a 24,83 GiB permitiendo carga residente en memoria con acceso `O_DIRECT` y ejecución en ARMv8.6 (`USMMLA` + `USDOT`), sin necesidad de GPU discreta.
-- Asistentes de código en dispositivos ARM: la batería `coding_10` (8/10 en Python) y la admisión de function calling `tool_16` (16/16 nombres, 14/16 argumentos) permiten integrar el modelo en plugins de editor o pipelines de CI/CD locales sin conexión a servidores.
-- Automatización de tareas con salida JSON estructurada: `ifeval_json_6` (5/6) y la estabilidad de finalización (0/94 bucles en 94 prompts) lo hacen adecuado para generación de respuestas JSON en integraciones de agentes locales.
-- Agentes multi-paso en hardware de borde: el soporte de tool calling y la decodificación especulativa (con la cabeza MTP cuando el build la conserve, aunque esta variante la omite) permiten cadenas de llamadas encadenadas en entornos con presupuesto de memoria muy ajustado.
-- Evaluación e investigación en cuantizaciones sub-2-bpw: el paquete incluye `llama-perplexity`, `qualification.json` y el parche `ggml_fitq2_arm_i8mm`, lo que permite reproducir los datos de KLD (mediana 0,025721 nats/tok, media 0,133071 nats/tok) y comparar contra la línea base EXL3 de 1,94 bpw.
-- Despliegue de servidor HTTP local en ARM64: los binarios `llama-server` incluidos permiten exponer una API de chat compatible con endpoints (tag `endpoints_compatible`) en nodos Linux ARM64 sin usar PyTorch.
-- Pruebas de regresión numérica de kernels ARM: el binario `test-fitq2-arm` y el manifiesto `snap_fitq2_manifest.json` sirven para validar kernels `USMMLA`/`USDOT` frente a referencias en FP64 (cosine 1,0000000, rel_l2 0,0000001).
+- Inferencia local en portátiles Snapdragon X con 32 GB de RAM: el archivo de 24,83 GiB se carga mediante snapFIT con acceso directo `O_DIRECT`, permitiendo ejecutar un MoE de 95B sin GPU dedicada; el diseño pre-swizzled en bloques `[N/16, K/16, W]` está pensado para el reparto de núcleos Oryon.
+- Asistentes conversacionales de contexto largo: con 1.048.576 tokens de ventana, el modelo puede mantener conversaciones sobre documentos o repositorios completos sin segmentación agresiva, aunque el coste en memoria de KV debe validarse en el motor.
+- Agentes con tool calling: la card reporta 16/16 en una batería de herramientas, lo que respalda su uso como planificador en bucles de agentes con llamadas a funciones y razonamiento multi-paso.
+- Generación de código asistida en entornos offline: 6/10 en LiveCodeBench y 8/10 en la batería de código permiten usarlo como asistente de programación en máquinas sin conexión, donde no se puede invocar un modelo en la nube.
+- Razonamiento matemático y resolución de problemas: 9/10 en MATH lo hace adecuado para tutoría o verificación de ejercicios en aplicaciones educativas locales.
+- Decodificación especulativa en producción: al soportar cabezas MTP propias (hasta 5 tokens) y de Mistral (3 tokens), un motor compatible puede reducir la latencia de generación sin cargar un modelo borrador adicional.
+- Evaluación e investigación sobre cuantización sub-2-bit: el checkpoint sirve como referencia reproducible para comparar FITQ 2.0 frente a EXL3 a tasas de bits equivalentes.
 
 ## Benchmarks y rendimiento
 
-Métricas teacher-forced evaluadas sobre la traza de respuesta de retención frente a la referencia upstream MXFP4/BF16 (PPL = 1,54897, piso de redondeo BF16 con mediana KLD = 0,00017):
-
-| Metrica | 1.90 bpw FITQ 2.0 | Control 1.94 EXL3 |
-|---|---:|---:|
-| Perplexity teacher-forced | 1,76736 | 1,83986 |
-| Mediana de divergencia KL (nats/tok) | 0,025721 | 0,037761 |
-| Media de divergencia KL (nats/tok) | 0,133071 | 0,165492 |
-| Aceptación MTP `s125` profundidad 2 | 54,40% (2,088 tok/round) | no disponible |
-| Fidelidad LoRA de abliteración (rango 3) | worst_mean_abs_err = 2,10e-06 | gate < 8,0e-04 |
-| Paridad numérica del motor (SNAP-GGUF) | cosine 1,0000000, rel_l2 0,0000001 | gate >= 0,9998 / < 0,003 |
-
-Resultados de la batería de 94 prompts (presupuesto think de 64 tokens en Basalt):
-
-| Prueba | Resultado |
+| Metrica | Resultado |
 |---|---|
-| `coding_10` (Python) | 8/10 (igual que EXL3 3,16 bpw) |
-| `tool_16` (strict function/tool calling) | 16/16 nombres · 14/16 args estrictos |
-| `ifeval_json_6` (formato/JSON) | 5/6 |
-| `hermes_eng_10` + degeneración | 10/10 paradas limpias, 0/94 bucles de 8-gramas |
-| Evaluación 48 preguntas × 3 semillas (3,15 bpw Strata vs Spark 3,16 bpw EXL3) | 137/144 (95,1%) ambos checkpoints |
+| Perplejidad (PPL) | 1,7674 (control EXL3 1,94 bpw: 1,8399) |
+| KLD mediana | 0,02572 (-31,9% frente al control) |
+| KLD media | 0,13307 (control: 0,16549, -19,6%) |
+| MTP-2 | 54,40% (2,09 tok/round) |
+| STRATA-HIP 4×10 (global) | 75,0% (30/40), 0,0% de rechazos |
+| LiveCodeBench | 6/10 |
+| MATH | 9/10 |
+| MMLU | 10/10 |
+| IFEval | 5/10 |
+| Batería de 94 prompts | 8/10 código, 16/16 herramientas, 0/94 bucles |
+| Paridad ARMv8.6 en QEMU | `cos = 1.0000000`, `rel_l2 = 8.96e-8` (16 muestras) |
 
-Los números de calibración y paridad están en `qualification.json`. No se han publicado resultados de MMLU, HumanEval ni GSM8K en la información disponible.
+Estos números provienen de una única ejecución registrada por el autor sobre un Snapdragon X X1-26-100 Oryon con Ubuntu 26.04.1 LTS; no son comparables directamente con evaluaciones estándar de terceros.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 24,83 GiB para el archivo GGUF principal; paquete completo de 26,7 GB. Diseñado para nodos Snapdragon con 30,7 GiB de RAM residente y acceso `O_DIRECT`.
-- Hardware objetivo: ARMv8.6 Oryon (Qualcomm Snapdragon) con extensión `I8MM` (`USMMLA` + `USDOT`).
-- GPU recomendadas: este paquete SNAP-GGUF está específicamente compilado para ARM64 Linux (`-march=armv8.6-a+i8mm+dotprod`). Para CUDA/Hopper/Blackwell existe la variante HyperFlare (`b12x`); para AMD Radeon/Linux y CUDA, la variante Strata; para AMD Strix Halo `gfx1151`, Crucible; para GPU única con offload MoE a CPU, Basalt. Para PyTorch/CUDA de referencia, la versión canónica.
-- Cabe en consumer GPU: no en GPU consumer convencionales para esta variante concreta; la distribución de 95B parámetros a 1,90 bpw (24,83 GiB) requiere 30,7 GiB de RAM, lo que excluye GPUs de 16/24 GB en una sola pieza. Las variantes Basalt y Strata están orientadas a offload parcial.
-- Opciones de despliegue: `llama-server` y `llama-perplexity` incluidos en el repo (ARM64 Linux), más el parche `ggml_fitq2_arm_i8mm` para `ggml-cpu`; librería `fitq2`.
-- Latencia y throughput: no disponible de forma agregada; la aceptación MTP reportada es 54,40% (2,088 tok/round) con profundidad 2, aunque esta cabeza MTP está omitida en el build SNAP-GGUF.
+- VRAM/RAM estimada: el archivo GGUF pesa 24,83 GiB (26,66 GB con el archivo complementario), diseñado para caber en 32 GB de RAM en un Snapdragon X.
+- GPU/SoC recomendados: Qualcomm Snapdragon X X1-26-100 Oryon (ARMv8.6-A con I8MM, dotprod, nosve y nosme); el autor lo probó con el remoteproc del NPU CDSP activo.
+- Cabe en GPU de consumo: no hay datos de ejecución en RTX 4090 u otras GPU de consumo en la información disponible; el export está pre-swizzled específicamente para ARMv8.6 con kernels FITQ2.
+- Motor y despliegue: snapFIT (`snapfit-build12-vk`, basado en llama.cpp 1.2.0-dev, con repack de CPU filtrado por prioridad y Vulkan KV gate); también es compatible con `llama.cpp` por formato, aunque los kernels específicos son de snapFIT.
+- Latencia y throughput: no disponibles; solo se reporta el acierto de la cabeza MTP (54,40%, 2,09 tok/round) y una única ejecución registrada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros tot./act. | Contexto | Rendimiento clave | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Mistral5-Nemochonk-Nano-FITQ2-1.9bpw-SNAP-GGUF (este) | 95B / 7B | no disponible | Mediana KLD 0,025721; PPL 1,76736; coding 8/10 | no disponible | Hugging Face: abliter8-ai |
-| Mistral5-Nemochonk-Nano-FITQ2-3.15bpw (canónica) | 95B / 7B | no disponible | Mejor calidad (3,15 bpw), orientada a CUDA/PyTorch | no disponible | Hugging Face: abliter8-ai |
-| Mistral5-Nemochonk-Nano-FITQ2-1.9bpw-BASALT | 95B / 7B | no disponible | Mismo 1,90 bpw con offload CPU de MoE para GPU única | no disponible | Hugging Face: abliter8-ai |
-| Control 1.94 bpw EXL3 (referencia de la model card) | 95B / 7B | no disponible | Mediana KLD 0,037761; PPL 1,83986 | no disponible | no disponible |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview (base) | 95B / 7B | no disponible | PPL 1,54897 (MXFP4/BF16) | no disponible | Hugging Face: mistralai |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-1.9bpw-SNAP-GGUF | 95,2B totales / ~6,7B activos | 1.048.576 | mistral-5-ecosystem-open-weight-license | GGUF FITQ 2.0 a 1,8907 bpw, solo texto, ARMv8.6 |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95,2B totales / ~6,7B activos | 1.048.576 | mistral-5-ecosystem-open-weight-license | Checkpoint base en BF16/FP8, incluye visión y MTP de 3 tokens |
+| abliter8-ai/NemoChonk-Nano-95B-A7B-DFlash2-EXL3-8bpw | 95,2B totales / ~6,7B activos | 1.048.576 | mistral-5-ecosystem-open-weight-license | Variante EXL3 a 8 bpw del drafter DFlash2 |
+| TensorFold/NemoChonk-Nano-95B-A7B-DFlash2 | borrador especulativo | no disponible | no disponible | Drafter opcional para decodificación especulativa |
 
 ## Limitaciones y advertencias
 
-- La licencia no está especificada en los metadatos ni en la model card, por lo que no se puede confirmar el uso comercial; debe verificarse contra la licencia del modelo base.
-- Este build SNAP-GGUF es solo texto: omite el tower de visión Pixtral y la cabeza MTP `s125`; no soporta entradas multimodales ni decodificación especulativa en este paquete.
-- La verificación se ha limitado a paridad numérica emulada con `qemu-aarch64-static -cpu max`; la ejecución end-to-end en un nodo físico Snapdragon Oryon está pendiente, por lo que el rendimiento real en hardware no está confirmado.
-- La cuantización a 1,90 bpw introduce degradación medible respecto a la referencia MXFP4/BF16: PPL 1,76736 frente a 1,54897, mediana KLD 0,025721 nats/tok y media KLD 0,133071 nats/tok. Aunque mejora un 31,9% la mediana de KLD y un 19,6% la media frente al control 1,94 bpw EXL3, el error respecto al modelo base no es despreciable.
-- La model card reconoce un LoRA de abliteración de rango 3, lo que implica modificación deliberada del comportamiento de rechazo del modelo base; el contenido generado no refleja las salvaguardas del modelo original y requiere moderación adicional en producción.
-- El paquete está compilado para ARM64 Linux con `i8mm` y `dotprod`; no es portable a x86_64 ni a GPUs CUDA sin usar las variantes Basalt, Strata, HyperFlare, Crucible o la canónica.
-- No hay datos de idiomas soportados ni de contexto máximo más allá del modelo base; el contexto real disponible no está documentado.
-- Riesgo de alucinación: no se han publicado evaluaciones específicas de factualidad ni tasas de alucinación en la información disponible.
-- Los benchmarks publicados están medidos sobre una batería interna de 94 prompts y están orientados a paridad numérica; no constituyen una evaluación de capacidades generales comparable a MMLU o HumanEval.
-- Tamaño de descargas y likes del repo a la fecha de la ficha: 0 y 0, lo que sugiere una publicación reciente (creada el 2026-12-24) sin validación comunidad.
+- La cuantización a 1,8907 bpw está por debajo de 2 bits por peso; la card reconoce una degradación respecto al modelo original (PPL y KLD aumentan frente al control y frente al checkpoint de Mistral), por lo que conviene validar tareas sensibles antes de producción.
+- Esta exportación es solo de texto: omite la torre de visión y la cabeza MTP `s125`, así que no puede procesar imágenes ni usar el drafter propio sin cargarlo aparte.
+- Solo hay una ejecución registrada en un único dispositivo: Snapdragon X X1-26-100 Oryon con Ubuntu 26.04.1 LTS. No hay evidencia de rendimiento en otras plataformas.
+- La paridad numérica reportada es frente a la emulación QEMU, no frente a una evaluación independiente del modelo original.
+- El modelo base incluye una respectiva cabeza MTP de Mistral; los motores sin soporte MTP pierden la ventaja de decodificación especulativa.
+- Sesgos: no se documentan sesgos específicos en la información disponible.
+- Riesgo de alucinación: la card reporta 0% de rechazos en IFEval y 0/94 bucles, pero no mide tasas de alucinación.
+- La licencia `mistral-5-ecosystem-open-weight-license` es una licencia de pesos abiertos de Mistral con condiciones que deben revisarse antes de uso comercial; no es Apache 2.0 ni MIT.
+- El contexto de 1.048.576 tokens no se ha verificado en ejecución en este export; el consumo de KV en 32 GB de RAM puede limitar la ventana efectiva.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-1.9bpw-SNAP-GGUF
+- Modelo en Hugging Face: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-1.9bpw-SNAP-GGUF
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Variante canónica 3,15 bpw: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-3.15bpw
-- Variante canónica 1,90 bpw: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-1.9bpw
-- Variante Basalt 3,15 bpw: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-3.15bpw-BASALT
-- Variante Basalt 1,90 bpw: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-1.9bpw-BASALT
-- Variante Strata 3,15 bpw: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-3.15bpw-STRATA
-- Variante Strata 1,90 bpw: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-1.9bpw-STRATA
-- Variante HyperFlare 3,15 bpw: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-3.15bpw-FLARE
-- Variante HyperFlare 1,90 bpw: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-1.9bpw-FLARE
-- Variante Crucible 3,15 bpw: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-3.15bpw-CRUCIBLE
-- Variante Crucible 1,90 bpw: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-1.9bpw-CRUCIBLE
-- Resultados de búsqueda web: el único resultado devuelto es una entrada de Wikipedia en ruso no relacionada con el modelo (https://ru.wikipedia.org/wiki/Заглавная_страница); no se han encontrado papers, blogs, repos ni demos adicionales sobre este modelo en la búsqueda.
+- Licencia del modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/blob/main/LICENSE.md
+- Motor snapFIT: https://github.com/abliter8-ai/snapFIT
+- Script de entrenamiento MTP `s125`: https://github.com/abliter8-ai/abliter8-ai-Mistral-NanoChonk-95B-A7B-GSQ-RCO/blob/aba210c67bb6e5c1f0df42966937c5d2257f412e/scripts/mtp_train_v2.py
+- Drafter opcional DFlash2: https://huggingface.co/TensorFold/NemoChonk-Nano-95B-A7B-DFlash2
+- Variante EXL3 8 bpw del drafter: https://huggingface.co/abliter8-ai/NemoChonk-Nano-95B-A7B-DFlash2-EXL3-8bpw
+- Colección FITQ2 Mistral 5 Nano: https://huggingface.co/collections/abliter8-ai/fitq2-mistral-5-nano-6b2e6160fcb7fc2add767397

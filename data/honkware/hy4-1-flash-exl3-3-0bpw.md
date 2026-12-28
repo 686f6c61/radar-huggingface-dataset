@@ -2,101 +2,118 @@
 
 ## Resumen
 
-Hy4.1-flash-exl3-3.0bpw es una cuantizacion en formato EXL3 (ExLlamaV3) del modelo multimodal tencent/Hy4.1-flash, realizada por Honkware mediante su herramienta pack-llama. El modelo base es un MoE de arquitectura Hunyuan con 155.000 millones de parametros en el tronco, una tabla Engram de 63.500 millones y una torre de vision ViT, lo que lo convierte en un modelo image-text-to-text de gran escala.
+Hy4.1-flash-exl3-3.0bpw es una cuantización EXL3 de 3,0 bits por peso del modelo multimodal `tencent/Hy4.1-flash`, publicada por Honkware. El modelo base es una arquitectura MoE de 155B parámetros con un módulo Engram de 63,5B, un encoder de visión ViT y un drafter MTP DFly2-LC para decodificación especulativa. La cuantización reduce el peso en disco a 88,6 GB y la VRAM estimada a 56,4 GiB, manteniendo un incremento de perplejidad del 6,38% en `wiki2` y del 4,05% en `self-gen` frente a BF16.
 
-La cuantizacion reduce el peso a 3,0 bits por peso (3,13 bpw efectivos, configuracion H6) con un footprint de 88,1 GB y unos 56,4 GiB de VRAM en GPU, excluyendo la tabla Engram cuantizada (K=3) que ExLlamaV3 mantiene en RAM del sistema. El objetivo es hacer viable la inferencia local de un modelo de este tamano en hardware de gama alta con una perdida de calidad medida y acotada: KL de 0,1066 en wiki2 y un incremento de perplejidad del 6,38 % frente a BF16.
+La ficha es relevante para desarrolladores que necesitan desplegar un modelo MoE multimodal de gran tamaño en hardware con 64 GB de VRAM o más, sin recurrir a un clúster multi-GPU. El formato EXL3 de ExLlamaV3 y el drafter MTP embebido permiten inferencia con decodificación especulativa y una aceptación media de 1,96 tokens por ronda en modo greedy, equivalente al 98,4% del aceptado por el drafter BF16 original.
 
-Es relevante porque demuestra que un MoE multimodal de 155B puede ejecutarse en una unica GPU de 80 GB (o en configuraciones multi-GPU) con una degradacion controlada, y porque la receta de cuantizacion (asignacion de bits sensible a la sensibilidad, polish ridge y escalas automaticas) esta documentada y es reproducible.
+La publicación es de diciembre de 2026, con 90 descargas y 4 likes en el momento de la consulta. No se dispone de resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K) en la información proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Hunyuan) + tabla Engram + torre de vision ViT |
-| Parametros totales | 31.414.950.989 segun metadatos del Hub (el modelo base se describe como 155B MoE + 63,5B Engram + ViT) |
+| Arquitectura | MoE (155B) + Engram (63,5B) + ViT + DFly2-LC MTP |
+| Parametros totales | 155B MoE + 63,5B Engram (recuento sin verificar) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 (mul1), 3,0 bpw (3,13 efectivos), H6, vision tower a 6 bits, Engram K=3 |
+| Tipos de cuantizacion | EXL3 a 3,0 bpw (3,13 bpw efectivos), esquema H6; MTP a 4,00 bpw mixto |
 | Idiomas soportados | no disponible |
 | Licencia | other |
-| Formato de pesos | safetensors (EXL3, libreria exllamav3) |
+| Formato de pesos | safetensors (EXL3, librería exllamav3) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base tencent/Hy4.1-flash es un transformer de mezcla de expertos (MoE) con una tabla Engram de 63,5B parametros y una torre de vision ViT para entrada image-text-to-text. La cuantizacion EXL3 se aplica con asignacion de bits sensible a la sensibilidad y un paso de polish ridge, con escalas generadas automaticamente; la cabeza MTP DFly2-LC del modelo base se omite (`dfly_num_hidden_layers: 0`) porque exllamav3 v1.7.5 no la soporta, de modo que texto y vision cargan de serie en exllamav3 >= 1.7.5.
+El modelo base `tencent/Hy4.1-flash` combina una mezcla de expertos (MoE) de 155B parámetros con un módulo Engram de 63,5B, un encoder de visión ViT y un drafter MTP DFly2-LC. La cuantización EXL3 se ha construido con la herramienta `pack-llama` aplicando asignación de bits sensible a la sensibilidad y un pulido posterior a la cuantización. El drafter MTP embebido (`mtp.safetensors`, 506 MB) se ha optimizado con activaciones calibradas, asignación sensible a la sensibilidad y un pulido ridge `.svh`.
 
-No se dispone de datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, RLHF/DPO) en la informacion proporcionada. La innovacion tecnica destacable de esta ficha es la propia cuantizacion: la tabla Engram se mantiene en RAM del sistema (K=3) y ExLlamaV3 la transmite por streaming, lo que reduce la VRAM necesaria a 56,4 GiB.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base. La innovación técnica destacable de esta publicación es la cuantización a 3,0 bpw con un esquema H6 y un drafter MTP optimizado que mantiene el 98,4% de aceptación greedy respecto al drafter BF16, con talla dinámica de draft (`-dds`, `confidence_head_with_lc`) verificada.
 
 ## Capacidades
 
-- Generacion de texto conversacional y multimodal image-text-to-text (pipeline declarado: image-text-to-text).
-- Razonamiento y codigo: capacidades propias del modelo base, no detalladas en la informacion disponible.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible (idiomas no listados).
-- Capacidad especial: torre de vision ViT cuantizada a 6 bits para entrada de imagenes.
-- Modo thinking: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento conversacional multi-turno.
+- Procesamiento de imagen y texto (`image-text-to-text`) mediante el encoder ViT.
+- Decodificación especulativa con drafter MTP DFly2-LC embebido.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Modo de razonamiento (etiquetas think): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia local de un MoE multimodal de 155B en una GPU de 80 GB: con 56,4 GiB de VRAM y la tabla Engram en RAM, el modelo cabe en una A100/H100 de 80 GB o en una RTX 5090 de 32 GB no, pero si en configuraciones multi-GPU consumer; se usaria para chat multimodal con privacidad de datos.
-- Servidor compatible con OpenAI: mediante TabbyAPI se expone una API HTTP drop-in para clientes OpenAI, util para integrar el modelo en aplicaciones existentes sin cambiar el codigo cliente.
-- Asistente de vision por computador en local: la torre ViT a 6 bits permite describir imagenes, extraer texto de capturas o analizar documentos escaneados sin enviar datos a la nube.
-- Chat UI local: con text-generation-webui (loader ExLlamaV3) se monta una interfaz de chat para pruebas y evaluacion cualitativa del modelo.
-- Embedding en pipelines Python: la API directa de ExLlamaV3 permite integrar el modelo en scripts de procesamiento por lotes de texto e imagen.
-- Evaluacion de cuantizaciones: la receta y las metricas KL/PPL publicadas permiten comparar 2,0, 3,0, 3,5 y 4,0 bpw para elegir el punto de equilibrio calidad/VRAM en un despliegue concreto.
+- Atención al cliente multimodal: el modelo puede gestionar conversaciones multi-turno con entrada de imagen y texto gracias al pipeline `image-text-to-text` y al encoder ViT. Es adecuado cuando el soporte requiere interpretar capturas o documentos adjuntos.
+- Asistente de código en producción: el drafter MTP embebido acelera la generación en tareas de código (1,87 tokens aceptados por ronda en modo greedy, 95,5% respecto a BF16) y permite integrarse en pipelines de autocompletado o revisión.
+- Automatización de agentes con llamadas a herramientas: la categoría `Agentic, code` alcanza 5,06 tokens aceptados por ronda en greedy (101,3% respecto a BF16), lo que reduce la latencia en bucles de razonamiento multi-paso.
+- Traducción automática de documentos: la categoría `Translation` logra 1,68 tokens aceptados por ronda en greedy (108,6% respecto a BF16) y 2,05 en `t=0,6` (103,6%), adecuada para pipelines de traducción por lotes.
+- Generación creativa asistida: la categoría `Creative` alcanza 1,27 tokens aceptados por ronda en greedy (101,6% respecto a BF16), útil para redacción y resúmenes con latencia reducida.
+- Despliegue en servidor con 64 GB de VRAM: con 56,4 GiB de VRAM estimada (más ~0,5 GiB si se activa MTP y excluyendo la tabla Engram residente en CPU con `K=4`), el modelo cabe en una GPU de 64 GB o en un nodo con dos GPU de 48 GB.
+- Evaluación comparativa de cuantizaciones: la tabla de calidad KL y perplejidad frente a BF16 permite seleccionar el nivel de cuantización (2,0, 3,0, 3,5 o 4,0 bpw) según el presupuesto de VRAM y la tolerancia a la pérdida de calidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Si se publican metricas de cuantizacion frente a BF16:
+No se han publicado resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K) en la información disponible. Sí se publican métricas de calidad de cuantización y de aceptación del drafter MTP.
 
-| Build | Footprint | wiki2 KL | wiki2 PPL (delta) | self-gen KL | self-gen PPL (delta) |
+| Build | Huella | KL wiki2 | PPL wiki2 (Δ) | KL self-gen | PPL self-gen (Δ) |
 |---|---|---|---|---|---|
-| 2,0 bpw (H5) | 60,9 GB / 38,5 GiB VRAM | 0,2872 | 8,99 (+14,53 %) | 0,1545 | 1,99 (+15,62 %) |
-| 3,0 bpw (H6, esta) | 88,1 GB / 56,4 GiB VRAM | 0,1066 | 8,35 (+6,38 %) | 0,0440 | 1,79 (+4,05 %) |
-| 3,5 bpw (H6) | 105,8 GB / 65,6 GiB VRAM | 0,0587 | 8,04 (+2,38 %) | 0,0231 | 1,75 (+2,05 %) |
-| 4,0 bpw (H6) | 115,5 GB / 74,6 GiB VRAM | 0,0399 | 7,84 (-0,19 %) | 0,0140 | 1,70 (-1,19 %) |
+| 2,0 bpw (H5) | 61,4 GB / 38,5 GiB VRAM | 0,2872 | 8,99 (+14,53%) | 0,1545 | 1,99 (+15,62%) |
+| 3,0 bpw (H6, esta) | 88,6 GB / 56,4 GiB VRAM | 0,1066 | 8,35 (+6,38%) | 0,0440 | 1,79 (+4,05%) |
+| 3,5 bpw (H6) | 106,3 GB / 65,6 GiB VRAM | 0,0587 | 8,04 (+2,38%) | 0,0231 | 1,75 (+2,05%) |
+| 4,0 bpw (H6) | 116,0 GB / 74,6 GiB VRAM | 0,0399 | 7,84 (-0,19%) | 0,0140 | 1,70 (-1,19%) |
 
-Referencias BF16: PPL 7,85 en wiki2 (32x2048) y 1,72 en self-gen, medidas con qbench.
+Referencias BF16: PPL wiki2 = 7,85; PPL self-gen = 1,72. Medido con `qbench`, `wiki2` templado (`32x2048`) y traza `self-gen`.
+
+Aceptación del drafter MTP (tokens aceptados por ronda de verificación, `-mtp -ndt 7`, 22 prompts en 8 categorías):
+
+| Categoría | Greedy acc/draft (% BF16) | t=0,6 acc/draft (% BF16) |
+|---|---|---|
+| Agentic, code | 5,06 (101,3%) | 4,27 (91,8%) |
+| Agentic, curl | 3,52 (94,7%) | 3,40 (88,1%) |
+| Coding | 1,87 (95,5%) | 1,73 (92,9%) |
+| Creative | 1,27 (101,6%) | 1,22 (93,1%) |
+| Creative (reasoning) | 1,23 (97,4%) | 1,32 (110,0%) |
+| Translation | 1,68 (108,6%) | 2,05 (103,6%) |
+| Translation (reasoning) | 1,49 (92,1%) | 2,12 (129,5%) |
+| Trivial repetition | 1,88 (94,9%) | 1,59 (80,2%) |
+| Overall | 1,96 (98,4%) | 2,02 (100,7%) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 56,4 GiB en GPU para esta cuantizacion de 3,0 bpw, mas la tabla Engram cuantizada (K=3) residente en RAM del sistema.
-- GPU recomendadas: A100 80 GB, H100 80 GB o configuraciones multi-GPU que sumen al menos 56,4 GiB de VRAM; en consumer, una RTX 4090 (24 GB) no es suficiente por si sola y requeriria varias GPU o el build de 2,0 bpw (38,5 GiB VRAM), que tampoco cabe en una sola consumer.
-- Opciones de despliegue: ExLlamaV3 (API Python), TabbyAPI (servidor HTTP compatible con OpenAI) y text-generation-webui (loader ExLlamaV3). No es compatible con llama.cpp, Ollama ni TGI por el formato EXL3.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia: 56,4 GiB con MTP desactivado; ~56,9 GiB con MTP activado (~0,5 GiB adicional). Excluye la tabla Engram residente en CPU (`K=4`).
+- GPU recomendadas: GPU de 64 GB o superior (por ejemplo, H100 80 GB o A100 80 GB) para una sola tarjeta; dos GPU de 48 GB en configuración multi-GPU.
+- Cabe en GPU de consumo: no en tarjetas de 24 GB o 32 GB; requiere al menos 64 GB de VRAM agregada.
+- Opciones de despliegue: ExLlamaV3 (`exllamav3 >= 1.7.6`), TabbyAPI como loader recomendado en la model card; con `exllamav3 v1.7.5` hay que fijar `"dfly_num_hidden_layers": 0` en `config.json` para cargar texto y visión sin MTP.
+- Latencia y throughput estimados: no disponible. La aceptación del drafter MTP (1,96 tokens por ronda en greedy) es el único indicador de aceleración publicado.
+- Descarga: `hf download Honkware/Hy4.1-flash-exl3-3.0bpw --local-dir ./Hy4.1-flash-exl3-3.0bpw`; tamaño del repo 88,5 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Calidad de cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hy4.1-flash-exl3-3.0bpw (esta) | 31,4B en metadatos Hub (base 155B MoE + 63,5B Engram + ViT) | no disponible | KL 0,1066 en wiki2 frente a BF16 | other | Hugging Face, formato EXL3 |
-| Hy4.1-flash-exl3-2.0bpw | mismo base | no disponible | KL 0,2872 en wiki2 | other | Hugging Face, 60,9 GB |
-| Hy4.1-flash-exl3-3.5bpw | mismo base | no disponible | KL 0,0587 en wiki2 | other | Hugging Face, 105,8 GB |
-| tencent/Hy4.1-flash (BF16) | 155B MoE + 63,5B Engram + ViT | no disponible | referencia PPL 7,85 (wiki2) | no disponible | Hugging Face |
+| Hy4.1-flash-exl3-3.0bpw (esta) | 155B MoE + 63,5B Engram | no disponible | KL wiki2 0,1066; PPL +6,38% | other | Hugging Face, EXL3 |
+| Hy4.1-flash-exl3-2.0bpw | 155B MoE + 63,5B Engram | no disponible | KL wiki2 0,2872; PPL +14,53% | other | Hugging Face, EXL3 |
+| Hy4.1-flash-exl3-4.0bpw | 155B MoE + 63,5B Engram | no disponible | KL wiki2 0,0399; PPL -0,19% | other | Hugging Face, EXL3 |
+| tencent/Hy4.1-flash (BF16) | 155B MoE + 63,5B Engram | no disponible | referencia PPL 7,85 wiki2 | other | Hugging Face |
 
-No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
+No se dispone de datos de modelos comparables de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 3,0 bpw introduce una degradacion medible: +6,38 % de perplejidad en wiki2 y +4,05 % en self-gen respecto a BF16.
-- La cabeza MTP DFly2-LC del modelo base se omite (`dfly_num_hidden_layers: 0`), por lo que no se dispone de decodificacion especulativa con esa cabeza.
-- Requiere exllamav3 >= 1.7.5; no funciona con llama.cpp, Ollama ni TGI.
-- La tabla Engram se mantiene en RAM del sistema, lo que exige memoria host adicional no contabilizada en los 56,4 GiB de VRAM.
-- Licencia "other": deben revisarse los terminos del modelo base tencent/Hy4.1-flash antes de uso comercial.
-- Idiomas soportados no disponibles; no se puede garantizar cobertura multilingue.
-- Riesgo de alucinacion y sesgos: no hay informacion especifica en la model card; aplican los del modelo base.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, por lo que no hay validacion comunitaria extensa.
+- Sesgos conocidos: no disponible en la información proporcionada.
+- Riesgo de alucinación: no disponible en la información proporcionada; el modelo base es conversacional y multimodal, por lo que conviene validar salidas en producción.
+- Limitaciones de contexto o idioma: no disponible; no se especifica la longitud de contexto ni los idiomas soportados.
+- Restricciones de licencia: licencia `other`; no se detallan condiciones de uso comercial en la información disponible, por lo que hay que revisar la licencia del modelo base `tencent/Hy4.1-flash` antes de desplegar en producción.
+- El recuento de parámetros está sin verificar y no debe usarse para inferir tamaño de pesos ni VRAM.
+- Requiere `exllamav3 >= 1.7.6`; con la versión 1.7.5 hay que desactivar el MTP mediante `"dfly_num_hidden_layers": 0` en `config.json`.
+- La VRAM estimada excluye la tabla Engram residente en CPU (`K=4`) y suma ~0,5 GiB si se activa MTP.
+- El formato EXL3 es específico de ExLlamaV3; no es portable a llama.cpp, Ollama o TGI sin reconversión.
+- El estado de la publicación es reciente (diciembre de 2026) con 90 descargas; no hay validación comunitaria extensa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Honkware/Hy4.1-flash-exl3-3.0bpw
 - Modelo base: https://huggingface.co/tencent/Hy4.1-flash
-- Coleccion de variantes EXL3: https://huggingface.co/collections/Honkware/hy41-flash-exl3-6b2d1b14c9173d0a8bf9cc8d
-- ExLlamaV3: https://github.com/turboderp-org/exllamav3
-- pack-llama: https://github.com/Honkware/pack-llama
-- TabbyAPI: https://github.com/theroyallab/tabbyAPI
-- text-generation-webui: https://github.com/oobabooga/text-generation-webui
+- Colección de variantes EXL3: https://huggingface.co/collections/Honkware/hy41-flash-exl3-6b2d1b14c9173d0a8bf9cc8d
 - Variante 2,0 bpw: https://huggingface.co/Honkware/Hy4.1-flash-exl3-2.0bpw
 - Variante 3,5 bpw: https://huggingface.co/Honkware/Hy4.1-flash-exl3-3.5bpw
 - Variante 4,0 bpw: https://huggingface.co/Honkware/Hy4.1-flash-exl3-4.0bpw
+- ExLlamaV3: https://github.com/turboderp-org/exllamav3
+- pack-llama: https://github.com/Honkware/pack-llama
+- TabbyAPI: https://github.com/the

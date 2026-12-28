@@ -2,89 +2,97 @@
 
 ## Resumen
 
-RIBBON1 (RWKV Integrated Bidirectional Backbone with Output Network) es un modelo experimental de clasificación multi-etiqueta de emociones en texto, desarrollado por el usuario DJF-on-arm. No se trata de un modelo generativo al uso, sino de una arquitectura de clasificación construida sobre el backbone RWKV7-Goose-Pile-168M-HF: el modelo base procesa la secuencia y sus representaciones se pasan a una serie de capas adicionales (atención multi-cabeza, GRU bidireccional y pooling) que desembocan en una cabeza de clasificación de 28 categorías emocionales.
+RIBBON_1 (también denominado RIBBON1, serie GE) es un modelo experimental de clasificación multi-etiqueta de emociones en texto, desarrollado por el usuario DJF-on-arm y publicado en Hugging Face. Toma como backbone el modelo RWKV7-Goose-Pile-168M-HF de la organización RWKV y le añade una pila de capas de procesamiento (atención multi-cabeza, GRU bidireccional y pooling por atención aditiva) para predecir hasta 28 categorías emocionales simultáneas sobre un mismo texto.
 
-El problema que aborda es el etiquetado simultáneo de múltiples emociones en un mismo texto, algo que los clasificadores de etiqueta única no resuelven. Para ello emplea una función de pérdida BCEWithLogitsLoss que trata cada emoción como una predicción binaria independiente. El modelo se entrenó sobre el dataset go_emotions de Google Research.
+El problema que aborda es la clasificación multi-etiqueta: en lugar de asignar una única emoción a una frase, el modelo trata cada una de las 28 emociones como una predicción binaria independiente (loss BCEWithLogitsLoss), lo que permite detectar textos con emociones solapadas. Está afinado sobre el dataset google-research-datasets/go_emotions (28 categorías de emoción en comentarios de Reddit) con el backbone congelado o parcialmente ajustado sobre 168M parámetros.
 
-Es relevante como ejemplo de reutilización de un backbone de estado recurrente (RWKV-7) para una tarea discriminativa, combinando procesamiento recurrente con atención y recurrencia bidireccional. Con 168M de parámetros en el backbone y un repositorio de 1,1 GB, está pensado para experimentación, no para producción. La model card no documenta métricas de rendimiento ni detalles del proceso de entrenamiento (épocas, hiperparámetros, partición de datos).
+Es relevante como ejemplo de arquitectura híbrida recurrente + atención sobre RWKV-7, y por su tamaño reducido (168M parámetros de backbone), que permite inferencia en GPUs de consumo. Sin embargo, se trata de un modelo experimental sin descargas ni likes en el momento de la ficha, con un eval macro F1 de 0,4686 y micro F1 de 0,5652, lejos de los modelos de clasificación de emociones maduros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RWKV-7 (backbone) + Multi-Head Attention (8 cabezas) + GRU bidireccional de 2 capas + pooling aditivo y max pooling enmascarado + cabeza de clasificación |
-| Parametros totales | 168M en el backbone RWKV-7; total del modelo completo no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors sin variantes GGUF publicadas) |
-| Idiomas soportados | en (inglés) |
+| Arquitectura | RWKV-7 (168M) + Multi-Head Attention (8 cabezas, dropout 0,1) + GRU bidireccional de 2 capas + pooling por atención aditiva + masked max pooling + cabeza de clasificación (Linear → GELU → Dropout → Linear) |
+| Parametros totales | No disponible con precisión; backbone de 168M más capas adicionales (tamaño de repo: 2,2 GB, lo que sugiere pesos en FP32 de la pila completa) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible explícitamente; heredada de RWKV7-Goose-Pile-168M-HF (no indicada en la información) |
+| Tipos de cuantizacion | No disponible (solo se distribuyen pesos safetensors sin cuantizar) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura parte del backbone RWKV-7 de 168M de parámetros, del que se toma el `last_hidden_state` para obtener representaciones a nivel de token de dimensión `hidden_size`. Sobre esas representaciones se apila una capa `MultiheadAttention` de PyTorch con 8 cabezas, dimensión de embedding igual a `hidden_size` y dropout de 0,1, con conexión residual: la salida de atención se suma a los estados ocultos iniciales antes de layer norm y dropout. Después se aplica un GRU bidireccional de 2 capas con tamaño oculto `hidden_size // 2` por dirección y por capa, de modo que la concatenación de ambas direcciones recupera la dimensión original; el dropout entre capas del GRU es de 0,1.
+RIBBON1 construye una pila de clasificación sobre la salida `last_hidden_state` del backbone RWKV7-Goose-Pile-168M-HF. En primer lugar aplica una capa `MultiheadAttention` estándar de PyTorch (8 cabezas, dimensión `hidden_size`, dropout 0,1) con conexión residual: la salida de atención se suma a los estados ocultos iniciales antes de layer normalization y dropout. Después pasa por un GRU bidireccional de dos capas con `hidden_size // 2` por dirección, concatenando ambas direcciones para recuperar la dimensión original `hidden_size`, con dropout 0,1 entre capas. Como módulos de pooling se combinan additive attention pooling (`scores = W_2(tanh(W_1 · h_t))` seguido de Softmax con máscara de padding a -infinito) y masked max pooling. La cabeza final es `Linear(2·hidden_size, hidden_size) → GELU → Dropout(0,1) → Linear(hidden_size, 28)`.
 
-El pooling combina atención aditiva (proyección lineal de dos capas con activación Tanh que calcula una puntuación por token, `scores = W_2(tanh(W_1 * h_t))`, seguida de softmax con enmascaramiento de posiciones de padding a menos infinito) con max pooling enmascarado. La representación combinada pasa a una cabeza de clasificación `Linear(2 * hidden_size, hidden_size) → GELU → Dropout(0.1) → Linear(hidden_size, 28)`, que produce 28 logits, uno por emoción. El entrenamiento usa `BCEWithLogitsLoss`, adecuada para clasificación multi-etiqueta. La model card no especifica el número de tokens de entrenamiento, la composición exacta del dataset más allá de go_emotions, ni si hubo ajuste fino adicional del backbone o congelación de capas.
+El entrenamiento se realiza con `BCEWithLogitsLoss` sobre el dataset `google-research-datasets/go_emotions`, optimizando cada emoción como predicción binaria independiente. La model card indica evaluación con métricas F1 (micro y macro). No se especifica en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset más allá del nombre del repositorio, ni si hubo etapas de RLHF o DPO (no aplicables a un clasificador de este tipo). Tampoco se indica la estrategia de congelación del backbone ni el número de parámetros entrenables.
 
 ## Capacidades
 
-- Clasificación multi-etiqueta de 28 categorías emocionales sobre texto en inglés.
-- Predicción simultánea de varias emociones para una misma entrada, al tratar cada categoría como una predicción binaria independiente.
-- Captura de contexto mediante combinación de procesamiento recurrente (RWKV-7), atención multi-cabeza y recurrencia bidireccional (GRU).
-- Representación agregada de secuencia mediante pooling aditivo con enmascaramiento de padding y max pooling enmascarado.
-- No dispone de generación de texto, tool calling, capacidades de agente, visión ni audio: es exclusivamente un clasificador.
-- Capacidad multilingüe limitada al inglés según la model card.
+- Clasificación multi-etiqueta de texto en 28 categorías de emoción (dataset go_emotions).
+- Predicción simultánea de múltiples emociones activas sobre una misma entrada, al tratar cada etiqueta como binaria.
+- Procesamiento de contexto secuencial con modelado recurrente (RWKV-7) combinado con atención multi-cabeza y GRU bidireccional.
+- Soporte de pooling por atención aditiva y masked max pooling sobre representaciones a nivel de token.
+- Idioma: inglés exclusivamente.
+- No dispone (según la información) de generación de texto libre, tool calling, function calling, capacidades de agente, visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Moderación de comunidades y foros: clasificar mensajes en las 28 emociones de go_emotions para detectar contenido hostil, angustia o toxicidad emocional y enrutarlo a revisión humana.
-- Análisis de satisfacción en atención al cliente: etiquetar transcripciones de tickets o chats con emociones múltiples (frustración, gratitud, confusión) para priorizar casos y alimentar dashboards de experiencia de cliente.
-- Investigación en psicología computacional: obtener etiquetas emocionales a escala sobre corpus de texto en inglés para estudios de análisis de sentimiento fino, aprovechando que el modelo admite combinaciones de emociones.
-- Enrutamiento inteligente de correo o mensajes: usar las etiquetas emocionales como señal auxiliar para derivar comunicaciones a equipos de soporte, escalado o retención.
-- Filtrado de reseñas de producto: clasificar reseñas con varias emociones simultáneas para segmentar opiniones y detectar reseñas con mezcla de satisfacción e insatisfacción.
-- Componente de pipelines de NLP experimentales: servir como extractor de características emocionales previo a modelos generativos o sistemas de recomendación, dado su tamaño reducido (168M en el backbone) y su licencia permisiva.
-- Evaluación de datasets de emociones: usar el modelo como baseline multi-etiqueta en experimentos académicos con go_emotions u otros corpus anotados con el mismo esquema.
+- Moderación de comunidades en línea: clasificar comentarios en foros o redes sociales para detectar emociones como ira, tristeza, gratitud o alegría, y priorizar la revisión humana en textos con múltiples emociones negativas activas.
+- Análisis de sentimiento granular: sustituir clasificadores binarios positivos/negativos por un etiquetado fino de 28 emociones en reseñas de producto o tickets de soporte, lo que permite enrutar según emoción concreta (frustración frente a satisfacción).
+- Enrutamiento de atención al cliente: detectar emociones en el mensaje inicial de un cliente y asignar la cola correspondiente (reclamaciones, consultas, felicitaciones) usando la salida multi-etiqueta del modelo.
+- Investigación en psicología computacional y análisis social: cuantificar la distribución de emociones en corpus de texto para estudios longitudinales o experimentales, con métricas micro/macro F1 comparables entre configuraciones.
+- Filtrado de contenido en pipelines de datos: etiquetar grandes volúmenes de texto antes de entrenar otros modelos de lenguaje, excluyendo o balanceando muestras según su perfil emocional.
+- Detección de señales de riesgo: usar las etiquetas de tristeza, miedo o ira combinadas con otras señales heurísticas como pre-filtro para revisión humana en plataformas de salud mental o soporte.
+- Benchmarking de arquitecturas híbridas: servir como referencia reproducible (168M + atención + GRU) para comparar variantes de modelos RWKV en tareas de clasificación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona la métrica F1 en los metadatos, pero no incluye valores numéricos ni comparaciones con otros modelos.
+| Metrica | Valor |
+|---|---|
+| Eval loss | 0,202216 |
+| Eval micro F1 | 0,5652139772281 |
+| Eval macro F1 | 0,4685672318479 |
+| Eval runtime | 9,7962 |
+| Epochs | 15,50151975 |
+
+No se publican en la información disponible resultados frente a modelos comparables (BERT-base, RoBERTa, DeBERTa o variantes de RWKV) en go_emotions. Los valores de F1 micro y macro indican un rendimiento modesto: macro F1 de 0,4686 refleja dificultad con las categorías minoritarias del dataset (go_emotions tiene fuerte desbalance de clases).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 1,1 GB en safetensors; en fp32 el backbone de 168M más las capas adicionales requiere del orden de 1-2 GB de VRAM, y menos de 1 GB en fp16. Cifra exacta no disponible.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente; tarjetas como RTX 3060, RTX 4060, RTX 4090, A100 o H100 funcionan sin problema, aunque el modelo es demasiado pequeño para aprovechar GPUs de datacenter.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna e incluso en CPU para inferencia por lotes pequeños.
-- Opciones de despliegue: transformers (librería indicada en la model card); no se han publicado pesos GGUF, por lo que llama.cpp u Ollama requerirían conversión manual. vLLM y TGI no están orientados a este tipo de clasificador sin adaptación.
-- Latencia y throughput estimados: no disponibles. Al ser un modelo de 168M con capas recurrentes y atención, la inferencia es rápida en GPU, pero no hay cifras publicadas.
+- Backbone de 168M parámetros más capas adicionales pequeñas (atención 8 cabezas, GRU 2 capas): la estimación de VRAM en FP16 ronda los 0,5–1 GB, y en BF16/FP16 con activaciones de secuencia larga es muy inferior a 4 GB.
+- Cabe en GPUs de consumo como RTX 3060, RTX 3070, RTX 4060, RTX 4090 e incluso en CPU con PyTorch.
+- GPU recomendadas: no hay recomendación explícita; para evaluación de batches grandes puede usarse A100 o H100, pero por tamaño es sobredimensionado.
+- Opciones de despliegue: la model card solo indica `transformers` con PyTorch. No se mencionan soporte para vLLM, llama.cpp, Ollama ni TGI, y dado que es un clasificador (no un LM generativo) la ruta natural es PyTorch/transformers con un pipeline de clasificación personalizado.
+- Latencia y throughput: no disponibles. La única cifra de runtime proporcionada es "Eval runtime: 9,7962" (unidades no especificadas).
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento que permitan una comparación cuantitativa. Como referencia cualitativa de alternativas para clasificación multi-etiqueta de emociones:
-
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en go_emotions | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RIBBON1 | 168M (backbone) | no disponible | Clasificación multi-etiqueta de 28 emociones | Apache 2.0 | Hugging Face |
-| BERT-base fine-tuned en go_emotions | ~110M | 512 tokens | Clasificación multi-etiqueta de emociones | Apache 2.0 (BERT) | Múltiples variantes en Hugging Face |
-| RoBERTa-base fine-tuned en go_emotions | ~125M | 512 tokens | Clasificación multi-etiqueta de emociones | MIT (RoBERTa) | Múltiples variantes en Hugging Face |
-| DistilBERT fine-tuned en go_emotions | ~66M | 512 tokens | Clasificación multi-etiqueta de emociones | Apache 2.0 (DistilBERT) | Múltiples variantes en Hugging Face |
+| RIBBON_1 (este modelo) | Backbone 168M + capas adicionales | No disponible | micro F1 0,5652 / macro F1 0,4686 | Apache 2.0 | Hugging Face, experimental |
+| RWKV7-Goose-Pile-168M-HF (base) | 168M | No disponible en la información | No disponible (es LM generativo, no clasificador) | No disponible en la información | Hugging Face |
+| BERT-base / RoBERTa / DeBERTa en go_emotions | 110M–300M | 512 tokens típicos | No disponible en la información | MIT / Apache 2.0 | Hugging Face |
+| Modelos de clasificación de go_emotions en Hugging Face | Variable | Variable | No disponible en la información | Variable | Hugging Face |
 
-No se han publicado métricas de RIBBON1 que permitan comparar su F1 con estas alternativas.
+La comparativa cuantitativa no está disponible: la ficha no contiene resultados de benchmarks de modelos alternativos en el mismo dataset. Cualitativamente, RIBBON_1 es una propuesta experimental sin descargas ni validación comunitaria, por lo que los modelos BERT/RoBERTa ajustados sobre go_emotions son la alternativa estándar de referencia en este momento.
 
 ## Limitaciones y advertencias
 
-- Modelo marcado como experimental por el propio autor; no hay evidencia de validación en producción.
-- Solo soporta inglés según la model card; el rendimiento en otros idiomas es desconocido y probablemente deficiente.
-- No se documentan métricas de evaluación, particiones de datos ni hiperparámetros de entrenamiento, lo que impide reproducir o verificar los resultados.
-- Riesgo de sesgos heredados de go_emotions: el dataset de anotación emocional puede reflejar sesgos culturales y de anotadores, y las 28 categorías no cubren necesariamente emociones en todos los contextos.
-- Riesgo de falsos positivos y negativos en la clasificación multi-etiqueta; el umbral de decisión sobre los logits no está documentado en la model card.
-- La licencia Apache 2.0 permite uso comercial, pero al derivar de RWKV7-Goose-Pile-168M-HF conviene verificar la licencia del modelo base (RWKV, también permisiva en sus versiones publicadas, aunque no confirmado en la información disponible).
-- El uso de etiquetas think no aplica: el modelo no es generativo y no produce razonamiento explícito.
-- Diseñado para clasificación, no para generación: no debe emplearse como modelo de chat ni de completado de texto.
+- Modelo experimental sin descargas ni likes en el momento de la ficha (0/0): sin validación comunitaria ni evidencia de robustez en producción.
+- Cuantización no documentada: no hay variantes GGUF, AWQ ni GPTQ, lo que limita el despliegue fuera de PyTorch/transformers.
+- Macro F1 de 0,4686: las categorías minoritarias del dataset (go_emotions tiene hasta 28 emociones con fuerte desbalance) se predicen probablemente con baja precisión.
+- Idioma limitado a inglés; no hay evidencia de capacidad multilingüe.
+- Sesgos heredados del backbone RWKV7-Goose-Pile-168M-HF y del dataset go_emotions (comentarios de Reddit, sesgo poblacional y de plataforma).
+- Riesgo de alucinación no aplicable en sentido generativo, pero sí riesgo de falsos positivos/negativos en el etiquetado; no hay documentación de umbrales de decisión (sigmoid/0,5) ni calibración.
+- La model card no especifica longitud máxima de secuencia ni número de tokens de entrenamiento, lo que dificulta reproducir la configuración.
+- Licencia Apache 2.0 permite uso comercial, pero al ser un experimento sin garantías, el uso en producción debería acompañarse de validación propia.
+- El tamaño del repo (2,2 GB) excede ampliamente lo esperable para 168M parámetros en FP16, lo que sugiere que el checkpoint puede incluir pesos sin comprimir o artefactos adicionales; conviene verificar el contenido del repo antes de desplegar.
+- No se documentan capacidades de tool calling, generación libre ni agentes; no debe usarse como modelo de generación de texto pese a estar etiquetado con `pipeline_tag: text-generation`.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/DJF-on-arm/RIBBON_1
-- Modelo base RWKV7-Goose-Pile-168M-HF: https://huggingface.co/RWKV/RWKV7-Goose-Pile-168M-HF
-- Dataset go_emotions: https://huggingface.co/datasets/google-research-datasets/go_emotions
-- Repositorio RWKV: https://github.com/BlinkDL/RWKV-LM
+- Hugging Face: https://huggingface.co/DJF-on-arm/RIBBON_1
+- Modelo base: https://huggingface.co/RWKV/RWKV7-Goose-Pile-168M-HF
+- Dataset: https://huggingface.co/datasets/google-research-datasets/go_emotions
+- Organización RWKV: https://huggingface.co/RWKV

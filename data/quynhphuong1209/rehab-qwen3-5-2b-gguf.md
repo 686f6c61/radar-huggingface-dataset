@@ -2,85 +2,90 @@
 
 ## Resumen
 
-Rehab-Qwen3.5-2B-GGUF es un modelo de generacion de texto en vietnamita e ingles, adaptado mediante LoRA a partir de Qwen/Qwen3.5-2B por el usuario quynhphuong1209. Su proposito es redactar respuestas de rehabilitacion a partir de pasajes de referencia que se le suministran en el mensaje de sistema, pensado para integrarse en un sistema mayor llamado Rehab AI Monitor que incorpora un recuperador multilingue E5 y comprobaciones de salida.
+Rehab-Qwen3.5-2B-GGUF es un ajuste fino en formato GGUF del modelo Qwen/Qwen3.5-2B, desarrollado por el usuario quynhphuong1209 para el sistema Rehab AI Monitor (rehab-ai-monitor.com). Está orientado a asistencia conversacional bilingüe (vietnamita e inglés) en el ámbito de la rehabilitación fisioterapéutica, combinada con conversación general, y se distribuye como un único archivo cuantizado Q4_K_M de 1,32 GB.
 
-El modelo se distribuye en formato GGUF cuantizado en Q4_K_M (1,3 GB de repositorio), listo para ejecutarse con llama.cpp. No es un modelo autonomo de conocimiento clinico: el autor advierte explicitamente de que las protecciones del sistema Rehab AI Monitor no estan presentes al usar el GGUF aisladamente y de que no debe emplearse para decisiones clinicas.
+El modelo parte de Qwen3.5-2B (~2,22 mil millones de parámetros) y se ha entrenado en dos fases: ajuste supervisado con QLoRA de 4 bits y posterior optimización con DPO sobre pares de preferencia. El resultado es un asistente ligero pensado para ejecutarse en local mediante llama.cpp o LM Studio, con recomendaciones explícitas de seguridad clínica ante señales de alarma en ejercicios de rehabilitación.
 
-Su relevancia actual es limitada pero ilustrativa: muestra un flujo completo de especializacion de bajo coste (congelado de capas iniciales, LoRA de rango 16 en las seis ultimas capas, fusion y cuantizacion) sobre un modelo base pequeno de 2B, con un dataset de solo 2.424 ejemplos.
+Su relevancia actual radica en su perfil de despliegue: un modelo pequeño, con licencia Apache 2.0, que cabe en GPUs de consumo y se integra en un flujo de cinco modelos del proyecto Rehab AI Monitor (tres modelos conversacionales de 2B, 4B y 9B, más dos modelos de visión de movimiento).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de Qwen/Qwen3.5-2B); adaptacion LoRA fusionada |
-| Parametros totales | 2B (segun el nombre del modelo base; recuento no verificado) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (unica publicada) |
-| Idiomas soportados | vietnamita (vi), ingles (en) |
-| Licencia | Apache 2.0 |
+| Arquitectura | Transformer (derivada de Qwen/Qwen3.5-2B); detalles internos no disponibles |
+| Parametros totales | 2.224.153.408 (~2,22 mil millones) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M (único archivo publicado) |
+| Idiomas soportados | Vietnamita (vi) e inglés (en) |
+| Licencia | Apache-2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-2B. Se congelaron las primeras 18 capas y se entrenaron adaptadores LoRA de rango 16 sobre las seis ultimas capas durante 2 epocas, con 2.424 ejemplos derivados de materiales preparados del proyecto, incluyendo preguntas y respuestas sinteticas. Los adaptadores se fusionaron en el modelo base antes de la cuantizacion Q4_K_M.
+El modelo deriva de Qwen/Qwen3.5-2B, un transformer de aproximadamente 2,22 mil millones de parámetros. El ajuste se realizó en dos etapas documentadas por el autor: primero, un SFT con QLoRA de 4 bits (rango r=16, lora_alpha=32, 2 épocas, learning rate 1,2e-4) sobre una GPU Tesla T4 con respaldo en float32; después, una etapa de DPO (beta=0,1, learning rate 2e-5). Los parámetros entrenables ascendieron a 10.911.744, un 0,4906 % del total.
 
-No se documenta en la informacion disponible el numero de tokens de entrenamiento, la composicion detallada del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se describen innovaciones tecnicas adicionales mas alla del propio proceso de adaptacion LoRA y la cuantizacion para llama.cpp. El autor indica que el modelo esta pensado para recibir un pasaje de referencia en el mensaje de sistema y una pregunta en el mensaje de usuario, manteniendo las respuestas ancladas a dicho pasaje.
+El conjunto de datos de SFT combinó 1.916 filas propias del proyecto (478 en vietnamita y 478 en inglés de contenido de rehabilitación fisioterapéutica, más 960 de conversación abierta y multi-turno) con 1.442 ejemplos de replay en vietnamita procedentes de vi-alpaca, sumando 3.358 ejemplos de entrenamiento y 96 de validación. La etapa DPO utilizó 270 pares de preferencia derivados de 45 pares únicos, orientados a corregir rechazos mecánicos en preguntas generales de salud, mejorar la naturalidad del vietnamita y penalizar formulaciones robóticas. El entrenamiento SFT constó de 420 pasos (27 min 54 s) con pérdida final de entrenamiento de 0,6282 y mejor pérdida de evaluación de 0,5171; el DPO constó de 34 pasos (3 min 26 s), alcanzando en el paso 30 una precisión de 1,0000 y un margen de 8,4926.
+
+No se documentan innovaciones técnicas adicionales (decodificación especulativa, atención lineal, etc.) más allá del propio pipeline de ajuste.
 
 ## Capacidades
 
-- Generacion de texto conversacional en vietnamita e ingles, orientada a redactar respuestas de rehabilitacion a partir de material de referencia proporcionado.
-- Condicionamiento por pasaje: el modelo espera un pasaje de referencia en el mensaje de sistema y una pregunta en el de usuario.
-- Soporte de conversaciones multi-turno (tag `conversational`).
-- Compatible con endpoints (tag `endpoints_compatible`).
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento.
-- No se documenta soporte multilingue mas alla de vietnamita e ingles.
+- Generación de texto conversacional en vietnamita e inglés, con respuestas directas en vietnamita natural.
+- Asistencia especializada en rehabilitación fisioterapéutica (PHCN), incluyendo consejos de seguridad ante señales de alarma (por ejemplo, dolor agudo o situaciones peligrosas durante ejercicios).
+- Educación sanitaria general sin rechazos mecánicos predefinidos.
+- Conversación multi-turno y chat abierto.
+- Razonamiento básico y aritmética elemental (el autor cita como verificado "48 / 6 = 8" y que el hielo flota).
+- Capacidad multilingüe limitada a vietnamita e inglés.
+- Etiquetas think disponibles en el modelo base, pero el autor recomienda desactivar el modo de razonamiento en LM Studio para evitar latencia oculta.
+- No se documenta soporte de tool calling, function calling, agentes, visión ni audio.
 
 ## Casos de uso
 
-- Borrador de respuestas informativas en rehabilitacion: el modelo redacta respuestas a partir de un pasaje de referencia suministrado en el mensaje de sistema, util como primer borrador que un profesional revisa antes de su uso.
-- Asistente de consulta documental en vietnamita e ingles: integrado tras un recuperador (como el E5 multilingue mencionado por el autor) para responder preguntas sobre materiales de rehabilitacion previamente indexados.
-- Prototipado de sistemas RAG de bajo coste: al ser un GGUF de 1,3 GB con licencia Apache 2.0, sirve para validar pipelines de recuperacion y generacion en entornos con recursos limitados.
-- Generacion de preguntas y respuestas sinteticas de dominio: el propio proceso de entrenamiento sugiere su uso para ampliar datasets de rehabilitacion con pares pregunta-respuesta.
-- Despliegue local en CPU o GPU modesta con llama.cpp: adecuado para pruebas de concepto en portatiles o servidores sin GPU dedicada, dado el tamano reducido del archivo cuantizado.
-- Evaluacion academica de adaptacion LoRA en modelos de 2B: el repositorio documenta el proceso (capas congeladas, rango, epocas, numero de ejemplos) y puede servir como referencia metodologica reproducible.
+- Chat de asistencia en rehabilitación para pacientes: el modelo responde en vietnamita natural a dudas sobre ejercicios de fisioterapia y emite avisos de seguridad cuando detecta síntomas de alarma, integrándose en la ruta de chat del sistema Rehab AI Monitor.
+- Educación sanitaria general: al haberse corregido mediante DPO el rechazo mecánico ante preguntas de salud no estrictamente de rehabilitación, puede atender consultas cotidianas de bienestar con respuestas útiles.
+- Despliegue local en clínica o consulta: con un único archivo GGUF Q4_K_M de 1,32 GB y ajustes recomendados (temperatura 0,4, repeat penalty 1,1), puede ejecutarse en equipos con GPU de consumo sin conexión a servicios en la nube.
+- Modo rápido o de baja latencia dentro de un enrutado multi-modelo: el autor lo posiciona como opción "2B Nhanh / 2B Fast" frente a los modelos 4B y 9B del mismo proyecto para consultas simples.
+- Generación de mensajes cotidianos en vietnamita: el ajuste DPO mejora la naturalidad en textos como felicitaciones de cumpleaños (el autor cita el uso de "tuoi moi" en lugar de repetir "nam moi").
+- Investigación y docencia sobre ajuste fino eficiente: el repositorio documenta de forma reproducible el pipeline QLoRA + DPO sobre una T4, útil como referencia educativa de fine-tuning de bajo coste.
+- Evaluación de seguridad clínica en prototipos: puede servir como primer filtro conversacional antes de la pasarela de seguridad clínica del sistema, siempre con revisión humana posterior.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor menciona 60 ejemplos reservados para evaluacion, pero advierte que comparten parte de la formulacion de preguntas con el entrenamiento y que no establecen generalizacion a nuevos pacientes ni eficacia clinica. No se proporcionan metricas numericas.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta métricas de entrenamiento (pérdidas de SFT y DPO) y comprobaciones cualitativas descritas en la sección de límites conocidos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,3 GB para el archivo Q4_K_M; el consumo real anadira el overhead de llama.cpp y la cache KV, no cuantificados en la informacion disponible.
-- GPU recomendadas: no disponible; por el tamano del archivo cabe en practicamente cualquier GPU consumer, aunque no se documentan pruebas.
-- Cabe en GPU consumer: si, con la cuantizacion Q4_K_M publicada; tambien es viable en CPU.
-- Opciones de despliegue: llama.cpp (libreria declarada en el repositorio), con soporte de Qwen3.5 requerido segun el autor; compatible con endpoints.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: coherente con un archivo GGUF Q4_K_M de 1.322.981.728 bytes (~1,32 GB), más la sobrecarga de contexto y de la propia librería llama.cpp; el autor no publica cifras exactas de VRAM.
+- GPU recomendadas: el entrenamiento se realizó en una Tesla T4; para inferencia no se especifican GPU concretas.
+- GPU de consumo: por el tamaño del archivo cuantizado, es apto para GPUs de consumo con al menos unos pocos GB de VRAM libres, aunque no se documentan modelos concretos probados.
+- Opciones de despliegue: llama.cpp (librería declarada) y LM Studio (con ajustes recomendados por el autor); no se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El autor advierte que activar el modo de razonamiento (etiquetas think) añade latencia oculta y recomienda desactivarlo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Rehab-Qwen3.5-2B-GGUF | 2B (no verificado) | no disponible | sin benchmarks publicados | Apache 2.0 | GGUF en HF |
-| Qwen/Qwen3.5-2B (base) | 2B | no disponible | no disponible en esta ficha | no disponible | HF |
-| Alternativas de 2B en GGUF | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas de la misma categoria; el unico comparable directo documentado es el modelo base Qwen/Qwen3.5-2B, del que este modelo deriva por adaptacion LoRA.
+| Rehab-Qwen3.5-2B-GGUF (este) | ~2,22 B | No disponible | Apache-2.0 | GGUF Q4_K_M en Hugging Face | Ajustado para rehabilitación bilingüe vi/en |
+| Rehab-Qwen3.5-4B-GGUF | No disponible | No disponible | No disponible | Publicado por el mismo autor | Recomendado por el autor para razonamiento y geografía más sólidos |
+| Rehab-Qwen3.5-9B-GGUF | No disponible | No disponible | No disponible | Publicado por el mismo autor | Variante "Deep" del mismo sistema |
+| Qwen/Qwen3.5-2B (base) | ~2,22 B | No disponible | No disponible en la información | Hugging Face | Modelo base sin ajuste especializado en rehabilitación |
 
 ## Limitaciones y advertencias
 
-- El autor advierte explicitamente de que no debe usarse para decisiones clinicas.
-- Las protecciones del sistema Rehab AI Monitor (recuperador E5 multilingue, pasajes por rol y comprobaciones de salida) no estan presentes al usar el GGUF de forma aislada.
-- Riesgo de alucinacion: el modelo puede malinterpretar preguntas o producir consejos o cifras no respaldados por el pasaje de referencia.
-- Los 60 ejemplos reservados comparten formulacion de preguntas con el entrenamiento; no demuestran generalizacion a nuevos pacientes ni eficacia clinica.
-- Cobertura linguistica limitada a vietnamita e ingles.
-- Entrenamiento con solo 2.424 ejemplos, lo que limita la amplitud de dominio.
-- La cuantizacion Q4_K_M puede introducir perdida de precision respecto al modelo fusionado en precision completa.
-- La licencia Apache 2.0 permite uso comercial, pero las advertencias clinicas del autor deben respetarse en cualquier despliegue en produccion.
-- El recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el.
+- Ámbito clínico restringido: el propio autor indica que es un asistente de investigación y educación, no apto para diagnóstico médico ni para prescribir tratamientos.
+- Capacidad limitada por el tamaño (2B): el autor reconoce errores en geografía local de Vietnam (mezcla provincias cercanas, por ejemplo en referencias a Da Nang) y en aritmética con unidades mixtas (cita "3 m - 80 cm" respondido como "20 cm" en lugar de "220 cm").
+- Riesgo de alucinación inherente a modelos de este tamaño; se recomienda usar 4B o 9B cuando se requiera mayor fiabilidad.
+- Soporte idiomático limitado a vietnamita e inglés; no se documenta rendimiento en castellano ni en otros idiomas.
+- Longitud de contexto no especificada, lo que dificulta planificar conversaciones largas o RAG con documentos extensos.
+- Licencia Apache-2.0: permite uso comercial, pero la responsabilidad sobre el uso clínico recae en el integrador; el modelo no sustituye la revisión de un profesional sanitario.
+- Modo de razonamiento: activar las etiquetas think puede introducir latencia oculta; el autor recomienda desactivarlo.
+- Metadatos: el recuento de parámetros del repositorio está marcado como no verificado en la información de Hugging Face; los datos de parámetros provienen de la model card del autor.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/quynhphuong1209/Rehab-Qwen3.5-2B-GGUF
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B/tree/15852e8c16360a2fea060d615a32b45270f8a8fc
-- Modelo base (raiz): https://huggingface.co/Qwen/Qwen3.5-2B
+- Hugging Face: https://huggingface.co/quynhphuong1209/Rehab-Qwen3.5-2B-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
+- Proyecto Rehab AI Monitor: https://rehab-ai-monitor.com
+- Documentación del pipeline (referenciada en la model card): MODEL_PIPELINE_FLOW.md, dentro del repositorio del modelo
+- Archivo de pesos: rehab-qwen3.5-2b-q4_k_m.gguf (SHA-256: 6b3f3cf1954a92c2d6a1b8189e130ffdb1eec79968ca7ddc51685edc03be1700)

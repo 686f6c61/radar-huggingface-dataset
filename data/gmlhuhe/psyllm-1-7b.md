@@ -1,85 +1,92 @@
 # GMLHUHE/PsyLLM-1.7B
 
 ## Resumen
-PsyLLM-1.7B es un ajuste fino completo (full fine-tuning) del modelo Qwen/Qwen3-1.7B, desarrollado por el grupo GMLHUHE (Emo-gml), orientado a la generacion de dialogos de consejeria psicologica y salud mental. El modelo integra razonamiento diagnostico, alineado con marcos como DSM/ICD, y razonamiento terapeutico, incorporando enfoques como CBT (terapia cognitivo-conductual), ACT (terapia de aceptacion y compromiso) y terapia psicodinamica. Se entrena sobre el dataset OpenR1-Psy, compuesto por dialogos multi-turno de consejeria con trazas de razonamiento explicitas.
 
-La propuesta central es un modelo que no solo responde con empatia, sino que hace explicito su razonamiento clinico antes de contestar, lo que facilita la interpretabilidad y la supervision por parte de profesionales. Con 1.720.574.976 parametros, es un modelo pequeno que puede desplegarse en hardware modesto, lo que lo hace atractivo para prototipos de investigacion y entornos con recursos limitados.
+PsyLLM-1.7B es un ajuste fino completo del modelo Qwen3-1.7B desarrollado por el grupo GMLHUHE, disenado especificamente para generacion de dialogo en el ambito del asesoramiento psicologico y la salud mental. A diferencia de un chatbot generico, el modelo integra razonamiento diagnostico (siguiendo marcos como DSM/ICD) y razonamiento terapeutico con enfoques como terapia cognitivo-conductual (CBT), terapia de aceptacion y compromiso (ACT) y terapia psicodinamica.
 
-El modelo se presenta en el contexto de la publicacion "Beyond empathy: Integrating diagnostic and therapeutic reasoning with large language models for mental health counseling" (IEEE Transactions on Affective Computing, 2026), y forma parte de una familia que incluye una variante PsyLLM-8B. Su licencia restringe el uso a fines de investigacion y educativos.
+El modelo se entrena sobre el dataset OpenR1-Psy, que contiene dialogos de asesoramiento multi-turno con trazas de razonamiento explicitas orientadas a producir respuestas clinicamente informadas, empaticas e interpretables. Con 1.720.574.976 parametros, se posiciona como una opcion ligera para investigacion en IA aplicada a salud mental.
+
+Su relevancia actual radica en que democratiza la investigacion en modelos terapeuticos con razonamiento explicito en un tamano ejecutable en hardware de consumo, si bien su licencia restringe el uso a fines no comerciales y de investigacion exclusivamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Qwen3-1.7B) |
+| Arquitectura | Transformer (Qwen3), ajuste fino completo |
 | Parametros totales | 1.720.574.976 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (heredada de Qwen3-1.7B; no confirmada en la informacion) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones GGUF/AWQ no publicadas en la informacion) |
-| Idiomas soportados | no disponible (los ejemplos de la model card estan en ingles) |
-| Licencia | other (uso exclusivo para investigacion y educacion) |
-| Formato de pesos | safetensors |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible (heredada de Qwen3-1.7B; no se especifica en la informacion proporcionada) |
+| Tipos de cuantizacion | No disponible (pesos safetensors en bf16/fp16; cuantizaciones GGUF/ AWQ no publicadas) |
+| Idiomas soportados | No disponible (el ejemplo y el entrenamiento son en ingles) |
+| Licencia | CC BY-NC 4.0 (uso no comercial); Qwen3 base bajo Apache 2.0 |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
-El modelo parte de Qwen3-1.7B, un transformer decoder-only con atencion causal y soporte de modo "thinking" (razonamiento explicito antes de la respuesta), tal como se observa en el codigo de ejemplo de la model card, que invoca `enable_thinking=True` y separa el contenido de razonamiento del contenido final mediante el token 151668. El ajuste se realizo con LLaMA-Factory en modalidad full fine-tuning, es decir, actualizando todos los parametros del modelo base, no mediante LoRA.
 
-El entrenamiento utiliza el dataset OpenR1-Psy, que contiene dialogos multi-turno de consejeria psicologica con trazas de razonamiento clinico explicitas. La model card no especifica el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO; estos datos no estan disponibles en la informacion proporcionada. La innovacion destacable es la incorporacion de razonamiento diagnostico y terapeutico estructurado dentro del propio proceso generativo, siguiendo marcos clinicos reconocidos.
+PsyLLM-1.7B parte de Qwen3-1.7B, un transformer denso de la familia Qwen3, y se somete a un ajuste fino completo (*full fine-tuning*) usando el framework LLaMA-Factory. El entrenamiento se realiza sobre el dataset OpenR1-Psy, compuesto por dialogos de asesoramiento multi-turno con trazas de razonamiento que siguen un esquema de razonamiento diagnostico y terapeutico.
+
+El modelo emplea el modo *thinking* de Qwen3 (etiquetas think) para generar cadenas de razonamiento antes de la respuesta final, lo que permite separar el analisis clinico interno de la respuesta empatica al usuario. El ejemplo de inferencia de la model card muestra como activar `enable_thinking=True` y como parsear el contenido de razonamiento frente al contenido final. No se especifica el numero de tokens de entrenamiento ni la composicion detallada del dataset en la informacion disponible.
 
 ## Capacidades
-- Generacion de texto conversacional multi-turno orientada a dialogos de consejeria psicologica.
-- Razonamiento explicito en modo "thinking": el modelo genera una traza de razonamiento clinico antes de la respuesta final, separada por el token 151668.
-- Razonamiento diagnostico alineado con marcos DSM/ICD.
-- Razonamiento terapeutico con enfoques CBT, ACT y psicodinamico.
-- Generacion de respuestas con tono empatico y orientado a la interpretabilidad clinica.
-- Soporte de plantilla de chat mediante `apply_chat_template` de transformers.
-- Tool calling / function calling: no disponible en la informacion.
-- Capacidades de agente y multi-step reasoning: no disponible en la informacion.
-- Capacidades multilingues: no disponible en la informacion.
-- Vision, audio u otras modalidades: no disponibles.
+
+- Generacion de texto conversacional en el dominio de salud mental y asesoramiento psicologico.
+- Razonamiento diagnostico basado en marcos DSM/ICD y razonamiento terapeutico con enfoques CBT, ACT y psicodinamica.
+- Modo *thinking* con trazas de razonamiento separables de la respuesta final (etiquetas think).
+- Dialogo multi-turno con conciencia del contexto conversacional.
+- Generacion de respuestas empaticas e interpretables orientadas a fines clinicos simulados.
+- No se documenta soporte de tool calling ni function calling en la informacion disponible.
+- No se documenta soporte multilingue explicito; los ejemplos estan en ingles.
 
 ## Casos de uso
-- Investigacion en IA para salud mental: el modelo sirve como base para estudiar como los LLM estructuran razonamiento diagnostico y terapeutico, gracias a sus trazas de razonamiento explicitas y su alineacion con DSM/ICD.
-- Prototipado de asistentes de consejeria psicologica: puede gestionar conversaciones multi-turno con contexto conversacional y generar respuestas empaticas, adecuado para entornos de laboratorio con supervision profesional.
-- Formacion de terapeutas: el modo thinking permite mostrar a estudiantes como un sistema razona sobre un caso antes de responder, util como material didactico en simulaciones de sesion.
-- Generacion de dialogos sinteticos para aumento de datos: el modelo puede producir conversaciones de consejeria con trazas de razonamiento que sirvan para ampliar datasets de investigacion en salud mental.
-- Evaluacion de enfoques terapeuticos: al incorporar CBT, ACT y terapia psicodinamica, permite comparar estilos de respuesta en estudios controlados.
-- Despliegue en hardware modesto para experimentacion: con 1.7B parametros y pesos safetensors, es viable en una unica GPU de consumo para pruebas de investigacion, aunque la cuantizacion no esta publicada.
-- Analisis de interpretabilidad: la separacion entre razonamiento y respuesta final facilita estudiar la coherencia entre el proceso clinico y la salida.
+
+- Investigacion academica en IA para salud mental: base para experimentos sobre razonamiento clinico explicito con modelos de 1.7B ejecutables en GPU de consumo.
+- Generacion de datos sinteticos de asesoramiento: el modelo puede producir dialogos terapeuticos con trazas de razonamiento para ampliar o evaluar datasets como OpenR1-Psy.
+- Evaluacion de tecnicas terapeuticas simuladas: comparar respuestas generadas bajo marcos CBT, ACT o psicodinamico en entornos de investigacion controlados.
+- Prototipado de asistentes conversacionales educativos: desarrollo de demos y trabajos fin de grado en supervision academica, no en produccion clinica.
+- Analisis de razonamiento diagnostico: estudiar como un modelo pequeno articula hipotesis clinicas a partir de descripciones de usuario, como linea de investigacion sobre interpretabilidad.
+- Formacion de profesionales (entornos simulados): generar escenarios de practica conversacional con retroalimentacion terapeutica supervisada.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: con pesos en fp16, aproximadamente 3,5 GB solo para los pesos (coincide con el tamano del repo de 3,5 GB); en fp32 rondaria los 7 GB. El pico real depende de la longitud de contexto y del cache KV, no disponible.
-- GPU recomendadas: una RTX 4090 (24 GB) o superior permite inferencia en fp16 con margen; A100/H100 son adecuadas para despliegues con mayor concurrencia.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en fp16 para contextos moderados; en GPUs de 6 GB requeriria cuantizacion, que no esta publicada en la informacion.
-- Opciones de despliegue: transformers (soporte confirmado en la model card); vLLM, llama.cpp, Ollama o TGI no estan confirmados en la informacion, aunque los tags incluyen text-generation-inference y endpoints_compatible.
-- Latencia y throughput estimados: no disponibles.
+
+- VRAM estimada para inferencia: aproximadamente 3.5-4 GB en bf16/fp16 para los 1.72B parametros mas overhead de contexto; menos de 2 GB con cuantizacion de 4 bits (cuantizaciones no publicadas, se requeriria conversion manual).
+- GPU recomendadas: cualquier GPU consumer con 6-8 GB VRAM (RTX 3060, RTX 4060 Ti, RTX 4070) para bf16 con contexto moderado; A100/H100 no necesarias pero validas para lotes grandes.
+- Cabe en GPU consumer: si, incluyendo GPUs de 8 GB como la RTX 3060 con cuantizacion o la RTX 4090 para contexto largo.
+- Opciones de despliegue: transformers (soporte nativo, con `device_map="auto"`), text-generation-inference (etiqueta TGI en el modelo), endpoints compatibles; llama.cpp/Ollama no tienen pesos GGUF publicados y requeririan conversion manual.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| PsyLLM-1.7B | 1,72B | no disponible | Consejeria psicologica con razonamiento diagnostico/terapeutico | other (solo investigacion/educacion) | Hugging Face |
-| PsyLLM-8B | no disponible en la informacion | no disponible | Misma familia, mayor tamano | other (solo investigacion/educacion) | Hugging Face |
-| Qwen3-1.7B (base) | 1,7B aprox. | no disponible | Modelo generalista con modo thinking | no disponible en la informacion | Hugging Face |
+|---|---|---|---|---|---|
+| PsyLLM-1.7B | 1.72B | No disponible | Asesoramiento psicologico con razonamiento | CC BY-NC 4.0 | Hugging Face |
+| Qwen3-1.7B (base) | 1.72B | No disponible | Modelo generalista | Apache 2.0 | Hugging Face |
+| PsyLLM-8B | No disponible | No disponible | Asesoramiento psicologico con razonamiento (misma familia) | CC BY-NC 4.0 (segun model card referenciada) | Hugging Face |
+| Modelos genericos de 1-2B (p. ej., Llama 3.2 1B) | ~1-1.3B | No disponible | Proposito general | Licencia Llama | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+El principal diferencial de PsyLLM-1.7B frente a su base Qwen3-1.7B es la especializacion en razonamiento clinico-terapeutico; el coste es una licencia no comercial y un alcance de dominio restringido.
 
 ## Limitaciones y advertencias
-- Licencia restringida: uso exclusivo para investigacion y educacion; no se autoriza uso comercial segun la model card.
-- Riesgo de alucinacion clinica: como todo LLM, puede generar diagnosticos o recomendaciones terapeuticas incorrectas; no debe usarse como sustituto de profesionales sanitarios.
-- Sesgos: no se documentan sesgos conocidos en la informacion; el dataset de entrenamiento puede introducir sesgos culturales o de estilo terapeutico no evaluados.
-- Idiomas: no se especifican los idiomas soportados; los ejemplos de la model card estan en ingles, por lo que el rendimiento en castellano no esta verificado.
-- Contexto: la longitud de contexto no esta confirmada en la informacion; no debe asumirse la del modelo base sin verificacion.
-- Ausencia de benchmarks: no hay evaluaciones publicadas en la informacion, lo que impide comparar su calidad clinica o su rendimiento frente a alternativas.
-- Requisitos eticos y legales: la model card exige cumplir estandares eticos y legales en investigacion de IA para salud mental; cualquier despliegue debe incluir supervision humana.
-- Datos de entrenamiento incompletos: se desconoce el volumen de tokens, la composicion exacta del dataset y si hubo RLHF/DPO.
+
+- Uso estrictamente de investigacion y educativo: la model card advierte explicitamente que no debe emplearse en entornos clinicos o de asesoramiento psicologico reales.
+- Licencia CC BY-NC 4.0: prohibido el uso comercial de los pesos ajustados.
+- Riesgo de alucinacion: al generar razonamiento diagnostico, puede producir hipotesis clinicas plausibles pero incorrectas; requiere supervision experta.
+- Sesgos: el entrenamiento se apoya en un dataset de investigacion (OpenR1-Psy) y los sesgos de Qwen3; no se documenta analisis de sesgos en la informacion disponible.
+- Idioma: no se declara soporte multilingue; los ejemplos son en ingles y el comportamiento en castellano no esta verificado.
+- Longitud de contexto: no documentada; las respuestas largas de ejemplo usan `max_new_tokens=32768`, pero la ventana efectiva depende de Qwen3-1.7B y de la memoria disponible.
+- Carencias funcionales: no hay soporte documentado de tool calling ni de despliegue en produccion mediante endpoints estandar sin verificacion adicional.
+- No apto como sistema de crisis: cualquier aplicacion cercana a salud mental debe incorporar protocolos de derivacion y supervision humana.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/GMLHUHE/PsyLLM-1.7B
-- Dataset OpenR1-Psy: https://huggingface.co/datasets/GMLHUHE/OpenR1-Psy
-- Paper (arXiv:2505.15715): https://arxiv.org/pdf/2505.15715v2
+- Paper (arXiv): https://arxiv.org/pdf/2505.15715v2
 - Repositorio GitHub: https://github.com/Emo-gml/PsyLLM
-- Modelo base Qwen3-1.7B: https://huggingface.co/Qwen/Qwen3-1.7B
-- LLaMA-Factory: https://github.com/hiyouga/LLaMA-Factory
+- Dataset OpenR1-Psy: https://huggingface.co/datasets/GMLHUHE/OpenR1-Psy
+- Modelo base Qwen3: https://huggingface.co/Qwen
+- Framework LLaMA-Factory: https://github.com/hiyouga/LLaMA-Factory
+- Licencia CC BY-NC 4.0: https://creativecommons.org/licenses/by-nc/4.0/
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

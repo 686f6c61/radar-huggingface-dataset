@@ -5,9 +5,9 @@
   "author": "MineAITechnology",
   "url": "https://huggingface.co/MineAITechnology/mine-opera-voice",
   "created_at": "2026-12-26T23:15:46.000Z",
-  "updated_at": "2026-12-26T23:15:47.000Z",
-  "license": "other",
-  "license_family": "oss",
+  "updated_at": "2026-12-27T20:31:37.000Z",
+  "license": "mineai-proprietary",
+  "license_family": "non-commercial",
   "pipeline_tag": "text-to-speech",
   "library": "pytorch",
   "languages": [

@@ -5,7 +5,7 @@
   "author": "Abduali",
   "url": "https://huggingface.co/Abduali/daughter-arabic-hamasa",
   "created_at": "2026-12-24T08:16:35.000Z",
-  "updated_at": "2026-12-24T08:16:37.000Z",
+  "updated_at": "2026-12-27T09:32:38.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 45,
+  "downloads_30d": 49,
   "trending_score": 0,
   "parameters": 638976,
   "parameters_human": "638976",

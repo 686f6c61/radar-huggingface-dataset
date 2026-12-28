@@ -2,76 +2,98 @@
 
 ## Resumen
 
-LingDT-Decision-Extract-4B-INT8 es un modelo publicado por antdigital-ai en Hugging Face bajo licencia Apache 2.0. Por su nombre, se trata de un modelo de 4.000 millones de parámetros orientado a la extracción de decisiones ("Decision-Extract") y distribuido en formato cuantizado a 8 bits (INT8). El repositorio no incluye model card descriptiva ni documentación técnica más allá de la declaración de licencia.
+LingDT-Decision-Extract-4B-INT8 es la versión cuantizada a 8 bits del modelo LingDT-Decision-Extract-4B, desarrollado por Ant Digital Technologies. Se trata de un modelo compacto de 4.206.881.792 parámetros construido sobre el backbone Qwen3.5-4B que unifica cuatro capacidades nativas en un único modelo: extracción de información (Information Extract), selección de opción única (Choice), juicio booleano (Noul) y puntuación de candidatos (Score).
 
-La información disponible en la ficha de Hugging Face es mínima: no se especifican arquitectura, longitud de contexto, idiomas soportados, tipos de cuantización adicionales ni formato de pesos. El modelo registra 0 descargas y 0 likes en el momento de la consulta, y su fecha de creación y actualización es el 25 de diciembre de 2026. No se ha publicado información sobre benchmarks, datos de entrenamiento ni casos de uso previstos.
+Su rasgo diferencial es que no genera respuestas de forma autorregresiva: tanto la extracción de información como la toma de decisiones estructuradas se realizan mediante predicción directa, devolviendo resultados estructurados con nombres de campo, fragmentos de texto extraídos y offsets de caracteres. Esto lo posiciona como una alternativa especializada y eficiente frente a enfoques generativos para tareas de IE y enrutamiento de agentes.
 
-Dada la ausencia de documentación, esta ficha recoge únicamente los datos verificables del repositorio y marca explícitamente como "no disponible" todo aquello que el autor no ha hecho público. Cualquier evaluación de idoneidad para producción debería basarse en pruebas propias sobre el checkpoint.
+La relevancia actual del modelo radica en su rendimiento en extracción de información: según la evaluación interna del autor, alcanza un Macro F1 de 77,39 % y un Micro F1 de 74,76 % en un conjunto de 10 benchmarks, superando a baselines generativos como Qwen-4B y Qwen-27B. Esta versión INT8 reduce el peso del repositorio a 4,9 GB con licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 4B (según el nombre del modelo) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Dense, no autorregresiva, basada en Qwen3.5-4B (qwen3_5_text) |
+| Parametros totales | 4.206.881.792 |
+| Parametros activos | no disponible (modelo dense, no MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT8 (según el nombre del modelo); no se detallan otros formatos |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (no se especifica si safetensors, GGUF u otro) |
+| Tipos de cuantizacion | INT8 (8 bits) |
+| Idiomas soportados | Ingles y chino (segun model card y tags); el tag del Hub incluye tambien arabe (ar) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo. El nombre sugiere un transformer de 4.000 millones de parámetros, pero no se confirma el tipo de atención, la presencia de capas MoE, ni si emplea técnicas híbridas o de atención lineal. Tampoco se documenta el proceso de cuantización a INT8: no se indica si es post-entrenamiento (PTQ), consciente de cuantización (QAT) o con qué esquema (por canal, por grupo, etc.).
+LingDT-Decision-Extract-4B es un modelo dense construido sobre el backbone Qwen3.5-4B, con un diseño orientado a la predicción estructurada en lugar de la generación autoregresiva. El modelo unifica cuatro tareas nativas en una sola arquitectura: extracción de información guiada por esquema en lenguaje natural, selección de opción única, juicio booleano y puntuación de candidatos. En la tarea de extracción, el modelo identifica fragmentos relevantes directamente a partir de definiciones de campo en lenguaje natural y devuelve resultados estructurados con nombre de campo, texto extraído y offsets de caracteres, evitando la generación libre de respuestas.
 
-No hay datos sobre el corpus de entrenamiento, el número de tokens procesados, la composición del dataset, ni si se aplicaron etapas de ajuste supervisado, RLHF o DPO. Tampoco se describen innovaciones técnicas como decodificación especulativa o modos de razonamiento extendido. Toda esta sección queda como no disponible.
+El entrenamiento combina aprendizaje multi-granularidad unificado y un post-entrenamiento específico denominado Structured Decision Post-Training (SDPT), según se detalla en el informe técnico asociado (arXiv:2612.26357). No se dispone en la información proporcionada de datos concretos sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de técnicas como RLHF o DPO. La versión INT8 aquí descrita es una cuantización del modelo base original; las notas de benchmarks y despliegue de la model card corresponden al modelo original.
 
 ## Capacidades
 
-- Generación de texto y extracción de decisiones: el nombre del modelo sugiere especialización en tareas de extracción estructurada de decisiones, aunque no se documenta el formato de salida ni el esquema de entrada.
-- Razonamiento, código, matemáticas y visión: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Extracción de información guiada por esquema en lenguaje natural, con salida estructurada de nombre de campo, texto extraído y offsets de caracteres.
+- Selección de opción única (single-choice) con predicción directa.
+- Juicio booleano (Noul) y puntuación de candidatos (Score) para decisiones estructuradas.
+- Enrutamiento de agentes (agent-routing) y predicción estructurada.
+- Soporte multilingüe: inglés y chino documentados en la model card; el tag del Hub incluye también árabe.
+- No es un modelo generativo autorregresivo, por lo que no está orientado a generación de texto libre, código o razonamiento abierto.
 
 ## Casos de uso
 
-- Extracción de decisiones en documentos: el modelo podría emplearse para identificar y estructurar decisiones registradas en actas, correos o informes, si su especialización coincide con el nombre del checkpoint. Requiere validación previa con muestras propias.
-- Procesamiento de flujos de aprobación: integrado en un pipeline que reciba texto de reuniones o tickets y devuelva la decisión tomada, siempre que se confirme el formato de salida esperado.
-- Análisis de registros de auditoría: extracción de decisiones y responsables a partir de logs textuales, con verificación humana posterior.
-- Clasificación de resoluciones en atención al cliente: si el modelo responde a instrucciones, podría etiquetar la decisión final de una conversación; no hay evidencia publicada de ello.
-- Preprocesado para sistemas RAG: usar el modelo como extractor de campos estructurados antes de indexar documentos en una base vectorial.
-- Despliegue en entornos con VRAM limitada: al estar cuantizado a INT8, un modelo de 4B ocupa aproximadamente 4 GB de pesos, lo que permite ejecutarlo en GPUs de consumo; la idoneidad real depende de la arquitectura no documentada.
+- Extracción de campos en documentos financieros: identificación de importes, fechas y contrapartes a partir de esquemas definidos en lenguaje natural, devolviendo offsets para trazabilidad; respaldado por 85,50 F1 en FinSlot.
+- Procesamiento de diálogos orientados a tareas: extracción de slots en conversaciones de atención al cliente (84,60 F1 en RiSAWOZ).
+- Procesamiento de transcripciones con ruido ASR: extracción robusta de información desde salidas de reconocimiento de voz (81,23 F1 en CATSLU-ASR).
+- Clasificación y selección de opción única en pipelines de decisión: 80,94 % de exactitud macro en 15 benchmarks, adecuado para enrutamiento o selección de categoría.
+- Enrutamiento de agentes: asignación determinista de peticiones a herramientas o subagentes mediante predicción directa en lugar de generación libre.
+- Extracción de argumentos de eventos y relación de entidades en corpus de noticias o informes.
+- Verificación booleana de condiciones y puntuación de candidatos en sistemas de ranking interno.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Los resultados corresponden al modelo original y a la evaluación interna del autor (escala 0–100, mayor es mejor).
+
+| Capacidad | Conjunto de evaluación | Metrica | Resultado |
+|---|---|---|---|
+| Information Extract | 10 benchmarks | Macro F1 | 77,39 % |
+| Information Extract | 10 benchmarks | Micro F1 | 74,76 % |
+| Single-choice | 15 benchmarks | Exactitud macro | 80,94 % |
+| Information Extract (FinSlot) | Dominio financiero | F1 | 85,50 |
+| Information Extract (RiSAWOZ) | Dialogo orientado a tareas | F1 | 84,60 |
+| Information Extract (CATSLU-ASR) | Ruido ASR | F1 | 81,23 |
+
+Según la model card, LingDT-Decision-Extract-4B ocupa el primer puesto entre nueve modelos evaluados en Macro F1 y Micro F1, liderando 8 de los 10 benchmarks. Mejora el Macro F1 en 31,29 puntos sobre Qwen-4B, 12,32 puntos sobre Qwen-27B (ambos como baselines generativos) y supera a ScaleDown Extract en 30,68 puntos. No se han publicado en la información disponible resultados de benchmarks adicionales del modelo INT8 cuantizado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 4 GB solo para pesos en INT8, más overhead de activaciones y KV cache (no cuantificado en la documentación). Estimación orientativa de 6-8 GB en total para contextos moderados.
-- GPU recomendadas: no disponible. Por tamaño, cabría en RTX 3060 12 GB, RTX 4070, RTX 4090, A10, L4, A100 y H100, siempre que la arquitectura sea compatible con los kernels disponibles.
-- Cabe en GPU de consumo: previsiblemente sí, en modelos con 8 GB o más de VRAM, sujeto a verificación.
-- Opciones de despliegue: no disponible. No se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI; el formato de pesos no está especificado.
-- Latencia y throughput estimados: no disponible.
+- Tamaño del repositorio: 4,9 GB en pesos INT8, lo que permite inferencia en una GPU de consumo de gama alta.
+- VRAM estimada: aproximadamente 5–6 GB para pesos INT8, más memoria para el contexto y buffers de activación (dependiente de la longitud de contexto, no disponible).
+- GPU recomendadas: adecuado para RTX 4090, RTX 3090 y GPUs de 8–12 GB; también compatible con A100/H100 para despliegue en servidor.
+- Cabe en GPU de consumo: sí, en GPUs con al menos 8 GB de VRAM.
+- Opciones de despliegue: Transformers (ejemplo en USAGE.md), plugins de vLLM y SGLang según la model card; no se menciona soporte de llama.cpp ni Ollama.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (extracción de decisiones, 4B, INT8) ni datos de rendimiento que permitan una comparación rigurosa.
+| Modelo | Parametros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LingDT-Decision-Extract-4B-INT8 | 4,2 B (INT8, 4,9 GB) | no disponible | Macro F1 77,39 % (IE) | Apache 2.0 | Hugging Face |
+| LingDT-Decision-Extract-4B (original) | 4,2 B | no disponible | Macro F1 77,39 % (IE) | Apache 2.0 | Hugging Face |
+| Qwen-4B (baseline generativo) | ~4 B | no disponible | IE Macro F1 46,10 % (31,29 pts por debajo) | no disponible en la informacion | Qwen |
+| Qwen-27B (baseline generativo) | ~27 B | no disponible | IE Macro F1 65,07 % (12,32 pts por debajo) | no disponible en la informacion | Qwen |
+| ScaleDown Extract | no disponible | no disponible | IE Macro F1 46,71 % (30,68 pts por debajo) | no disponible en la informacion | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay documentación sobre arquitectura, entrenamiento, datos ni evaluación, lo que impide valorar sesgos, alucinación o robustez.
-- Riesgo de alucinación: no evaluado; sin benchmarks ni ejemplos, no puede asumirse fiabilidad en extracción estructurada.
-- Idiomas soportados desconocidos: no se garantiza cobertura multilingüe ni siquiera del inglés.
-- Longitud de contexto desconocida: no se puede planificar el truncado de documentos largos.
-- Formato de pesos no especificado: la integración con frameworks de inferencia requiere inspeccionar el repositorio antes de desplegar.
-- Licencia Apache 2.0: permite uso comercial y modificación, con obligación de incluir aviso de licencia y cambios; no hay restricciones adicionales conocidas.
-- Repositorio sin tracción: 0 descargas y 0 likes; no hay evidencia de uso en producción ni de mantenimiento activo.
-- Cuantización INT8: puede degradar la precisión frente al modelo original en tareas sensibles; no se documenta la pérdida de calidad.
+- No es un modelo generativo autorregresivo: no debe emplearse para generación de texto libre, desarrollo de código ni razonamiento abierto.
+- Los benchmarks y notas de despliegue publicados corresponden al modelo original, no a esta versión INT8; la cuantización puede degradar la precisión respecto al modelo base y no hay métricas específicas del INT8.
+- La evaluación es interna del autor y se basa en un conjunto de 10 y 15 benchmarks; no hay validación independiente en la información disponible.
+- Idiomas documentados limitados a inglés y chino (con tag de árabe en el Hub); el soporte real para español no está confirmado.
+- Longitud de contexto no disponible, lo que dificulta dimensionar casos de documentos muy largos.
+- Riesgo de error en extracción de campos cuando el esquema o el texto de origen son ambiguos, propio de tareas de IE.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las dependencias del backbone Qwen3.5-4B.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/antdigital-ai/LingDT-Decision-Extract-4B-INT8
+- Modelo en Hugging Face: https://huggingface.co/antdigital-ai/LingDT-Decision-Extract-4B-INT8
+- Modelo base: https://huggingface.co/antdigital-ai/LingDT-Decision-Extract-4B
+- Backbone: https://huggingface.co/Qwen/Qwen3.5-4B
+- Informe técnico: https://arxiv.org/abs/2612.26357
+- Documentación de uso: USAGE.md en el repositorio del modelo

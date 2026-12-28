@@ -2,74 +2,81 @@
 
 ## Resumen
 
-`codewithraphael/machine-learning` no es un modelo de lenguaje ni una red neuronal profunda publicada con pesos entrenados en sentido estricto: es un repositorio de Hugging Face que empaqueta proyectos de machine learning "end-to-end" serializados con `joblib`. El autor, `codewithraphael`, lo describe como una coleccion de proyectos que cubren el flujo completo de trabajo: limpieza de datos, analisis exploratorio, entrenamiento, validacion y evaluacion de modelos sobre conjuntos de datos reales.
+`codewithraphael/machine-learning` no es un modelo fundacional ni una red neuronal con pesos publicados en un formato estándar, sino un repositorio de proyectos de aprendizaje automático clásico empaquetados con la librería `sklearn` (scikit-learn) y serializados con `joblib`. Lo publica el usuario `codewithraphael` en Hugging Face el 25 de diciembre de 2026, con un tamaño de repositorio de 0,3 GB y licencia MIT.
 
-El repositorio ocupa 0,3 GB y su unica etiqueta tecnica relevante es `joblib`, lo que indica que los artefactos son objetos Python serializados (probablemente modelos de `scikit-learn` acompanados de pipelines de preprocesado) y no pesos en `safetensors` o `GGUF`. La model card menciona Python, Pandas, Scikit-learn, Streamlit y librerias de visualizacion como Matplotlib y Seaborn, lo que refuerza que se trata de un portfolio didactico con posibles demos interactivas en Streamlit.
+El propósito declarado en la model card es reunir flujos de trabajo completos de ciencia de datos: limpieza de datos, análisis exploratorio, entrenamiento y validación de modelos, evaluación de resultados y generación de insights sobre conjuntos de datos reales. Las herramientas citadas son Python, Pandas, Scikit-learn, Streamlit y librerías de visualización como Matplotlib y Seaborn.
 
-Su relevancia es limitada para quien busque un modelo desplegable: no hay pipeline declarado, no se especifica licencia, no se indican idiomas ni se publican metricas. Resulta util como material de referencia o como ejemplo de estructura de proyecto de ciencia de datos, pero no como componente de produccion.
+Es relevante ahora únicamente como material de referencia o didáctico para quien busque ejemplos de pipelines de machine learning clásico, no como un modelo de lenguaje desplegable. No hay información sobre arquitectura de red, parámetros, contexto ni capacidades generativas, por lo que las secciones correspondientes se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (artefactos `joblib` de proyectos de ML; probablemente modelos de `scikit-learn`) |
+| Arquitectura | No disponible (repositorio de proyectos de machine learning clásico con scikit-learn, no una arquitectura neuronal publicada) |
 | Parametros totales | No disponible |
-| Parametros activos | No aplica |
-| Longitud de contexto | No aplica |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | `joblib` (serializacion de objetos Python) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | No disponible (pesos serializados con joblib, sin cuantización estándar documentada) |
+| Idiomas soportados | Inglés (`en` según la model card) |
+| Licencia | MIT |
+| Formato de pesos | `joblib` / `sklearn` (librería declarada: sklearn) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe una arquitectura de red neuronal concreta. La model card indica que los proyectos se construyen con Python, Pandas y Scikit-learn, lo que apunta a modelos clasicos de aprendizaje automatico (regresion, arboles, ensembles, etc.) entrenados sobre conjuntos de datos reales y guardados mediante `joblib`. No se detalla el numero de modelos incluidos, sus hiperparametros, el volumen de datos de entrenamiento ni si hubo tecnicas de ajuste fino o validacion cruzada mas alla de la mencion generica a "model training and validation".
+La información disponible no describe una arquitectura de red neuronal concreta ni un proceso de entrenamiento con número de tokens, composición de dataset o técnicas de alineación como RLHF o DPO. El repositorio se presenta como una colección de proyectos de machine learning clásico construidos con Scikit-learn sobre conjuntos de datos del mundo real, cubriendo el ciclo completo: limpieza de datos, preparación de características, análisis exploratorio y visualización, entrenamiento y validación de modelos, y evaluación e interpretación de resultados.
 
-Tampoco se documenta ninguna innovacion tecnica: el enfasis del repositorio esta en el flujo de trabajo (limpieza, EDA, entrenamiento, evaluacion) y en la documentacion de hallazgos, no en aportaciones algoristmicas. La inclusion de Streamlit sugiere que algunos proyectos pueden acompanarse de interfaces web para visualizar resultados.
+Las herramientas declaradas son Python, Pandas, Scikit-learn, Streamlit y librerías de visualización (Matplotlib, Seaborn). No se documentan innovaciones técnicas, detalles de datasets ni métricas de entrenamiento en la información proporcionada.
 
 ## Capacidades
 
-- Entrenamiento y evaluacion de modelos clasicos de machine learning sobre datos tabulares (segun las librerias declaradas).
-- Limpieza de datos y preparacion de caracteristicas con Pandas.
-- Analisis exploratorio y visualizacion con Matplotlib y Seaborn.
-- Serializacion y carga de modelos mediante `joblib`.
-- Posibles demos interactivas mediante Streamlit.
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, vision, tool calling, agentes ni multilingues, al no tratarse de un modelo de lenguaje.
+- Entrenamiento y evaluación de modelos de machine learning clásico con Scikit-learn (el tipo concreto de modelos no está detallado).
+- Limpieza de datos y preparación de características con Pandas.
+- Análisis exploratorio de datos y visualización con Matplotlib y Seaborn.
+- Construcción de aplicaciones interactivas con Streamlit.
+- Documentación de resultados y análisis en inglés.
+- No se documenta soporte de tool calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Material didactico para aprender un flujo completo de machine learning: el repositorio sirve como plantilla de referencia para estructurar proyectos de datos desde la limpieza hasta la evaluacion.
-- Reutilizacion de pipelines de preprocesado: los objetos `joblib` pueden cargarse en Python para reproducir transformaciones de caracteristicas sobre nuevos datos, siempre que se conozca el esquema del dataset original.
-- Prototipado rapido de demos: el uso de Streamlit permite montar una interfaz local para mostrar predicciones o graficos sin desarrollar frontend.
-- Comparacion de tecnicas de evaluacion: los notebooks o scripts incluidos pueden servir para revisar como se calculan y presentan metricas en problemas reales.
-- Formacion interna en equipos de datos: util como ejemplo de buena organizacion de codigo y documentacion de hallazgos.
-- Base para experimentos academicos: los modelos entrenados pueden tomarse como punto de partida para comparar con enfoques mas avanzados sobre los mismos datasets.
+- Prototipado de pipelines de clasificación o regresión: el repositorio sirve como plantilla para estructurar las fases de limpieza, entrenamiento y evaluación con Scikit-learn antes de adaptarlas a un dataset propio.
+- Aplicaciones interactivas de demostración: los modelos entrenados pueden servirse mediante Streamlit para mostrar predicciones e insights a usuarios no técnicos.
+- Formación y práctica de ciencia de datos: el material cubre el flujo completo y permite estudiar cómo se documentan decisiones de preprocesado y evaluación.
+- Análisis exploratorio de datos reales: los notebooks y scripts con Pandas, Matplotlib y Seaborn pueden reutilizarse como base para informes exploratorios.
+- Comparación de modelos clásicos: útil para evaluar el rendimiento de distintos estimadores de Scikit-learn sobre datasets de referencia antes de optar por soluciones más complejas.
+- Integración en servicios ligeros: los modelos serializados con joblib pueden cargarse en un servicio Python para inferencia sobre datos tabulares, siempre que se validen los artefactos antes de producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Al no tratarse de un modelo de lenguaje, no aplican estimaciones de VRAM por cuantizacion.
-- Inferencia en CPU: los modelos de `scikit-learn` serializados con `joblib` se ejecutan tipicamente en CPU; el requisito de RAM depende del tamano de los modelos y datasets concretos, no especificados (el repositorio completo ocupa 0,3 GB).
-- GPU: no se requiere GPU para ejecutar modelos clasicos de `scikit-learn`; el entrenamiento puede aprovechar CPU multinucleo.
-- Opciones de despliegue: scripts de Python con `joblib.load`, o una aplicacion Streamlit local; no aplican vLLM, llama.cpp, Ollama ni TGI al no haber pesos en formatos LLM.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; al tratarse de modelos de Scikit-learn serializados con joblib, la inferencia suele ejecutarse en CPU, pero no se documenta el consumo de memoria.
+- GPU recomendadas: no disponible; no se especifica uso de GPU.
+- Cabe en GPU de consumo: no aplica según la información disponible (no se documenta aceleración por GPU).
+- Opciones de despliegue: carga directa en Python con `joblib` o `pickle` y Scikit-learn; aplicaciones interactivas con Streamlit. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de artefactos.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se identifican en la informacion proporcionada modelos comparables de la misma categoria, ya que se trata de un repositorio de proyectos y no de un modelo con arquitectura y pesos publicados de forma estandarizada.
+| Repositorio | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| codewithraphael/machine-learning | Colección de proyectos de ML clásico (sklearn, joblib) | No disponible | No disponible | MIT | Hugging Face, 0 descargas, 1 like |
+| Modelos comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de información sobre modelos o repositorios comparables en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia de licencia: no se especifica licencia, por lo que no se puede asumir permiso para uso comercial ni redistribucion.
-- Falta de documentacion tecnica: no se detallan datasets, hiperparametros, metricas ni versiones de dependencias, lo que dificulta la reproducibilidad.
-- Formato `joblib` conlleva riesgos de seguridad: deserializar objetos `joblib` de origen no confiable puede ejecutar codigo arbitrario; conviene cargarlos solo en entornos controlados y con versiones compatibles de `scikit-learn`.
-- Riesgo de alucinacion: no aplica en el sentido de un LLM; en cambio, existe riesgo de predicciones erroneas si los modelos se aplican fuera de la distribucion de los datos de entrenamiento.
-- Compatibilidad: los artefactos `joblib` son sensibles a cambios de version de las librerias, por lo que pueden fallar al cargarse en entornos distintos al usado para entrenarlos.
-- No hay indicacion de soporte multilingue ni de contexto, al no ser un modelo de lenguaje.
+- No es un modelo de lenguaje: no ofrece generación de texto, razonamiento, código ni capacidades conversacionales.
+- Los artefactos serializados con joblib o pickle pueden ejecutar código arbitrario al cargarse; solo deben cargarse desde fuentes de confianza.
+- No se documentan datasets, métricas de rendimiento ni versiones de librerías, por lo que la reproducibilidad no está garantizada.
+- El repositorio tiene 0 descargas y 1 like, sin validación de la comunidad que respalde su calidad.
+- La licencia MIT permite uso comercial, pero no exime de revisar el origen y la licencia de los datasets subyacentes, que no se detallan.
+- El idioma documentado es únicamente inglés.
+- No se especifican sesgos, riesgos de alucinación ni limitaciones de contexto porque no aplican a este tipo de artefacto; cualquier despliegue en producción exigiría auditoría propia de los modelos y datos.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/codewithraphael/machine-learning
+- Hugging Face: https://huggingface.co/codewithraphael/machine-learning
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

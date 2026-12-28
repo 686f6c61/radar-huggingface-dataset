@@ -2,89 +2,88 @@
 
 ## Resumen
 
-DepthAnythingV2 es un modelo de estimación de profundidad monocular (MDE, *monocular depth estimation*) que predice un mapa de profundidad por píxel a partir de una única imagen RGB. Esta ficha concreta, publicada por Ambarella bajo el identificador `Ambarella/DepthAnythingV2`, no es el modelo original de investigación, sino una conversión y optimización del checkpoint oficial **DepthAnythingV2-Small** (variante con backbone ViT-S, *depth_anything_v2_vits.pth*) para su despliegue sobre los SoC de visión de Ambarella (familias N1, X7, CV7, CV72 y CV75). El modelo original procede del paper *Depth Anything V2* (arXiv:2406.09414) del equipo Depth Anything.
+DepthAnythingV2 es un modelo de estimacion de profundidad monoculo que predice mapas de profundidad por pixel a partir de una unica imagen RGB. Esta ficha corresponde a la distribucion publicada por Ambarella, que empaqueta la variante Small del modelo original de Depth Anything V2 en formatos binarios optimizados para sus SoC de vision (N1-655, X7, CV7, CV72 y CV75) mediante su toolchain Cooper.
 
-El problema que resuelve es la percepción de profundidad densa a partir de una sola cámara, sin necesidad de sensores LiDAR ni estéreo, lo que abarata y simplifica pipelines de robótica, AR/VR, reconstrucción de escena y percepción 3D en tiempo real en dispositivos de borde. La variante Small se elige precisamente por su equilibrio entre tamaño, velocidad de inferencia y precisión, lo que la hace apta para hardware embebido con recursos limitados.
+La variante Small prioriza el equilibrio entre tamano y velocidad de inferencia manteniendo precision en la estimacion de profundidad. El repositorio ocupa 0,3 GB e incluye pesos convertidos y comprimidos con resolucion de entrada 3x224x224, pensados para percepcion 3D en tiempo real en dispositivos de borde, robotica, realidad aumentada y reconstruccion de escenas.
 
-La relevancia de este repositorio es de ingeniería más que de investigación: Ambarella distribuye binarios precompilados (`.bin`) por plataforma, con dos modos de compresión (`Amba_optimized` y `Activation_fp16`), lo que permite ejecutar el modelo directamente sobre sus aceleradores NPU sin necesidad de exportar ni cuantizar a mano. El repo ocupa 0,3 GB y la licencia no se declara en la model card.
+Su relevancia radica en que permite ejecutar un modelo de profundidad moderno directamente sobre hardware de camara y vision embebida de Ambarella sin depender de GPUs de servidor, lo que facilita integrarlo en productos finales con restricciones severas de consumo y latencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer ViT-S (variante Small de DepthAnythingV2) como encoder de profundidad; resolución de entrada 3x224x224 |
-| Parametros totales | no disponible (la variante Small de DepthAnythingV2 se basa en ViT-S, pero el numero exacto no se indica en la informacion proporcionada) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | Binarios precompilados `Amba_optimized` y `Activation_fp16`; no se detallan esquemas de cuantizacion adicionales |
-| Idiomas soportados | no aplica (modelo de vision) |
-| Licencia | no disponible |
-| Formato de pesos | `.bin` propietario por plataforma (N1-655, X7, CV7, CV72, CV75); checkpoint original en `.pth` (PyTorch) referenciado |
+| Arquitectura | Transformer de vision para estimacion de profundidad monoculo (variante Small, ViT small del proyecto Depth Anything V2) |
+| Parametros totales | No disponible en la informacion proporcionada (el repositorio ocupa 0,3 GB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica; la entrada es una imagen RGB de resolucion 3x224x224 |
+| Tipos de cuantizacion | Amba_optimized (compresion propietaria de Ambarella) y Activation_fp16 |
+| Idiomas soportados | No disponible (modelo de vision, no de lenguaje) |
+| Licencia | No disponible |
+| Formato de pesos | Binarios .bin por dispositivo (n1-655, x7, cv7, cv72, cv75); libreria pytorch; pesos originales .pth de referencia |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura DepthAnythingV2, un transformer de visión (ViT) que actúa como encoder de profundidad y produce un mapa denso por píxel. La variante Small emplea un backbone ViT-S, lo que reduce el coste computacional frente a las variantes Base y Large del mismo paper. La entrada se fija en 3x224x224 según la configuración indicada en la model card. El checkpoint de referencia es `depth_anything_v2_vits.pth`, descargable desde el repositorio oficial `depth-anything/Depth-Anything-V2-Small`.
+El modelo sigue la arquitectura del Depth Anything V2 original: un codificador de vision tipo transformer (variant Small) que extrae caracteristicas multi-escala de la imagen RGB y una cabeza de decodificacion que reconstruye un mapa de profundidad denso por pixel. El articulo original (arXiv:2406.09414) describe el entrenamiento sobre datos sinteticos de alta calidad combinados con pseudoetiquetas generadas para imagenes reales, lo que reduce artefactos y mejora el detalle en bordes.
 
-No se detallan en la información proporcionada ni el volumen de datos de entrenamiento, ni la composición del dataset, ni si hubo etapas de refinamiento (por ejemplo, destilación desde modelos mayores o ajuste con datos sintéticos), más allá de la referencia al paper original. Tampoco se describen innovaciones técnicas específicas de esta conversión más allá de la optimización para las NPU de Ambarella. Para los detalles de entrenamiento del modelo base conviene consultar el paper arXiv:2406.09414 y el repositorio oficial.
+Ambarella no detalla en su model card el proceso de entrenamiento ni los datos exactos. Si documenta que los pesos se derivan de la implementacion oficial Depth-Anything-V2-Small (fichero depth_anything_v2_vits.pth) y se convierten para los SoC N1-655, X7, CV7, CV72 y CV75 usando Cooper SDK 3.0.0 y Cooper Foundry 3.0, con dos variantes de compresion por dispositivo: Amba_optimized y Activation_fp16. La resolucion de trabajo declarada es 3x224x224 (tres canales RGB y 224x224 pixeles).
 
 ## Capacidades
 
-- Estimación de profundidad monocular densa: genera un mapa de profundidad por píxel a partir de una sola imagen RGB.
-- Percepción 3D en tiempo real: pensado para ejecución de baja latencia en dispositivos de borde.
-- Generalización entre escenas: el modelo original está diseñado para funcionar en dominios variados (interiores, exteriores, escenas no vistas).
-- Integración en pipelines de AR/VR, robótica y reconstrucción de escena.
-- Despliegue sobre aceleradores Ambarella: binarios específicos para N1-655, X7, CV7, CV72 y CV75, con SDK Cooper 2.5.4 y Cooper Foundry 2.3.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual.
+- Estimacion de profundidad densa por pixel a partir de una sola imagen RGB.
+- Prediccion de mapas de profundidad relativa utilizables para ordenar objetos y reconstruir geometria de escena.
+- Inferencia optimizada para hardware de vision embebido (SoC Ambarella N1-655, X7, CV7, CV72 y CV75).
+- Ejecucion en tiempo real segun el diseno del fabricante, orientada a percepcion 3D en dispositivos de borde.
+- No soporta generacion de texto, codigo, tool calling, agentes ni capacidades multilingues: es un modelo puramente visual.
+- Variante Small orientada a entornos con presupuesto computacional reducido.
+- Dos modos de compresion de pesos/activaciones (Amba_optimized y Activation_fp16) para ajustar precision y coste.
 
 ## Casos de uso
 
-- **Robótica móvil y navegación:** el modelo proporciona un mapa de profundidad denso desde una única cámara, suficiente para evitar obstáculos y planificar trayectorias en robots con presupuesto de sensores limitado; la variante Small encaja en el cómputo de un SoC embebido.
-- **AR/VR y captura de escena:** estimación de profundidad por fotograma para oclusión y anclaje de objetos virtuales; los binarios `Activation_fp16` permiten mantener precisión razonable con latencia baja en gafas o visores.
-- **Reconstrucción 3D y fotogrametría ligera:** conversión de imágenes RGB a nubes de puntos o mapas de disparidad como paso previo a la reconstrucción, útil en inspección industrial o documentación de patrimonio.
-- **Vigilancia y análisis de escena en cámara IP:** las plataformas CV7, CV72 y CV75 de Ambarella están orientadas a cámaras de seguridad; el modelo añade profundidad a la detección y seguimiento sin hardware estéreo.
-- **Drones y vehículos no tripulados:** percepción de profundidad a bordo para aterrizaje, evitación de obstáculos y seguimiento de terreno con SWaP restringido.
-- **Automatización industrial y AGV:** detección de distancias a operarios y obstáculos en almacenes, aprovechando la integración con el SDK Cooper para desplegar sobre el hardware existente.
-- **Prototipado en edge con Ambarella:** evaluación rápida de la viabilidad de un producto de percepción 3D usando los binarios ya compilados, sin necesidad de toolchain de conversión propio.
+- Robotica movil y drones: estimar la distancia a obstaculos a partir de la camara RGB para navegacion reactiva y evitacion de colisiones en plataformas con SoC Ambarella, aprovechando la variante optimizada por dispositivo.
+- Realidad aumentada y realidad virtual: insertar objetos virtuales con oclusion coherente usando el mapa de profundidad por frame en gafas o visores con hardware de bajo consumo.
+- Reconstruccion de escenas y fotogrametria ligera: obtener nubes de puntos aproximadas a partir de video monoculo para modelos 3D de bajo coste en inspeccion de interiores.
+- Vision para automocion y sistemas de asistencia (ADAS) de bajo coste: estimar distancias relativas a peatones y vehiculos cuando no hay camara de profundidad dedicada, complementando la camara RGB existente.
+- Camaras de seguridad y videovigilancia inteligente: distinguir primer plano y fondo para segmentacion de eventos y conteo de personas sin sensores depth adicionales.
+- Modelos 3D y efectos en produccion audiovisual: generar mapas de profundidad para postprocesado (desenfoque de fondo, parallax, conversion 2D a 3D estereoscopico) en flujos que requieran velocidad y no precision metrica.
+- Dispositivos de borde y wearables: ejecutar estimacion de profundidad en camaras IP o dispositivos portatiles con recursos limitados, usando los binarios especificos de cada SoC.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas (AbsRel, RMSE, δ1, etc.) ni comparativas numéricas con otras variantes de DepthAnythingV2.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de precision (como AbsRel o delta1) ni comparativas numericas con otros modelos.
 
 ## Requisitos de hardware
 
-- **VRAM / memoria:** no disponible en la información proporcionada. Al ser un modelo de visión de entrada fija 3x224x224 con backbone ViT-S, su huella es reducida, pero no se dan cifras oficiales.
-- **GPU recomendadas:** no se especifican. El destino principal son las NPU de Ambarella (N1-655, X7, CV7, CV72, CV75), no GPUs de escritorio.
-- **Consumer GPU:** no disponible; no se documenta soporte para GPUs de consumo.
-- **Opciones de despliegue:** binarios propietarios `.bin` por plataforma, ejecutables mediante Cooper SDK 2.5.4 y Cooper Foundry 2.3. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- **Latencia y throughput:** no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El repositorio de 0,3 GB da una cota superior del espacio de almacenamiento de pesos, y la variante Small esta pensada para ejecutarse en SoC embebidos, no en GPU de escritorio.
+- GPU y aceleradores recomendados: los destinos objetivo son los SoC de Ambarella N1-655, X7, CV7, CV72 y CV75, con el runtime Cooper SDK 3.0.0 / Cooper Foundry 3.0.
+- Cabe en GPU de consumo: no hay datos oficiales para GPU NVIDIA/AMD; la variante Small es lo suficientemente pequena para ejecutarse en hardware modesto, pero no se documenta en la ficha.
+- Opciones de despliegue: ejecucion en los SoC Ambarella mediante los ficheros .bin proporcionados (Amba_optimized o Activation_fp16); los pesos PyTorch originales (depth_anything_v2_vits.pth) permiten desplegar con la implementacion oficial Depth-Anything-V2.
+- Latencia y throughput: no disponibles en la informacion proporcionada. La model card indica que el modelo esta optimizado para inferencia rapida y percepcion 3D en tiempo real, pero no cuantifica FPS ni milisegundos por imagen.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | Licencia | Despliegue | Notas |
+| Modelo | Parametros | Tipo | Contexto / entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ambarella/DepthAnythingV2 (esta ficha) | ViT-S (Small) | 3x224x224 | no disponible | Binarios `.bin` para NPU Ambarella | Conversión optimizada del checkpoint oficial |
-| depth-anything/Depth-Anything-V2-Small | ViT-S | no disponible en esta ficha | no disponible | PyTorch (`.pth`) | Checkpoint original de referencia |
-| DepthAnythingV2 (Base / Large) | ViT-B / ViT-L | no disponible en esta ficha | no disponible | PyTorch | Variantes mayores del mismo paper, mayor precisión a mayor coste |
-| Otros MDE monofocales (p. ej. MiDaS, Marigold) | no disponible | no disponible | no disponible | PyTorch | Alternativas de la misma categoría; no se dispone de datos comparativos en la información proporcionada |
+| DepthAnythingV2-Small (Ambarella) | No disponible (repo 0,3 GB) | Estimacion de profundidad monoculo | Imagen RGB 3x224x224 | No disponible | Hugging Face (Ambarella) |
+| Depth-Anything-V2-Small (original) | No disponible en la informacion | Estimacion de profundidad monoculo | Imagen RGB | Licencia del proyecto original no indicada | Hugging Face (depth-anything) |
+| Otras variantes de Depth Anything V2 | No disponible en la informacion | Estimacion de profundidad monoculo | Imagen RGB | No disponible | Hugging Face (depth-anything) |
 
-No se dispone de métricas comparativas publicadas en la información proporcionada para establecer una comparación cuantitativa.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Licencia no declarada:** la model card no especifica licencia, lo que impide confirmar si el uso comercial está permitido. Es un riesgo relevante para producción; conviene consultar la licencia del modelo original (DepthAnythingV2) y del checkpoint de referencia antes de desplegar.
-- **Formato propietario:** los pesos se distribuyen como binarios `.bin` atados a plataformas Ambarella concretas; no son portables a otras GPUs o NPUs sin reconversión.
-- **Entrada fija 3x224x224:** la resolución limitada puede degradar la precisión en escenas con detalles finos o estructuras lejanas.
-- **Modelo de visión, no de lenguaje:** no soporta texto, tool calling, agentes ni multilingüismo; cualquier expectativa en ese sentido es errónea.
-- **Riesgo de alucinación geométrica:** como todo modelo MDE, puede producir profundidades plausibles pero incorrectas en superficies reflectantes, transparentes, texturas repetitivas o iluminación adversa.
-- **Sesgos de dominio:** el modelo original puede comportarse peor en dominios alejados de su distribución de entrenamiento (por ejemplo, imágenes médicas o microscopía).
-- **Sin benchmarks en esta ficha:** no se han publicado métricas en la información disponible; la evaluación debe hacerse por cuenta propia sobre el caso de uso concreto.
-- **Dependencia del SDK:** el despliegue requiere Cooper SDK 2.5.4 y Cooper Foundry 2.3, lo que limita la portabilidad y añade dependencia de proveedor.
+- La licencia no se indica en la ficha de Hugging Face: antes de usarlo en produccion comercial hay que consultar la licencia del proyecto Depth Anything V2 original y las condiciones de Ambarella.
+- Es un modelo de profundidad relativa, no de profundidad metrica calibrada; no debe usarse para mediciones absolutas sin una calibracion posterior.
+- Al ser un modelo de vision, no tiene capacidades de lenguaje, razonamiento simbolico ni tool calling; cualquier uso en agentes requiere envolverlo con componentes adicionales.
+- La entrada esta fijada a 3x224x224 en la configuracion publicada; imagenes con relaciones de aspecto o resoluciones muy distintas requieren redimensionado y pueden perder detalle fino.
+- Posee un unico modo (monoculo); escenas sin textura, con superficies reflectantes o con iluminacion atipica pueden generar estimaciones erroneas o alucinadas.
+- Los binarios incluidos son especificos de cada SoC Ambarella (n1-655, x7, cv7, cv72, cv75) y de la version del SDK Cooper 3.0.0/Foundry 3.0; no son portables a otras plataformas sin reconversion.
+- El repositorio tiene muy pocas descargas y likes, por lo que no hay evidencia comunitaria de su comportamiento en produccion.
+- No se documenta si las versiones Amba_optimized degradan la precision respecto a los pesos originales en pytorch.
+- No se incluyen sesgos documentados, pero hereda los del conjunto de entrenamiento del proyecto Depth Anything V2 original, no detallado en esta ficha.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Ambarella/DepthAnythingV2
-- Paper original: https://arxiv.org/abs/2406.09414
-- Código oficial DepthAnythingV2: https://github.com/DepthAnything/Depth-Anything-V2
-- Checkpoint original Small: https://huggingface.co/depth-anything/Depth-Anything-V2-Small
-- Pesos originales ViT-S: https://huggingface.co/depth-anything/Depth-Anything-V2-Small/resolve/main/depth_anything_v2_vits.pth
-- Binarios Ambarella (N1-655, X7, CV7, CV72, CV75): disponibles en el propio repositorio Hugging Face bajo los nombres `n1-655_*`, `x7_*`, `cv7_*`, `cv72_*` y `cv75_*`
+- Modelo en Hugging Face: https://huggingface.co/Ambarella/DepthAnythingV2
+- Articulo original Depth Anything V2: https://arxiv.org/abs/2406.09414
+- Codigo oficial Depth-Anything-V2: https://github.com/DepthAnything/Depth-Anything-V2
+- Pesos originales Depth-Anything-V2-Small: https://huggingface.co/depth-anything/Depth-Anything-V2-Small/resolve/main/depth_anything_v2_vits.pth?download=true

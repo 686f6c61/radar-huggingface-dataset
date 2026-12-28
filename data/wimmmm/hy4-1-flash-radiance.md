@@ -2,91 +2,91 @@
 
 ## Resumen
 
-Hy4.1-flash-Radiance es una conversión cuantizada del modelo multimodal tencent/Hy4.1-flash, publicada por el usuario wimmmm para el runtime Radiance. Se trata de un modelo de mezcla de expertos (MoE) con tablas de tokens Engram y un borrador especulativo DFly, empaquetado en un único artefacto `.rad` de 220.261.560.320 bytes (205,13 GiB) pensado para inferencia de texto y razonamiento sobre cuatro GPU AMD con ROCm.
+Hy4.1-flash-Radiance es una conversión cuantizada del modelo multimodal Tencent Hy4.1-flash, publicada por el usuario wimmmm bajo el formato `.rad` del motor de inferencia Radiance. El modelo base es un transformer de mezcla de expertos (MoE) con tablas de tokens Engram y un borrador especulativo DFly, orientado a tareas de imagen-texto a texto, aunque esta conversión solo valida el modo texto/razonamiento.
 
-La relevancia de esta ficha radica en que no es un modelo nuevo ni un fine-tune: es una derivación cuantizada de un release oficial de Tencent, con los expertos enrutados comprimidos a 4 bits (IQR4 y W4NL64) mientras que atención, expertos compartidos, embeddings, cabeza de salida, torre de visión y tablas Engram se conservan en precisión BF16 del release. El contexto configurado es de 1.048.576 tokens, aunque solo se han probado 200.076.
+El repositorio empaqueta los pesos para inferencia en cuatro GPU AMD mediante cuantización IQR4 de los expertos enrutados (matrices gate/up) y W4NL64 en las matrices down, manteniendo en BF16 las tablas Engram (aproximadamente 118,02 GiB), la torre de visión y el borrador DFly. El artefacto ocupa 220.261.560.320 bytes (unos 205,13 GiB) y se distribuye bajo la licencia Tencent Hy License 1.0.
 
-Conviene señalar de entrada que la conversión es un "bootstrap" sin calibrar (Hessian=0, sin matrices de activación), que solo se ha validado texto/razonamiento y que la imagen Docker asociada aún no está publicada en Quay. Por tanto, debe tratarse como un artefacto experimental de ingeniería más que como un sustituto listo para producción del modelo oficial.
+Su relevancia radica en ser una de las primeras conversiones públicas del Hy4.1-flash a un runtime no oficial con soporte GPU AMD (ROCM) y decodificación especulativa DFly, algo poco común en el ecosistema, donde la mayoría de cuantizaciones de modelos MoE multimodales se centran en GPUs NVIDIA.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) multimodal con tablas de tokens Engram y borrador especulativo DFly |
-| Parámetros totales | No disponible |
-| Parámetros activos | No disponible |
+| Arquitectura | Transformer MoE multimodal con tablas Engram y borrador especulativo DFly |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | 1.048.576 configurados; 200.076 tokens probados |
-| Tipos de cuantización | IQR4 (trellis IQR-V4, `tcq_rows=128`, FWHT128) para expertos gate/up enrutados; W4NL64 con FWHT128 y codebook con planos de escala para expertos down enrutados; resto en BF16 |
-| Idiomas soportados | No disponible |
-| Licencia | Tencent Hy License, Version 1.0 (licencia "other", derivada de Apache 2.0 pero no MIT ni Apache 2.0) |
-| Formato de pesos | `.rad` (formato nativo de Radiance) |
+| Tipos de cuantizacion | IQR4 (IQR-V4 trellis, tcq_rows=128, FWHT128) en expertos gate/up; W4NL64 con FWHT128 y libro de codigos en expertos down; BF16 en atencion, expertos compartidos y densos, embeddings, cabeza de salida, engranajes Engram y torre de vision |
+| Idiomas soportados | no disponible |
+| Licencia | Tencent Hy License, version 1.0 (derivada de Apache 2.0, no es MIT ni Apache 2.0) |
+| Formato de pesos | `.rad` (formato propio de Radiance) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE multimodal de Tencent que incorpora tablas de tokens Engram y un borrador especulativo DFly para decodificación especulativa. La conversión de wimmmm no modifica el comportamiento del modelo: solo cambia la precisión y el empaquetado de los pesos. En concreto, la receta altera únicamente las matrices de los expertos enrutados: los expertos gate/up se codifican con IQR4 (trellis IQR-V4, `tcq_rows=128`, FWHT128, con runs de 128 filas que satisfacen las restricciones de layout TP4) y los expertos down con W4NL64, FWHT128 y un codebook con planos de escala, servidos sobre el brazo de activación INT8 rotado en gfx1201. Atención, expertos compartidos y densos, embeddings, cabeza de salida, parámetros especiales (incluidos los float32 del release), torre de visión y borrador DFly se conservan en la precisión del release, predominantemente BF16. Las tablas Engram, de aproximadamente 118,02 GiB, se copian sin cuantización con pérdida.
+El modelo es un transformer de mezcla de expertos (MoE) multimodal que incorpora tablas de tokens Engram y un borrador especulativo DFly, según la información del autor de la conversión. La cuantización aplica IQR4 (variante IQR-V4 con trellis y transformada FWHT128) a las matrices gate/up de los expertos enrutados, con bloques de 128 filas para satisfacer las restricciones de layout TP4. Las matrices down de los expertos enrutados usan W4NL64 con FWHT128 y un libro de códigos con planos de escala, servidas sobre el brazo de activación INT8 rotado en gfx1201.
 
-La conversión es explícitamente un "bootstrap" sin calibrar: no se aportaron Gram matrices de activación y el conversor usó Hessian=0. La palabra clave `gptq` de la receta no implica GPTQ calibrado ni precisión medida. La codificación de 4 bits describe solo los expertos enrutados, no el modelo completo, y no hay ninguna afirmación de conversión sin pérdida ni de equivalencia de generación con el runtime oficial. El artefacto incluye las constantes hash de Engram, el tokenizador y la plantilla de chat, de modo que no requiere sidecars en tiempo de ejecución.
+La conversión es un bootstrap sin calibrar: no se proporcionaron Gram matrices de activación y el convertidor usó Hessian=0, por lo que la palabra clave `gptq` de la receta no implica un GPTQ calibrado ni una precisión medida. Se conservan en precisión original BF16 la atención, los expertos compartidos y densos, embeddings, cabeza de salida y tablas Engram (unos 118,02 GiB), así como la torre de visión y el borrador DFly, aunque su calidad de imagen no ha sido probada. El modelo base es tencent/Hy4.1-flash fijado al commit e08355106a4203e212bc512c809912a28d2509ff.
 
 ## Capacidades
 
-- Generación de texto y razonamiento (única modalidad validada en esta conversión).
-- Pesos de visión preservados y empaquetados, pero la calidad de imagen no se ha probado.
-- Decodificación especulativa mediante el borrador DFly incluido, con profundidades de borrador fijas de 1 a 5 soportadas (profundidad 2 como valor por defecto probado).
-- Confianza del borrador expuesta únicamente como logit bruto; no se soporta planificación adaptativa basada en confianza.
-- Capacidad de contexto largo: 1.048.576 tokens configurados, con 200.076 tokens realmente probados.
-- Soporte de tool calling, agentes, capacidades multilingües y modo de razonamiento: no disponible en la información proporcionada.
+- Generación de texto y razonamiento: el artefacto está validado para inferencia texto/razonamiento.
+- Capacidades multimodales: la torre de visión y los pesos de imagen están preservados, pero la calidad de imagen no ha sido probada.
+- Decodificación especulativa DFly con profundidades fijas de borrado de 1 a 5 (profundidad 2 por defecto), con la confianza expuesta como logit crudo.
+- El modelo base incluye tablas de tokens Engram para representaciones de memoria adicional, conservadas en BF16.
+- El tamaño de contexto configurado alcanza 1.048.576 tokens, aunque los tests reales se limitaron a 200.076.
+- Soporte de `image-text-to-text` según el pipeline tag del repositorio.
 
 ## Casos de uso
 
-- Inferencia de texto y razonamiento sobre clústeres AMD ROCm: el artefacto está diseñado para ejecutarse en cuatro GPU AMD con el runtime Radiance 2.13.0, lo que lo hace adecuado para entornos con hardware AMD donde no se dispone de GPU NVIDIA.
-- Evaluación de cuantización de expertos enrutados: útil para investigar el impacto de IQR4 y W4NL64 en un MoE grande frente al release oficial en BF16.
-- Procesamiento de documentos largos: el contexto configurado de 1.048.576 tokens permite, en teoría, tareas de resumen o búsqueda sobre corpus extensos, aunque solo se han validado 200.076 tokens.
-- Decodificación especulativa con DFly: el borrador incluido permite experimentar con profundidades de borrador de 1 a 5 para medir el compromiso entre velocidad y fidelidad de tokens.
-- Reproducibilidad de conversiones: el artefacto incluye la receta de procedencia, el tokenizador, la plantilla de chat y las constantes Engram, lo que facilita auditar y reproducir el empaquetado.
-- Investigación de referencia sobre la licencia Tencent Hy: útil para equipos que necesitan evaluar las obligaciones de la licencia antes de redistribuir derivados cuantizados.
+- Generación de texto de gran longitud: con un contexto configurado de 1.048.576 tokens, el modelo permitiría resumir o analizar documentos extensos por ventanas muy largas, si bien solo se han validado 200.076 tokens.
+- Razonamiento multimodal (experimental): la torre de visión está preservada, por lo que puede probarse en tareas de descripción de imagen o lectura de documentos escaneados, aunque el autor no ha validado esta ruta.
+- Inferencia sobre hardware AMD: el repositorio está empaquetado para cuatro GPU AMD mediante ROCm y el runtime Radiance, lo que lo hace útil para equipos que no disponen de GPU NVIDIA.
+- Decodificación especulativa DFly: como aproximación a lower latency, el borrador DFly permite generar tokens en profundidades 1–5, útil para entornos de latencia sensible donde ya exista un runtime Radiance compatible.
+- Investigación de cuantización MoE: la receta IQR4/W4NL64 sobre expertos enrutados con Engram en BF16 constituye un banco de pruebas para estudiar el impacto de cuantizar expertos en modelos MoE multimodales.
+- Despliegue interno bajo licencia personalizada: para equipos que ya usen Tencent Hy4.1-flash y quieran una conversión no oficial para experimentar con Radiance sin recalibrar desde cero.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no se afirma paridad de calidad con el modelo oficial ni equivalencia de generación con el runtime oficial, y que las evaluaciones del modelo base no son evaluaciones de esta cuantización. Tampoco se proporcionan cifras de latencia o throughput.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor no aporta evaluaciones de precisión, calidad ni throughput más allá de las mediciones locales mencionadas como no reproducidas en una máquina limpia.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el artefacto ocupa 205,13 GiB en disco; las tablas Engram suman aproximadamente 118,02 GiB en BF16, por lo que la memoria necesaria para cargar el modelo completo es muy elevada.
-- GPU recomendadas: diseño dirigido a cuatro GPU AMD con ROCm; se menciona específicamente la arquitectura gfx1201 para el brazo de activación INT8 rotado.
-- GPU de consumo: no disponible; el tamaño del artefacto hace inviable su carga en GPU de consumo convencionales.
-- Despliegue: runtime Radiance 2.13.0 con la imagen personalizada `quay.io/wvdschel/radiance:2.13.0-hy41-dfly-e2ec056ef5cc` (subida pendiente a Quay), sobre la base oficial `docker.io/stilldeadcode/radiance@sha256:0e00ca2f8243da7e35f79df0eb0a57f76e0d1370034456f96bfada9d5ca0c328`. Solo se reemplaza el plugin `hyv4flash.so`.
-- Latencia y throughput: no disponible.
+- VRAM estimada: el artefacto `.rad` ocupa 205,13 GiB, por lo que se necesita una capacidad de memoria total superior a ese tamaño para cargarlo completo; no se indica si la decodificación permite offloading parcial.
+- GPU recomendadas: el autor lo probó en un host con cuatro GPU AMD (target gfx1201, ROCm); no se especifican modelos concretos.
+- Compatibilidad con GPU de consumo: no disponible; el tamaño del artefacto y la configuración TP4 no son típicos de una GPU de consumo única.
+- Opciones de despliegue: Radiance 2.13.0 con la imagen `quay.io/wvdschel/radiance:2.13.0-hy41-dfly-e2ec056ef5cc` (etiqueta `hy41-dfly`); no se indican soportes para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles más allá de las mediciones locales no verificadas en máquina limpia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Formato |
 |---|---|---|---|---|---|
-| Hy4.1-flash-Radiance (esta ficha) | No disponible | 1.048.576 configurados; 200.076 probados | Sin benchmarks publicados | Tencent Hy License 1.0 | Hugging Face (0 descargas, 0 likes) |
-| tencent/Hy4.1-flash (oficial) | No disponible | No disponible en esta ficha | Evaluaciones del release oficial, no aplicables a la cuantización | Tencent Hy License 1.0 | Hugging Face, release oficial |
-| Otras cuantizaciones de Hy4.1-flash | No disponible | No disponible | No disponible | Tencent Hy License 1.0 | No disponible |
+| Hy4.1-flash-Radiance | no disponible | 1.048.576 configurados | IQR4/W4NL64 en expertos enrutados | Tencent Hy License 1.0 | `.rad` |
+| Tencent Hy4.1-flash (base) | no disponible | no disponible | oficial (BF16 y otros) | Tencent Hy License 1.0 | no disponible |
+| Otras cuantizaciones GGUF/AWQ del mismo base | no disponible | no disponible | no disponible | misma licencia | GGUF |
 
-No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas de la misma categoría.
+No se dispone de alternativas comparables publicadas para el mismo modelo en otros formatos dentro de la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La conversión es un bootstrap sin calibrar (Hessian=0, sin Gram matrices de activación); no hay garantía de conversión sin pérdida ni de paridad de calidad con el release oficial.
-- La codificación de 4 bits aplica solo a los expertos enrutados; el modelo completo no es de 4 bits.
-- Solo se ha validado texto y razonamiento; la torre de visión está preservada pero la calidad de imagen no se ha probado.
-- El contexto probado (200.076 tokens) es muy inferior al configurado (1.048.576 tokens).
-- La confianza del borrador DFly se expone solo como logit bruto; no se soporta planificación adaptativa.
-- La imagen Docker personalizada no está publicada en Quay; la validación completa desde una máquina limpia no es posible todavía.
-- La licencia Tencent Hy 1.0 no es MIT ni Apache 2.0; los derivados cuantizados están cubiertos y las empresas MaaS que superen los umbrales de ingresos o usuarios activos mensuales necesitan una licencia escrita adicional.
-- Es obligatorio conservar LICENSE y NOTICE, que identifica el artefacto como conversión modificada.
-- Riesgo de alucinación, sesgos conocidos y limitaciones idiomáticas: no disponible en la información proporcionada.
+- Cuantización no calibrada: Hessian=0 y sin Gram matrices de activación; el autor rechaza explícitamente cualquier equivalencia con el modelo original o con GPTQ calibrado.
+- Solo se valida texto/razonamiento; la ruta de visión está presente pero sin evaluar.
+- La cuantización a cuatro bits afecta solo a los expertos enrutados; el resto del modelo permanece en BF16, por lo que el artefacto sigue siendo muy grande (205,13 GiB).
+- El soporte DFly está limitado a profundidades fijas 1–5; la confianza se expone como logit crudo y no como adaptativo.
+- Licencia Tencent Hy License 1.0: no es MIT ni Apache 2.0 a pesar de derivar de Apache; la sección 4 impone obligaciones de aviso y licencia, y la sección 10 establece términos comerciales adicionales para servicios MaaS por encima de ciertos umbrales de ingresos o usuarios activos mensuales, requiriendo licencia escrita separada.
+- La doctrina de reproducción: la ficha del autor no es asesoramiento legal ni autoriza redistribución; se debe conservar el LICENSE y el NOTICE.
+- El runtime testado es una imagen personalizada publicada en Quay; no se ha reproducido en una máquina limpia.
+- Riesgo de alucinación y sesgos: no disponible (el modelo base no aporta evaluaciones en esta información).
+- Idiomas soportados: no disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/wimmmm/Hy4.1-flash-Radiance
-- Modelo base oficial: https://huggingface.co/tencent/Hy4.1-flash/tree/e08355106a4203e212bc512c809912a28d2509ff
-- Licencia del release oficial: https://huggingface.co/tencent/Hy4.1-flash/blob/e08355106a4203e212bc512c809912a28d2509ff/LICENSE
+- Hugging Face: https://huggingface.co/wimmmm/Hy4.1-flash-Radiance
+- Modelo base: https://huggingface.co/tencent/Hy4.1-flash/tree/e08355106a4203e212bc512c809912a28d2509ff
+- Licencia base: https://huggingface.co/tencent/Hy4.1-flash/blob/e08355106a4203e212bc512c809912a28d2509ff/LICENSE
 - Runtime Radiance: https://codeberg.org/StillDeadcode/radiance
-- Repositorio de imágenes Quay: https://quay.io/repository/wvdschel/radiance?tab=tags
-- Rama del fork con soporte DFly: https://codeberg.org/fixnum/radiance/src/branch/hy41-dfly-support
-- Commit completo del código fuente: https://codeberg.org/fixnum/radiance/commit/e2ec056ef5cc47d28f38f81443b1dd4d8120a894
+- Imagen Docker: https://quay.io/repository/wvdschel/radiance?tab=tags
+- Digest de la imagen: quay.io/wvdschel/radiance@sha256:d6271c8935f69d95fac8a3d15a3087d7880fc9c75740492ee23438087c17be4e
+- Fork de soporte hy41-dfly: https://codeberg.org/fixnum/radiance/src/branch/hy41-dfly-support
+- Commit del fork: https://codeberg.org/fixnum/radiance/commit/e2ec056ef5cc47d28f38f81443b1dd4d8120a894
 - Dockerfile del plugin: https://codeberg.org/fixnum/radiance/src/commit/e2ec056ef5cc47d28f38f81443b1dd4d8120a894/docker/hy41-dfly.Dockerfile
-- Receta de cuantización: https://huggingface.co/wimmmm/Hy4.1-flash-Radiance/blob/main/hy4.1-flash-iqr4-gu-w4nl-dn.recipe

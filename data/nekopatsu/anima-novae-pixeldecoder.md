@@ -2,104 +2,98 @@
 
 ## Resumen
 
-Anima-NoVAE-PixelDecoder (también denominado Qwen2D PiD v5.0) es una familia de decodificadores de píxel neuronales 2D puros desarrollada por NekoPatsu, pensada para sustituir al VAE pesado de Wan2.1 / Qwen-Image en flujos de generación de imagen. El repositorio agrupa siete variantes (cuatro en la suite Full, tres en la suite Lite) con pesos de entre 24,8 MiB y 61,5 MiB, compatibles con cualquier modelo que comparta el espacio latente de 16 canales de Wan2.1 / Qwen-Image, incluidos Anima 2B, Anima-2.9B, Anima Turbo, Krea-2, Qwen-Image y Wan2.1.
+Anima-NoVAE-PixelDecoder (identificado internamente como Qwen2D PiD `v6.0`, arquitectura `qwen2d_pid`) es una familia de decodificadores de pixel 2D puros desarrollada por el usuario NekoPatsu. Su funcion es sustituir el VAE 3D de Wan2.1/Qwen-Image (242 MB, unos 2,85 GB de VRAM en decodificacion) por un decodificador 2D en PyTorch FP16 de entre 24,8 y 61,5 MiB, sin necesidad de capturar caracteristicas del DiT.
 
-El problema que resuelve es el coste de decodificación: el VAE 3D de Wan/Qwen ocupa 242 MB en disco y unos 2,85 GB de VRAM en decodificación, mientras que estos decodificadores 2D en FP16 nativo consumen entre 270 MB y 751 MB de VRAM pico y decodifican una imagen de 1K en 67-126 ms en una RTX 4070. La familia v5.0 añade modelos 2× que decodifican directamente en 2K (1664×2432 o 2048×2048) sin necesidad de un upscaler externo, lo que reduce el tiempo total de un txt2img extremo a extremo a 13,3-14,6 s frente a los 17,2 s del WanVAE estándar a 1×.
+El modelo esta pensado para el ecosistema de generacion de imagen: cualquier pipeline que use el espacio latente de 16 canales de Wan2.1/Qwen-Image (Anima 2B, Anima-2.9B, Anima Turbo, Krea-2, Qwen-Image, Wan2.1) puede usar estos decodificadores como reemplazo directo del VAE. Incluye variantes 1x (base y refiner) y 2x (smooth y anime) para decodificacion directa a 1K y 2K.
 
-Su relevancia actual reside en que elimina dependencias pesadas y simplifica el pipeline en Forge-Neo y ComfyUI mediante plugins incluidos, manteniendo la fidelidad respecto al VAE original (hasta 52,89 dB de paridad PNG de 8 bits en la variante base) y sin requerir captura de características del DiT (zero DiT feature tap).
+Su relevancia actual radica en que elimina el cuello de botella de VRAM y latencia del VAE 3D en Forge-Neo y ComfyUI, con plugins ya incluidos en el repositorio y cifras de tiempo y VRAM medidas en una RTX 4070.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decodificador de píxel neuronal 2D puro (`arch: qwen2d_pid`), sin VAE 3D; operadores con `F.rms_norm` en CUDA y streaming por franjas horizontales con halo exacto en L2-cache |
-| Parametros totales | No disponible (el dato publicado es el tamaño de pesos: 24,83-61,49 MiB por variante) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelo de decodificación de imagen); espacio latente de 16 canales compatible con Wan2.1 / Qwen-Image |
-| Tipos de cuantizacion | Pesos en PyTorch FP16 nativo; fallback automático a BF16/FP32 ante salida no finita o con `--vae-in-fp32`. No se documentan otras cuantizaciones |
-| Idiomas soportados | No disponibles (el modelo procesa latentes de imagen, no texto) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors; distribución en ZIP con plugins para Forge-Neo y ComfyUI; librería declarada: tensorrt |
+| Arquitectura | qwen2d_pid (decodificador de pixel 2D puro, red neuronal convolucional/multiescala segun la descripcion del autor) |
+| Parametros totales | No disponible (el autor reporta tamano de fichero, no conteo de parametros); los ficheros pesan entre 24,83 y 61,49 MiB |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de vision/decodificacion, no de texto) |
+| Tipos de cuantizacion | No disponible (los pesos se distribuyen en FP16 nativo; el autor menciona fallback automatico a BF16/FP32) |
+| Idiomas soportados | No disponible (modelo de imagen, no de texto) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (.safetensors), libreria TensorRT declarada en el repo |
 
 ## Arquitectura y entrenamiento
 
-Cada variante es un decodificador 2D puro que refactoriza el VAE single-frame de Wan2.1/Qwen en 2D y reconstruye la imagen directamente desde el latente de 16 canales, sin necesidad de capturar características intermedias del DiT. La implementación incluye streaming horizontal por franjas con halo exacto (`1/2 → 1/1`), fusión en L2-cache con error de costura declarado de `0.000000`, `F.rms_norm` en CUDA y fallback automático a BF16/FP32 ante valores no finitos o en GPUs GTX 16xx.
+La arquitectura `qwen2d_pid` es un decodificador de pixel 2D puro que opera sobre el espacio latente de 16 canales compartido por Wan2.1 y Qwen-Image, sin acceder a caracteristicas internas del DiT. El autor describe tecnicas concretas: streaming horizontal por franjas con cache L2 y halo exacto (`1/2 -> 1/1`, error de costura de 0,000000), `F.rms_norm` en CUDA y fallback automatico a BF16/FP32 cuando la salida no es finita o en GPUs GTX 16xx.
 
-Las variantes Full (48,29-61,49 MiB) se entrenan por destilación de maestros en FP32: `1x-SuperScale_RPLKSR_S` para el refinador 1×, `2x-AnimeSharpV4_RCAN` para el 2× anime/2.5D y una mezcla 70/30 de `4xNomosWebPhoto` y `4xPurePhoto RealPLKSR` para el 2× fotorrealista. Las variantes Lite (24,83-25,77 MiB, `d=96, r=1`) usan destilación por conocimiento exacta por canal en cuatro escalas y saturación con más de 2.500 muestras no vistas. Los modelos 2× de la versión v5 emplean el esquema `v5_hybrid2k`: SFT por píxel multi-escala (`1/4 + 1/2 + 1/1`) más un refinador de píxel de 32 canales con streaming fusionado, y mezclas de datos 80/20 (real/3D frente a 2D/textiles) con proporción 3:2 entre 1K y 2K.
+Las variantes se obtienen por destilacion y ajuste sobre profesores de superresolucion: los modelos `sharp` usan `1x-SuperScale_RPLKSR_S`, las variantes `smooth2x` combinan `remacri_extrasmoother + blur33` y las `anime2x` usan `2x-AnimeSharpV4_RCAN + blur33`. Los conjuntos de datos incluyen mezclas etiquetadas por estilo (`3D:2D = 8:2` para smooth, `2D:3D = 9:1` para anime, reparto `1K:2K = 7:3`), con datos curados de `curated-danbooru-2026` y `niji`, y cantidades declaradas de 3.000 imagenes mas 500N ampliadas. Los modelos Lite se destilan de los Full con destilacion de conocimiento por canales a 4 escalas (`d=96, r=1`) y un extra de 2.500 imagenes no vistas.
 
 ## Capacidades
 
-- Decodificación de latentes de 16 canales a imágenes RGB, compatible con Anima 2B, Anima-2.9B, Anima Turbo, Krea-2, Qwen-Image y Wan2.1.
-- Funcionamiento independiente del número de pasos de muestreo, sampler, CFG o LoRA empleados.
-- Decodificación directa en 1× (832×1216, 1024×1024) y en 2× nativo (1664×2432, 2048×2048) sin upscaler externo.
-- Variantes especializadas por dominio visual: anime/2.5D (`fullpid_anime2x`) y fotorrealismo/3D CGI (`fullpid_real2x`).
-- Refinadores 1× (`fullpid_sharp`, `litepid_sharp`) que combinan nitidez y reparación de micro-pérdidas.
-- Integración con SD WebUI Forge-Neo mediante selector nativo de VAE/Text Encoder y con ComfyUI mediante nodos personalizados (Beta) con flujo directo `KSampler → Qwen2D PiD / Anima Pixel Decode → SaveImage`.
-- Modo de decodificación 2K directo con streaming para limitar el pico de VRAM.
+- Decodificacion de latentes de 16 canales (Wan2.1/Qwen-Image/Anima) a imagen RGB sin VAE 3D.
+- Salida nativa a 1K (832x1216 / 1024x1024) y a 2K directa (1664x2432 / 2048x2048) en las variantes 2x.
+- Compatibilidad con cualquier sampler, CFG, numero de pasos y LoRA, segun el autor.
+- Variante 1x base sin perdida (paridad de 52,89 dB en PNG de 8 bits frente a WanVAE).
+- Variantes refiner 1x para nitidez y variantes 2x especializadas en estilos suave/fotorrealista y anime/estilizado.
+- Integracion como plugin nativo en SD WebUI Forge-Neo y en ComfyUI mediante el paquete `sd-forge-qwen-pixel-decoder.zip`.
+- No soporta generacion de texto, tool calling ni capacidades linguisticas: es un modulo de imagen.
 
 ## Casos de uso
 
-- Generación de imagen en producción con Forge-Neo: sustituir el WanVAE por una variante Full o Lite reduce el tiempo E2E de `txt2img` (20 pasos, `832×1216`) de 17,2 s a 13,3-14,6 s y libera más de 2 GB de VRAM pico.
-- Salida nativa en 2K: las variantes `anime2x` y `real2x` generan 1664×2432 o 2048×2048 directamente desde el latente, eliminando el pipeline de upscaling posterior y sus artefactos de doble paso.
-- Despliegue en GPUs de gama media: la suite Lite (24,8-25,8 MiB) permite decodificar 1K con 270 MB de VRAM pico y 67-71 ms, adecuada para tarjetas con poca memoria o entornos con cuota de VRAM compartida.
-- Aceleración de prototipado con ComfyUI: los nodos incluidos eliminan la dependencia del nodo de captura de píxel (Pixel Tap), simplificando los grafos de trabajo al conectar `KSampler` directamente con el decodificador.
-- Integración en pipelines de CI/CD de generación de arte: el modelo es determinista para un mismo latente y no depende de samplers ni LoRA, lo que facilita pruebas de regresión visual comparando contra el VAE de referencia.
-- Decodificación de vídeo o secuencias de frames de Wan2.1 en modo single-frame: al operar sobre frames individuales del mismo espacio latente, puede utilizarse como decodificador ligero para tareas de imagen fija derivadas de modelos Wan.
-- Investigación sobre decodificación de latentes sin VAE: el código y los pesos permiten analizar fidelidad reconstrucción (hasta 52,89 dB de paridad PNG frente a WanVAE) y el efecto de destilaciones de superresolución sobre el detalle fino.
+- Sustitucion del VAE en pipelines txt2img de Forge-Neo con Anima o Qwen-Image: el plugin incluido permite seleccionar el decodificador en el desplegable de VAE/Text Encoder y evitar el WanVAE de 242 MB. El autor reporta una generacion completa de 13,3 a 14,6 s (20 pasos, 832x1216) frente a 17,2 s con el VAE estandar.
+- Decodificacion directa a 2K en ComfyUI sin upscaler externo: las variantes `smooth2x` y `anime2x` generan 1664x2432 o 2048x2048 en 243-255 ms (Full) o 104-110 ms (Lite) con 623-751 MB de VRAM pico, evitando el artefacto de piel "snakeskin".
+- Produccion de arte anime estilizado: la variante `anime2x` esta ajustada con mezcla 9:1 de 2D frente a 3D y consigue 42,28 dB de PSNR (Full) con desviacion de color de 0,064/255, adecuada para flujos de ilustracion.
+- Entornos con poca VRAM o GPUs consumer: las variantes Lite (24,83-25,76 MiB) reducen la decodificacion 1K a 67-71 ms con 270 MB de VRAM, utiles en equipos con 8 GB o en entornos compartidos.
+- Refinado 1x de imagenes generadas: las variantes `sharp` (Full, 150-158 ms) aplican un ajuste de nitidez sobre la decodificacion base sin cambiar la resoluciion.
+- Integracion en pipelines de investigacion sobre latentes: al no requerir captura de caracteristicas del DiT, permite decodificar latentes almacenados con distintos samplers o numero de pasos manteniendo consistencia de color.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de propósito general (MMLU, HumanEval, GSM8K) en la información disponible; se trata de un modelo de imagen, no de lenguaje. Sí se publican métricas de reconstrucción (PSNR/dB) y rendimiento medidos en una RTX 4070 en PyTorch FP16:
+No se han publicado resultados de benchmarks en la informacion disponible en el sentido habitual (MMLU, HumanEval, GSM8K no aplican). El autor si reporta metricas propias de calidad de imagen y rendimiento:
 
-| Variante | Escala | Tamano | Latencia 832×1216 / 1024 | VRAM pico | Metrica de fidelidad |
-|---|---|---|---|---|---|
-| `qwen2d_fullpid` | 1× | 48,29 MiB | 119,6 / 125,5 ms | 291 MB | 70-78 dB FP16 vs FP32; 52,89 dB paridad PNG 8-bit vs WanVAE |
-| `qwen2d_fullpid_sharp` | 1× | 48,92 MiB | 150,6 / 157,6 ms | 295 MB | 46,551 dB (+0,61 dB vs v3.0) |
-| `qwen2d_fullpid_anime2x` | 2× | 61,49 MiB | 242,5 / 254,7 ms | 728 MB | 42,915 dB (+0,684 dB vs v3.0, 23 % más rápido) |
-| `qwen2d_fullpid_real2x` | 2× | 61,49 MiB | 242,7 / 255,0 ms | 728 MB | 41,352 dB (+1,091 dB vs v3.0) |
-| `qwen2d_litepid` | 1× | 24,83 MiB | 67,4 / 71,1 ms | 270 MB | Anime 40,80 dB / Skin Pores 51,15 dB / costura 0,000000 |
-| `qwen2d_litepid_sharp` | 1× | 25,47 MiB | 96,5 / 101,0 ms | 270 MB | No disponible |
-| `qwen2d_litepid_2x` | 2× | 25,77 MiB | 104,2 / 109,5 ms | 623 MB | +4,89 dB sobre bicúbico |
+| Metrica | Full smooth2x | Full anime2x | Lite smooth2x | Lite anime2x |
+|---|---|---|---|---|
+| Tamano del fichero | 61,49 MiB | 61,49 MiB | 25,76 MiB | 25,76 MiB |
+| PSNR | 46,71 dB (+10,00 vs Bicubic) | 42,28 dB (+9,16 vs Bicubic) | 37,30 dB (+2,99) | 34,12 dB (+2,83) |
+| ColorMAE | 0,260/255 | 0,064/255 | 0,442/255 | 0,360/255 |
+| Latencia 1K (832x1216 / 1024) | 242,7 / 255,0 ms | 242,5 / 254,7 ms | 104,2 / 109,5 ms | 104,2 / 109,5 ms |
+| VRAM pico 1K | 728 MB | 728 MB | 623 MB | 623 MB |
 
-Rendimiento extremo a extremo declarado en Forge-Neo (`anima_baseV10`, 20 pasos, `832×1216`): 13,3-14,6 s en los siete modelos, frente a 17,2 s del WanVAE 1× de referencia.
+Datos adicionales medidos por el autor en RTX 4070: 1K en Full Base 119,6-125,5 ms (291 MB); Lite Base 67,4-71,1 ms (270 MB); retrato 3D en Full smooth2x 48,17 dB; el error de costura por streaming horizontal es 0,000000.
 
 ## Requisitos de hardware
 
-- VRAM pico de decodificación: 270-295 MB para las variantes 1× (Lite y Full), 623-643 MB para `litepid_2x` y 728-751 MB para las variantes Full 2×, según mediciones del autor en RTX 4070.
-- Sustituye un consumo de referencia de 2,85 GB en decodificación del VAE 3D de Wan/Qwen.
-- Cabe en GPUs de consumo: la suite Lite (270 MB pico en 1×) es apta para tarjetas con 4 GB o menos; las variantes Full y 2× caben holgadamente en 8-12 GB.
-- Las mediciones publicadas corresponden a una RTX 4070; no hay datos de rendimiento en A100, H100 u otras GPU de centro de datos.
-- Opciones de despliegue: PyTorch FP16 nativo (sin dependencias extra), extensión para SD WebUI Forge-Neo y nodos personalizados de ComfyUI incluidos en el repositorio. La librería declarada en el repositorio es `tensorrt`, aunque la documentación detalla ejecución en PyTorch.
-- Fallback automático a BF16/FP32 si se detectan valores no finitos o en GPUs GTX 16xx mediante `--vae-in-fp32`.
-- Latencia de decodificación en RTX 4070: 67-71 ms (Lite 1×), 120-126 ms (Full 1×), 104-110 ms (Lite 2×) y 243-255 ms (Full 2×). El throughput no se publica como imágenes por segundo.
+- VRAM pico de decodificacion en 1K: 270 MB (Lite base), 291-295 MB (Full base y sharp), 623 MB (Lite 2x), 728 MB (Full 2x). Muy inferior al VAE Wan de 2,85 GB.
+- VRAM total del pipeline: no disponible; depende del modelo DiT y del text encoder, no del decodificador.
+- GPU recomendadas: el autor mide en RTX 4070; por el tamano y la naturaleza FP16 del modulo, cabe en cualquier GPU consumer con unos 1 GB libre durante la decodificacion. En GPUs GTX 16xx se activa el fallback automatico a BF16/FP32.
+- Opciones de despliegue: plugin nativo de SD WebUI Forge-Neo (`sd-forge-qwen-pixel-decoder.zip`), extension de ComfyUI, y uso directo como modulo PyTorch FP16 con safetensors. La libreria declarada en el repo es TensorRT, aunque el autor describe la inferencia en PyTorch FP16.
+- Latencia: 67-71 ms (Lite base 1K), 119-125 ms (Full base 1K), 104-110 ms (Lite 2x), 243-255 ms (Full 2x). El autor reporta 13,3-14,6 s de extremo a extremo en txt2img con Anima base V10, 20 pasos, 832x1216.
+- Throughput: no disponible de forma aislada; se deduce de las latencias por imagen (entre 4 y 14 imagenes por segundo en decodificacion pura en RTX 4070).
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros / tamano | VRAM pico de decodificación | Latencia 1K (RTX 4070) | Salida 2K nativa | Licencia |
-|---|---|---|---|---|---|---|
-| Anima-NoVAE-PixelDecoder v5.0 (Lite) | Decodificador 2D puro | 24,8-25,8 MiB | 270-623 MB | 67-110 ms | Sí (`litepid_2x`) | Apache-2.0 |
-| Anima-NoVAE-PixelDecoder v5.0 (Full) | Decodificador 2D puro | 48,3-61,5 MiB | 291-751 MB | 120-255 ms | Sí (`anime2x`, `real2x`) | Apache-2.0 |
-| VAE 3D de Wan2.1 / Qwen-Image | VAE 3D convolutional | 242 MB | 2,85 GB | No disponible (E2E de referencia: 17,2 s) | No (requiere upscaler) | Según el modelo base |
-| Upscalers dedicados (`2x-AnimeSharpV4_RCAN`, `4xNomosWebPhoto`, `1x-SuperScale_RPLKSR_S`) | Redes de superresolución 1×/2×/4× | No disponible | No disponible | No disponible | Sí, en etapa separada | No disponible |
-
-La ventaja diferencial frente al VAE 3D es el orden de magnitud en VRAM pico (hasta 10 veces menos) y la ausencia de una etapa de upscaling separada en las variantes 2×; sus maestros de superresolución se usan como referencia de calidad, con PSNR de 41,3-46,6 dB en los refinadores Full.
+| Modelo | Tipo | Tamano | VRAM decodificacion | Funcion | Licencia |
+|---|---|---|---|---|---|
+| Anima-NoVAE-PixelDecoder Full 2x | Decodificador 2D qwen2d_pid | 61,49 MiB | 728 MB (1K, 4070) | Decodifica latentes 16 ch de Wan2.1/Qwen-Image a RGB 1K/2K | Apache 2.0 |
+| Anima-NoVAE-PixelDecoder Lite 2x | Decodificador 2D qwen2d_pid | 25,76 MiB | 623 MB (1K, 4070) | Igual, version compacta destilada | Apache 2.0 |
+| Wan2.1 / Qwen VAE 3D (referencia) | VAE 3D | 242 MB | 2,85 GB | Decodifica latentes de Wan2.1/Qwen-Image | Segun el modelo base |
+| No disponible | - | - | - | Otros decodificadores sin VAE comparables no aparecen en la informacion | - |
 
 ## Limitaciones y advertencias
 
-- Solo es compatible con latentes de 16 canales del espacio Wan2.1 / Qwen-Image; no funciona con otros VAE o espacios latentes de distinto número de canales.
-- La documentación está orientada a imagen fija single-frame; no se documenta coherencia temporal para vídeo.
-- Las métricas de fidelidad (PSNR en dB) se han medido frente a maestros de superresolución y al WanVAE; no hay evaluación perceptiva independiente ni comparativas con métricas estándar de generación de imagen (FID, CLIP score).
-- Los datos de rendimiento proceden de una única GPU (RTX 4070) en PyTorch FP16; no hay mediciones en hardware de centro de datos ni en TensorRT a pesar de la librería declarada.
-- Las variantes 2× (`v5_hybrid2k`) y la Lite (`v4_bwopt`) exigen actualizar los plugins de Forge-Neo y ComfyUI desde el ZIP del repositorio; versiones anteriores no las cargan.
-- La integración en ComfyUI está marcada como Beta.
-- Posible sesgo de dominio: las variantes `anime2x` y `real2x` están entrenadas para dominios concretos (anime/2.5D y fotorrealismo/3D), por lo que pueden degradar en otros estilos.
-- El repositorio registra 0 descargas en el momento de la consulta y 3 me gusta; es un proyecto reciente (creado el 15 de diciembre de 2026) sin validación comunitaria extensa.
-- Aunque la licencia es Apache-2.0, el uso comercial debe además cumplir las licencias de los modelos base referenciados (`Qwen/Qwen-Image`, `circlestone-labs/Anima`) y de los maestros de destilación empleados en el entrenamiento.
+- El modelo es un decodificador de imagen, no un modelo de lenguaje: no genera texto, codigo ni soporta razonamiento o tool calling.
+- Idoneidad ligada al espacio latente: solo funciona con latentes de 16 canales de Wan2.1/Qwen-Image; no sirve para otras arquitecturas latentes.
+- Las metricas de calidad (PSNR, ColorMAE) y las latencias son mediciones del autor en una RTX 4070, no replicadas de forma independiente.
+- La variante `real2x` anunciada por el autor esta en entrenamiento y no se incluye todavia en el repo.
+- El fallback BF16/FP32 en GTX 16xx puede alterar tiempos y precision respecto a las cifras declaradas para FP16.
+- Licencia Apache 2.0: permite uso comercial, pero el autor pide respetar las condiciones de los modelos base citable (Anima, Qwen-Image) y de los profesores de superresolucion usados en el entrenamiento, cuyos terminos no se detallan en la informacion disponible.
+- El repositorio se declara con libreria TensorRT, aunque las cifras de rendimiento son de PyTorch FP16; no hay datos de rendimiento en TensorRT.
+- Riesgo de sesgos y alucinaciones propio de los modelos de imagen: no hay evaluacion reportada de sesgos ni de fidelidad semantica frente a la imagen base.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/NekoPatsu/Anima-NoVAE-PixelDecoder
-- Modelo base Anima: https://huggingface.co/circlestone-labs/Anima
-- Modelo base Qwen-Image: https://huggingface.co/Qwen/Qwen-Image
-- README en chino (referenciado en la model card): `./README_zh.md` dentro del repositorio
-- Plugins incluidos en el repositorio: `sd-forge-qwen-pixel-decoder.zip` (Forge-Neo) y `ComfyUI-Anima-NoVAE-PixelDecoder-Beta.zip` (ComfyUI)
+- Hugging Face: https://huggingface.co/NekoPatsu/Anima-NoVAE-PixelDecoder
+- README en chino (citado en la model card): ./README_zh.md
+- Modelo base citado: circlestone-labs/Anima (referencia en la model card, sin URL directa proporcionada)
+- Modelo base citado: https://huggingface.co/Qwen/Qwen-Image
+- Plugin Forge-Neo: `sd-forge-qwen-pixel-decoder.zip` incluido en el repositorio (sin URL separada)
+- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada.

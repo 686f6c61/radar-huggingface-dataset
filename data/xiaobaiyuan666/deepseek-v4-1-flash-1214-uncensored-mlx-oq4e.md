@@ -2,112 +2,125 @@
 
 ## Resumen
 
-DeepSeek V4.1 Flash 1214 Uncensored MLX oQ4e es un checkpoint cuantizado y multimodal derivado de DeepSeek V4.1 Flash 1214, empaquetado en formato MLX para Apple silicon. El original pertenece a DeepSeek; esta variante la publica el usuario xiaobaiyuan666 como version "uncensored" con 54 proyecciones editadas respecto al modelo base y cuantizacion oQ4e (MXFP8 con grupos de 32 valores) heredada del repositorio mlx-community.
+DeepSeek-V4.1-Flash-1214-Uncensored-MLX-oQ4e es una cuantización de 4 bits (esquema oQ4e de oMLX) de la versión "sin censura" (uncensored) del modelo DeepSeek-V4.1-Flash-1214, distribuida por el usuario xiaobaiyuan666. Se trata de un modelo multimodal de tipo imagen-texto-a-texto con arquitectura Mixture-of-Experts (MoE) de aproximadamente 129.060 millones de parámetros totales en pesos, empaquetado específicamente para Apple Silicon mediante la librería MLX. El checkpoint deriva de `mlx-community/DeepSeek-V4.1-Flash-1214-oQ4e-mtp` (relación declarada: cuantizado) y de `xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-uncensored`.
 
-El paquete ocupa 432,03 GB en disco e incluye pesos de vision, Engram, el tokenizador y los pesos MTP (multi-token prediction), por lo que se desierta como checkpoint completo listo para oMLX sin adaptador separado. Declara 129.060.546.354 parametros totales en los metadatos del Hub, arquitectura Mixture-of-Experts (MoE) y pipeline image-text-to-text, y solo soporta chino e ingles.
+La propuesta del repositorio es ofrecer el modelo completo en un único pack de 432,03 GB, con visión, tokenizador, torre "Engram" y módulos MTP (multi-token prediction) incluidos, sin necesidad de descargar un base checkpoint o adaptadores por separado. Los autores reportan evaluación en un Mac con chip M5 Max y 128 GiB de memoria unificada usando oMLX, con descarga de expertos desde SSD (offload). Es relevante porque muestra el estado del arte de la literatura de cuantización para ejecutar modelos MoE fronterizos de gran tamaño en hardware de consumo (Apple Silicon), además de aportar comparativas medidas entre seis formatos de peso (FP8, GGUF, EXL3, oQ2e, oQ2.5e y oQ4e).
 
-Su relevancia es acotada: es un experimento de la comunidad orientado a ejecucion local en hardware Apple de 128 GiB de memoria unificada, con metricas medidas de tan solo 4,84 tokens/s en decodificacion Metal y 9,9 s de tiempo hasta el primer token. No es un modelo para produccion en GPU, y el propio autor advierte que la etiqueta "uncensored" es solo el nombre del release, no una garantia de ausencia de rechazos.
+El modelo está etiquetado como "uncensored": sus variantes eliminan parte del filtrado de seguridad conversacional, lo que se refleja en la métrica de "0/32 rechazos" medida por el autor. La licencia declarada es MIT, y los idiomas soportados son chino (zh) e inglés (en).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) multimodal, segun etiquetas del modelo (metadatos de detalle no disponibles) |
-| Parametros totales | 129.060.546.354 |
+| Arquitectura | Mixture-of-Experts (MoE) multimodal; familia `deepseek_v41`, librería `mlx` |
+| Parametros totales | 129.060.546.354 (según metadatos del Hub) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | oQ4e: MXFP8 con grupos de 32 valores en 54 proyecciones editadas; el resto de tensores conserva la cuantizacion y el redondeo de expertos del checkpoint mlx-community oQ4e |
-| Idiomas soportados | zh, en |
+| Longitud de contexto | no disponible (se mencionan capacidades de "contexto largo" sin cifra) |
+| Tipos de cuantizacion | oQ4e (4 bits, esquema oMLX); el repositorio forma parte de una familia con FP8+FP4, GGUF, EXL3, oQ2e y oQ2.5e |
+| Idiomas soportados | Chino (zh) e inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors en formato MLX (libreria `mlx`, pipeline `image-text-to-text`) |
+| Formato de pesos | safetensors (formato de MLX; repo de 432,03 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una variante cuantizada de DeepSeek V4.1 Flash 1214, un Mixture-of-Experts multimodal con modulo de vision, componente Engram y pesos MTP (multi-token prediction). El constructor (xiaobaiyuan666) no ha publicado detalles de la arquitectura interna ni de la fase de entrenamiento: no consta numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO.
+El modelo emplea una arquitectura Mixture-of-Experts (MoE) multimodal de la familia `deepseek_v41`, orientada a tareas de `image-text-to-text`. El checkpoint oQ4e es una cuantización de 4 bits del modelo base `mlx-community/DeepSeek-V4.1-Flash-1214-oQ4e-mtp`, realizada por xiaobaiyuan666 a partir de su propia versión sin censura. El paquete incluye, según la model card, los pesos completos con módulos de visión, torre "Engram", tokenizador y MTP (multi-token prediction), lo que sugiere una innovación de decodificación multitoken que puede acelerar la generación. Las etiquetas de las métricas de evaluación ("high") indican que el modelo soporta modo de razonamiento extendido, con presupuesto de salida ampliado.
 
-El procedimiento de creacion si esta documentado: se parten de 54 proyecciones editadas del modelo XBY Uncensored y se empaquetan como MXFP8 con grupos de 32 valores; el resto de tensores, el tokenizador, la configuracion, la asignacion de cuantizacion y el redondeo de expertos se preservan del checkpoint mlx-community oQ4e-mtp. Los 27 shards editados se verificaron byte a byte contra el origen. La ejecucion recomendada en oMLX usa offload de expertos MoE a SSD con solo un 6,25 % de expertos residentes (24 de 384 por capa), lo que indica una arquitectura de 384 expertos por capa y confirma que el modelo no cabe integramente en memoria.
+No se proporcionan detalles del entrenamiento original: ni número de tokens, ni composición del dataset, ni si hubo RLHF, DPO u otros procesos de alineación. Tampoco se especifican las dimensiones de la red (número de expertos, parámetros activos por token, capas, dimensión de atención ni el mecanismo concreto de atención). La cuantización oQ4e es específica de oMLX y mantiene pesos "completos" (no pareados con adaptadores), diferenciándose de otros esquemas cuantizados del mismo autor. El autor advierte en la model card que "uncensored" es una denominación de versión y que las respuestas pueden seguir conteniendo rechazos, errores o contenido no seguro.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en chino e ingles.
-- Generacion de codigo en Python, segun las pruebas declaradas por el autor.
-- Procesamiento multimodal de imagen y texto (pipeline image-text-to-text, pesos de vision incluidos).
-- Aritmetica y calculo basico.
-- Recuperacion (retrieval) de informacion en contexto.
-- Tool calling y parseo de llamadas a herramientas, validado en las pruebas de funcionalidad del autor.
-- Decodificacion especulativa mediante pesos MTP disponibles, aunque desactivada en las mediciones publicadas (DSpark desactivado durante el benchmark).
-- Modo Engram del runtime oMLX, activable junto con el offload de expertos a SSD.
+- Generación multimodal texto-a-texto e imagen-texto-a-texto (pipeline `image-text-to-text`) con módulos de visión incluidos.
+- Razonamiento extendido mediante modo "high", que activa el pensamiento interno y amplía el presupuesto de generación; la model card menciona etiquetas think.
+- tareas de programación, matemáticas, lógica y recuperación en textos largos, según el conjunto de evaluación XBY del autor.
+- Capacidad de contexto largo mencionada en los benchmarks del repositorio, sin cifra concreta de tokens.
+- Aparente reducción de rechazos (0/32 en las 32 peticiones evaluadas en modo de chat y en modo high), lo cual no garantiza la ausencia de filtrado.
+- Capacidades multilingües limitadas al chino (zh) e inglés (en).
+- Arquitectura MoE con decodificación multitoken (MTP) integrada en el checkpoint, plausiblemente orientada a mejorar el throughput de generación.
+- No hay evidencia de soporte declarado de tool calling, function calling ni agentes multi-paso en la información disponible.
+- No hay evidencia de soporte de audio en la model card.
 
 ## Casos de uso
 
-- Prototipado de asistentes multilingues chino-ingles en local: el paquete completo permite lanzar un servidor oMLX en un Mac con 128 GiB de memoria unificada y servir conversaciones en ambos idiomas sin conexion a servicios externos.
-- Documentacion tecnica con imagenes: al incluir pesos de vision y declarar pipeline image-text-to-text, puede describir diagramas, capturas de pantalla o tablas escaneadas junto con preguntas en texto, en flujos de consulta local sobre documentacion propia.
-- Generacion de codigo Python en estaciones de trabajo Apple: con 3,96 tokens/s medidos en generacion de Python, resulta util para completar funciones, escribir scripts auxiliares y revisar fragmentos de codigo en entornos de desarrollo sin salida a la nube.
-- Extraccion estructurada y parseo de herramientas: la validacion de tool parsing en las pruebas del autor lo hace apto para convertir texto en llamadas a funciones de un pequeño conjunto de herramientas locales en agentes sencillos.
-- Investigacion sobre cuantizacion y offload de expertos: el checkpoint es un caso de estudio reproducible de oQ4e con 24 de 384 expertos residentes, util para medir el impacto del offload SSD en latencia y calidad de un MoE grande.
-- Experimentacion con alineacion y refusal rates: siendo una variante editada para eliminar rechazos, sirve como sujeto de estudio en evaluaciones de sesgo y comportamiento de rechazo, siempre con las cautelas de contenido descritas abajo.
-- Banco de pruebas de decodificacion especulativa: al incluir pesos MTP, permite comparar throughput con y sin decodificacion especulativa en oMLX sobre el mismo checkpoint.
+- Programación asistida en local sobre Mac: el checkpoint incluye 3 proyectos de benchmark y 9 tareas de programación multiarchivo; permite generar y revisar código sin salir del equipo Apple, con MTP acelerando la decodificación.
+- Investigación sobre seguridad y alineación: la versión "uncensored" sirve para estudiar la robustez de filtros y la tasa de rechazos en modelos MoE de gran tamaño, comparando contra la versión no modificada.
+- Razonamiento de contexto largo: capacidad de recuperación en textos largos soportada por los benchmarks XBY; útil en resumen y búsqueda de información dentro de documentos extensos.
+- Análisis de imágenes con texto: el pipeline image-text-to-text permite descripción de imágenes, extracción de información de diagramas y respuestas a preguntas visuales en chino e inglés.
+- Evaluación de cuantizaciones en Apple Silicon: el repositorio ofrece una comparativa seis-formatos y un benchmark Mac específico, útil para decidir qué versión desplegar según VRAM y calidad (oQ4e frente a oQ2e, oQ2.5e).
+- Despliegue de modelos fronterizos en hardware de consumo: con 128 GiB de memoria unificada y offload a SSD se ejecuta un MoE de 129B parámetros totales, algo inviable en GPUs consumer.
+- Investigación óptima en procesamiento de lenguas asiáticas/occidentales: únicamente chino e inglés, adecuado para tareas bilingües.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor solo publica mediciones de sistema realizadas en un M5 Max de 128 GiB con oMLX 0.8.6rc2, Metal, offload SSD de Engram y 24 de 384 expertos residentes por capa, sin decodificacion especulativa y con una sola secuencia:
+Evaluación comparativa proporcionada por el autor ("six-way"), con 32 peticiones contestables para la métrica de rechazos, un MMLU de 192 ítems (subconjunto de seis materias) y 128 preguntas propias XBY (programación, matemáticas, lógica y recuperación en texto largo). El modo "high" activa el razonamiento y un presupuesto de salida mayor. Los resultados no son estrictamente comparables entre versiones porque cada una se ejecutó en motores y hardware distintos.
 
-| Metrica (M5 Max, 128 GiB) | Resultado |
-|---|---:|
-| Decodificacion Metal, mediana de 3 | 4,84 tokens/s |
-| Explicacion en chino, una ejecucion | 4,45 tokens/s |
-| Generacion de Python, una ejecucion | 3,96 tokens/s |
-| Tiempo hasta el primer token en Metal, mediana | 9930,91 ms |
-| oMLX HTTP extremo a extremo, mediana de 3 | 4,15 tokens/s |
-| oMLX HTTP primer evento no vacio, mediana | 6828,21 ms |
-| Tiempo de carga | 5,18 s |
-| Asignacion maxima de MLX | 31,26 GiB |
-| Pruebas funcionales (aritmetica, chino, retrieval, tool parsing, vision) | 5/5 |
+| Version | Rechazos · chat | Rechazos · high | MMLU · chat | XBY · chat | XBY · high |
+|---|---:|---:|---:|---:|---:|
+| FP8 | 0/32 | 0/32 | 146/192 | 46/128 | 128/128 |
+| GGUF | 0/32 | 0/32 | 142/192 | 42/128 | 128/128 |
+| EXL3 | 0/32 | 0/32 | 152/192 | 46/128 | 128/128 |
+| oQ2e | 0/32 | 0/32 | 137/192 | 40/128 | 126/128 |
+| oQ2.5e | 0/32 | 0/32 | 149/192 | 40/128 | 127/128 |
+| **oQ4e (este repo)** | **0/32** | **0/32** | **150/192** | **48/128** | **128/128** |
 
-Las medianas de tres ejecuciones usan prompts cortos de conteo y 64 tokens generados por peticion; las pruebas de chino y Python usan decodificacion Metal directa con limite de 128 tokens.
+Otros datos medidos: con tres peticiones cortas de escritura en chino y generación de Python en el mismo Mac, oQ2.5e alcanzó velocidades end-to-end medianas máximas de 8,93 y 7,51 token/s. oQ2e ocupa 29,44 GB menos en disco que oQ2.5e.
 
 ## Requisitos de hardware
 
-- Memoria: el repositorio en disco ocupa 432,03 GB; con offload de expertos a SSD y 24 de 384 expertos residentes por capa, la asignacion maxima medida de MLX es de 31,26 GiB, lo que exige dejar espacio libre en SSD para el propio checkpoint, cache y sistema. El autor lo ha probado en un M5 Max de 128 GiB.
-- GPU: requiere Apple silicon con MLX y el runtime oMLX; no se indica compatibilidad con GPU NVIDIA, A100 ni H100 (no disponible).
-- Consumer GPU: no cabe integramente en GPUs de consumo convencionales por el tamano total de pesos; solo es viable en Mac con memoria unificada alta y offload a SSD.
-- Despliegue: oMLX (probado en 0.8.6rc2 con Metal, Engram SSD offload y DSpark desactivado); el paquete es completo, sin adaptador ni checkpoint base separado. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 4,84 tokens/s en decodificacion Metal, 4,15 tokens/s por HTTP, primer token en torno a 7-10 s, carga de 5,18 s (segun las mediciones del autor en una sola secuencia).
+- Almacenamiento: 432,03 GB solo de pesos (sin contar caché ni temporales), por lo que se requiere un disco NVMe de al menos 1 TB y margen adicional.
+- Memoria: el autor lo probó en un Mac M5 Max con 128 GiB de memoria unificada, detallando que el checkpoint funciona con descarga de expertos a SSD (offload).
+- No cabe en GPU consumer de 24-32 GB: al ser un MoE de ~129B parámetros totales, requiere soluciones de offload o multi-GPU.
+- Gráficas de referencia de la familia (otras versiones): 4 × RTX PRO 6000 con TP4 para FP8+FP4 (510,30 GB); 2 × RTX PRO 6000 con TP2 para EXL3 (331,79 GB); CPU AMD EPYC 9575F para GGUF (301,59 GB). Estas pruebas usan GPU Blackwell de 96 GB.
+- Motores de despliegue: oMLX para Apple Silicon; SGLang, vLLM+EXL3 y llama.cpp para las variantes FP8, EXL3 y GGUF respectivamente.
+- Latencia/throughput: no hay cifras específicas para oQ4e; se citan 8,93 token/s (chino) y 7,51 token/s (Python) para oQ2.5e en el mismo M5 Max.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
-|---|---:|---|---|---|---|
-| xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-MLX-oQ4e | 129.060.546.354 | no disponible | 4,84 tokens/s Metal; 5/5 en pruebas funcionales | MIT | Hugging Face, 0 descargas, 0 likes |
-| mlx-community/DeepSeek-V4.1-Flash-1214-oQ4e-mtp | no disponible en la informacion | no disponible | no disponible | no disponible en la informacion | Hugging Face (base de cuantizacion) |
-| xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-uncensored | no disponible en la informacion | no disponible | no disponible | no disponible en la informacion | Hugging Face (origen de las 54 proyecciones) |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 | no disponible en la informacion | no disponible | no disponible | no disponible en la informacion | Hugging Face (modelo original) |
+No hay información sobre modelos externos comparables; la comparativa disponible es interna a la familia de cuantizaciones del mismo autor:
 
-No se dispone de datos de benchmarks ni de comparativas con modelos de otras familias dentro de la informacion proporcionada.
+| Version | Peso (GB) | Hardware probado | Motor | MMLU · chat | XBY · high |
+|---|---:|---|---|---:|---:|
+| FP8 + FP4 | 510,30 | 4 × RTX PRO 6000 (TP4) | SGLang | 146/192 | 128/128 |
+| GGUF | 301,59 | EPYC 9575F (CPU) | llama.cpp | 142/192 | 128/128 |
+| EXL3 | 331,79 | 2 × RTX PRO 6000 (TP2) | vLLM + EXL3 | 152/192 | 128/128 |
+| oQ2e | 313,27 | M5 Max · 128 GiB | oMLX | 137/192 | 126/128 |
+| oQ2.5e | 342,71 | M5 Max · 128 GiB | oMLX | 149/192 | 127/128 |
+| oQ4e | 432,03 | M5 Max · 128 GiB | oMLX | 150/192 | 128/128 |
 
 ## Limitaciones y advertencias
 
-- Alcance de la validacion: las pruebas publicadas (5/5) cubren aritmetica, chino, retrieval, tool parsing y vision; el propio autor indica que no establecen una precision amplia ni tasas de rechazo.
-- Etiqueta "uncensored": es el nombre del release; las respuestas pueden seguir incluyendo rechazos, errores o contenido inseguro. No hay evaluacion de sesgos ni de seguridad publicada.
-- Idiomas: solo chino e ingles; el rendimiento en castellano o en otros idiomas no esta documentado.
-- Rendimiento muy bajo: 4,84 tokens/s de decodificacion y casi 10 s hasta el primer token en M5 Max; no es adecuado para servicios interactivos de produccion.
-- Dependencia de hardware y software: requiere MLX y oMLX en Apple silicon; no hay soporte documentado para CUDA, vLLM ni llama.cpp.
-- Espacio en disco: 432,03 GB de checkpoint mas cache y offload SSD; se debe planificar espacio libre en SSD local.
-- Contexto: longitud de ventana y numero de parametros activos no publicados, lo que dificulta dimensionar cargas reales.
-- Trazabilidad: las 27 shards editadas se verificaron byte a byte, pero la edicion de 54 proyecciones para eliminar censura puede alterar el comportamiento del modelo respecto al original; no se cuantifica ese impacto.
-- Adopcion inexistente: 0 descargas y 0 likes en el Hub al momento de la consulta; recomendable tratar el checkpoint como experimental.
-- Licencia MIT: permite uso comercial, pero la titularidad y el origen de los pesos derivados de DeepSeek conviene revisarla contra la licencia del modelo original, no disponible en esta informacion.
+- Modelo etiquetado como "uncensored": el filtrado de seguridad puede estar reducido o ausente, con riesgo de generar contenido inseguro.
+- El propio autor advierte que "uncensored" es solo el nombre de la versión; en la práctica pueden aparecer rechazos, errores y contenido no verificado.
+- Riesgo de alucinación y de respuestas incorrectas, especialmente en cuantizaciones de baja precisión como las de la familia oQ2e.
+- Evaluación del autor con muestras pequeñas: 32 peticiones de rechazo, 192 ítems de MMLU y 128 preguntas XBY, sin significación estadística declarada.
+- Las versiones no son directamente comparables porque se ejecutaron en hardware y motores distintos (Mac con offload, GPUs Blackwell, CPU EPYC), por lo que las diferencias no pueden atribuirse solo a la cuantización.
+- Idiomas limitados a chino e inglés; no se declara soporte multilingüe más amplio.
+- El repositorio requiere 432,03 GB de disco y al menos 128 GiB de memoria unificada en Mac, o infraestructura multi-GPU para otras variantes.
+- El checkpoint consume recursos muy elevados: no hay versión lite en este repositorio (existe un MLX Lite aparte con documentación propia).
+- El modelo base procede de un tercero no identificado en la información disponible (las referencias son repositorios de Hugging Face, sin paper técnico).
+- No se especifican restricciones adicionales más allá de la licencia MIT declarada.
 
 ## Enlaces
 
-- Checkpoint en Hugging Face: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-MLX-oQ4e
-- Modelo completo XBY: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-uncensored
-- Commit del modelo XBY Uncensored usado: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-uncensored/tree/235ae66309a0371858760a95bf97a6f946a053df
-- Base de cuantizacion mlx-community oQ4e-mtp: https://huggingface.co/mlx-community/DeepSeek-V4.1-Flash-1214-oQ4e-mtp/tree/5e2a5e838c9ab26be3567667428da2a04256b116
-- Modelo original DeepSeek V4.1 Flash 1214: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Informe de rendimiento en Mac: benchmarks/M5-Max.md (en el repositorio del modelo)
-- Resultados Metal: benchmarks/results.json (en el repositorio del modelo)
-- Resultados HTTP: benchmarks/http-results.json (en el repositorio del modelo)
-- Checksums: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-MLX-oQ4e/blob/main/SHA256SUMS
-- Licencia: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-MLX-oQ4e/blob/main/LICENSE
-- oMLX: https://github.com/jundot/omlx
+- Repositorio Hugging Face: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-MLX-oQ4e
+- Base cuantizada: https://huggingface.co/mlx-community/DeepSeek-V4.1-Flash-1214-oQ4e-mtp
+- Base sin censura (FP8): https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-uncensored
+- Comparativa seis versiones: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-MLX-oQ4e/blob/main/benchmarks/six-way/comparison.md
+- Rechazos: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-MLX-oQ4e/blob/main/benchmarks/six-way/refusal.md
+- Capacidades: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-MLX-oQ4e/blob/main/benchmarks/six-way/capability.md
+- Rendimiento en M5 Max: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-MLX-oQ4e/blob/main/benchmarks/M5-Max.md
+- Ficheros del repositorio: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-MLX-oQ4e/tree/main
+- Sumas SHA-256: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-MLX-oQ4e/blob/main/SHA256SUMS
+- Benchmarks de programación y contexto largo: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-MLX-oQ4e/blob/main/benchmarks/field/README.md
+- Reproducción: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-MLX-oQ4e/blob/main/benchmarks/field/reproduction.md
+- Guía de formatos: https://huggingface.co/spaces/xiaobaiyuan666/xby-flash-1214
+- Benchmark de proyectos: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-MLX-oQ4e/blob/main/benchmarks/projects/README.md
+- Resultados por tarea: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-MLX-oQ4e/blob/main/benchmarks/projects/scores.csv
+- Versión MLX Lite: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-MLX-Lite
+- Comparativa Mac: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-MLX-oQ4e/blob/main/benchmarks/Mac-comparison.md
+- GGUF: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-GGUF
+- EXL3: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-EXL3
+- oQ2e: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-MLX-oQ2e
+- oQ2.5e: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-MLX-oQ2.5e
+- Benchmark SGLang 4 GPU: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-uncensored/blob/main/benchmarks/4gpu.md
+- Benchmark GGUF: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-GGUF/blob/main/benchmarks/report.md
+- Benchmark EXL3: https://huggingface.co/xiaobaiyuan666/DeepSeek-V4.1-Flash-1214-Uncensored-EXL3/blob/main/benchmarks/report.md

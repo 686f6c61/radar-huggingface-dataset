@@ -2,99 +2,107 @@
 
 ## Resumen
 
-`cerebro-models` (CerebroCortex-RS) es un paquete de codificadores neuronales y puentes isométricos entre modalidades publicado por buckmazzta bajo licencia MIT. No es un modelo generativo de texto, sino un conjunto de encoders de extracción de características (pipeline `feature-extraction`) orientados a construir una memoria predictiva omni-modal para agentes de IA autónomos. Incluye dos codificadores de texto de la familia JEPA (33M y 109M parámetros), un codificador de audio log-mel, un codificador de series temporales multivariantes y 17 puentes ortogonales de tipo Procrustes en formato `.cjep`.
+`cerebro-models` es un paquete de pesos publicado por el usuario buckmazzta que reúne la parte de inferencia del proyecto CerebroCortex-RS, un sustrato cognitivo y de memoria predictiva omni-modal escrito en Rust para agentes de IA autónomos. El repositorio no contiene un único modelo generativo, sino una suite de codificadores (encoders) y un pequeño centro de lenguaje compuesto por dos piezas: `wernicke-v1`, un enrutador de intenciones y spans de 3,7 MiB, y `broca-32m-v1`, un decodificador Fusion-in-Decoder de 32 millones de parámetros.
 
-La propuesta técnica se apoya en los principios de alineación latente Platonic / Good-View de Balestriero y LeCun (LeJEPA, con regularización isotrópica gaussiana SIGReg mediante la función característica de Epps–Pulley de 17 puntos) y en rotaciones Stiefel ortogonales de forma cerrada ($Q^\top Q = I_d$). Todos los pesos se empaquetan en `.safetensors` con cuantización Q8_0 alineada a 64 bytes y se ejecutan mediante `mmap` desde Rust, sin dependencias de PyTorch ni ONNX Runtime en inferencia. El repositorio ocupa aproximadamente 0,2 GB.
+La propuesta técnica se apoya en arquitecturas JEPA (predictive embedding) con variantes propias denominadas lejepa, regularización SigReg y proyecciones de Stiefel, además de codificadores Matryoshka para texto, audio y series temporales, y puentes ortogonales Procrustes en formato `.cjep` para alinear espacios de distintos modelos. Todo el peso se empaqueta en safetensors `Separated Q8_0` alineados a 64 bytes, con inferencia vía `mmap` en Rust sin PyTorch ni ONNX Runtime, usando SIMD de CPU (AVX512-VNNI, AVX2, NEON), Vulkan y CUDA.
 
-Su relevancia radica en dos aspectos: por un lado, permite recuperación cruzada entre modalidades (texto, imagen CLIP, audio, telemetría) con puentes de matriz cerrada y sin entrenamiento adicional; por otro, demuestra paridad numérica entre CPU SIMD, Vulkan UMA y CUDA Blackwell (RTX 5090), lo que lo hace adecuado para despliegues heterogéneos que van de una Raspberry Pi 5 a una estación de trabajo.
+Es relevante ahora por su enfoque de despliegue extremadamente ligero (unos 264 MiB en total) y por integrar el centro de lenguaje con el protocolo MCP para ejecutar llamadas a herramientas de forma offline, sin depender de APIs externas de LLM. La licencia es MIT en todo el paquete.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Text-JEPA (transformer de 12 capas) con proyección Stiefel; ViT 16x16 para audio (128-bin log-mel) y series temporales (RevIN); puentes Procrustes ortogonales `.cjep` |
-| Parámetros totales | 33M (texto, 12L x 384d) y 109M (texto, 12L x 768d); audio y time-series no disponibles en detalle; repo total ~212 MiB |
-| Parámetros activos | No aplica (no es MoE) |
+| Arquitectura | Suite de codificadores JEPA/lejepa (ViT y transformer) más decodificador Fusion-in-Decoder causal; `broca-32m-v1` con 8 capas, 512 dimensiones, GQA 8Q/2KV, head_dim 64, RoPE 1D NeoX y SwiGLU 1536 |
+| Parametros totales | `broca-32m-v1`: 32 M (aproximado segun nombre); `wernicke-v1`: 1,5 M; `cerebro-platonic-text-33m`: 33 M; `cerebro-platonic-text-109m`: 109 M; codificadores de audio y telemetría: no disponible (3,7-3,9 MiB en Q8_0) |
+| Parametros activos | No disponible (no se describe como MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | Q8_0 (Separated Q8_0, alineación de 64 bytes); pesos F32 de referencia para paridad |
+| Tipos de cuantizacion | Q8_0 en formato `Separated Q8_0` alineado a 64 bytes (bloques de 32) |
 | Idiomas soportados | Inglés (`en`) |
 | Licencia | MIT |
-| Formato de pesos | `.safetensors` (Q8_0) y `.cjep` (puentes Stiefel) |
+| Formato de pesos | safetensors (Q8_0), más puentes `.cjep` |
 
 ## Arquitectura y entrenamiento
 
-Los codificadores de texto son transformers de 12 capas en dos escalas (384d y 768d) entrenados con el objetivo JEPA (Joint Embedding Predictive Architecture) en su variante LeJEPA. La regularización SIGReg impone una distribución isotrópica gaussiana sobre los embeddings mediante la función característica de Epps–Pulley evaluada en 17 puntos, lo que evita el colapso representacional sin necesidad de pares negativos. Sobre los embeddings centrados en cono se aplica una rotación Stiefel ortogonal de forma cerrada (Procrustes ortogonal, $Q^\top Q = I_d$), plegada directamente en los pesos `encoder.out_proj.{weight,bias}` del modelo de 33M. El modelo de 109M incorpora una rotación PCA espectral de tipo Matryoshka que concentra el 99,07% de la varianza total de 768d en las coordenadas 0..384.
+El paquete se organiza en cuatro columnas modales: texto (JEPA de 12 capas × 384 dimensiones y variante Matryoshka de 12 capas × 768 dimensiones, con PCA espectral que retiene el 99,07 % de la varianza en las 384 coordenadas principales), audio (ViT 16×16 sobre log-mel de 128 bins a 16 kHz), telemetría somática (ViT multivariante con RevIN) y un centro de lenguaje de dos etapas. La primera etapa, `wernicke-v1`, es un SwiGLU `1216 → 512 → 1024 → 512` con punteros bilineales de spans que consume los estados de token pre-pooling de `BAAI/bge-small-en-v1.5` y clasifica 8 familias de intención, 72 opcodes (67 herramientas MCP y 5 meta-opcodes), escalado a Broca, slots de enumeración/registro y 4 spans UTF-8 exactos en 251 µs sobre Zen 5 con AVX512-VNNI.
 
-El corpus de entrenamiento comprende 144.802 tuplas multi-vista Good-View: 5.303 pares AST de Rust `(doc-contract <-> signature+body)` de licencia permisiva y 118.287 escenas COCO 2017 con 5 captions cada una. La evaluación se realizó sobre 5.000 fotos de COCO `val2017`, 2.000 grabaciones `.wav` de ESC-50 a 16 kHz y 12.000 trayectorias de telemetría somática RevIN. El entrenamiento se ejecutó en 2x NVIDIA GeForce RTX 5090 (`sm_120`). No se especifica el número total de tokens ni si hubo fases de RLHF o DPO (no aplica a un encoder). La innovación destacable es el "zero-bridge": la rotación Stiefel plegada en `out_proj` permite recuperación directa entre el modelo de 33M en 384d y la rebanada 0..384 del modelo de 109M sin matriz de puente en tiempo de ejecución.
+La segunda etapa, `broca-32m-v1`, es un transformer causal Fusion-in-Decoder con `lm_head` atado y cuantizado en Q8_0 (vocabulario de 30.656 tokens, escalado de entrada `sqrt(512)` y cola de QAT con STE en bloques de 32). Opera en dos modos: `<BOS_PLAN>` para generación de bytecode restringida por una FSM en Rust (`PlanFsm`) sobre las 67 herramientas y registros simbólicos de correferencia (`$LAST_SAVED`, `$RECALL_0..7`, `$ACTIVE_EPISODE`, `$INTENT_0..3`), y `<BOS_CHAT>` para síntesis FiD fundamentada, con Cross-KV proyectado una sola vez sobre `[H_query ; H_cite_0..7]` y `seg_embeddings` de `[12, 384]`, capaz de emitir citas `<CITE_0..7>` o abstenerse con `<ABSTAIN_NO_MATCH>`. Los puentes Stiefel (Procrustes ortogonal en forma cerrada, `arch_version=4`) alinean espacios de 384, 512, 768, 1536 y 256 dimensiones entre CLIP, BGE-small, JEPA de audio, JEPA somático y los codificadores de texto.
+
+No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Extracción de embeddings de texto en inglés (384d y 768d, con rebanada Matryoshka 384d de alta fidelidad espectral).
-- Extracción de embeddings de audio a partir de `.wav` de 16 kHz (log-mel de 128 bins, ViT 16x16).
-- Extracción de embeddings de series temporales multivariantes con normalización RevIN.
-- Recuperación cruzada entre modalidades mediante 17 puentes Procrustes ortogonales `.cjep`: CLIP 1536d/512d a texto, audio JEPA 512d a texto, telemetría 256d a texto, y entre niveles de texto (33M <-> 109M, 33M/109M <-> BAAI/bge-small-en-v1.5).
-- Inferencia nativa en Rust con `mmap` y cuatro niveles SIMD: AVX512_VNNI (`VPDPBUSD`), AVX2+FMA, ARM64 NEON y escalar.
-- Aceleración GPU mediante CubeCL: Vulkan para GPUs UMA y CUDA para NVIDIA discretas y unificadas.
-- Integración con MCP (Model Context Protocol) según las etiquetas del repositorio.
-- No es un modelo generativo: no produce texto, no hace tool calling ni razonamiento multi-paso por sí mismo.
+- Extracción de características (feature extraction) de texto, audio (WAV a 16 kHz) y series temporales multivariantes.
+- Enrutamiento de intenciones y extracción de spans exactos en UTF-8 mediante `wernicke-v1`.
+- Llamada a herramientas (tool calling) con 67 herramientas MCP y 5 meta-opcodes, con tasa de parseo válido del 100 % en modo `<BOS_PLAN>`.
+- Razonamiento multi-paso y agentes: la FSM `PlanFsm` restringe la generación a secuencias válidas de herramientas y registros de correferencia.
+- Respuestas con citas fundamentadas (`<CITE_0..7>`) y abstención explícita (`<ABSTAIN_NO_MATCH>`) en modo chat.
+- Alineación cross-modal mediante puentes Procrustes: CLIP 1536 → 768/384, audio 512 → 384/768, telemetría 256 → 384/768 y BGE-small 384 → 768.
+- Recuperación truncable (Matryoshka) en el codificador de 109 M, con las 384 primeras coordenadas capturando el 99,07 % de la varianza.
+- Capacidad multilingüe: no disponible (solo inglés).
+- Modo de pensamiento o visión: no disponible.
 
 ## Casos de uso
 
-- Búsqueda semántica de código Rust: indexar pares `(doc-contract, signature+body)` con el encoder de 33M o 109M y recuperar implementaciones a partir de descripciones en lenguaje natural, aprovechando que el entrenamiento incluyó 5.303 pares AST reales.
-- Recuperación texto-imagen sin reentrenamiento: proyectar embeddings CLIP de 1536d al espacio Platonic de 109M mediante `Q_vis_clip_1536_to_platonic_109m_768.cjep` y consultar un índice de texto con el encoder de texto, con 50,1% R@1 y 81,1% R@5 en COCO val2017 a 1.000 vías.
-- Memoria acústica para agentes: codificar grabaciones de 16 kHz con `audio-jepa-v1` y alinearlas al espacio de texto con `Q_aud_jepa_512_*` para recuperación de eventos sonoros (ESC-50) desde consultas textuales.
-- Monitorización de telemetría industrial: codificar trayectorias multivariantes con `mts-jepa-v1` (RevIN) y usar `Q_soma_jepa_256_*` para buscar patrones anómalos descritos en lenguaje natural.
-- Despliegue en borde con sincronización de índice: ejecutar el modelo de 33M en Raspberry Pi 5 (ARM64 NEON) y el de 109M en estación de trabajo, con recuperación cruzada directa del 97,0% R@1 a 200 vías sin puente en tiempo de ejecución.
-- Servicio de embeddings sin stack Python: integrar `cerebro-infer` en un binario Rust con `mmap` sobre `~/.cache/cerebro-models/` para eliminar ONNX Runtime y PyTorch del camino de inferencia en producción.
-- Enrutamiento multimodal en agentes MCP: usar los puentes `.cjep` para llevar consultas de audio, imagen y telemetría a un único espacio de 384d compatible con `bge-small-en-v1.5`, simplificando la lógica de recuperación.
+- Agentes MCP offline: `wernicke-v1` y `broca-32m-v1` alimentan `cerebro-mcp --profile=slm` con `cerebro_ask`, `cerebro_save` y `cerebro_act`, permitiendo ejecutar llamadas a herramientas sin ninguna API externa de LLM, algo útil en entornos aislados o con requisitos de privacidad estrictos.
+- Enrutamiento de intenciones de baja latencia: con 251 µs por consulta en CPU AVX512-VNNI, `wernicke-v1` sirve como clasificador de intención y extractor de spans en pipelines de atención al cliente o asistentes de consola donde el coste por turno debe ser mínimo.
+- Búsqueda semántica multimodal: los puentes `.cjep` permiten consultar un índice de texto BGE-small con embeddings de imagen CLIP, audio JEPA o telemetría, con resultados reportados de 50,1 % R@1 y 81,1 % R@5 en COCO para CLIP 1536 → 768.
+- Monitorización de series temporales: `mts-jepa-v1` con RevIN procesa telemetría multivariante y se proyecta al espacio de texto para búsqueda o detección de anomalías descrita en lenguaje natural.
+- Análisis de audio en dispositivos: el ViT log-mel de 3,9 MiB cabe en placas como Raspberry Pi 5 y se usa para clasificación o recuperación acústica en el borde.
+- Respuestas fundamentadas con abstención: en modo `<BOS_CHAT>`, `broca-32m-v1` genera respuestas citando hasta 8 fragmentos y emite `<ABSTAIN_NO_MATCH>` cuando no hay coincidencia, lo que reduce alucinaciones en asistentes documentales.
+- Despliegue en GPU integradas: el soporte Vulkan con CubeCL permite ejecutar la suite en GPUs UMA como AMD Radeon 840M, útil en portátiles sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-| Modelo / puente | Benchmark | Resultado | Ortogonalidad / paridad |
-|---|---|---|---|
-| `cerebro-platonic-text-109m` (rebanada 0..384) | Retención de varianza espectral (144,8k tuplas) | 99,07% de varianza | 0,999997 CUDA RTX 5090 vs. CPU SIMD |
-| `Q_tier_384_to_768.cjep` (33M -> 109M) | Recuperación cruzada retenida a 1.000 vías | 99,6% R@1 / 100,0% R@5 | cos = 0,99995; sigma = 0,0095; $\|Q^\top Q - I\|_F = 6,8 \times 10^{-7}$ |
-| Zero-Bridge 33M <-> 109M[0..384] | Similitud coseno directa a 200 vías (Q8_0 plegado) | 97,0% R@1 / 100,0% R@5 | Paridad Q8_0 vs. F32 de 0,999862 |
-| `Q_vis_clip_1536_to_platonic_109m_768.cjep` | COCO val2017 (5.000 fotos, 1.000 vías) | 50,1% R@1 / 81,1% R@5 | +7,6% R@1 sobre `bge-small` (42,5%) |
-| `Q_vis_clip_1536_to_platonic_33m_384.cjep` | COCO val2017 (5.000 fotos, 1.000 vías) | 49,3% R@1 / 79,4% R@5 | heldout_cos = 0,87497; sigma = 0,55337 |
-| `audio-jepa-v1` + `Q_aud_jepa_512_*` | ESC-50 (2.000 grabaciones) | No disponible (dato truncado en la model card) | No disponible |
+| Metrica | Resultado reportado |
+|---|---|
+| Puente 33M (384d) ↔ 109M (768d) | 99,6 % R@1, 100,0 % R@5, cos = 0,99995 |
+| CLIP 1536 → Platonic 109M (768d) | 50,1 % COCO R@1, 81,1 % R@5 |
+| CLIP 1536 → Platonic 33M (384d) | 49,3 % COCO R@1, 79,4 % R@5 |
+| Varianza capturada por las 384 primeras coordenadas Matryoshka | 99,07 % |
+| Latencia de `wernicke-v1` en Zen 5 AVX512-VNNI | 251 µs |
+| Tasa de parseo válido en modo `<BOS_PLAN>` | 100,0 % (0 llamadas malformadas) |
+| Verificación CUDA en RTX 5090 (sm_120) | cos = 0,999917..1,000000 |
+| Verificación Vulkan en Radeon 840M UMA | cos = 1,000000 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los pesos Q8_0 del paquete completo ocupan ~212 MiB; el modelo de texto de 33M pesa 45,9 MiB y el de 109M, 137,7 MiB. La inferencia cabe en cualquier GPU con más de 1 GB de VRAM libre.
-- GPU recomendadas: NVIDIA RTX 5090 (`sm_120`, CUDA 13.5) verificada con paridad cos = 0,999917..1,000000; AMD Radeon 840M UMA vía Vulkan con `llvmpipe` como salvaguarda y paridad bit-exacta (cos = 1,000000).
-- GPU de consumo: sí cabe en cualquier GPU consumer moderna; el modelo de 33M funciona incluso en CPU pura.
-- CPU: AVX512_VNNI, AVX2+FMA, ARM64 NEON (Raspberry Pi 5 validado) y fallback escalar.
-- Opciones de despliegue: `cerebro-infer` (crates Rust) con `mmap`; `--features vulkan` para GPUs UMA; `--features cuda` para NVIDIA. No se mencionan vLLM, llama.cpp, Ollama ni TGI (el formato `.q8.safetensors` y `.cjep` es propio).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Tamaño total del repositorio: 0,3 GB (unos 264 MiB según la model card).
+- `wernicke-v1`: 3,7 MiB en Q8_0; `broca-32m-v1`: 48,1 MiB; `cerebro-platonic-text-33m`: 45,9 MiB; `cerebro-platonic-text-109m`: 137,7 MiB; `audio-jepa-v1`: 3,9 MiB; `mts-jepa-v1`: 3,7 MiB.
+- VRAM estimada: inferior a 1 GB para la suite completa en Q8_0; cada componente individual cabe en menos de 200 MB.
+- Cabe en GPU de consumo: sí, en cualquier GPU con más de 1 GB de memoria; también en CPU y en Raspberry Pi 5 (columna Edge).
+- GPU verificadas: NVIDIA GeForce RTX 5090 (CUDA, sm_120) y AMD Radeon 840M UMA (Vulkan). No se mencionan A100 ni H100.
+- Opciones de despliegue: inferencia nativa en Rust con `mmap` sobre safetensors; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Aceleración: SIMD de CPU en cuatro niveles (AVX512-VNNI con `VPDPBUSD`, AVX2+FMA, NEON con `vcvtnq_s32_f32` y `vdotq_s32`, y escalar); GPU vía CubeCL con `--features vulkan` o `--features cuda`.
+- Throughput y latencia: 251 µs para `wernicke-v1` en Zen 5 AVX512-VNNI; no hay datos de throughput para el resto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `cerebro-platonic-text-33m` | 33M (12L x 384d) | No disponible | 97,0% R@1 zero-bridge a 200 vías | MIT | Hugging Face |
-| `cerebro-platonic-text-109m` | 109M (12L x 768d) | No disponible | 99,07% varianza en 0..384; 50,1% R@1 COCO vía puente CLIP | MIT | Hugging Face |
-| `BAAI/bge-small-en-v1.5` | ~33M (384d) | 512 tokens (referencia del modelo) | 42,5% R@1 en COCO val2017 a 1.000 vías (según la model card) | MIT | Hugging Face |
-| CLIP ViT-L/14 (como fuente de embeddings) | ~428M | 77 tokens | Base de los puentes `Q_vis_clip_*`; no es comparable directamente | MIT (variantes abiertas) | Hugging Face |
+| `broca-32m-v1` (este paquete) | 32 M | no disponible | Decodificador FiD con tool calling y citas | MIT | Hugging Face, inferencia en Rust |
+| `cerebro-platonic-text-109m` (este paquete) | 109 M | no disponible | Encoder de texto JEPA/Matryoshka | MIT | Hugging Face, inferencia en Rust |
+| `BAAI/bge-small-en-v1.5` | 33 M | 512 tokens | Encoder de texto para recuperación | MIT | Hugging Face |
+| CLIP ViT (referenciado en los puentes) | no disponible | 77 tokens | Visión-lenguaje | MIT (según variante) | Hugging Face |
 
-La comparativa directa más relevante es con `bge-small-en-v1.5`: el puente CLIP->Platonic 109M supera su R@1 en 7,6 puntos en recuperación texto-imagen, aunque se trata de tareas distintas (texto-imagen frente a texto-texto). No hay datos de benchmarks estándar (MMLU, GLUE, MTEB) para los encoders de texto.
+La comparación se limita a los modelos citados en la propia documentación del paquete; no se dispone de datos de benchmarks comunes que permitan una comparación cuantitativa directa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- El repositorio registra 0 descargas y 0 likes, con fecha de creación 2026-12-25; no hay validación externa ni comunidad que respalde los resultados publicados.
-- Solo soporta inglés (`en`); no hay evidencia de capacidades multilingües.
-- No es un modelo generativo: no sirve para chat, generación de código, razonamiento ni tool calling por sí mismo.
-- Los benchmarks son de recuperación (R@1/R@5) sobre conjuntos propios y COCO; no hay resultados en MTEB, MMLU ni otras suites estándar.
-- Los datos de audio y time-series en los benchmarks aparecen truncados en la model card ("E..."), por lo que no se pueden verificar sus cifras.
-- La cuantización Q8_0 introduce una pérdida mínima pero medible (paridad 0,999862 frente a F32); para aplicaciones sensibles conviene validar con pesos F32.
-- El formato `.cjep` y el runtime `cerebro-infer` son propios; la interoperabilidad con ecosistemas estándar (sentence-transformers, FAISS nativo, etc.) requiere conversión manual.
-- Aunque la licencia es MIT, el entrenamiento usó COCO 2017 y ESC-50, cuyos términos de uso pueden imponer restricciones adicionales sobre modelos derivados en contextos comerciales.
-- El soporte Vulkan está marcado como "llvmpipe-guarded"; en GPUs UMA sin esa salvaguarda puede haber problemas de estabilidad.
+- Solo soporta inglés; no hay capacidades multilingües declaradas.
+- El repositorio tiene 0 descargas y 1 like, con fechas de creación y actualización en diciembre de 2026; es un proyecto muy reciente y poco validado por la comunidad.
+- La model card está truncada en la información disponible (se corta en la tabla del centro de lenguaje), por lo que faltan métricas held-out de `wernicke-v1` y `broca-32m-v1`.
+- No se documentan datos de entrenamiento, composición del dataset ni proceso de alineación, lo que impide evaluar sesgos conocidos.
+- El decodificador de 32 M tiene capacidad limitada para razonamiento abierto; su uso está pensado para generación restringida por FSM y respuestas fundamentadas, no para conversación general.
+- La dependencia de una FSM en Rust para garantizar el 100 % de parseo válido implica que el modelo no es portable a otros runtimes sin reimplementar `PlanFsm`.
+- Riesgo de alucinación mitigado parcialmente por `<ABSTAIN_NO_MATCH>`, pero no cuantificado en la información disponible.
+- Licencia MIT: permite uso comercial sin restricciones declaradas, aunque conviene verificar las licencias de los modelos referenciados en los puentes (CLIP, BGE-small) si se redistribuyen.
+- Los pesos están en Q8_0; no se ofrecen versiones en BF16/FP16 para fine-tuning.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/buckmazzta/cerebro-models
 - Repositorio GitHub: https://github.com/buckster123/CerebroCortex-RS
-- Showcase en vivo: https://buckster123.github.io/CerebroCortex-RS/
-- Referencia teórica LeJEPA / SIGReg (Balestriero & LeCun): no disponible como enlace directo en la información proporcionada
-- Paper de Procrustes ortogonal / Stiefel: no disponible como enlace directo en la información proporcionada
+- Demo en vivo: https://buckster123.github.io/CerebroCortex-RS/
+- Modelo referenciado en los puentes: https://huggingface.co/BAAI/bge-small-en-v1.5

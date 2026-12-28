@@ -1,0 +1,61 @@
+{
+  "schema": 2,
+  "id": "pranavpuranik/gpt2-124m-from-scratch",
+  "slug": "pranavpuranik-gpt2-124m-from-scratch",
+  "author": "pranavpuranik",
+  "url": "https://huggingface.co/pranavpuranik/gpt2-124m-from-scratch",
+  "created_at": "2026-12-27T22:13:42.000Z",
+  "updated_at": "2026-12-27T22:14:21.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gpt2",
+    "text-generation",
+    "pretraining",
+    "from-scratch",
+    "base-model",
+    "en",
+    "dataset:HuggingFaceFW/fineweb-edu",
+    "arxiv:2005.14165",
+    "model-index",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 124439808,
+  "parameters_human": "124.4M",
+  "storage_bytes": 497774208,
+  "storage_human": "498 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "HellaSwag",
+      "metric": "Accuracy",
+      "value": 30.51
+    }
+  ],
+  "sources": []
+}

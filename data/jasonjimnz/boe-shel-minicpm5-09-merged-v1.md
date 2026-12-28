@@ -2,94 +2,84 @@
 
 ## Resumen
 
-BOE-SHEL-minicpm5-09-merged-v1 es un ajuste fino (fine-tune) de tipo LoRA fusionado sobre el modelo base jasonjimnz/MiniCPM5-2B, orientado a generación de texto en el dominio legal y en español. Lo publica el usuario jasonjimnz como parte de la cadena de entrenamiento automatizada BOE-SHEL, que encadena iteraciones (cada una parte del merge de la anterior) mediante un script de entrenamiento propio (`train/chain.py`).
+BOE-SHEL-minicpm5-09-merged-v1 es un fine-tune de la linea MiniCPM5-2B, publicado por el usuario jasonjimnz el 24 de diciembre de 2026. Se trata de un modelo de generacion de texto en castellano orientado al ambito legal (referencia al BOE, Boletin Oficial del Estado) obtenido mediante LoRA fusionado sobre el checkpoint base jasonjimnz/MiniCPM5-2B. El autor lo enmarca en un bucle de entrenamiento automatizado denominado BOE-SHEL, cuyo rastro queda en los metadatos del repositorio.
 
-El modelo se distribuye con los pesos completos ya fusionados (base + LoRA) en formato safetensors, con 2.516.756.480 parámetros (~2,5 B) y un repositorio de 5,0 GB. Su relevancia es acotada: se trata de un checkpoint experimental de una cadena de fine-tuning en curso, sin evaluaciones publicadas y con 0 descargas en el momento de redactar esta ficha.
+El modelo tiene 2.516.756.480 parametros en precision completa (unos 2,5B) y se distribuye en safetensors con un tamano de repositorio de 5,0 GB. Su pipeline declarado es text-generation, con licencia MIT y etiquetas que indican uso conversacional e instructivo, tematica legal y castellano como idioma objetivo.
 
-La información disponible es escasa: la model card no detalla longitud de contexto, idiomas soportados ni tipos de cuantización, y no registra ningún resultado de evaluación. Licencia MIT.
+Su relevancia actual es limitada pero clara: sirve como ejemplo de fine-tune legal en castellano sobre un modelo pequeno y como pieza de una cadena iterativa de checkpoints (la iteracion 09-it2). No hay evals registrados ni benchmarks publicados, por lo que cualquier uso en produccion debe acompanarse de una evaluacion propia antes de desplegarlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (clase Llama/MiniCPM); detalles internos no disponibles |
-| Parametros totales | 2.516.756.480 (~2,5 B) |
+| Arquitectura | Transformer decoder-only (familia llama/MiniCPM5, segun tags del repositorio) |
+| Parametros totales | 2.516.756.480 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en la model card; pesos publicados en safetensors, cuantizables a otros formatos por el usuario |
-| Idiomas soportados | no disponibles (el tag `es` y el dominio legal sugieren foco en español) |
+| Tipos de cuantizacion | no disponible (los pesos publicados estan en safetensors en precision completa; no se listan manifiestos GGUF/AWQ/GPTQ) |
+| Idiomas soportados | Espanol (tag `es`); idiomas adicionales no disponibles |
 | Licencia | MIT |
-| Formato de pesos | safetensors (transformers); repo de 5,0 GB |
-| Pipeline | text-generation |
-| Modelo base | jasonjimnz/MiniCPM5-2B (fine-tune con LoRA fusionado, `merge_and_unload`) |
-| Biblioteca | transformers |
-| Compatibilidad | text-generation-inference, endpoints compatible |
+| Formato de pesos | safetensors (tamano del repo: 5,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un transformer decoder-only (tags `llama`, `transformers`), base MiniCPM5-2B de ~2,5 B de parámetros, ajustado mediante LoRA y posteriormente fusionado con `merge_and_unload` de PEFT en CPU. El entrenamiento se realizó en "Nan dedicated GPUs" con un JSONL en formato `messages`, dentro de un checkpoint identificado como `ckpt-minicpm5-09-it1`. La cadena de entrenamiento acumula pesos: cada iteración parte del merged de la anterior.
+La arquitectura corresponde a la del checkpoint base MiniCPM5-2B (familia llama en las etiquetas de Hugging Face): un transformer denso de 2,5B parametros, sin indicios de mezcla de expertos. El fine-tune se ha realizado con LoRA sobre el modelo base, entrenado en GPUs dedicadas del proyecto "Nan" a partir de un JSONL con campo `messages`, y posteriormente se ha fusionado con `merge_and_unload` de PEFT fuera de la GB10 para no restar VRAM al servidor vLLM. El resultado son pesos completos en safetensors, sin adaptadores pendientes de aplicar.
 
-El dataset es privado (sub-dataset generado del tema, almacenado en RustFS, no publicado); el autor remite al ledger `BOE-SHEL` del loop. No se especifica volumen de tokens, composición del corpus ni si hubo RLHF o DPO. No hay innovaciones técnicas documentadas más allá del procedimiento de merge fuera de la GPU para no consumir VRAM en la inferencia con vLLM.
+Los datos de entrenamiento son privados: proceden de un sub-dataset generado a partir del tema 09 del loop BOE-SHEL y almacenado en RustFS, y no se publica. No consta informacion sobre numero de tokens, composicion del corpus, etapas de RLHF/DPO ni inicializacion especifica del LoRA (rank, alpha, learning rate). El autor declara que la chain entrena cada iteracion sobre el merged de la anterior, por lo que este repositorio representa el acumulado hasta el checkpoint `ckpt-minicpm5-09-it1`.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato instruct (`messages`), según el pipeline declarado.
-- Especialización declarada en dominio legal y español (tags `legal`, `es`), aunque la profundidad real de dicha especialización no está evaluada.
-- Soporte de instrucciones multi-turno según el formato de entrenamiento JSONL; el comportamiento real no está verificado.
-- Tool calling / function calling: no documentado; no disponible.
-- Capacidades de agente o razonamiento multi-paso: no documentadas.
-- Capacidades multilingües: no documentadas (solo se infiere foco en español).
-- Capacidades especiales (visión, audio, thinking mode): no documentadas; las etiquetas think no se mencionan en la model card.
-- No hay evals registrados que respalden ninguna capacidad específica.
+- Generacion de texto conversacional e instructivo: pipeline `text-generation` y etiqueta `instruct`.
+- Aplicacion al dominio legal en castellano: etiquetas `legal` y `es`, orientadas a consultas y redaccion sobre normativa y tematica del BOE.
+- Hereda el formato de conversacion del base MiniCPM5-2B (JSONL con campo `messages`).
+- No hay informacion disponible sobre soporte de tool calling, function calling ni agentes.
+- No hay informacion disponible sobre modos de razonamiento explicito, vision, audio u otras modalidades.
+- No hay informacion disponible sobre capacidades multilingues adicionales al castellano.
 
 ## Casos de uso
 
-- Asistencia en consultas normativas en español: el modelo se puede usar para resumir o explicar fragmentos legales del tipo BOE, dado el dominio declarado, aunque sin evaluación que lo respalde en producción.
-- Prototipado experimental de chatbots legales conversacionales: sirve como punto de partida de bajo coste con ~2,5 B de parámetros, desplegable con transformers o TGI.
-- Generación de borradores de cláusulas o textos administrativos: utilizable para primeras versiones de texto que un revisor humano debe validar.
-- Investigación sobre cadenas de fine-tuning iterativo: el checkpoint documenta el método de merge y la cadena BOE-SHEL, por lo que es útil como referencia metodológica en los repos del autor.
-- Evaluación de técnicas de fusión LoRA en CPU: permite estudiar el impacto del merge sin infraestructura de GPU grande.
-- Integración en pipelines de búsqueda-aumentada (RAG) sobre normativa: el modelo puede recibir contexto recuperado y responder en español; la ventana de contexto exacta no está publicada y debe verificarse.
-- Despliegue en entornos con recursos limitados: por sus ~2,5 B de parámetros es candidato a correr en GPUs de consumo, sujeto a cuantización.
+- Redaccion asistida de borradores legales en castellano: el modelo puede generar esquemas de recursos, alegaciones o resumenes de normativa cuando se le proporciona el texto de referencia, siempre que el contexto disponible lo permita.
+- Clasificacion y etiquetado de fragmentos normativos: para agrupar disposiciones, identificos o secciones por tematica, el modelo puede anadir etiquetas fiables si se ajusta con un conjunto propio de evaluacion.
+- Atencion al ciudadano en un portal sobre el BOE: respuestas a preguntas habituales sobre tramites y normativa, con la salvedad de que el modelo no tiene tolerancia verificable al error legal y necesita validacion humana.
+- Chatbot interno de soporte legal en una organizacion: formulado como primer borrador para que un equipo juridico revise, aprovechando la licencia MIT para integrarlo en herramientas internas.
+- Generacion de datos sinteticos etiquetados: iteraciones adicionales del loop BOE-SHEL pueden reutilizarlo como base para nuevos LoRA sobre temas cercanos (temas 10, 11...) sin partir de cero.
+- Experimentos de investigacion en fine-tunes legales en castellano: como punto de partida para comparar tecnicas de LoRA y fusionado sobre modelos de 2-3B parametros en un solo GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente "sin eval registrado todavía". No se comparan datos numéricos con MMLU, HumanEval, GSM8K ni similares.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card declara explicitamente "sin eval registrado todavia", y no se indican puntuaciones de MMLU, HumanEval, GSM8K ni evaluaciones especificas del dominio legal.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la documentación; por tamaño (~2,5 B de parámetros), en fp16 rondaría los 5-6 GB de pesos, y en cuantización de 4 bits alrededor de 1,5-2,5 GB, siempre que el usuario aplique la cuantización (no viene pre-cuantizado).
-- GPU recomendadas: no especificadas; por escala del modelo son adecuadas GPUs de consumo como RTX 3090/4090 o superiores (A100/H100 sobradas), así como GPU integradas con suficiente memoria, aunque esto no está confirmado por el autor.
-- Cabe en consumer GPU: probablemente sí en GPUs con >=8 GB en fp16 y >=4 GB en cuantización 4-bit; no verificado por el autor.
-- Opciones de despliegue: transformers (`AutoModelForCausalLM`), text-generation-inference (compatible), endpoints compatibles; vLLM es mencionado en la card como parte del flujo del autor. llama.cpp/Ollama requerirían conversión a GGUF, no publicada.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en precision completa (fp16/bf16): en torno a 5 GB para los pesos, mas overhead de activaciones; aproximadamente 6-8 GB en la practica.
+- VRAM con cuantizacion 8-bit: alrededor de 2,5-3,5 GB. Con 4-bit (si se genera con llama.cpp o bitsandbytes): aproximadamente 1,5-2,5 GB.
+- GPU recomendadas: H100, A100 o L40S para despliegue multiusuario; cualquier RTX 3060 12 GB o superior cabe en fp16. En consumer GPU, RTX 4070, RTX 4080, RTX 4090 o RTX 3090 son holgadas; una RTX 3050 8 GB solo cabe en cuantizacion 4-bit.
+- Opciones de despliegue: vLLM (el autor menciona vLLM y un nodo GB10 en el flujo de entrenamiento), transformers con `AutoModelForCausalLM.from_pretrained`, Hugging Face TGI (tag `text-generation-inference`), y llama.cpp/Ollama previa conversion a GGUF, que no se ha publicado en el repositorio.
+- Latencia y throughput: no disponibles, dado que no se publican mediciones.
 
 ## Comparativa con modelos similares
 
-No hay datos de benchmark propios que permitan una comparativa rigurosa. Alternativas de la misma categoría (modelos instruct en español de ~2-3 B de parámetros):
-
-| Modelo | Parametros | Contexto | Rendimiento evaluado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Dominio de fine-tune | Disponibilidad |
 |---|---|---|---|---|---|
-| BOE-SHEL-minicpm5-09-merged-v1 | 2,5 B | no disponible | sin evals | MIT | HF (0 descargas) |
-| Base MiniCPM5-2B (jasonjimnz) | 2,5 B | no disponible | no disponible | no disponible | HF |
-| Otras alternativas legales/es | no disponible | no disponible | no disponible | no disponible | no disponible |
+| BOE-SHEL-minicpm5-09-merged-v1 | 2,5B | no disponible | MIT | Legal en castellano (BOE) | Safetensors en HF |
+| jasonjimnz/MiniCPM5-2B (base) | 2,5B | no disponible | no disponible | Generalista | Safetensors en HF |
+| Modelos instruct legales es de 2-7B | varios | varios | varios | Legal | no disponible en esta informacion |
 
-No se dispone de datos de modelos comparables verificados en la información proporcionada.
+No hay evals que permitan cuantificar la mejora frente al base, por lo que la comparativa se limita a la identidad de red y al ambito de fine-tune declarado por el autor.
 
 ## Limitaciones y advertencias
 
-- Sin evaluaciones publicadas: no hay evidencia de calidad, sesgos ni seguridad; el uso en producción no está justificado.
-- Dataset de entrenamiento privado: no se puede auditar la composición, lo que dificulta detectar sesgos o problemas de licencia en los datos.
-- Dominio legal: existe riesgo elevado de alucinación en citas normativas o legales; cualquier output debe validarse contra fuentes oficiales.
-- Modelo experimental de una cadena iterativa: el autor no documenta estabilidad, versión recomendada ni comparativa con iteraciones anteriores.
-- Licencia MIT: permite uso comercial, pero el modelo base (jasonjimnz/MiniCPM5-2B) puede tener condiciones propias no detalladas aquí; conviene verificar la licencia de la cadena completa antes de producción.
-- Sin información sobre contexto máximo ni idiomas: el rendimiento fuera del español no está garantizado.
-- Card muy escasa: falta documentación de prompts recomendados, parámetros de generación (temperature, top_p) y datos de conversión a GGUF.
-- 0 descargas y 0 likes en el momento de la nota: señales de que el checkpoint es reciente y no ha sido validado por terceros.
+- Riesgo de alucinacion legal: es un modelo de 2,5B parametros sin eval, por lo que no se recomienda usarlo como fuente de respuestas sobre normativa sin revision humana ni citacion documentada.
+- Sesgos conocidos: no se documentan; hereda los sesgos del base MiniCPM5-2B, que tampoco se documentan.
+- Limitaciones de contexto: la longitud de contexto no esta publicada, por lo que no se puede planificar su uso en textos normativos extensos.
+- Restricciones de licencia: MIT, permisiva; el unico caveat es la atribucion si se redistribuye el modelo.
+- Caveat de produccion: el autor publica desde un loop automatico (`train/chain.py`), con datos privados y sin evals. Es de esperar inestabilidad entre iteraciones de la chain y deriva en el comportamiento al acumular LoRA.
+- El modelo no contiene garantia de calidad en el dominio legal; puede emitir citas erroneas de articulos o boletines.
+- El repositorio tiene escaso respaldo comunitario (92 descargas, 0 likes al publicarse), lo que reduce la probabilidad de deteccion de fallos por la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/jasonjimnz/BOE-SHEL-minicpm5-09-merged-v1
+- Repositorio Hugging Face: https://huggingface.co/jasonjimnz/BOE-SHEL-minicpm5-09-merged-v1
 - Modelo base: https://huggingface.co/jasonjimnz/MiniCPM5-2B
-- Script de entrenamiento mencionado en la card: `train/chain.py` (no se incluye URL en la información disponible)
-- Otros enlaces (papers, blogs, repos, demos): no disponibles en la búsqueda.
+- Modelo fundacional MiniCPM: no disponible en la informacion proporcionada
+- Paper, blog, demo o documentacion adicional: no disponibles

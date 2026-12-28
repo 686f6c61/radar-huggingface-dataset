@@ -2,99 +2,101 @@
 
 ## Resumen
 
-`sys1-32k` es un modelo prototipo de 138,5 millones de parámetros desarrollado por CloneTerial, publicado en Hugging Face bajo licencia Apache-2.0. Se trata de un encoder bidireccional derivado de `Alibaba-NLP/gte-multilingual-base` (12 capas, dimensión oculta 768, RoPE) cuyo vocabulario se ha podado de 250.048 a 32.768 tokens, y que se ha ajustado como "reflejo local de System 1" para operar junto a un LLM mayor ("System 2").
+`sys1-32k` es un modelo encoder bidireccional de 138,5 millones de parámetros desarrollado por CloneTerial como fino-ajuste de `Alibaba-NLP/gte-multilingual-base`. Su vocabulario se podó de 250.048 a 32.768 tokens y se entrenó como "reflejo local de System 1": una capa rápida y no autoregresiva que decide si una petición se ejecuta localmente, se busca en web o se escala a un LLM mayor (System 2). No es un generador de texto: es un modelo de extracción de características orientado a enrutado semántico y extracción de spans.
 
-En lugar de generar JSON token a token mediante un decodificador autorregresivo, el modelo comparte un único backbone de encoder entre cuatro cabezas ligeras (`Pass-1 MRL-128`, `Pass-2A Cross-Encoder Rerank`, `Evidential Router K=3` y `Pass-2B Biaffine Span-Pointer`), un índice Matryoshka INT8 residente en VRAM y una compuerta de conformal prediction. Con ello aborda el enrutado semántico de herramientas en tres vías (`LOCAL_EXEC`, `WEB_SEARCH_FIRST`, `ESCALATE_SYS2`), la extracción de argumentos mediante desplazamientos exactos de caracteres —sin alucinación de texto— y el onboarding de herramientas nuevas en tiempo de ejecución sin reentrenamiento.
+La propuesta técnica es inusual porque combina el enrutado (clasificación a tres vías) y la extracción verbatim de argumentos en una misma pasada compartida, devolviendo llamadas de herramienta ejecutables (`tool + args`) mediante offsets de caracteres sobre el prompt. Eso evita la alucinación a nivel de carácter típica de los LLM autoregresivos en JSON y, a la vez, va más allá de los routers de clasificación puros, que solo devuelven una etiqueta y requieren otro modelo para parsear parámetros.
 
-Su relevancia actual radica en que ocupa un espacio de consumo muy bajo: cabe en GPUs de consumo como una GTX 1660 Super de 6 GB de VRAM, con una latencia declarada de 55-74 ms en ese hardware.
+Es relevante para despliegues de agentes locales en hardware de consumo: según el autor, ejecuta el bucle completo `retrieve -> route -> argument extraction` en 52–86 ms sobre una GTX 1660 Super (6 GB de VRAM, 576,7 MB de consumo) y usa un gate conformal selectivo para abstenerse y escalar cuando la confianza es insuficiente. Es un prototipo con 58 descargas y sin verificación independiente de sus métricas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder bidireccional tipo transformer (base `Alibaba-NLP/gte-multilingual-base`, 12 capas, dimensión 768, RoPE) con cuatro cabezas de inferencia |
-| Parámetros totales | 138.497.280 (~138,5 M; podado desde 305,37 M) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | 32.000 tokens (denominación "32k"); el modelo base declara 8K de contexto |
-| Tipos de cuantización | INT8 para el índice Matryoshka MRL-128 residente en VRAM; pesos publicados en safetensors |
-| Idiomas soportados | Indonesio (`id`) e inglés (`en`), incluyendo código cambiado `id`/`en` |
+| Arquitectura | Encoder bidireccional tipo transformer (base GTE, 12 capas, D = 768, RoPE) con cabezas múltiples: Pass-1 MRL-128, Pass-2A cross-encoder rerank, router evidencial (K = 3) y span-pointer biaffine universal |
+| Parametros totales | 138.497.280 (138,5 M; podado desde 305,37 M eliminando 166,87 M de parámetros de embeddings) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Hasta 32.000 tokens (nombre del modelo); el modelo base declara 8K de contexto nativo |
+| Tipos de cuantizacion | No disponible de forma explícita; se menciona representación MRL-128 en INT8 |
+| Idiomas soportados | Indonesio (id) e inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (librería `transformers`) |
+| Formato de pesos | safetensors, con librería transformers y PyTorch (arquitectura GTE) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Alibaba-NLP/gte-multilingual-base` y se somete a un podado de vocabulario canónico Unigram de 250.048 a 32.768 tokens, lo que elimina 166,87 M de parámetros de embeddings. Sobre el backbone compartido se montan cuatro cabezas: un paso `Pass-1 MRL-128` con representaciones Matryoshka de 128 dimensiones, un `Pass-2A` de reordenamiento cross-encoder, un enrutador evidencial (`Evidential Router`, K=3) y un `Pass-2B Biaffine Span-Pointer` de extracción de spans. Además, integra una `Selective Split Conformal Gate` con `alpha = 0,02`, `q_hat = 0,4253` y pesos `w = 0,50/0,35/0,15` para abstenerse y escalar a `WEB_SEARCH_FIRST` o `ESCALATE_SYS2`.
+El modelo parte de `Alibaba-NLP/gte-multilingual-base`, un encoder bidireccional de 12 capas con dimensión oculta de 768, embeddings rotatorios (RoPE) y ~305 millones de parámetros, de los cuales la mayor parte correspondía al vocabulario multilingüe de 250.048 tokens. CloneTerial podó el vocabulario a 32.768 tokens mediante un `tokenizer.json` Unigram canónico, con lo que la matriz de embeddings se reduce drásticamente y el resultado queda en 138,5 M de parámetros. Sobre esa base se añadieron varias cabezas de inferencia que comparten backbone: una pasada 1 de embeddings Matryoshka (MRL-128), una pasada 2A de reordenamiento cross-encoder, un router evidencial con tres clases (probablemente LOCAL_EXEC, WEB_SEARCH_FIRST y ESCALATE_SYS2, según los ejemplos de la model card) basado en aprendizaje profundo evidencial con distribución de Dirichlet, y un cabezal de extracción de spans tipo span-pointer biaffine que devuelve offsets de carácter exactos para construir los argumentos.
 
-Los datasets declarados en la model card son `wikimedia/wikipedia`, `Salesforce/xlam-function-calling-60k`, `AmazonScience/massive-agents`, `PaDaS-Lab/webfaq-v2` y `unimelb-nlp/wikiann`. No se detalla el número exacto de tokens ni si hubo RLHF o DPO. La innovación técnica declarada es la combinación de extracción por offsets exactos de caracteres (`prompt[start:end]`), indexación Matryoshka INT8 en VRAM para registrar herramientas nuevas con `engine.add_tool(...)` sin reentrenar, y la abstención estadísticamente calibrada mediante conformal prediction.
+El entrenamiento combinó datos de Wikipedia (wikimedia/wikipedia), llamadas a funciones (Salesforce/xlam-function-calling-60k), trazas de agentes (AmazonScience/massive-agents), preguntas y respuestas web (PaDaS-Lab/webfaq-v2) y etiquetado de entidades (unimelb-nlp/wikiann). La model card no detalla el número total de tokens ni la composición exacta de mezclas, ni si se aplicó RLHF o DPO; al tratarse de un encoder no autoregresivo, esas técnicas no encajan con el paradigma de entrenamiento. Las innovaciones destacadas son el MRL-128 en INT8, la pasada compartida de extracción evidencial, un gate conformal selectivo de tipo split para abstenerse con garantía estadística, y el span-pointer biaffine universal que permite dar de alta herramientas nuevas en tiempo de inferencia (`engine.add_tool(...)`) sin reentrenar.
 
 ## Capacidades
 
-- Enrutado semántico de herramientas en tres vías (`LOCAL_EXEC`, `WEB_SEARCH_FIRST`, `ESCALATE_SYS2`) mediante cabecera de clasificación.
-- Extracción de spans de argumentos a través de biaffine span-pointer, devolviendo offsets exactos de caracteres para preservar rutas, URLs y flags CLI.
-- Tool calling en modo no autorregresivo: no genera JSON token a token.
-- Onboarding de herramientas nuevas en tiempo de ejecución (`engine.add_tool(...)`) sin reentrenamiento, usando índice Matryoshka INT8 en VRAM.
-- Abstención calibrada mediante compuerta conformal para consultas inciertas o trampas de palabras clave adversarias.
-- Extracción de spans en modo zero-shot sobre herramientas no vistas durante el ajuste.
-- Soporte de `id` e `id`-`en` con inglés cross-lingual; el modelo contempla reentrenamiento para inglés exclusivo.
-- Reordenamiento cross-encoder (`Pass-2A`) de candidatos de herramienta.
+- Enrutado semántico a tres vías de peticiones hacia ejecución local, búsqueda web previa o escalado a un LLM de mayor tamaño.
+- Extracción verbatim de argumentos de herramientas mediante offsets exactos sobre el prompt, preservando rutas con barras mixtas `\` y `/`, URLs, direcciones IP, números y flags de CLI sin errores de carácter.
+- Generación de llamadas de herramienta ejecutables (`tool + args`) en una sola pasada compartida, en lugar de solo etiquetas de sí/no o selección de herramienta.
+- Incorporación de herramientas o workflows MCP nuevos en cero-shot pasando descripciones en texto plano (`engine.add_tool`), sin reentrenamiento ni índices de clase fijos.
+- Rechazo y escalado controlados mediante gate conformal selectivo (split conformal) para consultas inciertas, peticiones generativas o trampas adversariales basadas en palabras clave.
+- Clasificación de la incertidumbre con cabezal evidencial (Dirichlet, K = 3).
+- Multilingüismo limitado a indonesio e inglés, incluidos los casos con mezcla de ambos.
+- No tiene generación de texto libre, visión, audio ni modo de razonamiento extendido: es un modelo `feature-extraction`.
 
 ## Casos de uso
 
-- Asistente de escritorio local: `sys1-32k` actúa como primera capa de decisión que resuelve en decenas de milisegundos comandos sencillos (`cek suhu gpu sama vram skrg brp` → `check_gpu_status`) sin invocar al LLM mayor.
-- Enrutado de herramientas en pipelines de agentes: clasifica la intención en `LOCAL_EXEC`, `WEB_SEARCH_FIRST` o `ESCALATE_SYS2` y delega únicamente los casos escalados a un modelo grande, reduciendo coste y latencia.
-- Extracción fiable de argumentos con rutas de Windows y URLs: la extracción por offsets exactos mantiene literalmente `\`, `/` y flags CLI, algo crítico en comandos de manipulación de ficheros (`move_local_file`, `clean_folder_by_ext`).
-- Registro dinámico de herramientas en producción: nuevas herramientas se añaden al índice en VRAM con `engine.add_tool(...)` sin reentrenar, útil en entornos con catálogo de herramientas cambiante.
-- Defensa frente a inyección por palabras clave: la compuerta conformal rechaza consultas ambiguas o trampas adversariales y las deriva a escalado seguro.
-- Automatización en hardware de consumo: con 55-74 ms de latencia y unos 565-608 MB de VRAM en una GTX 1660 Super, encaja en estaciones de trabajo modestas o equipos de borde que no pueden alojar un LLM grande.
-- Atención al cliente multilingüe `id`/`en` con encaminamiento de consultas a herramientas internas de búsqueda (`PaDaS-Lab/webfaq-v2` en el entrenamiento).
+- Enrutado de peticiones de usuario en un agente local: el modelo decide si la orden debe ejecutarse con una herramienta local, si conviene hacer búsqueda web previa o si hay que delegar en un LLM grande; así se evita cargar el LLM para órdenes simples y se reduce la latencia de extremo a extremo.
+- Ejecución segura de comandos del sistema con argumentos verbatim: peticiones como mover archivos locales o lanzar `ping` a una IP se convierten directamente en una llamada `tool + args` con offsets exactos, sin la alucinación JSON típica de un generador autoregresivo.
+- Asistente de escritorio orientado a privacidad: dado que cabe en 576,7 MB de VRAM y vuelve a reposo en ~17 W en 3 segundos, puede mantener un servicio de reflejo local en una máquina de consumo donde el modelo System 2 solo se invoca ocasionalmente.
+- Incorporación rápida de herramientas MCP sin reentrenar: cualquier tool nueva descrita en texto plano queda disponible de inmediato para enrutado y extracción, útil en entornos de plugins o workflows cambiantes.
+- Automatización de scripting en CLI o administración de servidores: el modelo puede traducir instrucciones en lenguaje natural a comandos con parámetros extraídos literalmente (flags, rutas, IPs), reduciendo errores por reescritura de cadenas.
+- Filtrado previo y guardarraíl de seguridad: gracias al gate conformal selectivo, las peticiones ambiguas o trampas adversariales con palabras clave se rechazan y se envían a un camino seguro, lo que sirve como primera barrera antes de ejecutar comandos.
+- Atención en indonesio e inglés en interfaces mixtas: las interacciones mixtas id/en, habituales en entornos urbanos sudasiáticos y en soporte técnico regional, quedan dentro de los idiomas declarados del modelo.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (no verificados por terceros) según el `model-index` y `fase1_eval_report.json`:
+Resultados declarados por el autor (no verificados de forma independiente, `verified: false` en el model-index):
 
-| Tarea | Conjunto | Métrica | Valor |
+| Tarea | Dataset | Metrica | Valor |
 |---|---|---|---|
-| 3-Way Semantic Tool Routing | sys1-32k Multi-Task Dev Split (`dev`) | Routing Accuracy | 99,71 |
-| 3-Way Semantic Tool Routing | sys1-32k Multi-Task Dev Split (`dev`) | False LOCAL_EXEC Rate (FPR) | 0,00 |
-| Zero-Shot Biaffine Span Extraction | sys1-32k Expanded Spans (Seen + Unseen, `eval_spans`) | Span F1 (All) | 93,07 |
-| Zero-Shot Biaffine Span Extraction | sys1-32k Expanded Spans (Seen + Unseen, `eval_spans`) | Span F1 (Unseen Zero-Shot Tools) | 91,69 |
-| Isolated 48-Seed Golden Set (Gated) | sys1-32k Golden Set (ID/ID-EN, `test`) | Gated Routing Accuracy | 91,67 |
+| Enrutado semantico de herramientas a 3 vias | sys1-32k Multi-Task Dev Split (`dev`) | Routing Accuracy | 99,71 |
+| Enrutado semantico de herramientas a 3 vias | sys1-32k Multi-Task Dev Split (`dev`) | False LOCAL_EXEC Rate | 0,0 |
+| Extraccion de spans biaffine zero-shot | sys1-32k Expanded Spans (Seen + Unseen), split `eval_spans` | Span F1 (All) | 93,07 |
+| Extraccion de spans biaffine zero-shot | sys1-32k Expanded Spans (Seen + Unseen), split `eval_spans` | Span F1 (Unseen Zero-Shot Tools) | 91,69 |
+| Conjunto golden aislado de 48 semillas (gated) | sys1-32k Golden Set (ID/ID-EN), split `test` | Gated Routing Accuracy | 91,67 |
 
-No se han publicado otros resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Las cifras anteriores corresponden a conjuntos propios de julio/autor y aparecen marcadas como `verified: false`.
+No se ofrecen resultados frente a terceros (MMLU, HumanEval, GSM8K y similares no aparecen); el modelo no es generativo y solo se publican métricas propias en ficheros JSON del repositorio (`eval/fase1_eval_report.json`).
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 565-608 MB en el perfil de ejecución profiled del autor, incluyendo índice Matryoshka INT8 en VRAM.
-- GPU recomendadas: el autor ha perfilado sobre GTX 1660 Super (6 GB, arquitectura TU116), con latencia de 55-74 ms.
-- Consumo: retorno a estado idle `P8` (~17 W) en menos de 3 segundos tras la inferencia en el hardware perfilado.
-- Opciones de despliegue: el modelo es compatible con `transformers` y el Hub (`endpoints_compatible`). No se detalla soporte específico para vLLM, llama.cpp, Ollama o TGI.
-- Throughput: no disponible más allá de la latencia citada.
+- VRAM en inferencia según el autor: 576,7 MB en GTX 1660 Super (6 GB) para el flujo completo.
+- Cabe en GPUs de consumo modestas: el autor cita GTX 1660 Super (TU116), y los 138,5 M de parámetros hacen que entre holgadamente en RTX 3050, RTX 3060, RTX 4060 y similares, e incluso en GPUs de 4 GB.
+- Latencia: 52–86 ms por petición en GTX 1660 Super, con retorno a estado P8 (~17 W) en menos de 3 segundos.
+- Throughput estimado: no disponible; la model card no incluye números de peticiones por segundo.
+- Opciones de despliegue: el modelo se sirve con `transformers` (carga safetensors + PyTorch); las cabezas adicionales y el motor de enrutado se describen como parte del propio código del repositorio (`engine.add_tool(...)`, JSON de evaluación). No se menciona soporte oficial en vLLM, llama.cpp, Ollama ni TGI, y al ser un encoder no autoregresivo con cabezales personalizados, esos runtimes habituales no aplican directamente.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas oficiales con modelos alternativos en la información disponible. Como referencias de la misma familia, se puede tener en cuenta el base:
+| Modelo | Parametros | Contexto | Rol | Idiomas | Licencia |
+|---|---|---|---|---|---|
+| CloneTerial/sys1-32k | 138,5 M | 32k | Ruteo + extraccion de argumentos | id, en | Apache-2.0 |
+| Alibaba-NLP/gte-multilingual-base | 305,37 M | 8k | Embedding multilingue | Multilingue | Apache-2.0 (segun su model card) |
+| Routers de clasificacion basados en BERT (p. ej. modelos de tool routing de tipo encoder) | 100–300 M | 512–4k | Solo etiqueta de herramienta | Depende del modelo | Variable |
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| `CloneTerial/sys1-32k` | 138,5 M | 32k (nombre) | Apache-2.0 | Modelo<｜place▁holder▁no▁134｜> prototipo de enrutado y extracción; vocabulario 32.768 |
-| `Alibaba-NLP/gte-multilingual-base` | 305,37 M | 8k | Licencia del modelo base (no disponible en la información) | Modelo base multilingüe GTE; vocabulario 250.048 |
-
-No se dispone de datos de rendimiento de estos modelos en benchmarks comparables en la información proporcionada.
+La model card no compara con alternativas concretas y no publica tablas frente a terceros; por tanto, la unica referencia publicada es el modelo base `gte-multilingual-base` del que procede. No hay otros modelos del mismo autor ni comparativas verificadas en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo etiquetado como `prototype`; los benchmarks no están verificados externamente y provienen de conjuntos propios.
-- Lenguajes limitados a indonesio e inglés (`id`, `en`); no se ha validado su comportamiento en otros idiomas (incluido el castellano).
-- No es un modelo generativo general: no produce texto libre ni JSON autorregresivo; solo clasifica/enruta y extrae spans.
-- Riesgo de alucinación: mitigado por la extracción en offsets exactos, pero la clasificación y el rango de herramientas pueden fallar ante distribuciones de entrada muy alejadas del entrenamiento.
-- Los sesgos heredados del backbone `gte-multilingual-base` y de los datasets mixtos (Wikipedia, XLAM, MASSIVE, WebFAQ-v2, WikiANN) no están evaluados en la model card.
-- Licencia Apache-2.0 en el modelo publicado; las condiciones de los datasets subyacentes no se detallan, por lo que conviene revisar sus respectivas licencias antes de uso comercial.
-- Las métricas de Span F1 y Routing Accuracy se refieren a conjuntos propios y no constituyen garantía en producción.
-- La etiqueta de contexto "32k" en el nombre difiere del contexto 8K del modelo base; no se detalla si el ajuste amplía el contexto efectivo.
+- Es un prototipo en fase 1 (`fase1_eval_report.json`), con 58 descargas, 0 likes y métricas sin verificación independiente; conviene tratar los números declarados con cautela.
+- Modelo no generativo: no responde preguntas abiertas ni genera texto libre; solo clasifica y extrae spans. Usarlo en tareas fuera de su dominio produce salidas sin sentido.
+- Cobertura de idiomas limitada a indonesio e inglés; fuera de esos idiomas la extraccion de spans y el ruteo no tienen garantias.
+- Confianza calibrada (gate conformal selectivo): la precisión cae al 91,67% en el conjunto golden aislado, y el modelo puede abstenerse con frecuencia en consultas ambiguas, lo que traslada la carga al modelo System 2.
+- Riesgos de sesgo derivados de los datasets de entrenamiento (Wikipedia, XLAM, WebFAQ, WikiANN) y de la poda de vocabulario, que elimina cobertura de idiomas y caracteres poco frecuentes.
+- El cero-shot con herramientas nuevas solo es fiable para comandos de un único intento y cuando los argumentos aparecen literalmente en el prompt; el propio autor acota esta capacidad.
+- Licencia Apache-2.0: permite uso comercial con atribuciones y sin garantías; conviene revisar los términos de los datasets de entrenamiento (Salesforce/xlam, AmazonScience/massive-agents, PaDaS-Lab/webfaq-v2) si se redistribuye el modelo.
+- Al ser un modelo de `feature-extraction` con cabezales personalizados, su compatibilidad con pipelines estándar de `transformers` puede ser parcial y requerir código del repositorio.
+- No se publican restricciones de seguridad adicionales; las advertencias sobre trampas adversariales provienen de pruebas propias del autor.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/CloneTerial/sys1-32k
-- Informe de evaluación: https://huggingface.co/CloneTerial/sys1-32k/blob/main/eval/fase1_eval_report.json
-- Nota técnica (indicada en la model card): ./docs/TECHNICAL_NOTE.md
+- Hugging Face: https://huggingface.co/CloneTerial/sys1-32k
 - Modelo base: https://huggingface.co/Alibaba-NLP/gte-multilingual-base
+- Informe de evaluacion citado: https://huggingface.co/CloneTerial/sys1-32k/blob/main/eval/fase1_eval_report.json
+- Nota tecnica referenciada en la model card: `docs/TECHNICAL_NOTE.md` (dentro del repositorio de Hugging Face)
+- README en indonesio referenciado: `./README.id.md` (dentro del repositorio de Hugging Face)
+- Repositorio de codigo del autor, papers o demos adicionales: no disponibles en la informacion proporcionada.

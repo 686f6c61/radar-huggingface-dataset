@@ -17,7 +17,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 426,
+  "downloads_30d": 427,
   "trending_score": 0,
   "parameters": 298103808,
   "parameters_human": "298.1M",
@@ -34,8 +34,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Kuvon-labs/KUTE-300M-V2",
+  "renamed_at": "2026-12-28T02:39:23.880Z",
   "benchmarks": [],
   "sources": [
     {

@@ -2,113 +2,112 @@
 
 ## Resumen
 
-Qwen3-ASR-1.7B-zh-TW-GGUF es la version cuantizada en formato GGUF de Maxkuo/Qwen3-ASR-1.7B-zh-TW, un modelo de reconocimiento automatico del habla (ASR) derivado de Qwen3-ASR-1.7B y ajustado especificamente para mandarin de Taiwan y para cambios de codigo mandarin-ingles (code-switching). Lo publica el usuario Maxkuo y esta pensado para ejecutarse con transcribe.cpp, un runtime de inferencia offline para Windows, Linux y macOS que funciona con o sin GPU.
+Qwen3-ASR-1.7B-zh-TW-GGUF es la distribucion en formato GGUF de Maxkuo/Qwen3-ASR-1.7B-zh-TW, un modelo de reconocimiento automatico del habla basado en Qwen3-ASR-1.7B y ajustado especificamente para mandarin de Taiwan y para habla que alterna entre mandarin y terminos en ingles (code-switching). Lo publica en el Hub el usuario Maxkuo bajo licencia CC-BY-SA-4.0 y esta empaquetado para transcribe.cpp, un motor de transcripcion offline multiplataforma (Windows, Linux y macOS) que funciona con o sin GPU.
 
-El modelo resuelve la transcripcion de voz a texto en escenarios donde el mandarin de Taiwan y la mezcla de mandarin con ingles son frecuentes (reuniones, clases, actas parlamentarias, dictado personal). La relevancia practica de esta version GGUF es que reduce el peso del modelo de 4,08 GB (BF16) a 1,52 GB (Q5_K_M) con una degradacion de la tasa de error inferior a 0,2 puntos porcentuales en la mayoria de conjuntos de prueba, lo que permite desplegarlo en equipos de consumo.
+El empaquetado GGUF resuelve la distribucion del modelo en entornos locales: las variantes van de 1,52 GB (Q5_K_M) a 4,08 GB (BF16), lo que permite ejecutar la transcripcion en equipos sin aceleracion dedicada. El calibrado del propio repositorio indica mejoras frente al Qwen3-ASR-1.7B original en mandarin de Taiwan con terminos en ingles (tasa de error del 8,87 % al 5,46 % en grabaciones de clase de NTUML2021) y una tasa nula de alucinacion sobre grabaciones de silencio frente a un 30,7 % del modelo base.
 
-El modelo tiene 2.038.078.608 parametros (aproximadamente 2,04 mil millones) y se distribuye bajo licencia CC BY-SA 4.0. No es compatible con llama.cpp, Ollama ni LM Studio, ya que estos usan una disposicion de archivo distinta para modelos de audio.
+Es relevante porque existe poca oferta abierta de ASR especificamente orientada al habla de Taiwan y al code-switching mandarin-ingles, y porque la variante GGUF se puede integrar en aplicaciones de dictado y transcripcion completamente offline.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo ASR derivado de Qwen3-ASR-1.7B; arquitectura interna no detallada en la informacion proporcionada) |
-| Parametros totales | 2.038.078.608 (aproximadamente 2,04 mil millones) |
-| Parametros activos | No disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | No disponible |
+| Arquitectura | Modelo de reconocimiento automatico del habla basado en Qwen3-ASR-1.7B (detalles finos no disponibles) |
+| Parametros totales | 2.038.078.608 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | BF16 (4,08 GB), Q8_0 (2,19 GB), Q6_K (1,69 GB), Q5_K_M (1,52 GB) |
-| Idiomas soportados | zh (mandarin de Taiwan), en |
-| Licencia | CC BY-SA 4.0 |
-| Formato de pesos | GGUF (formato especifico de transcribe.cpp; incompatible con llama.cpp, Ollama y LM Studio) |
+| Idiomas soportados | zh (mandarin, con enfasis en mandarin de Taiwan), en |
+| Licencia | cc-by-sa-4.0 |
+| Formato de pesos | GGUF (layout especifico para transcribe.cpp; no compatible con llama.cpp ni Ollama) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base. Se sabe que Qwen3-ASR-1.7B-zh-TW es un ajuste fino de Qwen3-ASR-1.7B orientado a mandarin de Taiwan y a code-switching mandarin-ingles, y que esta version GGUF es una conversion cuantizada del mismo realizada con el script `scripts/convert-qwen3_asr.py` y la herramienta `transcribe-quantize` de transcribe.cpp (commit `fcdf11c`). Solo se modificaron los campos de nombre, autor y licencia durante la conversion.
+La ficha no documenta en detalle la arquitectura interna del modelo base; se sabe que deriva de Qwen3-ASR-1.7B, sobre el que se ha realizado un ajuste fino para mandarin de Taiwan con caracteres tradicionales y para conversacion con alternancia de idioma mandarin-ingles. El repositorio contiene unicamente los pesos cuantizados a GGUF, con variantes BF16, Q8_0, Q6_K y Q5_K_M obtenidas a partir del modelo base Maxkuo/Qwen3-ASR-1.7B-zh-TW.
 
-No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La model card remite a la ficha del modelo a precision completa (Maxkuo/Qwen3-ASR-1.7B-zh-TW) para detalles sobre datos de entrenamiento y conjuntos de prueba.
+No se han publicado en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de tecnicas como RLHF o DPO. El autor si documenta una evaluacion comparativa de las cuantizaciones frente a la version MLX 8-bit, con intervalos de confianza al 95 % sobre un subconjunto de los conjuntos de prueba, lo que aporta trazabilidad del impacto de la cuantizacion (por ejemplo, Q6_K empeora 0,50 puntos en ingles y Q8_0 solo 0,14 puntos en la media de mandarin y code-switching).
 
 ## Capacidades
 
-- Transcripcion de voz a texto (speech-to-text) en mandarin de Taiwan y en ingles.
-- Soporte de code-switching mandarin-ingles, es decir, reconocimiento de enunciados que alternan entre ambos idiomas.
-- Salida en caracteres tradicionales o simplificados (el modelo puede emitir simplificado en algunas entradas; se recomienda convertir con OpenCC `s2tw` si se necesita tradicional).
-- Ejecucion offline en Windows, Linux y macOS, con o sin GPU (backend CUDA para NVIDIA, Vulkan para otras GPU).
-- Integracion con la aplicacion de dictado Handy (probado con Handy 0.10.3 en Windows 11 con GPU NVIDIA).
-- No se mencionan capacidades de tool calling, agentes, vision, audio generativo ni modo de razonamiento extendido.
+- Transcripcion de voz a texto (ASR) en mandarin de Taiwan y en ingles.
+- Manejo de habla con alternancia de idiomas (mandarin-ingles) dentro de la misma frase.
+- Reconocimiento de mandarin leido, conversacional y de dominios especializados (clases universitarias, discurso parlamentario, reuniones).
+- Reduccion de alucinaciones en entradas sin voz: 0 % sobre 153 grabaciones de silencio frente al 30,7 % del modelo base.
+- Ejecucion offline sin conexion y sin GPU en Windows, Linux y macOS mediante transcribe.cpp.
+- Integracion en la aplicacion de dictado Handy (probado con Handy 0.10.3 en Windows 11 con GPU NVIDIA).
+- Soporte de audio mono a 16 kHz (conversion via ffmpeg documentada).
+- Capacidad de salida en caracteres simplificados en algunas entradas; se recomienda conversion con OpenCC (s2tw) para obtener tradicional.
+- No se documentan capacidades de vision, audio bidireccional, tool calling ni agentes.
 
 ## Casos de uso
 
-- Dictado personal offline: el modelo se integra en la aplicacion Handy colocando el archivo GGUF en la carpeta `models` y seleccionandolo en Settings → Models; al ejecutarse en local sin conexion, es adecuado para usuarios que necesitan transcribir voz en equipos sin GPU dedicada gracias a que el archivo Q5_K_M ocupa solo 1,52 GB.
-- Transcripcion de actas parlamentarias: los conjuntos de prueba incluyen Legislative Yuan IVOD con tasas de error de 5,43-5,58 por ciento (sustituciones y eliminaciones), lo que lo hace util para digitalizar sesiones legislativas en mandarin de Taiwan.
-- Digitalizacion de clases universitarias: los conjuntos NTUML2021 (mandarin y code-switching) muestran tasas de error de 4,50-4,70 por ciento en mandarin y 8,29-8,88 por ciento en code-switching, adecuado para transcribir grabaciones de clase con terminologia tecnica en ingles.
-- Procesamiento de audio en centros de atencion al cliente: la tasa de error de 3,58 por ciento en Common Voice 19 zh-TW permite transcribir llamadas y conversaciones en mandarin de Taiwan para analisis de calidad o generacion de actas.
-- Subtitulado y transcripcion de contenido audiovisual en mandarin de Taiwan: el modelo procesa audio WAV a 16 kHz mono (convertido con ffmpeg) y puede integrarse en pipelines de postproduccion para generar subtitulos en caracteres tradicionales.
-- Investigacion en ASR multilingue: al soportar code-switching mandarin-ingles y ofrecer cuatro niveles de cuantizacion con tasas de error medidas, es util como linea base para comparar tecnicas de cuantizacion en modelos de reconocimiento del habla.
-- Transcripcion de reuniones en entornos empresariales de Taiwan: aunque la model card indica que las reuniones no se probaron en este formato, el modelo esta orientado a conversaciones y puede emplearse en grabaciones de reuniones con mezcla de mandarin e ingles.
+- Transcripcion de clases universitarias grabadas en Taiwan con terminologia tecnica en ingles: el ajuste especifico reduce la tasa de error al 5,46 % en NTUML2021 frente al 8,87 % del modelo base, por lo que es adecuado para generar apuntes automaticos.
+- Subtitulado de sesiones parlamentarias (Legislative Yuan IVOD): la tasa de error con sustituciones y eliminaciones es del 5,43–5,58 % segun cuantizacion, suficiente para pipelines de transcripcion legislativa.
+- Dictado offline en escritorio: cargando Q8_0 en Handy o transcribe.cpp, el usuario transcribe voz sin enviar audio a la nube, con proteccion de datos.
+- Atender reuniones multilingues de empresas taiwanesas donde se mezcla mandarin e ingles: el modelo cubre code-switching con un 8,44 % de error en el conjunto ASCEND frente al 10,13 % del modelo base.
+- Generacion de corpus de habla en mandarin de Taiwan desde grabaciones de Common Voice 19: la tasa de error leida es del 3,17 %, adecuada para entrenar o evaluar otros sistemas.
+- Procesamiento por lotes en servidor sin GPU (por ejemplo, servidores Linux old): la variante Q5_K_M (1,52 GB) permite transcripcion offline en CPU con perdida minima en mandarin (0,06 puntos) y algo mayor en ingles.
+- Integracion en aplicaciones de accesibilidad en tiempo real (dictado medico, herramientas para personas con movilidad reducida) mediante la API CLI de transcribe.cpp y el backend CUDA o Vulkan segun disponibilidad.
 
 ## Benchmarks y rendimiento
 
-Las tasas de error se midieron con transcribe.cpp `fcdf11c` y su backend CUDA en una RTX 3060 Ti, una locucion cada vez. La linea base es la version MLX de 8 bits (Maxkuo/Qwen3-ASR-1.7B-zh-TW-mlx-q8) sobre las mismas locuciones. Las tasas de error estan en porcentaje: chino por caracter, ingles por palabra; se ignoran puntuacion y mayusculas, y el simplificado se pliega a tradicional.
+Resultados del modelo original (vLLM, fp8) frente a Qwen3-ASR-1.7B:
 
-| Conjunto de prueba | Locuciones | MLX 8-bit | BF16 | Q8_0 | Q6_K | Q5_K_M |
+| Conjunto de prueba | Qwen3-ASR-1.7B (% error) | Este modelo (% error) |
+|---|---|---|
+| NTUML2021, mandarin de Taiwan con terminos en ingles | 8,87 | 5,46 |
+| Common Voice 19, mandarin de Taiwan leido | 3,75 | 3,17 |
+| ASCEND, code-switching mandarin-ingles | 10,13 | 8,44 |
+| Ingles, media de 3 conjuntos | 16,16 | 14,48 |
+| GigaSpeechBench, mandarin general (12 dominios) | 3,93 | 3,94 |
+
+Resultados de las cuantizaciones GGUF frente a la version MLX 8-bit (transcribe.cpp commit fcdf11c, backend CUDA, RTX 3060 Ti, una emision cada vez):
+
+| Conjunto de prueba | Emisiones | MLX 8-bit | BF16 | Q8_0 | Q6_K | Q5_K_M |
 |---|---|---|---|---|---|---|
 | Common Voice 19 zh-TW | 400 | 3,58 | 3,58 | 3,58 | 3,64 | 3,64 |
-| Legislative Yuan IVOD, sustituciones + eliminaciones | 288 | 5,43 | 5,46 | 5,44 | 5,47 | 5,58 |
-| NTUML2021 lectures, mandarin | 209 | 4,60 | 4,70 | 4,65 | 4,70 | 4,50 |
-| NTUML2021 lectures, code-switching | 188 | 8,53 | 8,70 | 8,88 | 8,29 | 8,59 |
-| ASCEND (code-switching, Hong Kong) | 439 | 8,52 | 8,47 | 8,67 | 8,57 | 8,62 |
-| GigaSpeechBench Mandarin | 400 | 4,00 | 3,85 | 3,87 | 3,94 | 3,87 |
-| Frases en ingles, media de 3 conjuntos | 600 | 13,52 | 13,67 | 13,62 | 14,03 | 13,88 |
+| Legislative Yuan IVOD | 288 | 5,43 | 5,46 | 5,44 | 5,47 | 5,58 |
+| NTUML2021, mandarin | 209 | 4,60 | 4,70 | 4,65 | 4,70 | 4,50 |
+| NTUML2021, code-switching | no disponibles en la ficha | – | – | – | – | – |
 
-Diferencias medias frente a la version MLX de 8 bits (en puntos, intervalo de confianza al 95 por ciento), promedio de mandarin de Taiwan y code-switching:
-
-| Cuantizacion | Diferencia media (puntos) | IC 95% |
-|---|---|---|
-| BF16 | +0,05 | −0,03 a +0,16 |
-| Q8_0 | +0,14 | +0,01 a +0,28 |
-| Q6_K | −0,01 | −0,19 a +0,17 |
-| Q5_K_M | +0,06 | −0,16 a +0,29 |
-
-El ingles se degrada mas con la cuantizacion que el mandarin: Q6_K empeora 0,50 puntos en ingles. Ninguno de los archivos invento una frase sobre 153 silencios reales extraidos de grabaciones de Common Voice, y ninguno entro en bucles de repeticion. No se ofrecen archivos de 4 bits (Q4_K_M) porque en algunos silencios imprimen el marcador interno `<asr_text>` del modelo y el code-switching empeora entre 0,8 y 1,0 puntos.
+En grabaciones de silencio (153), el modelo base alucino una frase en el 30,7 % de los casos (17,6 % con el paquete oficial qwen-asr) y este modelo en el 0 %.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 4,1 GB para BF16, 2,2 GB para Q8_0, 1,7 GB para Q6_K y 1,5 GB para Q5_K_M (tamano del archivo de pesos; el consumo real puede ser ligeramente superior por el estado del runtime).
-- GPU recomendadas: el autor probo con una RTX 3060 Ti usando el backend CUDA; cualquier GPU NVIDIA con al menos 2-4 GB de VRAM libre deberia ser suficiente segun la cuantizacion elegida. Para otras GPU se ofrece el backend Vulkan.
-- Cabe en GPU de consumo: si, con Q8_0, Q6_K o Q5_K_M en tarjetas con 2-4 GB de VRAM; BF16 requiere algo mas de 4 GB.
-- Opciones de despliegue: transcribe.cpp con backend CUDA (NVIDIA) o Vulkan (otras GPU); ejecucion sin GPU en CPU; integracion con la aplicacion Handy. No es compatible con llama.cpp, Ollama ni LM Studio.
-- Latencia y throughput: no se han publicado comparativas de velocidad; el autor indica explicitamente que la velocidad no se comparo.
+- VRAM estimada: entre 1,5 GB (Q5_K_M) y 4,1 GB (BF16), mas el overhead de transcribe.cpp.
+- GPU recomendadas: RTX 3060 Ti (medida en los benchmarks y suficiente para Q8_0); cualquier GPU NVIDIA con CUDA o GPU compatible con Vulkan.
+- Cabe en GPU de consumo: si, en tarjetas de 4 GB o mas de VRAM en Q5_K_M/Q6_K/Q8_0; BF16 requiere 6 GB o mas para operar con comodidad.
+- Despliegue: transcribe.cpp (CLI), la aplicacion Handy; no es compatible con llama.cpp, Ollama ni TGI por el layout especifico del GGUF. Existe una version alternativa en Qwen3-ASR-1.7B-zh-TW-llama.cpp-GGUF para esos entornos.
+- Latencia y throughput: los benchmarks se realizaron en RTX 3060 Ti una emision cada vez; el autor no publica cifras de velocidad (RTF) en la informacion disponible.
+- CPU: el motor funciona sin GPU, aunque no se han publicado mediciones de rendimiento en CPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de otros modelos de ASR en la informacion proporcionada para realizar una comparativa cuantitativa. La unica referencia interna es la version MLX de 8 bits del mismo modelo (Maxkuo/Qwen3-ASR-1.7B-zh-TW-mlx-q8), usada como linea base en los benchmarks anteriores.
-
-| Modelo | Parametros | Contexto | Rendimiento (referencia) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-ASR-1.7B-zh-TW-GGUF (este modelo) | 2,04 mil millones | No disponible | Tasas de error de 3,58 a 13,88 por ciento segun conjunto | CC BY-SA 4.0 | Hugging Face, formato GGUF para transcribe.cpp |
-| Qwen3-ASR-1.7B-zh-TW-mlx-q8 | 2,04 mil millones (aproximado) | No disponible | Linea base de los benchmarks (MLX 8 bits) | No disponible en la informacion proporcionada | Hugging Face, formato MLX |
-| Qwen3-ASR-1.7B-zh-TW (precision completa) | 2,04 mil millones | No disponible | No disponible en la informacion proporcionada | No disponible en la informacion proporcionada | Hugging Face |
+| Qwen3-ASR-1.7B-zh-TW-GGUF (este) | 2.038.078.608 | no disponible | 5,46 % en NTUML2021; alucinacion 0 % en silencio | cc-by-sa-4.0 | GGUF, transcribe.cpp |
+| Qwen3-ASR-1.7B (base oficial) | 1,7B (no se detalla en la ficha) | no disponible | 8,87 % en NTUML2021; 30,7 % de alucinacion en silencio | no disponible en la ficha | original + version qwen-asr |
+| Qwen3-ASR-1.7B-zh-TW-mlx-q8 | 1,7B | no disponible | Ligeramente inferior al GGUF Q8_0 (3,58 vs 3,58, 4,60 vs 4,65) | no disponible en la ficha | MLX |
+| Maxkuo/Qwen3-ASR-1.7B-zh-TW-llama.cpp-GGUF | 1,7B | no disponible | No publicado | no disponible en la ficha | GGUF para llama.cpp/Ollama |
 
 ## Limitaciones y advertencias
 
-- El modelo puede emitir caracteres simplificados en algunas entradas; si se necesita tradicional, hay que convertir la salida con OpenCC (`s2tw`).
-- El ingles se degrada mas que el mandarin con la cuantizacion: Q6_K empeora 0,50 puntos en ingles respecto a la version MLX de 8 bits.
-- No se ofrecen archivos de 4 bits (Q4_K_M) porque en algunos silencios imprimen el marcador interno `<asr_text>` del modelo y el code-switching empeora entre 0,8 y 1,0 puntos.
-- Los archivos no funcionan con llama.cpp, Ollama ni LM Studio, que usan una disposicion de archivo distinta para modelos de audio.
-- La velocidad no se comparo y las reuniones no se probaron en este formato.
-- La licencia CC BY-SA 4.0 exige atribucion y compartir bajo la misma licencia las obras derivadas; es necesario revisar las implicaciones para uso comercial y distribucion de productos derivados.
-- Los conjuntos de prueba son subconjuntos muestreados de los usados en la ficha del modelo a precision completa, por lo que los numeros no son directamente comparables con los de esa ficha.
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion en otros idiomas ni limitaciones de contexto.
+- Licencia CC-BY-SA-4.0: obliga a atribucion y a compartir bajo la misma licencia cualquier obra derivada; el uso comercial exige revisar la compatibilidad de las clausulas ShareAlike.
+- Riesgo de alucinacion: aunque se reduce a 0 % en grabaciones de silencio segun los datos del autor, este dato corresponde al modelo base en vLLM fp8; no se ha verificado de forma independiente en todas las cuantizaciones y entornos.
+- El modelo puede emitir caracteres simplificados en algunas entradas; sin conversion con OpenCC (s2tw) la salida no sera tradicional.
+- Los idiomas soportados son exclusivamente zh y en; no hay soporte para otras lenguas aunque Qwen3-ASR-1.7B las cubra.
+- Los resultados de benchmarks son subconjuntos de los conjuntos de prueba del modelo completo y no son directamente comparables con ellos, tal como advierte el autor.
+- La compatibilidad es limitada al ecosistema transcribe.cpp: no funciona en llama.cpp ni Ollama, lo que reduce las opciones de despliegue.
+- Solo se ha probado Q8_0 en Handy 0.10.3 con Windows 11 y GPU NVIDIA; no hay pruebas documentadas en macOS o Linux con Handy.
+- No se han publicado detalles sobre sesgos, datos de entrenamiento ni contexto maximo del modelo base, lo que dificulta evaluar su comportamiento en produccion.
+- El ajuste esta orientado a mandarin de Taiwan; puede comportarse peor en mandarin de otros paises o en ingles general (en el conjunto de ingles la tasa de error sigue siendo del 14,48 %).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-GGUF
-- Modelo base a precision completa: https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW
-- Version MLX de 8 bits (linea base): https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-mlx-q8
-- Repositorio transcribe.cpp: https://github.com/handy-computer/transcribe.cpp
-- Aplicacion Handy: https://github.com/cjpais/Handy
-- Licencia CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
-- Archivo BF16: https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-GGUF/resolve/main/Qwen3-ASR-1.7B-zh-TW-BF16.gguf
-- Archivo Q8_0: https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-GGUF/resolve/main/Qwen3-ASR-1.7B-zh-TW-Q8_0.gguf
-- Archivo Q6_K: https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-GGUF/resolve/main/Qwen3-ASR-1.7B-zh-TW-Q6_K.gguf
-- Archivo Q5_K_M: https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-GGUF/resolve/main/Qwen3-ASR-1.7B-zh-TW-Q5_K_M.gguf
+- Repositorio GGUF: https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-GGUF
+- Modelo base: https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW
+- Version llama.cpp/Ollama: https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-llama.cpp-GGUF
+- Version MLX 8-bit: https://huggingface.co/Maxkuo/Qwen3-ASR-1.7B-zh-TW-mlx-q8
+- transcribe.cpp: https://github.com/handy-computer/transcribe.cpp
+- Handy (app de dictado): https://github.com/cjpais/Handy
+- Demo en navegador: https://huggingface.co/spaces/Maxkuo/taiwan-mandarin-asr-comparison

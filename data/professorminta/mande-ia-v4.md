@@ -1,81 +1,101 @@
 # Professorminta/mande-ia.v4
 
 ## Resumen
-Mande-IA v4 es un asistente conversacional para Mali, desarrollado por Issa Minta (Minta Services), que responde en bambara (bamanankan), frances e ingles y puede ejecutarse completamente offline en un ordenador personal. No es un modelo entrenado desde cero, sino la base meta-llama/Llama-3.1-8B-Instruct configurada mediante un system prompt propio, unos parametros de generacion ajustados (temperatura 0,5, penalizacion de repeticion 1,1) y una ventana de contexto de 8192 tokens. Su relevancia esta en el nicho: cubre una de las lenguas africanas con menos recursos naturales para LLM, con un enfoque deliberado de frases cortas, vocabulario sencillo y ejemplos locales; no se declara un proceso de finetune con pesos modificados mas alla del ajuste de configuracion.
 
-El modelo se distribuye principalmente como pesos gestionados por Ollama (comando `ollama run professor-minta/mande-ia.v4`), aproximadamente 5 GB de descarga y 8 GB de RAM minima (16 GB recomendados). El repositorio de Hugging Face contiene la descripcion, el Modelfile y referencias al ecosistema (v3 con base Llama 3.2 3B, dataset lexico de bambara, Space de prueba y curso en linea). Existe un hermano "v3" mas ligero (~2 GB) para equipos antiguos.
+Mande-IA v4 es un asistente conversacional creado por Professor Issa Minta (Minta Services, Malí) orientado a responder en bambara (bamanankan), francés e inglés, con especial enfasis en el contexto maliense. No es un modelo entrenado desde cero: se distribuye como una configuracion de Ollama sobre `meta-llama/Llama-3.1-8B-Instruct`, con un system prompt especifico de Mande-IA, una respuesta de ejemplo y parametros de generacion ajustados (temperatura 0.5, contexto de 8192 tokens y penalizacion de repeticion 1.1).
+
+Su relevancia reside en el enfoque de despliegue: un asistente para lenguas africanas de bajos recursos que funciona completamente offline, con una descarga de unos 5 GB y un requisito minimo de 8 GB de RAM (16 GB recomendados). El autor indica explicitamente que el modelo aun no ha sido fine-tuneado y que el ajuste con datos propios en bambara es el siguiente paso, por lo que las capacidades en esa lengua provienen del prompt y no de un entrenamiento adicional.
+
+La ficha se publica en Hugging Face con 0 descargas y 0 likes en el momento de la consulta, con fecha de creacion del 24 de diciembre de 2026 y ultima actualizacion del 27 de diciembre de 2026.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base: Llama 3.1 8B Instruct) |
-| Parametros totales | ~8 mil millones (heredados del modelo base) |
+| Arquitectura | Transformer decoder-only (heredada de Llama 3.1 8B Instruct) |
+| Parametros totales | 8.000 millones (8B) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 8192 tokens (configuracion declarada en el model card) |
-| Tipos de cuantizacion | No disponible (los pesos se sirven via Ollama; el autor no publica la lista de variantes) |
-| Idiomas soportados | Bambara (bamanankan, bm), frances (fr), ingles (en) |
-| Licencia | Llama 3.1 Community License (llama3.1) |
-| Formato de pesos | No disponible en Hugging Face (distribucion via Ollama; el repositorio aporta Modelfile y pagina descriptiva) |
+| Longitud de contexto | 8192 tokens (segun configuracion de generacion del autor) |
+| Tipos de cuantizacion | No disponible; la distribucion via Ollama implica cuantizacion GGUF del orden de 5 GB |
+| Idiomas soportados | Bambara (bm), frances (fr), ingles (en) |
+| Licencia | Llama 3.1 Community License |
+| Formato de pesos | No disponible en el repositorio de Hugging Face; la distribucion oficial es via Ollama (GGUF) |
+| Modelo base | meta-llama/Llama-3.1-8B-Instruct |
+| Pipeline | text-generation |
+| Autoria | Professorminta (Professor Issa Minta, Minta Services, Mali) |
 
 ## Arquitectura y entrenamiento
-La arquitectura subyacente es la de Llama 3.1 8B Instruct de Meta: un transformer decoder-only con 8 mil millones de parametros, RoPE, GQA y 8192 tokens de ventana de contexto en la configuracion oficial. Mande-IA v4 no publica detalles de finetune adicional con datos propios: segun el model card, el modelo se construye sobre el modelo base aplicando un system prompt de Mande-IA y unos ajustes de generacion concretos (temperatura 0,5, contexto de 8192 tokens, penalizacion de repeticion 1,1), materializados en el Modelfile incluido en el repositorio.
 
-No hay informacion sobre volumen de tokens de entrenamiento, composicion del dataset, uso de RLHF/DPO ni innovaciones tecnicas especificas. La model card aparecen etiquetas `base_model:finetune`, pero sin detalle sobre el procedimiento. El autor mantiene paralelamente un dataset lexico de bambara (mande-ia-bambara-lexicon) que se sugiere como substrato para mejoras futuras del dominio bambara-hablante.
+La arquitectura es la de Llama 3.1 8B Instruct, un transformer decoder-only de 8.000 millones de parametros desarrollado por Meta. Mande-IA v4 no modifica los pesos: el autor lo describe como una configuracion (Modelfile) que anade un system prompt de Mande-IA, una respuesta de ejemplo y ajustes de generacion (temperatura 0.5, ventana de 8192 tokens, repeat penalty 1.1). El repositorio de Hugging Face aloja el `Modelfile` que define esta configuracion.
+
+No se ha realizado fine-tuning sobre datos en bambara en esta version; el autor lo senala como el siguiente paso del proyecto. No hay informacion disponible en la documentacion consultada sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre el uso de RLHF o DPO en el modelo base. Tampoco se documentan innovaciones tecnicas propias (decodificacion especulativa, atencion lineal, etc.). El proyecto mantiene un dataset publico asociado, `Professorminta/mande-ia-bambara-lexicon`, destinado a la recoleccion y revision de datos en bambara.
 
 ## Capacidades
-- Generacion de texto y conversacion multi-turno en bambara, frances e ingles, ajustandose al idioma del mensaje del usuario.
-- System prompt orientado a frases cortas, vocabulario sencillo y ejemplos contextualizados en Mali.
-- Tolerancia a mensajes escritos de forma rapida o sin tildes (p. ej. "bjr", "slt", "i ni ce") segun el model card.
-- Rechazo explicito cuando no sabe algo ("dice que no sabe en lugar de inventar") como comportamiento esperado.
-- Ejecucion offline mediante Ollama, sin necesidad de conexion a internet tras la descarga inicial.
-- Hereda las capacidades generales de Llama 3.1 8B Instruct (codigo, razonamiento, tool calling en la base), aunque el model card no las documenta especificamente para esta variante.
+
+- Generacion de texto conversacional en bambara, frances e ingles, respondiendo en el idioma del mensaje del usuario.
+- Estilo didactico: explica lecciones paso a paso como un profesor y plantea tres preguntas de comprobacion de comprension.
+- Redaccion estructurada: propone planes numerados para informes y tesis.
+- Tolerancia a entradas informales: comprende mensajes escritos rapidamente y sin acentos (por ejemplo, «bjr», «slt», «i ni ce»).
+- Uso de frases cortas, vocabulario sencillo y ejemplos propios de Mali.
+- Comportamiento de abstenccion: indica cuando no sabe algo, por ejemplo precios actuales, en lugar de inventar.
+- Generacion de texto en general heredada de Llama 3.1 8B Instruct (razonamiento, codigo, matematicas), aunque el autor no documenta capacidades especificas de tool calling, agentes o vision en esta version.
+- Modo offline: no requiere conexion a internet tras la descarga.
 
 ## Casos de uso
-- Asistentes comunitarios para zonas con conectividad intermitente: el modelo puede desplegarse en local con Ollama y usarse en centros de informacion, escuelas o puestos administrativos sin internet, atendiendo consultas en bambara y frances.
-- Educacion en lengua materna: apoyo a estudiantes y docentes de Mali con explicaciones sencillas y ejemplos locales; la configuracion de frases cortas y vocabulario simple reduce la barrera linguistica frente a un LLM generico.
-- Atencion al publico bilingue en administracion publica: gestion de consultas de primer nivel en frances y bambara (horarios, tramites basicos, orientacion) con la salvedad de que no conoce informacion actualizada en tiempo real.
-- Traduccion de apoyo frances-bambara: uso como borrador en traducciones informales o correccion de mensajes entre hispanohablantes funcionales en frances y hablantes de bambara, validando siempre con hablantes nativos.
-- Aplicaciones de mensajeria offline (SMS, tactil, clase): integracion via Ollama en clientes locales o redes locales para entornos con ancho de banda limitado.
-- Investigacion y aprendizaje en IA para lenguas africanas: base de partida accesible (8B, ~5 GB) para proyectos academicos de evaluacion en lenguas mande y para construir finetunes especificos.
-- Prototipado de asistentes de voz o imagen: la version online (ia.mintaservices.com) expone voz, fotos y llamadas; el usuario puede desarrollar integraciones similares partiendo de este modelo local.
+
+- Educacion offline en escuelas y zonas rurales de Mali: el modelo puede usarse desde un ordenador sin conexion para explicar materias paso a paso y verificar la comprension con preguntas, gracias a su estilo docente y a la ventana de 8192 tokens.
+- Apoyo a estudiantes universitarios en la redaccion de informes y tesis: propone planes numerados y estructuras de seccion, con la opcion de responder en frances o bambara segun el idioma del alumno.
+- Atencion a usuarios poco familiarizados con el frances escrito: al tolerar mensajes abreviados y sin acentos («bjr», «slt»), reduce la friccion en consultas informales en contextos administrativos o de servicios.
+- Difusion de contenidos bilingues en organizaciones locales: traduccion y reformulacion de mensajes entre bambara, frances e ingles con vocabulario sencillo y ejemplos locales.
+- Formacion en alfabetizacion digital y modelos de IA: el proyecto incluye un modulo de curso (Minta Academy, modulo 8) para instalar Ollama y construir un asistente propio, usando este modelo como ejemplo practico.
+- Despliegue en entornos con hardware modesto y sin internet: con 8 GB de RAM minimos y una descarga de unos 5 GB, puede ejecutarse en portatiles convencionales, lo que facilita su uso en contextos con conectividad intermitente.
+- Base para investigacion en lenguas africanas de bajos recursos: el `Modelfile` y el dataset `mande-ia-bambara-lexicon` sirven como punto de partida para fine-tuning y evaluacion en bambara.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: aproximadamente 5 GB en cuantizacion Q4 (la descarga de Ollama declarada) para el modelo de 8B; las variantes en mayor precision requieren entre 8 y 16 GB si se ejecutan en GPU, pero el autor documenta sobre todo el requisito de RAM.
-- Memoria del sistema: 8 GB de RAM como minimo y 16 GB recomendados segun el model card; ejecucion CPU viable.
-- GPU recomendadas: no disponibles en el model card; por tamano del modelo base (8B) cabe holgadamente en RTX 4090, A100, H100 o tarjetas de gama media con cuantizacion Q4.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas de VRAM en cuantizacion Q4 (RTX 3060/4060/4070/4090, entre otras) o incluso en CPU con RAM suficiente.
-- Opciones de despliegue: Ollama (`ollama run professor-minta/mande-ia.v4`) como via oficial. Otras herramientas (llama.cpp, vLLM, TGI) no aparecen documentadas para esta variante.
-- Latencia y throughput: no disponibles.
+
+- Memoria: 8 GB de RAM como minimo; 16 GB recomendados, segun la model card.
+- Tamano de descarga: aproximadamente 5 GB (una sola vez).
+- VRAM estimada para inferencia: no disponible de forma explicita; una cuantizacion GGUF de unos 5 GB encaja en GPUs consumer con 8 GB de VRAM o mas, aunque la model card no detalla requisitos de GPU.
+- GPU recomendadas: no disponibles. El proyecto esta pensado para ejecucion via Ollama en CPU o GPU, sin recomendaciones de modelo concretas.
+- Opciones de despliegue: Ollama es el metodo documentado (`ollama run professor-minta/mande-ia.v4`). No se mencionan vLLM, llama.cpp directo ni TGI, aunque al ser un GGUF sobre Llama 3.1 8B son tecnicamente aplicables; no hay datos publicados al respecto.
+- Latencia y throughput estimados: no disponibles.
+- Funcionamiento offline: si, tras la descarga inicial.
 
 ## Comparativa con modelos similares
-| Modelo | Base | Parametros | Contexto | Idiomas | Licencia | Distribucion |
-|---|---|---|---|---|---|---|
-| Mande-IA v4 | Llama 3.1 8B Instruct | ~8B | 8192 tokens | bm, fr, en | Llama 3.1 Community | Ollama (~5 GB) |
-| Mande-IA v3 | Llama 3.2 3B Instruct | ~3B | No disponible | bm, fr, en (segun model card v3) | Llama 3.2 (no confirmada en ficha) | Ollama (~2 GB) |
-| Llama 3.1 8B Instruct (base) | - | 8B | 8192 (oficial) | Multilingue general (sin enfoque especifico en bm) | Llama 3.1 Community | Hugging Face, Ollama y otras |
-| LLM generico en bambara | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Mande-IA v4 | 8B | 8192 tokens | bm, fr, en | Llama 3.1 Community License | Ollama, Hugging Face |
+| Mande-IA v3 | 3B (Llama 3.2 3B Instruct) | No disponible | bm, fr, en | No disponible en la informacion; por base, licencia Llama 3.2 | Ollama, Hugging Face, Space de chat |
+| Llama 3.1 8B Instruct | 8B | 131072 tokens (modelo base) | Multilingue (sin bambara documentado) | Llama 3.1 Community License | Hugging Face, Ollama, vLLM |
+
+La diferencia principal frente al modelo base es el prompt y la orientacion cultural en bambara, no los pesos; frente a v3, v4 ofrece un modelo base mayor (8B frente a 3B) a cambio de descarga y memoria superiores. No se dispone de datos de rendimiento comparativo en benchmarks.
 
 ## Limitaciones y advertencias
-- El bambara del modelo "todavia esta mejorando y puede contener errores", segun el propio autor; se recomienda revision humana en produccion.
-- No hay datos publicados de evaluacion en bambara ni comparativa con otros modelos; el rendimiento real en ese idioma debe validarse con hablantes nativos.
-- Modo offline: no conoce noticias, meteo ni precios actuales; cualquier consulta que dependa de informacion en tiempo real requerira herramientas o datos externos.
-- Riesgo de alucinacion presente como en cualquier LLM de 8B; el model card advierte explicitamente de consultar profesionales en temas de salud, dinero o legales.
-- Licencia Llama 3.1 Community License: uso comercial permitido bajo las condiciones de Meta (incluida la clausula de usuarios mensuales y los requisitos de atribucion); no es una licencia permisiva tipo Apache.
-- Los repositorios en Hugging Face no alojan pesos en safetensors: la unica distribucion verificada es Ollama, lo cual limita la portabilidad a otros runtimes.
-- Sin informacion sobre sesgos especificos, seguridad, filtros de contenido ni procedimiento de evaluacion; en entornos regulados o con poblaciones vulnerables conviene anadir guardrails.
-- No hay registro publico de la cuantizacion, del proceso de entrenamiento ni de la procedencia de los datos de ajuste, mas alla del system prompt y los parametros de generacion.
+
+- El bambara aun esta en desarrollo y puede contener errores; el autor solicita contribuciones en data.mintaservices.com.
+- No es un modelo fine-tuneado: las capacidades en bambara dependen del prompt y la respuesta de ejemplo, no de entrenamiento adicional.
+- Modo offline: no conoce noticias, el tiempo meteorologico ni precios actuales.
+- Riesgo de alucinacion: el autor advierte de que puede equivocarse y recomienda consultar con un profesional en temas de salud, dinero o legales.
+- Sesgos conocidos: no documentados en la model card; al heredar los pesos de Llama 3.1 8B Instruct, arrastra los sesgos del modelo base.
+- Restricciones de licencia: Llama 3.1 Community License; uso comercial sujeto a los terminos de dicha licencia, no a una licencia permisiva como Apache 2.0 o MIT.
+- Advertencia de produccion: el modelo se publica con 0 descargas y 0 likes, sin evaluaciones independientes publicadas; conviene validar su comportamiento en bambara antes de un despliegue real.
+- Los pesos no se alojan en el repositorio de Hugging Face; la ejecucion oficial es via Ollama, lo que condiciona la integracion con otros servidores de inferencia.
 
 ## Enlaces
-- Repositorio principal en Hugging Face: https://huggingface.co/Professorminta/mande-ia.v4
-- Pagina en Ollama: https://ollama.com/professor-minta/mande-ia.v4
-- Version v3: https://huggingface.co/Professorminta/mande-ia.v3
-- Space de demostracion (Mande-IA Chat): https://huggingface.co/spaces/Professorminta/mande-ia-chat
-- Dataset de bambara: https://huggingface.co/datasets/Professorminta/mande-ia-bambara-lexicon
-- Codigo fuente: https://github.com/Professor-minta/Mande-IA
-- Version online (voz, fotos, llamadas): https://ia.mintaservices.com
-- Curso/autor: https://mintaservices.com y https://mintaservices.com/academy/08-ollama-mande-ia.html
-- Sitio de datos para mejorar el bambara: https://data.mintaservices.com
-- Licencia Llama 3.1: https://www.llama.com/llama3_1/license/
+
+- [Modelo en Hugging Face](https://huggingface.co/Professorminta/mande-ia.v4)
+- [Version v3 del modelo](https://huggingface.co/Professorminta/mande-ia.v3)
+- [Mande-IA Chat (Space)](https://huggingface.co/spaces/Professorminta/mande-ia-chat)
+- [Dataset de lexico en bambara](https://huggingface.co/datasets/Professorminta/mande-ia-bambara-lexicon)
+- [Pagina en Ollama](https://ollama.com/professor-minta/mande-ia.v4)
+- [Repositorio de codigo en GitHub](https://github.com/Professor-minta/Mande-IA)
+- [Version online (voz, fotos, llamadas)](https://ia.mintaservices.com)
+- [Minta Services](https://mintaservices.com)
+- [Curso: Minta Academy, modulo 8](https://mintaservices.com/academy/08-ollama-mande-ia.html)
+- [Licencia Llama 3.1 Community License](https://www.llama.com/llama3_1/license/)
+- [Recogida y revision de datos en bambara](https://data.mintaservices.com)

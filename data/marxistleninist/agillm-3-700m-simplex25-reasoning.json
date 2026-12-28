@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "MarxistLeninist/AGILLM-3-700M-Simplex25-Reasoning",
+  "slug": "marxistleninist-agillm-3-700m-simplex25-reasoning",
+  "author": "MarxistLeninist",
+  "url": "https://huggingface.co/MarxistLeninist/AGILLM-3-700M-Simplex25-Reasoning",
+  "created_at": "2026-12-27T08:10:23.000Z",
+  "updated_at": "2026-12-27T10:12:55.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "agillm-3",
+    "reasoning",
+    "simplex-25",
+    "rattle",
+    "looped-transformer",
+    "lora",
+    "merged",
+    "en",
+    "base_model:ScAGI/AGILLM-3-v21-2x700M-MoE",
+    "base_model:adapter:ScAGI/AGILLM-3-v21-2x700M-MoE",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "ScAGI/AGILLM-3-v21-2x700M-MoE",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

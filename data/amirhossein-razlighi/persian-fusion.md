@@ -2,99 +2,94 @@
 
 ## Resumen
 
-Persian Fusion es un conjunto de dos adaptadores LoRA (checkpoints A y B) para el modelo de difusion texto-a-imagen Qwen-Image-2.1, desarrollado por AmirHossein-razlighi. Su proposito es resolver un problema concreto: la generacion de texto persa correcto dentro de imagenes generadas, un escenario donde los modelos de difusion generalistas fallan con frecuencia al renderizar la grafia arabe-persa y sus formas ligadas. El checkpoint A cubre texto persa cotidiano sobre papel y en escenas (rotulos, carteles), mientras que el checkpoint B anade caligrafia Nastaliq de poesia persa con estetica de manuscrito.
+Persian Fusion es un conjunto de adaptadores LoRA para el modelo de generacion de imagenes Qwen-Image-2.1, desarrollado por AmirHossein-razlighi, cuyo objetivo es renderizar texto en persa (farsi) de forma correcta dentro de imagenes generadas. El proyecto cubre dos casos diferenciados: escritura persa cotidiana en papel y escenas (checkpoint A), y caligrafia de poesia persa con estilo de manuscrito (checkpoint B).
 
-El modelo base es Qwen-Image-2.1, un transformer de difusion para text-to-image; los adaptadores son LoRA de rango 32 (A) y rango 64 (B). El repositorio ocupa aproximadamente 0,6 GB e incluye ademas dos lectores CNN + BiLSTM + CTC empleados para clasificar y ordenar los intentos generados por legibilidad. La licencia es la Qwen Research License, de uso exclusivamente no comercial.
+El modelo resuelve un problema conocido de los modelos text-to-image: la representacion deficiente de alfabetos no latinos, especialmente el persa con su escritura ligada y sus formas contextuales de las letras. Para ello emplea adaptadores de bajo rango (rank 32 para A, rank 64 para B) sobre la base Qwen-Image-2.1, que se pueden apilar en inferencia (B sobre A).
 
-Es relevante para quienes necesitan renderizar tipografia persa fiable en pipelines de generacion de imagen, un nicho poco cubierto por los modelos generalistas. No es un modelo de lenguaje ni un sistema de razonamiento: es un adaptador de generacion de imagen especializado en escritura persa.
+Es relevante ahora porque propone una metodologia practica para el renderizado de texto en modelos de difusion: entrenamiento con subtitulos que incluyen el texto letra por letra en sus formas unidas, lectores CNN+BiLSTM+CTC para clasificar intentos y seleccionar los mejores, y un paquete de codigo abierto que automatiza la generacion y el ranking. Su uso es exclusivamente no comercial bajo licencia Qwen Research.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer de difusion (Qwen-Image-2.1); checkpoints A (rango 32) y B (rango 64) |
-| Parametros totales | no disponible (adaptadores LoRA; el modelo base Qwen-Image-2.1 no reporta cifra en la informacion disponible) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (text-to-image; sin ventana de contexto de tokens) |
-| Tipos de cuantizacion | no disponible; inferencia en bfloat16 segun el ejemplo de la model card |
-| Idiomas soportados | persa (fa); solo escritura persa |
-| Licencia | Qwen Research License (uso no comercial; obligacion de mostrar "Built with Qwen") |
-| Formato de pesos | safetensors (pytorch_lora_weights.safetensors); lectores en .pt |
-| Modelo base | Qwen/Qwen-Image-2.1 |
-| Libreria | diffusers |
-| Tamano del repositorio | ~0,6 GB |
-| Resoluciones recomendadas | A: 1024 x 1024; B: 1600 x 640 (hemistiquio), 1344 x 768 (verso) |
-| Pasos de inferencia | 40 |
+| Arquitectura | Adaptadores LoRA sobre Qwen-Image-2.1 (modelo de difusion text-to-image) |
+| Parametros totales | No disponible (peso del repo: 0.6 GB, incluye checkpoints y lectores) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (no aplica a modelos de difusion; ventana de prompt no especificada) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Persa (fa) |
+| Licencia | Qwen Research License Agreement (uso no comercial, atribucion "Built with Qwen") |
+| Formato de pesos | safetensors (LoRA) y .pt (lectores CNN+BiLSTM+CTC) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA acoplado a Qwen-Image-2.1, un pipeline de difusion texto-a-imagen. El checkpoint A (rango 32) se entreno durante unas 60.000 renderizaciones grandes y centradas de texto persa con fuentes OFL, con leyendas que incluian el texto tambien letra a letra en sus formas ligadas, muestreo de timesteps logit-normal y 8.500 pasos partiendo de una etapa previa; lleva incorporada una fuerza de 0,7 y se carga a 1,0. El checkpoint B (rango 64) se entreno sobre A ya fusionado durante 8.000 pasos y unas 47.500 lineas, combinando lineas reales de manuscrito con su texto exacto y renderizaciones sinteticas de caligrafia sobre textura de papel real.
+El proyecto se compone de dos adaptadores LoRA que se aplican sobre Qwen-Image-2.1 mediante `diffusers`. El checkpoint A tiene rank 32, con fuerza 0.7 incorporada en el entrenamiento (se carga a fuerza 1.0), y se entrena durante 8.500 pasos sobre aproximadamente 60.000 renders grandes y centrados de texto persa en fuentes OFL, con subtitulos que incluyen el texto tambien letra por letra en sus formas unidas y muestreo de pasos logit-normal. El checkpoint B tiene rank 64, se entrena 8.000 pasos sobre A fusionado, con aproximadamente 47.500 lineas procedentes de lineas reales de manuscritos con su texto exacto y renders sinteticos de caligrafia sobre textura real de papel.
 
-La innovacion principal es el tratamiento explicito de la escritura persa en las leyendas de entrenamiento (texto y formas ligadas letra a letra), lo que permite al adaptador aprender la correspondencia entre la cadena de texto y su representacion grafica. Ademas, el repositorio incluye dos lectores OCR ligeros (CNN + BiLSTM + CTC) usados para ordenar los intentos generados por legibilidad; estos lectores evaluan unicamente la legibilidad, no la belleza estetica.
+Como innovacion tecnica, el proyecto incluye dos lectores OCR ligeros (CNN + BiLSTM + CTC) entrenados para puntuar los intentos generados y seleccionar los de mayor legibilidad. El paquete `persian-fusion` automatiza la generacion de multiples semillas, la seleccion del mejor intento y la reproduccion exacta del formato de subtitulo usado en el entrenamiento, necesario para que los LoRA funcionen correctamente con `diffusers`.
 
 ## Capacidades
 
-- Generacion de texto persa correcto dentro de imagenes (checkpoint A): rotulos, carteles, texto sobre papel y en escenas.
-- Caligrafia Nastaliq de poesia persa en estilo manuscrito (checkpoint B), con tinta negra sobre papel crema envejecido.
-- Renderizacion de hemistiquios (una linea) y versos completos (dos lineas) segun resolucion.
-- Composicion de ambos adaptadores: B se carga sobre A para combinar texto cotidiano y caligrafia.
-- Clasificacion y ordenacion de intentos mediante lectores OCR integrados (legibilidad).
-- Generacion por lotes con multiples semillas para seleccionar el mejor resultado.
-- Interfaz de linea de comandos y aplicacion web local incluidas en el paquete del autor.
-- No soporta tool calling, razonamiento multi-paso ni modalidades de audio o video.
+- Generacion text-to-image de texto persa cotidiano sobre papel y en escenas (checkpoint A), con rank 32.
+- Generacion de caligrafia persa estilo Nastaliq en negro sobre papel envejecido, con formato de manuscrito (checkpoint B), con rank 64.
+- Renderizado de poesia persa en una o dos lineas (versos), con dimensiones recomendadas de 1600x640 para media linea y 1344x768 para verso.
+- Seleccion automatica de intentos mediante lectores CNN+BiLSTM+CTC que puntuan legibilidad.
+- Composicion de adaptadores: B se carga sobre A (A a fuerza 1.0, B a 0.5) para caligrafia.
+- Soporte de CLI y aplicacion web local para generacion por lotes con multiples semillas.
+- No dispone de tool calling, agentes ni razonamiento multi-paso; es un modelo de difusion, no un LLM.
+- Soporte linguistico limitado a persa (fa); no hay capacidades multilingues declaradas.
 
 ## Casos de uso
 
-- Rotulacion de comercios y senaletica: generar carteles con nombres de establecimientos en persa correcto (por ejemplo, "کافه بهار") usando el checkpoint A con escena `shop_sign`, adecuado porque el adaptador fue entrenado sobre texto persa cotidiano.
-- Diseno de portadas y material editorial: producir cubiertas con titulos persos legibles, generando varias semillas y seleccionando la mejor mediante los lectores OCR incluidos.
-- Ilustracion de poesia: crear laminas con versos de poetas persas en caligrafia Nastaliq manuscrita mediante el checkpoint B, apropiado para proyectos artisticos no comerciales.
-- Prototipado de packaging: previsualizar etiquetas y envases con texto persa antes de la produccion tipografica real.
-- Material didactico: generar ejercicios visuales con palabras persas para aprendizaje de lectoescritura, apoyandose en la alta tasa de acierto por palabra del checkpoint A.
-- Maquetacion de libros y fanzines: componer paginas con versos caligraficos como elemento decorativo, combinando A y B en el mismo pipeline.
-- Investigacion en generacion de texto en imagenes para escrituras no latinas: usar los lectores y el dataset redistribuible como base de evaluacion.
+- Generacion de carteles y rotulos comerciales con texto persa: usar el checkpoint A con escenas como `shop_sign` para crear letreros legibles en comercios, con 4-8 intentos y seleccion del mejor.
+- Diseno de material editorial y portadas con texto persa: A permite renderizar frases cotidianas a 1024x1024 con aproximadamente 83% de frases exactas en single attempts, adecuado para mockups y borradores.
+- Ilustracion de manuscritos y libros de poesia: B permite generar media linea caligrafica Nastaliq a 1600x640 con aproximadamente 55% de piezas aceptables entre los mejores candidatos.
+- Creacion de tarjetas y felicitaciones personalizadas en persa: combinacion de A con texto corto y multiples semillas para obtener legibilidad consistente.
+- Prototipado de identidad visual con tipografia persa: generacion de muestras de marca con fuentes OFL y clasificacion automatica con los lectores incluidos.
+- Generacion de datos sinteticos para entrenamiento de OCR persa: los lectores y el pipeline producen pares imagen-texto con etiquetas alineadas, utiles para ampliar datasets de reconocimiento de texto.
+- Integracion en pipelines educativos de demonstracion de LoRA y difusion para investigacion sobre renderizado de escrituras no latinas.
 
 ## Benchmarks y rendimiento
 
-Datos de calidad reportados por el autor sobre textos no vistos en entrenamiento:
+No se han publicado resultados de benchmarks en la informacion disponible, salvo las metricas internas del autor descritas a continuacion.
 
-| Metrica | Checkpoint A | Checkpoint B |
+| Metrica | Resultado | Notas |
 |---|---|---|
-| Palabras exactas (intento unico, lector estricto) | ~75 % | no disponible |
-| Frases exactas (intento unico) | ~83 % | no disponible |
-| Mejores 2 de 8 intentos en escena, leidos exactos por dos lectores IA independientes | 119 de 160 | no disponible |
-| Hemistiquios aceptables (mejor 1 de 8, juez humano) | no aplica | 55 % |
-| Versos aceptables (mejor 2 de 12, juez humano) | no aplica | 33 % |
+| Checkpoint A, exactitud por palabra (single attempt, lector estricto) | ~75 % | Textos no vistos en entrenamiento |
+| Checkpoint A, exactitud por frase (single attempt) | ~83 % | Textos no vistos en entrenamiento |
+| Checkpoint A, en escenas (2 mejores de 8 intentos) | 119 de 160 leidos exactamente | Por dos lectores de IA independientes |
+| Checkpoint B, media linea aceptable (mejor de 8) | 55 % | Juez humano, legible y bello |
+| Checkpoint B, verso aceptable (mejor 2 de 12) | 33 % | Juez humano, legible y bello |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, ya que no es un modelo de lenguaje.
+No se dispone de comparaciones frente a MMLU, HumanEval, GSM8K ni frente a otros modelos de generacion de texto en imagen (no disponible).
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; al ejecutarse sobre Qwen-Image-2.1 en bfloat16, requiere una GPU con memoria suficiente para el modelo base completo (no cuantificado en la informacion proporcionada).
-- GPU recomendadas: no especificadas por el autor; el ejemplo usa `torch.Generator("cuda")` y `torch_dtype=torch.bfloat16`.
-- GPU de consumo: no confirmado; depende del modelo base Qwen-Image-2.1, cuyo requisito de VRAM no se detalla.
-- Despliegue: diffusers (`DiffusionPipeline`), paquete `persian-fusion` (CLI y app web local) instalable via `uv tool install` o `pip`.
-- Latencia y throughput: no disponibles; se recomienda generar 4-8 intentos (A) u 8-12 (B) y seleccionar el mejor, lo que multiplica el coste de inferencia por prompt.
+- VRAM estimada: no disponible de forma explicita; el repo de adaptadores ocupa 0.6 GB y requiere cargar la base Qwen-Image-2.1 en bfloat16, lo que implica GPU con memoria suficiente para un modelo text-to-image grande (el autor no publica cifras de VRAM).
+- GPU recomendadas: no disponible en la informacion; el ejemplo del autor usa CUDA con bfloat16.
+- Compatibilidad con consumer GPU: no disponible.
+- Opciones de despliegue: `diffusers` con `DiffusionPipeline` y carga de LoRA; el paquete `persian-fusion` (instalable via `uv` o `pip`) con CLI y app web local.
+- Latencia y throughput: no disponibles; el pipeline requiere multiples intentos (4-8 para A, 8-12 para B) por prompt, con 40 pasos de inferencia.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (adaptadores LoRA para renderizado de texto persa sobre modelos de difusion). Como referencia, el modelo base Qwen-Image-2.1 es el unico punto de comparacion mencionado, pero no se aportan sus especificaciones ni metricas.
+No disponible en la informacion proporcionada. El proyecto es un adaptador LoRA especifico para Qwen-Image-2.1 orientado a renderizado de persa, y no se aportan comparativas con otras alternativas como modelos text-to-image multilingues o adaptadores para otros alfabetos.
 
 ## Limitaciones y advertencias
 
-- No todos los intentos son correctos: es necesario generar varias semillas y seleccionar; los porcentajes de acierto son aproximados y dependen del texto.
-- Los lectores OCR ordenan por legibilidad, no por belleza estetica; la seleccion final requiere revision humana.
-- B esta pensado para poesia en mano manuscrita; para texto cotidiano debe usarse A.
-- La escritura Shekasteh y otras variantes caligraficas tienen rendimiento debil.
-- Solo soporta escritura persa; no es multilingue.
-- Licencia Qwen Research: uso exclusivamente no comercial y obligacion de mostrar "Built with Qwen" en productos y documentacion derivados.
-- Parte de los datos de entrenamiento de B es no comercial, lo que refuerza la restriccion de uso.
-- Advertencia etica del autor: no presentar la caligrafia generada como obra de un caligrafo real ni como manuscrito historico.
-- Riesgo de alucinacion tipografica: el modelo puede producir glifos plausibles pero incorrectos, especialmente en intentos unicos.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay validacion comunitaria independiente.
+- No todos los intentos son correctos: el autor recomienda generar varias semillas y quedarse con la mejor.
+- Los lectores puntuan unicamente legibilidad, no belleza estetica.
+- El checkpoint B esta pensado para poesia en mano de manuscrito; para texto cotidiano debe usarse A.
+- Los estilos Shekasteh y otras escrituras persas son debiles segun el autor.
+- Soporte limitado a escritura persa (fa); no hay capacidades multilingues.
+- Licencia Qwen Research: uso exclusivamente no comercial; los productos derivados y la documentacion deben mostrar "Built with Qwen".
+- Parte de los datos de entrenamiento de B es no comercial, con implicaciones para la redistribucion.
+- La model card pide no presentar la caligrafia generada como obra de un caligrafo real ni como manuscrito historico.
+- La reproduccion exacta del formato de subtitulo del entrenamiento es necesaria para usar los LoRA directamente con `diffusers`; el paquete `persian-fusion` automatiza esa tarea.
+- La model card advierte que las muestras destacadas son la mejor de 6-12 intentos, por lo que el resultado medio puede ser inferior al mostrado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/AmirHossein-razlighi/persian-fusion
-- Modelo base Qwen-Image-2.1: https://huggingface.co/Qwen/Qwen-Image-2.1
-- Repositorio GitHub (codigo, CLI, app web, plantillas): https://github.com/amirhossein-razlighi/Persian_Fusion
-- Dataset Persian Fusion: https://huggingface.co/datasets/AmirHossein-razlighi/persian-fusion-data
+- Hugging Face: https://huggingface.co/AmirHossein-razlighi/persian-fusion
+- Repositorio GitHub: https://github.com/amirhossein-razlighi/Persian_Fusion
+- Dataset de entrenamiento: https://huggingface.co/datasets/AmirHossein-razlighi/persian-fusion-data
+- Modelo base: https://huggingface.co/Qwen/Qwen-Image-2.1

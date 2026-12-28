@@ -43,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ET/gemma-2-2b_dolly_full_42_hh_hh-rlhf_dpo_full_42",
+  "renamed_at": "2026-12-28T03:18:24.023Z",
   "benchmarks": [],
   "sources": []
 }

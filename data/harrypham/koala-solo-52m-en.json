@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "harrypham/koala-solo-52m-en",
+  "slug": "harrypham-koala-solo-52m-en",
+  "author": "harrypham",
+  "url": "https://huggingface.co/harrypham/koala-solo-52m-en",
+  "created_at": "2026-12-28T00:36:26.000Z",
+  "updated_at": "2026-12-28T00:37:38.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "onnx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "koala-solo",
+    "text-to-speech",
+    "int8",
+    "on-device",
+    "expressive",
+    "distillation",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 69030266,
+  "storage_human": "69 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

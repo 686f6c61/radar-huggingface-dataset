@@ -1,0 +1,57 @@
+{
+  "schema": 2,
+  "id": "kevinssheva/memora-filing-search",
+  "slug": "kevinssheva-memora-filing-search",
+  "author": "kevinssheva",
+  "url": "https://huggingface.co/kevinssheva/memora-filing-search",
+  "created_at": "2026-12-27T10:08:08.000Z",
+  "updated_at": "2026-12-27T10:11:50.000Z",
+  "license": "gemma",
+  "license_family": "oss",
+  "pipeline_tag": "sentence-similarity",
+  "library": null,
+  "languages": [
+    "id",
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "gemma3_text",
+    "sentence-similarity",
+    "feature-extraction",
+    "id",
+    "en",
+    "base_model:google/embeddinggemma-300m",
+    "base_model:finetune:google/embeddinggemma-300m",
+    "license:gemma",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 217568394,
+  "storage_human": "218 MB",
+  "context_length": null,
+  "base_model": "google/embeddinggemma-300m",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "How to Use Pinterest Try On AI Feature 2026 - YouTube",
+      "url": "https://www.youtube.com/watch?v=XF1ln0Oi5JE",
+      "snippet": "May 20, 2026 · If you’ve been searching for how to use Pinterest Try On, Pinterest AR makeup feature, or virtual beauty tools in …"
+    }
+  ]
+}

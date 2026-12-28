@@ -2,98 +2,95 @@
 
 ## Resumen
 
-BBox-SigLIP-20k es un modelo de vision-lenguaje desarrollado por Ki-Seki, un checkpoint intermedio de la familia BBox-SigLIP construido sobre `google/siglip2-base-patch16-naflex`. Su proposito es la recuperacion de imagenes (image retrieval y text-to-image retrieval) con soporte explicito de cajas delimitadoras (bounding boxes): el modelo codifica una consulta formada por una descripcion textual y una caja en coordenadas normalizadas, y la compara contra las representaciones de imagen para localizar la region descrita.
+BBox-SigLIP-20k es un modelo de extracción de características de imagen y recuperación texto-imagen desarrollado por Ki-Seki, derivado mediante ajuste fino de google/siglip2-base-patch16-naflex. Su peculiaridad es que incorpora la caja delimitadora (bounding box) como parte de la consulta: el usuario puede buscar "un perro tumbado en la hierba" restringido a una región concreta de la imagen, codificando la posición como milésimas del ancho y alto. Resuelve el problema de la recuperación texto-imagen con localización espacial, útil en tareas donde la posición del objeto es tan relevante como su descripción.
 
-El modelo tiene 376.695.298 parametros y un repositorio de 1,5 GB en formato safetensors, con pipeline `image-feature-extraction` y licencia Apache-2.0. Es relevante porque propone una alternativa a la recuperacion texto-imagen clasica: en lugar de preguntar "que imagen contiene esto", permite preguntar "que imagen contiene esto **en esta zona concreta**", lo que habilita busquedas con restricciones espaciales.
+Con 376.695.298 parámetros en pesos completos, arquitectura SigLIP2 con codificador de texto y de imagen, y una ventana de 64 posiciones de texto para la consulta con caja, este checkpoint corresponde a las 20.000 iteraciones de entrenamiento de la familia BBox-SigLIP, y se publica explícitamente como referencia de comparación frente a los checkpoints de 200.000 pasos. El autor recomienda usar BBox-SigLIP (entrenamiento completo) para producción, reservando este modelo para reproducir experimentos de codificación de consulta.
 
-Se trata de un checkpoint de 20.000 pasos de entrenamiento, no del modelo final. El propio autor indica que, para uso en recuperacion, debe emplearse la version completa BBox-SigLIP (200.000 pasos); este checkpoint sirve como referencia en la comparativa de codificacion de consultas.
+La relevancia actual radica en que demuestra un enfoque ligero para añadir conciencia espacial a un modelo de recuperación multimodal sin rediseñar la arquitectura, con licencia Apache-2.0 heredada de SigLIP2 y pesos en safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SigLIP2 (vision transformer con patch embedding NaFlex) con codificadores separados de imagen y de consulta (texto + caja) |
-| Parametros totales | 376.695.298 |
+| Arquitectura | SigLIP2 (vision-language dual encoder, variante patch16-naflex) con codificador de cajas adicional |
+| Parametros totales | 376.695.298 (pesos completos, metadatos del Hub) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el texto se procesa con `padding="max_length"`; la comparativa menciona 64 y 128 posiciones de texto) |
-| Tipos de cuantizacion | no disponible (solo pesos safetensors en el repositorio) |
-| Idiomas soportados | no disponible (el entrenamiento y los ejemplos de la model card estan en ingles) |
+| Longitud de contexto | 64 posiciones de texto para la codificacion de la consulta con caja (variante pos64); la variante pos128 usa 128 |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; soporte de cuantizacion no documentado) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers, requiere `trust_remote_code=True`) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/siglip2-base-patch16-naflex`, un codificador de vision-lenguaje SigLIP2 con patch embedding de 16x16 y procesamiento NaFlex (resolucion flexible por numero de parches, configurable con `max_num_patches`, por ejemplo 1024). Sobre esa base, Ki-Seki anade un codificador de cajas que combina la descripcion textual con una caja delimitadora expresada en milesimas de la anchura y altura de la imagen (`x1, y1, x2, y2`), y expone dos metodos de inferencia: `encode_queries` (texto + cajas) y `encode_images`.
+El modelo parte de google/siglip2-base-patch16-naflex, un codificador dual de texto e imagen de la familia SigLIP2 con parcheo adaptativo (naflex) que permite procesar imágenes con un número variable de parches (en el ejemplo de uso se fija `max_num_patches=1024`). Sobre esa base, Ki-Seki añade un mecanismo de codificación de caja delimitadora: las coordenadas (x1, y1, x2, y2) expresadas en milésimas de ancho y alto se inyectan en la rama de texto para producir un embedding de consulta que combina descripción y posición.
 
-El checkpoint corresponde a 20.000 pasos de entrenamiento, frente a los 200.000 del modelo de referencia BBox-SigLIP. La model card compara tres variantes de codificacion de consulta a 20.000 pasos: JSON unico de caja y descripcion con 128 posiciones de texto (nDCG@10 medio de 0,519), codificador de caja con 128 posiciones (0,529) y codificador de caja con 64 posiciones (0,534, que es la variante de este checkpoint). No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
+El entrenamiento se realizó durante 20.000 pasos (frente a los 200.000 del checkpoint BBox-SigLIP completo). La model card compara tres variantes de codificación de consulta con la misma cantidad de pasos: JSON con caja y descripción en un único texto (128 posiciones, nDCG@10 medio de 0.513), codificador de caja con 128 posiciones de texto (0.526) y codificador de caja con 64 posiciones (0.534). No se detallan la composición del dataset, el número de tokens de entrenamiento ni si se emplearon técnicas de RLHF o DPO; el código, el entrenamiento y la evaluación están en el repositorio github.com/Ki-Seki/bbox-siglip.
 
 ## Capacidades
 
-- Extraccion de caracteristicas de imagen (`image-feature-extraction`) y de consulta (texto + caja delimitadora).
-- Recuperacion texto-imagen (text-to-image retrieval) y recuperacion de imagenes (image-retrieval).
-- Recuperacion condicionada espacialmente: la consulta incluye una caja en coordenadas normalizadas (milesimas de ancho y alto de la imagen).
-- Procesamiento de imagen con resolucion flexible mediante NaFlex (`max_num_patches` configurable).
-- Puntuacion por similitud coseno entre embeddings de consulta y de imagen (`encode_queries(...) @ encode_images(...).T`).
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, tool calling, agentes, vision generativa ni audio.
+- Extracción de características de imagen (pipeline `image-feature-extraction`).
+- Recuperación texto-imagen (`text-to-image-retrieval`) e `image-retrieval`.
+- Codificación de consultas con caja delimitadora: `encode_queries` acepta texto y coordenadas de caja en milésimas de ancho y alto.
+- Procesamiento de imágenes con número variable de parches (`max_num_patches`).
+- Requiere `trust_remote_code=True` por el uso de código personalizado (`custom_code`).
+- Capacidades multilingües: no disponibles (idiomas no documentados).
+- Soporte de tool calling, agentes, visión generativa, audio o modo thinking: no disponible; el modelo es un codificador, no un generador.
 
 ## Casos de uso
 
-- Busqueda en catalogos visuales con restriccion espacial: localizar imagenes donde un objeto descrito aparezca en una zona concreta del encuadre (por ejemplo, "perro tumbado en la hierba" en la mitad inferior), usando la caja como filtro adicional a la descripcion textual.
-- Recuperacion de recortes o regiones de interes: dado un texto y una caja, recuperar imagenes cuya region correspondiente coincide con la descripcion, util en anotacion asistida de datasets.
-- Indexacion de archivos fotograficos: generar embeddings de imagen con `encode_images` y consultarlos con `encode_queries` para busquedas semanticas con pistas de posicion.
-- Verificacion de coincidencia texto-region: puntuar si una descripcion y una caja concretas encajan con una imagen candidata, como paso de re-ranking en pipelines de recuperacion.
-- Alimentar sistemas de deteccion abierta de vocabulario: usar las puntuaciones consulta-imagen como senal auxiliar para proponer regiones candidatas en imagenes.
-- Referencia para experimentos de investigacion: el checkpoint de 20.000 pasos sirve como linea base reproducible en comparativas de codificacion de consultas (JSON frente a codificador de caja, 64 frente a 128 posiciones de texto).
-- Filtrado de datasets de entrenamiento: descartar pares imagen-texto donde la region descrita no coincide con la zona indicada.
+- Búsqueda de objetos en bases de imágenes: el modelo permite filtrar por descripción textual restringida a una región de la imagen, útil para catalogar productos donde la posición del objeto dentro del encuadre importa.
+- Indexación de catálogos de comercio electrónico: codificar imágenes y consultar con texto más caja para recuperar variantes localizadas (por ejemplo, "el bolso en la esquina inferior derecha").
+- Recuperación en archivos históricos o periodísticos: localizar fotografías por descripción del contenido y la posición del sujeto en el marco.
+- Análisis de imágenes de satélite o aéreas: consultar por descripción más coordenadas normalizadas para identificar elementos situados en una zona concreta del recorte.
+- Reproducción de experimentos de comparación de codificación de consulta: este checkpoint es la referencia de 20.000 pasos para comparar JSON frente a codificador de caja y 64 frente a 128 posiciones.
+- Verificación de alineación espacial en pipelines de anotación: puntuar la similitud entre una caja etiquetada y una descripción para detectar etiquetas incoherentes.
+- Prototipado de sistemas de búsqueda visual en entornos de investigación académica, dado su bajo coste de despliegue (374 M de parámetros) y licencia permisiva.
 
 ## Benchmarks y rendimiento
 
-La model card publica una unica metrica: nDCG@10 medio sobre seis galerias, para tres variantes de codificacion de consulta a 20.000 pasos de entrenamiento.
+| Codificacion de consulta, 20.000 pasos | nDCG@10 medio en tres galerias de test |
+|---|---:|
+| Box y descripcion como un unico texto JSON, 128 posiciones de texto (BBox-SigLIP-20k-json) | 0.513 |
+| Codificador de caja, 128 posiciones de texto (BBox-SigLIP-20k-pos128) | 0.526 |
+| Codificador de caja, 64 posiciones de texto (BBox-SigLIP-20k) | 0.534 |
 
-| Variante (20.000 pasos) | Codificacion de consulta | Posiciones de texto | nDCG@10 medio |
-|---|---|---:|---:|
-| BBox-SigLIP-20k-json | Caja y descripcion como un unico JSON | 128 | 0,519 |
-| BBox-SigLIP-20k-pos128 | Codificador de caja | 128 | 0,529 |
-| BBox-SigLIP-20k | Codificador de caja | 64 | 0,534 |
-
-No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, Recall@K, etc.) ni comparaciones con modelos externos.
+No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estandar; el modelo es un codificador multimodal y no un modelo generativo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 376,7 millones de parametros, los pesos en fp32 ocupan aproximadamente 1,5 GB, en fp16/bf16 unos 0,75 GB y en int8 unos 0,38 GB, a lo que hay que sumar activaciones y memoria del procesador de imagen (dependiente de `max_num_patches`).
-- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano, el modelo cabe en GPU de consumo con al menos 4 GB de VRAM en fp16, aunque no se documentan pruebas.
-- Cabe en GPU de consumo: si, por tamano de pesos; sin datos de latencia ni de memoria pico medidas.
-- Opciones de despliegue: `transformers` con `AutoModel.from_pretrained(..., trust_remote_code=True)` y `AutoProcessor.from_pretrained(...)`, segun el ejemplo de la model card. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible en la documentacion. Con 376,7 millones de parametros, el modelo en FP32 ocuparia aproximadamente 1,5 GB de pesos (tamano del repo: 1,5 GB); en FP16 aproximadamente 0,75 GB, mas el coste de activaciones creciente con `max_num_patches` (en el ejemplo se usa 1024).
+- GPU recomendadas: no disponibles. Por tamano, cualquier GPU con 4 GB o mas de VRAM deberia ser suficiente para inferencia en precision media, aunque no se documenta.
+- Cabe en GPU de consumo: previsiblemente si, dado el tamano, pero el dato no esta confirmado en la informacion disponible.
+- Opciones de despliegue: transformers con `AutoModel` y `AutoProcessor` y `trust_remote_code=True`. Otros runners (vLLM, llama.cpp, Ollama, TGI) no estan documentados; el uso de `custom_code` limita la portabilidad a formatos como GGUF.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / posiciones de texto | nDCG@10 medio (6 galerias) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| BBox-SigLIP-20k (este) | 376.695.298 | 64 posiciones de texto | 0,534 | Apache-2.0 | Hugging Face (Ki-Seki) |
-| BBox-SigLIP-20k-pos128 | no disponible | 128 posiciones de texto | 0,529 | Apache-2.0 (segun el autor) | Hugging Face (Ki-Seki) |
-| BBox-SigLIP-20k-json | no disponible | 128 posiciones de texto | 0,519 | Apache-2.0 (segun el autor) | Hugging Face (Ki-Seki) |
-| BBox-SigLIP (referencia, 200.000 pasos) | no disponible | no disponible | no disponible | Apache-2.0 (segun el autor) | Hugging Face (Ki-Seki) |
-| google/siglip2-base-patch16-naflex | no disponible | no disponible | no disponible | no disponible en esta ficha | Hugging Face (Google) |
-
-No se dispone de datos de benchmarks de los modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a parametros, licencia y disponibilidad.
+| Modelo | Parametros | Contexto de texto | nDCG@10 medio (20k pasos) | Licencia | Disponibilidad |
+|---|---:|---|---:|---|---|
+| Ki-Seki/BBox-SigLIP-20k | 376.695.298 | 64 posiciones | 0.534 | Apache-2.0 | Hugging Face, 41 descargas |
+| Ki-Seki/BBox-SigLIP-20k-pos128 | no disponible | 128 posiciones | 0.526 | Apache-2.0 (heredada del base) | Hugging Face |
+| Ki-Seki/BBox-SigLIP-20k-json | no disponible | 128 posiciones | 0.513 | Apache-2.0 (heredada del base) | Hugging Face |
+| Ki-Seki/BBox-SigLIP (200k pasos) | no disponible | no disponible | no disponible | Apache-2.0 (heredada del base) | Hugging Face |
+| google/siglip2-base-patch16-naflex (base) | no disponible | no disponible | no disponible | Apache-2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint intermedio de 20.000 pasos: el autor recomienda explicitamente usar BBox-SigLIP (200.000 pasos) para tareas de recuperacion.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo personalizado del autor; debe revisarse antes de desplegar en produccion.
-- Las cajas se expresan en milesimas de la anchura y altura de la imagen (`x1, y1, x2, y2`); un formato incorrecto degrada silenciosamente las puntuaciones.
-- No se documentan sesgos conocidos, tasas de alucinacion ni evaluaciones multilingues; los ejemplos de la model card estan en ingles.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo base (`google/siglip2-base-patch16-naflex`) tiene su propia licencia que debe verificarse por separado.
-- No hay datos publicados de cuantizacion, latencia, throughput ni requisitos de hardware medidos.
-- El numero de descargas (8) y de likes (0) indica un modelo muy reciente y poco validado por la comunidad.
-- No se ha publicado informacion sobre el dataset de entrenamiento, por lo que no puede evaluarse la cobertura de dominios ni el riesgo de sobreajuste a las seis galerias de evaluacion.
+- Es un checkpoint intermedio de 20.000 pasos: el propio autor indica explicitamente que para recuperacion en produccion se use BBox-SigLIP, no este modelo.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo personalizado del autor; conviene auditar el repositorio antes de desplegar.
+- Las coordenadas de caja deben introducirse en milésimas del ancho y alto de la imagen (x1, y1, x2, y2); un formato incorrecto degrada la consulta sin aviso.
+- La longitud de la consulta de texto esta fijada a 64 posiciones en esta variante; descripciones mas largas se truncan.
+- Idiomas soportados no documentados; no hay garantia de comportamiento multilingue.
+- No se documentan sesgos, tasas de alucinacion ni evaluaciones fuera de las tres galerias de test internas del autor; el nDCG@10 de 0.534 no es directamente comparable con benchmarks publicos de recuperacion.
+- No dispone de capacidades generativas: no puede producir texto ni descripciones, solo embeddings.
+- Aunque la licencia Apache-2.0 es permisiva para uso comercial, el modelo base y el codigo personalizado pueden añadir obligaciones de atribucion; revisar ambos repositorios.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Ki-Seki/BBox-SigLIP-20k
-- Modelo de referencia BBox-SigLIP: https://huggingface.co/Ki-Seki/BBox-SigLIP
+- Checkpoint de referencia completo: https://huggingface.co/Ki-Seki/BBox-SigLIP
 - Variante JSON: https://huggingface.co/Ki-Seki/BBox-SigLIP-20k-json
-- Variante con 128 posiciones de texto: https://huggingface.co/Ki-Seki/BBox-SigLIP-20k-pos128
+- Variante 128 posiciones: https://huggingface.co/Ki-Seki/BBox-SigLIP-20k-pos128
+- Modelo base: google/siglip2-base-patch16-naflex
 - Codigo, entrenamiento y evaluacion: https://github.com/Ki-Seki/bbox-siglip
-- Modelo base: https://huggingface.co/google/siglip2-base-patch16-naflex

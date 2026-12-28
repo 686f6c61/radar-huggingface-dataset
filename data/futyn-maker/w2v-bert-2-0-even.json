@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 70,
+  "downloads_30d": 73,
   "trending_score": 0,
   "parameters": 605715300,
   "parameters_human": "605.7M",
@@ -50,6 +50,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Speech recognition",
+      "dataset": "Even speech from field elicitation (Bystraja dialect)",
+      "metric": "CER",
+      "value": 11.9
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "Even speech from field elicitation (Bystraja dialect)",
+      "metric": "WER",
+      "value": 47.7
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "Even speech from field elicitation (Bystraja dialect)",
+      "metric": "CER with a letter language model",
+      "value": 11.1
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "Even speech from field elicitation (Bystraja dialect)",
+      "metric": "WER with a letter language model",
+      "value": 44.2
+    }
+  ],
   "sources": []
 }

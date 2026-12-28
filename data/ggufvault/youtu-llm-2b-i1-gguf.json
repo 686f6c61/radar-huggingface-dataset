@@ -1,0 +1,68 @@
+{
+  "schema": 2,
+  "id": "ggufvault/Youtu-LLM-2B-i1-GGUF",
+  "slug": "ggufvault-youtu-llm-2b-i1-gguf",
+  "author": "ggufvault",
+  "url": "https://huggingface.co/ggufvault/Youtu-LLM-2B-i1-GGUF",
+  "created_at": "2026-12-27T11:18:10.000Z",
+  "updated_at": "2026-12-27T11:28:02.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "gguf",
+    "quantized",
+    "llama.cpp",
+    "ollama",
+    "lmstudio",
+    "text-generation",
+    "imatrix",
+    "iq4_nl",
+    "iq4_xs",
+    "iq3_m",
+    "youtu",
+    "conversational",
+    "youtu-llm-2b",
+    "base_model:tencent/Youtu-LLM-2B",
+    "base_model:quantized:tencent/Youtu-LLM-2B",
+    "license:other",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1961560064,
+  "parameters_human": "1.96B",
+  "storage_bytes": 3541685984,
+  "storage_human": "3.5 GB",
+  "context_length": 131072,
+  "base_model": "tencent/Youtu-LLM-2B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Check Clearing (Explained) 2017 - YouTube",
+      "url": "https://www.youtube.com/watch?v=6IlXDDoSYIs",
+      "snippet": "Nov 22, 2017 · Check clearing is a process used by all banks, therefore it affects all consumers and businesses that transact via …Read more"
+    },
+    {
+      "title": "Banks Won't Tell You This About Check Clearing - YouTube",
+      "url": "https://www.youtube.com/watch?v=eSAE9_uX7aM",
+      "snippet": "Jun 28, 2026 · You'll learn how banks process checks, why banks verify every check, what happens during check clearing and …Read more"
+    }
+  ]
+}

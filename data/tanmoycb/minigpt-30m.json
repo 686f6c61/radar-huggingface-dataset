@@ -46,11 +46,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "MiniGPT: Rebuilding GPT from First Principles",
-      "url": "http://go/v1/AXyzR2gpQugday21DAFTZl1WEk8aRgfcJjGkmwQwgGBHlvMYWBQvYgg09lH82Z-vM2s94c5-zxaUx_R-fHjomHpSQ8ttwq0xYQLb2rtmB1rYdBnCiOxuB1r5TUFuB22sfRcQQ8eKvfudwKZNy9y-TSaz1YoS0ZGRsmwyrPZiitBPmhTYTPV0g2dMvA2wLDQ8LwbP2s8L",
-      "snippet": "MiniGPT is implemented as a small decoder-only Transformer language model. This paper presents MiniGPT, a compact from-scratch implementation of GPT-style autoregressive…"
-    }
-  ]
+  "sources": []
 }

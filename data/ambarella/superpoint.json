@@ -5,7 +5,7 @@
   "author": "Ambarella",
   "url": "https://huggingface.co/Ambarella/SuperPoint",
   "created_at": "2026-06-25T10:13:07.000Z",
-  "updated_at": "2026-11-06T03:25:22.000Z",
+  "updated_at": "2026-12-23T14:12:07.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -17,7 +17,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 9,
+  "downloads_30d": 30,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

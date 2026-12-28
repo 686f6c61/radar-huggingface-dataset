@@ -5,7 +5,7 @@
   "author": "MRAIDEV",
   "url": "https://huggingface.co/MRAIDEV/zara-apex-1.7b-GGUF",
   "created_at": "2026-12-27T09:41:36.000Z",
-  "updated_at": "2026-12-27T09:52:36.000Z",
+  "updated_at": "2026-12-27T12:26:58.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "question-answering",
@@ -19,6 +19,8 @@
     "question-answering",
     "en",
     "ta",
+    "base_model:MRAIDEV/zara-apex-1.7b-GGUF",
+    "base_model:quantized:MRAIDEV/zara-apex-1.7b-GGUF",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us",
@@ -32,7 +34,7 @@
   "storage_bytes": 1107414624,
   "storage_human": "1.1 GB",
   "context_length": 40960,
-  "base_model": null,
+  "base_model": "MRAIDEV/zara-apex-1.7b-GGUF",
   "formats": [
     "gguf"
   ],

@@ -1,0 +1,69 @@
+{
+  "schema": 2,
+  "id": "dubu-stack/NemoChonk-Nano-95B-A7B-Uncensored-DUBU",
+  "slug": "dubu-stack-nemochonk-nano-95b-a7b-uncensored-dubu",
+  "author": "dubu-stack",
+  "url": "https://huggingface.co/dubu-stack/NemoChonk-Nano-95B-A7B-Uncensored-DUBU",
+  "created_at": "2026-12-27T12:34:21.000Z",
+  "updated_at": "2026-12-27T14:42:29.000Z",
+  "license": "mistral-5-ecosystem-open-weight-license",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "dubu",
+  "languages": [],
+  "tags": [
+    "dubu",
+    "quantized",
+    "uncensored",
+    "base_model:OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored",
+    "base_model:quantized:OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 100580976826,
+  "storage_human": "100.6 GB",
+  "context_length": null,
+  "base_model": "OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "DUBU - Self Photo Studio",
+      "url": "https://dubuphoto.fr/",
+      "snippet": "DUBU est né de notre passion pour la culture coréenne et l'envie de faire découvrir l'expérience des \"self-photo studios\" en France. …Read more"
+    },
+    {
+      "title": "Dubu, dessinateur du webtoon Solo Leveling, est décédé à l'âge de 37 ...",
+      "url": "https://www.livreshebdo.fr/article/dubu-dessinateur-du-webtoon-solo-leveling-est-decede-lage-de-37-ans",
+      "snippet": "Jul 26, 2022 · Jang Seong-Rak, alias Dubu, le dessinateur du webtoon Solo Leveling, est mort le 23 juillet des suites d'une …Read more"
+    },
+    {
+      "title": "DUBU",
+      "url": "https://dubu.fr/",
+      "snippet": "DUBU ... DUBU 🍈"
+    },
+    {
+      "title": "dubu - KPOP Database",
+      "url": "https://www.dubu.co/",
+      "snippet": "A database of your favorite KPOP idols, albums, songs, and credits."
+    },
+    {
+      "title": "DuBu - YouTube",
+      "url": "https://www.youtube.com/@DubuDota",
+      "snippet": "Live Playlists Posts A Day in the Life of a Professional Dota2 Player | DuBu Dota2 356,930 views 4y ago"
+    }
+  ]
+}

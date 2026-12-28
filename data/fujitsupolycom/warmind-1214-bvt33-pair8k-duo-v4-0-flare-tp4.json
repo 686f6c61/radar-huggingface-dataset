@@ -5,7 +5,7 @@
   "author": "FujitsuPolycom",
   "url": "https://huggingface.co/FujitsuPolycom/WARMIND-1214-BVT33-PAIR8K-DUO-v4.0-Flare-TP4",
   "created_at": "2026-12-27T00:29:13.000Z",
-  "updated_at": "2026-12-27T01:04:19.000Z",
+  "updated_at": "2026-12-27T04:27:09.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -13,6 +13,7 @@
   "languages": [],
   "tags": [
     "flare",
+    "deepseek_v41",
     "hyperflare",
     "blackwell",
     "gb10",
@@ -43,7 +44,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 1,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

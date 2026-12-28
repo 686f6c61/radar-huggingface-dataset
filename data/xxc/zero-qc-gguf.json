@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "xxc/zero-qc-GGUF",
+  "slug": "xxc-zero-qc-gguf",
+  "author": "xxc",
+  "url": "https://huggingface.co/xxc/zero-qc-GGUF",
+  "created_at": "2026-12-28T03:53:58.000Z",
+  "updated_at": "2026-12-28T03:55:21.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "fr",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "character",
+    "persona",
+    "quebecois",
+    "joual",
+    "chatml",
+    "text-generation",
+    "fr",
+    "en",
+    "base_model:movingcastles/zero",
+    "base_model:finetune:movingcastles/zero",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "movingcastles/zero",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

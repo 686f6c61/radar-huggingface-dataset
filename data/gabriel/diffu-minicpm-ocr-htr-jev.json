@@ -5,7 +5,7 @@
   "author": "Gabriel",
   "url": "https://huggingface.co/Gabriel/diffu-minicpm-ocr-htr-jev",
   "created_at": "2026-11-11T15:44:48.000Z",
-  "updated_at": "2026-11-11T19:01:28.000Z",
+  "updated_at": "2026-12-21T12:44:59.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -35,12 +35,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 23,
+  "downloads_30d": 45,
   "trending_score": 0,
   "parameters": 2213245760,
   "parameters_human": "2.21B",
-  "storage_bytes": 4447753629,
-  "storage_human": "4.4 GB",
+  "storage_bytes": 8874320773,
+  "storage_human": "8.9 GB",
   "context_length": null,
   "base_model": "openbmb/MiniCPM-OCR-Jev",
   "formats": [
@@ -67,19 +67,19 @@
       "snippet": "Entreprise familiale créée en 1987 par Michel et Christiane GABRIEL, la société GABRIEL est aujourd’hui leader dans la distribution …"
     },
     {
-      "title": "Gabriel — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Gabriel",
-      "snippet": "Gabriel est une chanson de Najoua Belyzel sortie en single en 2005. Gabriel est un morceau du compositeur Roy David Jr. Ce …"
-    },
-    {
       "title": "Gabriel (archange) — Wikipédia",
       "url": "https://fr.wikipedia.org/wiki/Gabriel_(archange)",
       "snippet": "Gabriel (de l' hébreu : גַּבְרִיאֵל (gabriel)) ou encore Cebrail dans certaines cultures, est un ange du livre de Daniel dans la Bible. Son …"
     },
     {
-      "title": "Gabriel – Global specialist in fabrics for furniture and interior ...",
-      "url": "https://www.gabrielfabrics.com/",
-      "snippet": "At Gabriel, we combine design, innovation, in-house production, and textile engineering with a focus on environmental responsibility. …"
+      "title": "UGSEL - UFORMATION - Connexion",
+      "url": "https://uformation.ec-gabriel.fr/login",
+      "snippet": "Maintenir la connexion Se connecter"
+    },
+    {
+      "title": "Gabriel — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Gabriel",
+      "snippet": "Gabriel est une chanson de Najoua Belyzel sortie en single en 2005. Gabriel est un morceau du compositeur Roy David Jr. Ce …"
     }
   ]
 }

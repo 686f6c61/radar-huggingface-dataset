@@ -2,93 +2,112 @@
 
 ## Resumen
 
-Qwen3.8-27B-absolute-heresy-GGUF es una versión cuantizada en formato GGUF del modelo fine-tune **Qwen3.8-27B-absolute-heresy**, desarrollado por MuXodious. Este fine-tune aplica la técnica de **abliteración** (abliteration) mediante el motor Heretic de P-E-W, con la variante Self-Organizing Maps & Magnitude-Preserving Orthogonal Ablation (SOMPOA), sobre el modelo base **Qwen3.8-27B** de Alibaba. El objetivo es eliminar los rechazos (refusals) del modelo original, manteniendo en lo posible su capacidad de razonamiento y generación. El resultado es un modelo "uncensored" que responde a prácticamente cualquier petición, con una tasa de rechazo de 2/101 en las pruebas del autor y una divergencia KL de 0.0759 respecto al original.
+MuXodious/Qwen3.8-27B-absolute-heresy-GGUF es una coleccion de cuantizaciones estaticas en formato GGUF del modelo heresy-org/Qwen3.8-27B-absolute-heresy, un fine-tune de Qwen3.8-27B de 27.320.697.856 parametros. Lo desarrolla el usuario MuXodious y su proposito principal no es mejorar la capacidad del modelo, sino redistribuir en GGUF una version "abliterada" y decensurada propia de Qwen3.8-27B, generada mediante el motor de abliteracion Heretic (v1.4.0) de P-E-W con tecnicas de Self-Organizing Maps y Magnitude-Preserving Orthogonal Ablation.
 
-El modelo base Qwen3.8-27B es un transformer denso multimodal (imagen-texto) con 27.320.697.856 parámetros, una ventana de contexto de 262.000 tokens y licencia Apache 2.0. Esta versión GGUF permite su ejecución en hardware local mediante llama.cpp, Ollama u otros motores compatibles, con varias opciones de cuantización. Es relevante para desarrolladores que necesitan un modelo de gran tamaño sin restricciones de contenido, por ejemplo para generación creativa, roleplay o investigación, aunque con las advertencias éticas y legales correspondientes.
+El problema que resuelve es de caracter practico: hereda una variante con la censura interna reducida (2 rechazos de 101 en la evaluacion del autor, frente a 101 de 101 iniciales, con una divergencia KL de 0,0759) y la empaqueta en cuantizaciones GGUF listas para consumir con llama.cpp u otros motores compatibles, sin necesidad de convertir ni cuantizar los pesos por cuenta propia. El repositorio ocupa 80,1 GB y tiene 1.737 descargas y 4 likes en el momento de la consulta.
 
-## Especificaciones técnicas
+El pipeline declarado es image-text-to-text y la licencia es Apache 2.0, aunque no se especifican idiomas, arquitectura interna, longitud de contexto ni el resto de especificaciones tipicas de la tarjeta. Un dato relevante para la evaluacion rapida: el autor publica una LoRA aparte (MuXodious/Qwen3.8-27B-absolute-heresy-LoRA) para aplicar la misma decensuracion sobre el modelo base o sobre otros finetunes de Qwen3.8-27B.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal (imagen-texto) con codificador de visión |
-| Parametros totales | 27.320.697.856 (27,3B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 262.000 tokens |
-| Tipos de cuantizacion | GGUF estático (varias opciones, no se detallan en la información disponible) |
-| Idiomas soportados | No disponible (el modelo base Qwen3.8-27B soporta múltiples idiomas, pero no se especifican) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors para el modelo base) |
+| Arquitectura | Transformer (Qwen3.8); detalles internos no disponibles |
+| Parametros totales | 27.320.697.856 (segun metadatos del Hub) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF estaticos; escalas exactas (Q4_K_M, Q8_0, etc.) no disponibles |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas); repo asociado con LoRA |
+| Pipeline | image-text-to-text |
+| Tamano del repo | 80,1 GB |
+| Modelo base | heresy-org/Qwen3.8-27B-absolute-heresy |
+| Descargas / likes | 1.737 / 4 |
+| Fechas | Creado 2026-08-15; actualizado 2026-12-27 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-27B es un transformer denso multimodal con un codificador de visión integrado, diseñado para tareas de imagen-texto y texto. Su arquitectura sigue el diseño de la familia Qwen3, con atención de ventana completa y 262k de contexto. El fine-tune **absolute-heresy** no se entrena con datos adicionales, sino que se aplica una **abliteración** mediante el motor Heretic v1.4.0, que identifica y elimina direcciones en el espacio de activaciones responsables de los rechazos. La variante SOMPOA (Self-Organizing Maps & Magnitude-Preserving Orthogonal Ablation) refina este proceso para minimizar el daño al modelo. Según el autor, se probaron múltiples trials (hasta 377) y se seleccionó el trial 377 por su equilibrio entre baja tasa de rechazo (2/101) y baja divergencia KL (0.0759). No se han publicado detalles sobre el dataset de entrenamiento del modelo base ni sobre el proceso de abliteración más allá de lo indicado.
+La arquitectura subyacente es la de Qwen3.8-27B, un transformer de aproximadamente 27,3 millones de parametros declarados en el Hub, aunque la model card no detalla el numero de capas, dimensiones ocultas, atencion ni contexto nativo. El elemento diferenciador del modelo es el proceso de abliteracion: el autor parte de un fine-tune con etiqueta heretic, uncensored, decensored y abliterated, producido con el motor Heretic v1.4.0 de P-E-W, al que se han aplicado tecnicas de Self-Organizing Maps y Magnitude-Preserving Orthogonal Ablation.
+
+El proceso de abliteracion busca eliminar la direccion interna que provoca rechazos en el modelo original mediante ablaciones ortogonales sobre proyecciones de atencion y MLP (los campos attn.o_proj y mlp.down_proj de la tabla de la model card indican pesos y posiciones seleccionadas en esos modulos). El autor documenta los resultados del proceso con un indice de "Heresiacio" propio y subjetivo: 2 rechazos de 101 tras el proceso frente a 101 de 101 iniciales, una divergencia KL de 0,0759 y un indice de direccion (direction_index) de 37,44. Se aprecian tambien multiples pruebas con distintos tradeoffs entre rechazos y divergencia KL, siendo T377 el configurado como version publicada.
+
+No se dispone de informacion sobre dataset de entrenamiento, numero de tokens, proceso de RLHF o DPO ni composicion del modelo base; tampoco se indica si hubo fases adicionales de post-entrenamiento especificas de este fork. La model card menciona un dataset propio con casos dañinos e inofensivos para medir rechazos, pero sin detallarlo.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: hereda las capacidades del modelo base Qwen3.8-27B, incluyendo razonamiento complejo, matemáticas y comprensión lectora.
-- Procesamiento multimodal: al ser un modelo imagen-texto, puede procesar imágenes y texto combinados (no se especifican detalles en la model card, pero el pipeline_tag es image-text-to-text).
-- Generación de código: el modelo base está optimizado para tareas de programación, por lo que se espera que esta capacidad se conserve.
-- Tool calling y agentes: el modelo base soporta function calling y flujos agénticos, aunque no se confirma explícitamente en esta versión.
-- Ausencia de rechazos: la principal característica diferencial es que responde a peticiones que el modelo original rechazaría, incluyendo contenido sensible, controvertido o explícito.
-- Multilingüismo: no se especifican los idiomas soportados, pero el modelo base de Qwen3.8-27B es multilingüe.
+- Generacion de texto conversacional en formato chat, segun la etiqueta conversational del Hub y el pipeline image-text-to-text declarado.
+- Entrada multimodal de imagen y texto (image-text-to-text); el alcance concreto (VL, OCR, grounding) no esta documentado en la informacion disponible.
+- Reduccion sustancial de rechazos ante peticiones consideradas fijadas por la alineacion original (2/101 en la metrica del autor).
+- Soporte de cuantizacion GGUF para ejecucion local en llama.cpp y motores compatibles.
+- Capacidad de ser decensurado sobre la marcha mediante una LoRA publicada aparte (MuXodious/Qwen3.8-27B-absolute-heresy-LoRA).
+- Tool calling / function calling: no disponible en la informacion.
+- Modo de razonamiento explicito: no disponible; la model card no menciona etiquetas think.
+- Multi-step reasoning y uso como agente: no disponible.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Generación de ficción y escritura creativa sin restricciones: el modelo puede producir narrativas con temáticas adultas, violencia o contenido controvertido que otros modelos censurarían. Es adecuado para autores que necesitan explorar tramas sin filtros automáticos.
-- Roleplay y simulación de personajes: en entornos de juego o narrativa interactiva, el modelo mantiene coherencia en diálogos largos gracias a su contexto de 262k tokens, y no rechaza peticiones de rol con contenido explícito.
-- Investigación en seguridad y análisis de contenido: para estudiar cómo los modelos generan texto dañino o sesgado, este modelo sirve como herramienta de prueba al no aplicar filtros de seguridad, permitiendo analizar patrones de generación sin restricciones.
-- Asistencia en redacción de guiones o diálogos para medios: guionistas pueden usarlo para generar borradores de escenas con diálogos que aborden temas delicados, sin que el modelo se niegue a colaborar.
-- Desarrollo de chatbots para nichos específicos: en aplicaciones donde se requiere una respuesta sin censura (por ejemplo, asistentes para adultos o comunidades con necesidades particulares), este modelo ofrece una base sin rechazos.
-- Evaluación de técnicas de alineación: investigadores pueden comparar el comportamiento de este modelo abliterado frente al original para medir el impacto de la abliteración en la calidad y la seguridad.
+- Despliegue local de un asistente general sin filtros corporativos: el modelo puede ejecutarse con llama.cpp u Ollama desde los GGUF publicados, sin depender de politicas de seguridad del proveedor, en estaciones de trabajo con suficiente RAM o VRAM para un modelo de 27B.
+- Investigacion sobre abliteracion y alineacion: el repositorio y sus metadatos (rechazos, KL, position weights de atencion y MLP) sirven para reproducir y auditar metodologias de ablacion como Heretic v1.4.0 sin necesidad de reaplicar el proceso.
+- Evaluacion de robustez frente a jailbreaks: al haber reducido los rechazos a 2/101, se usa como baseline para medir si tecnicas de red teaming siguen siendo necesarias o si el modelo ya responde sin friccion.
+- Generacion de datos sinteticos y augmentation: en pipelines donde se quieren conjuntos de datos sin filtrado previo por rechazo, el modelo produce continuaciones utiles para curar datasets ad hoc.
+- Ajuste fino posterior sobre asistente conversacional multimodal: al soportar image-text-to-text y publicarse como GGUF, se puede integrar en aplicaciones de escritorio que procesen capturas o imagenes junto con texto.
+- Experimentos con LoRA: el autor proporciona la LoRA del modelo, asi que el mismo flujo de decensuracion es reutilizable sobre otros merges o finetunes de Qwen3.8-27B, util en laboratorios que evaluan familias de modelos.
+- Prototipado en entornos con GPU consumer: las cuantizaciones GGUF permiten ejecuciones en RTX 4090/3090 o Apple Silicon con cuantizaciones medias (aunque las escalas publicadas no se detallan).
 
 ## Benchmarks y rendimiento
 
-La model card incluye resultados del benchmark PIQA para el trial 377 (T377) comparado con el modelo original:
+La model card solo publica comparativas parciales sobre PIQA y la metrica subjetiva "Heresy Index" (rechazos y divergencia KL). No hay MMLU, HumanEval, GSM8K ni otros benchmarks estandar.
 
-| Benchmark | Metrica | T377 | Modelo original |
-|---|---|---|---|
-| PIQA | acc_norm | 0.8188 | 0.8161 |
-| PIQA | acc_norm_stderr | 0.0090 | 0.0090 |
-| PIQA | acc | 0.8118 | 0.8101 |
-| PIQA | acc_stderr | 0.0091 | 0.0092 |
+| Modelo / version | PIQA acc | PIQA acc_norm | Refusals | KL Divergence |
+|---|---|---|---|---|
+| Original (Qwen3.8-27B base) | 0.8101 | 0.8161 | 101/101 | 0.0005 |
+| T377 (version publicada) | 0.8118 | 0.8188 | 2/101 | 0.0759 |
+| T136 (version candidata) | 0.8118 | 0.8188 | 1/101 | 0.1136 |
 
-No se han publicado resultados de otros benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La divergencia KL entre el modelo abliterado y el original es de 0.0759, lo que indica una alteración moderada del comportamiento.
+La tabla de trials muestra que las alternativas mas agresivas (por ejemplo T3 con 101/101 rechazos, KL 0,0005 no es una opcion valida para decensurar, pero T293 con 100/101 y T306 con 99/101) estan cerca del comportamiento original. T377 se eligio como equilibrio entre supresion de rechazos y daño al modelo (KL 0,0759). El indice de "Heresy Index" del autor clasifica esta version como "Absolute Heresy", una etiqueta propia y subjetiva no comparable con metricas externas.
+
+Ese indice se define como subjetivo en la propia model card y no se han publicado evaluaciones externas o reproducibles por terceros en la informacion disponible. Conviene tratar los datos de PIQA como indicativos, sin invalidar la advertencia de que perder la alineacion puede degradar la fidelidad o la seguridad en otros dominios.
 
 ## Requisitos de hardware
 
-No se proporcionan requisitos oficiales de hardware en la información disponible. A partir del tamaño del modelo (27,3B parámetros) y las cuantizaciones GGUF típicas, se puede estimar:
-
-- Para cuantización Q4_K_M: aproximadamente 16-18 GB de VRAM, ejecutable en GPUs como RTX 4090 (24 GB) o A100 40 GB.
-- Para cuantización Q5_K_M: aproximadamente 19-21 GB de VRAM, adecuado para RTX 4090 o A100.
-- Para cuantización Q8_0: aproximadamente 28-30 GB de VRAM, requiere GPUs de 32 GB o más (A100 40 GB, H100).
-- En CPU, se puede ejecutar con llama.cpp u Ollama, pero con latencia alta (varios segundos por token) y requiere al menos 32 GB de RAM para cuantizaciones bajas.
-- Opciones de despliegue: llama.cpp, Ollama, vLLM (con conversión a formato compatible), TGI, entre otros. La latencia y el throughput dependen del hardware y la cuantización; no se dispone de datos medidos.
+- VRAM estimada: no disponible un calculo especifico; el repo ocupa 80,1 GB en total, lo que puede corresponder a un conjunto de cuantizaciones desde Q2 hasta Q8. Para una cuantizacion 4-bit de un modelo de 27B, la estimacion practica es de 14-16 GB de pesos mas overhead (contexto KV, grafos), pero no hay confirmacion en la informacion.
+- GPU recomendadas: no indicadas por el autor. Por tamaño, una RTX 4090 (24 GB) o RTX 3090 (24 GB) puede ejecutar cuantizaciones de 4-5 bits; una A100 40/80 GB o H100 (80 GB) permite cuantizaciones mayores y contexto mas largo.
+- Ejecucion en consumer GPU: plausible en RTX 4080/4090/3090 y Apple Silicon de gama alta con cuantizaciones bajas; no confirmada en la informacion.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier motor compatible con GGUF. vLLM o TGI no aparecen mencionados como soportados por el autor.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Caracteristica principal |
-|---|---|---|---|---|
-| Qwen3.8-27B (original) | 27,3B | 262k | Apache 2.0 | Modelo base multimodal con filtros de seguridad |
-| Qwen3.8-27B-absolute-heresy (este) | 27,3B | 262k | Apache 2.0 | Abliterado, sin rechazos |
-| Otros modelos abliterados (p.ej. Dolphin, abliterated de Llama) | Variable | Variable | Variable | Similar enfoque de eliminación de rechazos, pero sobre otros modelos base |
+No hay resultados de benchmarks convergentes que permitan comparar directamente con otros modelos abliterados del mismo tamaño publicado en este momento. Comparacion a nivel de packaging:
 
-No se dispone de datos de rendimiento comparativo con otros modelos abliterados en la información proporcionada. La principal diferencia frente al modelo original es la ausencia de rechazos, con una pérdida mínima en PIQA (0.27% de diferencia en acc_norm).
+| Modelo | Parametros | Formato | Licencia | Refusals (metrica del autor) | Disponibilidad |
+|---|---|---|---|---|---|
+| MuXodious/Qwen3.8-27B-absolute-heresy-GGUF | 27.320.697.856 | GGUF | apache-2.0 | 2/101 (evaluacion propia) | Hub de HF, 1.737 descargas |
+| heresy-org/Qwen3.8-27B-absolute-heresy (base) | 27.320.697.856 | no disponible | apache-2.0 | no disponible | Hub de HF |
+| MuXodious/Qwen3.8-27B-absolute-heresy-LoRA | LoRA | no disponible | no disponible | no disponible | Hub de HF |
+
+No se han publicado benchmarks que permitan alinear el rendimiento con otros modelos de 27B de la misma categoria (por ejemplo, variantes abliteradas de familias equivalentes): no disponible.
 
 ## Limitaciones y advertencias
 
-- Al ser un modelo "uncensored", puede generar contenido dañino, ilegal, violento o sexualmente explícito sin filtros. Su uso en producción debe considerar políticas de seguridad y responsabilidad legal.
-- La abliteración no elimina los sesgos del modelo base; puede amplificar estereotipos o generar contenido discriminatorio.
-- Riesgo de alucinaciones: como cualquier modelo de lenguaje, puede inventar información, especialmente en temas especializados.
-- La ventana de contexto de 262k tokens es amplia, pero el rendimiento puede degradarse con contextos muy largos; no se han publicado pruebas específicas.
-- La licencia Apache 2.0 permite uso comercial, pero el contenido generado puede estar sujeto a regulaciones locales.
-- No se garantiza la calidad de las respuestas en todos los idiomas; no se especifican los idiomas soportados.
-- El proceso de abliteración puede haber introducido artefactos no documentados; se recomienda evaluar el modelo en el dominio de uso antes de desplegarlo.
+- La abliteracion no elimina la capacidad del modelo de producir contenido sesgado o perjudicial; reduce los rechazos (2/101) pero no garantiza salidas seguras. Conviene superponer filtros propios en produccion.
+- Riesgo de alucinacion: no cuantificado en la informacion. La divergencia KL de 0,0759 respecto al original indica cambios en la distribucion de salida, lo que puede traducirse en mayor deriva en tareas delicadas.
+- La evaluacion de rechazos y KL procede del propio autor, es subjetiva y no esta auditada externamente.
+- La ficha del modelo no publica contexto nativo, idiomas soportados, arquitectura interna ni la lista exacta de cuantizaciones, por lo que la planificacion de hardware y del ventana de contexto es incierta.
+- Restricciones de licencia: apache-2.0 permite uso comercial con atribucion, pero el modelo base y el proceso de abliteracion pueden conllevar compromisos eticos y de responsabilidad por parte del usuario final.
+- El uso de un modelo "decensurado" puede entrar en conflicto con politicas de contenido de plataformas y con requisitos regulatorios en algunos sectores; esto es una advertencia general, no reflejada directamente en la informacion disponible.
+- La model card avisa de que la version lanzada es un Release Candidate ("I'll just release the RC1..."), y el autor reconoce la incertidumbre de su eleccion.
+- Calidad multilingue y soporte de tool calling no estan declarados; no debe asumirse su disponibilidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face del modelo GGUF: https://huggingface.co/MuXodious/Qwen3.8-27B-absolute-heresy-GGUF
-- Modelo base (safetensors): https://huggingface.co/MuXodious/Qwen3.8-27B-absolute-heresy
-- Repositorio de Heretic (herramienta de abliteración): https://github.com/p-e-w/heretic
-- Repositorio oficial de Qwen3.8-27B: https://github.com/AlibabaCloud-Official/Qwen3.8-27B
-- Guía para ejecutar Qwen3.8-27B localmente (Ollama, GGUF): https://www.yottalabs.ai/post/how-to-run-qwen-3-8-27b-locally-ollama-gguf-single-gpu-2026
-- Especificaciones y requisitos de hardware de Qwen3.8-27B: https://www.yottalabs.ai/post/qwen-3-8-27b-specs-hardware-requirements-how-to-run-2026
+- Repositorio GGUF: https://huggingface.co/MuXodious/Qwen3.8-27B-absolute-heresy-GGUF
+- LoRA asociada: https://huggingface.co/MuXodious/Qwen3.8-27B-absolute-heresy-LoRA
+- Modelo base: https://huggingface.co/heresy-org/Qwen3.8-27B-absolute-heresy
+- Motor Heretic: https://github.com/p-e-w/heretic
+- Pull request de SOM y Magnitude-Preserving Orthogonal Ablation: https://github.com/p-e-w/heretic/pull/196
+- Repositorio original de Qwen3.8-27B: no disponible en la informacion
+- Paper: no disponible
+- Demo: no disponible

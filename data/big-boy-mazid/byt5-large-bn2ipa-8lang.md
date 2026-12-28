@@ -2,93 +2,106 @@
 
 ## Resumen
 
-ByT5-large bn2ipa-8lang es un modelo de traducción automática fine-tuneado a partir de google/byt5-large por Abdullah Al Mazid Zomader (BRAC University) para convertir texto en bengalí (Bangla) a transcripción fonética en Alfabeto Fonético Internacional (IPA) para ocho lenguas de Bangladesh: asamés, urdu dhakaiya, garo (variantes A'beng, Atong y Megam), kokborok (Tripura), marma y santali.
+ByT5-large-bn2ipa-8lang es un ajuste fino de google/byt5-large, publicado por big-boy-mazid, que traduce texto en bengalí (Bangla) a transcripción fonética en Alfabeto Fonético Internacional (IPA) para ocho lenguas de Bangladés: asamés, urdu de Dacca, garo (variedades A'beng, Atong y Megam), kokborok (Tripura), marma y santali. Un único modelo cubre las ocho variedades mediante una etiqueta de lengua al inicio de la entrada.
 
-El modelo cubre las ocho lenguas con un único checkpoint: la lengua destino se selecciona mediante un prefijo en el texto de entrada (por ejemplo `<garo_abeng>`). Con 1.227.593.728 parámetros y arquitectura T5 byte-level, es el sistema con mejores resultados del estudio que lo acompaña, con 36,41 chrF++ en el conjunto de test frente a 26,5 de Qwen2.5-14B con prompting y 22,2 de recuperación por similitud.
+El modelo se presenta como un trabajo de investigación sobre qué puede aprender un traductor neuronal a partir de un corpus elicitado de menos de 2.000 pares por lengua, no como un traductor utilizable en producción. Con 1.227.593.728 parámetros y arquitectura T5 codificador-decodificador sobre bytes UTF-8 (sin tokenizador de subpalabras), el modelo reproduce la arquitectura y el tamaño de su base.
 
-Es relevante como referencia metodológica más que como herramienta de producción: el autor lo describe explícitamente como un modelo de investigación que muestra qué se puede aprender de un corpus elicitado de menos de 2.000 pares por lengua. No debe usarse como traductor fiable en producción.
+Es relevante para investigadores en lenguas de bajos recursos y en fonética computacional, porque documenta resultados reproducibles sobre un conjunto de datos muy pequeño (14.609 pares de entrenamiento en total) y compara contra basuras como recuperación por similitud o un LLM grande con ejemplos en contexto.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | T5 byte-level (ByT5), encoder-decoder transformer |
-| Parámetros totales | 1.227.593.728 |
+| Arquitectura | T5 (encoder-decoder) sobre bytes UTF-8 (ByT5), sin tokenizador de subpalabras |
+| Parámetros totales | 1.227.593.728 (~1,23 mil millones) |
 | Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card |
-| Tipos de cuantización | no disponible oficialmente; el checkpoint está en safetensors y es convertible a GGUF |
-| Idiomas soportados | bn (entrada); salida en as, grt (garo: abeng, attong, megum), trp (kokborok), rmz (marma), sat (santali), ur (dhakaiya urdu) |
-| Licencia | apache-2.0 (heredada de google/byt5-large) |
-| Formato de pesos | safetensors (repo de 4,9 GB) |
+| Longitud de contexto | no disponible (ByT5-large soporta entradas de hasta 1.024 bytes según la arquitectura base; el autor no lo especifica) |
+| Tipos de cuantización | no disponible en la información proporcionada; al ser safetensors en transformers, es compatible con cuantización estándar (por ejemplo, 8 bits, 4 bits) mediante herramientas externas |
+| Idiomas soportados | bn (entrada), y como salida IPA para as, grt (garo_abeng, garo_attong, garo_megum), trp (kokborok_tripura), rmz (marma), sat (santali), ur (dhakaiya_urdu) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Arquitectura ByT5 en configuración large: encoder-decoder transformer que opera directamente sobre bytes UTF-8 en lugar de tokens subword, lo que le permite procesar cualquier secuencia de texto sin dependencia de un vocabulario fijo. La entrada se prefija con el código de la lengua destino (`<assamese>`, `<dhakaiya_urdu>`, `<garo_abeng>`, `<garo_attong>`, `<garo_megum>`, `<kokborok_tripura>`, `<marma>`, `<santali>`) seguido del texto en bangla; la salida es la transcripción IPA.
+El modelo parte de google/byt5-large, un T5 codificador-decodificador que opera directamente sobre bytes UTF-8 en lugar de tokens de subpalabras, lo que le permite representar cualquier escritura sin vocabulario específico. El ajuste fino se realizó sobre los ocho idiomas del Multilingual Cloud Corpus (Rashid, 2026, arXiv:2603.05272), con 14.609 pares de entrenamiento en total, que incluyen oraciones y entradas de diccionario (palabras sueltas y frases cortas). La partición train/dev/test es única y compartida por todas las lenguas, definida según el prompt en bengalí.
 
-El fine-tuning se realizó sobre 14.609 pares de entrenamiento de ocho lenguas procedentes del Multilingual Cloud Corpus (Rashid, 2026, arXiv:2603.05272), compuesto por oraciones y entradas de diccionario (palabras sueltas y frases cortas). Todos los idiomas comparten un mismo split train/dev/test generado a partir del prompt en bangla. No se menciona RLHF, DPO ni entrenamiento por preferencias; la model card no detalla hiperparámetros, aunque indica que los ajustes están en `train_config.json`.
+La tarea se formula como traducción texto-a-texto: la entrada es "<etiqueta_de_lengua> texto en bengalí" y la salida es la transcripción IPA de la lengua objetivo. Las etiquetas de lengua disponibles son assamese, dhakaiya_urdu, garo_abeng, garo_attong, garo_megum, kokborok_tripura, marma y santali. No se documenta el uso de RLHF, DPO ni ninguna técnica de alineación adicional; el entrenamiento es supervisado sobre pares de traducción.
 
 ## Capacidades
 
-- Transliteración fonética de bangla a IPA para ocho lenguas de Bangladesh.
-- Selección de la lengua destino condicionada por prefijo en la entrada, con un único modelo.
-- Generación condicional seq2seq con decodificación por haz (el ejemplo usa `num_beams=4`).
-- Capacidad multilingüe en un sentido: bangla como origen, ocho lenguas como destino.
-- No es un traductor de texto a texto; la salida esperada son cadenas en IPA, no texto en lengua destino.
-- Tool calling, agentes, vision o razonamiento multi-paso: no disponibles.
+- Traducción de texto en bengalí a transcripción IPA en ocho lenguas distintas mediante una etiqueta de lengua en la entrada.
+- Generación de texto condicionada a una etiqueta de lengua, en formato texto-a-texto (pipeline `translation`).
+- Manejo de oraciones, palabras sueltas y frases cortas, dado que el corpus incluye entradas de diccionario.
+- Funciona sobre bytes, por lo que no depende de un vocabulario de subpalabras y puede representar caracteres de las escrituras implicadas.
+- No se documentan capacidades de tool calling, razonamiento multi-paso, visión, audio ni modo de pensamiento.
+- Soporte multilingüe limitado a las ocho lenguas de salida y la entrada en bengalí.
 
 ## Casos de uso
 
-- Investigación comparativa de MT de bajo recurso: el modelo sirve como baseline de referencia al evaluar técnicas de data augmentation o transferencia cross-lingual sobre corpus elicitados.
-- Documentación lingüística: apoyo para generar transcripciones fonéticas preliminares de listas de palabras bangla destinadas a lenguas minoritarias, a revisar siempre por hablantes nativos.
-- Sistemas educativos de lenguas indígenas: prototipo de ejercicios de pronunciación donde se compara la salida IPA del modelo con la corrección de un experto.
-- Construcción de léxicos fonéticos de bajo recurso: uso como primer borrador para ampliar diccionarios, posteriormente curados manualmente.
-- Evaluación de modelos de referencia en MT de corpus pequeños: comparar la salida de LLMs de propósito general (como Qwen2.5-14B con prompting) frente a un fine-tuning específico.
-- Investigación en tokenización byte-level: aprovechar la arquitectura ByT5 para estudiar la robustez frente a vocabulario fuera de dominio en lenguas de bajos recursos.
+- Investigación en traducción a IPA para lenguas de bajos recursos: el modelo sirve como referencia reproducible de un sistema ByT5 ajustado sobre un corpus elicitado pequeño, con métricas y configuración publicadas en el repositorio.
+- Estudio de métodos de adaptación con corpus limitados: permite comparar el ajuste fino frente a recuperación por similitud o prompting de LLM grandes, tal como hace el artículo asociado.
+- Generación de borradores de transcripción fonética para el desarrollo de recursos lingüísticos, siempre con revisión humana, ya que el modelo es de investigación.
+- Evaluación de la cobertura de vocabulario en corpus elicitados: sus métricas de exact match y CER sirven para cuantificar cuánto aprende un modelo con menos de 2.000 pares por lengua.
+- Experimentos de prototipado en fonética computacional para lenguas del norte de Bangladés (garo, marma, santali, kokborok), donde no hay sistemas comerciales disponibles.
+- Base para trabajos futuros de aumento de datos o destilación hacia modelos más pequeños en el dominio de transcripción IPA desde bengalí.
 
 ## Benchmarks y rendimiento
 
-Resultados en el conjunto de test (1.649 elementos, las ocho lenguas):
+Resultados en el conjunto de test (1.649 ítems, las ocho lenguas):
 
-| Sistema | chrF++ ↑ | CER ↓ | Exact match % ↑ |
-|---|---:|---:|---:|
-| ByT5-large bn2ipa-8lang | 36,41 | 49,16 | 13,22 |
-| Qwen2.5-14B (prompting con ejemplos similares) | 26,5 | no disponible | no disponible |
-| Recuperación del ejemplo de entrenamiento más similar | 22,2 | no disponible | no disponible |
-| Respuestas aleatorias del conjunto de entrenamiento | 8,5 | no disponible | no disponible |
+| Métrica | Valor |
+|---|---:|
+| chrF++ ↑ | 36,41 |
+| CER ↓ | 49,16 |
+| Exact match % ↑ | 13,22 |
 
-Las métricas por lengua están en `metrics_test.json` del repositorio. No se publican resultados de MMLU, HumanEval, GSM8K ni benchmarks generalistas, al no ser modelos de propósito general.
+Comparación con sistemas alternativos según el autor:
+
+| Sistema | chrF++ ↑ |
+|---|---:|
+| Respuestas aleatorias de entrenamiento | 8,5 |
+| Recuperación del ejemplo de entrenamiento más similar | 22,2 |
+| Qwen2.5-14B con ejemplos en contexto | 26,5 |
+| ByT5-large (media de tres entrenamientos, artículo) | 36,2 |
+| Este modelo (test) | 36,41 |
+
+Los resultados por lengua se encuentran en `metrics_test.json` y la configuración de entrenamiento en `train_config.json` del repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 1,23 mil millones de parámetros en fp32 la huella ronda los 4,9 GB; en bf16/fp16, unos 2,5 GB; en int8, aproximadamente 1,3 GB; en int4 (GGUF), por debajo de 1 GB de pesos más el overhead de activaciones.
-- GPU recomendadas: no hay datos de referencia en la información disponible. La VRAM necesaria apunta a GPU consumer como RTX 3060, RTX 4060, RTX 4070 y superiores; también cabe en GPU de datacenter (A100, H100, L40S).
-- Cabe en consumer GPU: sí, con cuantización int8/int4 en tarjetas con 4 GB o más; en bf16 en tarjetas con 6-8 GB de VRAM.
-- Opciones de despliegue: transformers (referencia oficial en la model card), TGI (el tag `text-generation-inference` y `endpoints_compatible` están presentes), llama.cpp/Ollama mediante conversión a GGUF (no verificada en la model card).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en precisión completa (fp32): unos 5 GB para los 1,23 mil millones de parámetros, más memoria de activaciones; en fp16/bf16, unos 2,5 GB de pesos.
+- Cabe en GPU de consumo con al menos 6-8 GB de VRAM en fp16/bf16 (por ejemplo, RTX 3060, RTX 4060, RTX 4070, RTX 4090) con lote pequeño; en cuantización de 8 bits o menos, el requisito baja a unos 2 GB de pesos.
+- GPU de mayor gama (A100, H100) permiten lotes mayores y mayor throughput, pero no son necesarias para inferencia.
+- Opciones de despliegue: transformers, text-generation-inference (el repositorio figura como `endpoints_compatible`), y conversión a GGUF para llama.cpp u Ollama mediante herramientas externas, aunque el autor no documenta esta última.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. La decodificación en ByT5 opera a nivel de byte, lo que suele implicar secuencias de salida más largas que con un tokenizador de subpalabras.
+- El repositorio ocupa 4,9 GB, lo que permite ejecutarlo en CPU con suficiente RAM para pruebas puntuales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento (chrF++ en la misma tarea) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ByT5-large bn2ipa-8lang | 1,23B | no disponible | 36,41 | apache-2.0 | Hugging Face |
-| Qwen2.5-14B (prompting) | 14B | no disponible | 26,5 | no disponible | Hugging Face |
-| Recuperación por similitud (baseline no neuronal) | n/A | n/A | 22,2 | n/A | n/A |
-| google/byt5-large (base, sin fine-tune) | 1,23B | no disponible | no evaluado en esta tarea | apache-2.0 | Hugging Face |
+| Modelo | Parámetros | Idiomas | Licencia | Notas |
+|---|---:|---|---|---|
+| byt5-large-bn2ipa-8lang | 1,23 mil millones | entrada bn; salida IPA en 8 lenguas | apache-2.0 | Ajuste fino específico para bengalí a IPA; chrF++ 36,41 en test |
+| google/byt5-large | 1,23 mil millones | multilingüe general | apache-2.0 | Base; no está especializado en IPA ni en bengalí a lenguas de bajos recursos |
+| Qwen2.5-14B (prompting con ejemplos) | 14 mil millones | multilingüe general | no disponible en la información | chrF++ 26,5 en la tarea, según el artículo |
+| Recuperación del ejemplo más similar | no aplica | 8 lenguas | no aplica | chrF++ 22,2 como referencia en el artículo |
+
+No se identifican en la información proporcionada otros modelos especializados en transcripción IPA desde bengalí para comparar directamente.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación: el propio autor indica que no debe usarse como traductor. En palabras sueltas genuinas rara vez es exactamente correcto porque la mayoría de respuestas no aparecen en el entrenamiento.
-- Aproximadamente el 71% de las respuestas de palabras sueltas del test no aparecen en el entrenamiento, y el modelo casi nunca las acierta.
-- El corpus se elicitó con una única plantilla, por lo que el modelo rinde mejor en las formas verbales repetidas de la plantilla y peor en vocabulario nuevo.
-- Marma agrupa dos variedades bajo una única etiqueta de lengua, con la ambigüedad que ello implica.
-- Los datos de entrenamiento no se distribuyen con el modelo; la reproducibilidad del fine-tuning está limitada.
-- El modelo sigue la licencia apache-2.0 de su base, pero también los términos del corpus utilizado para el entrenamiento.
-- Riesgo de alucinación elevado en entradas fuera de distribución del corpus elicitado.
+- El autor advierte explícitamente de que es un modelo de investigación y no un traductor utilizable: no debe usarse su salida como traducción.
+- Alrededor del 71% de las respuestas de palabras sueltas en el test no aparecen en los datos de entrenamiento, y el modelo rara vez las acierta.
+- El corpus se elicitó con una única plantilla, por lo que el modelo funciona mejor en las formas verbales repetidas de la plantilla y peor en vocabulario nuevo.
+- La etiqueta de lengua marma cubre dos variedades distintas bajo una sola etiqueta.
+- Las métricas son bajas en exact match (13,22%), lo que refleja una tasa alta de errores caracter a caracter (CER 49,16).
+- Los datos del corpus no se distribuyen con el modelo; la licencia sigue la del modelo base (apache-2.0) y los términos del corpus de entrenamiento, que el usuario debe verificar.
+- Riesgo de alucinación en transcripciones fonéticas no vistas durante el entrenamiento; no hay un mecanismo de verificación.
+- No se documentan sesgos específicos, pero el dominio de entrenamiento (lenguas del norte de Bangladés elicitadas con una plantilla) limita la generalización a registros y vocabulario fuera de ese dominio.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/big-boy-mazid/byt5-large-bn2ipa-8lang
+- Artículo (PDF): https://drive.google.com/file/d/1beVxoY3p-lgoqh4tjOgeaolV_S4cKIXU/view?usp=drive_link
+- Código en GitHub: https://github.com/matnos-lab-git/bangla-ipa-indigenous-mt
+- arXiv del corpus: https://arxiv.org/abs/2603.05272
 - Modelo base: https://huggingface.co/google/byt5-large
-- Paper (PDF): https://drive.google.com/file/d/1beVxoY3p-lgoqh4tjOgeaolV_S4cKIXU/view?usp=drive_link
-- Repositorio de código: https://github.com/matnos-lab-git/bangla-ipa-indigenous-mt
-- Multilingual Cloud Corpus (arXiv): https://arxiv.org/abs/2603.05272

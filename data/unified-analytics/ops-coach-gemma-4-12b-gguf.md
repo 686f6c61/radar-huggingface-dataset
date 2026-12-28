@@ -2,109 +2,104 @@
 
 ## Resumen
 
-`ops-coach-gemma-4-12b-GGUF` es un ajuste fino del modelo `google/gemma-4-12B-it` publicado por Unified Analytics, un estudio noruego, y distribuido en formato GGUF para ejecución 100 % local en Ollama, LM Studio o `llama.cpp`. Está especializado en coaching operativo y asesoría laboral: liderazgo, gestión de la fatiga, resolución de conflictos, absentismo y retorno al trabajo, cambio organizacional, feedback de desempeño, desescalada de clientes, contratación estructurada y control de mermas. El modelo combina razonamiento guiado por preguntas con marcos de referencia explícitos como ISO 31000, análisis bow-tie, BPM y la teoría Job Demands-Resources.
+`ops-coach-gemma-4-12b-GGUF` es un ajuste fino del modelo base `google/gemma-4-12B-it`, publicado por Unified Analytics, orientado a coaching operativo, liderazgo de equipos y comunicación en el entorno laboral. Se distribuye exclusivamente en formato GGUF con cuantizaciones Q4_K_M y Q8_0, pensadas para ejecutarse íntegramente en local mediante Ollama, LM Studio o `llama.cpp`, de modo que las notas operativas y planes internos no abandonan la infraestructura del usuario.
 
-La versión v3 se entrenó sobre 3.455 diálogos trilingües (noruego bokmål, sueco e inglés) revisados por hablantes nativos y fundamentados en fuentes en línea, con unas 900 conversaciones nuevas respecto a v2. El ajuste incide en la separación cultural e institucional entre Noruega y Suecia (por ejemplo, `arbeidsmiljøloven` y `oppfølgingsplan` frente a `AFS`/`OSA` y `plan för återgång i arbete`), lo que lo hace útil para equipos nórdicos que necesitan respuestas alineadas con su marco legal y laboral local.
+El modelo cubre tres idiomas: noruego bokmål (`nb`), sueco (`sv`) e inglés (`en`), y hereda del base una ventana de contexto nativa de 262.144 tokens, además de soporte nativo de razonamiento paso a paso (etiquetas think) que puede activarse o desactivarse según la tarea. Su enfoque declarado es "curiosity-first": prioriza preguntas de clarificación sobre el contexto real del usuario antes de proponer planes, en lugar de emitir listas genéricas en el primer turno.
 
-Su relevancia actual reside en dos factores: el modelo base mantiene una ventana de contexto nativa de 262.144 tokens y modo de razonamiento (etiquetas think), y la cuantización Q4_K_M (7,38 GB) cabe en GPUs de 12-16 GB y en Apple Silicon de 16 GB, de modo que horarios, planes de ausencia, registros de incidentes y notas de contratación permanecen en la infraestructura de la empresa sin salir a la nube.
+Con 11.907.350.576 parámetros en los pesos y un repositorio de 80,2 GB (que agrupa ambas cuantizaciones y artefactos asociados), el modelo está diseñado para hardware modesto o heredado: la cuantización Q4_K_M (7,38 GB) cabe en GPUs de 12-16 GB de VRAM, lo que lo hace relevante para organizaciones que quieren asistentes de gestión en local sin depender de la nube. Existe un hermano mayor de 31B que cubre diez idiomas europeos, destinado a estaciones de trabajo con 24 GB o más de VRAM.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de `google/gemma-4-12B-it`), con modo de razonamiento nativo |
-| Parámetros totales | 11.907.350.576 (≈11,9 mil millones) |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 262.144 tokens nativos en el modelo base; las pruebas del autor usaron ventanas de 16.384 a 32.768 tokens |
-| Tipos de cuantización | GGUF: Q4_K_M y Q8_0 |
+| Arquitectura | Transformer (derivado de Gemma 4); detalles internos no disponibles |
+| Parametros totales | 11.907.350.576 |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | 262.144 tokens nativos; recomendado 16.384-32.768 según VRAM |
+| Tipos de cuantizacion | Q4_K_M (7,38 GB) y Q8_0 (12,67 GB) |
 | Idiomas soportados | Noruego bokmål (nb), sueco (sv), inglés (en) |
-| Licencia | No disponible (no consta en la información proporcionada; el modelo base es `google/gemma-4-12B-it`, cuya licencia tampoco se detalla) |
-| Formato de pesos | GGUF (librería `gguf`; repo de 47,5 GB) |
+| Licencia | No disponible |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/gemma-4-12B-it`, un transformer denso de aproximadamente 11,9 mil millones de parámetros con ventana de contexto nativa de 262.144 tokens y razonamiento mediante etiquetas think. Sobre esa base, Unified Analytics realizó un ajuste fino supervisado con 3.455 diálogos de coaching operativo en tres idiomas (nb, sv, en), fundamentados en fuentes en línea y revisados por hablantes nativos. La v3 añade unas 900 conversaciones nuevas centradas en absentismo y retorno al trabajo, gestión del cambio, feedback cotidiano y seguimiento del desempeño, desescalada de clientes y recuperación del servicio, entrevistas estructuradas basadas en evidencia y control de robos y mermas.
+El modelo parte de `google/gemma-4-12B-it`, el checkpoint instruct de 12B de la familia Gemma 4, con 262.144 tokens de contexto nativo y soporte nativo de modo de razonamiento. El ajuste fino lo especializa en coaching operativo, gestión de equipos, comunicación laboral y mejora continua, y según la model card conserva el comportamiento de razonamiento del base, funcionando tanto con el modo thinking activado como desactivado. La model card recomienda mantener el razonamiento activo (via `think: true` en Ollama o `--jinja` en `llama-server`) para obtener la mejor memoria multi-turno y disciplina de preguntas.
 
-No se detalla en la información disponible el volumen total de tokens de entrenamiento, la composición exacta del dataset, ni el uso de técnicas de alineación como RLHF o DPO. El autor destaca un objetivo de estilo: el modelo prioriza escuchar y formular preguntas ancladas en el contexto real antes de proponer pasos accionables, evitando listas genéricas de diez puntos o cifras de folklore comercial en el primer turno. Se documenta además que funciona en tres modos: pensamiento estructurado en bloque, chat con razonamiento activado y chat con razonamiento desactivado.
+La cuantización se ofrece únicamente en dos variantes: `Q4_K_M` como opción ligera por defecto (7,38 GB) y `Q8_0` como versión de máxima fidelidad (12,67 GB) para GPUs de 24 GB o Apple Silicon de 24 GB o más. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset de ajuste, ni si se emplearon técnicas de RLHF o DPO. Tampoco se documentan innovaciones técnicas adicionales propias del ajuste; las ventajas de razonamiento y contexto proceden del modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional multilingüe en noruego bokmål, sueco e inglés.
-- Razonamiento estructurado mediante etiquetas think, con modo de pensamiento activable o desactivable.
-- Coaching operativo y asesoría laboral: liderazgo, gestión de la fatiga, autogestión, resolución de problemas, pensamiento crítico y resolución de conflictos.
-- Aplicación de marcos de referencia: ISO 31000, análisis bow-tie, gestión por procesos (BPM) y teoría Job Demands-Resources.
-- Ciclo de vida del empleado: incorporación (onboarding), desarrollo de competencias, transferencia de conocimiento, retención, gestión del desempeño y feedback cotidiano.
-- Gestión del absentismo por enfermedad y planes de retorno al trabajo, con separación explícita entre el marco noruego y el sueco.
-- Gestión del cambio y despliegue cotidiano de iniciativas.
-- Desescalada de clientes y recuperación del servicio.
-- Contratación basada en evidencia y entrevistas estructuradas.
-- Control de robos, mermas y controles internos (shrinkage controls).
-- Soporte para RAG local y despliegue en Ollama, LM Studio y `llama.cpp`.
-- No se mencionan capacidades de visión, audio, tool calling ni function calling en la información disponible.
+- Generación de texto conversacional multi-turno en noruego bokmål, sueco e inglés.
+- Razonamiento paso a paso opcional mediante etiquetas think, activable o desactivable en tiempo de inferencia.
+- Coaching operativo y de gestión: preguntas de clarificación antes de proponer planes de acción.
+- Asesoramiento en comunicación laboral, liderazgo de equipos y mejora continua.
+- Sesiones prolongadas tipo RAG sobre planes y documentos operativos, gracias al contexto nativo de 262.144 tokens.
+- Ejecución 100% local que preserva la confidencialidad de notas internas y discusiones de trabajo.
+- Compatibilidad con Ollama, LM Studio, `llama.cpp` y servidores compatibles con endpoints de inferencia.
+- Perfil de sistema en formato conversacional (system prompt) para orientar el rol de coach.
+- No se indica soporte explícito de tool calling, visión, audio ni multimodalidad en la información disponible.
 
 ## Casos de uso
 
-- Asesoría interna de RR. HH. sobre absentismo y retorno al trabajo: el modelo distingue entre terminología y obligaciones noruegas (`oppfølgingsplan`, `dialogmøte`, `NAV`) y suecas (`plan för återgång i arbete`, `Försäkringskassan`), lo que permite redactar borradores de planes ajustados a la jurisdicción sin salir de la red corporativa.
-- Coaching a mandos intermedios en feedback cotidiano: con 16K-32K tokens de contexto, el modelo mantiene el historial de la conversación y de las notas de reuniones previas, y pregunta antes de proponer un guion de conversación de desempeño.
-- Preparación de entrevistas estructuradas y basadas en evidencia: admite notas de candidato y descripciones de puesto en contexto y devuelve guías de entrevista, criterios de evaluación y preguntas de seguimiento.
-- Desescalada de clientes en servicios de atención: el modo de razonamiento permite ensayar respuestas a reclamaciones reales, revisando el tono y las concesiones antes de emitirlas al cliente.
-- Gestión del cambio en pymes: el modelo usa BPM y gestión por procesos para descomponer un despliegue en pasos, con preguntas de diagnóstico sobre el estado actual de la operación.
-- Análisis de incidentes con bow-tie e ISO 31000: permite documentar amenazas, eventos de pérdida, barreras de prevención y mitigación en conversación iterativa con los responsables del turno.
-- Control de mermas y robos: sirve como interlocutor para diseñar controles proporcionales y detectar puntos ciegos en procedimientos internos, sin exponer datos sensibles a servicios externos.
-- Formación de mandos y transferencia de conocimiento: genera conversaciones de onboarding y material de estudio adaptado a los procedimientos que el usuario pega en el contexto.
-- Evaluación de políticas de personal en contexto legal local: al soportar consultas sobre `stillingsvern`, `drøftingsmøte`, `MBL` o `LAS`, ayuda a revisar borradores antes de pasar por asesoría jurídica.
+- Coaching directivo en empresas nórdicas: conversaciones multi-turno en noruego o sueco donde el modelo pregunta por el contexto del día antes de proponer pasos concretos, ejecutándose en local para no exponer notas sobre personas o planes internos.
+- Revisión de planes operativos con RAG: carga de documentos de proceso o planes trimestrales (hasta 32K-64K tokens en GPUs de 24 GB) para contrastar propuestas con el material interno sin salida de datos a terceros.
+- Formación de mandos intermedios: asistente conversacional que prepara guiones para reuniones 1:1, conversaciones difíciles y feedback, en entornos con restricciones de confidencialidad.
+- Soporte a mejora continua: sesiones de análisis de incidencias operativas donde el modelo ayuda a estructurar causas y contramedidas, con razonamiento activado para trazar el paso a paso.
+- Asistente offline en oficinas sin infraestructura GPU dedicada: despliegue en un equipo con RTX 3060 12 GB o Mac mini M4 16 GB vía Ollama, con Q4_K_M a 16K de contexto.
+- Escenarios con requisitos de soberanía de datos en la UE: el tag `region:eu` y la ejecución local permiten cumplir políticas internas que prohíben enviar contenido laboral a APIs en la nube.
+- Evaluación de proveedores o auditoría interna: apoyo a la redacción de informes y checklists en inglés para equipos internacionales con base en los países nórdicos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor sí publica una medición de inferencia real con la cuantización Q4_K_M (contexto de 16.384 tokens, temperatura 0,5, razonamiento activado) en una NVIDIA Quadro RTX 5000 de 2019 con 16 GB, ejecutando una conversación noruega de seis turnos sobre coaching en atención al cliente.
+No se han publicado resultados de benchmarks en la información disponible. La model card incluye únicamente mediciones de inferencia en hardware concreto (no comparativas de calidad):
 
-| Métrica | Resultado medido (Quadro RTX 5000 16 GB, 2019) |
+| Metrica | Resultado medido (Quadro RTX 5000 16 GB, Q4_K_M, 16K ctx, temp 0.5, thinking ON) |
 |---|---|
-| Volcado en GPU | 100 % GPU, sin derrame a CPU |
-| VRAM usada (contexto de 16K) | 10,2 GB de 16,4 GB disponibles (6,2 GB libres) |
-| Preprocesamiento de prompt en caliente | 1.005,8 tok/s |
-| Velocidad de generación en caliente | 43,2 tok/s de media (rango 42,4-44,3 tok/s en los seis turnos) |
-| Tiempo por turno completo (razonamiento y respuesta) | 4,5-6,7 s; 12,2 s para un plan detallado de 490 tokens |
-| Temperatura de GPU | 47 °C |
+| Offload GPU | 100% GPU, sin desbordamiento a CPU |
+| VRAM usada (16K ctx) | 10,2 GB / 16,4 GB (6,2 GB libres) |
+| Procesamiento de prompt en caliente | 1.005,8 tok/s |
+| Velocidad de generación en caliente | 43,2 tok/s de media (42,4-44,3 tok/s en 6 turnos) |
+| Tiempo por turno completo | 4,5-6,7 s (12,2 s para un plan detallado de 490 tokens) |
+| Temperatura GPU | 47 °C |
 
-El autor añade una tabla orientativa de GPUs asequibles con velocidades esperadas para Q4_K_M: RTX 3060 de 12 GB (~32-38 tok/s), Quadro RTX 5000 de 16 GB (43,2 tok/s medidos), RTX 4060 Ti de 16 GB (~26-32 tok/s), RTX 5060 Ti de 16 GB (~45-55 tok/s), RTX 3090 de 24 GB (~70-85 tok/s con Q8_0) y Mac mini M4 de 16-24 GB (~12-16 tok/s). No se incluyen resultados de evaluación en held-out en el extracto disponible.
+Estimaciones de velocidad por GPU indicadas por el autor para Q4_K_M: RTX 3060 12 GB (~32-38 tok/s), RTX 4060 Ti 16 GB (~26-32 tok/s), RTX 5060 Ti 16 GB (~45-55 tok/s), RTX 3090 24 GB (~70-85 tok/s con Q8_0), Mac mini M4 16/24 GB (~12-16 tok/s).
 
 ## Requisitos de hardware
 
-- VRAM para Q4_K_M (7,38 GB de pesos): 10-12 GB recomendados para contexto de 16K-32K; 16 GB de Apple Silicon si se usa memoria unificada.
-- VRAM para Q8_0 (12,67 GB de pesos): 16-24 GB recomendados; 24 GB o más de Apple Silicon para sesiones RAG largas.
-- Cabe en GPU de consumo: RTX 3060 de 12 GB, RTX 4060 Ti de 16 GB, RTX 5060 Ti de 16 GB, RTX 3090 de 24 GB, Quadro RTX 5000 de 16 GB y Apple Silicon de 16 GB o más.
-- Opciones de despliegue: Ollama, LM Studio y `llama.cpp` (formato GGUF); también mencionado como compatible con endpoints estándar de chat.
-- Rendimiento medido: 43,2 tok/s de generación y 1.005,8 tok/s de preprocesamiento de prompt en Q4_K_M con 16K de contexto sobre una Quadro RTX 5000 de 16 GB; 10,2 GB de VRAM ocupada y 6,2 GB libres.
-- Para Q8_0 en RTX 3090 de 24 GB el autor estima 70-85 tok/s y contexto de 32K-64K sin problemas.
-- Modelo 100 % local: no requiere conexión a la nube ni envío de datos a terceros.
+- VRAM estimada con Q4_K_M y 16K de contexto: 10,2 GB medidos; recomendado 10-12 GB de VRAM o 16 GB de Apple Silicon.
+- VRAM estimada con Q8_0: 12,67 GB de pesos; recomendado 16-24 GB de VRAM o 24 GB o más en Apple Silicon.
+- GPUs recomendadas: RTX 3060 12 GB (entrada), Quadro RTX 5000 16 GB (probada por el autor), RTX 4060 Ti 16 GB, RTX 5060 Ti 16 GB, RTX 3090/4090/5090 de 24 GB para Q8_0 y contextos RAG de 32K-64K.
+- Cabe en GPU de consumo: sí, desde una RTX 3060 12 GB en Q4_K_M; en Apple Silicon desde un Mac mini M4 de 16 GB.
+- Opciones de despliegue: Ollama (`ollama run hf.co/unified-analytics/ops-coach-gemma-4-12b-GGUF:Q4_K_M`), LM Studio, `llama.cpp` / `llama-server --jinja`, y cualquier runtime GGUF compatible; etiqueta `endpoints_compatible`.
+- Ajustes recomendados: `num_ctx` 16.384 por defecto en 12-16 GB, 32.768 en 16-24 GB, 65.536-131.072 en 24 GB o más; `temperature` 0,5-0,6; `top_p` 0,9.
+- Throughput y latencia: 43,2 tok/s y 4,5-6,7 s por turno medidos en Quadro RTX 5000 16 GB; en RTX 3090 con Q8_0, ~70-85 tok/s según estimación del autor.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparativos con modelos de la misma categoría en la información proporcionada. A continuación se compara con alternativas por tamaño y base, usando únicamente datos disponibles o indicando su ausencia.
-
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `ops-coach-gemma-4-12b-GGUF` | ≈11,9 B | 262.144 nativos (Q4_K_M a 16-32K en hardware modesto) | 43,2 tok/s en Quadro RTX 5000 16 GB (Q4_K_M, 16K) | No disponible | GGUF en Hugging Face, Ollama, LM Studio, `llama.cpp` |
-| `google/gemma-4-12B-it` (modelo base) | ≈12 B | 262.144 nativos | No disponible | No disponible | Hugging Face |
-| Otros asesores laborales u operativos trilingües nb/sv/en del mismo tamaño | No disponible | No disponible | No disponible | No disponible | No disponible |
+| `unified-analytics/ops-coach-gemma-4-12b-GGUF` (este) | 11.907.350.576 | 262.144 tokens nativos | nb, sv, en | No disponible | GGUF (Q4_K_M, Q8_0); HF + Ollama |
+| `unified-analytics/ops-coach-gemma-4-31b-GGUF` | No disponible en la informacion | No disponible | 10 idiomas europeos (según model card) | No disponible | GGUF; requiere 24+ GB de VRAM |
+| `google/gemma-4-12B-it` (modelo base) | No disponible en la informacion | 262.144 tokens nativos | No disponible | No disponible | Checkpoint instruct original |
+
+Las diferencias de rendimiento frente al base y al hermano de 31B no están documentadas con benchmarks en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinación en referencias legales: el modelo conoce terminología y marcos noruegos y suecos, pero puede citar artículos, plazos o nombres institucionales incorrectos; toda decisión laboral con efectos jurídicos debe validarse con asesoría legal o con las autoridades competentes (Datatilsynet, NAV, Försäkringskassan, IMY).
-- Sesgos: el entrenamiento se centra en el contexto nórdico (Noruega y Suecia); fuera de ese marco cultural y legislativo, las recomendaciones pueden ser inadecuadas.
-- Limitación idiomática: solo se garantiza noruego bokmål, sueco e inglés; el soporte de otros idiomas (castellano, danés, finés) no está documentado.
-- Licencia no disponible: no consta en la información pública de esta ficha, ni la del ajuste ni la del modelo base `google/gemma-4-12B-it`, por lo que no puede confirmarse la legalidad del uso comercial sin consultar los términos originales antes de producción.
-- Contexto reducido en la práctica: aunque el modelo base soporta 262.144 tokens, las pruebas y recomendaciones del autor se sitúan en 16K-32K; con cuantización Q4_K_M en 12 GB de VRAM habrá que limitar el contexto o aceptar derrame a CPU.
-- Calidad de cuantización: Q4_K_M introduce pérdida, descrita por el autor como «casi sin pérdida» en fluidez nórdica; para usos normativos o de auditoría conviene Q8_0.
-- Uso responsable de datos de empleados: aun siendo local, el modelo procesa información laboral sensible (bajas médicas, expedientes disciplinarios, notas de contratación) y puede producir resoluciones contrarias a la normativa de protección de datos si no existen controles humanos.
-- No hay evidencia publicada de evaluación en held-out ni de benchmarks reproducibles en el extracto disponible; el rendimiento en dominios distintos del coaching operativo es incierto.
-- No se documenta soporte de tool calling, agentes o multimodalidad, por lo que no debe asumirse su uso en pipelines que requieran esas capacidades.
-- Repositorio de 47,5 GB con 35 descargas y 0 likes en la fecha de creación; modelo de publicación reciente y sin validación independiente conocida.
+- Ámbito idiomático restringido a noruego bokmål, sueco e inglés; el rendimiento fuera de esos idiomas no está documentado y no debería asumirse.
+- Licencia no disponible en la model card ni en los metadatos: es imprescindible verificarla antes de un uso comercial en producción, incluida la licencia del modelo base.
+- Riesgo de alucinación inherente a modelos de este tamaño, especialmente en consejo laboral, legal o de recursos humanos; el modelo no debe usarse como fuente autoritativa en decisiones disciplinarias o legales.
+- Educado como coach conversacional: puede formular preguntas de clarificación antes de responder, lo que requiere integrarlo con instrucciones de sistema que controlen la extensión de los turnos.
+- Sin soporte documentado de tool calling, visión ni multimodalidad; si un flujo de producción lo necesita, habría que evaluarlo o combinarlo con otro componente.
+- No hay datos publicados de sesgos, evaluación de seguridad ni benchmarks de calidad; la ausencia de un proceso de evaluación documentado es un riesgo para despliegues regulados.
+- El repositorio completo ocupa 80,2 GB; conviene descargar únicamente el archivo de cuantización necesario.
+- En GPUs de 12 GB, mantener `num_ctx` en 16K para evitar sobreasignación de la caché KV en Ollama; contextos mayores pueden forzar desbordamiento a CPU y degradar la latencia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/unified-analytics/ops-coach-gemma-4-12b-GGUF
-- Sitio del publicador: https://unifiedanalytics.no
+- Modelo base: https://huggingface.co/google/gemma-4-12B-it
+- Modelo hermano de 31B: https://huggingface.co/unified-analytics/ops-coach-gemma-4-31b-GGUF
+- Editor: https://unifiedanalytics.no
 - Demo en vivo: https://coach.unifiedanalytics.no
-- Modelo base: `google/gemma-4-12B-it` (referenciado en la model card; enlace directo no disponible en la información proporcionada)
+- Ollama: https://ollama.com

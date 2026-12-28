@@ -1,81 +1,80 @@
 # mradermacher/Qwen4-35B-A3B-Faithful-GGUF
 
 ## Resumen
+Qwen4-35B-A3B-Faithful-GGUF es una coleccion de cuantizaciones GGUF del modelo base abacusai/Qwen4-35B-A3B-Faithful, publicada por mradermacher (nethype GmbH) el 25 de diciembre de 2026. El modelo original sigue una arquitectura MoE (mixture of experts) con una nomenclatura que sugiere aproximadamente 35.000 millones de parametros totales y 3.000 millones activos por token, aunque los metadatos del Hub informan de 56.376.690.560 parametros en los pesos completos.
 
-`mradermacher/Qwen4-35B-A3B-Faithful-GGUF` es un repositorio de cuantizaciones GGUF estáticas del modelo `abacusai/Qwen4-35B-A3B-Faithful`, publicadas por el usuario mradermacher. No se trata de un modelo entrenado desde cero, sino de una conversión a formatos cuantizados de un modelo base ya existente, pensada para facilitar la inferencia en entornos con recursos limitados mediante llama.cpp y derivados.
+El modelo esta orientado a tareas de resumen con enfasis en fidelidad y reduccion de alucinaciones, segun los tags de la model card (summarization, faithfulness, hallucination). Se distribuye bajo licencia Apache 2.0 y el repositorio stir-de cuantizaciones estaticas de solo texto y multimodales (ficheros mmproj) en una amplia gama de precisiones, desde Q2_K hasta Q8_0.
 
-El nombre del modelo base indica una arquitectura de mezcla de expertos (MoE) con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, según la convención habitual de nomenclatura. Sin embargo, la información proporcionada no confirma oficialmente estos datos ni incluye detalles sobre arquitectura, contexto o datos de entrenamiento del modelo original.
+La relevancia de esta ficha radica en que permite ejecutar en local y con hardware moderado un modelo MoE de gran tamano disenado especificamente para evaluacion y produccion de resumenes fieles, un nicho donde las alucinaciones son criticas. El repositorio ocupa 413 GB en total por incluir todas las variantes de cuantizacion.
 
-La relevancia de este repositorio es operativa: ofrece versiones en precisión reducida (desde Q2_K hasta Q8_0, además de x-f16 e IQ4_XS) que permiten ejecutar el modelo en GPUs de consumo o en CPU. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta y fue creado el 25 de diciembre de 2026.
-
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+## Especificaciones tecnicas
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE), inferida del nombre; no confirmada en la model card |
-| Parámetros totales | 35B (según el nombre del modelo; no verificado) |
-| Parámetros activos | 3B (según el nombre del modelo; no verificado) |
+| Arquitectura | MoE (mixture of experts), transformer inferido por nomenclatura y tag moe |
+| Parametros totales | 56.376.690.560 segun metadatos del Hub (nombre del modelo indica ~35B) |
+| Parametros activos | ~3B inferidos por nomenclatura A3B; no confirmado en metadatos |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-Q8_0, mmproj-f16 |
+| Idiomas soportados | ingles (tag language: en) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (derivado del original en formato HF/transformers) |
 
 ## Arquitectura y entrenamiento
+El modelo base abacusai/Qwen4-35B-A3B-Faithful emplea una arquitectura MoE, como indican los tags qwen4 y moe, con una nomenclatura que apunta a ~35B parametros totales y ~3B activos por token. Esta configuracion reduce el coste computacional por token frente a un modelo denso del mismo tamano y permite que las cuantizaciones GGUF resulten razonablemente ejecutables en GPUs de consumo, a pesar del gran numero total de parametros.
 
-No se dispone de información sobre la arquitectura del modelo base `abacusai/Qwen4-35B-A3B-Faithful` más allá de lo que sugiere su nombre: un transformer de tipo mixture-of-experts con aproximadamente 35B parámetros totales y 3B activos. Tampoco se han publicado en la información disponible datos sobre el corpus de entrenamiento, número de tokens, composición del dataset ni técnicas de alineación (RLHF, DPO u otras).
-
-El repositorio en sí documenta únicamente el proceso de cuantización: `quantize_version: 2`, `output_tensor_quantised: 1`, `convert_type: hf` y una lista de variantes generadas con llama.cpp. No incluye detalles sobre innovaciones técnicas, decodificación especulativa ni mecanismos de atención lineal.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, si hubo RLHF o DPO, ni sobreinnovaciones tecnicas especificas (atencion lineal, decodificacion especulativa, etc.). Los tags faithfulness y hallucination sugieren que el modelo fue afinado para priorizar la fidelidad del resumen respecto a la fuente, pero no se aportan detalles del metodo de ajuste. El repositorio incluye ademas ficheros mmproj, lo que indica capacidades multimodales (vision) en el modelo base.
 
 ## Capacidades
-
-- Generación de texto en formato GGUF ejecutable con llama.cpp y herramientas compatibles.
-- No se documentan capacidades específicas de razonamiento, código, matemáticas, visión, tool calling, agentes o multilingüismo.
-- No se indica si el modelo soporta modo de pensamiento (etiquetas think) o funciones especiales.
-- No se especifican idiomas soportados.
+- Generacion de texto conversacional en ingles, pipeline declarado como summarization.
+- Resumen de documentos con enfasis en fidelidad a la fuente y mitigacion de alucinaciones.
+- Capacidad multimodal (vision) inferida por la presencia de ficheros mmproj-Q8_0 y mmproj-f16.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Multiples niveles de cuantizacion para equilibrar calidad y recursos.
+- Capacidades especiales (modo thinking, audio, etc.): no disponible.
 
 ## Casos de uso
-
-- Inferencia local en GPU de consumo: las cuantizaciones Q4_K_M o Q4_K_S permiten cargar el modelo en tarjetas con 16-24 GB de VRAM, útil para pruebas de desarrollo sin infraestructura cloud.
-- Ejecución en CPU con llama.cpp: las variantes Q2_K y Q3_K reducen el peso a pocos gigabytes, facilitando prototipos en portátiles o servidores sin GPU.
-- Despliegue en edge computing: los archivos GGUF son autocontenidos y se integran en aplicaciones de escritorio o dispositivos con memoria limitada mediante llama.cpp u Ollama.
-- Evaluación comparativa de cuantizaciones: el repositorio ofrece múltiples niveles de precisión para medir el impacto de la cuantización en calidad frente a velocidad.
-- Integración en pipelines de generación aumentada por recuperación (RAG) locales: el formato GGUF funciona con servidores compatibles como llama.cpp server o text-generation-webui.
-- Experimentación académica con modelos MoE: permite estudiar el comportamiento de un MoE de 35B/3B activos sin necesidad de GPUs de centro de datos.
+- Resumen de informes tecnicos y legales: el modelo prioriza la fidelidad, por lo que se puede usar para condensar contratos o documentacion donde cada afirmacion debe estar respaldada por el texto fuente.
+- Verificacion de resumenes en pipelines de cumplimiento: integrar el modelo para generar resumenes auditables de comunicaciones internas, reduciendo el riesgo de alucinaciones en entornos regulados.
+- Despliegue local en estaciones de trabajo: usar Q4_K_M (36,7 GB) o Q5_K_M (41,6 GB) en una GPU de 48 GB o en CPU con llama.cpp para procesar documentacion sensible sin salir de la infraestructura.
+- Analisis de documentos con imagenes: aprovechando los ficheros mmproj, resumir capturas, escaneos o diagramas junto a texto en procesos de revision documental.
+- Preliminar de investigacion: generar resumenes de articulos tecnicos en ingles para consumo interno en equipos de desarrollo.
+- Servicio de resumen via API: desplegar el modelo original (no GGUF) con vLLM o TGI y exponer endpoints compatibles con OpenAI si se necesita throughput y concurrencia.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no determinable con precisión porque el tamaño real de los pesos no está verificado; el repositorio ocupa 1,5 GB en total, lo que sugiere que algunas variantes son muy pequeñas o que el repo está incompleto, pero no permite inferir VRAM por cuantización individual.
-- GPUs recomendadas: no disponible. Dependiendo de la cuantización, un modelo MoE de 35B totales/3B activos suele requerir entre 8 y 24 GB de VRAM en Q4-Q8, pero este dato no está confirmado en la información proporcionada.
-- GPU de consumo: no confirmado; las variantes Q2_K y Q3_K podrían caber en GPUs de 8-12 GB, pero es una estimación no verificada.
-- Opciones de despliegue: llama.cpp, Ollama, text-generation-webui y cualquier runtime compatible con GGUF.
+- VRAM estimada segun cuantizacion: Q2_K ~25,7 GB; Q3_K_M ~29,6 GB; IQ4_XS ~31,8 GB; Q4_K_M ~36,7 GB; Q5_K_M ~41,6 GB; Q6_K ~51,8 GB; Q8_0 ~60,4 GB. Anadir ~0,7-1,0 GB si se usa el suplemento multimodal mmproj.
+- GPU recomendadas: A100 80GB, H100 80GB o L40S 48GB para las cuantizaciones mas altas; RTX 4090 (24 GB) solo cubre parcialmente con Q2_K o descarga a memoria del sistema.
+- Cabe en GPU de consumo: tecnicamente con Q2_K en GPUs de 24 GB si se permite offload parcial, pero con merma de calidad.
+- Opciones de despliegue: llama.cpp y Ollama para GGUF; vLLM y TGI para el modelo original en formato HF/transformers.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
-
-No se dispone de información suficiente para establecer una comparativa fiable con modelos alternativos, ya que no hay datos de benchmarks, licencia ni especificaciones oficiales del modelo base.
-
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato disponible |
 |---|---|---|---|---|
-| Qwen4-35B-A3B-Faithful (GGUF) | 35B totales / 3B activos (no verificado) | no disponible | no disponible | Hugging Face (mradermacher) |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible |
+| Qwen4-35B-A3B-Faithful (este) | ~35B totales / ~3B activos (segun nomenclatura) | no disponible | Apache 2.0 | HF + GGUF (multiples cuantizaciones) |
+| abacusai/Qwen4-35B-A3B-Faithful (base) | mismo modelo original | no disponible | Apache 2.0 | HF |
+| Otros modelos de resumen fiel de la misma categoria | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos suficientes sobre alternativas comparables para realizar una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
-
-- La licencia no está especificada en la información disponible; antes de un uso comercial es imprescindible consultar la licencia del modelo base `abacusai/Qwen4-35B-A3B-Faithful`.
-- No hay datos sobre sesgos, tasas de alucinación ni comportamientos conocidos del modelo.
-- El repositorio tiene 0 descargas y 0 likes, por lo que su validación comunitaria es inexistente.
-- El tamaño del repositorio (1,5 GB) parece reducido para un modelo de 35B parámetros; conviene verificar que las cuantizaciones estén completas antes de usarlas en producción.
-- El nombre del modelo sugiere una variante "Faithful" del modelo base, pero no se documenta en qué consiste dicha variante.
-- No se especifican idiomas soportados; el uso en castellano no está garantizado.
-- Las cuantizaciones Q2_K y Q3_K degradan notablemente la calidad frente a Q4-Q8; su uso en producción debe evaluarse con cuidado.
+- El modelo esta declarado unicamente en ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Existe riesgo de alucinacion residual, especialmente con cuantizaciones agresivas (Q2_K, Q3_K_S), que degradan la calidad.
+- No se han publicado benchmarks que confirmen el nivel de fidelidad cuantificado; la afirmacion "faithful" proviene del nombre y los tags del autor.
+- La arquitectura MoE y el elevado numero total de parametros implican una huella de memoria considerable incluso en formatos GGUF (minimo ~25,7 GB).
+- Los ficheros multimodales mmproj deben usarse junto a la cuantizacion adecuada; no se detalla compatibilidad con todos los frontales.
+- Licencia Apache 2.0 permite uso comercial, pero las obligaciones de atribucion deben respetarse.
+- Falta de informacion sobre contexto maximo, implicaciones de seguridad y comportamiento en produccion.
 
 ## Enlaces
-
-- Repositorio GGUF: https://huggingface.co/mradermacher/Qwen4-35B-A3B-Faithful-GGUF
+- Modelo en Hugging Face: https://huggingface.co/mradermacher/Qwen4-35B-A3B-Faithful-GGUF
 - Modelo base: https://huggingface.co/abacusai/Qwen4-35B-A3B-Faithful
-- Perfil del autor: https://huggingface.co/mradermacher
+- Cuantizaciones con imatrix (i1): https://huggingface.co/mradermacher/Qwen4-35B-A3B-Faithful-i1-GGUF
+- Pagina de resumen de descargas: https://hf.tst.eu/model#Qwen4-35B-A3B-Faithful-GGUF
+- Guia sobre uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests

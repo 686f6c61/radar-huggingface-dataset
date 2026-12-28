@@ -2,53 +2,51 @@
 
 ## Resumen
 
-Murli TTS V1.7 Pro es un modelo de síntesis de voz (text-to-speech) multi-locutor en hindi desarrollado por ViuAI, con 134,42 millones de parámetros y entrenado íntegramente desde cero. Genera audio a 24 kHz a partir de texto en hindi con normalización específica del idioma, incluyendo expansión de cifras, monedas, unidades y abreviaturas en devanagari. Es la evolución de Murli V1.6 (37,75 M, un solo locutor), con 3,6 veces más capacidad acústica y soporte para 396 locutores.
+Murli TTS V1.7 Pro es un modelo de síntesis de voz (text-to-speech) en hindi, multihablante y de 24 kHz, desarrollado por ViuAI y entrenado desde cero sobre el corpus propio ViuAI/Murli-Hindi-Corpus (140,18 horas de audio, 396 hablantes y 80.000 pasos de entrenamiento). Con 134,42 millones de parámetros, resuelve la generación de voz natural en hindi a partir de texto en devanagari mediante una cadena completa de normalización de texto, conversión grafema-fonema (G2P) a IPA y síntesis neuronal.
 
-El modelo combina un codificador de texto con 8 capas RoPE, un mecanismo MAS exacto, predictores de duración, tono Log-F0 y energía condicionados por Speaker-FiLM, y un backbone de flow matching OT-CFM híbrido con 14 capas ConvNeXt-V2 + DiT RoPE. Se entrenó durante 80.000 pasos sobre el corpus ViuAI/Murli-Hindi-Corpus (140,18 horas, 396 locutores) en una única RTX 3090.
+El modelo destaca por su arquitectura híbrida: un codificador de texto RoPE de 8 capas acoplado a un predictor de duración, tono (Log-F0) y energía condicionado por hablante mediante FiLM, un módulo de alineación monótona exacta (MAS) y un decoder DiT de 14 capas con bloques ConvNeXt-V2 que genera mel-espectrogramas mediante flow matching con transporte óptimo condicional (OT-CFM). La salida se convierte a audio con el vocoder `charactr/vocos-mel-24khz`.
 
-Su relevancia radica en ser uno de los pocos TTS multi-locutor en hindi entrenados desde cero con licencia Apache 2.0, sin dependencias de modelos propietarios, y con un pipeline de normalización textual específico para hindi indio que cubre casos frecuentes (símbolos ₹/INR, unidades, horas AM/PM, abreviaturas devanagari) que suelen romper los TTS genéricos.
+Su relevancia actual radica en que cubre un hueco poco atendido: TTS hindi de calidad con soporte multihablante amplio (396 voces), manejo explícito de fenómenos fonéticos del hindi (asunción de schwa, nasalización por varga, nuqta y conjuntos consonánticos) y normalización automática de símbolos, monedas y abreviaturas devanagari. Se publica con licencia Apache 2.0 y pesos en PyTorch (archivo `best.pt`), con exportación ONNX mencionada en las etiquetas del repositorio.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | TTS con flow matching OT-CFM; codificador de texto RoPE (8 capas, d=512) + MAS exacto + Speaker-FiLM + DiT híbrido ConvNeXt-V2/RoPE (14 capas, d=640) |
-| Parámetros totales | 134.423.691 (acústicos entrenables); ficha declara 134,42 M |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (TTS a nivel de frase; segmentado por `।`) |
-| Tipos de cuantización | no disponible (pesos `best.pt` en PyTorch; sin versiones cuantizadas publicadas) |
-| Idiomas soportados | hindi (`hi`) |
+| Arquitectura | Codificador de texto RoPE (8 capas, d=512, 8 cabezas, QK-Norm, SwiGLU=2048) + MAS exacto + predictores de duración/Log-F0/energía con Speaker-FiLM + decoder DiT híbrido ConvNeXt-V2 + RoPE (14 capas, d=640, 10 cabezas, AdaLN-Zero, SwiGLU=1792) con OT-CFM |
+| Parámetros totales | 134,42 M |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (pesos publicados en PyTorch; etiqueta ONNX en el repositorio) |
+| Idiomas soportados | Hindi (hi) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`best.pt`, EMA); repo de 1,1 GB; vocoder externo `charactr/vocos-mel-24khz` |
+| Formato de pesos | PyTorch (`best.pt`); etiqueta ONNX en metadatos del repositorio; vocoder `charactr/vocos-mel-24khz` |
 
 ## Arquitectura y entrenamiento
 
-Murli V1.7 emplea una arquitectura híbrida para TTS: un codificador de texto con 8 capas RoPE (dimensión 512, 8 cabezas, QK-Norm, SwiGLU de 2048), un mecanismo MAS (monotonic alignment search) exacto, y tres predictores de prosodia (duración, Log-F0 y energía) condicionados por Speaker-FiLM. El modelo acústico es un DiT de 14 capas con bloques híbridos ConvNeXt-V2 (k=7 con GRN) y RoPE, dimensión 640, 10 cabezas, QK-Norm, AdaLN-Zero y SwiGLU de 1792, entrenado con flow matching por optimal transport (OT-CFM). El vocoder utilizado en inferencia es `charactr/vocos-mel-24khz`.
+El modelo se entrena desde cero sobre el dataset ViuAI/Murli-Hindi-Corpus, con 140,18 horas de audio y 396 hablantes, durante 80.000 pasos. La entrada de texto pasa por un tokenizador IPA unificado de vocabulario 128 que aplica asimilación nasal contextual por varga, eliminación de schwa, soporte de nuqta y conjuntos consonánticos, y expansión automática de símbolos (`%`, `₹`, `Rs.`, `INR`, `रु.`, `$`, `°C`/`°F`, `AM`/`PM`, unidades como `km`, `kg`, `cm`, `mm`, `ml`, `gm`) y abreviaturas devanagari (`डॉ.`, `प्रो.`, `पं.`, `स्व.`).
 
-El modelo se entrenó desde cero durante 80.000 pasos sobre el dataset propio ViuAI/Murli-Hindi-Corpus (140,18 horas, 396 locutores), en una única RTX 3090 con bf16, batch size 16 y scheduler de LR coseno (1,5e-4 a 7,5e-6). Se reporta mejora monótona de `best.pt` en cada checkpoint de 10.000 pasos. No se menciona entre los datos proporcionados el uso de RLHF, DPO u otras fases de alineación posteriores al entrenamiento supervisado.
-
-El pipeline incluye un tokenizador y normalizador de hindi con G2P/IPA unificado (VOCAB=128, IDs activos 0..90), asimilación contextual de Anusvara (`varga_nasal`), eliminación de schwa, soporte de nuqta y conjunciones, y expansión automática de `%`, `₹`, `Rs.`, `INR`, `रु.`, `$`, `°C`/`°F`, `AM`/`PM` (con deduplicado de "बजे"), `km`/`kg`/`cm`/`mm`/`ml`/`gm`, abreviaturas devanagari (`डॉ.`, `प्रो.`, `पं.`, `स्व.`), números pegados (`2026में`, `10वीं`) y normalización de "हजार".
+El codificador de texto alimenta un módulo de alineación monótona exacta (MAS) junto con un mel previo (`prior_mel`) y predictores de duración, Log-F0 y energía condicionados por el hablante mediante FiLM. El decoder DiT de 14 capas combina bloques ConvNeXt-V2 con atención RoPE y normalización AdaLN-Zero, y sintetiza el mel-espectrograma mediante flow matching con transporte óptimo condicional (OT-CFM). La inferencia incluye división por frases (`।`), nivelación de sonoridad RMS entre fragmentos, pausas respiratorias a nivel de cláusula, CFG seguro respecto al hablante y el vocoder `charactr/vocos-mel-24khz`. Los pesos recomendados son los EMA (por defecto; no pasar `--raw`).
 
 ## Capacidades
 
-- Síntesis de voz en hindi a 24 kHz con 396 locutores (`speaker 0..395`).
-- Estilos prosódicos por locutor: `neutral`; algunos locutores (`0`, `7`) soportan también `story`, `happy`, `sad`.
-- Control de velocidad (`--speed`), pasos de muestreo (`--steps`), CFG (`--cfg`) y temperatura (`--temperature`).
-- Normalización robusta de texto hindi indio (monedas, unidades, horas, abreviaturas, números pegados).
-- Segmentación por frase (`।`) con nivelado RMS entre fragmentos y pausas de respiración a nivel de cláusula.
-- Relleno de 80 ms / 120 ms al inicio y al final de la locución.
-- CFG "speaker-safe" para evitar degradación entre voces en modo guiado.
-- No incluye tool calling, razonamiento, visión ni multimodalidad: es específicamente un modelo TTS.
+- Síntesis de voz en hindi a 24 kHz a partir de texto en devanagari.
+- Multihablante: 396 voces (IDs 0–395), con voces destacadas como `syspin_male_01` (41,06 h), `syspin_female_01` (31,38 h), `rasa_male_01` (8,46 h), `rasa_female_01` (6,34 h), `indictts_female_01` (4,12 h) e `indictts_male_01` (3,57 h).
+- Estilos de habla: `neutral` en todas las voces destacadas; `story`, `happy` y `sad` en las voces `rasa` (IDs 0 y 7).
+- Control de velocidad (`--speed`), pasos de muestreo (`--steps`), guía sin clasificador (`--cfg`), temperatura y sway.
+- Normalización automática de texto: monedas, porcentajes, unidades, horas y abreviaturas devanagari.
+- G2P/IPA con asimilación nasal contextual por varga, eliminación de schwa y soporte de nuqta y conjuntos consonánticos.
+- Segmentación por frases con nivelación de sonoridad y pausas respiratorias.
+- No se documentan tool calling, capacidades de agente, visión ni audio de entrada.
 
 ## Casos de uso
 
-- Audiolibros y narración de ficción en hindi: los locutores `0` (rasa male) y `7` (rasa female) admiten los estilos `story`, `happy` y `sad`, lo que permite marcar cambios emocionales por escena sin cambiar de voz.
-- Atención al cliente en hindi: el modelo ofrece 396 voces seleccionables y la normalización de números, monedas y horas AM/PM hace innecesario pre-procesar manualmente textos con cifras o importes.
-- Noticias y boletines: la segmentación automática por `।` con nivelado de loudness entre fragmentos produce audio homogéneo en piezas largas sin saltos de volumen entre frases.
-- Asistentes de voz y altavoces inteligentes: la inferencia local con vocoder Vocos y un modelo de 134 M encaja en GPUs de consumo, permitiendo despliegue en el borde sin servicios externos.
-- Doctores y publicidad de textos devanagari: la normalización de abreviaturas (`डॉ.`, `प्रो.`, `स्व.`) evita lecturas literalizadas incorrectas en locuciones institucionales.
-- Doblaje y prosodia por locutor: los predictores de duración, Log-F0 y energía con Speaker-FiLM permiten mantener coherencia prosódica entre fragmentos generados de forma independiente con un mismo speaker ID.
-- Generación de material educativo para idioma hindi: la expansión automática de unidades (`km`, `kg`, `cm`, `ml`) y de porcentajes y símbolos `₹`/`$` simplifica la lectura de contenidos matemáticos y financieros.
+- Audiolibros y narración en hindi: el modelo ofrece estilos `story`, `happy` y `sad` en las voces `rasa`, además de segmentación por frases con pausas respiratorias, lo que permite narrar textos largos con prosodia consistente entre fragmentos.
+- Atención al cliente telefónica en hindi: con 396 voces disponibles se pueden asignar identidades de voz distintas por marca o departamento, y la nivelación RMS entre fragmentos evita saltos de volumen en respuestas generadas dinámicamente.
+- Generación de anuncios y avisos institucionales: la normalización automática de `₹`, `Rs.`, `INR`, porcentajes y unidades permite leer precios, descuentos y medidas sin preprocesado manual del texto.
+- Accesibilidad y lectura de contenidos: conversión de artículos, mensajes o documentos en devanagari a voz para usuarios con discapacidad visual, con control de velocidad (`--speed`) para ajustar la cadencia.
+- Doblaje y locución para vídeo corto: el control de temperatura, CFG y pasos permite ajustar la expresividad y la fidelidad de la síntesis según el material, y el estilo `happy` o `sad` cubre tonos emocionales básicos.
+- Educación y aprendizaje de hindi: la salida en IPA subyacente y la pronunciación controlada (schwa, nasalización, nuqta) facilitan materiales de práctica de pronunciación con múltiples voces de referencia.
+- Sistemas de megafonía y notificaciones: integración en pipelines que reciben texto dinámico y generan avisos de audio en hindi con una voz fija por despliegue.
 
 ## Benchmarks y rendimiento
 
@@ -56,37 +54,35 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- El modelo declara 134,42 M de parámetros acústicos; el repo ocupa 1,1 GB (incluye pesos en `best.pt` y código).
-- Inferencia en bf16: huella aproximada de ~270 MB para pesos acústicos, más el vocoder `charactr/vocos-mel-24khz`; el resto del repo (código y utilidades) no se carga en VRAM.
-- Entrenamiento documentado: una RTX 3090 con bf16, batch size 16 y 80.000 pasos; configurable con `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` y `MURLI_PRELOAD_RAM=1`.
-- Cabe en GPUs de consumo modernas (RTX 3060/4060 en adelante); en inferencia no se requiere A100/H100.
-- Despliegue: paquete `murli` en Python con `python -m murli.infer`; vocoder Vocos. No se documentan integraciones oficiales con vLLM, TGI, Ollama ni llama.cpp (el formato `best.pt` es PyTorch, no GGUF).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita. Con 134,42 M de parámetros, los pesos en FP32 ocupan aproximadamente 0,54 GB y en FP16 aproximadamente 0,27 GB, a lo que se suma el vocoder `charactr/vocos-mel-24khz`.
+- GPU recomendadas: no especificadas por el autor. Por tamaño, cualquier GPU con al menos 2 GB de VRAM debería ser suficiente en FP16.
+- GPU de consumo: cabe en GPU consumer (por ejemplo, GTX 1650, RTX 3050 o superiores) según el tamaño del modelo; el autor no publica requisitos verificados.
+- Opciones de despliegue: inferencia vía el paquete `murli` con `python -m murli.infer` y dependencias `vocos==0.1.0`, `soundfile`, `huggingface_hub`, `num2words==0.5.14`, `cmudict==1.0.32` y `torch`. El repositorio incluye la etiqueta ONNX, aunque no se documenta el procedimiento de exportación.
+- Latencia y throughput: no disponibles. La configuración recomendada usa 48 pasos de muestreo con CFG 1,5.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos publicados en la información proporcionada (ni cifras de benchmarks, ni tamaño de contexto, ni latencias de modelos alternativos). Los parámetros verificables de Murli V1.7 son: 134,42 M, hindi, 24 kHz, 396 locutores, licencia Apache 2.0 y corpus propio de 140,18 horas.
-
-| Modelo | Parámetros | Idiomas | Locutores | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Murli V1.7 Pro | 134,42 M | hi | 396 | Apache 2.0 | Desde cero, 24 kHz, vocoder Vocos |
-| Murli V1.6 | 37,75 M | hi | 1 | Apache 2.0 (según repo del autor) | Predecesor single-speaker |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | No constan en la información proporcionada |
+| Murli TTS V1.7 Pro | 134,42 M | No disponible | Hindi | Apache 2.0 | Hugging Face (ViuAI/Murli-V1.7) |
+| Alternativas TTS hindi multihablante | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de datos verificados de modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo hindi (`hi`); no se ha entrenado ni validado en otros idiomas, pese a que la normalización cubre algunos símbolos latinos (`%`, `$`, `km`).
-- Es un modelo de síntesis de voz, no de razonamiento ni de generación de texto: no soporta tool calling, agentes ni contexto largo.
-- Es un lanzamiento reciente (creado el 25/12/2026) con 0 descargas y 0 likes en Hugging Face: sin validación externa de la comunidad.
-- No se han publicado resultados de benchmarks objetivos (MOS, WER, similitud de locutor), por lo que la calidad subjetiva no está cuantificada.
-- Riesgo de alucinaciones no aplica en el sentido de texto, pero sí de artefactos acústicos ante entradas fuera de distribución (texto en inglés, símbolos no contemplados, números muy largos).
-- La inferencia está ligada al vocoder `charactr/vocos-mel-24khz`, que es una dependencia adicional con su propia licencia y versión.
-- Los estilos prosódicos (`story`, `happy`, `sad`) solo están documentados para los locutores `0` y `7`; usarlos con otros speaker IDs puede producir resultados no previstos.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar los términos del corpus ViuAI/Murli-Hindi-Corpus, que puede tener condiciones específicas para reentrenamiento o redistribución derivada.
+- Solo soporta hindi; no se documenta cobertura multilingüe.
+- El repositorio muestra 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria publicada.
+- No se han publicado benchmarks objetivos (MOS, inteligibilidad, WER) que permitan evaluar la calidad frente a alternativas.
+- Los estilos emocionales (`story`, `happy`, `sad`) solo están disponibles en las voces `rasa` (IDs 0 y 7); el resto de voces destacadas solo soportan `neutral`.
+- El vocabulario IPA está limitado a 128 tokens y orientado al hindi, lo que puede degradar la pronunciación de préstamos de otros idiomas.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo debe usarse con atribución y manteniendo el aviso de licencia.
+- Riesgo de alucinación prosódica o pronunciaciones incorrectas en texto fuera de dominio (siglas no cubiertas, nombres propios extranjeros, números complejos).
+- Requiere el vocoder externo `charactr/vocos-mel-24khz` y dependencias fijadas por versión; cambios de versión en `vocos` o `huggingface_hub` pueden romper la inferencia.
+- Los pesos recomendados son los EMA; usar `--raw` puede degradar la calidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ViuAI/Murli-V1.7
-- Repositorio espejo de código: https://huggingface.co/ViuAI/Murli-V1.7-Code
 - Dataset de entrenamiento: https://huggingface.co/datasets/ViuAI/Murli-Hindi-Corpus
-- Vocoder utilizado: https://huggingface.co/charactr/vocos-mel-24khz
+- Vocoder: https://huggingface.co/charactr/vocos-mel-24khz

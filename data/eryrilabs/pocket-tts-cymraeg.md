@@ -2,94 +2,103 @@
 
 ## Resumen
 
-Pocket TTS Cymraeg es un modelo de sintesis de voz (text-to-speech) en galés (cymraeg) desarrollado por EryriLabs, entrenado desde cero sobre 173 horas de voz galesa con licencia abierta. Según sus autores, es el primer TTS en galés capaz de hablar con una voz personalizada a partir de unos segundos de audio de referencia, ejecutándose localmente en CPU. El modelo combina un FlowLM propio de 316 millones de parámetros (24 capas, d_model 1024) con el códec Mimi congelado de Kyutai (20 millones), para un total de 336 millones de parámetros en float32 (1,34 GB en pesos).
+Pocket TTS Cymraeg es un modelo de síntesis de voz (text-to-speech) en galés desarrollado por EryriLabs, una comunidad que ha entrenado el modelo desde cero sobre 173 horas de habla galesa con licencia abierta. Se presenta como el primer TTS en galés capaz de clonar una voz personalizada a partir de unos pocos segundos de audio de referencia y de ejecutarse localmente en CPU, sin depender de GPU ni de servicios en la nube.
 
-La relevancia del modelo radica en su enfoque de comunidad: pesos entrenados íntegramente en galés (sin pesos de idioma de Kyutai), tokenizador SentencePiece BPE propio de 4.000 piezas entrenado en texto galés, y soporte de inferencia en CPU a velocidad superior al tiempo real (RTF de 0,31–0,71 según hilos y cuantización). Es una pieza útil para desarrolladores que necesiten TTS galés local, con clonación de voz ligera y sin depender de servicios en la nube.
+El modelo emplea la receta Pocket TTS de Kyutai y su códec Mimi congelado (20 M de parámetros), pero el núcleo generativo —un FlowLM de 24 capas y dimensión 1024 con 316 M de parámetros— está entrenado íntegramente por EryriLabs desde una inicialización gaussiana. En total suma 336.068.290 parámetros en float32, lo que ocupa 1,34 GB en `model.safetensors`. La salida es audio mono a 24 kHz.
+
+Es relevante porque cubre un hueco poco atendido: TTS de calidad para una lengua de bajos recursos como el galés, con clonación de voz cero-shot y despliegue en hardware modesto. El modelo se distribuye con licencia CC-BY-4.0 y admite cuantización dinámica int8 para reducir el consumo de memoria en CPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FlowLM (transformer de 24 capas, d_model 1024) + códec Mimi congelado |
-| Parametros totales | 336.068.290 (316,0 M FlowLM + 20,0 M Mimi) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | float32, int8 (cuantización dinámica vía `quantize=True` o `apply_dynamic_int8`) |
-| Idiomas soportados | galés (cy) |
+| Arquitectura | FlowLM (transformer de 24 capas, d_model 1024) con códec Mimi congelado de Kyutai como representación de audio |
+| Parametros totales | 336.068.290 (316.013.953 FlowLM + 20.054.337 Mimi congelado) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | float32 nativo; int8 dinámico (FBGEMM) mediante `quantize=True` o `apply_dynamic_int8` |
+| Idiomas soportados | Galés (cy) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | safetensors (float32) y GGUF (build separado para `llama-tts`) |
+| Formato de pesos | safetensors (model.safetensors, float32); build GGUF disponible en el repo `EryriLabs/pocket-tts-GGUF`, carpeta `welsh/` |
+| Tokenizador | SentencePiece BPE propio, 4.000 piezas, entrenado en texto galés |
+| Frecuencia de muestreo | 24 kHz, mono |
+| Librería | pocket-tts 3.0.2 |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la receta de Pocket TTS de Kyutai: un FlowLM autorregresivo de 24 capas con dimensión de modelo 1024 (316.013.953 parámetros), entrenado desde una inicialización gaussiana, acoplado a un códec neuronal Mimi congelado de 20.054.337 parámetros propiedad de Kyutai (CC-BY-4.0). El FlowLM genera latentes que Mimi decodifica a audio PCM mono a 24 kHz. El tokenizador es un SentencePiece BPE propio de 4.000 piezas entrenado sobre texto galés.
+El modelo sigue el esquema de Pocket TTS: un FlowLM autorregresivo de 24 capas y d_model 1024 (316 M de parámetros) que genera latentes de audio, acoplado a un códec Mimi congelado de Kyutai (20 M de parámetros) que los decodifica a forma de onda a 24 kHz. El FlowLM se entrenó desde cero con inicialización gaussiana sobre 173 horas de habla galesa con licencia abierta; según la model card, no contiene pesos de idioma de Kyutai, solo su receta y el códec Mimi congelado (CC-BY-4.0). El tokenizador es propio: SentencePiece BPE con 4.000 piezas entrenado en texto galés.
 
-El entrenamiento se realizó desde cero en galés sobre 173 horas de voz con licencia abierta; no se emplearon pesos de idioma de Kyutai, solo la receta de entrenamiento y el códec congelado. No hay información disponible sobre composición del dataset, número de tokens de entrenamiento ni sobre si se aplicaron RLHF o DPO. La condicionalidad de voz se realiza mediante un audio de referencia de pocos segundos, codificado por el encoder de Mimi.
+La condicionamiento de voz se realiza codificando unos segundos de audio de referencia mediante `get_state_for_audio_prompt`, lo que permite clonación zero-shot. El modelo incluye generación en streaming (`generate_audio_stream`). La configuración por defecto fija temperatura a 0,3, y la model card advierte de que la API pública de inferencia no aplica classifier-free guidance, por lo que las métricas medidas a través de `generate_audio` no son directamente comparables con las cifras de las gates de evaluación (que usaron `cfg_coef=2.0` por la ruta de entrenamiento).
 
 ## Capacidades
 
-- Generacion de voz en gales (cymraeg) a 24 kHz mono.
-- Clonacion de voz ligera: condicionamiento con pocos segundos de audio de referencia PCM.
-- Inferencia local en CPU, con streaming de audio por fragmentos mediante `generate_audio_stream`.
-- Cuantizacion int8 dinamica para reducir memoria residente y latencia.
-- Control de temperatura mediante configuracion (valor por defecto 0.3 en el checkpoint).
-- No se ha documentado soporte de tool calling, agentes, vision ni audio de entrada mas alla del prompt de voz.
+- Síntesis de voz en galés a partir de texto, con salida mono a 24 kHz.
+- Clonación de voz zero-shot a partir de unos segundos de audio de referencia PCM.
+- Generación en streaming por chunks (`generate_audio_stream`), permitiendo reproducir antes de completar la frase.
+- Ejecución local en CPU, con soporte de cuantización dinámica int8 para reducir el uso de memoria.
+- Inferencia más rápida que tiempo real incluso en un solo hilo (RTF mediano de 0,71 en float32 a 1 hilo; 0,31 en int8 a 8 hilos).
+- Compatible con despliegue mediante la librería `pocket-tts` y con `llama-tts` a través del build GGUF.
+- No se documentan capacidades de tool calling, agentes, visión, audio de entrada general ni multilingüismo fuera del galés.
 
 ## Casos de uso
 
-- Accesibilidad y lectura de pantalla en gales: generacion de voz local en CPU con RTF inferior a 1,0, lo que permite leer texto en tiempo real en equipos sin GPU.
-- Contenidos educativos en gales: sintesis de locuciones para cursos, audiolibros y materiales escolares usando voces personalizadas a partir de un audio de referencia.
-- Sistemas de aviso en espacios publicos: anuncios de megafonia en galés generados y emitidos en stream para minimizar la latencia en el arranque de la frase.
-- Prototipado de productos de voz en galés sin infraestructura de GPU: el modelo cabe en CPU y emplea unos 1,4 GB de RSS tras carga en int8, lo que facilita su despliegue en servidores modestos.
-- Investigacion lingueistica y de TTS: banco de pruebas para experimentos en galés con un modelo entrenado desde cero y tokenizador propio, con un protocolo de evaluacion (gate de voicing y ASR `techiaith/whisper-large-ft-cy-en`) documentado.
-- Integracion en demo web o asistente local: mediante el Space de demostracion o el build GGUF para `llama-tts`, para pruebas de concepto de asistentes conversacionales en galés.
+- Lectura de noticias y artículos en galés: el modelo puede convertir texto galés en audio con una voz propia obtenida desde una muestra corta, y su RTF inferior a 1 permite procesar lotes de artículos más rápido que tiempo real en CPU.
+- Accesibilidad para usuarios galoparlantes: generación de audiolibros y contenido educativo con voces personalizadas para personas con discapacidad visual o dificultades de lectura.
+- Asistentes de voz embebidos en dispositivos sin GPU: con int8 y 1,4 GB de RSS tras la carga, el modelo cabe en un portátil o mini-PC y puede servir a una interfaz de voz local sin conectividad.
+- Doppelganger de voz para locuciones y marketing: clonación de la voz de un locutor a partir de un audio de referencia de unos segundos para generar avisos, jingles hablados o variantes de una locución sin regrabar.
+- Doblaje y subtitulado automatizado de contenido en galés: integración en un pipeline de postproducción que recibe texto y produce audio sincronizable por chunks gracias al streaming.
+- Prototipado de aplicaciones de aprendizaje de idiomas: generación de ejercicios auditivos en galés con distintas voces de referencia para practicar comprensión oral, con despliegue local sin costes de API.
+- Sistemas de megafonía y señalética hablada en espacios públicos bilingües: anuncios en galés generados bajo demanda y almacenados en caché, aprovechando la velocidad de inferencia en CPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible, dado que es un modelo TTS y no de texto. El autor publica mediciones de rendimiento de inferencia en CPU (Intel Core i9-13900K, torch 2.13.0, motor FBGEMM) y evaluaciones de fidelidad mediante WER:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u equivalentes) en la información disponible. La model card sí documenta métricas propias de evaluación de voz:
 
-| Variante | Hilos | RTF mediano | Primer audio | RSS tras carga |
-|---|---:|---:|---:|---:|
-| float32 | 1 | 0,71 | 0,23 s | 2.019 MB |
-| float32 | 8 | 0,48 | 0,10 s | 2.020 MB |
-| int8 | 1 | 0,40 | 0,10 s | 1.388 MB |
-| int8 | 8 | 0,31 | 0,06 s | 1.462 MB |
+| Variante | Hilos | RTF mediano | Rango | Primer audio | RSS tras carga |
+|---|---:|---:|---|---:|---:|
+| float32 | 1 | 0,71 | 0,70-0,73 | 0,23 s | 2.019 MB |
+| float32 | 8 | 0,48 | 0,47-0,48 | 0,10 s | 2.020 MB |
+| int8 | 1 | 0,40 | 0,39-0,41 | 0,10 s | 1.388 MB |
+| int8 | 8 | 0,31 | 0,30-0,32 | 0,06 s | 1.462 MB |
 
-Medicion de fidelidad con el ASR `techiaith/whisper-large-ft-cy-en` (revision `014eacd4`): WER mediano de 0,050 y 0,000 para float32 a 1 y 8 hilos, y 0,182 y 0,091 para int8, frente a una dispersion entre muestras de aproximadamente 0,13 dentro de una misma celda. El autor lo describe como paridad, no como prueba de igualdad. El pico de memoria durante la carga es de unos 3,3 GB en todas las variantes.
+Medido en Intel Core i9-13900K de 13ª generación, torch 2.13.0, motor de cuantización FBGEMM, seis prompts de evaluación en galés y tres ejecuciones por celda. La calidad se evaluó con ASR congelado (`techiaith/whisper-large-ft-cy-en`, revisión `014eacd4`) tras una voicing gate: el WER mediano fue 0,050 y 0,000 para float32 a 1 y 8 hilos, y 0,182 y 0,091 para int8, con una dispersión entre ejecuciones de aproximadamente 0,13 dentro de cada celda. La model card indica que las diferencias entre celdas son menores que esa dispersión, por lo que interpreta el resultado como paridad (con la salvedad de que seis prompts y tres ejecuciones son una comprobación de sanidad, no un test de equivalencia).
 
 ## Requisitos de hardware
 
-- Memoria: 1,34 GB de pesos en float32; RSS tras carga de 2.019 MB (float32) o 1.388–1.462 MB (int8). Pico de memoria durante la carga de unos 3,3 GB.
-- CPU: funciona en CPU sin GPU; medido en un Intel Core i9-13900K con RTF de 0,31 a 0,71. Con una sola hebra ya es mas rapido que el tiempo real.
-- GPU: no se ha documentado soporte ni requisitos de GPU en la informacion disponible.
-- Despliegue: paquete `pocket-tts==3.0.2` (libreria `pocket-tts`), carga desde Hugging Face con `hf://` o desde copia local con `config.relative.yaml`; existe build GGUF para `llama-tts` en el repositorio `EryriLabs/pocket-tts-GGUF`.
-- Ajustes importantes: `pocket_tts` fija `torch.set_num_threads(1)` al importarse; hay que llamar a `torch.set_num_threads(n)` tras el import para aprovechar varios nucleos.
-- bfloat16 no funciona en CPU en `pocket_tts` sin parchear (fallos al mezclar FlowLM en bf16 con latentes float32 de Mimi y con el encoder de Mimi).
+- VRAM estimada: el modelo es de CPU-first; en memoria del sistema, RSS tras la carga de 2.019 MB en float32 y 1.388-1.462 MB en int8. El pico durante la carga ronda los 3,3 GB en todas las variantes porque se construye en float32 antes de cuantizar.
+- GPU: no se documentan requisitos ni soporte GPU; el diseño está orientado a CPU.
+- Cabe en cualquier portátil o mini-PC moderno con al menos 4 GB de RAM libre; no requiere GPU dedicada.
+- Opciones de despliegue: librería `pocket-tts==3.0.2` (PyTorch), y build GGUF para `llama-tts` disponible en `EryriLabs/pocket-tts-GGUF`, carpeta `welsh/`.
+- Latencia y throughput: RTF mediano de 0,31 a 0,71 según cuantización e hilos; primer audio entre 0,06 y 0,23 s. Se recomienda ejecutar `torch.set_num_threads(n)` después de importar `pocket_tts`, ya que la librería fija un solo hilo por defecto.
+- No hay ruta bfloat16 en CPU soportada por `pocket_tts` sin parchear el código.
 
 ## Comparativa con modelos similares
 
-No dispongo de datos de modelos comparables en la informacion proporcionada (no se indican alternativas de TTS en galés ni sus metricas). Se puede señalar unicamente la relacion de dependencia con la tecnica de Kyutai:
+| Modelo | Idioma | Parámetros | Ejecución local en CPU | Licencia | Clonación zero-shot |
+|---|---|---|---|---|---|
+| EryriLabs/pocket-tts-cymraeg | Galés | 336 M | Sí (RTF 0,31-0,71) | CC-BY-4.0 | Sí (unos segundos de audio) |
+| Kyutai Pocket TTS (receta original) | Inglés / otros | Similar base | Sí, es la base de esta receta | No disponible en la información | Sí |
+| Otros TTS en galés | Galés | No disponible | No disponible | No disponible | No disponible |
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---:|---|---|---|---|
-| Pocket TTS Cymraeg (EryriLabs) | 336 M (torre + codec) | no disponible | RTF 0,31–0,71 en CPU; WER mediano 0,000–0,182 (según variante) | CC-BY-4.0 | Hugging Face y GGUF |
-| Modelos de idioma de Kyutai (referencia de la receta) | no disponible | no disponible | no disponible | no disponible | no disponible en la informacion facilitada |
+La model card sitúa este modelo como el primer TTS en galés con clonación de voz personalizada desde unos segundos y ejecución local en CPU, según las búsquedas de los autores. No se ofrecen comparaciones numéricas frente a otras alternativas.
 
 ## Limitaciones y advertencias
 
-- Alrededor del 40% de las generaciones no superan el "voicing gate" (en el conjunto de 40 frases, 73 de 120 muestras fueron puntuables; 39% no), y el problema afecta sobre todo a frases largas.
-- La temperatura por defecto del checkpoint es 0,3, distinta de la del paquete; hay que tenerlo en cuenta para reproducir resultados.
-- La API de inferencia no aplica classifier-free guidance: las cifras medidas con `cfg_coef=2.0` en el codigo de entrenamiento no son comparables con las de `generate_audio`.
-- Riesgo de alucinacion o artefactos de voz en generaciones largas; el WER bajo se calcula solo sobre las muestras que superan el filtro.
-- El audio de referencia debe ser WAV PCM; un float32 o un mp3 provoca `wave.Error: unknown format: 3`.
-- bfloat16 no es compatible en CPU con la implementacion actual.
-- El modelo solo cubre galés (cy); no se documentan otros idiomas.
-- Licencia CC-BY-4.0: permite uso comercial con atribucion; además debe respetarse la licencia CC-BY-4.0 del códec Mimi de Kyutai incluido.
-- Se trata de un modelo de community con 0 descargas y 0 likes en el momento de la ficha; el autor advierte que la evaluacion (6 prompts, 3 muestras) es una comprobacion rapida y no una prueba de equivalencia.
+- Aproximadamente el 40 % de las generaciones fallan la voicing gate de evaluación, sobre todo en frases largas: en el conjunto de 40 frases retenidas, 73 de 120 generaciones fueron puntuables (39 % no puntuables). Es la debilidad principal documentada.
+- La API pública de inferencia no aplica classifier-free guidance, por lo que los números medidos con `generate_audio` no son directamente comparables con los de las gates de entrenamiento (hechas con `cfg_coef=2.0`).
+- La temperatura por defecto es 0,3, fijada en la configuración; no coincide con el valor por defecto del paquete.
+- La entrada de audio de referencia debe ser PCM en un wav legible por el módulo estándar `wave`; un wav float32 o un mp3 provoca `wave.Error: unknown format: 3` y hay que convertir antes.
+- `pocket_tts` ejecuta `torch.set_num_threads(1)` al importarse; si no se ajusta, la inferencia queda monohilo.
+- No hay ruta bfloat16 soportada en CPU sin modificar el código.
+- El modelo solo cubre galés; no se documenta soporte multilingüe.
+- La evaluación de calidad se hizo con seis prompts y tres ejecuciones por celda, lo que la model card describe como comprobación de sanidad y no como prueba de equivalencia.
+- Licencia CC-BY-4.0: permite uso comercial con atribución a EryriLabs y al códec Mimi de Kyutai; hay que cumplir los términos de atribución.
+- El número de descargas y "likes" en el Hub es 0 en el momento de la consulta y el repositorio es muy reciente (creado en septiembre de 2026), por lo que aún no hay evidencia amplia de la comunidad sobre su robustez en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/EryriLabs/pocket-tts-cymraeg
-- Demo en navegador (Space): https://huggingface.co/spaces/EryriLabs/pocket-tts-cymraeg-demo
-- Build GGUF para `llama-tts`: https://huggingface.co/EryriLabs/pocket-tts-GGUF
-- Paper referenciado en los tags: arxiv:2509.06926 (https://arxiv.org/abs/2509.06926)
-- ASR de evaluacion: https://huggingface.co/techiaith/whisper-large-ft-cy-en (revision 014eacd4)
+- Modelo en Hugging Face: https://huggingface.co/EryriLabs/pocket-tts-cymraeg
+- Demo en el navegador (Space): https://huggingface.co/spaces/EryriLabs/pocket-tts-cymraeg-demo
+- Build GGUF para `llama-tts`: https://huggingface.co/EryriLabs/pocket-tts-GGUF (carpeta `welsh/`)
+- Web de EryriLabs (Welsh AI): https://asiant.ai/
+- Artículo de referencia citado en los tags: arxiv:2509.06926

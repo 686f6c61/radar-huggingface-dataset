@@ -2,51 +2,51 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster-i1-GGUF es una redistribucion en formato GGUF, generada por mradermacher, del modelo Muse-Glimmer-1.5-30B en su variante Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster. Se trata de un modelo de lenguaje conversacional de aproximadamente 27.850 millones de parametros orientado a rol ("roleplay") y a tareas de Game Master en juegos de rol de mesa, con un ajuste "uncensored" que relaja los filtros de contenido del modelo base.
+Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster-i1-GGUF es una coleccion de cuantizaciones GGUF en formato imatrix generadas por mradermacher a partir del modelo Provider/Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster. El modelo base es un ajuste de 27.854.794.240 parametros (etiquetado comercialmente como 30B) orientado a rol, escritura creativa, narracion de partidas de rol de mesa (TTRPG) y uso de herramientas, con DPO aplicado y sin censura en el contenido generado.
 
-La publicacion es relevante para desarrolladores que necesitan ejecutar el modelo localmente con llama.cpp u otros motores compatibles con GGUF, ya que el repositorio incluye cuantizaciones ponderadas con imatrix que cubren un rango amplio de niveles de compresion (desde Q2_K_S e IQ1_S hasta Q6_K), lo que permite ajustar el consumo de VRAM y RAM segun el hardware disponible. El peso completo del repositorio es de 39,7 GB.
+La relevancia de esta publicacion es practica: ofrece el modelo en un rango amplio de niveles de cuantizacion (desde IQ1_S de 6,6 GB hasta Q6_K, pasando por IQ2, IQ3, IQ4 y Q5) para que pueda ejecutarse en GPU de consumo y en configuraciones de memoria limitada mediante llama.cpp y derivados. El repositorio ocupa 303,4 GB en total, lo que refleja el conjunto completo de variantes y archivos auxiliares, no el tamano de un unico fichero.
 
-El modelo no dispone de model card detallada en la informacion proporcionada: no se especifican licencia, idiomas soportados ni el pipeline exacto. Los metadatos del Hub indican una arquitectura de transformer densa con 27.854.794.240 parametros en los pesos completos y la etiqueta "conversational", pero el resto de detalles tecnicos deben consultarse en el repositorio del modelo original.
+La licencia declarada es Apache 2.0 y el unico idioma documentado es el ingles. La ficha describe tanto el modelo base como el paquete de cuantizaciones, indicando explicitamente los datos no disponibles en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (no se detalla en la informacion disponible) |
-| Parametros totales | 27.854.794.240 (segun metadatos del Hub; el nombre indica 30B) |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K_S, Q2_K, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q4_0, Q4_1, Q4_K_S, Q4_K_M, IQ4_XS, IQ4_NL, Q5_K_S, Q5_K_M, Q6_K |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (conversion type: hf; version de cuantizacion 2; output_tensor_quantised: 1) |
+| Arquitectura | No disponible en la informacion proporcionada (transformers; el repositorio incluye archivos mmproj, lo que sugiere componente de vision) |
+| Parametros totales | 27.854.794.240 (metadatos del Hub; etiquetado como 30B) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF i1 (imatrix/weighted): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q4_0, Q4_1 (lista de quants en la model card); versiones estaticas en el repo -GGUF |
+| Idiomas soportados | Ingles (unico idioma declarado) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones i1 con imatrix); el modelo base se distribuye en formato Hugging Face/transformers |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna, los datos de entrenamiento ni si hubo fases de RLHF, DPO u otras tecnicas de alineacion. Los metadatos del Hub confirman una arquitectura de transformer densa con 27.854.794.240 parametros totales en los pesos completos, y el pipeline etiquetado como "conversational".
+La informacion disponible no detalla la arquitectura interna del modelo base: no se especifica si es un transformer denso convencional, si emplea atencion lineal, decodificacion especulativa ni el numero de capas o dimensiones. Los metadatos del Hub indican la libreria transformers y una cifra de 27.854.794.240 parametros, ademas de la presencia de archivos mmproj en el repositorio estatico, lo que apunta a un modelo multimodal con capacidad de vision. El tag "imatrix" describe el metodo de cuantizacion empleado por mradermacher (cuantizacion ponderada con matriz de importancia), no la arquitectura.
 
-La variante publicada por mradermacher es una cuantizacion del modelo original Provider/Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster, realizada mediante cuantizacion ponderada con imatrix (importancia de activaciones). El repositorio incluye multiples niveles de cuantizacion generados con la herramienta de cuantizacion de GGUF (quantize_version 2) y un tensor de salida cuantizado (output_tensor_quantised: 1). No se dispone de informacion adicional sobre el dataset de entrenamiento del modelo base ni sobre el proceso de ajuste "uncensored".
+Respecto al entrenamiento, la model card solo aporta etiquetas: "dpo" (ajuste por preferencias directas), "deslopped" (eliminacion de datos o comportamientos no deseados), "uncensored" (sin filtros de rechazo) y un conjunto de tags de dominio (roleplay, creative-writing, open-game-master, ttrpg, dnd, tool-calling). No se documentan el numero de tokens de entrenamiento, la composicion del dataset, el proceso de RLHF ni hiperparametros. Tampoco se indica la version exacta de la variante 1.5 ni el procedimiento seguido para pasar de 30B nominales a 27,85B reales.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y, presumiblemente, en otros idiomas (los idiomas no se detallan en la informacion disponible).
-- Roleplay y simulacion de personajes, segun el nombre del modelo ("RPG-GameMaster").
-- Tareas de Game Master y direccion de partidas de rol de mesa.
-- Conversacion multi-turno en el contexto que permita la ventana del modelo (no disponible).
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multimodales (vision, audio): no disponibles.
-- Modo "thinking": no disponible.
+- Generacion de texto conversacional con enfasis en roleplay y narrativa interactiva, segun los tags del repositorio.
+- Escritura creativa y storywriting, con orientacion declarada a SillyTavern.
+- Funcion de "open game master": narracion y arbitraje de partidas de rol de mesa (TTRPG) y D&D.
+- Soporte de tool calling y function calling, segun los tags "tool-calling" y "function-calling".
+- Comportamiento "uncensored": ausencia declarada de rechazos por contenido sensible.
+- Capacidad multimodal probable (presencia de archivos mmproj), aunque no se documenta su alcance.
+- Idioma: ingles como unico idioma declarado; no se garantiza calidad multilingue.
+- No se documentan modo de razonamiento extendido, etiquetas think, soporte de audio ni capacidades de agentes multi-paso mas alla de lo que implican las etiquetas de function calling.
 
 ## Casos de uso
 
-- Simulacion de Game Master en partidas de rol de mesa: el modelo, por su nombre y ajuste, esta disenado para narrar escenas, encarnar personajes no jugadores y gestionar reglas de forma conversacional.
-- Roleplay conversacional: permite mantener interacciones prolongadas con personajes consistentes, aprovechando el ajuste "uncensored" para reducir rechazos en tematicas creativas o adultas.
-- Generacion narrativa y escritura creativa: util para producir ficcion, dialogos y tramas en un estilo conversacional natural.
-- Prototipado de asistentes virtuales de caracter ludico: se puede integrar en interfaces de chat o bots de Discord/Telegram para experiencias de juego interactivo.
-- Generacion de contenido para juegos de rol digitales: ampliacion de descripciones, encuentros y respuestas aleatorias en motores de juego.
-- Investigacion sobre modelos "uncensored": util para estudiar comportamiento, sesgos y seguridad en modelos con filtros relajados, ejecutandose localmente con llama.cpp.
-- Despliegue local en entornos con recursos limitados: las multiples cuantizaciones (desde IQ1_S hasta Q6_K) permiten ejecutar el modelo en una amplia gama de hardware, desde GPUs de consumo hasta servidores.
+- Narracion de partidas de rol de mesa asistida por IA: el modelo esta ajustado explicitamente como "GameMaster" para TTRPG y D&D; se usaria para generar escenas, interpretar PNJ y resolver acciones de los jugadores manteniendo coherencia de campana en conversaciones largas.
+- Roleplay conversacional en SillyTavern: el tag "sillytavern" indica compatibilidad con ese front-end; las cuantizaciones i1 de 12-17 GB (IQ3/IQ4) permiten ejecutarlo localmente con personajes persistentes en GPU de consumo.
+- Escritura creativa y continuacion de ficcion: el ajuste DPO y el enfoque "deslopped" buscan prosa sin rechazos; util para generar borradores de relatos con un estilo consistente, revisando siempre la salida por alucinaciones.
+- Agentes con llamadas a herramientas en entornos creativos: las etiquetas de tool calling permiten conectar el modelo a funciones como tiradas de dados, consulta de fichas de personaje o gestion de inventario durante una partida.
+- Generacion de contenido para juegos de mesa digitales: integracion en motores de juego para producir descripciones dinamicas, dialogos de PNJ y respuestas a acciones libres del jugador.
+- Fine-tuning adicional sobre la base cuantizada: el archivo imatrix (0,1 GB) y la version estatica permiten generar cuantizaciones propias con llama.cpp y adaptar el modelo a dominios concretos sin partir de los pesos completos.
+- Evaluacion y prototipado rapido en local: las variantes IQ1_S (6,6 GB) e IQ2_XXS (8,1 GB) permiten probar el comportamiento del modelo en equipos con 8-12 GB de VRAM antes de invertir en cuantizaciones de mayor calidad.
 
 ## Benchmarks y rendimiento
 
@@ -54,34 +54,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende de la cuantizacion elegida. Un modelo de 27,85B parametros en Q4_K_M ocupa aproximadamente 17-19 GB; en Q5_K_M aproximadamente 21-24 GB; en Q6_K alrededor de 25-28 GB. Las cuantizaciones bajas (Q2_K, IQ2_M) pueden situarse en el rango de 10-13 GB.
-- GPU recomendadas: para cuantizaciones Q4_K_M o superiores se recomiendan GPUs con 24 GB o mas de VRAM (RTX 4090, RTX 3090, A6000, A100, H100). Para cuantizaciones bajas son posibles GPUs de 12-16 GB (RTX 3060 12 GB, RTX 4060 Ti 16 GB) con posible offload de capas a CPU.
-- Cabe en consumer GPU: si, en tarjetas con 16 GB o mas usando cuantizaciones bajas/medias y configurando offload parcial de capas a RAM.
-- Opciones de despliegue: llama.cpp, llama-cpp-python, Ollama, LM Studio, text-generation-webui, vLLM (con soporte GGUF experimental), TGI (con soporte GGUF limitado). La etiqueta endpoints_compatible sugiere compatibilidad con Hugging Face Inference Endpoints.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia segun cuantizacion (tamano de fichero, mas overhead de contexto y KV cache): IQ1_S 6,6 GB; IQ1_M 7,2 GB; IQ2_XXS 8,1 GB; IQ2_XS 8,8 GB; IQ2_S 9,2 GB; IQ2_M 9,9 GB; Q2_K_S 10,1 GB; Q2_K 10,8 GB; IQ3_XXS 11,2 GB; IQ3_XS 12,1 GB; Q3_K_S/IQ3_S 12,6 GB; IQ3_M 12,9 GB; Q3_K_M 13,8 GB; Q3_K_L 14,8 GB.
+- Cuantizaciones de mayor calidad (IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K) no tienen tamano detallado en la informacion proporcionada; por la relacion habitual de ~4-6 bits por peso, Q4 rondaria 15-18 GB y Q6 en torno a 22-24 GB, pero son estimaciones no confirmadas en la model card.
+- GPU recomendadas: no se especifican. Por tamano, un modelo de ~28B en Q4 cabe en una RTX 4090 (24 GB) con contexto moderado; en Q5/Q6 requeriria 24 GB o mas, o reparto entre dos GPU. Para contexto largo o precision completa serian necesarias A100 40/80 GB o H100.
+- Cabe en GPU de consumo: si, en las cuantizaciones IQ1 a IQ3 (6,6-14,8 GB) puede ejecutarse en tarjetas de 8, 12 o 16 GB (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090 para Q4/Q5), siempre que el contexto se mantenga acotado.
+- Opciones de despliegue: llama.cpp y sus derivados (Ollama, LM Studio, KoboldCpp, text-generation-webui), SillyTavern como front-end; los archivos mmproj, si existen, se usan con llama.cpp. Las cuantizaciones GGUF no son compatibles con vLLM ni TGI en su forma habitual.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster-i1-GGUF (este modelo) | 27,85B (metadatos) | no disponible | no disponible | no disponible | Hugging Face |
-| Provider/Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster (modelo base) | 27,85B | no disponible | no disponible | no disponible | Hugging Face |
-| Otros modelos de rol/GM de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster-i1-GGUF (este) | 27,85B | No disponible | Sin benchmarks publicados | Apache 2.0 | GGUF i1 en Hugging Face; base en Provider/... |
+| Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster (base) | 27,85B | No disponible | Sin benchmarks publicados | Apache 2.0 | Hugging Face (formato transformers) |
+| Muse-Glimmer-1.5-30B-...-GGUF (estatico, mradermacher) | 27,85B | No disponible | Mismo modelo, cuantizacion estandar | Apache 2.0 | Hugging Face |
+| Otras variantes de 30B sin censura para roleplay | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de informacion sobre modelos comparables de la misma categoria en la informacion proporcionada.
+No se dispone de datos de modelos comparables de terceros en la informacion proporcionada; la unica comparativa posible es con las otras distribuciones del mismo modelo base.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se detallan en la informacion disponible; el ajuste "uncensored" suele implicar una reduccion de los filtros de seguridad, con riesgo de generar contenido inapropiado.
-- Riesgo de alucinacion: no se cuantifica en la informacion disponible; al ser un modelo conversacional de 27,85B sin benchmarks publicados, debe validarse en el caso de uso concreto.
-- Limitaciones de contexto o idioma: no se especifican; no se dispone de datos sobre la ventana de contexto ni sobre los idiomas soportados.
-- Restricciones de licencia para uso comercial: licencia "no disponible" en la informacion proporcionada; debe verificarse en el repositorio del modelo original antes de cualquier uso comercial.
-- Caveats para produccion: el repositorio tiene 0 descargas y 0 likes en el momento de la informacion, por lo que carece de validacion comunitaria; la model card no contiene detalles tecnicos. Las cuantizaciones bajas (IQ1_S, IQ2_XXS) pueden degradar significativamente la calidad de generacion.
-- La cuantizacion imatrix requiere unos datos de calibracion; no se detalla el dataset usado, lo que puede afectar a la calidad en tareas especificas no cubiertas por la calibracion.
+- Modelo "uncensored": no aplica filtros de rechazo, por lo que puede generar contenido sensible, violento o sexual; debe usarse con salvaguardas externas si se expone a usuarios finales.
+- Riesgo de alucinacion: al ser un ajuste DPO orientado a narrativa, no hay benchmarks que respalden fiabilidad factual; no es adecuado para tareas de precision sin verificacion.
+- Idioma: solo ingles declarado; el rendimiento en castellano u otros idiomas no esta documentado y probablemente sea inferior.
+- Sin datos de arquitectura, contexto ni entrenamiento: la evaluacion tecnica queda incompleta y no se puede garantizar el comportamiento con ventanas de contexto largas.
+- Licencia Apache 2.0 declarada en el repo de cuantizacion, lo que permite uso comercial; sin embargo, la licencia y procedencia del modelo base Provider/... no se han verificado en la informacion proporcionada, y las etiquetas "uncensored" pueden chocar con politicas de plataformas o normativa de contenido.
+- Las cuantizaciones IQ1 e IQ2 (6,6-10,8 GB) tienen degradacion notable de calidad segun las propias notas del autor ("for the desperate", "very low quality"); para uso serio se recomienda IQ3_S o superior.
+- El repositorio de 303,4 GB contiene decenas de variantes; descargar solo el fichero GGUF necesario para evitar consumo de disco.
+- Las capacidades multimodales son inferidas de la presencia de mmproj; no estan documentadas ni validadas.
+- No existe informacion sobre sesgos, datos de entrenamiento ni evaluaciones de seguridad; cualquier despliegue en produccion deberia incluir pruebas propias.
 
 ## Enlaces
 
-- Repositorio Hugging Face (GGUF): https://huggingface.co/mradermacher/Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster-i1-GGUF
-- Modelo base (referenciado en la model card): https://huggingface.co/Provider/Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster
-- Herramienta de cuantizacion GGUF: no se proporciona enlace en la informacion disponible
-- Papers, blogs, repos y demos: no disponibles en la informacion proporcionada
+- Repositorio GGUF i1: https://huggingface.co/mradermacher/Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster-i1-GGUF
+- Repositorio GGUF estatico: https://huggingface.co/mradermacher/Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster-GGUF
+- Modelo base: https://huggingface.co/Provider/Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster
+- Pagina de descargas sugerida por el autor: https://hf.tst.eu/model#Muse-Glimmer-1.5-30B-Uncensored-Epigon-Delphinus-Beta-RPG-GameMaster-i1-GGUF
+- Guia de uso de GGUF referenciada por el autor: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

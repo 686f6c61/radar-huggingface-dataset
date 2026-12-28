@@ -2,107 +2,104 @@
 
 ## Resumen
 
-Mistral5-Nemochonk-Nano-FITQ2-1.9bpw-STRATA es un checkpoint cuantizado de tipo FITQ2 a 1,9 bits por peso (bpw), distribuido en formato Strata, derivado del modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview. Lo publica el usuario abliter8-ai como build experimental de pesos ("weights preview") destinado a pruebas de hardware Linux, concretamente sobre GPUs Radeon mediante el motor Strata. El paquete principal ocupa 24,50 GiB y se acompaña de un "draft head" opcional de 0,82 GiB (s125.strata) para predicción multi-token.
+Mistral5-Nemochonk-Nano-FITQ2-1.9bpw-STRATA es un paquete de pesos cuantizados de manera extrema (1,9 bits por peso) del modelo mixtura de expertos mistralai/NemoChonk-Nano-95B-A7B-Preview, publicado por el usuario abliter8-ai. El modelo original, desarrollado por Mistral, cuenta con 95.200 millones de parámetros totales, de los que aproximadamente 6.700 millones se activan por token, y acepta texto e imagen como entrada con una ventana de contexto de 1.048.576 tokens.
 
-La relevancia de esta ficha es acotada pero clara: muestra el estado del arte en compresión agresiva de modelos MoE de gran tamaño (95B nominales, 7B activos) para intentar ejecutarlos en hardware de consumo, incluidas GPU AMD Vulkan/ROCm. No obstante, el propio autor califica el build como experimental: la sección de conocimiento de su evaluación de 94 prompts obtuvo 30/40 frente a un objetivo de 32/40, y el resto de secciones sigue en evaluación. No se publican datos de licencia, idiomas, pipeline ni resultados de benchmarks estándar (MMLU, HumanEval, GSM8K).
+La cuantización emplea FITQ 2.0 (Fewest-Instruction Trellis Quantisation) con una asignación mixta de bitrate de 1,8907 bpw, empaquetada en el formato propietario `.strata` para el motor Strata sobre GPUs AMD Radeon con ROCm. El paquete ocupa 24,50 GiB para los pesos principales (25,35 GiB con los ficheros auxiliares) e incluye un cabezal de predicción multi-token propio (`s125`) que borradoriza hasta 5 tokens.
 
-El repo no contiene el modelo en un formato estándar (safetensors o GGUF), sino un pack propietario Strata que requiere un motor compatible con FITQ2; los pesos son solo el contenido del repositorio, sin código de inferencia.
+Su relevancia radica en que demuestra que un modelo MoE de arquitectura híbrida Mamba-2, DSA y Latent MoE con 512 expertos puede ejecutarse con menos de 2 bits por peso en hardware de memoria unificada como Strix Halo (gfx1151), con una degradación de perplejidad de 1,7674 frente a los 1,8399 de la referencia EXL3 de 1,94 bpw. La licencia del modelo base (mistral-5-ecosystem-open-weight-license) se hereda y condiciona su uso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el modelo base es Mistral/NemoChonk MoE, segun los tags "moe" y "nemochonk") |
-| Parametros totales | 95B nominales (segun el nombre del base model; la ficha de este derivado no los declara) |
-| Parametros activos | 7B (segun el nombre del base model) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FITQ2 a 1,9 bpw (formato FITQ2/Strata, no GGUF/safetensors); tensores residuales de rango 3; draft head s125.strata |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | Strata (.strata); pack principal Mistral5-Nemochonk-Nano-FITQ2-1.9bpw.strata (24,50 GiB) + s125.strata (0,82 GiB) + SHA256SUMS |
-| Tamano del repositorio | 27,2 GB |
-| Evaluacion propia del autor | 30/40 en la seccion de conocimiento de una evaluacion de 94 prompts (objetivo 32/40); resto de secciones en evaluacion |
-| Metricas de cuantizacion (trazas de respuesta retenidas) | Perplejidad 1,76736; KLD mediana 0,025721; KLD media 0,133071 frente a la referencia MXFP4/BF16 |
+| Arquitectura | Transformer híbrido MoE (Mamba-2 + DSA + Latent MoE), 40 bloques, 512 expertos enrutados con 10 seleccionados por token y 1 experto compartido |
+| Parametros totales | 95.200 millones |
+| Parametros activos | Aproximadamente 6.700 millones por token |
+| Longitud de contexto | 1.048.576 tokens |
+| Tipos de cuantizacion | FITQ 2.0 (Fewest-Instruction Trellis Quantisation), 1,8907 bpw mixto |
+| Idiomas soportados | No disponible |
+| Licencia | mistral-5-ecosystem-open-weight-license (heredada del modelo base) |
+| Formato de pesos | `.strata` (motor Strata nativo en ROCm/HIP; no hay GGUF ni safetensors publicados) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura exacta no se detalla en la model card: solo se indica que está basada en mistralai/NemoChonk-Nano-95B-A7B-Preview, con tags de "moe" y "nemochonk" y un naming que sugiere un modelo sparse de mezcla de expertos con 95B parámetros totales y 7B activos. Este checkpoint es un proceso de cuantización y redistribución de pesos, no un entrenamiento nuevo: se aplica una cuantización FITQ2 de 1,9 bpw con tensores residuales de rango 3 para reducir el error. El repo incluye además un head auxiliar (s125.strata) para predicción multi-token opcional, lo que en la práctica permite decodificación especulativa/drafting dentro del ecosistema Strata.
+El modelo base es una arquitectura híbrida de 40 bloques que combina capas Mamba-2 (mezclador de estado) con DSA (atención de espárceza dinámica) y capas Latent MoE con 512 expertos enrutados, de los que 10 se activan por token más uno compartido. El checkpoint original de Mistral incorpora un cabezal de predicción multi-token (MTP) que prefiere 3 tokens por adelantado. Aproximadamente 6.700 millones de los 95.200 millones de parámetros se usan por token.
 
-El autor documenta métricas de cuantización sobre un "held-out response trace" comparado con la referencia MXFP4/BF16: perplejidad 1,76736, KLD mediana 0,025721 y KLD media 0,133071. Estas cifras describen la cuantización subyacente antes de la ejecución específica del motor. El base pack deja opcional el LoRA BreadChonk (chleba/breadchonk-nano-95b-lora), con la advertencia explícita de no superponerlo sobre un modelo ya fusionado ("premerged loaf"). No se detallan datos de entrenamiento, tokens, RLHF/DPO ni innovaciones de atención más allá de la propia cuantización FITQ2/Strata.
+La versión publicada en este repositorio cuantiza los pesos mediante FITQ 2.0 con pocos bits por peso (1,8907 bpw) y añade un cabezal MTP propio entrenado por abliter8-ai, denominado `s125`, que llega a predecir hasta 5 tokens por paso. El paquete está optimizado para Strix Halo (gfx1151) y otras arquitecturas RDNA (gfx1030, gfx1100 y gfx1200) con ROCm. No se detallan en la información proporcionada el volumen total de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto: hereda las capacidades del modelo base, aunque la model card no las documenta explícitamente.
-- Razonamiento y conocimiento general: evaluado solo parcialmente (sección de conocimiento: 30/40 en una evaluación de 94 prompts; el resto de secciones sigue en evaluación).
-- Predicción multi-token opcional mediante el draft head s125.strata (acompañado del pack principal).
-- Compatibilidad con motores que entiendan FITQ2 y Strata; no se describe compatibilidad con vLLM, llama.cpp u Ollama.
-- Modo "thinking": no disponible en la información; no se mencionan etiquetas think.
-- Tool calling / function calling: no disponible.
-- Agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles.
-- Visión o audio: no disponibles.
-- LoRA opcional BreadChonk sobre el pack base (no superponer sobre versiones premerged).
+- Generación de texto y razonamiento con ventana de contexto de más de un millón de tokens.
+- Procesamiento de imágenes como entrada (pipeline `image-text-to-text`).
+- Capacidad de predicción multi-token con el cabezal `s125` (hasta 5 tokens) y con el MTP nativo de Mistral (3 tokens).
+- Comportamiento sin rechazos: métrica de refusal del 0,0 % reportada por el autor en el arnés Uniform 4K posterior a la corrección del parser.
+- Soporte de razonamiento de tipo "thinking" con etiquetas think (el arnés de evaluación incluye razonamiento matemático y de código).
+- Capacidades multilingües: no disponible.
+- Soporte de tool calling y agentes: no disponible explícitamente en la documentación, aunque incluye un fichero AGENTS.md de configuración.
 
 ## Casos de uso
 
-- Pruebas de hardware Radeon/Linux: el propio autor ofrece un repositorio de test (strata-fitq2-radeon) para verificar el funcionamiento en GPU con soporte Strata; este build está pensado precisamente como "weights preview" para validar ese tipo de hardware.
-- Evaluación de cuantización a 1,9 bpw: investigadores interesados en medir el impacto de compresión agresiva (perplejidad y KLD frente a MXFP4/BF16) pueden reproducir el pipeline FITQ2 sobre sus propias trazas de evaluación.
-- Investigación sobre decodificación especulativa con draft head: el archivo s125.strata permite probar generación multi-token con el pack principal, que es un caso de uso típico de reducción de latencia en modelos MoE grandes.
-- Prototipado de pipelines de inferencia en formatos no estándar: equipos que desarrollen o extienden motores de inferencia pueden usar este checkpoint para validar parsers FITQ2/Strata y la gestión de tensores residuales de rango 3.
-- Experimentación con LoRA opcional: al mantenerse la opción de cargar BreadChonk sobre el pack base, es un caso adecuado para probar combine de cuantización + adaptador sin fusionar pesos.
-- Validación de integridad de distribución: el paquete incluye SHA256SUMS y un flujo de descarga con hf download; es útil como referencia para pipelines de verificación de artefactos grandes (27,2 GB).
-- Benchmarking interno de calidad de cuantización: la evaluación de 94 prompts con secciones (conocimiento, 30/40) sirve como caso práctico de diseño de suites propias de evaluación para builds cuantizados no estándar.
+- Inferencia de contexto largo en documentos jurídicos o técnicos: aprovecha la ventana de 1.048.576 tokens para resumir o consultar expedientes completos sin trocear, con un coste de memoria contenido gracias a 6.700 millones de parámetros activos y 1,9 bpw.
+- Despliegue local en equipos Strix Halo: el paquete de 25,35 GiB cabe en la memoria unificada de una AMD Radeon 8060S (gfx1151) y permite ejecutar un MoE de 95B en un portátil o mini-PC sin GPU dedicada de gran formato.
+- Asistente multimodal de mesa: la entrada conjunta de texto e imagen permite transcripción de capturas, resúmenes de documentos escaneados y respuesta sobre gráficos en entornos de escritorio.
+- Evaluación de calidad de cuantizaciones extremas: útil a investigadores que quieran reproducir el trade-off entre bitrate y perplejidad/KLD frente a referencias EXL3.
+- Generación de código y matemáticas en producción acotada: el arnés Uniform 4K reporta 5/10 en LiveCodeBench y 9/10 en MATH tras la corrección del parser, suficiente para validaciones internas y prototipado.
+- Servicio de seguimiento de instrucciones: los 10/10 en IFEval permiten usar el modelo en tareas de formateo, extracción estructurada y generación de respuestas controladas.
+- Aceleración con decodificación especulativa en GPU AMD: el cabezal `s125` incluido reduce latencia por token con un coste adicional de 0,82 GiB.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta la evaluación parcial interna (30/40 en la sección de conocimiento de una evaluación de 94 prompts, con objetivo 32/40) y las métricas de cuantización (perplejidad 1,76736, KLD mediana 0,025721, KLD media 0,133071 frente a MXFP4/BF16). No hay MMLU, HumanEval, GSM8K ni comparaciones con modelos conocidos.
-
-| Metrica | Valor | Contexto |
+| Metric | NemoChonk FITQ2 1.9bpw | Control EXL3 1.94 bpw |
 |---|---|---|
-| Evaluacion de conocimiento | 30/40 | Seccion de la evaluacion interna de 94 prompts; objetivo 32/40; resto de secciones en evaluacion |
-| Perplejidad | 1,76736 | Traza de respuesta retenida frente a MXFP4/BF16 |
-| KLD mediana | 0,025721 | Traza de respuesta retenida frente a MXFP4/BF16 |
-| KLD media | 0,133071 | Traza de respuesta retenida frente a MXFP4/BF16 |
-| Throughput | No se reclama rendimiento alguno en RX 7900 XTX ni RX 6800 | Declarado explicitamente por el autor |
+| Perplejidad (PPL) | 1,7674 | 1,8399 |
+| KLD mediana | 0,02572 (-31,9 %) | — |
+| KLD media | 0,13307 (-19,6 %) | 0,16549 |
+| MTP-2 (predicción multi-token) | 54,40 % (2,09 tok/round) | — |
+| Uniform 4K (post-fix) | 85,0 % (34/40) | — |
+| Refusal | 0,0 % | — |
+| LiveCodeBench (LCB) | 5/10 | — |
+| MATH | 9/10 | — |
+| MMLU | 10/10 | — |
+| IFEval | 10/10 | — |
+| Throughput Radeon 8060S | 37,6 / 38,6 tok/s; 62,8 pp512 s1; 848–910 pp/s | — |
+
+Las cifras corresponden al arnés STRATA-HIP 4×10 y al run registrado del autor sobre AMD Radeon 8060S (Strix Halo, gfx1151) con ROCm y la versión `strata-fitq2-radeon-bccc7c17da`. El autor advierte de que el registro contiene un resultado distinto para una de las comprobaciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el pack principal ocupa 24,50 GiB y el draft head 0,82 GiB; en la práctica se requiere capacidad de memoria al menos en el orden de ~25-26 GiB de pesos (más overhead del motor y del contexto, no cuantificado en la ficha).
-- GPU objetivo según la model card: pruebas planteadas para Radeon RX 7900 XTX y RX 6800 con el repositorio strata-fitq2-radeon; el autor aclara que no se reclama ningún throughput concreto en esas tarjetas.
-- Cabe en GPU de consumo: con 24,50 GiB de pesos es ajustado en tarjetas de 24 GB (p. ej. RX 7900 XTX) y no cabe en 16 GB (RX 6800) sin mecanismos de offload no documentados; las advertencias sobre esta cuestión son del propio autor al calificar el build como experimental.
-- Opciones de despliegue: requiere un motor "FITQ2-aware Strata"; no se mencionan vLLM, TGI, llama.cpp ni Ollama, y el formato no es GGUF.
-- Latencia y throughput estimados: no disponibles; el autor prohíbe explícitamente interpretar el build como benchmark de RX 7900 XTX/RX 6800.
-- Verificación de integridad: recomendada mediante sha256sum -c SHA256SUMS tras descargar con hf download.
+- VRAM estimada: el peso total de los archivos es de 25,35 GiB, por lo que se requiere al menos 26–28 GiB de memoria para pesos más el espacio de activaciones y caché KV.
+- GPU recomendadas: AMD Radeon 8060S (Strix Halo, gfx1151) con memoria unificada; también compatible con RDNA de escritorio gfx1030, gfx1100 y gfx1200 según el autor.
+- Compatibilidad con GPU de consumo: el paquete está pensado para equipos con memoria unificada de 32 GiB o más; no se indica soporte en GPUs NVIDIA ni en CUDA.
+- Opciones de despliegue: motor Strata (repositorio strata-fitq2-radeon) sobre ROCm/HIP. No hay estimaciones para vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput: 37,6 / 38,6 tok/s en generación, prefill de 848–910 pp/s con doseladas de 512 entrenos (pp512 s1 = 62,8).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion / formato | Licencia | Disponibilidad | Rendimiento publicado |
-|---|---|---|---|---|---|---|
-| abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-1.9bpw-STRATA (este) | 95B nominales / 7B activos (según el base model) | no disponible | FITQ2, 1,9 bpw, formato Strata; 24,50 GiB + dummy head 0,82 GiB | no disponible | repo HF público, 0 descargas, 0 likes; build experimental | Evaluación interna 30/40 en conocimiento; perplejidad/KLD frente a MXFP4/BF16; sin throughput reclamado |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview (modelo base) | 95B nominales / 7B activos | no disponible | formato original del base model (no SPECIFICADO en la ficha) | no disponible | referenciado como base_model del repo | no disponible en la informacion |
-| chleba/breadchonk-nano-95b-lora (LoRA opcional) | LoRA sobre el modelo base | no disponible | LoRA opcional sobre el pack base o premerged | no disponible | repo HF enlazado en la model card | no disponible en la informacion |
-
-Alternativas adicionales de la misma categoría (modelos MoE de gran tamaño muy cuantizados, p. ej. aproximaciones a 1,5-2 bpw en GGUF/EXL2) no se han proporcionado en la información disponible, por lo que no es posible comparar cifras concretas.
+| Modelo | Parámetros | Contexto | Bits por peso | Licencia | Motor / formato |
+|---|---|---|---|---|---|
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95,2B totales / 6,7B activos | 1.048.576 | Original (no cuantizado) | mistral-5-ecosystem-open-weight-license | Mistral, checkpoint original |
+| abliter8-ai/NemoChonk-Nano-95B-A7B-DFlash2-EXL3-8bpw | 95,2B | 1.048.576 | 8 bpw EXL3 | mistral-5-ecosystem-open-weight-license | EXL3 |
+| TensorFold/NemoChonk-Nano-95B-A7B-DFlash2 | No disponible | 1.048.576 | No disponible | No disponible | Borrador opcional |
+| Este paquete (FITQ2 1.9bpw STRATA) | 95,2B / 6,7B activos | 1.048.576 | 1,8907 bpw | mistral-5-ecosystem-open-weight-license | Strata / ROCm |
 
 ## Limitaciones y advertencias
 
-- Build experimental ("weights preview"): el propio autor lo declara como prueba de hardware Linux, no como lanzamiento estable.
-- Evaluación incompleta: solo la sección de conocimiento está evaluada (30/40 frente a objetivo 32/40); el resto de secciones sigue en evaluación, de modo que no hay garantías globales de calidad.
-- No apto como referencia de throughput: no se reclama rendimiento en RX 7900 XTX ni RX 6800.
-- Dependencia de motor: requiere un motor FITQ2/Strata específico; no hay evidencia de compatibilidad con vLLM, llama.cpp, TGI u Ollama, lo que limita su portabilidad.
-- Formato no estándar: no es safetensors ni GGUF; los pesos van en un pack .strata con tensores residuales de rango 3, lo que puede complicar integraciones estándar.
-- Licencia no disponible: sin licencia explícita, el uso comercial y la redistribución no están garantizados; debe tratarse como uso de investigación hasta aclaración.
-- Idiomas no disponibles: no hay declaración de soporte multilingüe ni evaluación lingüística.
-- Riesgo de alucinación: inherente a los LLM; además, la cuantización a 1,9 bpw introduce error adicional medido respecto a MXFP4/BF16 (KLD media 0,133).
-- Riesgo de doble aplicación de LoRA: no debe superponerse BreadChonk sobre un checkpoint ya premerged.
-- Tamaño de descarga considerable (27,2 GB) y con SHA256SUMS; conviene verificar integridad.
-- Contexto máximo no declarado: no se puede asumir ventana larga para agentes o atención al cliente sin consultar al modelo base, del que no hay datos aquí.
-- Cero descargas y cero likes en el momento de la ficha: sin validación comunitaria observable.
+- La cuantización a 1,8907 bpw degrada la fidelidad frente al modelo original: aunque mejora a la referencia EXL3 de 1,94 bpw, la perplejidad y el KLD siguen siendo métricas de compresión y no equivalen a evaluación completa del modelo sin cuantizar.
+- El formato `.strata` es propietario y depende del motor Strata sobre ROCm en GPUs AMD; no hay conversiones a GGUF o safetensors, lo que bloquea su uso en stacks basados en CUDA.
+- La ausencia de rechazos (0,0 %) es un comportamiento característico del ajuste; debe revisarse el filtrado de contenido en producción para casos sensibles.
+- La licencia heredada del modelo base (mistral-5-ecosystem-open-weight-license) impone condiciones de uso comercial que no se detallan en la información proporcionada; es obligatorio revisar el LICENSE.md antes de desplegar.
+- No se dispone de información sobre idiomas soportados ni sobre sesgos específicos del modelo.
+- El autor indica que el registro de resultados contiene una discrepancia en una de las comprobaciones del arnés; las métricas deben interpretarse con cautela.
+- El tamaño en disco (25,35 GiB) exige al menos 32 GiB de memoria unificada en Strix Halo; no se recomienda en equipos con menos memoria.
+- El modelo base tiene fecha de creación reciente y muy pocas descargas; no existe una comunidad que valide los resultados a la fecha de esta ficha.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-1.9bpw-STRATA
-- Repositorio de test de hardware (Radeon): https://github.com/abliter8-ai/strata-fitq2-radeon
-- LoRA opcional BreadChonk: https://huggingface.co/chleba/breadchonk-nano-95b-lora
-- Modelo base referenciado: mistralai/NemoChonk-Nano-95B-A7B-Preview (referenciado en la model card; no se ha proporcionado URL directa)
-- Paper, blog o demo oficiales: no disponibles en la información recibida.
+- Modelo en Hugging Face: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-1.9bpw-STRATA
+- Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- Licencia del modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/blob/main/LICENSE.md
+- Motor Strata en GitHub: https://github.com/abliter8-ai/strata-fitq2-radeon
+- Colección FITQ2 Mistral 5 Nano: https://huggingface.co/collections/abliter8-ai/fitq2-mistral-5-nano-6b2e6160fcb7fc2add767397
+- Borrador DFlash2: https://huggingface.co/TensorFold/NemoChonk-Nano-95B-A7B-DFlash2
+- Versión EXL3 8 bpw: https://huggingface.co/abliter8-ai/NemoChonk-Nano-95B-A7B-DFlash2-EXL3-8bpw
+- Script de entrenamiento MTP: https://github.com/abliter8-ai/abliter8-ai-Mistral-NanoChonk-95B-A7B-GSQ-RCO/blob/aba210c67bb6e5c1f0df42966937c5d2257f412e/scripts/mtp_train_v2.py

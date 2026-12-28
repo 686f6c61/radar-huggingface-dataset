@@ -5,7 +5,7 @@
   "author": "Abby1591",
   "url": "https://huggingface.co/Abby1591/modular-local-ai-adapters",
   "created_at": "2026-12-21T09:36:32.000Z",
-  "updated_at": "2026-12-21T09:37:51.000Z",
+  "updated_at": "2026-12-27T05:50:56.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -23,12 +23,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 134,
+  "downloads_30d": 141,
   "trending_score": 0,
   "parameters": 45350912,
   "parameters_human": "45.4M",
-  "storage_bytes": 181459008,
-  "storage_human": "181 MB",
+  "storage_bytes": 272188512,
+  "storage_human": "272 MB",
   "context_length": null,
   "base_model": "Qwen/Qwen2.5-Coder-7B-Instruct",
   "formats": [
@@ -43,5 +43,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "ChatGPT",
+      "url": "https://chatgpt.com/?locale=fr-FR",
+      "snippet": "ChatGPT vous aide à écrire, apprendre, trouver des idées et gagner en productivité, gratuitement et facilement."
+    }
+  ]
 }

@@ -2,103 +2,86 @@
 
 ## Resumen
 
-SuperPoint es una red neuronal de deteccion y descripcion de caracteristicas visuales (keypoints y descriptores) que se entrena de forma auto-supervisada. Fue presentada originalmente en el articulo "SuperPoint: Self-Supervised Interest Point Detection and Description" (arXiv:1712.07629) y esta implementacion concreta la distribuye Ambarella como parte de su flujo de despliegue en hardware de vision embebida (SDK Cooper). El modelo detecta puntos de interes repetibles y genera descriptores compactos robustos a cambios de punto de vista, escala e iluminacion.
+SuperPoint es una red neuronal de deteccion y descripcion de caracteristicas visuales (puntos de interes y descriptores) entrenada de forma auto-supervisada. El modelo original fue presentado en el paper "SuperPoint: Self-Supervised Interest Point Detection and Description" (arXiv:1712.07629) y esta ficha corresponde a la exportacion publicada por Ambarella en Hugging Face, orientada a la plataforma Cooper SDK (version 3.0.0) y Cooper Foundry (3.0).
 
-El problema que resuelve es el de la correspondencia de imagenes (image matching) sin depender de detectores clasicos como SIFT, ORB o FAST. SuperPoint unifica en una sola red la deteccion de keypoints y el calculo de descriptores, lo que simplifica el pipeline y permite aceleracion en hardware dedicado. Es relevante en entornos embebidos (robotica, AR, vigilancia, automocion) donde se necesita matching en tiempo real con bajo consumo.
+A diferencia de un modelo de lenguaje, SuperPoint no genera ni procesa texto: su entrada es una imagen en escala de grises de resolucion 1x240x320 (uint8) y su salida son detecciones de keypoints repetibles junto con descriptores compactos robustos a cambios de punto de vista, escala e iluminacion. El paquete de Ambarella incluye pesos precompilados en formato binario propietario para cinco dispositivos (N1-655, X7, CV7, CV72 y CV75) en dos variantes de compresion: `Amba_optimized` y `Activation_fp16`.
 
-Esta publicacion no es un modelo de lenguaje ni un transformer generativo: es un modelo de vision por computador orientado a tareas geometricas. El repositorio de Hugging Face contiene pesos compilados para distintas plataformas de Ambarella (N1-655, X7, CV7, CV72, CV75) en dos variantes de compresion, con entrada en escala de grises de resolucion 1x240x320.
+Es relevante ahora para desarrolladores que construyen pipelines de vision artificial en hardware Ambarella, ya que permite desplegar localizacion visual, SLAM, structure-from-motion, stitching de imagenes y seguimiento de caracteristicas en camaras con restricciones de computo, con flujos de cuantizacion especificos para cada SoC. El repo de Hugging Face ocupa 0.0 GB (solo binarios de pesos y documentacion, sin pesos en safetensors ni GGUF).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN fully-convolutional con cabeceras de deteccion de keypoints y descriptores (estilo VGG, segun el paper original) |
+| Arquitectura | Red neuronal convolucional para deteccion y descripcion de caracteristicas (SuperPoint, deteccion de keypoints + descriptores) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de texto; entrada de imagen 1x240x320 en escala de grises uint8) |
-| Tipos de cuantizacion | Amba_optimized y Activation_fp16 (variantes de compresion publicadas en el repo) |
-| Idiomas soportados | no aplica (modelo de vision) |
+| Longitud de contexto | no aplica (modelo de vision; entrada 1x240x320 en escala de grises) |
+| Tipos de cuantizacion | `Amba_optimized` y `Activation_fp16` (formulaciones de compresion por dispositivo) |
+| Idiomas soportados | no disponibles |
 | Licencia | no disponible |
-| Formato de pesos | .bin compilados por plataforma (N1-655, X7, CV7, CV72, CV75); implementacion de referencia en PyTorch |
-| Dataset de referencia | HPatches |
-| Resolucion de entrada | 1x240x320, escala de grises (uint8) |
-| Compatibilidad SDK | Cooper SDK 2.5.4, Cooper Foundry 2.3 |
+| Formato de pesos | binarios propietarios `.bin` por dispositivo (`n1-655_superpoint_amba_optimized.bin`, `x7_superpoint_*.bin`, `cv7_superpoint_*.bin`, `cv72_superpoint_*.bin`, `cv75_superpoint_*.bin`); libreria `pytorch` |
 
 ## Arquitectura y entrenamiento
 
-SuperPoint es una red convolucional completamente convolucional que procesa una imagen en escala de grises y produce dos salidas: un mapa de probabilidad de keypoints (heatmap) y un mapa de descriptores densos de baja dimension que se muestrean en las posiciones detectadas. La arquitectura original sigue un diseno tipo VGG con capas convolucionales y sin capas totalmente conectadas, lo que permite procesar imagenes de cualquier resolucion (aunque esta version fija 240x320).
+SuperPoint se describe en la model card como una red autosupervisada que aprende conjuntamente la localizacion de puntos de interes y los descriptores correspondientes para un emparejamiento de imagenes robusto. Es un modelo de vision por computador, no un transformer ni un modelo de lenguaje, y no dispone de mecanismos de razonamiento autoregresivo, tool calling ni ventana de contexto secuencial.
 
-El entrenamiento original es auto-supervisado en dos fases: primero se entrena un detector sintetico (MagicPoint) sobre formas geometricas generadas, y despues se aplica homografia adaptativa (Homographic Adaptation) para generar pseudo-etiquetas sobre imagenes reales, refinando conjuntamente detector y descriptor. La publicacion de Ambarella no detalla el proceso de entrenamiento propio ni el numero de tokens o imagenes utilizadas; unicamente referencia el codigo oficial de rpautrat/SuperPoint y los checkpoints de pytorch-superpoint de eric-yyjau, y el dataset HPatches como referencia. No se documenta RLHF, DPO ni tecnicas de alineacion (no aplicables a este tipo de modelo).
+En cuanto al entrenamiento y los datos, la model card indica que la implementacion de referencia es el codigo oficial de SuperPoint (`rpautrat/SuperPoint`), que los pesos originales provienen de los checkpoints de `eric-yyjau/pytorch-superpoint` (flujo de entrenamiento/exportacion Model Garden) y que el dataset citado es HPatches. No se especifica el numero de tokens, la composicion del dataset, ni si se aplicaron fases de RLHF o DPO (no procede en un modelo de vision). Los detalles tecnicos del metodo original (encoder convolucional compartido, detector de keypoints, adaptador de descriptores, tecnicas de homografia sintetica) se documentan en el paper referenciado y no se reproducen en la model card.
 
 ## Capacidades
 
-- Deteccion de puntos de interes (keypoints) repetibles en imagenes en escala de grises.
-- Generacion de descriptores compactos por keypoint, utiles para matching entre imagenes.
-- Robustez declarada frente a cambios de punto de vista, escala e iluminacion.
-- Extraccion de correspondencias para estimacion de geometria (homografias, matrices fundamentales, poses).
-- Adecuado para localizacion visual, SLAM, structure-from-motion, image stitching y tracking basado en caracteristicas.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues (no es un modelo de lenguaje).
-- No soporta vision generativa, audio ni modos de pensamiento (thinking); es un extractor de caracteristicas, no un modelo generativo.
+- Deteccion de keypoints repetibles sobre imagenes en escala de grises de 240x320.
+- Generacion de descriptores compactos para emparejamiento de caracteristicas entre imagenes.
+- Robustez a cambios de punto de vista, escala e iluminacion segun la model card.
+- Emparejamiento de caracteristicas para localizacion visual, SLAM, structure-from-motion, image stitching y tracking en robotica y realidad aumentada.
+- Ejecucion optimizada en hardware Ambarella: cinco dispositivos soportados (N1-655, X7, CV7, CV72, CV75) y dos modos de compresion por dispositivo.
+- Compatibilidad con Cooper SDK 3.0.0 y Cooper Foundry 3.0.
+- No soporta generacion de texto, codigo, razonamiento, tool calling, agentes ni capacidades multilingues.
 
 ## Casos de uso
 
-- SLAM visual en robotica: SuperPoint proporciona keypoints y descriptores frame a frame que alimentan el front-end de un sistema SLAM (por ejemplo, ORB-SLAM adaptado), con la ventaja de ser robusto a cambios de iluminacion en entornos de interior y exterior.
-- Localizacion visual en AR: el modelo permite estimar la pose de la camara comparando los descriptores de la imagen actual con un mapa preconstruido, lo que habilita anclaje de contenido virtual sobre el mundo real.
-- Structure-from-Motion y fotogrametria: la extraccion de correspondencias entre multiples vistas sirve para reconstruir nubes de puntos 3D y calibrar camaras en pipelines offline.
-- Image stitching y panoramicas: el matching de descriptores permite alinear imagenes solapadas para componer panoramas, con robustez a rotaciones y cambios de escala.
-- Tracking de caracteristicas en vigilancia y video: el modelo puede seguir puntos de interes entre fotogramas para analitica de movimiento o estabilizacion.
-- Despliegue en hardware Ambarella: los binarios precompilados (N1-655, X7, CV7, CV72, CV75) permiten ejecutar el extractor en camaras IP, drones o dispositivos de automocion con aceleracion dedicada y bajo consumo, integrándose via Cooper SDK.
-- Odometria visual en automocion: el matching de keypoints contribuye a la estimacion de movimiento del vehiculo cuando no hay GPS o como complemento.
+- Localizacion visual en robotica: extraer keypoints y descriptores de fotogramas de camara para emparejar con un mapa visual y estimar la pose del robot; el modelo es adecuado por su naturaleza especifica de deteccion/descripcion y su ejecucion en SoCs Ambarella.
+- SLAM en tiempo real: integrar SuperPoint como front-end de extraccion de caracteristicas en pipelines de odometria visual, aprovechando las variantes `Amba_optimized` y `Activation_fp16` para reducir coste computacional.
+- Structure-from-motion: generar correspondencias entre vistas para reconstruccion 3D offline, usando la robustez a cambios de punto de vista e iluminacion descrita por el autor.
+- Image stitching y panoramicas: detectar y describir caracteristicas en imagenes consecutivas para estimar homografias y alinear fotogramas.
+- Seguimiento de caracteristicas en camaras de vigilancia o automocion: desplegar los binarios `x7_superpoint_*.bin` o `cv72_superpoint_*.bin` en dispositivos Ambarella para tracking de puntos entre fotogramas con resolucion fija 240x320.
+- Realidad aumentada: estimar la transformacion entre la imagen de camara y una referencia mediante los descriptores generados, con la ventaja de ejecucion local en hardware embebido.
+- Investigacion en vision por computador: usar los pesos originales de `pytorch-superpoint` y el dataset HPatches como linea base para comparar metodos de emparejamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas numericas (repeatability, MMA, homography estimation error, latencia o throughput) para esta implementacion concreta de Ambarella.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Al ser una CNN pequena con entrada 240x320 en escala de grises, la huella de memoria es reducida, pero no se publican cifras.
-- GPU recomendadas: no disponible. El modelo esta pensado para hardware Ambarella (N1-655, X7, CV7, CV72, CV75) con binarios precompilados.
-- Compatibilidad con GPU consumer: no confirmada en la informacion proporcionada; la implementacion de referencia en PyTorch (rpautrat/SuperPoint) puede ejecutarse en GPU convencionales, pero no se documenta en esta model card.
-- Opciones de despliegue: Cooper SDK 2.5.4 y Cooper Foundry 2.3 para las plataformas Ambarella; PyTorch para la implementacion de referencia.
-- Latencia y throughput: no disponibles.
+- El despliegue previsto es en hardware Ambarella especifico: N1-655, X7, CV7, CV72 y CV75, con binarios dedicados por dispositivo.
+- No se indica VRAM ni memoria requerida para inferencia; el modelo opera sobre entrada 1x240x320 uint8 y la model card no publica presupuestos de memoria.
+- No hay informacion sobre GPUs recomendadas (A100, H100, RTX 4090) ni sobre si cabe en GPU de consumo.
+- Las opciones de despliegue documentadas son Cooper SDK 3.0.0 y Cooper Foundry 3.0; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de vision de este tipo).
+- No se proporcionan datos de latencia ni throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SuperPoint (Ambarella) | CNN detector + descriptor | no disponible | 1x240x320 gris | no disponible | Pesos .bin para plataformas Ambarella |
-| SuperPoint (original, rpautrat) | CNN detector + descriptor | no disponible | Variable | no disponible en esta ficha | Codigo en GitHub |
-| SIFT (clasico) | Detector + descriptor handcrafted | no aplica | Variable | Algoritmo patentado historicamente | Ampliamente disponible |
-| ORB (clasico) | Detector + descriptor binario | no aplica | Variable | Libre | OpenCV |
-| D2-Net / R2D2 | CNN detector + descriptor | no disponible | Variable | no disponible en esta ficha | Repos publicos |
-
-La comparacion cuantitativa con alternativas no esta disponible en la informacion proporcionada.
+No se dispone de datos comparativos en la informacion proporcionada. Otros detectores/descriptores de caracteristicas clasicos (como SIFT, ORB o Learned feature detectors) no se comparan en la model card, y no hay cifras de parametros, contexto ni rendimiento para establecer una tabla comparativa fiable.
 
 ## Limitaciones y advertencias
 
-- Entrada limitada a escala de grises y resolucion fija 1x240x320 en esta publicacion; no se documenta soporte para color ni resoluciones arbitrarias.
-- No es un modelo de lenguaje: no procesa texto, no tiene capacidades conversacionales ni de razonamiento simbolico.
-- Licencia no especificada: antes de uso comercial es imprescindible contactar con Ambarella o revisar los terminos del SDK Cooper, ya que la model card no declara licencia.
-- Los pesos publicados son binarios compilados para hardware Ambarella; no son directamente utilizables en GPU convencionales sin el flujo de exportacion correspondiente.
-- Riesgo de fallo en escenas con texturas repetitivas, superficies lisas, cambios de iluminacion extremos o movimiento rapido; comportamiento no cuantificado en esta ficha.
-- No se documentan sesgos especificos, pero al ser un modelo de vision puede heredar sesgos del dataset HPatches y de los datos de entrenamiento originales.
-- La fecha de creacion del repositorio (2026-06-25) y la de actualizacion (2026-11-06) sugieren una publicacion reciente; el ecosistema y soporte pueden ser limitados.
-- No se garantiza compatibilidad con versiones de SDK distintas a Cooper 2.5.4 / Foundry 2.3.
+- No se especifica la licencia; antes de uso comercial o redistribucion debe verificarse la licencia del modelo original y la de los pesos de Ambarella, ya que la ficha indica "no disponible".
+- La entrada esta restringida a imagenes en escala de grises de resolucion 1x240x320; otras resoluciones o canales requeririan adaptacion del pipeline.
+- Los pesos publicados son binarios propietarios para dispositivos Ambarella, no safetensors ni GGUF; su uso fuera de Cooper SDK/Foundry no esta soportado segun la informacion disponible.
+- No hay datos de sesgos, tasas de alucinacion (no aplica a un modelo de vision) ni evaluaciones cuantitativas en el repositorio.
+- El numero de descargas (30) y likes (0) indican una adopcion muy baja, por lo que hay poca validacion externa disponible.
+- El repositorio ocupa 0.0 GB segun los metadatos, lo que puede reflejar que los binarios enlazados no esten incluidos o que el tamano no se haya computado; conviene verificar la integridad de los ficheros antes de usarlos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Ambarella/SuperPoint
 - Paper original: https://arxiv.org/abs/1712.07629
-- Implementacion de referencia (rpautrat): https://github.com/rpautrat/SuperPoint
-- Checkpoints pytorch-superpoint (eric-yyjau): https://github.com/eric-yyjau/pytorch-superpoint#pretrained-models
+- Implementacion de referencia: https://github.com/rpautrat/SuperPoint
+- Checkpoints originales pytorch-superpoint: https://github.com/eric-yyjau/pytorch-superpoint#pretrained-models
 - Dataset HPatches: https://github.com/hpatches/hpatches-dataset
-- Pesos N1-655 Amba_optimized: https://huggingface.co/Ambarella/SuperPoint/blob/main/n1-655_superpoint_amba_optimized.bin
-- Pesos N1-655 Activation_fp16: https://huggingface.co/Ambarella/SuperPoint/blob/main/n1-655_superpoint_act16.bin
-- Pesos X7 Amba_optimized: https://huggingface.co/Ambarella/SuperPoint/blob/main/x7_superpoint_amba_optimized.bin
-- Pesos X7 Activation_fp16: https://huggingface.co/Ambarella/SuperPoint/blob/main/x7_superpoint_act16.bin
-- Pesos CV7 Amba_optimized: https://huggingface.co/Ambarella/SuperPoint/blob/main/cv7_superpoint_amba_optimized.bin
-- Pesos CV7 Activation_fp16: https://huggingface.co/Ambarella/SuperPoint/blob/main/cv7_superpoint_act16.bin
-- Pesos CV72 Amba_optimized: https://huggingface.co/Ambarella/SuperPoint/blob/main/cv72_superpoint_amba_optimized.bin
-- Pesos CV72 Activation_fp16: https://huggingface.co/Ambarella/SuperPoint/blob/main/cv72_superpoint_act16.bin
-- Pesos CV75 Amba_optimized: https://huggingface.co/Ambarella/SuperPoint/blob/main/cv75_superpoint_amba_optimized.bin
-- Pesos CV75 Activation_fp16: https://huggingface.co/Ambarella/SuperPoint/blob/main/cv75_superpoint_act16.bin
+- Pesos por dispositivo (ejemplos):
+  - N1-655: https://huggingface.co/Ambarella/SuperPoint/blob/main/n1-655_superpoint_amba_optimized.bin y https://huggingface.co/Ambarella/SuperPoint/blob/main/n1-655_superpoint_act16.bin
+  - X7: https://huggingface.co/Ambarella/SuperPoint/blob/main/x7_superpoint_amba_optimized.bin y https://huggingface.co/Ambarella/SuperPoint/blob/main/x7_superpoint_act16.bin
+  - CV7: https://huggingface.co/Ambarella/SuperPoint/blob/main/cv7_superpoint_amba_optimized.bin y https://huggingface.co/Ambarella/SuperPoint/blob/main/cv7_superpoint_act16.bin
+  - CV72: https://huggingface.co/Ambarella/SuperPoint/blob/main/cv72_superpoint_amba_optimized.bin y https://huggingface.co/Ambarella/SuperPoint/blob/main/cv72_superpoint_act16.bin
+  - CV75: https://huggingface.co/Ambarella/SuperPoint/blob/main/cv75_superpoint_amba_optimized.bin y https://huggingface.co/Ambarella/SuperPoint/blob/main/cv75_superpoint_act16.bin

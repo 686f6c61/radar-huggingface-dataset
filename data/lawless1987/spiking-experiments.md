@@ -2,112 +2,105 @@
 
 ## Resumen
 
-`Lawless1987/spiking-experiments` no es un modelo entrenado al uso, sino un repositorio de experimentos reproducibles de redes neuronales de impulsos (SNN) escritos desde cero por el usuario Lawless1987. El repositorio agrupa scripts independientes (hasta `exp19`) que ejecutan simulaciones de aprendizaje en CPU de portátil con snnTorch 1.0.0, PyTorch 2.14.1 (build CPU) y Brian2 2.10.1, sin necesidad de hardware neuromórfico especializado.
+`Lawless1987/spiking-experiments` es un repositorio de experimentos de redes neuronales de impulsos (spiking neural networks, SNN) publicados en Hugging Face por el usuario Lawless1987. No contiene un modelo entrenado que pueda descargarse y ejecutarse como tal, sino el codigo fuente de una serie de experimentos numerados (de `exp1` a `exp19`) que reproducen resultados de aprendizaje en SNN sobre CPU, sin hardware neuromorfico especial. El repo, con un tamano declarado de 0,0 GB, no tiene ficheros de pesos publicados, 0 descargas y 0 likes en el momento de la consulta.
 
-Su relevancia es metodológica más que de rendimiento: cada experimento de aprendizaje fija su criterio de éxito o fracaso antes de ejecutarse y conserva tanto los resultados nulos como los éxitos (`exp5` a `exp12` son fallos declarados; `exp17` y `exp19` son los únicos pases limpios). El caso más tangible es `exp1_mnist_snn.py`, una red de dos capas que clasifica dígitos MNIST propagando la información únicamente como impulsos durante 25 pasos temporales y pasa del 9,0 % (azar) al 91,2 % tras dos pasadas cortas en 19 s de CPU.
+El contenido se centra en dos bloques: un experimento de clasificacion de digitos MNIST con una red de dos capas de neuronas de impulsos entrenada mediante snnTorch, y un conjunto de experimentos de aprendizaje no supervisado basado en STDP (spike-timing-dependent plasticity) con Brian2. Destaca por su enfoque metodologico: los umbrales de exito o fracaso de cada experimento se fijan antes de ejecutarlo (pre-registro), y los resultados negativos (nulls y fallos) se conservan junto a los exitosos en lugar de descartarse.
 
-El tamaño del repositorio es de 0,0 GB en el momento de la consulta, sin descargas ni valoraciones, y la model card no describe pesos preentrenados ni un pipeline de inferencia: es documentación de experimentos de investigación.
+Su relevancia es mas documental que de producto: sirve como material de referencia reproducible sobre lo que funciona y lo que no en aprendizaje de SNN de juguete, con registros tirados de codigo y ficheros `.txt` de salida. No es un modelo de lenguaje y no ofrece generacion de texto, codigo ni capacidad multilingue.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de impulsos (SNN); en `exp1`, red de 2 capas con dinámica LIF y 25 pasos temporales. Otros experimentos usan neuronas LIF biológicas en Brian2 y aprendizaje STDP |
-| Parametros totales | no disponible (los scripts definen topologías concretas, p. ej. una neurona de salida con 100 entradas en `exp3`) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; el horizonte temporal de las simulaciones es de 25 pasos en `exp1`) |
-| Tipos de cuantizacion | no aplica; no hay pesos publicados |
-| Idiomas soportados | no disponibles (no es un modelo de lenguaje) |
+| Arquitectura | Redes neuronales de impulsos (SNN); topologia variable por experimento (LIF de dos capas en exp1, LIF con STDP en exp3-exp19) |
+| Parametros totales | No disponible (no se publican pesos ni conteo de parametros; el repo ocupa 0,0 GB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica; exp1 simula 25 pasos de tiempo por muestra |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el repositorio contiene código Python y scripts, sin ficheros de pesos) |
+| Formato de pesos | No disponible (no hay ficheros de pesos en el repo) |
 
 ## Arquitectura y entrenamiento
 
-Los experimentos se apoyan en dos frameworks: snnTorch 1.0.0 sobre PyTorch 2.14.1 para las redes de impulsos entrenables y Brian2 2.10.1 para neuronas LIF con comportamiento biológico. En `exp1`, una red de dos capas aprende dígitos MNIST con codificación temporal: la información viaja solo en forma de impulsos a lo largo de 25 pasos, con un 9,1 % de los pasos neurona ocultos activándose.
+El experimento principal de aprendizaje supervisado (`exp1_mnist_snn.py`) implementa una red de dos capas de neuronas de impulsos en la que la informacion viaja exclusivamente como spikes a lo largo de 25 pasos de tiempo. El entrenamiento se realiza desde cero, en dos pasadas cortas y en 19 segundos sobre CPU, alcanzando un 91,2 % de precision en MNIST frente al 9,0 % inicial (nivel de azar); el 9,1 % de los pasos neurona-oculta emiten spike. El entorno fijado es CPython 3.12 con snnTorch 1.0.0, PyTorch 2.14.1 (build CPU) y Brian2 2.10.1; Brian2 2.10.1 y NumPy 2.5.2 exigen Python 3.12 o superior.
 
-El bloque principal de investigación es el aprendizaje no supervisado por plasticidad dependiente del tiempo de disparo (STDP) con inhibición competitiva. Los experimentos `exp3` a `exp12` exploran un problema clásico: una neurona de salida escucha 100 entradas, de las cuales 20 disparan de forma sincronizada, y debe aprender a responder solo al grupo correlacionado. Se probaron normalización de pesos por neurona (Diehl & Cook 2015), olvido uniforme, consolidación de sinapsis reforzadas recientemente, calentamiento previo, población inhibitoria dedicada y un nodo inhibitorio global tipo Mahowald; ninguno superó el listón preinscrito de 2× sobre el resto en los 8 semillas.
+El resto de experimentos exploran aprendizaje no supervisado por temporizacion de spikes (STDP). `exp3` parte de 100 entradas, 20 de las cuales disparan de forma sincronizada, escuchando una neurona de salida; el criterio era que el grupo patron superase 2 veces al resto. Las variantes `exp5` y `exp6` anaden normalizacion de pesos por neurona segun Diehl & Cook (2015), con un fallo de sinapsis detectado en `exp7` (SE-R1). `exp7` a `exp12` prueban curriculo, olvido uniforme, consolidacion, warmup, poblacion inhibitoria dedicada y un nodo inhibitorio global WTA de Mahowald: todas las condiciones fallan en 8 de 8 semillas, con ratios por semilla en torno a 1,8-1,9 y diferencias entre brazos de 0,08 en `exp11` y `exp12`.
 
-La iteración posterior añadió controles nulos (`exp14`, `exp15`), una medición del estado inicial de los pesos (`exp16`) y una validación en semillas nuevas (`exp17`), que sí pasa el criterio (selectividad ≥ 2,0 en 7 de 8 semillas y por encima de un nulo de 1000 reetiquetados en 8 de 8). `exp18` (umbral de potenciación a largo plazo) y `exp19` (jitter de salva reducido a 0,5 ms) completan la serie; `exp19` pasa en 4 de 8 semillas frente al 0 de 8 del control. No se emplean RLHF, DPO ni datos de entrenamiento a gran escala: los datos son MNIST y patrones sintéticos.
+Los experimentos 14 a 19 son controles nulos y variantes de la volatilidad del *volley*. `exp14` (entradas aleatorias por disparo) mide ratio 1,64 frente a 1,84; `exp15` (desincronizado) mide 1,07 con salidas casi silenciosas (0-9 spikes); `exp16` rescores miden 1,07 antes de cualquier aprendizaje, mostrando que la subida esta en las sinapsis de burst. `exp17` obtiene PASS en 7 de 8 semillas con nuevas semillas 9-16, superando el nivel de partida en 8 de 8 y un nulo de 1000 reetiquetados en 8 de 8. `exp18` (umbral LTP de 5 ms) falla 0 de 8 en ambos brazos, bloqueando el 91 % de la potenciacion de sinapsis de ruido. `exp19` (jitter de 0,5 ms en lugar de 2 ms) aprueba 4 de 8 semillas, con ratio medio 2,130 frente a 1,839 y superior en 8 de 8 semillas.
 
 ## Capacidades
 
-- Simulación de redes neuronales de impulsos en CPU, sin aceleradores dedicados.
-- Clasificación de dígitos MNIST con codificación temporal en una red LIF de dos capas (91,2 % de precisión tras dos pasadas).
-- Modelado de neuronas LIF biológicas y curvas tasa-tensión de entrada (0 spikes/s entre 5 y 14 mV; 45-155 spikes/s entre 17 y 32 mV).
-- Aprendizaje no supervisado por STDP a partir del instante de disparo, no de etiquetas.
-- Mecanismos de competición entre neuronas: winner-take-all, inhibición directa, població inhibitoria y nodo inhibitorio global.
-- Currículos de aprendizaje, umbrales LTP y control de jitter de salva.
-- Controles nulos y protocolos de evaluación con criterios preinscritos y comparación por semillas.
-- No incluye generación de texto, visión, tool calling, capacidades de agente ni multilingüismo: no es un modelo de lenguaje.
+- Clasificacion de digitos manuscritos MNIST con SNN de dos capas (91,2 % tras dos pasadas de 19 s).
+- Simulacion de dinamica de neuronas LIF biologicas con Brian2: umbral de 15 mV, tasas de 0 spikes/s entre 5 y 14 mV y de 45 a 155 spikes/s entre 17 y 32 mV.
+- Aprendizaje no supervisado por STDP dependiente de la temporizacion de spikes.
+- Mecanismos de homeostasis por normalizacion de pesos, olvido uniforme y olvido consolidado resistente.
+- Inhibicion competitiva: poblacion inhibitoria dedicada y nodo inhibitorio global WTA de complejidad O(N).
+- Controles experimentales pre-registrados: nulos con entradas desordenadas (shuffled null) y desincronizados (desync null).
+- Registro de resultados negativos y reproducibilidad de semillas (1-8 y 9-16).
+- No soporta generacion de texto, razonamiento, codigo, vision general, tool calling, agentes ni capacidades multilingues.
 
 ## Casos de uso
 
-- Validación metodológica de protocolos de aprendizaje: los scripts sirven de plantilla para experimentos con criterio de éxito fijado de antemano y resultados nulos publicados, útil en investigación reproducible.
-- Docencia y formación en SNN: `exp1` y `exp2` ilustran en pocos minutos de CPU la codificación temporal y la dinámica LIF sin requerir hardware neurológico.
-- Investigación en aprendizaje local: `exp3` a `exp19` permiten reproducir y extender el estudio de STDP, competición sin supervisión y selectividad de sinapsis.
-- Evaluación de controles estadísticos: `exp14`, `exp15` y `exp17` muestran cómo construir nulos por reetiquetado y por desincronización de disparos para desmontar conclusiones optimistas.
-- Punto de partida para simuladores propios en Björn/Brian2: las rutinas de neuronas LIF y estímulos en rampa se reutilizan para diseñar modelos cognitivos y de atención selectiva.
-- Prototipado de procesamiento neuromórfico en CPU: sirve para depurar codificaciones de impulsos y métricas (tasa de disparo, selectividad) antes de portar el trabajo a hardware neuromórfico real.
-- Regresión y pruebas de entorno: el repositorio incluye comprobaciones de dependencias e índices (`test_requirements_index.py`) que sirven de referencia para fijar entornos reproducibles.
+- Docencia sobre SNN: el repositorio permite ejecutar en un portatil con CPU, sin GPU ni hardware neuromorfico, los experimentos en orden para que los alumnos vean el efecto de la temporizacion de spikes frente al disparo aislado.
+- Investigacion de reproducibilidad: el pre-registro de umbrales antes de ejecutar, junto con la conservacion de nulls (`exp14`, `exp15`) y fallos (`exp5`, `exp6`, `exp7` a `exp12`, `exp18`), sirve como plantilla para disenar propios controles negativos.
+- Validacion de utilidades de simulacion: los tests de CI (`test_requirements_index.py`) que verifican que cada pin `+cpu` lleva su `--extra-index-url` pueden reutilizarse como patron de integracion continua para entornos de PyTorch CPU reproducibles.
+- Prototipado de codificacion de entrada para MNIST: `exp1` da una linea base rapida (19 s para 91,2 %) para comparar codificaciones mas adelante.
+- Estudio de homeostasis sin aprendizaje: la comparacion entre normalizacion, olvido uniforme, consolidacion y warmup (`exp8` a `exp10`) permite analizar por que la normalizacion mantiene el ratio cerca de 1,9 sin llegar al 2,0.
+- Experimentos de volatilidad temporal: `exp19` documenta el efecto de reducir el jitter de 2 ms a 0,5 ms (ratio 2,130 frente a 1,839) como base para disenar barridos de parametrizacion mas finos.
 
 ## Benchmarks y rendimiento
 
-| Experiment | Metrica | Resultado |
-|---|---|---|
-| `exp1_mnist_snn.py` | Precisión MNIST | 9,0 % antes de entrenar → 91,2 % tras 2 pasadas cortas en 19 s; 9,1 % de pasos neurona ocultos dispararon |
-| `exp2_brian2_neurons.py` | Tasa de disparo LIF | 0 spikes/s a 5-14 mV; 45→155 spikes/s a 17-32 mV |
-| `exp7_curriculum.py` | Semillas que superan el listón 2× | Control 0/8, currículo 0/8 |
-| `exp8_forget.py` | Semillas que superan el listón 2× | Normalización 0/8, olvido 0/8 |
-| `exp9_consolidate.py` | Semillas que superan el listón 2× | Normalización 0/8, consolidación 0/8 (normalización en torno a 1,9×) |
-| `exp10_warmup.py` | Semillas que superan el listón 2× | Normalización 0/8, warmup-forget 0/8 |
-| `exp11_inhib_pop.py` | Semillas que superan el listón 2× | Directa 0/8, població inhibitoria 0/8 |
-| `exp12_mahowald_wta.py` | Semillas que superan el listón 2× | Directa 0/8, nodo global 0/8 |
-| `exp14_shuffled_null.py` | Ratio de selectividad | 1,64 frente a 1,84 |
-| `exp15_desync_null.py` | Ratio de selectividad | 1,07 (salidas casi silenciosas, 0-9 spikes) |
-| `exp16_rescore.py` | Ratio antes de aprender | 1,07 |
-| `exp17_selectivity_new_seeds.py` | Semillas con ratio ≥ 2,0 | 7/8; por encima del inicio 8/8; por encima de nulo de 1000 reetiquetados 8/8 (PASS) |
-| `exp18_ltp_threshold.py` | Semillas que superan el listón | Control 0/8, umbral 0/8 (ratio medio 1,839 en ambos brazos) |
-| `exp19_volley_jitter.py` | Semillas que superan el listón | Control 0/8, salva más estrecha 4/8 (ratio medio 2,130 frente a 1,839) |
+Datos publicados en la model card:
 
-No hay comparaciones de benchmark con modelos de terceros en la información disponible.
+| Experimento | Metrica | Resultado |
+|---|---|---|
+| `exp1_mnist_snn.py` | Precision MNIST | 9,0 % (azar) -> 91,2 % tras 2 pasadas, 19 s en CPU |
+| `exp1_mnist_snn.py` | Actividad de hidden | 9,1 % de paso neurona-oculta con spike |
+| `exp2_brian2_neurons.py` | Tasa de disparo LIF | 0 spikes/s a 5-14 mV; 45-155 spikes/s a 17-32 mV (umbral 15 mV) |
+| `exp3_stdp.py` | Ratio grupo patron / resto | Criterio > 2x fijado antes de ejecutar; Run 1 a 10 mV y 30 s es nulo |
+| `exp7_curriculum.py` | Semillas con ratio > 2x | Control 0/8; curriculo 0/8 |
+| `exp8_forget.py` | Semillas con ratio > 2x | Normalizacion 0/8; olvido 0/8 |
+| `exp9_consolidate.py` | Semillas con ratio > 2x | Normalizacion 0/8; consolidacion 0/8 (normalizacion en ~1,9) |
+| `exp10_warmup.py` | Semillas con ratio > 2x | Normalizacion 0/8; warmup-forget 0/8 |
+| `exp11_inhib_pop.py` | Semillas con ratio > 2x | Directa 0/8; poblacion inhibitoria 0/8 |
+| `exp12_mahowald_wta.py` | Semillas con ratio > 2x | Directa 0/8; nodo global 0/8 |
+| `exp14_shuffled_null.py` | Ratio | 1,64 (frente a 1,84 de la condicion original) |
+| `exp15_desync_null.py` | Ratio | 1,07, salidas casi silenciosas (0-9 spikes) |
+| `exp16_rescore.py` | Ratio a t=0 | 1,07 antes de aprendizaje; la subida esta en sinapsis de burst |
+| `exp17_selectivity_new_seeds.py` | Semillas >= 2,0 (nuevas 9-16) | PASS 7/8; sobre inicio 8/8; sobre nulo de 1000 reetiquetados 8/8 |
+| `exp18_ltp_threshold.py` | Semillas con ratio > 2x | Control 0/8; umbral LTP 0/8; ratio medio 1,839 en ambos brazos; bloquea 91 % de potenciacion de ruido |
+| `exp19_volley_jitter.py` | Semillas con ratio > 2x | Control 0/8; jitter 0,5 ms 4/8; ratio medio 2,130 frente a 1,839; superior en 8/8 semillas |
+
+No se han publicado resultados de benchmarks estandar de modelos (MMLU, HumanEval, GSM8K) porque esta ficha no describe un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- Todo el conjunto se ejecuta en CPU de portátil; `exp1` completa 2 pasadas de MNIST en 19 s.
-- No se especifican requisitos de VRAM ni de GPU: los scripts fijan builds `+cpu` de PyTorch y torchvision.
-- No requiere hardware neuromórfico (no se usan Intel Loihi, SpiNNaker ni BrainChip Akida).
-- Entorno: CPython 3.12 para el conjunto completo fijado (Brian2 2.10.1 y NumPy 2.5.2 exigen 3.12 o superior); Python 3.10 solo cubre las comprobaciones de biblioteca estándar y la reproducción archivada.
-- Instalación: `requirements.txt` incluye `--extra-index-url https://download.pytorch.org/whl/cpu` para resolver los pins `+cpu`.
-- Despliegue: no procede; no hay servidor de inferencia. Solo se requiere el intérprete de Python con el entorno virtual y ejecutar cada script `exp*.py`.
-- Latencia y throughput: únicamente los 19 s reportados para `exp1`; no hay más cifras disponibles.
+- VRAM: no aplica. No hay pesos publicados; todos los experimentos se ejecutan en CPU con PyTorch build CPU y Brian2.
+- GPU recomendadas: ninguna. El entorno fijado usa explicitamente wheels `+cpu` de PyTorch y torchvision.
+- Consumo en portatil: viable; `exp1` completa 2 pasadas de MNIST en 19 s en CPU.
+- Opciones de despliegue: entorno Python aislado (`python -m venv .venv`) con `requirements.txt`; no hay despliegue via vLLM, llama.cpp, Ollama ni TGI porque no existe un modelo servible.
+- Latencia y throughput: solo se reportan 19 s para alcanzar 91,2 % en MNIST (exp1) y tasas de disparo de 45 a 155 spikes/s en neuronas LIF (exp2).
 
 ## Comparativa con modelos similares
 
-| Herramienta | Enfoque | Framework | Licencia | Disponibilidad | Reproducibilidad |
-|---|---|---|---|---|---|
-| `Lawless1987/spiking-experiments` | Experimentos SNN desde cero, con controles nulos y resultados negativos publicados | snnTorch 1.0.0, Brian2 2.10.1 | Apache 2.0 | Repositorio Hugging Face, 0 descargas | Criterio preinscrito, 8 semillas por experimento |
-| Tutoriales y ejemplos de snnTorch | Ejemplos de referencia de redes LIF y SNN | snnTorch | MIT | Amplia | No aplica |
-| Modelos Diehl & Cook 2015 | SNN no supervisada con normalización de pesos e inhibición | Brian2 o implementación propia | Publicación académica | Código de terceros | Depende de la implementación |
-| Frameworks neuromórficos (Nengo, lava) | Simulación de SNN orientada a hardware neuromórfico | Propios | Diversas | Amplia | No disponible |
+No disponible: no existe en la informacion proporcionada ningun otro modelo comparable con pesos, parametros, contexto o rendimiento publicados. El repositorio no es comparable a modelos de lenguaje ni a clasificadores preentrenados; su categoria mas cercana serian otros repositorios de experimentos SNN reproducibles, que no se han hallado en la busqueda.
 
 ## Limitaciones y advertencias
 
-- No es un modelo preentrenado: no hay pesos, ni modelo base, ni pipeline de inferencia; cualquier uso implica ejecutar o adaptar los scripts.
-- Varios experimentos están explícitamente no superados (`exp5`, `exp6`, `exp7`, `exp8`, `exp9`, `exp10`, `exp11`, `exp12`, `exp18`); sus mecanismos no deben citarse como solución y `exp13` no aparece descrito en la model card.
-- `exp5` y `exp6` usan código con un fallo de sinapsis detectado en `exp7` (SE-R1), por lo que sus números no son fiables.
-- El resultado de `exp19` no identifica el mecanismo responsable: el aumento de eventos de depresión en la salva se observó en 6 de 8 semillas.
-- El nulo `exp15` deja las salidas casi silenciosas (0-9 spikes), de modo que su veredicto sobre aprendizaje de patrones queda descartado.
-- El criterio de éxito no se fijó de antemano en `exp1` y `exp2` (corregido el 2026-11-09), así que sus cifras son demostrativas, no validación metodológica.
-- El ahorro de la normalización queda en torno a 1,9×, justo por debajo del listón de 2×; márgenes estrechos en 8 semillas y ratios con diferencia de 0,08 entre brazos sugieren poca potencia estadística.
-- Entorno restringido: los pins requieren Python 3.12; la comprobación aislada de filelock en Python 3.10 usa una versión con avisos de seguridad conocidos y no debe mezclarse en entornos de experimentación.
-- Licencia Apache 2.0 en la model card; verificar el aviso legal y los términos reales del repositorio antes de reutilización comercial.
-- No se reportan sesgos, pero los datos son MNIST y patrones sintéticos: cualquier conclusión sobre capacidad de generalización es inaplicable.
+- No hay ficheros de pesos: no puede cargarse con `from_pretrained`, `safetensors` ni formatos GGUF; todo es codigo ejecutable.
+- El repo ocupa 0,0 GB y tiene 0 descargas y 0 likes: no hay evidencia de uso ni de validacion externa.
+- Sin idiomas declarados ni capacidades generativas: no es un modelo de lenguaje, no produce texto y no se le pueden aplicar metricas de MMLU, GSM8K o HumanEval.
+- Los resultados STDP son mayoritariamente negativos: 0 de 8 semillas en `exp5` a `exp12` y `exp18`; solo `exp17` y `exp19` obtienen aprobados parciales.
+- Bug de sinapsis conocido (SE-R1): las variantes `exp5` y `exp6` contienen un fallo corregido en `exp7`; sus resultados no deben reutilizarse sin la correccion.
+- `exp15` deja las salidas casi silenciosas (0-9 spikes), por lo que el autor descarta su veredicto de aprendizaje de patron.
+- Mecanismo no identificado en `exp19`: los eventos de depresion del volley suben en 6 de 8 semillas, por lo que la causa del ratio 2,130 no esta establecida.
+- Entorno estricto: Python 3.12 obligatorio para Brian2 2.10.1 y NumPy 2.5.2; Python 3.10 solo soporta comprobaciones de biblioteca estandar y replay archivado, con un `filelock` antiguo con avisos conocidos que debe quedar fuera de los entornos de experimento.
+- No apto como componente de produccion: es un banco de pruebas academicas con datos de MNIST y simulaciones de 25 pasos.
+- Licencia Apache 2.0 permite uso comercial y modificacion, pero no cubre la fiabilidad cientifica de los resultados.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Lawless1987/spiking-experiments
-- snnTorch: https://github.com/jeshraghian/snntorch
-- Brian2: https://github.com/brian-team/brian2
-- Índice de builds CPU de PyTorch referenciado en `requirements.txt`: https://download.pytorch.org/whl/cpu
-- Diehl & Cook 2015 (referencia citada para normalización de pesos e inhibición): no disponible en los datos proporcionados
-- Artículos, demos o papers propios del autor: no disponibles en la información proporcionada
+- Hugging Face: https://huggingface.co/Lawless1987/spiking-experiments
+- Ficheros de salida citados en la model card (solo disponibles si se han subido al repo): `exp11_out.txt`, `exp12_out.txt`, `exp14_out.txt`, `exp15_out.txt`, `exp16_out.txt`, `exp17_out.txt`, `exp18_out.txt`, `exp19_out.txt`
+- Imagenes generadas por los experimentos: `exp1_spikes.png`, `exp2_neurons.png`, `exp3_stdp.png`, `exp7_curriculum.png`, `exp8_forget.png`, `exp9_consolidate.png`

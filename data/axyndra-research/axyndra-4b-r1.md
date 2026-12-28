@@ -2,114 +2,113 @@
 
 ## Resumen
 
-Axyndra-4B-R1 es un modelo de razonamiento de 4.022 millones de parámetros desarrollado por Axyndra-Research, obtenido mediante ajuste fino del modelo base Qwen/Qwen3-4B. Está orientado a tareas de razonamiento matemático, generación de código y conversación, con modo de pensamiento activable. El modelo se entrenó íntegramente en hardware de consumo y se distribuye con pesos completos en formato safetensors.
+Axyndra-4B-R1 es un modelo de razonamiento de 4.022 millones de parametros desarrollado por Axyndra-Research, obtenido mediante ajuste fino supervisado y aprendizaje por refuerzo con feedback verificable (RLVR) a partir de Qwen/Qwen3-4B. Su objetivo es resolver el problema del "exceso de razonamiento" (overthinking) que penaliza a los modelos pequenos en presupuestos de contexto limitados: en lugar de generar cadenas de pensamiento largas que se truncan, el modelo aprende a producir trazas concisas de estilo DeepSeek-R1 y a cerrar la etiqueta think antes de agotar el presupuesto de tokens.
 
-La propuesta técnica se apoya en un proceso de entrenamiento en dos fases: primero, un ajuste supervisado sobre 4.800 trazas concisas de DeepSeek-R1, filtradas con un proceso estricto de decontaminación de 13-gramas; después, 120 actualizaciones de RLVR con DAPO/GRPO y un esquema de presupuesto de pensamiento adaptativo. El objetivo declarado es eliminar el problema de «sobrepensamiento» (*overthinking*) en presupuestos de contexto moderados.
+El modelo se entrena con 4.800 trazas concisas de DeepSeek-R1 sometidas a descontaminacion estricta de 13-gramas, seguidas de 120 actualizaciones de RLVR con DAPO/GRPO y presupuesto adaptativo de pensamiento. Segun el autor, todo el entrenamiento se realizo en hardware de consumo con coste cero en la nube, lo que lo convierte en un caso relevante para investigadores que trabajan con recursos limitados.
 
-Es relevante porque el modelo declara resultados competitivos frente a un modelo tres veces y media mayor (Qwen/Qwen3-14B) en las pruebas de validación ejecutadas por el autor, con un 35,8 % menos de tokens generados, manteniéndose dentro de un rango de parámetros adecuado para GPUs de consumo.
+Su relevancia actual radica en los resultados declarados a presupuestos practicos de 4.096 y 8.192 tokens: supera a Qwen/Qwen3-14B (3,5 veces mayor) en las cuatro suites de confirmacion con n=600, generando un 35,8% menos de tokens y mejorando la perplejidad en WikiText-2 de 25,53 a 19,82. Se distribuye en safetensors BF16 sin envoltorios LoRA, compatible con transformers, vLLM, SGLang y conversion a llama.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (fine-tune de Qwen/Qwen3-4B); detalles internos no disponibles |
+| Arquitectura | Transformer (derivada de Qwen/Qwen3-4B; detalles de capas y atencion no disponibles) |
 | Parametros totales | 4.022.468.096 |
-| Parametros activos | No disponible (no se declara que sea MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (los benchmarks se ejecutan con presupuestos de 512, 2.048, 4.096 y 8.192 tokens) |
-| Tipos de cuantizacion | No se publican cuantizaciones precalculadas; se indica compatibilidad con llama.cpp y conversion a GGUF |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada; los benchmarks se evaluan con presupuestos de generacion de 512, 2.048, 4.096 y 8.192 tokens |
+| Tipos de cuantizacion | No disponible (pesos publicados en BF16; conversion a llama.cpp mencionada) |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (BF16, sin envoltorios LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-4B y se ajusta en dos etapas. La primera es un ajuste supervisado sobre 4.800 trazas concisas de DeepSeek-R1, depuradas mediante un filtro de 13-gramas estricto que elimina solapamiento con conjuntos de evaluación. La segunda etapa consiste en 120 actualizaciones de aprendizaje por refuerzo con recompensas verificables (RLVR), empleando los algoritmos DAPO y GRPO junto con un mecanismo de «presupuesto de pensamiento adaptativo» que ajusta la longitud del razonamiento en función del problema.
+La arquitectura es la de Qwen/Qwen3-4B, un transformer de 4.022 millones de parametros sobre el que se aplica un ajuste fino en dos fases. La primera fase consiste en ajuste fino supervisado sobre 4.800 trazas concisas de DeepSeek-R1, filtradas mediante descontaminacion estricta de 13-gramas para evitar solapamiento con los conjuntos de evaluacion. La segunda fase aplica 120 actualizaciones de RLVR con DAPO/GRPO y un mecanismo de presupuesto adaptativo de pensamiento (Adaptive-Budget Thinking), que ensena al modelo a ajustar la longitud de su razonamiento al presupuesto disponible.
 
-El entrenamiento se completó en hardware de consumo, sin gasto en infraestructura cloud (según declara el autor). El modelo genera etiquetas think al razonar y, en la evaluación, las respuestas se extraen únicamente con posterioridad al cierre de la etiqueta think: las respuestas atrapadas dentro de bloques think no cerrados contabilizan como incorrectas.
-
-No se han publicado datos sobre la composición exacta del corpus fuera de los conjuntos de datos indicados (nvidia/OpenMathReasoning y open-r1/Mixture-of-Thoughts).
+Los datos de entrenamiento declarados provienen de nvidia/OpenMathReasoning y open-r1/Mixture-of-Thoughts. La innovacion tecnica principal es la eliminacion del "overthinking cliff": en los benchmarks, las truncaciones en MATH-500 a 4.096 tokens bajan de 209 a 91 y el numero medio de tokens generados a 8.192 tokens pasa de 4.156 a 2.670. No se menciona el uso de RLHF ni DPO clasico; el alineamiento se realiza exclusivamente mediante RLVR con recompensas verificables.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés.
-- Razonamiento matemático de competición con modo de pensamiento activable (`enable_thinking=True`), recomendado con 4.096 tokens para uso general y 8.192 tokens para problemas de olimpíada.
-- Capacidades de código, medidas por el autor en suites de MBPP y HumanEval.
-- Razonamiento en múltiples pasos (multi-step reasoning) mediante los bloques think.
-- Soporte de function calling y de agentes: no se declara explícitamente en la información disponible.
-- Capacidades multilingües: limitadas al inglés según la metadato de idioma del repositorio.
-- Compatible con transformers, vLLM, SGLang y conversión a llama.cpp.
+- Generacion de texto en ingles con modo de razonamiento activable (enable_thinking=True) y etiquetas think para delimitar la traza de pensamiento.
+- Razonamiento matematico: aritmetica, problemas de competicion (MATH-500, AMC 2023, AIME 2024 y 2025) y problemas de nivel escolar (GSM8K).
+- Generacion de codigo: resultados declarados en HumanEval y MBPP.
+- Modo sin razonamiento (nothink_512) para respuestas rapidas con presupuesto reducido de 512 tokens, con regresion minima frente al modelo base.
+- Gestion adaptativa del presupuesto de tokens: el modelo cierra la etiqueta think antes de agotar el limite, reduciendo truncamientos.
+- Conversacional: la model card lo etiqueta como conversational y text-generation, aunque no se detallan capacidades de tool calling ni function calling.
+- Capacidades multilingues: solo ingles declarado.
+- No se declaran capacidades de vision, audio, agentes ni multi-step reasoning fuera del razonamiento textual.
 
 ## Casos de uso
 
-- **Tutoría matemática paso a paso**: el modelo puede explicar y resolver problemas mostrando su razonamiento dentro de las etiquetas think y devolviendo una respuesta cerrada después; es adecuado para entornos educativos con presupuesto de 4.096-8.192 tokens.
-- **Resolución de problemas de competición**: con el presupuesto de 8.192 tokens el modelo declara un 86,2 % en MATH-500 y un 77,5 % en AMC 2023, lo que lo hace utilizable en bancos de problemas o entrenamiento para olimpiadas.
-- **Asistente de programación con razonamiento**: genera soluciones de código verificables (evalúado en MBPP y HumanEval por el autor) y puede razonar antes de responder sobre la estrategia de implementación.
-- **Generación de cadenas de razonamiento sintéticas**: las trazas think generadas pueden usarse para destilar razonamiento en modelos menores o para construir conjuntos de entrenamiento con verificador.
-- **Pipelines de resolución aritmética de empresa**: tareas como cálculo de precios, amortizaciones o verificaciones numéricas pueden resolverse con el modo de pensamiento y con un límite de tokens bajo para controlar la latencia.
-- **Despliegue en un PC con GPU de consumo**: el tamaño de 4B en BF16 cabe en tarjetas de 16-24 GB y admite valoración local sin servicio cloud, relevante para investigadores con presupuestos limitados.
-- **Evaluación comparativa de métodos RLVR**: el modelo y el código asociado (axyndra-path-b v1.0.0) sirven para reproducir experimentos de DAPO/GRPO y presupuesto de pensamiento adaptativo.
+- Tutoria de matematicas de competicion en hardware de consumo: con 4.022 millones de parametros en BF16 (unos 8 GB de pesos) y trazas concisas de media 2.670 tokens, el modelo cabe en una GPU de 12-16 GB y resuelve problemas de nivel AIME y AMC con razonamiento visible, adecuado para plataformas educativas autoalojadas.
+- Asistente de resolucion de problemas en el aula o en cuadernos interactivos: el modo nothink_512 ofrece respuestas rapidas (512 tokens) con precision en GSM8K de 47/50, util para correccion automatica de ejercicios con baja latencia.
+- Generacion de codigo asistida en editores locales: los resultados declarados en HumanEval (28/35 en think_2048) y MBPP (20/25) permiten integrar el modelo como autocompletado o generador de funciones en entornos sin conexion, con conversion a llama.cpp o despliegue con vLLM.
+- Investigacion en RLVR reproducible: al publicarse el codigo y el registro de entrenamiento en el repositorio axyndra-path-b (v1.0.0) y un preprint con DOI de Zenodo, el modelo sirve como referencia para replicar pipelines DAPO/GRPO con presupuesto adaptativo de pensamiento en GPUs de consumo.
+- Evaluacion comparativa de modelos pequenos de razonamiento: los presupuestos duales (4.096 y 8.192 tokens) y las metricas de tokens por respuesta permiten usarlo como linea base en estudios sobre eficiencia de razonamiento frente a modelos 3,5 veces mayores como Qwen3-14B.
+- Despliegue en entornos con requisitos de licencia permisiva: la licencia Apache 2.0 permite uso comercial y modificacion, lo que facilita su integracion en productos derivados sin restricciones de atribucion adicionales mas alla de las estandar de Apache.
+- Inferencia por lotes en servidores modestos: con vLLM o SGLang y pesos BF16, el modelo puede servir peticiones concurrentes de razonamiento matematico con un consumo de VRAM inferior al de alternativas de 14B, reduciendo coste por consulta.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (vLLM v0.27.1, decodificación greedy, extracción estricta tras la etiqueta think):
+Resultados declarados por el autor (vLLM v0.27.1, decodificacion greedy, extraccion estricta de la respuesta tras la etiqueta think de cierre; las respuestas atrapadas en bloques think sin cerrar se puntuan como incorrectas). Matriz de confirmacion con n=600 por presupuesto:
 
-### Matriz de confirmación (n=600 por presupuesto)
-
-| Modelo | Presupuesto | MATH-500 (500) | Tokens / Truncados | AIME 2025 (30) | AIME 2024 (30) | AMC 2023 (40) | Olimpiada total /100 | WT2 PPL (↓) |
+| Modelo | Presupuesto | MATH-500 (500) | Tokens / Truncamientos | AIME 2025 (30) | AIME 2024 (30) | AMC 2023 (40) | Olimpiada /100 | WikiText-2 PPL |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Base Qwen3-4B | 4096 | 276 (55,2 %) | 3102 / 209 | 0 (0,0 %) | 0 (0,0 %) | 13 (32,5 %) | 13 | 25,53 |
-| **Axyndra-4B-R1** | 4096 | **386 (77,2 %)** | **2187 / 91** | **5 (16,7 %)** | **5 (16,7 %)** | **23 (57,5 %)** | **33** | **19,82** |
-| Base Qwen3-14B (referencia) | 4096 | 298 (59,6 %) | 3016 / 188 | 0 (0,0 %) | 1 (3,3 %) | 14 (35,0 %) | 15 | 15,70 |
-| Base Qwen3-4B | 8192 | 395 (79,0 %) | 4156 / 83 | 5 (16,7 %) | 7 (23,3 %) | 25 (62,5 %) | 37 | 25,53 |
-| **Axyndra-4B-R1** | 8192 | **431 (86,2 %)** | **2670 / 39** | **12 (40,0 %)** | **15 (50,0 %)** | **31 (77,5 %)** | **58** | **19,82** |
-| Base Qwen3-14B (referencia) | 8192 | 412 (82,4 %) | 3940 / 66 | 7 (23,3 %) | 11 (36,7 %) | 25 (62,5 %) | 43 | 15,70 |
+| Base Qwen3-4B | 4096 | 276 (55,2%) | 3102 / 209 | 0 (0,0%) | 0 (0,0%) | 13 (32,5%) | 13 | 25,53 |
+| Axyndra-4B-R1 | 4096 | 386 (77,2%) | 2187 / 91 | 5 (16,7%) | 5 (16,7%) | 23 (57,5%) | 33 | 19,82 |
+| Ref: Base Qwen3-14B | 4096 | 298 (59,6%) | 3016 / 188 | 0 (0,0%) | 1 (3,3%) | 14 (35,0%) | 15 | 15,70 |
+| Base Qwen3-4B | 8192 | 395 (79,0%) | 4156 / 83 | 5 (16,7%) | 7 (23,3%) | 25 (62,5%) | 37 | 25,53 |
+| Axyndra-4B-R1 | 8192 | 431 (86,2%) | 2670 / 39 | 12 (40,0%) | 15 (50,0%) | 31 (77,5%) | 58 | 19,82 |
+| Ref: Base Qwen3-14B | 8192 | 412 (82,4%) | 3940 / 66 | 7 (23,3%) | 11 (36,7%) | 25 (62,5%) | 43 | 15,70 |
 
-### Suites de regresión y presupuesto ajustado
+Suites de desarrollo con presupuesto ajustado (sin regresion):
 
-| Modelo | Variante | MATH L3–5 (30) | AIME24 (30) | AMC23 (40) | GSM8K (50) | MBPP (25) | HumanEval (35) |
+| Modelo | Modo | MATH L3-5 (30) | AIME24 (30) | AMC23 (40) | GSM8K (50) | MBPP (25) | HumanEval (35) |
 |---|---|---:|---:|---:|---:|---:|---:|
 | Base Qwen3-4B | nothink_512 | 11 | 0 | 5 | 49 | 18 | 30 |
-| **Axyndra-4B-R1** | nothink_512 | 10 | 1 | 5 | 47 | 17 | 30 |
-| Base Qwen3-4B | think_2048 | 3 | 0 | 2 | 42 (1201 t) | 15 | 20 |
-| **Axyndra-4B-R1** | think_2048 | **13** | 0 | **9** | **48 (670 t)** | **20** | **28** |
+| Axyndra-4B-R1 | nothink_512 | 10 | 1 | 5 | 47 | 17 | 30 |
+| Base Qwen3-4B | think_2048 | 3 | 0 | 2 | 42 (1201 tokens) | 15 | 20 |
+| Axyndra-4B-R1 | think_2048 | 13 | 0 | 9 | 48 (670 tokens) | 20 | 28 |
 
-Resumen de mejoras declaradas: +22,0 pp en MATH-500 a 4.096 tokens; 2,4× en AIME 2025 a 8.192 tokens; 2,1× en AIME 2024 a 8.192 tokens; −35,8 % de tokens en MATH-500 a 8.192 tokens; −22,4 % de perplejidad en WikiText-2. No hay resultados de benchmarks independientes.
+En el model-index del Hub tambien se declaran: MATH-500 a 8192 tokens con 86,2% de precision, MATH-500 a 4096 tokens con 77,2%, AIME 2025 con 40%, AIME 2024 con 50%, AMC 2023 con 77,5% y perplejidad de 19,82 en WikiText-2 (4096 tokens). Estos resultados no estan verificados por terceros (verified: false).
 
 ## Requisitos de hardware
 
-- Pesos completos en BF16 de aproximadamente 8,1 GB, según el tamaño del repositorio; en la práctica se requiere VRAM adicional para la ventana de contexto y la caché KV.
-- En cuantización de 8 bits o 4 bits (mediante conversión GGUF a llama.cpp), el modelo cabe en GPUs de consumo de 8-12 GB.
-- GPU recomendadas por el autor: hardware de consumo (entrenamiento completado sin cloud); no se detallan modelos concretos. Para inferencia con ventanas de 8.192 tokens se recomienda al menos 16-24 GB.
-- Opciones de despliegue declaradas: transformers, vLLM, SGLang y llama.cpp (mediante conversión).
-- Latencia y throughput: el autor señala una reducción del 35,8 % en tokens generados a 8.192 tokens (2.670 frente a 4.156 tokens de media en MATH-500), lo que implica una respuesta más rápida; no se publican valores absolutos de tokens por segundo.
+- Pesos en BF16: 4.022 millones de parametros equivalen a unos 8 GB de VRAM solo para los pesos; con cache KV y margen operativo, se recomienda un minimo de 12-16 GB para presupuestos de 4.096-8.192 tokens.
+- GPUs recomendadas: A100 40/80 GB, H100 80 GB o L40S 48 GB para despliegue en produccion; RTX 4090 (24 GB) y RTX 4080 (16 GB) son suficientes para inferencia individual en BF16.
+- GPU de consumo: cabe en GPUs consumer de 16 GB o mas en BF16 (RTX 4080, RTX 4090, RTX 5080/5090); en GPUs de 12 GB sera necesario cuantizar o reducir el presupuesto de generacion.
+- Opciones de despliegue: transformers (standalone safetensors), vLLM, SGLang, Text Generation Inference (el modelo esta marcado como text-generation-inference y endpoints_compatible) y conversion a llama.cpp para inferencia en CPU o GPU con cuantizacion.
+- Latencia y throughput: no hay datos medidos de latencia o tokens por segundo proporcionados; como referencia, el autor indica que el modelo genera un 35,8% menos de tokens que el base en MATH-500 a 8192 tokens (2.670 frente a 4.156 de media), lo que se traduce proporcionalmente en respuestas mas rapidas.
+- Tamano del repositorio en el Hub: 8,1 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento declarado |
-|---|---|---|---|---|---|
-| Axyndra-4B-R1 | 4,02 B | No disponible (pruebas a 512-8.192 tokens) | Apache 2.0 | Hugging Face | MATH-500 86,2 % (8192), AIME 2025 40,0 % |
-| Qwen/Qwen3-4B (base) | 4 B | No disponible en esta ficha | Apache 2.0 | Hugging Face | MATH-500 79,0 % (8192), AIME 2025 16,7 % |
-| Qwen/Qwen3-14B | 14 B | No disponible en esta ficha | Apache 2.0 | Hugging Face | MATH-500 82,4 % (8192), AIME 2025 23,3 % |
+| Modelo | Parametros | Contexto / Presupuesto evaluado | MATH-500 (8192) | AIME 2025 (8192) | AMC 2023 (8192) | Licencia | Disponibilidad |
+|---|---|---:|---:|---:|---:|---|---|
+| Axyndra-4B-R1 | 4.022 M | 8192 (generacion) | 86,2% | 40,0% | 77,5% | Apache 2.0 | Hugging Face (49 descargas, 0 likes en la fecha de la ficha) |
+| Base Qwen3-4B | 4.022 M | 8192 (generacion) | 79,0% | 16,7% | 62,5% | Apache 2.0 | Hugging Face (modelo base) |
+| Base Qwen3-14B | ~14.000 M (valor de referencia del autor) | 8192 (generacion) | 82,4% | 23,3% | 62,5% | Apache 2.0 | Hugging Face (modelo base) |
 
-El autor compara únicamente con Qwen3-4B y Qwen3-14B; no se han publicado comparativas con otros modelos de razonamiento de 4B.
+Frente a Qwen3-4B, Axyndra-4B-R1 mejora MATH-500 en 7,2 puntos (86,2% frente a 79,0%), AIME 2025 en 23,3 puntos y AMC 2023 en 15 puntos a 8192 tokens, con un 35,8% menos de tokens generados. Frente a Qwen3-14B, modelo 3,5 veces mayor, supera todas las suites declaradas a 8192 tokens (MATH-500 86,2 frente a 82,4; AIME 2025 40,0 frente a 23,3; AMC 2023 77,5 frente a 62,5), aunque Qwen3-14B mantiene mejor perplejidad en WikiText-2 (15,70 frente a 19,82). No se dispone de comparativas con otros modelos de razonamiento de ~4B en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo se declara soporte del inglés; el rendimiento en otros idiomas (incluido el español) no está evaluado.
-- Todos los benchmarks son datos autodeclarados por el autor, sin verificación externa; debe validarse de forma independiente antes de uso en producción.
-- El estreno tiene 0 descargas y 0 likes en el Hub y se creó el 24 de diciembre de 2026; no existe todavía validación de la comunidad.
-- Los resultados dependen del modo de pensamiento: en `nothink_512` el modelo es ligeramente peor que la base (MATH L3–5 10 frente a 11, GSM8K 47 frente a 49).
-- El texto de la model card no permite confirmar el límite de contexto máximo; los experimentos se degradan con presupuestos reducidos, lo que sugiere un «precio» de tokens en modo think.
-- Riesgo de alucinación y de errores en razonamientos matemáticos complejos no evaluado fuera de las suites del autor; AIME 2025 sigue en un 40 % a 8.192 tokens.
-- Licencia Apache 2.0 con pie de modelo derivado de Qwen/Qwen3-4B; conviene verificar las condiciones y avisos de la licencia del modelo base.
-- Puede requerir configuraciones específicas (extracción estricta después de la etiqueta think) para obtener los resultados publicados; el comportamiento por defecto puede incluir cadenas de pensamiento no cerradas.
+- Solo ingles: la model card declara unicamente el idioma en; el rendimiento en espanol u otros idiomas no esta documentado y previsiblemente sera inferior.
+- Riesgo de alucinacion: al ser un modelo de 4B especializado en matemticas y codigo, puede generar razonamientos plausibles pero incorrectos en dominios abiertos; no hay evaluaciones de factualidad ni de tasas de alucinacion publicadas.
+- Resultados no verificados: los benchmarks del model-index tienen el campo verified en false; proceden del autor, con su propia infraestructura (vLLM v0.27.1) y su propia rutina de extraccion estricta tras la etiqueta think de cierre. No se han replicado de forma independiente.
+- Sensibilidad a la extraccion de respuestas: la puntuacion exige que la etiqueta think este cerrada; si el presupuesto de tokens se agota antes del cierre, la respuesta se puntua como incorrecta. En produccion conviene configurar max_new_tokens generoso (4.096-8.192) o habilitar nothink para tareas simples.
+- Contexto: la longitud de contexto nativa no se especifica en la informacion disponible; los valores de 4.096 y 8.192 se refieren a presupuestos de generacion, no necesariamente al contexto total del modelo.
+- Despliegue en produccion: el modelo se publica en BF16 (8,1 GB); no se documentan pesos cuantizados oficiales, por lo que la cuantizacion corre a cargo del usuario (conversion a llama.cpp mencionada pero no validada en la ficha).
+- Adopcion temprana: el repositorio se creo el 24 de diciembre de 2026 y contaba con 49 descargas y 0 likes en el momento de la ficha; el ecosistema de soporte y la validacion comunitaria son limitados.
+- Preprint citado (DOI 10.5281/zenodo.25585237) no es una publicacion revisada por pares segun la informacion disponible.
+- Memoria y artefactos de entrenamiento: el codigo y el registro se publican en un repositorio GitHub externo del propio autor; la reproducibilidad completa depende de que dicho repositorio se mantenga accesible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Axyndra-Research/Axyndra-4B-R1
-- Paper (Zenodo): https://doi.org/10.5281/zenodo.25585237
-- Repositorio de código: https://github.com/Axyndra-Research/axyndra-path-b
-- Todos los modelos Path B: https://huggingface.co/Axyndra-Research
-- Modelo base: https://huggingface.co/Qwen/Qwen3-4B
-- Dataset OpenMathReasoning: https://huggingface.co/datasets/nvidia/OpenMathReasoning
-- Dataset Mixture-of-Thoughts: https://huggingface.co/datasets/open-r1/Mixture-of-Thoughts
+- Modelo en Hugging Face: https://huggingface.co/Axyndra-Research/Axyndra-4B-R1
+- Open R1 Mixture-of-Thoughts: https://huggingface.co/datasets/open-r1/Mixture-of-Thoughts
+- OpenMathReasoning (NVIDIA): https://huggingface.co/datasets/nvidia/OpenMathReasoning
+- Qwen3-4B (modelo base): https://huggingface.co/Qwen/Qwen3-4B
+- Preprint #8 (Zenodo): https://doi.org/10.5281/zenodo.25585237
+- Codigo y registro de entrenamiento: https://github.com/Axyndra-Research/axyndra-path-b
+- Listado de modelos del autor: https://huggingface.co/Axyndra-Research

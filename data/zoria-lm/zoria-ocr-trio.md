@@ -2,57 +2,60 @@
 
 ## Resumen
 
-Zoria OCR Trio es un pipeline de reconocimiento óptico de caracteres y de escritura manuscrita (OCR/HTR) para ucraniano, desarrollado por zoria-lm. No es un modelo único, sino un conjunto de tres modelos derivados de la familia Qwen3.5 —Zoria-OCR-Mini (9B), Zoria-OCR-Nano (4B) y Zoria-OCR-Nano-BPE (4B)— que leen cada página del documento varias veces y combinan sus salidas mediante votación. El pipeline cubre tres tareas conjuntas: detección de regiones, clasificación del tipo de región y transcripción del texto de la página.
+Zoria OCR Trio es un pipeline de reconocimiento óptico de caracteres (OCR) y de texto manuscrito (HTR) para ucraniano, publicado por zoria-lm. No es un único modelo, sino un ensemble de tres modelos derivados de Qwen3.5: Zoria-OCR-Mini (9B), Zoria-OCR-Nano (4B) y Zoria-OCR-Nano-BPE (4B), que combinan sus salidas mediante votación (selección del medoid por CER) para producir la transcripción final de una página.
 
-Su relevancia radica en el resultado obtenido en el conjunto de evaluación RUKOPYS test (382 páginas, harness 1.1.0, dataset v3.0): un composite de 0,951, el mejor publicado entre sistemas abiertos, por delante de Karb-4B (0,944) y de la propia Zoria OCR Mini en solitario (0,943). Solo aparecen por encima en la tabla clasificatoria sistemas cerrados (Gemini 4 Neon, Argon y Carbon). El resultado está enviado al leaderboard de RUKOPYS y pendiente de verificación por el mantenedor.
+El sistema resuelve simultáneamente la detección de regiones de texto, su clasificación y la transcripción del contenido, tarea relevante para la digitalización de archivos históricos y documentos manuscritos en ucraniano. Cada modelo lee la página seis veces (decodificación voraz en dos escalas de imagen y cuatro muestras con temperatura) y, además, se relee la página dividida en 2 y 3 bandas horizontales superpuestas a presupuesto completo de 4,19 MP, de modo que el manuscrito se ve ampliado.
 
-La propuesta técnica se apoya en la diversidad de errores entre modelos y decodificaciones: cada modelo genera seis lecturas por página (dos con decodificación greedy a distinta escala y cuatro muestras con temperatura) y después relee la página dividida en bandas horizontales solapadas, de modo que el manuscrito se presenta con mayor resolución efectiva dentro del presupuesto de imagen de 4,19 MP. El repositorio ocupa 0,0 GB, lo que sugiere que no contiene los pesos de los modelos base sino el código y los artefactos del pipeline.
+Su relevancia inmediata radica en el resultado en el conjunto de test RUKOPYS: 0,951 de Composite, el más alto entre sistemas abiertos, por delante de Karb-4B (0,944) y de la mejor pieza individual del propio pipeline, Zoria-OCR-Mini con bandas (0,943). El resultado fue verificado por los mantenedores del leaderboard, que reejecutaron el código y los pesos y obtuvieron 0,9506.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text); los tres modelos base derivan de Qwen3.5 (9B y 4B) |
-| Parametros totales | No disponible para el pipeline agregado; los componentes son de 9B (Mini) y 4B (Nano y Nano-BPE) |
-| Parametros activos | No disponible (no se indica que los modelos sean MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el script de referencia usa BF16 para Mini) |
+| Arquitectura | Ensemble de tres modelos basados en Qwen3.5 (dos de 4B y uno de 9B) con pipeline de votación / MBR sobre CER y relectura por bandas; arquitectura base de cada componente: transformer multimodal (image-text-to-text) |
+| Parametros totales | Pipeline compuesto por tres modelos: 9B (Mini) + 4B (Nano) + 4B (Nano-BPE) = 17B en total entre los tres componentes |
+| Parametros activos | No es MoE; no disponible |
+| Longitud de contexto | No disponible (la ventana de contexto de los componentes Qwen3.5 subyacentes no figura en la información proporcionada) |
+| Tipos de cuantizacion | No disponible (el despliegue de referencia usa BF16 para Mini; el resto de esquemas no se detalla) |
 | Idiomas soportados | Ucraniano (uk) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (el repositorio pesa 0,0 GB; los pesos residen en los repositorios de los modelos base) |
+| Formato de pesos | No disponible (tamaño del repositorio: 0,1 GB, lo que sugiere que el repositorio contiene el pipeline/scripts y no los pesos completos de los tres modelos; no se especifica safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El pipeline integra tres modelos de la familia Qwen3.5 con perfiles distintos. Zoria-OCR-Mini parte de Qwen3.5-9B y es el componente más capaz, con lectura a nivel de letra. Zoria-OCR-Nano y Zoria-OCR-Nano-BPE parten de Qwen3.5-4B; el primero transcribe letra a letra y el segundo opera con unidades BPE (fragmentos de palabra), lo que lo convierte en el más rápido de los tres. Los tres se ajustaron sobre el dataset UkrainianCatholicUniversity/rukopys, orientado a reconocimiento de escritura manuscrita ucraniana, y en el repositorio aparecen como modelos base de este artefacto.
+El pipeline se apoya en tres modelos derivados de Qwen3.5: Zoria-OCR-Mini (9B, el más capaz, lee carácter a carácter), Zoria-OCR-Nano (4B, también carácter a carácter) y Zoria-OCR-Nano-BPE (4B, "más rápida", genera fragmentos BPE de palabra). El modelo base declarado en los metadatos incluye zoria-lm/Zoria-OCR-Mini, zoria-lm/Zoria-OCR-Nano y zoria-lm/Zoria-OCR-Nano-BPE.
 
-El procedimiento de inferencia consta de tres fases. Primero, cada modelo lee la página seis veces: dos decodificaciones greedy a dos escalas de imagen distintas y cuatro muestras con temperatura, lo que produce 18 candidatos por página. Segundo, todos los candidatos votan conjuntamente: se selecciona la respuesta más próxima al resto según la distancia de edición a nivel de carácter (CER) del texto de página, y el texto de cada región se refina mediante votación. Tercero, cada modelo relee la página cortada en dos y en tres bandas horizontales solapadas; cada banda se somete al presupuesto completo de 4,19 MP, de forma que el trazo manuscrito aparece ampliado. Para cada línea, los textos procedentes de las bandas que la contienen por completo votan junto con el texto de la fase anterior. La motivación es que los errores de los modelos son poco correlacionados: en una página de archivo, Nano entró en bucle y repitió puntos hasta agotar el límite de tokens, y la votación descartó esa salida.
+El procedimiento de ensemble tiene tres fases: (1) cada modelo lee la página seis veces, con decodificación voraz en dos escalas de imagen y cuatro muestras con temperatura, generando 18 candidatos; (2) todos los candidatos votan conjuntamente y se selecciona la respuesta más cercana al resto (medoid según CER del texto de página), refinando además el texto de cada región por votación; (3) cada modelo relee la página cortada en 2 y 3 bandas horizontales solapadas, cada banda a presupuesto completo de 4,19 MP, y para cada línea votan conjuntamente las transcripciones de las bandas que la contienen completas junto con el texto de la fase anterior. La justificación empírica es que los modelos fallan en lugares distintos: se documenta un caso en que Nano entró en bucle repitiendo puntos hasta el límite de tokens en una página de archivo y la votación descartó esa salida.
 
-La validación se hizo sin usar páginas de test en entrenamiento y decidiendo todos los ajustes sobre 48 páginas de dev, principalmente 36 sin dictados (los textos de dictado de dev se repiten en train). Se realizaron dos evaluaciones sobre test, cada una con un umbral fijado a priori en dev: la votación de tres modelos sin bandas (dev 0,926; test 0,948) y la votación de los 18 candidatos con relectura por bandas (dev 0,936 frente al umbral de 0,9328; test 0,951). No se detalla el número de tokens de entrenamiento, la composición completa del dataset ni si hubo RLHF o DPO.
+El ajuste se realizó sobre el dataset UkrainianCatholicUniversity/rukopys. No se utilizaron páginas de test durante el entrenamiento; todas las decisiones se tomaron sobre 48 páginas de dev excluidas del entrenamiento (principalmente 36 sin dictados, porque los textos de dictado de dev se repiten en train). El test se evaluó dos veces, siempre con la variante elegida previamente en dev y con umbrales de mejora fijados antes de ver el test. No se informa en la model card del número de tokens de entrenamiento, la composición completa del dataset ni del uso de RLHF o DPO.
 
 ## Capacidades
 
-- OCR de documentos impresos y manuscritos en ucraniano, con salida de texto de página.
-- Detección de regiones (DetF1 de 0,942 en RUKOPYS test) y clasificación del tipo de región (ClassAcc de 0,989).
-- Reconocimiento de escritura manuscrita (HTR) con transcripción a nivel de carácter y a nivel de BPE.
-- Relectura por bandas solapadas para mejorar la transcripción de líneas con trazo pequeño.
-- Votación de consenso entre modelos y decodificaciones mediante distancia de edición a nivel de carácter.
-- Decodificación greedy y muestreo con temperatura como parte del esquema de generación de candidatos.
-- Procesamiento de imagen dentro de un presupuesto de 4,19 MP.
-- No se documenta soporte de tool calling, uso como agente, capacidades de audio ni etiquetas think.
+- OCR y HTR de documentos manuscritos en ucraniano, con salida de texto de página.
+- Detección de regiones de texto en la página (métrica DetF1 de 0,942 en el ensemble).
+- Clasificación del tipo de región (ClassAcc de 0,989 en el ensemble).
+- Transcripción a nivel de región (RegionCER de 0,041) y de página completa (PageCER de 0,056).
+- Votación multi-modelo / multi-muestra que mitiga errores de repetición en bucle de los componentes individuales.
+- Relectura por bandas horizontales solapadas para mejorar la legibilidad de manuscritos con el presupuesto de imagen de 4,19 MP.
+- Salida multimodo de los componentes: los dos 4B y el 9B cubren la tarea con dos estilos de decodificación distintos (carácter a carácter y BPE), lo que añade diversidad al ensemble.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multipaso: no disponible.
+- Capacidades multilingües: limitadas al ucraniano (tag `language: uk`).
+- Capacidades especiales adicionales (visión general, audio, modo de razonamiento): no disponible.
 
 ## Casos de uso
 
-- Digitalización de archivos históricos: el pipeline está evaluado específicamente sobre la fuente "Archivo" del split RUKOPYS, donde obtiene 0,959, el mejor resultado entre los sistemas comparados. Se aplicaría a lotes de páginas escaneadas para producir transcripciones con localización de regiones.
-- Procesamiento de dictados escolares: en la fuente "Dictantes" alcanza 0,969, lo que lo hace adecuado para transcribir cuadernos y ejercicios manuscritos en entornos educativos.
-- Digitalización de documentación escolar: la fuente "Escuela" obtiene 0,935 y la fuente "Universidad" 0,930, por lo que el pipeline puede usarse en proyectos de archivo académico con manuscritos de distinta caligrafía y calidad de escaneo.
-- Extracción estructurada de documentos con layout: las métricas de detección (0,942) y clasificación de regiones (0,989) permiten segmentar una página en bloques tipificados antes de alimentar un sistema de indexación o búsqueda.
-- Análisis de corpus lingüísticos en ucraniano: el CER de región de 0,041 y el CER de página de 0,056 son suficientemente bajos para construir corpus de investigación a partir de fuentes manuscritas, aunque conviene prever revisión humana.
-- Control de calidad por consenso: la arquitectura de votación detecta fallos catastróficos de un componente concreto (como el bucle de Nano en una página de archivo), por lo que puede emplearse en pipelines donde se necesite una señal de fiabilidad sin verdad de referencia.
-- Líneas base para investigación en HTR: el repositorio publica resultados por fuente y umbrales de dev, lo que sirve como referencia reproducible con el scorer rukopys-eval y el harness 1.1.0.
+- Digitalización de archivos históricos: el pipeline procesa páginas manuscritas escaneadas y produce detección de regiones, clasificación y transcripción. El PageCER de 0,056 en RUKOPYS y la relectura por bandas a 4,19 MP lo hacen adecuado para manuscritos donde el detalle de trazo es crítico, como el subconjunto "Архів" (Composite 0,959).
+- Procesamiento de dictados escolares: con Composite 0,969 en el subconjunto de dictados, es directamente aplicable a la corrección automática de ejercicios manuscritos y a la construcción de corpus escolares anotados.
+- Anotación de material universitario manuscrito: el subconjunto "Університет" obtiene 0,930, de modo que sirve para transcribir apuntes y exámenes de archivos universitarios ucranianos con reutilización de la clasificación de regiones.
+- Evaluación reproducible de sistemas OCR: el pipeline incluye scripts para ejecutar el split RUKOPYS con el scorer oficial rukopys-eval (harness 1.1.0, dataset v3.0, 382 páginas), por lo que puede usarse como referencia de comparación frente a modelos abiertos como Karb-4B.
+- Transcripción asistida en entornos con una sola GPU grande: el despliegue de referencia requiere vLLM 0.33.0 y GPU con ≥ 40 GB (Mini en BF16), por lo que la integración es viable como servicio batch de digitalización en un único nodo.
+- Mitigación de fallos de generación en producción: el mecanismo de votación descarta salidas degeneradas (repeticiones hasta el límite de tokens) de los componentes individuales, algo útil en pipelines automatizados sin revisión humana previa.
+- Generación de metadatos de layout para búsqueda documental: la clasificación de regiones (ClassAcc 0,989) permite etiquetar bloques de página antes de enviar el texto a un índice o a un motor de búsqueda.
 
 ## Benchmarks y rendimiento
 
-Resultados en RUKOPYS test (382 páginas, harness 1.1.0, dataset v3.0, imágenes escaladas a un presupuesto de 4,19 MP):
+RUKOPYS test, scorer oficial rukopys-eval, harness 1.1.0, dataset v3.0, 382 páginas, imagen escalada a 4,19 MP:
 
 | Sistema | Composite ↑ | DetF1 ↑ | ClassAcc ↑ | RegionCER ↓ | PageCER ↓ |
 |---|---|---|---|---|---|
@@ -62,57 +65,56 @@ Resultados en RUKOPYS test (382 páginas, harness 1.1.0, dataset v3.0, imágenes
 | Zoria OCR Nano BPE (una modelo) | 0,933 | 0,939 | 0,983 | 0,068 | 0,074 |
 | Zoria OCR Nano (una modelo) | 0,858 | 0,938 | 0,986 | 0,056 | 0,231 |
 
-La métrica composite se define como 0,15·DetF1 + 0,05·ClassAcc + 0,30·(1 − RegionCER) + 0,50·(1 − PageCER). Las cifras de Karb-4B proceden del leaderboard; Nano y Nano-BPE se calcularon sin bandas, solo con votación MBR. El resultado bajo de Nano (PageCER de 0,231) se atribuye a una única página de archivo en la que el modelo entró en bucle; en la fuente de archivo su composite cae a 0,472, mientras que en el resto de fuentes está al nivel de Nano-BPE.
+Composite = 0,15·DetF1 + 0,05·ClassAcc + 0,30·(1 − RegionCER) + 0,50·(1 − PageCER). Las cifras de Karb-4B proceden del leaderboard. Nano y Nano BPE se calcularon sin bandas, solo con MBR; el bajo resultado de Nano se debe a una página de archivo en la que entró en bucle (subconjunto archivo 0,472) y, en el resto de fuentes, está al nivel de Nano BPE.
 
-Resultados desglosados por fuente:
+Desglose por fuente:
 
-| Sistema | Archivo | Dictantes | Escuela | Universidad |
+| Sistema | Archivo | Dictados | Escuela | Universidad |
 |---|---|---|---|---|
 | Zoria OCR Trio (3 modelos) | 0,959 | 0,969 | 0,935 | 0,930 |
 | Karb-4B (native) | 0,949 | 0,965 | 0,924 | 0,924 |
 | Zoria OCR Mini (con bandas) | 0,954 | 0,964 | 0,927 | 0,913 |
 
-Resultados previos publicados en `rukopys/`: 0,948 para la tríada sin bandas y 0,941 para Mini sin bandas.
+Resultados de dev sin dictados (48 páginas de dev, 36 sin dictados): votación de tres modelos sin bandas 0,926 frente a 0,920 de la mejor model individual; umbrales fijados antes de ver el test: 0,9328 para el trio con bandas (obtuvo 0,936) y 0,9215 para Mini con bandas (obtuvo 0,923 frente a 0,919 sin bandas). Respuestas previas publicadas: 0,948 y 0,941 (directorio `rukopys/`). No se han publicado resultados de benchmarks de otros tipos (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Inferencia del pipeline completo: se requiere vLLM 0.33.0 y una GPU con al menos 40 GB de VRAM, con Mini en BF16.
-- La memoria debe cubrir además Nano y Nano-BPE (4B cada uno), aunque el autor no detalla el desglose de VRAM por componente.
-- No se indica si el pipeline cabe en GPU de consumo (RTX 4090, por ejemplo); con 24 GB de VRAM no hay confirmación de que la configuración de referencia funcione.
-- Despliegue documentado: vLLM 0.33.0 junto con huggingface_hub y rapidfuzz, mediante el script `run_ensemble.sh`.
-- No se documentan alternativas como llama.cpp, Ollama o TGI para este pipeline.
-- Latencia y throughput no disponibles; el coste por página es elevado (cada modelo realiza 6 lecturas de página completa y 5 recortes por banda, y se ejecutan tres modelos).
+- Requisito mínimo declarado por el autor: vLLM 0.33.0 y GPU con ≥ 40 GB de VRAM, con Mini en BF16.
+- Los pesos de componentes son de 9B (Mini) y 4B (Nano y Nano-BPE); en BF16 el 9B ocupa aproximadamente 18 GB y cada 4B aproximadamente 8 GB, suma coherente con el umbral de 40 GB si los tres modelos se sirven simultáneamente.
+- GPU recomendadas: A100 40/80 GB, H100 80 GB, L40S 48 GB o A6000 48 GB. No se especifican combinaciones de GPU consumer en la información disponible.
+- Uso en GPU consumer: no está soportado por el despliegue de referencia (vLLM + ≥ 40 GB). No hay información sobre opciones en llama.cpp u Ollama.
+- Opciones de despliegue documentadas: vLLM 0.33.0, huggingface_hub y rapidfuzz (para la votación). El repositorio incluye un script que descarga los tres modelos, reconoce el split RUKOPYS (cada model: 6 variantes y 5 bandas) y ejecuta la votación.
+- Latencia y rendimiento (throughput): no disponible. Por el procedimiento descrito, cada página exige 18 lecturas completas más 5 bandas por model (2 y 3 bandas), más un coste de OCR sustancialmente mayor que el de una sola lectura.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Composite RUKOPYS test | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Zoria OCR Trio | 9B + 4B + 4B (pipeline) | 0,951 | Apache 2.0 | Abierto en Hugging Face |
-| Karb-4B (native) | 4B | 0,944 | No disponible | Abierto en Hugging Face (Deelle/Karb-4B) |
-| Zoria OCR Mini (con bandas) | 9B | 0,943 | Apache 2.0 | Abierto en Hugging Face |
-| Zoria OCR Nano BPE | 4B | 0,933 | No disponible en la información | Abierto en Hugging Face |
-| Gemini 4 Neon, Argon, Carbon | No disponible | Por encima de 0,951 | Cerrado | No disponible |
+| Modelo | Parámetros | Contexto | Composite RUKOPYS | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Zoria OCR Trio | 9B + 4B + 4B (17B en el pipeline) | No disponible | 0,951 | Apache 2.0 | Hugging Face (zoria-lm/Zoria-OCR-Trio) |
+| Zoria OCR Mini | 9B | No disponible | 0,943 (con bandas) | Apache 2.0 | Hugging Face (zoria-lm/Zoria-OCR-Mini) |
+| Karb-4B (native) | 4B | No disponible | 0,944 | No disponible en la información proporcionada | Hugging Face (Deelle/Karb-4B) |
+| Zoria OCR Nano / Nano-BPE | 4B | No disponible | 0,933 / 0,858 (sin bandas) | Apache 2.0 | Hugging Face (zoria-lm/Zoria-OCR-Nano, Zoria-OCR-Nano-BPE) |
 
-Los tres sistemas cerrados mencionados superan a Zoria OCR Trio en el leaderboard, pero no se ofrecen sus cifras concretas en la información disponible.
+Como referencia cerrada del leaderboard, por delante de Zoria OCR Trio solo aparecen Gemini 4 Neon, Argon y Carbon (no abiertos). No hay datos disponibles sobre otras alternativas abiertas de OCR ucraniano fuera de las citadas.
 
 ## Limitaciones y advertencias
 
-- El resultado de 0,951 está pendiente de verificación por el mantenedor del leaderboard RUKOPYS; debe tratarse como preliminar.
-- El alcance lingüístico es exclusivamente ucraniano (uk); no hay evidencia de funcionamiento en otros idiomas.
-- Riesgo documentado de bucles degenerativos en modelos pequeños: Nano repitió puntos hasta el límite de tokens en una página de archivo. En solitario, su PageCER sube a 0,231.
-- El coste computacional es alto: tres modelos, 6 lecturas por modelo y 5 bandas, con un requisito mínimo de 40 GB de VRAM. No es apto para despliegue en entornos con recursos limitados sin una evaluación previa.
-- Riesgo de alucinación y de transcripciones plausibles pero incorrectas inherente a los modelos generativos; no se han publicado tasas de alucinación específicas.
-- Los datos de validación en dev están sesgados: los textos de dictado de dev se repiten en train, por lo que las decisiones se tomaron sobre 36 páginas sin dictados.
-- No se especifican cuantizaciones soportadas ni formatos de pesos en el repositorio del pipeline (0,0 GB), lo que complica su integración en stack distintos de vLLM.
-- La licencia Apache 2.0 del pipeline no cubre necesariamente los pesos de los modelos base; deben verificarse las licencias de Zoria-OCR-Mini, Zoria-OCR-Nano y Zoria-OCR-Nano-BPE antes de uso comercial.
+- El pipeline está limitado al ucraniano (tag `language: uk`); no está documentado su rendimiento en otros idiomas o alfabetos.
+- Los componentes individuales pueden fallar por degeneración: se documenta un bucle de repetición de puntos de Nano hasta el límite de tokens, que reduce su Composite a 0,858 por una sola página de archivo. En el ensemble el efecto se corrige por votación, pero el fallo subyacente sigue existiendo en las piezas.
+- Coste de cómputo elevado: 18 lecturas de página más 5 bandas por model implican una latencia muy alta por página y requieren GPU de ≥ 40 GB. No se han publicado medidas de latencia.
+- Requisitos de infraestructura estrictos: vLLM 0.33.0 y BF16; no hay información sobre cuantización a 8 o 4 bits, GGUF ni despliegue en GPU consumer.
+- Riesgo de alucinación durante la transcripción de manuscritos no cuantificado en la model card; la métrica PageCER de 0,056 indica que alrededor de un 5,6 % del texto de página puede quedar incorrecto en el conjunto de test.
+- Tamaño del repositorio de 0,1 GB: el repositorio no incluye los pesos de los tres modelos, que deben descargarse de sus respectivas páginas; el script de ejecución requiere descargar esos pesos por separado.
+- Las respuestas previas publicadas (0,948 y 0,941) y los resultados de test se evaluaron con umbrales de dev fijados de antemano; no se dispone de evaluación independiente por terceros más allá de la reproducida por los mantenedores del leaderboard.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones de los modelos base Qwen3.5 y de los pesos derivados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/zoria-lm/Zoria-OCR-Trio
-- Modelo base Zoria-OCR-Mini: https://huggingface.co/zoria-lm/Zoria-OCR-Mini
-- Modelo base Zoria-OCR-Nano: https://huggingface.co/zoria-lm/Zoria-OCR-Nano
-- Modelo base Zoria-OCR-Nano-BPE: https://huggingface.co/zoria-lm/Zoria-OCR-Nano-BPE
-- Modelo comparable Karb-4B: https://huggingface.co/Deelle/Karb-4B
+- Modelo en Hugging Face: https://huggingface.co/zoria-lm/Zoria-OCR-Trio
+- Zoria-OCR-Mini: https://huggingface.co/zoria-lm/Zoria-OCR-Mini
+- Zoria-OCR-Nano: https://huggingface.co/zoria-lm/Zoria-OCR-Nano
+- Zoria-OCR-Nano-BPE: https://huggingface.co/zoria-lm/Zoria-OCR-Nano-BPE
+- Karb-4B: https://huggingface.co/Deelle/Karb-4B
 - Leaderboard RUKOPYS: https://huggingface.co/spaces/UkrainianCatholicUniversity/rukopys-leaderboard
 - Scorer rukopys-eval: https://huggingface.co/UkrainianCatholicUniversity/rukopys-eval
 - Dataset RUKOPYS: https://huggingface.co/datasets/UkrainianCatholicUniversity/rukopys

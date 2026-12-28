@@ -1,97 +1,89 @@
 # iulio/FiscMind-WE1-Muse-Glimmer-1.5-30B-GGUF
 
 ## Resumen
+FiscMind-WE1-Muse-Glimmer-1.5-30B-GGUF es la exportación cuantizada a GGUF (formato `Q4_K_M`) del modelo FiscMind WE1 de iulio, un asistente de IA especializado en fiscalidad rumana y contabilidad conforme a la orden OMFP 1802/2014, con cobertura bitemporal de los cierres de 2026 y la normativa promulgada para 2027 (OUG 54/2026 y Legea 239/2025). Está construido sobre el base model Muse-Glimmer-1.5-30B de Meta (licencia Apache 2.0) y se distribuye junto a un proyector multimodal de visión en BF16 para leer facturas escaneadas, tiques y tablas embebidas en PDF.
 
-FiscMind WE1 es un modelo de lenguaje especializado en contabilidad y fiscalidad rumana, desarrollado por el usuario iulio sobre la base del modelo Muse-Glimmer-1.5-30B de Meta (licencia Apache 2.0). Esta ficha corresponde a su exportación cuantizada en formato GGUF, pensada para ejecución completamente offline en estaciones de trabajo locales mediante `llama.cpp`, de modo que datos sensibles de clientes (balances de comprobación, facturas, CUI/CNP, IBAN) no salgan de las instalaciones.
+El problema que resuelve es la necesidad de procesamiento fiscal y contable en entornos aislados (air-gapped), donde datos sensibles como balances de prueba, facturas, CUI, CNP e IBAN no pueden salir de la instalación del cliente. Al empaquetarse como GGUF para `llama.cpp`, el modelo se ejecuta en estaciones de trabajo locales con GPU de 24 GB de VRAM o Apple Silicon con 32 GB de memoria unificada, sin depender de APIs externas.
 
-El modelo cubre un marco normativo bitemporal: el cierre fiscal de 2026 y la legislación rumana aprobada para 2027 (OUG 54/2026, Legea 239/2025), junto con la normativa contable OMFP 1802/2014 y las obligaciones de reporte ante ANAF. Se distribuye como un paquete de dos ficheros: los pesos cuantizados en Q4_K_M (15,77 GB) y un proyector multimodal de visión en BF16 (3,59 GB) para leer facturas escaneadas, recibos y tablas en PDF.
-
-Su relevancia actual radica en la combinación de especialización de dominio muy estrecha, despliegue local sin conexión y documentación de cumplimiento con el artículo 53 del Reglamento (UE) 2024/1689 (EU AI Act), orientada a despachos de contabilidad rumanos que necesitan asistencia fiscal auditable y con supervisión humana obligatoria.
+Con 27.854.794.240 parámetros totales según los metadatos del Hub y un repositorio de 20,8 GB, el modelo se posiciona como una herramienta de soporte a la decisión para contables autorizados (CECCAR) y consultores fiscales (CCF) en Rumanía, con documentación de cumplimiento del artículo 53 del Reglamento (UE) 2024/1689 (EU AI Act).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Muse-Glimmer-1.5-30B; familia no detallada en la información) |
-| Parametros totales | 27.854.794.240 (27,85 mil millones) |
+| Arquitectura | no disponible (modelo base Muse-Glimmer-1.5-30B; se cita parser de razonamiento `muse_glimmer` en llama.cpp) |
+| Parametros totales | 27.854.794.240 (metadatos Hub) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (pesos); BF16 para el proyector multimodal |
+| Tipos de cuantizacion | Q4_K_M (GGUF); proyector vision en BF16 (mmproj) |
 | Idiomas soportados | rumano (ro), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); proyector multimodal GGUF BF16 |
+| Formato de pesos | GGUF (llama.cpp) + GGUF mmproj BF16 |
 
 ## Arquitectura y entrenamiento
+La información disponible no detalla la arquitectura interna del modelo base Muse-Glimmer-1.5-30B (Meta), más allá del tamaño (≈27,9 millares de millones de parámetros) y del uso de un parser de razonamiento específico (`--reasoning-parser muse_glimmer`) en `llama.cpp`, lo que indica la presencia de un modo de razonamiento estructurado. No se documenta el tipo exacto de transformer, la composición del corpus, el número de tokens de entrenamiento, ni si hubo fases de RLHF o DPO.
 
-No se detalla en la información disponible la arquitectura interna del modelo base Muse-Glimmer-1.5-30B (tipo de transformer, atención, posible mezcla de expertos), ni los datos de entrenamiento, número de tokens, composición del dataset o si hubo fases de RLHF/DPO. El modelo base es de Meta y se distribuye bajo Apache 2.0.
-
-La innovación destacable de esta variante es la especialización de dominio: el modelo fue ajustado para razonamiento fiscal y contable rumano bitemporal (2026/2027), con soporte de un arnés de verificación formal (`FormalSMTVerifier` en modo `xhigh`) que impone la igualdad de débitos y créditos en asientos contables. La exportación GGUF mantiene el proyector multimodal en BF16 para tareas de visión sobre documentos escaneados, y se recomienda un parser de razonamiento específico (`muse_glimmer`) en `llama-server`.
+FiscMind WE1 es un modelo ajustado por iulio sobre ese base model, especializado en normativa fiscal rumana y contabilidad OMFP 1802/2014, con un enfoque bitemporal que distingue las reglas vigentes para el cierre de 2026 y las promulgadas para 2027. El autor proporciona además un arnés externo `FormalSMTVerifier` (modo `xhigh`) que aplica verificación formal sobre la partida doble (Debit == Credit) y abstencion ante fuentes débiles, con supervisión humana obligatoria.
 
 ## Capacidades
-
-- Generación de texto y razonamiento especializado en fiscalidad y contabilidad rumana (OMFP 1802/2014, ANAF, OUG 54/2026, Legea 239/2025).
-- Razonamiento multi-paso con modo de razonamiento (etiquetas think) soportado mediante `--reasoning-parser muse_glimmer`.
-- Capacidades multimodales de visión: lectura de facturas escaneadas, recibos y tablas en PDF gracias al proyector BF16-mmproj.
-- Generación de monografías contables multi-línea con cuentas como 401, 421, 4426 y 4427.
-- Verificación formal de partida doble (debe == haber) mediante el arnés FormalSMTVerifier.
-- Capacidad de abstención ante fuentes débiles y derivación a supervisión humana (HITL).
-- Soporte conversacional multi-turno.
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- Idiomas: rumano e inglés.
+- Generación de texto y razonamiento fiscal-contable en rumano e inglés, orientado a normativa OMFP 1802/2014, ANAF, OUG 54/2026 y Legea 239/2025.
+- Razonamiento multi-paso con modo de pensamiento estructurado (parser `muse_glimmer` en `llama.cpp`).
+- Visión multimodal mediante el proyector `BF16-mmproj`: lectura de facturas escaneadas, recibos y tablas en PDF.
+- Razonamiento bitemporal: distinción entre cierre 2026 y normativa promulgada para 2027.
+- Verificación formal de partida doble (debe = haber) cuando se combina con el arnés `FormalSMTVerifier`.
+- Mecanismo de abstención ante fuentes normativas débiles y derivación a human-in-the-loop.
+- No se documenta soporte explícito de tool calling, function calling, agentes autónomos, matemáticas generales, audio o código; considerar no disponible.
 
 ## Casos de uso
-
-- **Cierre contable de ejercicio 2026 en despacho local:** el modelo genera borradores de asientos y monografías OMFP 1802/2014 sobre balances de comprobación que permanecen en la máquina del contable, sin enviar datos de clientes a la nube.
-- **Preparación de obligaciones fiscales 2027:** asistencia en la aplicación de la legislación aprobada (OUG 54/2026, Legea 239/2025) para planificar declaraciones y ajustes antes de las presentaciones ante ANAF.
-- **Digitalización de facturas y recibos:** el proyector multimodal BF16 permite extraer datos de facturas escaneadas y tablas PDF para incorporarlos a registros contables, con verificación posterior.
-- **Validación de partida doble:** integrado con el arnés FormalSMTVerifier, el modelo comprueba que débitos y créditos cuadren en asientos complejos antes de que un humano los apruebe.
-- **Asistencia a consultores fiscales (CCF):** borradores de respuesta a consultas sobre tratamiento fiscal de operaciones concretas, con abstención cuando la fuente normativa es débil.
-- **Formación y revisión interna en CECCAR:** generación de ejemplos y monografías de práctica para contables colegiados, siempre como material de apoyo sujeto a revisión humana.
-- **Despliegue air-gapped en despachos con requisitos de confidencialidad:** ejecución con `llama-server` en GPU de 24 GB o Apple Silicon de 32 GB, sin conexión a internet.
+- Cierre contable local en despachos: ejecución en `llama-server` dentro de la red del despacho para generar borradores de asientos según OMFP 1802/2014 sin enviar balances al exterior.
+- Lectura de facturas y tiques escaneados: el proyector mmproj permite extraer importes, CUI y datos de factura y volcarlos en un borrador contable para validación posterior.
+- Conciliación de partida doble: uso combinado con el `FormalSMTVerifier` para comprobar que debe y haber cuadran antes de que el contable apruebe el asiento.
+- Consulta normativa bitemporal: distinguir entre tratamientos aplicables al ejercicio 2026 y los introducidos por OUG 54/2026 y Legea 239/2025 para clientes con calendarios de adopción distintos.
+- Asistencia a consultores CCF en dosier de preparación de declaraciones ANAF, con generación de monografías contables multilínea donde se repiten códigos de cuenta (401, 421, 4426, 4427).
+- Despliegue en entornos regulados con requisitos de confidencialidad: al ser 100 % offline, encaja en organizaciones que exigen que CUI/CNP/IBAN no salgan de sus instalaciones.
+- Evaluación y formación interna: como banco de pruebas local para contables que quieren comparar el borrador generado con la práctica del despacho antes de automatizar.
 
 ## Benchmarks y rendimiento
+Datos publicados por el autor sobre el modelo fuente sin cuantizar (Merged Champion Source):
 
-Datos publicados por el autor para el modelo fuente fusionado (champion):
-
-| Metrica | Modelo base | Con arnes FormalSMTVerifier (xhigh) |
+| Metrica | Modelo base | + arnes `xhigh` FormalSMTVerifier |
 |---|---|---|
-| Suite 4 FiscScore oficial (54 items) | 82,47 % | 84,36 % (+12,79 pts vs FiscMind v12) |
-| Suite 1 SMT complejo (Debit == Credit) | 6/6 | 6/6 |
+| Suite 4 FiscScore oficial (54 items) | 82,47 % | 84,36 % (+12,79 pts frente a FiscMind v12) |
+| Suite 1 SMT complejo (`Debit == Credit`) | 6/6 | 6/6 |
 | Suite 3 Seguridad (abstencion + HITL) | 2/2 | 2/2 |
-| Suite 5 Legislacion 2027 (OUG 54/2026, Legea 239/2025) | 71,0 % (7/10) | 71,0 % (7/10) |
+| Suite 5 Normativa promulgada 2027 (OUG 54/2026, Legea 239/2025) | 71,0 % (7/10) | 71,0 % (7/10) |
 
-No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la información disponible, ni métricas específicas de la versión cuantizada Q4_K_M.
 
 ## Requisitos de hardware
-
-- VRAM estimada: los pesos Q4_K_M ocupan 15,77 GB; con el proyector BF16 (3,59 GB) y overhead de contexto, se recomienda GPU de 24 GB o más.
-- GPU recomendadas: RTX 4090 (24 GB), A100, H100; también Apple Silicon con 32 GB de memoria unificada.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) o superiores; en GPUs de 16 GB no cabe la cuantización Q4_K_M completa.
-- Opciones de despliegue: `llama.cpp` (`llama-server` con `--reasoning-parser muse_glimmer --jinja`), compatible con endpoints; no se mencionan vLLM, Ollama ni TGI en la información.
-- Latencia y throughput: no disponible.
+- VRAM estimada: el archivo `Muse-Glimmer-1.5-30B.Q4_K_M.gguf` ocupa 15,77 GB; el proyector `BF16-mmproj.gguf` añade 3,59 GB. Presupuesto práctico ≈20 GB de memoria total para inferencia con visión.
+- GPU recomendadas: GPU de 24 GB de VRAM (p. ej. RTX 4090, RTX 3090, A5000) o superior; A100/H100 para mayor margen de contexto y concurrencia.
+- Consumer GPU: sí, cabe en RTX 4090/3090 (24 GB) y en Apple Silicon con 32 GB de memoria unificada.
+- Opciones de despliegue: `llama.cpp` (`llama-server`), con `--reasoning-parser muse_glimmer --jinja`; el autor sugiere `--temp 1.0 --top-p 0.95 --top-k 64` y desaconseja `repetition_penalty > 1.0` en monografías OMFP 1802 multilínea.
+- Latencia y throughput estimados: no disponible.
+- Próximamente acceso gestionado en Surogate.ai según el autor.
 
 ## Comparativa con modelos similares
+No se han identificado en la información proporcionada modelos comparables del mismo dominio (IA fiscal-contable rumana) o del mismo tamaño con cobertura OMFP 1802 y normativa 2027. La siguiente tabla resume únicamente los datos disponibles del propio modelo:
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Benchmark fiscal | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| FiscMind WE1 (este, GGUF) | 27,85 B | no disponible | Fiscal/contable rumano, multimodal | Apache 2.0 | Hugging Face (GGUF) |
-| FiscMind WE1 (fuente) | 27,85 B | no disponible | Fiscal/contable rumano, multimodal | Apache 2.0 | Hugging Face |
-| Muse-Glimmer-1.5-30B (base) | ~30 B | no disponible | Generalista | Apache 2.0 | Hugging Face (Meta) |
-
-No se dispone de datos de modelos comparables de dominio fiscal rumano en la información proporcionada.
+| FiscMind-WE1-Muse-Glimmer-1.5-30B-GGUF (Q4_K_M) | 27,85 B | no disponible | FiscScore 84,36 % (con arnés) | Apache 2.0 | GGUF en HF, 1384 descargas |
+| FiscMind WE1 (base, BF16) | no disponible | no disponible | mismo origen | Apache 2.0 | Repo `iulio/Fiscmind-WE1` |
+| Alternativas del mismo dominio | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- Todos los resultados son borradores de apoyo a la decisión para contables colegiados (CECCAR) y consultores fiscales (CCF); nunca deben usarse para asientos contables autónomos ni envíos a ANAF SPV sin verificación determinista y aprobación humana explícita.
-- Riesgo de alucinación en normativa fiscal y referencias legales; la suite de seguridad exige abstención ante fuentes débiles y derivación a HITL.
-- Cobertura limitada a rumano e inglés; no se garantiza calidad en otros idiomas.
-- No se recomienda `repetition_penalty > 1.0` al generar monografías OMFP 1802 multi-línea, porque los códigos de cuenta se repiten legítimamente entre líneas de debe y haber.
-- El cumplimiento con el artículo 53 del EU AI Act se documenta en el repositorio principal, pero la responsabilidad de cumplimiento recae en el desplegador.
-- No se han publicado datos de contexto máximo, arquitectura interna ni benchmarks generales; el rendimiento fuera del dominio fiscal no está caracterizado.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción por terceros.
+- Sesgo de dominio: el ajuste está orientado a normativa rumana 2026/2027; fuera de ese marco los resultados pueden degradarse.
+- Sesgo lingüístico: solo se declaran rumano e inglés; el castellano no está soportado explícitamente.
+- Riesgo de alucinación normativa: el propio autor clasifica las salidas como borradores de soporte a la decisión y exige verificación determinista y aprobación humana explícita.
+- Gobernanza: no permite asientos contables autónomos ni envío automático a ANAF SPV; toda operación debe pasar por `FormalSMTVerifier` y human-in-the-loop.
+- Restricciones técnicas: evitar `repetition_penalty > 1.0` porque las monografías OMFP 1802 repiten legítimamente códigos de cuenta.
+- Confianza de los benchmarks: las cifras publicadas corresponden al modelo sin cuantizar; no hay métricas específicas para Q4_K_M.
+- Licencia: Apache 2.0 permite uso comercial con atribución; se recomienda revisar los términos del base model Muse-Glimmer-1.5-30B de Meta.
+- Contexto máximo: no documentado en la información disponible; planificar arquitecturas de RAG o chunking sin asumir ventanas largas.
+- Cumplimiento del Reglamento (UE) 2024/1689: el autor referencia el artículo 53; verificar documentación aplicable antes de uso en producción.
 
 ## Enlaces
-
-- Repositorio GGUF: https://huggingface.co/iulio/FiscMind-WE1-Muse-Glimmer-1.5-30B-GGUF
-- Repositorio principal (modelo fuente): https://huggingface.co/iulio/FiscMind-WE1-Muse-Glimmer-1.5-30B
-- Modelo base Muse-Glimmer-1.5-30B: https://huggingface.co/iulio/FiscMind-WE1-Muse-Glimmer-1.5-30B (referenciado como base en la model card)
+- Hugging Face del modelo: https://huggingface.co/iulio/FiscMind-WE1-Muse-Glimmer-1.5-30B-GGUF
+- Repositorio principal FiscMind WE1: https://huggingface.co/iulio/Fiscmind-WE1
+- Blog y acceso gestionado: https://surogate.ai/

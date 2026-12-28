@@ -2,88 +2,105 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Pascal-IQ4_XS-dv64k-GGUF es una cuantizacion GGUF del modelo base Qwen/Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) con 35.000 millones de parametros totales y 3.000 millones activos por token, capaz de procesar imagen y texto (image-text-to-text). La publica el usuario Alex-CT como una build personal de llama.cpp orientada a GPUs Pascal, con el objetivo de que el modelo pueda ejecutarse en hardware antiguo con un consumo de VRAM contenido.
+Qwen4-35B-A3B-Pascal-IQ4_XS-dv64k-GGUF es una cuantizacion en formato GGUF del modelo Qwen/Qwen4-35B-A3B, realizada por el usuario Alex-CT y orientada especificamente a GPU NVIDIA de arquitectura Pascal (Quadro P-series, GTX 10-series y Tesla P-series). El modelo base es un Mixture of Experts (MoE) con 35B parametros totales y 3B activos, y mantiene capacidad multimodal de tipo image-text-to-text gracias a un proyector de imagenes incluido en el repositorio.
 
-La ficha tecnica del autor indica que el paquete incluye el modelo principal cuantizado a IQ4_XS (40 GB), un proyector de vision en Q8_0 (586 MB) y una plantilla de chat. Ademas incorpora un borrador MTP (multi-token prediction) con vocabulario reducido a 64k tokens ("dv64k") para decodificacion especulativa, una tecnica que acelera la generacion al proponer varios tokens por paso y validarlos en paralelo.
+La cuantizacion no es un GGUF convencional: los pesos de expertos estan en IQ4_XS cuantizados con GPTQ, los tensores densos y la cabeza de salida en Q8_0, y el router en F32, de forma que los pesos se ejecutan sobre la unidad de enteros de 8 bits (DP4A) de las tarjetas Pascal. Ademas, la cabeza de borrador (draft head) esta integrada en el propio archivo del modelo, lo que permite decodificacion especulativa mediante MTP sin un archivo auxiliar.
 
-El interes de esta publicacion es doble: por un lado, demuestra que un MoE de 35B puede servirse en GPUs consumer de gama alta o en estaciones con Pascal mediante cuantizacion agresiva; por otro, expone un ecosistema de parches (fork de llama.cpp) que anade decodificacion especulativa MTP y optimizaciones para Pascal. No obstante, al ser una build casera con cero descargas y sin benchmarks publicados, su adopcion en produccion requiere validacion propia.
+Es relevante porque recupera hardware que normalmente queda fuera del ecosistema de inferencia moderna: requiere el fork llama.cpp-pascal, no el llama.cpp original, y esta pensado para desplegar un MoE de 35B en dos tarjetas de 16 GB con unos 22 GB de memoria principal adicional para la tabla de palabras por capa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos), multimodal image-text-to-text |
-| Parametros totales | 56.510.908.288 (dato de safetensors del modelo base); la model card indica 35B totales |
-| Parametros activos | 3B (segun la model card del autor) |
-| Longitud de contexto | no disponible (el sufijo "dv64k" se refiere al vocabulario del borrador MTP, no al contexto) |
-| Tipos de cuantizacion | IQ4_XS (modelo principal); Q8_0 (proyector de vision) |
+| Arquitectura | MoE (trasformer con mezcla de expertos), multimodal image-text-to-text |
+| Parametros totales | 35B (56.510.908.288 parametros en los metadatos del Hub) |
+| Parametros activos | 3B |
+| Longitud de contexto | no disponible (el ejemplo de arranque usa `-c 0`, contexto gestionado por el servidor) |
+| Tipos de cuantizacion | IQ4_XS (expertos, GPTQ), Q8_0 (tensores densos, cabeza de salida y proyector), F32 (router) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (`Qwen4-35B-A3B-Pascal-IQ4_XS.gguf` 42,5 GB; `mmproj-Qwen4-35B-A3B-Pascal-Q8_0.gguf` 0,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 35.000 millones de parametros totales y 3.000 millones activos por token, lo que reduce el coste computacional por token frente a un modelo denso del mismo tamano. Es multimodal: acepta entradas de imagen y texto y genera texto, mediante un proyector de vision separado que en esta publicacion se distribuye en Q8_0. La model card no detalla la composicion del dataset de entrenamiento, el numero de tokens vistos ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo base Qwen4-35B-A3B es un transformer con arquitectura de mezcla de expertos: 35B parametros totales con 3B activos por token. Esta cuantizacion conserva esa estructura y la adapta a Pascal mediante una mezcla de precisiones: los pesos de expertos se cuantizan a IQ4_XS con GPTQ, los tensores densos y la cabeza de salida a Q8_0, y el router se mantiene en F32 para no degradar la seleccion de expertos. Los pesos estan en un formato que aprovecha la unidad entera de 8 bits (DP4A) de las tarjetas Pascal.
 
-La innovacion principal de esta build es la decodificacion especulativa mediante un borrador MTP con vocabulario reducido a 64k tokens (dv64k). El borrador propone secuencias de tokens que el modelo principal valida en un solo paso, acelerando la generacion. Ademas, la build incluye optimizaciones especificas para GPUs Pascal y requiere un fork de llama.cpp (llama.cpp-pascal) con runtime `-lp45` o superior; no funciona con el llama.cpp upstream sin parchear. No se dispone de informacion sobre la estrategia de atencion, el tipo de positional encoding ni detalles del entrenamiento del modelo base.
+La innovacion principal del empaquetado es que la cabeza de borrador (draft head, MTP) va dentro del archivo del modelo, lo que habilita decodificacion especulativa con `--spec-type draft-mtp` en el fork llama.cpp-pascal. El proyector de imagenes se distribuye como archivo `mmproj` separado en Q8_0. Segun la model card, unos 22 GB del archivo corresponden a la tabla de palabras por capa, que permanece en memoria principal. No hay informacion disponible sobre tokens de entrenamiento, composicion del dataset ni etapas de RLHF/DPO del modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno.
-- Comprension de imagenes y respuesta en texto (image-text-to-text) mediante el proyector mmproj en Q8_0.
-- Razonamiento y generacion de codigo (capacidades heredadas del modelo base, no verificadas en esta cuantizacion).
-- Decodificacion especulativa con borrador MTP dv64k para acelerar la inferencia.
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- Soporte de plantilla de chat propia (`chat_template.jinja`).
-- Capacidades multilingues: no disponible.
+- Generacion de texto conversacional (pipeline tag `image-text-to-text`, tag `conversational`).
+- Comprension de imagenes mediante el proyector `mmproj` en Q8_0.
+- Razonamiento de varios pasos y conversaciones multi-turno, con soporte de `-np 4` para cuatro peticiones concurrentes en el ejemplo de servidor.
+- Decodificacion especulativa mediante la cabeza de borrador MTP integrada.
+- Compatible con endpoints (`endpoints_compatible` en los tags del Hub).
+- Capacidad multilingue: no disponible en la informacion proporcionada.
 - Tool calling / function calling: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue en estaciones con GPU Pascal: la build esta optimizada para GPUs de arquitectura Pascal, lo que permite reutilizar hardware antiguo (por ejemplo, Tesla P40 o GTX 1080 Ti) para servir un MoE de 35B en IQ4_XS.
-- Asistente multimodal en local: con el proyector Q8_0 se pueden procesar imagenes y mantener conversaciones sobre ellas sin depender de APIs externas, util para prototipos de accesibilidad o analisis de documentos escaneados.
-- Aceleracion de inferencia con decodificacion especulativa: el borrador MTP dv64k reduce la latencia en generacion de texto largo, adecuado para chatbots interactivos donde el tiempo por token es critico.
-- Laboratorio de pruebas de llama.cpp: sirve como banco de experimentos para validar el fork llama.cpp-pascal, comparar throughput con y sin MTP y medir el impacto de IQ4_XS en calidad.
-- Procesamiento de documentos con imagen y texto: extraccion y resumen de informacion de capturas, formularios o diagramas en entornos con requisitos de privacidad (todo en local).
-- Generacion de codigo asistida en equipos con VRAM limitada: al activar solo 3B parametros por token, el modelo puede caber en GPUs consumer y usarse en editores o pipelines de CI/CD, siempre que se valide la calidad de la cuantizacion IQ4_XS.
+- Inferencia local en GPU Pascal heredadas: despliega un MoE de 35B (3B activos) en dos Quadro P5000 de 16 GB o dos P6000 de 24 GB, con ~22 GB de RAM principal, reutilizando hardware que la mayoria de stacks actuales descartan.
+- Atencion al cliente automatizada en local: conversaciones multi-turno servidas con `llama-server` y cuatro ranuras concurrentes (`-np 4`), con la ventaja de coste marginal cero frente a APIs en la nube.
+- Analisis de documentos con imagenes: el proyector `mmproj` permite alimentar capturas, diagramas o escaneos junto al texto, util para clasificacion de tickets o extraccion de datos en flujos internos.
+- Asistentes de codigo en puesto de trabajo: los 96.0 % de coincidencia en la primera eleccion sobre datos de codigo (ver seccion de benchmarks) indican que la cuantizacion IQ4_XS degrada poco la prediccion en codigo, por lo que es viable para autocompletado y revision local.
+- Prototipado de agentes offline: el servidor expone una API compatible con endpoints y dispone de decodificacion especulativa, apto para ciclos de prompt cortos en bancos de pruebas sin conexion.
+- Investigacion en cuantizacion: el repositorio publica tablas de KLD contra BF16 sobre chats reales, codigo y Wikipedia, lo que permite usar el modelo como referencia reproducible para medir el efecto de IQ4_XS en MoE.
+- Despliegue en equipos de laboratorio con presupuesto de VRAM limitado: repartiendo capas con `-sm tensor` entre dos tarjetas, se obtiene un modelo de 35B con vision que no cabria en una sola tarjeta de 16 GB.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni de velocidad (tokens/s), y el repositorio registra cero descargas, por lo que no hay evidencia externa de rendimiento.
+Calidad de la cuantizacion (divergencia KL frente al modelo BF16 sin cuantizar; menor es mejor; contexto 8192, cache K y V en IQ4_NL):
+
+| Texto | Tokens | Archivo antiguo, media | Este archivo, media | Cambio | Mediana | Primera eleccion igual |
+|---|---|---|---|---|---|---|
+| Chats reales | 24570 | 0.0373 | 0.0321 | -14 % | 0.0034 | 94.3 % |
+| Codigo | 24570 | 0.0272 | 0.0254 | -6 % | 0.0008 | 96.0 % |
+| Wikipedia | 8190 | 0.0485 | 0.0427 | -12 % | 0.0130 | 92.4 % |
+
+Rendimiento medido (un chat, prompt de ~7.650 tokens, 400 tokens generados con la cabeza de borrador, mediana de tres respuestas tras arranque limpio):
+
+| Tarjetas | Lectura | Escritura |
+|---|---|---|
+| 2 x Quadro P6000 (24 GB, overclock) | 2.060 tokens/s | 109,3 tokens/s |
+| 2 x Quadro P5000 (16 GB, overclock) | 1.717 tokens/s | 91,2 tokens/s |
+
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K y similares) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el fichero principal pesa 40 GB en IQ4_XS; se necesita al menos esa cantidad mas overhead de contexto y KV cache, por lo que en la practica se requieren 44-48 GB de VRAM para un contexto moderado.
-- Proyector de vision: 586 MB adicionales en Q8_0.
-- GPU recomendadas: A100 80 GB, H100, RTX 6000 Ada (48 GB) o configuraciones multi-GPU. En Pascal, una Tesla P40 (24 GB) no basta para el modelo completo; harian falta al menos dos.
-- GPU consumer: no cabe en una RTX 4090 (24 GB) ni en una RTX 3090 (24 GB) con esta cuantizacion; requeriria descarga a RAM/CPU o cuantizaciones mas agresivas no publicadas.
-- Opciones de despliegue: exclusivamente llama.cpp con el fork llama.cpp-pascal (runtime `-lp45` o superior). No se garantiza compatibilidad con vLLM, TGI, Ollama ni llama.cpp upstream.
-- Latencia y throughput: no disponibles; la decodificacion especulativa MTP deberia reducirlos frente a generacion autoregresiva estandar, pero no hay cifras publicadas.
+- VRAM estimada: el archivo del modelo ocupa 42,5 GB; la model card indica que cabe en dos tarjetas de 16 GB, dejando unos 22 GB del archivo (la tabla de palabras por capa) en memoria principal.
+- Memoria principal: ~22 GB de RAM por encima de la VRAM.
+- GPU soportadas: Quadro P-series (P5000 16 GB, P6000 24 GB), GTX 10-series y Tesla P-series, es decir, arquitectura Pascal con DP4A.
+- Configuracion de referencia: 2 x Quadro P5000 con reparto por capas (`-sm tensor`, `-ngl 99`); con una sola tarjeta se omite `-sm tensor`.
+- Software obligatorio: fork `llama.cpp-pascal` (no probado ni pensado para el llama.cpp original).
+- Proyector de imagenes: archivo `mmproj` de 0,5 GB en Q8_0.
+- Latencia y throughput: 2.060 tokens/s de lectura y 109,3 tokens/s de escritura con 2 x P6000; 1.717 tokens/s y 91,2 tokens/s con 2 x P5000, segun las mediciones del autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Pascal-IQ4_XS (esta ficha) | 35B (56,5B en safetensors) | 3B | no disponible | Apache-2.0 | GGUF | Build casera para Pascal, MTP dv64k, multimodal |
-| Qwen/Qwen4-35B-A3B (base) | 35B | 3B | no disponible | Apache-2.0 | safetensors | Modelo original, sin cuantizar, multimodal |
-| Otras cuantizaciones GGUF del mismo base | 35B | 3B | no disponible | Apache-2.0 | GGUF | No se dispone de datos de builds alternativas en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Pascal-IQ4_XS (este) | 35B totales / 3B activos | no disponible | KLD 0.0321 en chats, 0.0254 en codigo; 109,3 tokens/s en 2 x P6000 | apache-2.0 | Hugging Face (GGUF) |
+| Qwen/Qwen4-35B-A3B (BF16 base) | 35B totales / 3B activos | no disponible | Referencia de la KLD (0 por definicion) | apache-2.0 | Hugging Face |
+| Qwen4-35B-A3B-Pascal-GGUF (archivo allint de diciembre 8) | 35B totales / 3B activos | no disponible | KLD 0.0373 en chats, 0.0272 en codigo | apache-2.0 | Hugging Face |
+| GGUF estandar para llama.cpp | no disponible | no disponible | no disponible | apache-2.0 (hereda del base) | Hugging Face |
 
-No se dispone de informacion sobre modelos comparables de otros fabricantes (por ejemplo, alternativas MoE de tamano similar) en la documentacion proporcionada.
+La comparativa se limita a variantes del propio modelo base porque la informacion disponible no incluye otros modelos de la misma categoria. La diferencia clave frente al archivo allint anterior es una reduccion de KLD del 14 % en chats, 6 % en codigo y 12 % en Wikipedia.
 
 ## Limitaciones y advertencias
 
-- Build casera sin benchmarks ni descargas: no hay evidencia de calidad tras la cuantizacion IQ4_XS ni de estabilidad del fork.
-- Dependencia de un fork no oficial de llama.cpp (llama.cpp-pascal, runtime `-lp45` o superior); no funciona con llama.cpp upstream, lo que complica el mantenimiento y la integracion en produccion.
-- Discrepancia en el numero de parametros: la model card indica 35B totales, mientras que el dato de safetensors del modelo base refleja 56,5B; conviene verificar antes de dimensionar hardware.
-- El sufijo "dv64k" se refiere al vocabulario del borrador MTP, no a la ventana de contexto; la longitud de contexto real no esta documentada.
-- Riesgo de alucinacion inherente a los modelos generativos, agravado por la cuantizacion a 4 bits.
-- Idiomas soportados no documentados; el rendimiento en castellano no esta verificado.
-- Licencia Apache-2.0 permite uso comercial, pero el fork de llama.cpp y las optimizaciones Pascal deben revisarse por separado.
-- Requiere al menos 44-48 GB de VRAM en la practica, lo que excluye GPUs consumer de 24 GB.
-- Sin garantias de soporte, actualizaciones ni correccion de errores por parte del autor.
+- Solo funciona con el fork `llama.cpp-pascal`; la model card indica explicitamente que no esta pensado ni probado con el llama.cpp original.
+- Requiere hardware Pascal (DP4A) para el formato de pesos; en otras arquitecturas no hay garantia de compatibilidad.
+- Necesita ~22 GB de RAM principal adicionales a la VRAM, lo que descarta equipos con memoria del sistema ajustada.
+- La cuantizacion IQ4_XS introduce divergencia respecto a BF16: la mediana de KLD en Wikipedia es 0.0130 y solo el 92,4 % de las primeras elecciones coinciden con el modelo original.
+- La longitud de contexto no esta declarada en la informacion disponible y el ejemplo de arranque usa `-c 0`; debe fijarse explicitamente.
+- Los datos de velocidad se midieron con tarjetas overclockeadas y un prompt concreto; la propia model card advierte de que la velocidad de escritura depende del texto.
+- No hay informacion sobre sesgos, idiomas soportados ni riesgo de alucinacion medido para esta variante.
+- Licencia Apache-2.0 heredada del modelo base: permite uso comercial, pero las condiciones del modelo base Qwen4-35B-A3B deben verificarse por separado.
+- El repositorio tiene 958 descargas y 2 likes, con ultima actualizacion el 2026-12-27: es una cuantizacion reciente y con poca validacion externa.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Alex-CT/Qwen4-35B-A3B-Pascal-IQ4_XS-dv64k-GGUF
+- Modelo en Hugging Face: https://huggingface.co/Alex-CT/Qwen4-35B-A3B-Pascal-IQ4_XS-dv64k-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Fork de llama.cpp: https://github.com/AlexSkellington/llama.cpp-pascal
+- Fork requerido de llama.cpp: https://github.com/AlexSkellington/llama.cpp-pascal

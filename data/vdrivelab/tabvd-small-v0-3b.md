@@ -2,98 +2,90 @@
 
 ## Resumen
 
-`vdrivelab/tabvd-small-v0.3b` es un modelo publicado en Hugging Face por el autor vdrivelab, con identificador de repositorio que sugiere un modelo de la familia "tabvd" en su variante "small" y version 0.3b. La model card asociada no contiene ninguna descripcion funcional del modelo: unicamente la declaracion de licencia `openmdw-1.1`.
+TabVD-Small-v0.3b es un modelo fundacional tabular de aprendizaje en contexto (in-context learning) desarrollado por VDrive Lab, firmado por Kien Tran, Linh Le, Phong Vo, An Pham y Duc Nguyen. Predice filas de una tabla a partir de un conjunto de filas etiquetadas de la misma tabla: las filas etiquetadas se pasan a la red como contexto junto con las filas a predecir, sin entrenamiento ni ajuste fino sobre los datos del usuario.
 
-No hay informacion publicada sobre arquitectura, numero de parametros, datos de entrenamiento, tokenizador ni idiomas soportados. El modelo no registra descargas ni "likes" en el momento de la consulta (0 descargas, 0 likes), por lo que no existe evidencia empirica de uso ni validacion por parte de la comunidad.
+Con 27,5 millones de parámetros, una única red resuelve dos tareas: clasificación con hasta 32 clases y regresión mediante 999 cuantiles de la distribución predictiva. La arquitectura es un transformer tabular basado en el tronco de Kumo Tabular en su tamaño pequeño, con atención normalizada QK sobre columnas y filas y atención inducida sobre las filas de contexto. Es el primer modelo publicado de la familia TabVD.
 
-Su relevancia actual es muy limitada: se trata de un repositorio recien creado (25 de diciembre de 2026) y modificado en la misma fecha, sin pipeline declarado, sin tags de tarea y sin documentacion. Debe tratarse como un artefacto experimental o incompleto hasta que el autor publique una model card con especificaciones.
+Es relevante porque propone un flujo de trabajo alternativo para datos tabulares: en lugar de entrenar un modelo por tabla, se reutiliza una red fija y se aportan ejemplos etiquetados en tiempo de inferencia. La licencia restringe su uso a investigación, docencia, pruebas, evaluación y benchmarking.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el ID sugiere la variante "small" y la version "v0.3b", sin confirmar) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | openmdw-1.1 |
-| Formato de pesos | no disponible |
+| Arquitectura | Transformer tabular (`tabvd_v0_3b`), tronco compartido con atención QK-normalizada sobre columnas y filas y atención inducida sobre filas de contexto |
+| Parametros totales | 27.463.376 (archivo con 27.463.488 valores: 332 tensores float32 y una constante compartida de 16 valores almacenada 8 veces) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible en la información proporcionada (el contexto lo forman las filas etiquetadas pasadas en `fit`) |
+| Tipos de cuantizacion | No disponible; los pesos se distribuyen en float32 y la inferencia usa autocast bfloat16 en CUDA y float32 en CPU |
+| Idiomas soportados | No aplica (modelo tabular, no de texto); no disponibles |
+| Licencia | `tabvd-small-v0.3b-model-weights-license` (campo `license: other`); uso permitido para investigación, docencia, pruebas, evaluación y benchmarking, no para uso comercial ni en producción sin acuerdo separado |
+| Formato de pesos | safetensors (`tabvd-small-v0.3b.safetensors`, 109.893.792 bytes, SHA-256 `72bd7a703003d61ba149d593560b685613dd169ef936b6db87e14f706b505050`) |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La model card no describe la arquitectura: no se indica si es un transformer denso, un modelo MoE, una arquitectura hibrida ni las dimensiones de las capas. Tampoco hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineamiento, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal.
+La red parte del transformer tabular de NVIDIA `structured-data-models` (Kumo Tabular) en su tamaño pequeño: utiliza atención con normalización QK sobre las columnas y las filas de la tabla y atención inducida sobre las filas de contexto. Un único tronco es compartido por las dos tareas, con una lectura por atención sobre las etiquetas de las filas de contexto: identificadores de clase para clasificación y 100 bins de los objetivos de contexto para regresión. La lectura se basa en el decodificador de muchas clases de TabPFN-3.5. No se usan los pesos publicados de Kumo Tabular.
 
-El repositorio contiene unicamente la interfaz YAML de la licencia `openmdw-1.1`, sin texto adicional. No se han publicado hiperparametros, el tokenizador ni el recipe de entrenamiento.
+El entrenamiento se realizó sobre tablas sintéticas. La model card no detalla el número de tokens, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO (no disponibles). La inferencia por defecto replica la receta de Kumo Tabular de `structured-data-models`: un ensamble de 8 miembros ejecutados secuencialmente, lo que multiplica por 8 el coste de una pasada simple; con `recipe=None` se realiza una única pasada sobre las características crudas.
 
 ## Capacidades
 
-No disponible. No hay datos que permitan afirmar capacidades especificas:
-
-- Generacion de texto: no disponible.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Vision o audio: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes o razonamiento multi-paso: no disponible.
-- Capacidades multilingues: los idiomas no estan declarados en la model card.
-- Modo de razonamiento extendido: no disponible.
-
-La unica etiqueta funcional presente en el repositorio es `region:us`, que indica la region de almacenamiento y no una capacidad del modelo.
+- Clasificación tabular con hasta 32 clases, devolviendo probabilidades por clase (`predict_proba`).
+- Regresión tabular con 999 cuantiles de la distribución predictiva (`predict_quantiles`); `predict` devuelve la media.
+- Aprendizaje en contexto: no requiere entrenamiento ni ajuste fino sobre los datos del usuario; `fit` almacena las filas etiquetadas como contexto y la red ejecuta la predicción en `predict`.
+- Soporte de columnas numéricas y categóricas (estas como códigos enteros no negativos mediante `cat_idx`), y de valores faltantes representados como NaN.
+- Tronco único compartido para clasificación y regresión.
+- No soporta texto libre, fechas ni imágenes: estas columnas deben codificarse previamente.
 
 ## Casos de uso
 
-Al carecer de model card, benchmarks y pipeline declarado, no es posible documentar casos de uso con garantias. Los siguientes escenarios son unicamente hipotesis que necesitarian validacion previa:
-
-- Evaluacion experimental de arquitectura: el modelo podria servir como objeto de estudio para analizar el comportamiento de una variante "small" de la familia tabvd, siempre que el autor publique la arquitectura.
-- Pruebas de integracion de licencias: si el objetivo es verificar el cumplimiento de `openmdw-1.1` en un pipeline interno, el repositorio sirve como caso de prueba.
-- Reproduccion de experimentos: no aplica sin recipe de entrenamiento publicado.
-- Despliegue en produccion: no recomendable sin especificaciones y evaluacion.
-- Fine-tuning: no recomendable sin conocer el formato de pesos, el tokenizador y la naturaleza del modelo.
-- Atencion al cliente, generacion de codigo o analisis tabular: no se puede evaluar la idoneidad sin datos tecnicos.
+- Evaluación rápida de modelos tabulares en investigación: con `tabvd.TabVDClassifier` o `tabvd.TabVDRegressor` se obtienen predicciones sobre una tabla sin entrenar, útil para comparar contra baselines de gradient boosting en el mismo conjunto.
+- Pruebas de concepto de clasificación multiclase (hasta 32 clases): se pasan filas etiquetadas en `fit` y se obtienen probabilidades en `predict_proba` para análisis de confianza.
+- Regresión con cuantiles en análisis exploratorio: `predict_quantiles` devuelve 999 cuantiles que permiten estimar intervalos de incertidumbre sobre la escala estandarizada de y y convertirlos a la escala original con `y_scale_` y `y_mean_`.
+- Docencia universitaria: muestra el paradigma de aprendizaje en contexto aplicado a tablas, con requisitos ligeros (PyTorch 2.7 y un archivo de 0,1 GB).
+- Benchmarking reproducible: la model card documenta la configuración de referencia (ensamble de 8 miembros) y el SHA-256 de los pesos para repetir comparaciones.
+- Prototipado interno sobre tablas con valores faltantes: la red admite NaN directamente, lo que evita pipelines de imputación en fases preliminares.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-No hay datos de MMLU, HumanEval, GSM8K, MT-Bench, ni de ninguna otra suite de evaluacion, ni comparaciones con modelos similares.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona que el modelo fue evaluado sobre un benchmark, pero no incluye las cifras en el texto proporcionado.
 
 ## Requisitos de hardware
 
-No disponibles. Con la informacion publicada no es posible estimar requisitos de hardware:
-
-- VRAM estimada: no disponible, al desconocerse el numero de parametros reales.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI, transformers): no disponible, al no declararse arquitectura ni formato de pesos.
-- Latencia y throughput: no disponibles.
-
-Existe un indicio debil en el nombre ("small", "v0.3b") que podria apuntar a un modelo de pequeno tamano, pero no hay confirmacion del autor ni pesos verificables en la model card.
+- VRAM estimada: los pesos ocupan unos 0,1 GB; con 27,5 M de parámetros la memoria de trabajo depende del número de filas en contexto y del tamaño de la tabla, datos no disponibles.
+- GPU recomendadas: no se especifican modelos concretos; se recomienda una GPU CUDA y la inferencia se ejecuta con autocast bfloat16.
+- Ejecución en GPU de consumo: viable por tamaño (0,1 GB de pesos), pero el ensamble por defecto de 8 miembros multiplica por 8 el coste por predicción.
+- CPU: soportada en float32 para tablas pequeñas.
+- Despliegue: paquete `tabvd` (versión 0.2.0 o superior) con Python 3.11+ (benchmarked en 3.12), PyTorch 2.7+, `numpy`, `safetensors` y `huggingface_hub`; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; solo se indica que una predicción tarda aproximadamente 8 veces lo que una pasada simple con el ensamble por defecto.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse la arquitectura, el tamano ni la tarea del modelo, no es posible identificar alternativas comparables ni construir una tabla comparativa con datos verificables.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| vdrivelab/tabvd-small-v0.3b | no disponible | no disponible | openmdw-1.1 | Hugging Face, 0 descargas |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| TabVD-Small-v0.3b | 27,46 M | No disponible | No publicado | Uso no comercial sin acuerdo | Hugging Face, paquete `tabvd` |
+| Kumo Tabular (NVIDIA) | No disponible | No disponible | No disponible | Apache-2.0 (según la referencia a `structured-data-models`) | `nvidia/Kumo-Tabular` |
+| TabPFN (Prior Labs) | No disponible | No disponible | No disponible | No disponible | `PriorLabs/TabPFN` |
+| TabICL (Soda team, Inria) | No disponible | No disponible | No disponible | No disponible | `soda-inria/tabicl` |
+| TabFM (Google) | No disponible | No disponible | No disponible | No disponible | `google-research/tabfm` |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay informacion sobre arquitectura, entrenamiento ni evaluacion; cualquier uso en produccion carece de base tecnica.
-- Sin evidencia de uso: 0 descargas y 0 likes, lo que sugiere que el repositorio no ha sido validado por la comunidad.
-- Riesgo de alucinacion desconocido: al no existir evaluaciones, no se puede caracterizar el comportamiento generativo ni la fidelidad factual.
-- Sesgos desconocidos: se desconocen los datos de entrenamiento, por lo que no es posible evaluar sesgos demograficos, linguisticos o de dominio.
-- Idiomas no declarados: no hay campo `languages` en el YAML, por lo que no se garantiza cobertura multilingue.
-- Licencia `openmdw-1.1`: es una licencia de modelo abierto cuyos terminos concretos deben revisarse antes de cualquier uso comercial; la model card no incluye texto explicativo ni resumen de restricciones.
-- Sin pipeline ni tags de tarea: el repositorio no declara si es texto a texto, clasificacion, embeddings u otra modalidad.
-- Riesgo de seguridad: no hay informacion sobre guardrails, filtros ni evaluaciones de robustez.
+- Licencia: no permite uso comercial ni en producción sin acuerdo separado; restringida a investigación, docencia, pruebas, evaluación y benchmarking.
+- Clasificación limitada a un máximo de 32 clases.
+- Regresión: no adecuada para objetivos fuera del rango de las filas etiquetadas, por ejemplo tendencias que requieran extrapolación.
+- No admite texto libre, fechas ni imágenes; es necesario codificar esas columnas como números o códigos de categoría.
+- Sesgos: la model card no informa ninguna evaluación de equidad ni de comportamiento bajo cambio de distribución; recomienda verificar las predicciones sobre los propios datos.
+- Riesgo de alucinación en el sentido de predicciones poco fiables fuera de la distribución de las filas de contexto: sin evaluación publicada, no disponible.
+- Entrenado sobre tablas sintéticas, lo que puede introducir un sesgo de dominio respecto a datos reales.
+- Idiomas: no aplica al ser un modelo tabular.
+- Coste de inferencia: el ensamble por defecto de 8 miembros multiplica por 8 el tiempo por predicción.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/vdrivelab/tabvd-small-v0.3b
-- Licencia OpenMDW 1.1: no se han encontrado enlaces publicados en la model card
-- Paper, blog, repositorio de codigo o demo: no disponibles
-- Perfil del autor: https://huggingface.co/vdrivelab
+- Hugging Face: https://huggingface.co/vdrivelab/tabvd-small-v0.3b
+- Paquete `tabvd`: https://github.com/VDriveLab/tabvd
+- structured-data-models (NVIDIA): https://github.com/NVIDIA/structured-data-models
+- Kumo Tabular: https://huggingface.co/nvidia/Kumo-Tabular
+- TabPFN: https://github.com/PriorLabs/TabPFN
+- TabFM: https://github.com/google-research/tabfm
+- TabICL: https://github.com/soda-inria/tabicl

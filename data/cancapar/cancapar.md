@@ -2,96 +2,110 @@
 
 ## Resumen
 
-Çapar es una conversión a OpenVINO en precisión int8 del modelo de embeddings `BILGEM-AI/Bilge-embedding-1B`, desarrollado por TÜBİTAK BİLGEM y adaptado por el abogado Bayram Can Çapar para su sistema de búsqueda jurídica `hukuk-mcp` sobre derecho turco. Se trata de un modelo de similitud de frases (pipeline `sentence-similarity`) que se utiliza para ordenar sentencias y resoluciones judiciales candidatas a partir de la descripción de un caso, no para generar texto ni para dar asesoramiento legal.
+Cancapar/cancapar es un repositorio que contiene una versión cuantizada a int8 y convertida a OpenVINO del modelo de embeddings `BILGEM-AI/Bilge-embedding-1B`, desarrollado originalmente por TÜBİTAK BİLGEM. Está pensado para un sistema de búsqueda jurídica en turco (hukuk-mcp), creado por el abogado Bayram Can Çapar, que permite localizar sentencias y normativa relevantes a partir de descripciones de casos en lenguaje natural.
 
-La relevancia de esta ficha es acotada: el repositorio tiene 0 descargas y 0 "likes" en el momento de la consulta, no es una publicación oficial de TÜBİTAK y su propio autor declara que solo se ha probado para ordenar resoluciones candidatas en búsqueda jurídica. En una evaluación de 48 casos, la resolución buscada entró en el top 10 en 29 ocasiones con este modelo, frente a 26 con el modelo pequeño de referencia.
+El modelo es un encoder de embeddings de 1.000 millones de parámetros orientado a similitud semántica de frases en turco, con especial foco en el dominio legal. La conversión no implica reentrenamiento: los pesos de PyTorch se han transformado a formato OpenVINO y cuantizado a 8 bits enteros (`int8.xml`/`int8.bin`), manteniendo el `tokenizer.json` original sin cambios.
 
-El interés técnico está en que muestra un flujo de cuantización de un modelo de embeddings de 1B parámetros a int8 para inferencia en CPU con OpenVINO, con verificación de hashes de los ficheros convertidos (`donusum.json`), pensado para ejecutarse en un portátil con gráfica integrada Intel.
+La relevancia de esta publicación es doble: por un lado, ofrece un pipeline de embeddings jurídicos en turco listo para desplegar en equipos con GPU Intel integrada mediante OpenVINO; por otro, documenta de forma transparente los límites de rendimiento (48 casos evaluados, recuperando la sentencia buscada en el top-10 en 29 casos frente a 26 de un modelo alternativo). El repositorio incluye además un segundo modelo (`e5-hukuk`) bajo licencia MIT, basado en `intfloat/multilingual-e5-small` y entrenado específicamente para derecho turco.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de embeddings (derivada de `BILGEM-AI/Bilge-embedding-1B`); detalles internos no disponibles |
-| Parametros totales | 1B (según el nombre del modelo base; recuento exacto no disponible) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer encoder (modelo de embeddings de frases, derivado de BILGEM-AI/Bilge-embedding-1B) |
+| Parametros totales | 1B (según el nombre del modelo base; no disponible el desglose exacto) |
+| Parametros activos | No disponible (no es un MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | int8 (ficheros `int8.xml` e `int8.bin`) |
-| Idiomas soportados | Turco (`tr`) |
-| Licencia | `bilge-community-1.0` (TÜBİTAK Bilge Community License) |
-| Formato de pesos | OpenVINO IR (`.xml` + `.bin`); tokenizer en `tokenizer.json` sin cambios respecto al original |
-
-Datos adicionales del repositorio: tamaño de 1.3 GB, librería `openvino`, pipeline `sentence-similarity`, commit de origen `fe80faa4a8fbf0844916e9e6933da7984f9ec229`.
+| Tipos de cuantizacion | int8 (OpenVINO) |
+| Idiomas soportados | Turco (tr) |
+| Licencia | bilge-community-1.0 (otros términos; véase LICENSE/NOTICE/TRADEMARK.md) |
+| Formato de pesos | OpenVINO IR (`int8.xml`, `int8.bin`); tokenizer en `tokenizer.json` |
+| Pipeline | sentence-similarity |
+| Librería | openvino |
+| Base model | BILGEM-AI/Bilge-embedding-1B |
+| Relación con base model | Cuantizado (no reentrenado) |
+| Tamaño del repositorio | 1.8 GB |
+| Modelo base (referencia) | Commit fe80faa4a8fbf0844916e9e6933da7984f9ec229 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una conversión, no un reentrenamiento: los pesos PyTorch de `BILGEM-AI/Bilge-embedding-1B` se transformaron a formato OpenVINO y se redujeron a entero de 8 bits, manteniendo el `tokenizer.json` original. La herramienta de conversión es `tools/bilge_cevir.py`, publicada en el repositorio de GitHub del autor, y las sumas de verificación de los ficheros resultantes se guardan en `donusum.json`, que el programa comprueba al arrancar.
+El modelo es un encoder tipo transformer entrenado para generar embeddings de frases con los que calcular similitud semántica; se emplea para recuperar y ordenar documentos jurídicos por relevancia respecto a una consulta en lenguaje natural. El repositorio no entrena el modelo: parte de los pesos originales de `BILGEM-AI/Bilge-embedding-1B` (commit `fe80faa4`) y los convierte a OpenVINO con cuantización int8 mediante la herramienta `tools/bilge_cevir.py`. El tokenizador no se ha modificado.
 
-No se dispone de información sobre la arquitectura interna exacta del modelo base (número de capas, dimensiones de atención, si emplea atención lineal o decodificación especulativa), ni sobre el número de tokens de entrenamiento, la composición del dataset o si hubo fases de RLHF o DPO. Tampoco se documenta el procedimiento de cuantización (por ejemplo, calibración con un conjunto de datos representativo) más allá de la indicación de que se trata de una reducción a int8.
+No hay información disponible sobre el volumen de tokens de entrenamiento, la composición del corpus, ni sobre posibles etapas de ajuste (RLHF, DPO u otras). Tampoco se documentan innovaciones técnicas propias del repo: la aportación se limita a la conversión de formato, la cuantización y el empaquetado para uso local en equipos con GPU Intel mediante OpenVINO. Los resúmenes de ficheros se verifican en tiempo de ejecución con `donusum.json`.
+
+El repositorio incluye además un segundo modelo, `e5-hukuk`, entrenado específicamente para derecho turco sobre `intfloat/multilingual-e5-small` y distribuido con licencia MIT. Su documentación detalla el entrenamiento y las mediciones y es independiente de la parte derivada de BİLGE.
 
 ## Capacidades
 
-- Generación de embeddings de frases para similitud semántica y recuperación (retrieval) en turco.
-- Ordenación (reranking) de documentos candidatos, en concreto resoluciones judiciales turcas.
-- Búsqueda semántica sobre textos legales descritos en lenguaje natural, sin necesidad de citar términos exactos.
-- Integración con flujos de tool calling a nivel de sistema: el modelo se invoca desde el servidor MCP `hukuk-mcp` conectado a Claude Desktop o Claude Code, no mediante function calling propio del modelo.
-- Capacidades multilingües: no disponibles; el único idioma declarado es el turco.
-- No tiene modo de razonamiento (etiquetas think), visión, audio ni generación de texto libre.
+- Generación de embeddings de texto en turco para similitud semántica de frases.
+- Búsqueda y recuperación de documentos jurídicos (sentencias, normativa) por relevancia semántica.
+- Ordenación de candidatos recuperados dentro de un pipeline de RAG jurídico.
+- Integración con el sistema hukuk-mcp, que se conecta a asistentes como Claude Code, ChatGPT/Codex o Gemini CLI mediante MCP.
+- Ejecución en CPU/GPU Intel con OpenVINO, sin necesidad de GPUs de centro de datos.
+- Soporte de un modelo auxiliar `e5-hukuk` multilingüe (derivado de multilingual-e5-small) para el mismo dominio legal.
+- No soporta (según la model card): generación de texto, razonamiento, código, matemáticas, visión, tool calling propio ni capacidades de agente. No es un modelo de chat.
 
 ## Casos de uso
 
-- Búsqueda de jurisprudencia por descripción de caso: el usuario describe un conflicto (por ejemplo, filtraciones de agua entre pisos) y el modelo embebe la consulta para recuperar y ordenar resoluciones del Tribunal de Casación turco (Yargıtay) semánticamente cercanas, sin necesidad de conocer los términos jurídicos exactos.
-- Asistencia a abogados en fase de documentación: dado un supuesto de hecho, obtener un top 10 de sentencias candidatas que después el profesional revisa y verifica manualmente, tal como propone la guía de uso del autor.
-- Integración como herramienta MCP en Claude Desktop: el archivo `hukuk-mcp.mcpb` se instala como extensión y el modelo se descarga automáticamente si el equipo tiene gráfica Intel; el asistente invoca la búsqueda durante una conversación multi-turno.
-- Automatización del flujo de trabajo en Claude Code: instalación en una línea para entornos de desarrollo que necesiten consultar el archivo de resoluciones desde la línea de comandos.
-- Indexación de un archivo documental propio: generar embeddings int8 con OpenVINO y almacenarlos en un índice vectorial para búsqueda interna de un despacho sobre un corpus jurídico turco acotado.
-- Despliegue en equipos sin GPU dedicada: la versión int8 en OpenVINO permite ejecutar el modelo en CPU o en gráficas integradas Intel, lo que encaja en estaciones de trabajo de despachos o portátiles.
+- Recuperación de sentencias en un asistente jurídico: dado un relato de caso descrito en lenguaje natural, el sistema genera el embedding de la consulta y ordena sentencias candidatas; el modelo se ha probado precisamente para colocar la sentencia buscada entre las 10 primeras.
+- Búsqueda semántica sobre un archivo de decisiones judiciales: el modelo embebe cada documento y las consultas, y un índice vectorial sirve resultados ordenados.
+- RAG jurídico para despachos y abogados: los fragmentos recuperados se pasan a un LLM generador para responder con citas verificables.
+- Despliegue en equipos de abogados sin GPU de gama alta: la versión int8 en OpenVINO está diseñada para ejecutarse en portátiles con gráfica Intel integrada.
+- Integración con asistentes conversacionales vía MCP: el sistema `hukuk-mcp` se instala como extensión en Claude Desktop y permite consultar el archivo de sentencias desde la conversación.
+- Búsqueda de normativa y expedientes internos: el modelo sirve para ordenar cualquier corpus documental en turco donde la coincidencia léxica exacta sea insuficiente.
+- Clasificación de similitud entre documentos legales: comparación de reclamaciones, contratos o escritos para detectar duplicados o precedentes análogos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSMM8K, MTEB, etc.) en la información disponible. El único dato cuantitativo aportado por el autor es una evaluación interna:
+La model card reporta una única medición interna sobre 48 casos de consulta jurídica:
 
-| Metrica | Modelo pequeno de referencia | Este modelo (int8) |
+| Modelo | Casos evaluados | Sentencia objetivo en top-10 |
 |---|---|---|
-| Resolucion buscada en el top 10 (48 casos) | 26 | 29 |
+| Cancapar (este modelo, int8 OpenVINO) | 48 | 29 |
+| Modelo pequeño `e5-hukuk` | 48 | 26 |
 
-Este resultado corresponde a una tarea de recuperación de resoluciones judiciales turcas descrita parcialmente ("48 olaylık ölçüm"), sin especificar el conjunto de evaluación ni el modelo pequeño comparado.
+No se han publicado otros resultados de benchmarks (MMLU, MTEB, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. Por el tamaño del repositorio (1.3 GB) y el modelo base de 1B parámetros en int8, el uso de memoria esperable se sitúa en el orden de 1 a 2 GB, pero no hay cifra oficial.
-- GPU recomendadas: no se indican GPU discretas; el autor menciona explícitamente gráficas integradas Intel como destino de ejecución.
-- GPU de consumo: el despliegue está orientado a CPU/GPU integrada Intel mediante OpenVINO; no se documenta compatibilidad con CUDA ni con GPUs de consumo NVIDIA.
-- Opciones de despliegue: OpenVINO (librería declarada en la model card) y, a nivel de aplicación, el servidor MCP `hukuk-mcp` con instalación mediante el paquete `hukuk-mcp.mcpb`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM/RAM estimada: el repositorio ocupa 1.8 GB y los pesos int8 representan aproximadamente la mitad de los 1B parámetros (en torno a 1 GB en disco para `int8.bin`), más los requisitos de runtime de OpenVINO.
+- GPU recomendadas: el autor indica que el modelo BİLGE se descarga automáticamente en equipos con gráfica Intel integrada; no se especifican modelos concretos.
+- No se documenta compatibilidad con GPU NVIDIA de gama consumer del tipo RTX 4090 ni con aceleradores A100/H100; el formato OpenVINO está orientado a hardware Intel.
+- Opciones de despliegue: OpenVINO Runtime (librería `openvino`), e integración indirecta a través del proyecto hukuk-mcp. No se proporcionan scripts para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idioma | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (top-10, 48 casos) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Cancapar/cancapar (este) | 1B (int8, OpenVINO) | No disponible | Turco | `bilge-community-1.0` | HF, 0 descargas |
-| BILGEM-AI/Bilge-embedding-1B | 1B | No disponible | Turco | No disponible en esta ficha (ver ficha del modelo base) | HF |
-| Modelo pequeno de referencia del autor | No disponible | No disponible | Turco | No disponible | No disponible |
+| Cancapar/cancapar (Bilge-embedding-1B int8 OpenVINO) | 1B | No disponible | 29 | bilge-community-1.0 (otros) | Hugging Face |
+| Cancapar/cancapar/e5-hukuk (intfloat/multilingual-e5-small) | No disponible (modelo small) | No disponible | 26 | MIT | Hugging Face |
+| BILGEM-AI/Bilge-embedding-1B (original) | 1B | No disponible | No disponible | bilge-community-1.0 | Hugging Face |
 
-No se dispone de datos para comparar con otros modelos de embeddings jurídicos en turco (por ejemplo, variantes multilingües tipo E5 o BGE) más allá de lo indicado: este modelo es una versión cuantizada del original y la única ventaja documentada frente al modelo pequeño de referencia es 29 frente a 26 aciertos en el top 10 sobre 48 casos.
+Los datos de comparación con otros modelos de embeddings turcos (por ejemplo, los de la familia multilingual-e5 en su versión original) no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; no se documenta análisis de sesgo.
-- Riesgo de alucinación: el modelo no genera texto, por lo que no produce alucinaciones en sentido estricto, pero sí puede ordenar como relevantes resoluciones que no lo sean; el propio autor indica que no da asesoramiento jurídico y que las referencias deben verificarse.
-- Limitación de uso explícita: solo se ha probado para ordenar resoluciones candidatas en búsqueda jurídica turca; usarlo fuera de ese dominio no está validado.
-- Idioma: únicamente turco.
-- Licencia: `bilge-community-1.0` de TÜBİTAK, con ficheros `LICENSE`, `NOTICE` y `TRADEMARK.md`; implica condiciones de uso y marca que hay que revisar antes de emplearlo comercialmente. El código `hukuk-mcp` tiene licencia MIT y su titularidad es de Bayram Can Çapar; los pesos originales son de TÜBİTAK.
-- Aviso de no afiliación: el autor declara expresamente que no es una publicación oficial de TÜBİTAK y que la institución no ha preparado, supervisado ni aprobado esta conversión.
-- Fecha de publicación reciente en el repositorio (25 de diciembre de 2026) y ausencia total de descargas e interacciones: no hay validación externa.
-- No hay datos de contexto máximo, por lo que documentos largos pueden requerir truncado a una longitud desconocida.
+- El modelo está explícitamente restringido en la model card a ordenar candidatos en búsqueda jurídica; no está entrenado ni validado para otras tareas.
+- No genera texto ni ofrece asesoramiento jurídico; no es un modelo de chat ni un LLM generativo.
+- Solo soporta turco; cualquier otra lengua queda fuera del alcance documentado.
+- Los resultados de recuperación son discretos: en el 60% de los 48 casos evaluados (29/48) la sentencia objetivo entra en el top-10 con este modelo.
+- Licencia `bilge-community-1.0` con condiciones propias (LICENSE, NOTICE, TRADEMARK.md): antes de uso comercial hay que revisar sus términos; la marca TÜBİTAK queda fuera de la cesión.
+- El autor aclara que no es una publicación oficial de TÜBİTAK y que TÜBİTAK no ha preparado, revisado ni aprobado la conversión.
+- El modelo base original tiene una fecha de commit concreta (`fe80faa4`); actualizaciones posteriores del original no se reflejan en este repo.
+- La cuantización int8 puede introducir pérdida de calidad respecto al modelo original en PyTorch; no se ha publicado una comparación directa entre ambos.
+- Riesgo de alucinación: no aplica en el sentido de LLM generativo, pero un ranking incorrecto puede llevar a citar sentencias no pertinentes si el pipeline no incluye verificación adicional.
+- Dependencia de OpenVINO Runtime y de hardware Intel para un despliegue óptimo; no se documentan alternativas de runtime.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Cancapar/cancapar
+- Hugging Face del modelo: https://huggingface.co/Cancapar/cancapar
+- Repositorio del sistema hukuk-mcp: https://github.com/bcancapar-spec/cancapar
+- Guía de instalación: https://github.com/bcancapar-spec/cancapar/blob/main/KURULUM.md
 - Modelo base: https://huggingface.co/BILGEM-AI/Bilge-embedding-1B
-- Repositorio hukuk-mcp: https://github.com/bcancapar-spec/cancapar
-- Lanzamiento del paquete MCP: https://github.com/bcancapar-spec/cancapar/releases/latest/download/hukuk-mcp.mcpb
-- Script de conversión: https://github.com/bcancapar-spec/cancapar/blob/main/tools/bilge_cevir.py
-- Licencia Bilge: https://bilge.gov.tr/license
+- Modelo auxiliar `e5-hukuk`: https://huggingface.co/Cancapar/cancapar/tree/main/e5-hukuk
+- Documentación de `e5-hukuk`: https://huggingface.co/Cancapar/cancapar/blob/main/e5-hukuk/README.md
+- Herramienta de conversión: https://github.com/bcancapar-spec/cancapar/blob/main/tools/bilge_cevir.py
+- Extensión MCP (última release): https://github.com/bcancapar-spec/cancapar/releases/latest/download/hukuk-mcp.mcpb
+- Licencia BİLGE: https://bilge.gov.tr/license
 - Claude Desktop: https://claude.com/download

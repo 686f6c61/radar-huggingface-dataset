@@ -2,49 +2,47 @@
 
 ## Resumen
 
-`mradermacher/tinux-small-1.5b-GGUF` es un repositorio de cuantizaciones estáticas en formato GGUF del modelo `tinux-small-1.5b`, publicado originalmente por el usuario `tinuxcorporationofficial` en Hugging Face. El autor del repositorio, `mradermacher`, es conocido por generar y distribuir versiones cuantizadas de modelos abiertos para su uso con llama.cpp y herramientas compatibles, de modo que puedan ejecutarse en hardware con recursos limitados.
+Este repositorio contiene las cuantizaciones estáticas en formato GGUF de tinux-small-1.5b, un modelo de lenguaje conversacional de 1.543.714.304 parámetros (aproximadamente 1,5 mil millones) publicado por tinuxcorporationofficial. Las cuantizaciones han sido generadas por mradermacher, un autor habitual en el ecosistema de cuantización GGUF, el 25 de diciembre de 2026, apenas minutos después de la publicación del modelo base original.
 
-El modelo base tiene 1.500 millones de parámetros, lo que lo sitúa en la categoría de modelos pequeños orientados a inferencia local. El repositorio ofrece múltiples niveles de cuantización (desde Q2_K hasta F16, incluyendo variantes K-quant e IQ4_XS), lo que permite ajustar el equilibrio entre calidad y consumo de memoria según el dispositivo disponible.
+El repositorio está pensado para facilitar el despliegue del modelo base en entornos con recursos limitados: ofrece desde versiones de 0,8 GB (Q2_K) hasta una versión f16 de 3,2 GB, pasando por las recomendadas Q4_K_S y Q4_K_M de 1,0 y 1,1 GB respectivamente. Con ese tamaño, el modelo cabe en GPUs de consumo muy modestas e incluso en CPU, lo que lo hace adecuado para inferencia local y prototipado rápido.
 
-La información pública del repositorio es muy escasa: no consta licencia, idiomas soportados, pipeline ni datos de entrenamiento del modelo base. La ficha se limita a documentar lo disponible y marca explícitamente como "no disponible" todo aquello que no se ha publicado.
+La relevancia de este repositorio radica en que permite utilizar el modelo base sin necesidad de herramientas de conversión propias, aunque la información pública sobre el modelo original (arquitectura, licencia, contexto, benchmarks) es muy escasa en los datos disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | 1,5 mil millones (según el nombre del modelo) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros totales | 1.543.714.304 (aprox. 1,5B) |
+| Parametros activos | no aplica / no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | inglés (según la model card); otros no disponibles |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estáticas del modelo en formato HF) |
+| Formato de pesos | GGUF (cuantizaciones estáticas), modelo base en transformers |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo base `tinux-small-1.5b`: no consta si es un transformer denso, un modelo MoE, un híbrido con capas SSM o cualquier otra variante. Tampoco hay datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO.
+No se dispone de información sobre la arquitectura del modelo original (transformer, MoE, híbrido, etc.), el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO. La model card del repositorio de cuantizaciones solo indica que se trata de "static quants" del modelo tinuxcorporationofficial/tinux-small-1.5b, es decir, cuantizaciones estáticas generadas con la versión 2 del pipeline de cuantización de mradermacher (marcado como `quantize_version: 2` y `output_tensor_quantised: 1`).
 
-El único dato técnico relevante procede de los metadatos de la cuantización: se generó con `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que indica que las cuantizaciones se produjeron a partir de los pesos en formato Hugging Face del modelo original mediante el flujo estándar de conversión a GGUF. No se indica si se omitió el componente `mmproj` (proyector multimodal), por lo que no puede confirmarse ni descartarse que el modelo base tenga capacidades de visión.
+Según los comentarios de la model card, las cuantizaciones ponderadas o con imatrix (weighted/imatrix quants) no estaban disponibles en el momento de la publicación y no hay planes confirmados de generarlas. Tampoco se incluyen cuantizaciones IQ de mayor tamaño salvo IQ4_XS. Se recomienda consultar la model card del modelo base para obtener detalles de arquitectura y entrenamiento.
 
 ## Capacidades
 
-- Generación de texto: capacidad esperable en un modelo de lenguaje de 1,5B parámetros, aunque no hay documentación que lo confirme.
-- Razonamiento y matemáticas: no disponible.
-- Generación de código: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible; no se declaran idiomas.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generación de texto en inglés, orientada a uso conversacional (la model card etiqueta el modelo base como `conversational`).
+- Compatible con endpoints (etiqueta `endpoints_compatible` en el Hub).
+- Capacidades de razonamiento, código, matemáticas, visión, tool calling o agentes: no disponibles en la información proporcionada.
+- Capacidades multilingües: solo inglés documentado; no hay datos de otros idiomas.
+- Modos especiales (thinking mode, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Inferencia local en equipos de sobremesa: al tratarse de un modelo de 1,5B parámetros en GGUF, puede ejecutarse con llama.cpp en CPU o en GPUs de gama media, lo que lo hace adecuado para prototipos y pruebas en local sin depender de la nube.
-- Despliegue en dispositivos con poca memoria: las cuantizaciones Q2_K y Q3_K reducen el peso del modelo a aproximadamente 0,6-1 GB, permitiendo ejecutarlo en Raspberry Pi, portátiles antiguos o móviles con llama.cpp.
-- Evaluación comparativa de cuantizaciones: el repositorio incluye doce variantes distintas, lo que permite medir la degradación de calidad entre F16 y Q2_K en una misma tarea y elegir el punto de equilibrio adecuado.
-- Integración en pipelines de CI/CD para pruebas de regresión: un modelo pequeño y determinista en GGUF puede usarse como generador de texto de bajo coste en tests automatizados o como modelo de referencia.
-- Chatbots de bajo consumo en entornos embebidos: si el modelo base demuestra capacidad conversacional, las cuantizaciones Q4_K_M o Q5_K_M ofrecen un compromiso razonable entre calidad y huella de memoria para asistentes locales.
-- Fines educativos y de investigación: útil para estudiar el efecto de la cuantización en modelos pequeños, comparar arquitecturas o reproducir experimentos de inferencia local sin acceso a GPUs de datacenter.
+- Inferencia local en equipos con poca VRAM: gracias a las cuantizaciones Q4_K_S (1,0 GB) y Q4_K_M (1,1 GB), el modelo puede ejecutarse en GPUs integradas o tarjetas de gama media-baja con 4-8 GB de VRAM, así como en CPU con llama.cpp u Ollama.
+- Prototipado rápido de chatbots conversacionales: el modelo está etiquetado como conversacional y en inglés, por lo que sirve para iterar sobre prompts y flujos de conversación antes de pasar a un modelo mayor.
+- Despliegue en entornos con memoria muy restringida: la versión Q2_K (0,8 GB) permite ejecutar el modelo en dispositivos con menos de 1 GB de memoria libre, útil para tests de integración o demos en contenedores pequeños.
+- Evaluación comparativa de calidad de cuantización: el repositorio ofrece doce variantes de cuantización, lo que permite medir el compromiso entre tamaño y calidad (por ejemplo, comparar Q2_K frente a Q8_0) antes de fijar una versión para producción.
+- Integración en pipelines de transformers y servidores compatibles con GGUF: el repositorio declara compatibilidad con endpoints, por lo que puede servirse mediante herramientas que consumen GGUF (llama.cpp, Ollama, entre otras) para pruebas de carga.
+- Aplicaciones de texto corto en inglés: generación de respuestas, resúmenes breves o clasificación de texto conversacional en inglés donde el coste computacional es crítico.
 
 ## Benchmarks y rendimiento
 
@@ -52,45 +50,38 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (según tamaño de 1,5B parámetros y cuantización):
-  - F16: aproximadamente 3 GB.
-  - Q8_0: aproximadamente 1,6 GB.
-  - Q6_K: aproximadamente 1,2 GB.
-  - Q5_K_M: aproximadamente 1,1 GB.
-  - Q4_K_M: aproximadamente 1,0 GB.
-  - Q3_K_M: aproximadamente 0,8 GB.
-  - Q2_K: aproximadamente 0,6 GB.
-  - IQ4_XS: aproximadamente 0,9 GB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para F16 (GTX 1650, RTX 3050, RTX 4060); para cuantizaciones Q4_K_M o inferiores basta con 2 GB de VRAM o incluso CPU.
-- Cabe en GPU de consumo: sí, en todas las cuantizaciones excepto F16 en GPUs con menos de 4 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, y cualquier runtime compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa sin conversión previa.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia (según cuantización): Q2_K ≈ 0,8 GB de pesos; Q4_K_S ≈ 1,0 GB; Q4_K_M ≈ 1,1 GB; Q8_0 ≈ 1,7 GB; f16 ≈ 3,2 GB. A ello hay que sumar la memoria del contexto KV y el overhead del runtime.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM puede ejecutar las cuantizaciones Q4 y superiores; el modelo cabe holgadamente en RTX 4090, RTX 3090, RTX 3060 o incluso iGPU recientes. En A100 o H100 el modelo está ampliamente sobredimensionado.
+- Cabe en consumer GPU: sí, en prácticamente todas las GPU de consumo actuales, y también en CPU.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier servidor compatible con GGUF; el modelo base es compatible con transformers.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo base, por lo que la comparativa se limita a aspectos estructurales frente a otros modelos de 1,5B parámetros en GGUF.
+No hay datos de rendimiento ni de licencia del modelo original que permitan una comparativa rigurosa. A continuación se indica únicamente la equivalencia de tamaño, que es la única dimensión contrastable con los datos disponibles.
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| tinux-small-1.5b (este) | 1,5B | no disponible | no disponible | GGUF | Hugging Face |
-| Qwen2.5-1.5B-Instruct | 1,5B | 32K | Apache 2.0 | GGUF, safetensors | Hugging Face |
-| SmolLM2-1.7B-Instruct | 1,7B | 8K | Apache 2.0 | GGUF, safetensors | Hugging Face |
-| Llama-3.2-1B-Instruct | 1,2B | 128K | Llama 3.2 Community | GGUF, safetensors | Hugging Face |
-
-La comparativa de rendimiento no está disponible porque no se han publicado benchmarks del modelo `tinux-small-1.5b`.
+| tinux-small-1.5b (este repo, GGUF) | ~1,5B | no disponible | no disponible | GGUF | Hugging Face |
+| Alternativas ~1,5B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no puede confirmarse si el uso comercial está permitido; es imprescindible consultar el repositorio del modelo base antes de usarlo en producción.
-- Idiomas no declarados: se desconoce si el modelo está entrenado en castellano, inglés u otros idiomas.
-- Sin benchmarks publicados: no hay evidencia objetiva de la calidad del modelo en tareas estándar.
-- Riesgo de alucinación: inherente a los modelos de lenguaje de 1,5B parámetros, que suelen tener menor fiabilidad factual que modelos de mayor tamaño.
-- Contexto desconocido: no se puede planificar su uso en tareas que requieran ventanas largas sin verificar la longitud de contexto del modelo base.
-- Cuantizaciones agresivas (Q2_K, Q3_K_S) pueden degradar notablemente la calidad; se recomienda Q4_K_M o superior para uso en producción.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere que es reciente o poco validado por la comunidad.
-- No se indica si el modelo base incluye un proyector multimodal (`mmproj`), por lo que no debe asumirse capacidad de visión.
+- La licencia del modelo no está disponible: no se puede confirmar si se permite uso comercial. Es imprescindible consultar la licencia del modelo base antes de desplegarlo en producción.
+- Solo se documenta inglés como idioma; el rendimiento en castellano u otros idiomas no está verificado.
+- No hay información sobre sesgos, riesgo de alucinación ni evaluación de seguridad del modelo.
+- El modelo base tiene apenas 1,5B de parámetros, por lo que es esperable una capacidad limitada de razonamiento y conocimiento del mundo frente a modelos de mayor tamaño (no confirmado con benchmarks).
+- Las cuantizaciones Q2_K y Q3_K_M están marcadas por el autor como de menor calidad; para producción se recomienda Q4_K_S, Q4_K_M o superiores.
+- El repositorio ocupa 14,2 GB en total porque agrupa todas las variantes; descargar solo el archivo GGUF deseado.
+- Las cuantizaciones ponderadas o con imatrix no estaban disponibles en el momento de la publicación.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/tinux-small-1.5b-GGUF
 - Modelo base: https://huggingface.co/tinuxcorporationofficial/tinux-small-1.5b
+- Página de descargas del cuantizador: https://hf.tst.eu/model#tinux-small-1.5b-GGUF
+- Peticiones de cuantización: https://huggingface.co/mradermacher/model_requests
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Sitio de nethype GmbH: https://www.nethype.de/

@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "dimpablo/oldcn",
+  "slug": "dimpablo-oldcn",
+  "author": "dimpablo",
+  "url": "https://huggingface.co/dimpablo/oldcn",
+  "created_at": "2025-09-06T22:11:26.000Z",
+  "updated_at": "2026-12-28T02:55:03.000Z",
+  "license": "bsl-1.1",
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "tensorboard",
+    "safetensors",
+    "mt5",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 3,
+  "trending_score": 0,
+  "parameters": 300176768,
+  "parameters_human": "300.2M",
+  "storage_bytes": 7208955579,
+  "storage_human": "7.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

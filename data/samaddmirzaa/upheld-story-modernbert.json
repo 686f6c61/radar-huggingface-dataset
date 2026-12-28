@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "samaddmirzaa/upheld-story-modernbert",
+  "slug": "samaddmirzaa-upheld-story-modernbert",
+  "author": "samaddmirzaa",
+  "url": "https://huggingface.co/samaddmirzaa/upheld-story-modernbert",
+  "created_at": "2026-12-27T21:24:08.000Z",
+  "updated_at": "2026-12-27T21:24:32.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "joblib",
+    "safetensors",
+    "housing",
+    "legal",
+    "uk",
+    "text-classification",
+    "en",
+    "base_model:samaddmirzaa/upheld-modernbert",
+    "base_model:finetune:samaddmirzaa/upheld-modernbert",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 149017348,
+  "parameters_human": "149.0M",
+  "storage_bytes": 671832889,
+  "storage_human": "672 MB",
+  "context_length": null,
+  "base_model": "samaddmirzaa/upheld-modernbert",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

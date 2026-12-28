@@ -2,97 +2,98 @@
 
 ## Resumen
 
-Qwen3.5-35B-A3B-hygon-FlagOS es una adaptación del modelo multimodal Qwen3.5-35B-A3B de Alibaba Cloud Qwen, publicada por la comunidad FlagRelease (Zhongzhi FlagOS) para su ejecución sobre aceleradores Hygon. El modelo original es un MoE multimodal con 35 951 822 704 parámetros totales y 3 000 millones de parámetros activos, lo que lo sitúa en la franja de modelos dispersos de gran capacidad pero coste de inferencia contenido. Incorpora soporte nativo de contextos de 262 144 tokens y una arquitectura híbrida que combina Gated Delta Networks con mezcla dispersa de expertos.
+Qwen3.5-35B-A3B-hygon-FlagOS es la variante de despliegue del modelo Qwen3.5-35B-A3B adaptada por la comunidad Zhongzhi FlagOS al hardware Hygon (aceleradores DCU). El modelo base, publicado por Alibaba Cloud Qwen, es un modelo multimodal MoE de 35.951.822.704 parámetros totales con 3.000 millones de parámetros activos y una ventana de contexto nativa de 262.144 tokens.
 
-La relevancia de esta ficha concreta no reside en el modelo base, sino en el trabajo de portabilidad: FlagOS proporciona una pila de software de sistema (FlagScale, FlagGems, FlagCX, FlagTree y vllm-plugin-fl) que permite ejecutar el mismo modelo sobre silicio Hygon con resultados cercanos a la pila nativa de NVIDIA. El repositorio incluye una imagen Docker preconfigurada y scripts de despliegue con vLLM, lo que reduce el tiempo de puesta en marcha a minutos en hardware DCU de Hygon.
+La adaptación FlagOS permite ejecutar el modelo sobre aceleradores Hygon mediante una pila de software unificada (FlagTree, FlagGems y el plugin de vLLM para FlagOS), con una imagen Docker lista para usar y scripts de inferencia preconfigurados. El propósito no es solo portar el modelo, sino ofrecer una validación de consistencia frente al stack nativo NVIDIA en benchmarks públicos de visión y razonamiento.
 
-El modelo cubre comprensión visión-lenguaje unificada (imagen y vídeo), razonamiento, generación de código y tareas de agente. La versión Hygon muestra una degradación moderada frente a la pila NVIDIA en los benchmarks publicados, un dato relevante para quien evalúe migrar cargas de trabajo a aceleradores no NVIDIA.
+Es relevante ahora porque demuestra que los modelos MoE multimodales de gran contexto pueden desplegarse sobre alternativas de silicio no NVIDIA con resultados de evaluación cercanos a la línea base original, lo que reduce la dependencia de cuota y precio de un único proveedor de GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido con Gated Delta Networks y Mixture-of-Experts disperso (qwen3_5_moe) |
-| Parametros totales | 35 951 822 704 |
-| Parametros activos | 3 000 millones (aproximado, según model card) |
-| Longitud de contexto | 262 144 tokens |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Arquitectura | MoE multimodal híbrida: Gated Delta Networks + sparse Mixture-of-Experts, con fusión temprana de tokens multimodales |
+| Parametros totales | 35.951.822.704 (~35,95B) |
+| Parametros activos | 3B (A3B) |
+| Longitud de contexto | 262.144 tokens |
+| Tipos de cuantizacion | No disponible en la información proporcionada (el despliegue documentado usa BF16) |
+| Idiomas soportados | Chino (zh), inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (tipo de modelo en Hub: qwen3_5_moe) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura híbrida que combina capas de Gated Delta Networks (un tipo de atención lineal con estado recurrente) con capas de mezcla dispersa de expertos. Esta combinación busca mantener la eficiencia computacional en contextos muy largos sin renunciar a la capacidad de representación de un transformer denso. El entrenamiento se realizó con fusión temprana de tokens multimodales, de modo que las modalidades de imagen y vídeo se integran en el mismo espacio de representación que el texto desde las primeras etapas del pipeline, habilitando comprensión visión-lenguaje unificada en lugar de un adaptador visual pospuesto.
+El modelo combina capas de Gated Delta Networks (familia de modelos de estado lineal-delta) con bloques sparse Mixture-of-Experts, de modo que el cómputo activo por token se limita a 3.000 millones de parámetros sobre un total de 35,95B. La entrada multimodal se procesa con fusión temprana de tokens, lo que permite un único tronco para texto, imagen y vídeo en lugar de codificadores separados desacoplados.
 
-La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO. Tampoco se especifican innovaciones adicionales como decodificación especulativa. La contribución técnica documentada de esta release es la integración con FlagOS: FlagGems aporta una biblioteca de operadores en Triton neutral respecto al backend, FlagTree un compilador unificado multi-chip, FlagCX una biblioteca de comunicación y FlagScale junto con vllm-plugin-fl cubren el ciclo de vida del despliegue distribuido. El resultado es un flujo "desarrollar una vez, ejecutar en cualquier acelerador" aplicado a hardware Hygon.
+No se han publicado en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. El repositorio documenta únicamente el marco de despliegue: vLLM 0.32.0 sobre DCU BW1000 × 4, dtype BF16, tensor-parallel-size 4, max-model-len 262.144, parser de razonamiento qwen3 y compilación en modo graph con cudagraph PIECEWISE para tamaños de captura de 1, 2, 4, 8, 16 y 32.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso en contextos extensos de hasta 262 144 tokens.
-- Comprensión multimodal con fusión temprana: imagen, vídeo y texto en un mismo espacio de representación.
-- Generación y razonamiento sobre código, con resultados evaluados en tareas de programación según la model card.
-- Tareas de agente y razonamiento encadenado, orientadas a flujos con múltiples llamadas y estado persistente.
-- Razonamiento matemático y científico, evaluado mediante GPQA Diamond en los benchmarks publicados.
-- Soporte de tool calling / function calling: no confirmado explícitamente en la información disponible.
-- Capacidades multilingües: no disponible el desglose de idiomas.
-- Modo thinking explícito: no confirmado en la información disponible.
+- Comprensión conjunta de texto e imagen y vídeo mediante fusión temprana de tokens multimodales.
+- Razonamiento y modo de razonamiento explícito, con parser dedicado (`--reasoning-parser qwen3`) en el servidor vLLM.
+- Generación de código y tareas de agente, según declara la model card del modelo base.
+- Contexto largo nativo de 262.144 tokens, útil para documentos extensos y conversaciones multi-turno prolongadas.
+- Multilingüe limitado a chino e inglés.
+- Despliegue con API compatible con OpenAI (`/v1/chat/completions`) para texto e imagen en base64.
+- No se documenta soporte de tool calling ni de audio en la información disponible.
 
 ## Casos de uso
 
-- Análisis de documentos largos y contratos: con 262 144 tokens de contexto, el modelo puede ingerir expedientes completos, manuales técnicos o bases de código extensas en una sola pasada sin chunking, manteniendo coherencia entre secciones distantes.
-- Inspección visual automatizada en entornos industriales: la fusión temprana de imagen y texto permite consultas del tipo "describe la anomalía en esta imagen y compárala con el vídeo del turno anterior", útil en control de calidad sobre hardware Hygon ya desplegado.
-- Asistentes de código en pipelines internos: el modelo puede integrarse en flujos de revisión de parches o generación de tests sobre repositorios grandes, aprovechando el contexto largo para incluir múltiples ficheros relacionados.
-- Agentes de investigación técnica: con razonamiento multi-paso y contexto extendido, encaja en flujos que alternan lectura de fuentes, verificación y síntesis, siempre que se valide el soporte real de tool calling en la implementación desplegada.
-- Despliegue en infraestructura Hygon existente: organizaciones con DCU de Hygon y sistema Sugon OS 8.9 pueden ejecutar el modelo mediante la imagen Docker publicada y vLLM con `--tp 4`, evitando la dependencia de GPUs NVIDIA.
-- Evaluación comparativa de pilas de software: el repositorio sirve como referencia para medir la brecha de rendimiento entre FlagOS y la pila nativa NVIDIA en un mismo modelo, útil en procesos de decisión de migración de hardware.
-- Procesamiento de vídeo con preguntas en lenguaje natural: aplicable a resumen de grabaciones o búsqueda semántica sobre material audiovisual, dado el soporte multimodal nativo.
+- Atención al cliente con conversaciones multi-turno extensas: la ventana de 262.144 tokens permite arrastrar historial completo y documentos de producto sin truncado agresivo, y la integración con AnythingLLM facilita una puesta en marcha rápida.
+- Análisis documental con imágenes: informes escaneados, planos o capturas se envían como `image_url` en base64 junto a la pregunta, aprovechando la fusión temprana para responder sobre el contenido visual y el texto en una sola pasada.
+- Revisión de código en pipelines internos: el modelo base declara capacidades de código y agente; con 3B parámetros activos el coste por token es bajo para tareas de autocompletado, resumen de diffs y explicación de errores.
+- Despliegue en infraestructura Hygon existente: la imagen `vllm-plugin-fl:qwen3.5-35b-a3b-hygon-20261220` y los parámetros preconfigurados permiten levantar el servicio en minutos sobre DCU BW1000 × 4 sin reescribir el stack.
+- Orquestación de agentes con razonamiento largo: el parser `qwen3` separa el razonamiento de la respuesta final, lo que simplifica el postprocesado en flujos multi-paso donde se descarta el rastro de razonamiento.
+- Evaluación comparativa de stacks hardware: sirve como banco de pruebas para medir cuánto se degrada un MoE multimodal al cambiar de NVIDIA a Hygon en tareas como MMBench, GPQA o ERQA.
+- Resumen de vídeo o secuencias de frames: el soporte multimodal de la arquitectura permite condensar contenido audiovisual sin encadenar varios modelos.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Qwen3.5-35B-A3B NVIDIA (original) | Qwen3.5-35B-A3B NVIDIA (FlagOS) | Qwen3.5-35B-A3B Hygon (FlagOS) |
-|---|---|---|---|
-| ERQA (visión) | 60 | 56,5 | 55,96 |
-| GPQA Diamond | 78,28 | 78,28 | 75,76 |
+| Métrica | Qwen3.5-35B-A3B-Nvidia-Origin | Qwen3.5-35B-A3B-Hygon-FlagOS |
+|---|---:|---:|
+| MMBench_en | 91,0 | 91,7 |
+| MmStar | 79,67 | 79,53 |
+| ERQA | no disponible | 55,96 |
+| GPQA_Diamond | no disponible | 75,76 |
 
-Los datos provienen de la model card del autor. La pila FlagOS sobre NVIDIA reproduce exactamente GPQA Diamond y cede 3,5 puntos en ERQA; sobre Hygon la caída es de 4,04 puntos en ERQA y 2,52 en GPQA Diamond respecto al original. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la información disponible.
+La línea base NVIDIA procede de FlagEval (evaluación id 3906). Para ERQA y GPQA_Diamond no se publica el valor del stack nativo en la información disponible, por lo que no se puede cuantificar la diferencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Con 35 951 822 704 parámetros, en FP16 los pesos ocuparían aproximadamente 72 GB, lo que exige al menos dos aceleradores de 48 GB o uno de 80 GB; en cuantizaciones de 8 bits o 4 bits el requisito bajaría, pero no se documentan formatos cuantizados para esta release.
-- GPU recomendadas: el despliegue documentado usa `--tp 4` sobre aceleradores Hygon (DCU), con la imagen FlagOS-Hygon y los dispositivos `/dev/kfd`, `/dev/mkfd` y `/dev/dri`. Para la variante NVIDIA no se detallan configuraciones en la información disponible.
-- Cabe en GPU de consumo: no disponible. El tamaño de pesos en FP16 y el pipeline multimodal hacen improbable un despliegue en una única GPU de consumo sin cuantización, y no se publican pesos GGUF.
-- Opciones de despliegue: vLLM con `vllm serve` y tensor parallelism 4, dentro del contenedor FlagOS-Hygon; descarga de pesos vía ModelScope. Integración con AnythingLLM documentada mediante endpoint compatible con OpenAI en `localhost:8000/v1/chat/completions`. No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. La model card solo indica la variable `VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS=3600`, coherente con tiempos de carga prolongados en configuraciones de cuatro aceleradores.
+- Despliegue documentado: 4 × DCU BW1000 (Hygon), tensor-parallel-size 4, dtype BF16, `--gpu-memory-utilization 0.9`, `--max-num-seqs 32`, `--max-num-batched-tokens 32768`. El repo pesa 71,9 GB en safetensors.
+- VRAM estimada: no disponible como cifra exacta; con 35,95B parámetros en BF16 el peso ocupa aproximadamente 72 GB, repartidos en 4 aceleradores (~18 GB de pesos por tarjeta más caché KV y activaciones).
+- GPU NVIDIA recomendadas: no disponible para esta variante; el stack documentado es específicamente Hygon.
+- Cabe en GPU de consumo: no disponible. Por volumen de pesos y dependencia del stack FlagOS/HCU, el despliegue de referencia no es de consumo.
+- Opciones de despliegue: vLLM 0.32.0 con plugin FL, FlagTree 0.7.0+hcu3.6, FlagGems 0.0+g81cbbb978 y plugin-FL 0.5.0-dev@e9c5e03a; contenedor Docker desde `harbor.baai.ac.cn`. No se documentan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
+- Ajustes relevantes del servidor: modos graph (PIECEWISE con captura de cudagraph 1/2/4/8/16/32) o eager (`--enforce-eager` quitando `--compilation-config`), `VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS=7200` y `VLLM_ENGINE_ITERATION_TIMEOUT_S=7200`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales / activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen3.5-35B-A3B-hygon-FlagOS | 35,95 B / ~3 B | 262 144 | no disponible | Hugging Face, imagen Docker Hygon |
-| Qwen3.5-35B-A3B (original, NVIDIA) | 35 B / 3 B | 262 144 | no disponible | Hugging Face |
-| Qwen3.5 397B MoE | 397 B (activos no disponibles) | no disponible | no disponible | Hugging Face, citado en la model card |
+| Modelo | Parámetros | Activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.5-35B-A3B-hygon-FlagOS | 35,95B | 3B | 262.144 | Apache 2.0 | Hugging Face y ModelScope (FlagRelease) |
+| Qwen3.5-35B-A3B-Nvidia-Origin | 35,95B | 3B | 262.144 | Apache 2.0 | Línea base referenciada en FlagEval |
+| Qwen3.5 397B MoE | no disponible | no disponible | no disponible | no disponible | Citado en la model card como release previo |
 
-La información disponible solo permite comparar contra el modelo original y contra el Qwen3.5 397B MoE mencionado como predecesor en la misma familia. No se aportan datos de benchmarks ni especificaciones de otras familias comparables (por ejemplo, modelos MoE de tamaño similar de otros proveedores), por lo que la comparativa cruzada queda como no disponible.
+No se dispone en la información proporcionada de otros modelos comparables de la misma categoría (MoE multimodal de ~35B con 3B activos) ni de resultados de Qwen3.5 397B MoE.
 
 ## Limitaciones y advertencias
 
-- Degradación medible frente a la pila NVIDIA: entre 2,5 y 4 puntos en los dos benchmarks publicados. Para cargas sensibles a la precisión conviene validar con un conjunto propio antes de migrar.
-- Licencia no declarada en el repositorio: no es posible confirmar si el uso comercial está permitido. Es un bloqueante potencial para producción y debe verificarse en el modelo base de Qwen antes de cualquier despliegue.
-- Idiomas soportados no documentados: no se puede asumir calidad uniforme en castellano ni en otras lenguas distintas del inglés y el chino sin evaluación propia.
-- Riesgo de alucinación: no se publican evaluaciones de factualidad ni tasas de alucinación. Como en cualquier modelo generativo, requiere verificación en dominios críticos.
-- Sesgos: no se documenta ninguna evaluación de sesgos ni de seguridad.
-- Soporte de tool calling y modo thinking no confirmados explícitamente en la información disponible; conviene probarlos en la implementación concreta antes de diseñar agentes sobre ellos.
-- Dependencia de hardware Hygon para esta release: el despliegue documentado asume DCU, Sugon OS 8.9 y los drivers indicados. En otras plataformas debe usarse la release correspondiente.
-- Madurez del ecosistema: 13 descargas y ningún "like" en el momento de la consulta indican una release muy reciente y poco validada por la comunidad.
-- Repositorio de 71,9 GB: la descarga y el almacenamiento requieren planificación de infraestructura.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible.
+- Riesgo de alucinación: no cuantificado; el modelo tiene modo de razonamiento, pero la model card no publica tasas de alucinación.
+- Idiomas: solo chino e inglés de forma declarada; el rendimiento en castellano y otras lenguas no está garantizado.
+- Rendimiento multimodal: ERQA se sitúa en 55,96 y GPQA_Diamond en 75,76, cifras modestas para tareas de razonamiento visual y científico; conviene validar en el dominio concreto antes de producción.
+- Licencia Apache 2.0, permisiva para uso comercial, pero el modelo del que deriva y los componentes del stack FlagOS deben revisarse por separado.
+- Dependencia fuerte de hardware Hygon: la imagen, las variables de entorno (`VLLM_PLUGINS=fl`, `GEMS_VENDOR=hygon`, `USE_FLAGGEMS=1`, blacklist de `silu`) y los parámetros de compilación están calibrados para DCU; migrar a otra plataforma exige otro stack.
+- Los tiempos de espera configurados (7200 s) indican arranques y compilaciones lentos; planificar la puesta en frío del servicio.
+- Popularidad mínima en el Hub (23 descargas, 0 likes) y fecha de creación reciente: no hay evidencia comunitaria amplia de estabilidad en producción.
+- No se documentan cuantizaciones oficiales; el despliegue de referencia consume ~72 GB de pesos en BF16.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/FlagRelease/Qwen3.5-35B-A3B-hygon-FlagOS
-- AnythingLLM (cliente de integración): https://anythingllm.com/
-- Triton (base de FlagGems): https://github.com/openai/triton
-- Repositorio de imágenes FlagOS: harbor.baai.ac.cn/flagrelease-public
-- Modelo base Qwen3.5-35B-A3B: no disponible en la información proporcionada
-- Paper o blog técnico de Qwen3.5: no disponible en la información proporcionada
-- Documentación de FlagOS, FlagScale, FlagGems, FlagCX y FlagTree: no disponible en la información proporcionada
+- Hugging Face: https://huggingface.co/FlagRelease/Qwen3.5-35B-A3B-hygon-FlagOS
+- FlagEval (línea base NVIDIA, evaluación id 3906): https://flageval.baai.ac.cn/#/eval/detail?id=3906
+- AnythingLLM: https://anythingllm.com/
+- Imagen Docker FlagOS: harbor.baai.ac.cn/flagrelease-public/vllm-plugin-fl:qwen3.5-35b-a3b-hygon-20261220
+- Descarga de pesos vía ModelScope: `modelscope download --model FlagRelease/Qwen3.5-35B-A3B-hygon-FlagOS`

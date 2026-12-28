@@ -2,101 +2,101 @@
 
 ## Resumen
 
-Geode-Qwen4-35B-A3B es un paquete de cuantizacion en formato propio del autor Maximilian228, pensado para ejecutar en el telefono el modelo base Qwen/Qwen4-35B-A3B. El modelo base es un mixto de expertos (MoE) de 35 000 millones de parametros totales con 3000 millones activos por token, desarrollado por el equipo Qwen, con 40 capas, 256 expertos (8 activos mas uno compartido) y una tabla de embeddings n-gram de 20 000 millones de parametros.
+Geode-Qwen4-35B-A3B es un paquete de pesos cuantizados del modelo Qwen4-35B-A3B, desarrollado por el usuario Maximilian228 para la aplicación Android Geode, que ejecuta modelos de lenguaje íntegramente en el teléfono sin nube ni cuenta. El modelo base, de la serie Qwen4 de Qwen, es un mixture of experts (MoE) de 35.000 millones de parámetros totales con 3.000 millones activos por token, al que se añade una tabla de embeddings n-gram de 20.000 millones de parámetros.
 
-El paquete se distribuye como conjunto de ficheros binarios propios de la aplicacion Geode (Android), con variantes de 4 bits, 2 bits y versiones para la NPU Hexagon de Snapdragon. No emplea GGUF ni safetensors, y no se carga en runtimes distintos de Geode. La relevancia actual radica en que permite inferencia local de un modelo de 35 B con ventana de entrenamiento de 1 048 576 tokens en telefonos de 12 GB de RAM o mas, con un 0,0800 de divergencia KL frente al modelo BF16 en la variante de 4 bits.
+El paquete resuelve el problema de desplegar un MoE de esta envergadura en dispositivos móviles: los expertos enrutados se cuantizan con GPTQ a 4 bits (variante q4i) o 2 bits (variante q2i), se leen desde flash y solo se mantiene en RAM una fracción de la tabla, de modo que el modelo corre con 12 GB de RAM (16 GB recomendable). El repositorio incluye variantes para CPU y para la NPU de Snapdragon, y soporta además entrada de imágenes mediante un codificador de visión opcional.
 
-El repositorio ocupa 134,6 GB, la licencia es Apache 2.0 y la arquitectura hibrida combina 30 capas Gated DeltaNet con 10 capas de atencion dispersa provistas de indexador. El autor declara que el modelo base rinde algo por debajo de Qwen3.8-Flash-Next con un tercio del tamano de ese paquete y que entiende imagenes.
+Es relevante ahora porque demuestra que un MoE de 35B con contexto de hasta 131.072 tokens en la app puede ejecutarse localmente en un smartphone de 64 bits, con una degradación de calidad medible (KL de 0,0800 en 4 bits y 0,41 en 2 bits frente al modelo BF16).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: 30 capas Gated DeltaNet + 10 capas de atencion dispersa con indexador; MoE con 256 expertos (8 activos por token + 1 compartido), 4 flujos de residuos con compuerta (*gated-residual*), 40 capas, mas tabla de embeddings n-gram de 20 B |
-| Parametros totales | Nombre del modelo: 35 B; el autor indica 35 000 millones en el MoE mas una tabla n-gram de 20 000 millones |
-| Parametros activos | 3 B por token |
-| Longitud de contexto | Entrenamiento: 1 048 576 tokens; la aplicacion Geode ofrece hasta 131 072 (cache de 11,4 KB/token mas 1,4 KB/token del indexador) |
-| Tipos de cuantizacion | GPTQ 4 bits (q4i: enteros 4 bits, escala FP8 cada 16, escala por matriz), GPTQ 2 bits (q2i: 2 bits con escala y punto cero por grupo), embeddings q8, tabla n-gram en FP8 o q4i, matrices densas y bf16/f32 en tensores pequenos |
-| Idiomas soportados | No disponible (la evaluacion de cuantizacion cubre ingles, ucraniano, aleman, polaco, codigo y llamadas a herramientas) |
+| Arquitectura | Mixture of experts (MoE) híbrida: 40 capas (30 Gated DeltaNet, 10 atención dispersa con indexador), 4 flujos de residuo con compuerta, 256 expertos (8 activos por token más uno compartido) |
+| Parametros totales | 35.000 millones (más tabla de embeddings n-gram de 20.000 millones) |
+| Parametros activos | 3.000 millones por token |
+| Longitud de contexto | 1.048.576 tokens en entrenamiento; la app ofrece hasta 131.072 tokens |
+| Tipos de cuantizacion | GPTQ 4 bits (q4i), GPTQ 2 bits (q2i), embedding 8 bits (q8), tabla n-gram en FP8 o q4i, matrices densas en bf16/f32 |
+| Idiomas soportados | no disponible (los datos de calibración citan inglés, ucraniano, alemán, polaco, código y llamadas a herramientas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Formato propio de Geode (`geode.v3.json` / `geode.v2.json` + ficheros `.bin`); no es GGUF ni safetensors |
+| Formato de pesos | Formato propio de Geode (`geode.v3.json` / `geode.v2.json`), archivos `.bin`; no es GGUF ni compatible con otros runtimes |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es el primer modelo abierto de la serie Qwen4 del equipo Qwen. Emplea una arquitectura hibrida en la que 30 de sus 40 capas son Gated DeltaNet (un operador de estado con compuerta de tipo linear attention) y 10 son capas de atencion dispersa con un indexador encargado de seleccionar las entradas relevantes. La capa MoE incluye 256 expertos, de los que 8 responden a cada token junto con un experto compartido, y usa cuatro flujos de residuos con compuerta. Anade una tabla de embeddings n-gram de 20 000 millones de parametros y dispone de una capa MTP (*multi-token prediction*) que el autor usa como borrador para decodificacion especulativa.
+El modelo base Qwen4-35B-A3B combina 30 capas Gated DeltaNet con 10 capas de atención dispersa dotadas de indexador, cuatro flujos de residuo con compuerta y 256 expertos enrutados más un experto compartido, de los que 8 responden a cada token. A ello se suma una tabla n-gram de 20.000 millones de parámetros y una capa MTP de borrador para decodificación especulativa. En benchmarks el autor sitúa el modelo ligeramente por debajo de Qwen3.8-Flash-Next con un tercio del tamaño del paquete de este último.
 
-Los detalles del entrenamiento del modelo base (numero de tokens, composicion del dataset, RLHF/DPO) no estan disponibles en la informacion proporcionada. En cuanto a la innovacion del paquete Geode: la cuantizacion se realizo con GPTQ directamente desde el checkpoint BF16 de Qwen, y los expertos enrutados de la capa MTP se cuantizaron sobre los estados ocultos generados por el propio modelo, con concordancia del 97,9 % en las posiciones de validacion frente a la capa MTP BF16. La variante de 4 bits alcanza una KL de 0,0800 (93,5 % de coincidencia en el token superior); la de 2 bits sube a KL 0,41 (85,1 %). Los borradores especulativos siempre se verifican contra el modelo, por lo que afectan solo a la velocidad y no a la salida.
+La cuantización se realizó con GPTQ directamente desde el checkpoint BF16 de Qwen. Los expertos enrutados (40 capas) ocupan 18,12 GB en q4i y se leen desde flash; las matrices densas (1,57 GB) y el embedding (540 MB) se cuantizan aparte. La capa MTP también se cuantizó con GPTQ sobre los estados ocultos del propio modelo: sus borradores coinciden con los de la capa MTP BF16 en el 97,9 % de las posiciones de validación. El cálculo de decodificación especulativa siempre se verifica con el modelo principal, de modo que afecta a la velocidad y no a la respuesta. Los datos de entrenamiento del modelo base (número de tokens, composición, RLHF/DPO) no están disponibles en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto, razonamiento y codigo; el autor reporta uso en evaluaciones con modo de razonamiento activado y desactivado.
-- Llamadas a herramientas (*tool calling*): presente en el conjunto de evaluacion de cuantizacion y citada como escenario del paquete NPU de 4 bits ("el agente").
-- Capacidades de agente y razonamiento en varios pasos: la variante NPU4 se recomienda para "el agente".
-- Comprension de imagenes: incluye un codificador de vision como complemento (`vision.bin`, q8 GPTQ, 486 MB).
-- Capacidades multilingues: el autor evaluo ingles, ucraniano, aleman y polaco, ademas de codigo; no se publica lista formal de idiomas.
-- Ventana larga: entrenado a 1 048 576 tokens, con hasta 131 072 en la aplicacion.
-- Decodificacion especulativa mediante la capa MTP integrada.
-- Variantes de velocidad: el paquete Q2 (expertos a 2 bits) lee prompts de 1,4 a 1,8 veces mas rapido que el Q4 en el Snapdragon 8 Elite, con respuestas entre la misma velocidad y 1,4 veces mas rapidas.
-- Ejecucion en la NPU Hexagon de Snapdragon 8 Gen 2 o superior (paquetes NPU y NPU4).
-- Modo *thinking* (razonamiento) mediante etiquetas think en el formato del modelo base; la model card del paquete no detalla el comportamento concreto.
+- Generación de texto y razonamiento, con modo de razonamiento activable o desactivable.
+- Comprensión de imágenes mediante el codificador de visión incluido como complemento (`vision.bin`, 486 MB en q8 GPTQ).
+- Generación de código y llamadas a herramientas (tool calling), presentes en los conjuntos de calibración de la cuantización.
+- Decodificación especulativa mediante capa MTP, orientada a acelerar la inferencia en el dispositivo.
+- Ejecución local completa en Android, sin conexión de red ni cuenta de usuario.
+- Ejecución sobre CPU (packs `Q4/` y `Q2/`) o exclusiva en la NPU de Snapdragon (packs `NPU/` y `NPU4/`).
+- Complemento "Fewer refusals" para reducir rechazos, disponible en `Q2/refusal/`.
+- No se confirman en la información disponible capacidades de audio, vídeo ni agentes autónomos multistep más allá de lo implicado por las llamadas a herramientas.
 
 ## Casos de uso
 
-- Asistente conversacional completamente local en el telefono: el paquete corre desde almacenamiento flash leyendo solo unas filas de la tabla n-gram y ocho expertos por capa, con hasta 131 072 tokens de contexto, lo que permite conversaciones largas sin salida a la nube ni cuenta de usuario.
-- Escritura de codigo sin conexion en movilidad: la variante NPU4 o Q4 conserva mejor la exactitud en codigo y tool calling, y el modelo base dispone de ventana de millones de tokens para incluir un repositorio en el prompt.
-- Agente personal en el dispositivo: la capa MTP y los paquetes 2 bits priorizan velocidad de lectura de prompts, adecuados para ciclos cortos de razonamiento-accion con llamadas a herramientas.
-- Resumen y transcripcion asistida de documentos e imagenes: el codificador de vision de 486 MB permite procesar capturas o fotos junto con texto largo.
-- Traduccion y asistencia multilingue offline: la cuantizacion se validó sobre ingles, ucraniano, aleman y polaco; util en viajes o entornos sin cobertura.
-- Evaluacion de investigacion sobre cuantizacion extrema: las metricas de KL y coincidencia del token superior de las variantes q4i y q2i sirven como referencia reproducible de degradacion de un MoE grande a 4 y 2 bits.
-- Prototipado en entornos con privacidad estricta: al no requerir red ni cuenta, los datos no salen del telefono, apto para sanidad o sectores regulados en movilidad.
+- Asistente personal sin conexión en Android: el pack `Q4/` se ejecuta desde flash con unos pocos expertos cargados en RAM y ofrece hasta 131.072 tokens de contexto en la aplicación Geode, adecuado para conversaciones largas y archivos extensos en un teléfono con 12-16 GB de RAM.
+- Asistencia de código en movilidad: con el pack `NPU4/` (expertos de 4 bits) el autor recomienda esta variante para código y tareas de agente por su mayor exactitud, leyendo desde la NPU de Snapdragon 8 Gen 2 o superior.
+- Privacidad de datos sensibles: todo el procesamiento ocurre en el dispositivo, lo que permite transcribir o resumir documentos confidenciales sin enviarlos a servicios externos.
+- Interacción rapida con respuestas largas: el pack `Q2/` ("Qwen4-35B-A3B Fast") reduce a la mitad el espacio de los expertos y, según mediciones con pantalla apagada en Snapdragon 8 Elite, lee los prompts entre 1,4 y 1,8 veces más rápido que el pack de 4 bits.
+- Aplicaciones de campo sin cobertura: el despliegue local permite usar el modelo en entornos sin red, como instalaciones industriales o transporte, con imágenes de apoyo a traves del codificador de visión.
+- Prototipado de pipelines con tool calling: el modelo puede integrarse en flujos de llamadas a herramientas y probarse localmente antes de mover la misma lógica a un servidor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card cita comparaciones cualitativas ("un poco por debajo de Qwen3.8-Flash-Next, con un tercio del tamano de ese paquete") y metricas de cuantizacion frente al modelo BF16:
+La información disponible no incluye resultados de benchmarks estándar (MMLU, HumanEval, GSM8K). Se publican únicamente métricas de fidelidad de la cuantización frente al modelo BF16, evaluadas con teacher-forced KL sobre 4.472 tokens de inglés, ucraniano, alemán, polaco, código y llamadas a herramientas, con el razonamiento activado y desactivado:
 
-| Metrica | Q4 (tabla FP8) | Q4 (tabla q4) | Q2 |
+| Variante | KL frente a BF16 | Coincidencia del token top | Tamaño con tabla n-gram FP8 / q4 |
 |---|---|---|---|
-| KL frente a BF16 (4472 tokens) | 0,0800 | 0,0802 | 0,41 |
-| Coincidencia del token superior | 93,5 % | 93,4 % | 85,1 % |
-| Concordancia de borradores MTP | 97,9 % (posiciones de validacion) | — | — |
+| `Q4/` (4 bits, FP8 n-gram) | 0,0800 | 93,5 % | 41,7 GB / 32,7 GB |
+| `Q4/` (4 bits, q4 n-gram) | 0,0802 | 93,4 % | 41,7 GB / 32,7 GB |
+| `Q2/` (2 bits) | 0,41 | 85,1 % | 33,5 GB / 24,5 GB |
+| `NPU/` (2 bits NPU) | no disponible | no disponible | 31,4 GB / 21,2 GB |
+| `NPU4/` (4 bits NPU) | no disponible | no disponible | 41,5 GB / 31,3 GB |
+
+Además, el autor indica que los borradores de la capa MTP cuantizada coinciden con los de la capa BF16 en el 97,9 % de las posiciones de validación, y que el pack `Q2/` es entre 1,4 y 1,8 veces más rápido en la lectura de prompts y hasta 1,4 veces en la generación, dependiendo del modo de ejecución.
 
 ## Requisitos de hardware
 
-- Telefonos Android de 64 bits con 12 GB de RAM o mas (16 GB recomendable) y almacenamiento libre suficiente: 41,7 GB o 32,7 GB para Q4, 33,5 GB o 24,5 GB para Q2, 31,4 GB o 21,2 GB para NPU (2 bits) y 41,5 GB o 31,3 GB para NPU4.
-- Procesadores: NPU y NPU4 requieren Snapdragon 8 Gen 2 o superior; Q2 requiere Geode 0.10.35 o superior y NPU requiere Geode 0.10.37 o superior.
-- No cabe en GPU consumer ni en formato GGUF; el paquete solo se carga en la aplicacion Geode y no funciona en vLLM, llama.cpp, Ollama ni TGI.
-- La ejecucion lee los expertos desde flash y mantiene en RAM solo una parte, por lo que el limite practico es la memoria disponible para el modelo (el autor midio con 10 GB asignados al modelo en un Snapdragon 8 Elite de 16 GB, con la pantalla apagada).
-- Latencia y throughput medidos por el autor en un Snapdragon 8 Elite: la variante Q2 lee prompts entre 1,4 y 1,8 veces mas rapido que Q4 y genera respuestas entre la misma velocidad y 1,4 veces mas rapidas. No se publican tokens por segundo absolutos.
+- Almacenamiento: entre 21,2 GB (NPU 2 bits con tabla n-gram de 4 bits) y 41,7 GB (Q4 con tabla FP8).
+- Memoria: mínimo 12 GB de RAM en teléfono de 64 bits; el autor recomienda 16 GB.
+- Packs `Q4/` y `Q2/`: cualquier teléfono de 64 bits con 12 GB o más de RAM; `Q2/` requiere Geode 0.10.35 o posterior.
+- Pack `NPU/`: necesita Snapdragon 8 Gen 1 o posterior; Geode 0.10.37 o posterior (en 8 Gen 1, 0.10.46 o posterior y solo texto).
+- Pack `NPU4/`: necesita Snapdragon 8 Gen 2 o posterior; geode 0.10.37 o posterior.
+- Caché de contexto: 11,4 KB por token más 1,4 KB del indexador, con un máximo de 131.072 tokens configurable en la aplicación.
+- Despliegue: exclusivamente mediante la aplicación Geode y su formato propio; no carga en vLLM, llama.cpp, Ollama, TGI ni ningún otro runtime.
+- Prestaciones medidas: con pantalla apagada en un Snapdragon 8 Elite con 16 GB de RAM y 10 GB asignados al modelo, el pack `Q2/` lee prompts 1,4-1,8 veces más rápido que `Q4/` y genera hasta 1,4 veces más rápido. No hay cifras de tokens por segundo disponibles.
 
 ## Comparativa con modelos similares
 
-| Aspecto | Geode-Qwen4-35B-A3B | Qwen/Qwen4-35B-A3B (base, BF16) | Qwen3.8-Flash-Next (citado por el autor) |
-|---|---|---|---|
-| Parametros | 35 B totales / 3 B activos + tabla n-gram de 20 B | 35 B totales / 3 B activos + tabla n-gram de 20 B | No disponible |
-| Contexto | 1 048 576 en entrenamiento; 131 072 en la app | No disponible en la ficha | No disponible |
-| Cuantizacion | GPTQ 4 bits / 2 bits en formato propio de Geode | BF16 original | No disponible |
-| Rendimiento | KL 0,08 (4 bits) / 0,41 (2 bits) frente a BF16 | Referencia BF16 | El autor lo compara cualitativamente como algo superior |
-| Licencia | Apache 2.0 | Apache 2.0 | No disponible |
-| Disponibilidad | Solo en la aplicacion Geode (Android) | Hugging Face | No disponible |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Geode-Qwen4-35B-A3B (`Q4/`) | 35B totales, 3B activos + 20B n-gram | 131.072 en app (1.048.576 en entrenamiento) | Apache 2.0 | Solo app Geode (formato propio) |
+| Qwen4-35B-A3B (BF16) | 35B totales, 3B activos + 20B n-gram | 1.048.576 en entrenamiento | no disponible en los datos | Hugging Face (`Qwen/Qwen4-35B-A3B`) |
+| Qwen3.8-Flash-Next | no disponible | no disponible | no disponible | no disponible en los datos |
 
-Otras alternativas de mismo tamano o tarea (p. ej. modelos MoE de 30-35 B en GGUF) no aparecen en la informacion proporcionada; no disponible.
+El autor señala que Qwen4-35B-A3B queda ligeramente por debajo de Qwen3.8-Flash-Next en benchmarks con un tercio del tamaño del paquete de este último. No se dispone de otros modelos comparables con datos verificables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Formato cerrado: los pesos no son GGUF ni safetensors y no cargan en vLLM, llama.cpp, Ollama, TGI ni LM Studio; solo funcionan con Geode.
-- Enrutado y lectura: solo se leen unas pocas filas de la tabla n-gram y ocho expertos por capa, de modo que el rendimiento depende criticamente de la velocidad del almacenamiento flash del telefono.
-- Degradacion de calidad: la variante de 2 bits tiene una KL de 0,41 frente a 0,08 en la de 4 bits y un 85,1 % de coincidencia del token superior; no es exacta para tareas sensibles a la precision.
-- Vision: el codificador de vision es un complemento de 486 MB y no esta incluido en todas las variantes; conviene verificar su inclusion.
-- Contexto: aunque el entrenamiento cubre 1 048 576 tokens, la aplicacion limita a 131 072 por memoria del cache (11,4 KB/token mas 1,4 KB del indexador); ventanas mayores no estan soportadas en el dispositivo.
-- Versionado de la aplicacion: los paquetes requieren versiones concretas de Geode (0.10.31 para el formato `v3/`, 0.10.35 para 2 bits, 0.10.37 para NPU); una version anterior no los lista.
-- Idiomas: no hay lista oficial publicada; las pruebas multilingues se limitan a cuatro idiomas y codigo.
-- Licencia: Apache 2.0 en el paquete, pero la redistribucion y el uso comercial del modelo base dependen de los terminos de Qwen/Qwen4-35B-A3B.
-- La model card menciona un complemento "*Fewer refusals*" (`Q2/refusal/`) que reduce negativas; puede aumentar el riesgo de respuestas no deseadas y debe revisarse antes de desplegar.
-- No hay datos de fecha de corte, sesgos demograficos ni evaluaciones de seguridad del modelo base en la informacion disponible.
+- El pack `Q2/` degrada la calidad de forma apreciable: KL de 0,41 frente a 0,08 en 4 bits, y la coincidencia del token top cae del 93,5 % al 85,1 %.
+- Los pesos están en formato propio de Geode; no son carga­bles en otros runtimes, lo que impide reutilizarlos en servidores o pipelines estándar.
+- La aplicación limita el contexto a 131.072 tokens aunque el modelo se entrenó para 1.048.576, por las restricciones de memoria del teléfono.
+- El pack `NPU/` con Snapdragon 8 Gen 1 ofrece solo texto y requiere Geode 0.10.46 o posterior.
+- Almacenamiento muy elevado para un teléfono: hasta 41,7 GB, con las versiones de 4 bits.
+- El recuento de parámetros está sin verificar según Hugging Face; no deben inferirse tamaños de pesos ni VRAM a partir de esa cifra por separado.
+- No hay información sobre sesgos, tasas de alucinación, idiomas soportados ni datos de entrenamiento del modelo base.
+- Aunque la licencia es Apache 2.0, el uso comercial queda condicionado a operar dentro de la aplicación Geode y su formato, dado que no hay runtime alternativo.
+- La cuantización emplea una escala por grupo (FP8 por 16) y una por matriz; no se documentan pruebas amplias con datos multilingües fuera de los idiomas de calibración.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Maximilian228/Geode-Qwen4-35B-A3B
+- Modelo en Hugging Face: https://huggingface.co/Maximilian228/Geode-Qwen4-35B-A3B
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Aplicacion Geode: https://geode.tifu.xyz
-- Licencia: https://huggingface.co/Maximilian228/Geode-Qwen4-35B-A3B/blob/main/LICENSE
+- Aplicación Geode: https://geode.tifu.xyz
+- Descargas y likes del repositorio: 1.323 descargas, 1 like, actualizado el 27 de diciembre de 2026.

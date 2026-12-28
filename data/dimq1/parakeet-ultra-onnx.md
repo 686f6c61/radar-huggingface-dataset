@@ -2,97 +2,122 @@
 
 ## Resumen
 
-Parakeet Ultra ONNX es una exportación a ONNX Runtime del modelo de reconocimiento automático del habla moondream/parakeet-ultra, que a su vez es una versión post-entrenada de nvidia/parakeet-tdt-0.6b-v3. El modelo original emplea una arquitectura FastConformer combinada con decodificación TDT (Token-and-Duration Transducer) y cuenta con aproximadamente 0,6 mil millones de parámetros. Esta versión, publicada por el usuario DimQ1, cuantiza los pesos a 4 bits para reducir el tamaño del repositorio a entre 477 MB y 731 MB según la variante, manteniendo el mismo diseño de ficheros que la exportación previa del modelo base v3.
+Parakeet Ultra ONNX (INT4) es una exportación a ONNX Runtime del modelo de reconocimiento automático del habla moondream/parakeet-ultra, a su vez una versión post-entrenada de nvidia/parakeet-tdt-0.6b-v3. Se trata de un modelo FastConformer con decodificador TDT (Token and Duration Transducer) de 0.6B parámetros que cubre 25 idiomas europeos y está pensado para reconocimiento en streaming sobre CPU.
 
-El modelo resuelve el problema de la transcripción de voz multilingüe en 25 idiomas europeos, con especial atención a lenguas eslavas y bálticas, y está pensado para despliegue en CPU mediante ONNX Runtime en modo streaming. La relevancia actual radica en que ofrece una alternativa ligera y cuantizada de un modelo de reconocimiento de voz de alto rendimiento, con una mejora medible en la tasa de error de palabras (WER) respecto a su predecesor directo, especialmente en ruso.
+La versión `int4-v2`, publicada el 24 de diciembre de 2026, es la recomendada: introduce un encoder con contexto cacheado a la izquierda que mantiene claves, valores y entradas de convolución de hasta 250 frames (20 s), de modo que en cada paso de 0.3 s solo se calculan los frames nuevos. Todo el modelo ocupa 474 MB con pesos INT4 calibrados, y el runtime medido alcanza un RTF de 0.22 en CPU con pico de memoria de 537 MB.
 
-La ficha describe únicamente lo que consta en la model card y los metadatos del repositorio. No se dispone de información sobre el proceso de post-entrenamiento aplicado por Moondream, ni sobre los datos exactos utilizados en esa fase.
+El modelo es relevante ahora porque demuestra que un reconocedor europeo multilingüe de calidad puede ejecutarse en tiempo real con un solo núcleo y medio en CPU, sin GPU ni cuantización agresiva que destruya la precisión en grabaciones largas. La ficha incluye únicamente datos publicados por el autor en la model card; los apartados sin información explícita se marcan como no disponibles.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | FastConformer + TDT (Token-and-Duration Transducer) |
-| Parametros totales | 0,6 mil millones (aproximado, heredado del modelo base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de audio; ventana de streaming de 0,32 s con 0,96 s de look-ahead según la evaluación) |
-| Tipos de cuantizacion | INT4 (MatMulNBits, bloque 32, simétrico); INT4 compact (convoluciones pointwise también a 4 bits, k-quant con puntos cero) |
-| Idiomas soportados | en, de, fr, es, it, pt, ru, uk, hr, sl, lv, lt, et, fi, sv, da, nl, pl, cs, sk, hu, ro, bg, el, mt |
+| Arquitectura | FastConformer + TDT (Token and Duration Transducer), encoder cacheado en streaming |
+| Parámetros totales | 0.6B (heredados de parakeet-tdt-0.6b-v3) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible; ventana de audio en caché de 250 frames (~20 s) |
+| Tipos de cuantización | INT4 (MatMulNBits, bloques de 32, simétrica; convoluciones pointwise en 4-bit tipo k-quant con puntos cero en `int4-compact`); exportación FP32 base mencionada |
+| Idiomas soportados | 25 idiomas europeos: en, de, fr, es, it, pt, ru, uk, hr, sl, lv, lt, et, fi, sv, da, nl, pl, cs, sk, hu, ro, bg, el, mt |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | ONNX (encoder-model.onnx, decoder_joint-model.onnx, nemo128.onnx) |
+| Formato de pesos | ONNX (encoder-model.onnx + .data, decoder_joint-model.onnx, nemo128.onnx con log-mel front end, vocab.txt, config.json) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en FastConformer, un codificador convolucional con atención, acoplado a un decodificador TDT que predice tanto tokens como duraciones. Esta combinación permite transcripción en streaming con latencia controlada. La exportación a ONNX replica la estructura de grafos de la versión FP32 de parakeet-tdt-0.6b-v3: los tensores se mapean uno a uno, las capas BatchNorm se pliegan en las convoluciones depthwise y las puertas de la LSTM se reordenan para ONNX. Según el autor, aplicar el mismo procedimiento con los pesos de v3 reproduce el grafo publicado con una tolerancia de 1e-6.
+El modelo base es nvidia/parakeet-tdt-0.6b-v3, un FastConformer con decodificador TDT que moondream post-entrenó y publicó como parakeet-ultra. La versión ONNX conserva la topología exacta del export FP32 de parakeet-tdt-0.6b-v3: los tensores se mapean uno a uno, las BatchNorm se pliegan en las convoluciones depthwise y las compuertas de las LSTM se reordenan para ONNX. El autor indica que, con pesos FP32 de v3, el procedimiento reproduce el grafo v3 con un error de 1e-6.
 
-La cuantización INT4 utiliza recetas idénticas a las de las carpetas int4 e int4-compact del repositorio v3, que según el autor reconstruyen esos ficheros byte a byte. No se detalla en la información disponible el volumen de datos de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en la fase de post-entrenamiento de Moondream. La cabeza VAD del modelo original no se ha exportado.
+La cuantización de `int4-v2` no se hizo por redondeo directo: los códigos, escalas y sesgos se ajustaron en forma cerrada mediante GPTQ con retroalimentación de error y mínimos cuadrados posteriores, calibrando sobre la salida de cada capa con 520 clips de validación de Common Voice 17. No se menciona entrenamiento adicional ni RLHF/DPO; el post-entrenamiento corresponde al modelo original de moondream. La innovación clave del build v2 es el encoder con memoria: cada capa guarda claves, valores y entradas de convolución de los frames ya reconocidos mediante entradas opcionales `cache_kNN`, `cache_vNN` y `cache_gNN` (descripciones `[1, Tc, 1024]` y `[1, 4, 1024]`), con `cached_left_frames: 250` en config.json. La cabeza VAD del modelo original no se exporta.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en streaming y en modo offline.
-- Transcripción multilingüe en 25 idiomas europeos, incluidos ruso, ucraniano, croata, esloveno, letón, lituano, estonio, finlandés, sueco, danés, neerlandés, polaco, checo, eslovaco, húngaro, rumano, búlgaro, griego y maltés.
-- Decodificación TDT con predicción conjunta de tokens y duraciones.
-- Funcionamiento en CPU mediante ONNX Runtime, sin necesidad de GPU.
-- Compatibilidad directa con cualquier runtime que cargue el repositorio parakeet-tdt-0.6b-v3-onnx (mismo layout de ficheros).
-- Front-end log-mel incluido (nemo128.onnx).
-- No se documentan capacidades de tool calling, agentes, visión ni audio más allá de la transcripción.
+- Reconocimiento automático del habla multilingüe en 25 idiomas europeos, entre ellos español, alemán, francés, italiano, portugués, ruso, polaco y neerlandés.
+- Reconocimiento en streaming con pasos de 0.3 s y look-ahead de 0.96 s, con vista previa en vivo.
+- Reconocimiento de grabaciones largas estables gracias a la caché de contexto de 20 s, que elimina el efecto de ventana de ~5 s del primer build.
+- Front end de log-mel empaquetado (`nemo128.onnx`), lo que evita dependencias externas para la extracción de características.
+- No se documentan tool calling, function calling, capacidades de agente, visión, audio nuevo ni modo de razonamiento.
+- Etiqueta `streaming` y arquitectura TDT con predicción de duración de tokens.
 
 ## Casos de uso
 
-- Transcripción de reuniones en tiempo real: el modelo procesa audio en pasos de 0,32 s con 0,96 s de look-ahead, lo que permite generar subtítulos en vivo durante videoconferencias con hablantes de varios idiomas europeos.
-- Subtitulado de vídeo multilingüe: la cobertura de 25 idiomas permite generar pistas de subtítulos para contenido en lenguas eslavas, bálticas y nórdicas sin cambiar de modelo.
-- Dictado por voz en aplicaciones de escritorio: al ejecutarse en CPU con ONNX Runtime y ocupar entre 477 MB y 731 MB, puede integrarse en aplicaciones locales sin GPU dedicada.
-- Atención al cliente con transcripción de llamadas: la mejora en ruso (WER del 5,51 % frente al 6,67 % del v3 en INT4) lo hace adecuado para centros de contacto con clientes rusohablantes.
-- Indexación y búsqueda de archivos de audio: la transcripción por lotes en CPU permite procesar grandes volúmenes de grabaciones sin infraestructura GPU.
-- Accesibilidad: generación de transcripciones en directo para personas con discapacidad auditiva en entornos con hablantes de múltiples lenguas europeas.
-- Asistentes de voz embebidos: el tamaño reducido de la variante compact (477 MB) facilita su despliegue en dispositivos con recursos limitados.
+- Dictado en tiempo real en escritorio o móvil: el encoder cacheado con pasos de 0.3 s y look-ahead de 0.96 s permite transcripción incremental con RTF de 0.22 en CPU, apta para aplicaciones sin GPU.
+- Transcripción de reuniones largas en servidor modesto: con 250 frames de caché (20 s) y un pico de 537 MB de memoria privada, el modelo sostiene grabaciones continuas sin el error de inventar frases que aparecía en la ventana de 5 s del build `int4`.
+- Subtitulado y accesibilidad en aplicaciones de vídeo europeas: los 25 idiomas europeos cubiertos permiten un mismo binario ONNX para alemán, francés, español, italiano, polaco, ruso y el resto de la lista.
+- Integración en aplicaciones .NET/C#: el autor publica el repositorio VoiceType con el runtime de referencia `ParakeetEncoderCache` y los conversores, lo que reduce el trabajo de integración en ese ecosistema.
+- Reconocimiento offline en dispositivos con recursos limitados: 474 MB en disco y 537 MB de memoria privada caben en equipos de gama media; solo se requieren entre 1.6 y 4.5 núcleos para tiempo real según el build.
+- Pipelines de voz con WebGPU: aunque el build v2 es más lento en WebGPU (RTF 0.24 frente a 0.18 del primero), puede ejecutarse en navegador y GPU; para producción en GPU conviene medir antes de elegir versión.
+- Procesamiento por lotes de Common Voice o corpus en ruso/inglés: con un WER del 8.72 % agregado en Common Voice 17 TEST y errores comparables por idioma, es viable como paso de transcripción automática con revisión posterior.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre Common Voice 17 test, 250 clips en inglés y 250 en ruso (4.321 palabras), ejecutada en CPU con ONNX Runtime en modo streaming (pasos de 0,32 s, look-ahead de 0,96 s, con previsualización en vivo). El RTF incluye las pasadas de previsualización.
+Daten de Common Voice 17 TEST en streaming, WER (con "ё" y "е" como letras distintas) y RTF en CPU:
 
-| Modelo | WER total | ru | en | RTF |
+| Build | WER total | Ruso | Inglés | RTF |
 |---|---:|---:|---:|---:|
-| parakeet-tdt-0.6b-v3 INT4 | 9,12 % | 6,67 % | 11,36 % | 0,49 |
-| parakeet-ultra INT4 | 8,31 % | 5,51 % | 10,87 % | 0,43 |
-| parakeet-tdt-0.6b-v3 INT4 compact | 8,96 % | 6,48 % | 11,23 % | 0,41 |
-| parakeet-ultra INT4 compact | 8,56 % | 5,71 % | 11,19 % | 0,43 |
+| parakeet-tdt-0.6b-v3, INT4 | 9.12 % | 6.67 % | 11.36 % | 0.49 |
+| parakeet-tdt-0.6b-v3, INT4 compact | 8.96 % | 6.48 % | 11.23 % | 0.41 |
+| `int4` | 8.31 % | 5.51 % | 10.87 % | 0.43 |
+| `int4-compact` | 8.56 % | 5.71 % | 11.19 % | 0.43 |
+| `int4-v2` | 8.72 % | 6.43 % | 10.83 % | 0.21 |
 
-Por clip, la variante ultra mejora claramente en ruso: en INT4 es mejor en 26 clips y peor en 10; en compact, mejor en 24 y peor en 11. La diferencia en inglés queda dentro del ruido estadístico en este conjunto. La latencia del texto en vivo es la misma que en v3.
+Comparativa `int4` frente a `int4-v2` en modo streaming con ONNX Runtime 1.32 y RTF en CPU:
+
+| Prueba | Palabras | `int4` | `int4-v2` |
+|---|---:|---:|---:|
+| Inglés continuo (LibriSpeech test-clean, 26 grabaciones de 77 a 90 s) | 5,988 | 8.30 % | 2.30 % |
+| Ruso continuo (20 grabaciones de 8 a 60 s) | 1,547 | 13.38 % | 12.73 % |
+| Frases cortas de inglés (Common Voice 17) | 2,230 | 11.21 % | 11.17 % |
+| Frases cortas de ruso (tres conjuntos) | 5,953 | 6.03 % | 6.48 % (p = 0.36) |
+| RTF en inglés continuo | — | 0.42 | 0.22 |
+| Núcleos de CPU ocupados a tiempo real | — | 4.5 | 1.6 |
+| Memoria privada máxima | — | 950 MB | 537 MB |
+
+Siete idiomas adicionales, 250 TEST clips por idioma, WER ("ё" como "е"):
+
+| Idioma | Palabras | `int4` | `int4-v2` |
+|---|---:|---:|---:|
+| Alemán | 2,357 | 5.64 % (133) | 5.35 % (126) |
+| Español | 2,391 | 4.85 % (116) | 4.52 % (108) |
+| Francés | 2,619 | 7.56 % (198) | 7.29 % (191) |
+| Italiano | 2,531 | 4.39 % (111) | 4.43 % (112) |
+| Neerlandés | 2,142 | 9.01 % (193) | 8.87 % (190) |
+| Portugués | 1,577 | 8.81 % (139) | 8.75 % (138) |
+| Polaco | 1,835 | 4.90 % (90) | 5.12 % (94) |
+| Conjunto | 15,452 | 6.34 % (980) | 6.21 % (959) |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica para ejecución en CPU; el modelo está pensado para ONNX Runtime en CPU. En GPU, el tamaño de los pesos (477-731 MB) permite inferencia con muy poca memoria, aunque no se documentan requisitos de VRAM concretos.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: probable por el tamaño reducido de los pesos, pero no confirmado en la model card.
-- Opciones de despliegue: ONNX Runtime (principal); cualquier runtime que cargue el layout de parakeet-tdt-0.6b-v3-onnx; el autor menciona VoiceType (https://github.com/DimQ1/nemotron-speech-csharp) como entorno de evaluación en streaming.
-- Latencia y throughput: RTF de 0,43 en INT4 y 0,43 en INT4 compact sobre CPU, medido en modo streaming con previsualización.
+- VRAM en CPU: el build `int4-v2` registra 537 MB de memoria privada máxima en inferencia en tiempo real; el build `int4` original llegaba a 950 MB.
+- VRAM en GPU: no disponible; la documentación del autor se centra en CPU y solo menciona RTF 0.24 en WebGPU.
+- Cabe en cualquier equipo con al menos ~1 GB de memoria libre y 1.6 núcleos disponibles a tiempo real; no requiere GPU.
+- Despliegue mediante ONNX Runtime 1.32 (versión de referencia), con WebGPU como opción experimental; no se citan vLLM, llama.cpp ni Ollama por tratarse de un modelo de reconocimiento de voz, no de texto generativo.
+- Latencia: pasos de 0.3 s con 0.96 s de look-ahead en modo streaming con vista previa; RTF 0.22 en CPU para inglés continuo.
+- En WebGPU el build v2 rinde RTF 0.24 frente a 0.18 del primer build; el autor recomienda usarlo en CPU.
+- Tamaño de peso en disco: 474 MB (`int4-v2`), 731 MB (`int4`) y 477 MB (`int4-compact`).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | WER (ru, INT4) | WER (en, INT4) | Licencia | Formato |
-|---|---|---|---|---|---|---|
-| parakeet-ultra ONNX (este) | ~0,6 B | 25 europeos | 5,51 % | 10,87 % | CC-BY-4.0 | ONNX INT4 |
-| parakeet-tdt-0.6b-v3 ONNX | ~0,6 B | 25 europeos | 6,67 % | 11,36 % | CC-BY-4.0 | ONNX INT4 |
-| moondream/parakeet-ultra | ~0,6 B | 25 europeos | no disponible | no disponible | CC-BY-4.0 | no disponible |
-
-La comparativa se limita a las variantes del mismo linaje, ya que la información disponible no incluye datos de otros modelos de ASR. No se dispone de cifras del modelo original moondream/parakeet-ultra sin cuantizar.
+| Modelo | Parámetros | Contexto / ventana | WER agregado Common Voice 17 | Licencia | Formato |
+|---|---|---|---|---|---|
+| DimQ1/parakeet-ultra-onnx (`int4-v2`) | 0.6B | 250 frames en caché (~20 s) | 8.72 % (RTF 0.21) | CC-BY-4.0 | ONNX INT4 |
+| DimQ1/parakeet-ultra-onnx (`int4`, build inicial) | 0.6B | ventana ~5 s | 8.31 % (RTF 0.43) | CC-BY-4.0 | ONNX INT4 |
+| parakeet-tdt-0.6b-v3, INT4 (referencia del autor) | 0.6B | no disponible | 9.12 % (RTF 0.49) | no disponible en este documento | ONNX INT4 |
+| moondream/parakeet-ultra | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La evaluación se realizó sobre solo 500 clips (250 en inglés, 250 en ruso) de Common Voice 17; la diferencia en inglés queda dentro del ruido y no hay datos para los otros 23 idiomas.
-- No se han publicado métricas de sesgo, robustez ante acentos o ruido de fondo.
-- Riesgo de alucinación inherente a los modelos de ASR, especialmente en audio con ruido o habla solapada.
-- La cabeza VAD del modelo original no está exportada, por lo que la detección de actividad de voz debe gestionarse externamente.
-- La licencia CC-BY-4.0 exige atribución tanto a Moondream como a NVIDIA; es apta para uso comercial con esa condición.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el mismo día; no hay validación independiente de la conversión.
-- El autor indica que la reproducibilidad byte a byte se verificó contra las carpetas v3, pero no se aportan hashes ni scripts de verificación en la información disponible.
-- No se documentan requisitos de hardware para GPU ni comportamiento en otros runtimes distintos de ONNX Runtime.
+- En grabaciones cortas, `int4-v2` y `int4` tienen precisiones similares; en uno de los tres conjuntos de ruso (Common Voice 17) el nuevo build es peor, 5.32 → 6.24 %, con p = 0.035.
+- En WebGPU el build v2 es más lento que el primero (RTF 0.24 frente a 0.18); puede que no compense usarlo ahí.
+- La cabecera VAD del modelo original no está exportada; si se necesita detección de actividad de voz debe hacerse fuera del grafo.
+- La caché de contexto está limitada a 250 frames (~20 s); las pruebas en ruso continuo muestran un WER del 12.73 %, sensiblemente peor que el del inglés.
+- Los benchmarks publicados cubren inglés, ruso y siete idiomas europeos más; no hay datos publicados para el resto de los 25 idiomas anunciados.
+- Licencia CC-BY-4.0: permite uso comercial pero exige atribución. No se detallan restricciones adicionales en la model card.
+- No se han publicado evaluaciones del modelo base `moondream/parakeet-ultra` en este documento; los benchmarks se refieren a esta exportación.
+- Riesgo de alucinación: el autor documenta explícitamente frases inventadas y saltos en el build `int4` con ventana de 5 s; el build v2 las corrige en grabaciones largas de inglés (WER 8.30 % → 2.30 %), pero conviene validar por dominio.
+- El RTF depende del hardware y de la versión de ONNX Runtime; las cifras de los builds antiguos se tomaron con otra versión del reconocedor.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/DimQ1/parakeet-ultra-onnx
-- Modelo base (Moondream): https://huggingface.co/moondream/parakeet-ultra
+- Hugging Face: https://huggingface.co/DimQ1/parakeet-ultra-onnx
+- Modelo base: https://huggingface.co/moondream/parakeet-ultra
 - Modelo original NVIDIA: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
-- Exportación ONNX de referencia v3: https://huggingface.co/DimQ1/parakeet-tdt-0.6b-v3-onnx
-- VoiceType (entorno de evaluación en streaming): https://github.com/DimQ1/nemotron-speech-csharp
+- Repositorio VoiceType con runtime de referencia: https://github.com/DimQ1/nemotron-speech-csharp
+- Implementación `ParakeetEncoderCache`: https://github.com/DimQ1/nemotron-speech-csharp/tree/master/libraries/SpeechLib/src/SpeechLib.Providers

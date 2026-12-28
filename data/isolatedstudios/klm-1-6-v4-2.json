@@ -1,0 +1,105 @@
+{
+  "schema": 2,
+  "id": "isolatedstudios/KLM-1.6-V4",
+  "slug": "isolatedstudios-klm-1-6-v4-2",
+  "author": "isolatedstudios",
+  "url": "https://huggingface.co/isolatedstudios/KLM-1.6-V4",
+  "created_at": "2026-12-27T20:16:10.000Z",
+  "updated_at": "2026-12-27T22:30:41.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "custom",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "custom",
+    "gguf",
+    "klm",
+    "edge-ai",
+    "tool-use",
+    "reasoning",
+    "quickjs",
+    "parallel-tools",
+    "pure-c",
+    "cpu",
+    "cuda",
+    "text-generation",
+    "conversational",
+    "custom_code",
+    "en",
+    "dataset:interstellarninja/hermes_reasoning_tool_use",
+    "dataset:AmanPriyanshu/tool-reasoning-sft-TOOLS-toolace-sft-tool-use-agent-data-cleaned-rectified",
+    "dataset:HuggingFaceTB/smol-smoltalk",
+    "dataset:nvidia/Llama-Nemotron-Post-Training-Dataset",
+    "dataset:nvidia/OpenCodeReasoning",
+    "dataset:nvidia/SWE-Zero-openhands-trajectories",
+    "dataset:hkust-nlp/CodeIO-PyEdu-Reasoning",
+    "base_model:MinimaLabs/KLM-1.6-Chat",
+    "base_model:quantized:MinimaLabs/KLM-1.6-Chat",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 98975308,
+  "parameters_human": "99.0M",
+  "storage_bytes": 386057171,
+  "storage_human": "386 MB",
+  "context_length": 32768,
+  "base_model": "MinimaLabs/KLM-1.6-Chat",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "CodeIO-PyEdu-Reasoning (Held-Out N=50)",
+      "metric": "Accuracy (Greedy)",
+      "value": 20
+    },
+    {
+      "task": null,
+      "dataset": "GSM8K (N=200)",
+      "metric": "Accuracy (No-Tools, Greedy)",
+      "value": 20
+    },
+    {
+      "task": null,
+      "dataset": "GSM8K (N=200)",
+      "metric": "Accuracy (No-Tools, temp=0.7)",
+      "value": 13.5
+    },
+    {
+      "task": null,
+      "dataset": "IFEval (N=150)",
+      "metric": "Prompt Strict (temp=0.7)",
+      "value": 46.7
+    },
+    {
+      "task": null,
+      "dataset": "IFEval (N=150)",
+      "metric": "Prompt Loose (temp=0.7)",
+      "value": 49.3
+    },
+    {
+      "task": null,
+      "dataset": "MMLU (0-Shot N=200)",
+      "metric": "Accuracy",
+      "value": 25.5
+    }
+  ],
+  "sources": []
+}

@@ -2,49 +2,54 @@
 
 ## Resumen
 
-torenia-4B-relevance-GGUF es la version cuantizada en formato GGUF del modelo torenia-4B-relevance, publicada por el usuario mradermacher el 25 de diciembre de 2026. El modelo original, alojado en la cuenta tkhshtsh0917/torenia-4B-relevance, tiene aproximadamente 4.000 millones de parametros segun indica su denominacion, y esta orientado a tareas de relevancia (evaluacion o ranking de pertinencia de contenidos), a juzgar por el sufijo "relevance" del nombre.
+Torenia-4B-relevance es un modelo de decision especializado en tareas de busqueda, recuperacion y reranking, etiquetado en Hugging Face como decision-model y orientado al idioma japones (etiqueta `ja`). El modelo original lo desarrolla el usuario tkhshtsh0917 y esta disponible bajo licencia Apache 2.0; esta ficha describe la version cuantizada en GGUF publicada por mradermacher el 25 de diciembre de 2026.
 
-El repositorio es un derivado generado automaticamente con herramientas de cuantizacion (se aprecian metadatos de proceso como quantize_version 2 y convert_type hf). Ofrece multiples niveles de cuantizacion estatica en un unico paquete GGUF, lo que facilita su ejecucion en llama.cpp y entornos derivados como Ollama o LM Studio sin necesidad de convertir el modelo original.
+El modelo cuenta con aproximadamente 4.841 millones de parametros (pesos completos segun metadatos del Hub) y esta pensado para puntuar o decidir la relevancia de documentos candidatos en pipelines de recuperacion. Su utilidad practica radica en que las versiones GGUF permiten ejecutar un modelo de 4B en CPU o GPU de consumo con un rango amplio de cuantizaciones (de Q2_K a f16), lo que facilita integrar un re-ranker local sin depender de API externas.
 
-Su relevancia practica reside en que permite desplegar un modelo de ~4B en hardware de consumo con cuantizaciones desde Q2_K hasta Q8_0, aunque la informacion publicada en la model card es minima: no se detallan licencia, idiomas, arquitectura concreta ni datos de entrenamiento.
+La relevancia actual del lanzamiento es la disponibilidad inmediata de 12 cuantizaciones estaticas listas para usar con llama.cpp, Ollama y frameworks compatibles, con tamanos desde 2,3 GB hasta 9,8 GB. No se dispone de informacion sobre arquitectura interna, contexto o entrenamiento en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (transformer inferido por el formato GGUF, sin confirmar) |
-| Parametros totales | aproximadamente 4.000 millones (segun el nombre del modelo; no confirmado en la model card) |
+| Arquitectura | no disponible |
+| Parametros totales | 4.841.450.496 (aprox. 4,84B) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q4_K_S, Q2_K, Q8_0, Q6_K, Q3_K_M, Q3_K_S, Q3_K_L, Q4_K_M, Q5_K_S, Q5_K_M, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizacion estatica, quantize_version 2) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | japones (etiqueta `ja`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base usa transformers |
+| Tamano del repositorio | 44,6 GB (todas las cuantizaciones) |
+| Modelo base | tkhshtsh0917/torenia-4B-relevance |
+| Fecha de creacion | 2026-12-25 |
+| Descargas | 1091 |
 
 ## Arquitectura y entrenamiento
 
-No se han publicado detalles sobre la arquitectura del modelo base torenia-4B-relevance en la informacion disponible. Los metadatos del proceso de conversion indican que se partio de un checkpoint en formato Hugging Face (convert_type: hf) y se aplico cuantizacion estatica con la version 2 del pipeline de cuantizacion de llama.cpp, generando doce variantes de precision en un unico repositorio.
+No se ha publicado informacion sobre la arquitectura interna del modelo (tipo de transformer, atencion, capas, dimensiones) en la informacion disponible. Los metadatos indican que el modelo base se distribuye en formato transformers y que esta version es una conversion/cuantizacion a GGUF realizada con quantize_version 2, output_tensor_quantised=1 y convert_type=hf.
 
-Tampoco hay informacion sobre el volumen de datos de entrenamiento, la composicion del dataset, el uso de tecnicas de alineacion como RLHF o DPO, ni innovaciones tecnicas especificas. El sufijo "relevance" sugiere un ajuste orientado a tareas de evaluacion de pertinencia, pero no se documenta el procedimiento de ajuste ni los datos utilizados.
+Tampoco hay datos sobre volumen de entrenamiento, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones tecnicas. El autor original lo etiqueta como decision-model orientado a search, retrieval y reranking en japones, lo que sugiere un entrenamiento especifico para puntuar relevancia, pero no se detalla el metodo.
 
 ## Capacidades
 
-- Generacion de texto en formato GGUF compatible con llama.cpp y derivados.
-- Orientacion probable a evaluacion de relevancia o ranking de documentos, segun el nombre del modelo (no documentado).
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, modo thinking): no disponible.
+- Puntuacion de relevancia de documentos: el modelo esta etiquetado como relevance y decision-model, por lo que su funcion principal es decidir si un pasaje es relevante para una consulta.
+- Re-ranking de resultados de busqueda: aplicable sobre listas candidatas generadas por un retriever previo (BM25, embeddings).
+- Tareas de recuperacion de informacion (retrieval) en japones.
+- Interfaz conversacional: el modelo aparece con tag `conversational` y `endpoints_compatible`, por lo que puede invocarse como chat completions.
+- Multi-turno: al estar marcado como conversacional, puede formatearse con plantilla de chat, aunque no se confirma soporte de contexto largo.
+- Idiomas: orientado al japones; no hay confirmacion de soporte multilingue.
+- Tool calling, agentes, vision, audio y modo thinking: no disponibles segun la informacion proporcionada.
 
 ## Casos de uso
 
-- Evaluacion de relevancia en motores de busqueda: el modelo podria puntuar pares consulta-documento para reordenar resultados, aprovechando su tamano compacto de ~4B para ejecutarse en servidores modestos.
-- Filtrado de contenidos en pipelines de datos: uso como clasificador de pertinencia para descartar documentos irrelevantes antes de alimentar un corpus de entrenamiento o una base vectorial.
-- Reranking en sistemas RAG: puntuar fragmentos recuperados por un retriever y seleccionar los mas relevantes para la generacion final, con cuantizaciones Q4_K_M o Q5_K_M para equilibrio entre calidad y VRAM.
-- Despliegue en entornos con recursos limitados: las cuantizaciones Q2_K y Q3_K permiten ejecutar el modelo en equipos de consumo con poca VRAM o incluso en CPU mediante llama.cpp.
-- Prototipado rapido en local: la disponibilidad de doce niveles de cuantizacion en un solo repositorio permite comparar calidad y rendimiento sin reconvertir el modelo.
-- Clasificacion por lotes en servidores sin GPU dedicada: ejecucion en CPU con llama.cpp para procesar grandes volumenes de pares consulta-documento de forma asincrona.
-- Integracion en herramientas de escritorio: carga del GGUF en aplicaciones basadas en llama.cpp u Ollama para tareas de filtrado de relevancia en local.
+- Re-ranking dentro de un pipeline RAG en japones: tras recuperar los 50-100 documentos mas probables con un modelo de embeddings, se invoca la version Q4_K_M en llama.cpp para puntuar cada pasaje y reordenar los top-k antes de pasar el contexto al LLM generador. Es adecuado porque el modelo esta etiquetado como reranker y un 4B cabe en una sola GPU de consumo.
+- Busqueda empresarial sobre documentacion interna japonesa: desplegado en local junto a un indice de embeddings, decide la relevancia de parrafos para consultas del personal, evitando enviar datos sensibles a APIs externas gracias a la licencia Apache 2.0 y ejecucion on-premise.
+- Filtrado de corpus para entrenamiento: aplicar la cuantizacion Q8_0 o f16 para puntuar pares (consulta, documento) de un dataset japones y descartar muestras irrelevantes antes de un fine-tuning posterior.
+- Moderacion de resultados en e-commerce japones: determinar si productos o fichas devueltas por un buscador interno satisfacen la intencion de consulta, con cuantizaciones Q4_K_S en CPU para alto throughput.
+- Componente de un sistema de preguntas y respuestas con contexto: usar el modelo como clasificador binario de relevancia antes de invocar al LLM de generacion, reduciendo tokens consumidos y alucinaciones derivadas de contexto irrelevante.
+- Servicio de busqueda con endpoints compatibles con OpenAI: al estar marcado endpoints_compatible, puede integrarse via servidor local (llama.cpp server o similar) y consumirse desde aplicaciones existentes con la API de chat completions.
+- Evaluacion comparativa en investigacion: emplear distintas cuantizaciones (Q2_K a Q8_0) para medir degradacion de calidad en tareas de relevancia en japones con un tamano de modelo reducido.
 
 ## Benchmarks y rendimiento
 
@@ -52,27 +57,47 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia de un modelo de ~4B en GGUF: aproximadamente 3-4 GB en Q4_K_M, 2-3 GB en Q3_K_M, 1,5-2 GB en Q2_K y 4-5 GB en Q8_0 (estimaciones orientativas; no confirmadas por el autor).
-- GPU recomendadas: cualquier GPU con 6 GB o mas de VRAM, como RTX 3060, RTX 4060 o superiores; en el extremo alto, A100 o H100 no son necesarias para este tamano.
-- Cabe en GPU de consumo: si, en modelos como RTX 3060 (12 GB), RTX 4070, RTX 4090 e incluso GPUs integradas con suficiente memoria compartida en cuantizaciones bajas.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF; vLLM y TGI no consumen GGUF de forma nativa sin conversion previa.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia (segun cuantizacion):
+  - Q2_K: ~2,3 GB de pesos; ~3 GB con overhead de contexto.
+  - Q4_K_S / Q4_K_M: ~3,0-3,2 GB de pesos; ~4 GB en total.
+  - Q6_K: ~4,1 GB de pesos.
+  - Q8_0: ~5,3 GB de pesos.
+  - f16: ~9,8 GB de pesos.
+- GPU recomendadas: cualquier GPU con 6-8 GB de VRAM para Q4_K_M o Q5; RTX 4090, A100 u H100 para Q8_0/f16 y contextos grandes.
+- Cabe en GPU de consumo: si, en GTX 1660 6GB, RTX 2060/3060 8GB, RTX 4070 12GB o superiores con Q4_K_M; en integradas no recomendado.
+- Despliegue: llama.cpp (nativo o server), Ollama (via Modelfile importando el GGUF), LM Studio u otros runtimes compatibles GGUF. Para el modelo base en transformers, vLLM o TGI siempre que la arquitectura lo soporte (no confirmado).
+- Latencia y throughput: no disponibles; con 4B y Q4_K_M en RTX 4090 es razonable esperar cientos de tokens/s, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para comparar este modelo con alternativas concretas, ya que no se han publicado datos de arquitectura, licencia, contexto ni rendimiento del modelo base torenia-4B-relevance. Como referencia generica de la categoria, un modelo de ~4B en Q4_K_M ocupa alrededor de 2,5-3 GB y suele ejecutarse en GPUs de 6-8 GB, pero no es posible establecer una comparativa concreta con modelos como Qwen3-4B, Llama 3.2 3B o Gemma 3 4B sin datos del autor.
+No se dispone de datos suficientes para construir una comparativa rigurosa, ya que no se han publicado benchmarks ni especificaciones detalladas de contexto y arquitectura. A modo orientativo:
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| mradermacher/torenia-4B-relevance-GGUF | 4,84B | no disponible | Apache 2.0 | GGUF, 12 quants |
+| tkhshtsh0917/torenia-4B-relevance (base) | 4,84B | no disponible | Apache 2.0 | transformers |
+| BGE-reranker / Jina reranker (japones) | no disponible en esta fuente | no disponible | no disponible | no disponible |
+
+La eleccion de alternativas concretas dependera de benchmarks publicos que no estan incluidos en la informacion consultada.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta licencia: no se puede asumir uso comercial sin consultar el repositorio original tkhshtsh0917/torenia-4B-relevance.
-- No hay informacion sobre sesgos, idiomas soportados ni datos de entrenamiento, lo que impide evaluar su adecuacion para produccion.
-- Riesgo de alucinacion: no evaluado; al tratarse de un modelo de ~4B, la fiabilidad en tareas generativas abiertas es incierta.
-- La cuantizacion introduce degradacion de calidad, especialmente en Q2_K y Q3_K; para tareas sensibles se recomienda Q5_K_M o superior.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion comunitaria aparente.
-- El modelo podria estar orientado especificamente a tareas de relevancia; su uso como asistente general no esta documentado.
-- No se especifica la longitud de contexto; asumir ventanas largas sin confirmacion puede provocar fallos en produccion.
+- Orientado al idioma japones: no hay confirmacion de calidad en castellano u otros idiomas.
+- Alucinacion: aunque es un modelo de decision, puede producir falsos positivos de relevancia; conviene calibrar umbrales y validar con un conjunto propio.
+- Contexto: se desconoce la longitud maxima de contexto; asumir valores reducidos (2K-4K) salvo verificacion con el modelo base.
+- Cuantizaciones agresivas (Q2_K, Q3_K_M, IQ4_XS) pueden degradar la precision en la tarea de decisión; se recomienda Q4_K_M o superior en produccion, y Q8_0 para evaluacion.
+- Licencia Apache 2.0 permite uso comercial sin restricciones significativas, pero se recomienda revisar el aviso de licencia del modelo base y sus derivados.
+- El repositorio tiene 44,6 GB; descargar solo el GGUF necesario para no saturar almacenamiento.
+- No hay informacion sobre sesgos conocidos ni sobre el dataset de entrenamiento; auditar antes de uso en produccion con datos sensibles.
+- No se han publicado resultados de benchmarks; cualquier decision de integracion deberia basarse en una evaluacion propia.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/torenia-4B-relevance-GGUF
-- Modelo original: https://huggingface.co/tkhshtsh0917/torenia-4B-relevance
+- Repositorio GGUF en Hugging Face: https://huggingface.co/mradermacher/torenia-4B-relevance-GGUF
+- Modelo base: https://huggingface.co/tkhshtsh0917/torenia-4B-relevance
+- Pagina de conveniencia del cuantizador: https://hf.tst.eu/model#torenia-4B-relevance-GGUF
+- Referencia sobre uso y union de partes GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre tipos de cuantizacion: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Foro de solicitudes del cuantizador: https://huggingface.co/mradermacher/model_requests
+- Web del patrocinador de la cuantizacion: https://www.nethype.de/

@@ -1,102 +1,99 @@
 # zsample1/GLM-5.3-Flash-Cyber-EXL3-DFlash2-Hyperflare-GB10
 
 ## Resumen
+GLM-5.3-Flash-Cyber-EXL3-DFlash2-Hyperflare-GB10 es un *drop* de inferencia y un conjunto de parches publicado por el usuario zsample1 sobre el modelo base GLM-5.3-Flash de zai-org. No es un modelo entrenado desde cero, sino una receta reproducible que integra los pesos cuantizados ExLlamaV3 MCG de 2,33 bits por peso (2/3 bits en los expertos enrutados) de Mia-AiLab con el borrador especulativo DFlash2 de incoai, ejecutada sobre NVIDIA Hyperflare/Ignition en hardware DGX Spark GB10 (sm_121, Blackwell).
 
-GLM-5.3-Flash-Cyber-EXL3-DFlash2-Hyperflare-GB10 es un paquete de receta y parches de inferencia publicado por el usuario zsample1 sobre el modelo base zai-org/GLM-5.3-Flash, en su variante cuantizada y "derisked" de Mia-AiLab (EXL3-MCG a 2,33 bits por peso) combinada con el borrador especulativo DFlash2 de incoai. El repositorio no contiene pesos nuevos: aporta dos parches (`b12x_mcg_split.patch` y `glm53_exl3_dflash2.patch`) que integran kernels MoE split 2/3 bits de ExLlamaV3 y decodificacion especulativa por difusion de bloques en el motor NVIDIA Hyperflare/Ignition, con soporte para DGX Spark (GB10, sm_121, Blackwell).
+El problema que resuelve es practical: hacer que un modelo MoE tipo GLM-5.3-Flash quepa y corra a velocidad razonable en una o dos estaciones DGX Spark con memoria unificada de 128 GiB, manteniendo el modo de razonamiento por defecto del modelo. La receta añade decodificación especulativa paralela por difusión de bloques (drafting), cuantización online MXFP8 en el cuerpo del draft y NVFP4 en su cabeza, así como soporte nativo de kernels `b12x` con codebook MCG K=2 y split de bits en `fc2_trellis_bits`.
 
-Su relevancia es practica: permite ejecutar un modelo MoE de gran tamano cuantizado a 2,33 bpw en una o dos DGX Spark con memoria unificada de 128 GiB, alcanzando 95,77 GiB residentes en TP=1 y 50,06 GiB por rango en TP=2, con 2,26 M y 20,29 M de tokens de cache KV respectivamente. Segun las mediciones del autor, la decodificacion llega a 28,7-52,2 tok/s con concurrencia 1 en TP=1 y 50,16-87,37 tok/s en TP=2, con arranque en frio de 40,4 s y 35,0 s.
+Es relevante porque demuestra que es viable servir un MoE grande en un único nodo Blackwell consumer/prosumer con 95,77 GiB residentes y 2,26 millones de tokens de caché KV, o en doble nodo con 50,06 GiB por rank y 20,29 millones de tokens de KV. El repo tiene 0 descargas y 0 likes en el momento de la consulta y su tamaño declarado es de 0,0 GB, ya que los pesos no se suben: se exportan localmente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (derivada de GLM-5.3-Flash), con decodificacion especulativa DFlash2 (block-diffusion) y kernels trellis W4A16 |
+| Arquitectura | MoE (Mixture of Experts) con kernels `trellis_t256` W4A16, cuantizacion ExLlamaV3 MCG; borrador especulativo DFlash2 |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (capacidad de cache KV medida: 2,26 M tokens en TP=1 y 20,29 M tokens en TP=2) |
-| Tipos de cuantizacion | EXL3-MCG 2,33 bpw con split 2/3 bits (w13_bits=2, w2_bits=3); cuerpo del borrador en MXFP8; cabeza del borrador en NVFP4; BF16 como base sin cuantizar |
+| Longitud de contexto | no disponible (se reportan capacidades de KV cacheadas, no ventana nominal) |
+| Tipos de cuantizacion | EXL3 MCG 2,33 bpw (routed MoE split 2/3-bit: `w13_bits=2`, `w2_bits=3`); body del draft en MXFP8; cabeza del draft en NVFP4; `--online-mxfp8` |
 | Idiomas soportados | en, zh |
-| Licencia | mitnc-1.0 (MIT + NO CLAUDE), etiquetada como "other" en Hugging Face |
-| Formato de pesos | EXL3 (exportado con `ignition export`); BF16 en el modelo base |
+| Licencia | MITNC-1.0 (MIT + NO CLAUDE, `license: other` con `license_name: mitnc-1.0`) |
+| Formato de pesos | Exportados via `ignition export` a partir de ExLlamaV3 MCG + DFlash2 (no se incluyen en el repo); repos base en safetensors/EXL3 |
+| Metodo de decodificacion especulativa | DFlash2 (parallel block-diffusion speculative drafting), `--mtp-draft-tokens 7` |
+| Hardware objetivo | NVIDIA DGX Spark GB10 (`sm_121`), TP=1 y TP=2 (2x DGX Spark sobre CX7 dual-rail RoCEv2) |
+| Runtime | Stock `flare v0.7.11` (NVIDIA Hyperflare/Ignition), cero cambios en el motor Rust |
 
 ## Arquitectura y entrenamiento
+El modelo base es GLM-5.3-Flash de zai-org, del que esta ficha no dispone de datos de arquitectura internos (número de capas, dimensiones, número de expertos ni composición del dataset). El autor del drop indica que se trata de un MoE y que la cuantización se aplica mediante kernels fusionados `trellis_t256` W4A16 en `b12x`, añadiendo soporte para codebook MCG `K=2` y un split de bits para `fc2_trellis_bits`. Según el README, el parche `b12x_mcg_split.patch` (59 KB, 14 ficheros) logra una similitud coseno de `0,999999` frente a la referencia exacta Hadamard sobre `sm_121`.
 
-El modelo subyacente es un transformer con mezcla de expertos (MoE) de la familia GLM-5.3-Flash. Esta publicacion no entrena pesos: toma la cuantizacion EXL3-MCG de 2,33 bpw de Mia-AiLab y la combina con el borrador especulativo DFlash2 de incoai, que predice bloques de tokens en paralelo mediante difusion de bloques en lugar de autoregresion token a token. Los parches anaden soporte de codebook MCG con K=2 y bits separados para `fc2_trellis_bits` sobre los kernels fusionados `trellis_t256` W4A16, con una similitud coseno de 0,999999 frente a la referencia exacta de Hadamard en sm_121.
-
-La receta de Hyperflare incorpora `--online-mxfp8` para el cuerpo del borrador, cuantizacion NVFP4 para la cabeza del borrador y cuatro flujos de captura de contexto mHC sin kernels adicionales (coseno de 0,999998). No se dispone de datos sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO, ya que esta ficha describe una receta de inferencia y no el entrenamiento del modelo original.
+El segundo parche, `glm53_exl3_dflash2.patch` (189 KB, 10 ficheros), añade la receta `recipes/glm53/`, soporte de `--online-mxfp8`, la estrategia `--speculative-method dflash2` con `--draft-body-quantization mxfp8 --draft-head-quantization nvfp4`, y taps de contexto mHC a 4 flujos sin kernels extra (coseno `0,999998`). No se menciona el régimen de entrenamiento (RLHF/DPO) del modelo base, ni el número de tokens de entrenamiento, ni la composición del dataset; toda la innovación del drop es de inferencia y cuantización.
 
 ## Capacidades
-
-- Generacion de texto en ingles y chino.
-- Modo de razonamiento activado por defecto (el autor indica que Hyperflare preserva el modo thinking del modelo, con etiquetas think y 256 fragmentos de razonamiento en las pruebas).
-- Decodificacion especulativa DFlash2 con borrador cuantizado en MXFP8/NVFP4 y hasta 7 tokens de borrador (`--mtp-draft-tokens 7`).
-- Soporte de contexto largo mediante cache KV ampliada: 2,26 M tokens en TP=1 y 20,29 M tokens en TP=2.
-- Servicio compatible con OpenAI mediante streaming SSE.
-- Ejecucion en paralelo de tensores (TP=1 y TP=2) sobre DGX Spark con RoCEv2 dual-rail CX7.
-- No se documentan capacidades de vision, audio ni tool calling en la informacion disponible.
+- Generación de texto en inglés y chino.
+- Mantiene el modo de razonamiento por defecto del modelo GLM-5.3-Flash (el run de Hyperflare conserva el modo thinking con 256 chunks de razonamiento, mientras que el benchmark de contraste de TensorFold corrió en modo directo sin thinking).
+- Decodificación especulativa paralela por difusión de bloques DFlash2, con hasta 7 tokens de draft por paso MTP.
+- Soporte de serving compatible con OpenAI (SSE streaming) y concurrencia configurable (`--max-concurrency 8`).
+- Ejecución en modo `--language-model-only` (sin torre de visión).
+- Coincidencia de caché KV de hasta 2,26 M tokens en TP=1 y 20,29 M tokens en TP=2 (prefijo cacheado con hit 100% y TTFT ~7-9 ms).
+- No hay evidencia en la info de soporte de tool calling, function calling, agentes ni visión.
 
 ## Casos de uso
-
-- Servicio de chat con contexto muy largo en una sola DGX Spark: los 2,26 M tokens de cache KV permiten mantener conversaciones o documentos extensos sin truncar, algo poco habitual en modelos MoE cuantizados a 2,33 bpw.
-- Despliegue en cluster de dos DGX Spark para mayor concurrencia: con TP=2 se alcanzan 81,44-92,79 tok/s agregados con C=4 y 20,29 M tokens de cache, adecuado para servir a varios usuarios simultaneos.
-- Asistencia a la programacion: el autor mide 66,0 tok/s en tareas de codigo Python en TP=2, por lo que el modelo es utilizable en asistentes de IDE o revision de codigo con latencia interactiva.
-- Procesamiento por lotes de documentos en chino e ingles: el soporte bilingue y la ventana de contexto amplia permiten resumir, traducir o extraer informacion de corpus largos en un unico nodo.
-- Evaluacion e investigacion de decodificacion especulativa: los parches y los JSON de benchmarks permiten reproducir y comparar DFlash2 frente a decodificacion autoregresiva sin modificar el motor Rust.
-- Prototipado en entornos con memoria unificada limitada: el arranque en frio de 35-40 s y los 50-95 GiB residentes hacen viable levantar el modelo rapidamente en hardware GB10 para pruebas.
-- Razonamiento multi-paso en modo thinking: el modelo mantiene su modo de razonamiento por defecto, util para tareas analiticas que requieren cadenas de pensamiento largas.
+- Despliegue de un MoE grande en una única DGX Spark: con `TP=1` los pesos y el draft ocupan 95,77 GiB gestionados y se puede servir texto con 2,26 M tokens de contexto cacheado. Apropiado cuando no hay clúster y se necesita correr GLM-5.3-Flash en un nodo Blackwell de memoria unificada.
+- Servicio multi-turno con prompts largos repetidos: el prefijo cacheado alcanza hits del 100% con TTFT de ~7 ms en TP=1 y ~9 ms en TP=2, útil para agentes que reinyectan el mismo system prompt.
+- Generación de código asistida: el README reporta 66,0 tok/s de decodificación en C=1 para un benchmark de código Python, con decodificación especulativa activa.
+- Escalado a doble nodo por RoCEv2: usar `TP=2` (50,06 GiB por rank y 20,29 M tokens de KV) para servir a mayor concurrencia (hasta ~92 tok/s agregados en C=4).
+- Investigación y benchmarking reproductible: los JSON de `bench_head_to_head.py` permiten comparar recetas (Hyperflare vs TensorFold) en la misma carga de trabajo con `seed=1234` y 0 errores.
+- Prototipado y evaluación de técnicas de cuantización: los parches `b12x` y `recipes/glm53` sirven como banco de pruebas para MCG K=2 y decodificación especulativa de bloques.
+- Aplicaciones bilingües en/zh con modelo pequeño de footprint (2,33 bpw) y sin salida a clúster, por ejemplo asistencia documental interna en chino o inglés.
 
 ## Benchmarks y rendimiento
+Todos los datos son del README del autor del drop, medidos en DGX Spark GB10 con 128 GiB de memoria unificada, SSE streaming, `seed=1234`, `max_tokens=256`, `C=4`, 0 errores:
 
-Mediciones del autor en DGX Spark GB10 (128 GiB de memoria unificada), streaming SSE compatible con OpenAI, `seed=1234`, `max_tokens=256`, C=4, sin errores en ninguna ejecucion:
+| Metrica | Flare TP=1 No-MTP | TensorFold TP=1 DFlash2 (T=0)* | Flare TP=1 DFlash2 Q-Draft (T=0→0.01) | Flare TP=2 DFlash2 Q-Draft (T=0→0.01) |
+|---|---:|---:|---:|---:|
+| Tiempo de arranque en frío | 51,1 s | 101,1 s | 40,4 s | 35,0 s |
+| Memoria GPU por rank | 95,50 GiB | ~110 GiB | 95,77 GiB | 50,06 GiB |
+| Capacidad de caché KV | 3,07 M tok | 1,64 M tok | 2,26 M tok | 20,29 M tok |
+| Decode medio a C=1 | 18,06 tok/s | 38,19 tok/s* | 28,70 tok/s | 50,16 tok/s |
+| Decode en telemetría de prefijo | 18,00 tok/s | 47,45 tok/s | 47,46 tok/s | 75,32 tok/s |
+| TTFT cold / warm (prefijo) | 3013,1 / 281,3 ms | 2810,5 / 1345,1 ms | 3036,2 / 410,7 ms | 1975,5 / 238,9 ms |
+| Agregado C=4 | 44,80 tok/s | 60,97 tok/s* | 46,46 tok/s | 81,44 tok/s |
+| Decode por lane C=4 | 11,59 tok/s | 16,29 tok/s* | 13,29 tok/s | 21,92 tok/s |
 
-| Metrica | Flare TP=1 sin MTP | TensorFold TP=1 DFlash2 | Flare TP=1 DFlash2 (T=0 a 0,01) | Flare TP=1 DFlash2 (T=1,0) | Flare TP=2 DFlash2 (T=0 a 0,01) | Flare TP=2 DFlash2 (T=1,0) |
-|---|---:|---:|---:|---:|---:|---:|
-| Arranque en frio | 51,1 s | 101,1 s | 40,4 s | 40,4 s | 35,0 s | 35,0 s |
-| Memoria GPU residente | 95,50 GiB | ~110 GiB | 95,77 GiB | 95,77 GiB | 50,06 GiB/rango | 50,06 GiB/rango |
-| Capacidad de cache KV | 3,07 M tok | 1,64 M tok | 2,26 M tok | 2,26 M tok | 20,29 M tok | 20,29 M tok |
-| Decodificacion C=1 (media) | 18,06 tok/s | 38,19 tok/s | 28,70 tok/s | 29,76 tok/s | 50,16 tok/s | 47,76 tok/s |
-| Decodificacion con telemetria de prefijo | 18,00 tok/s | 47,45 tok/s | 47,46 tok/s | 46,10 tok/s | 75,32 tok/s | 77,11 tok/s |
-| TTFT en frio / en caliente | 3013,1 / 281,3 ms | 2810,5 / 1345,1 ms | 3036,2 / 410,7 ms | 7,4 / 7,2 ms | 1975,5 / 238,9 ms | 8,3 / 9,1 ms |
-| Agregado C=4 | 44,80 tok/s | 60,97 tok/s | 46,46 tok/s | 52,47 tok/s | 81,44 tok/s | 92,79 tok/s |
-| Decodificacion por carril C=4 | 11,59 tok/s | 16,29 tok/s | 13,29 tok/s | 13,40 tok/s | 21,92 tok/s | 23,70 tok/s |
-
-Nota del autor: TensorFold se ejecuto sin modo thinking (`reasoning_chunks=0`), mientras que Hyperflare conserva el modo thinking por defecto (`reasoning_chunks=256`). En la carga identica de telemetria de prefijo, Flare TP=1 iguala a TensorFold (47,46 frente a 47,45 tok/s) con arranque 2,5 veces mas rapido, 1,38 veces mas cache KV y TTFT en caliente 3,28 veces menor. No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+*\*TensorFold corrió sin thinking mode (`reasoning_chunks=0`), Flare lo conserva (`reasoning_chunks=256`).* El README también reporta 52,47 tok/s a C=4 y 73,8 tok/s en bursts GPU para TP=1 (T=1,0 warm), y 92,79 tok/s agregados con bursts de 104,2 tok/s en TP=2. No se han publicado benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: 95,77 GiB residentes en una DGX Spark (TP=1) y 50,06 GiB por rango en dos DGX Spark (TP=2), incluyendo cuerpo del borrador MXFP8 y cabeza NVFP4.
-- GPU recomendadas: NVIDIA DGX Spark con GB10 (sm_121, Blackwell) y 128 GiB de memoria unificada; el modelo esta pensado para esta plataforma.
-- No cabe en GPU de consumo convencionales (RTX 4090 con 24 GiB, etc.) con esta cuantizacion de 2,33 bpw, ya que el consumo residente supera los 50 GiB incluso en TP=2.
-- Opciones de despliegue: NVIDIA Hyperflare / Ignition con `flare run` y `ignition export`; los parches se aplican sobre `b12x` y `hyperflare-recipes`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 28,7-52,2 tok/s con C=1 en TP=1 y 50,16-87,37 tok/s en TP=2; TTFT en caliente de 238,9 ms en TP=2 con prefijo cacheado; arranque en frio de 35,0-40,4 s.
-- Interconexion: en TP=2 se emplea CX7 dual-rail RoCEv2 entre los dos nodos.
+- VRAM estimada: 95,77 GiB de memoria GPU residente en TP=1 (incluye draft MXFP8 y cabeza NVFP4); 50,06 GiB por rank en TP=2 más 59,0 GiB por rank de caché KV máximo.
+- GPU recomendadas: NVIDIA DGX Spark GB10 (memoria unificada 128 GiB, `sm_121`). No hay datos de otros aceleradores.
+- ¿Cabe en consumer GPU? No hay evidencia: el modelo en 2,33 bpw excede la VRAM de RTX 4090/5090 típicas y está orientado a GB10. No se reportan pruebas en consumer.
+- Opciones de despliegue: NVIDIA Hyperflare/Ignition (`flare v0.7.11`) mediante `ignition export`; no se documenta soporte en llama.cpp, Ollama, vLLM ni TGI.
+- Latencia y throughput: ver tabla de benchmarks; TTFT en warm con hit de caché ~7,2-9,1 ms; arranque en frío 40,4 s (TP=1) y 35,0 s (TP=2).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento medido | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| GLM-5.3-Flash Cyber EXL3 + DFlash2 (Hyperflare) | no disponible | no disponible (cache KV de 2,26 M a 20,29 M tokens) | 28,70-52,2 tok/s C=1 en TP=1; 50,16-87,37 tok/s en TP=2 | mitnc-1.0 | Receta y parches en Hugging Face y GitHub |
-| TensorFold TP=1 DFlash2 | no disponible | no disponible (1,64 M tokens de cache) | 38,19 tok/s C=1; 60,97 tok/s C=4 | no disponible | Motor alternativo comparado por el autor |
-| Flare TP=1 sin MTP | no disponible | no disponible (3,07 M tokens de cache) | 18,06 tok/s C=1; 44,80 tok/s C=4 | no disponible | Variante sin decodificacion especulativa |
-| zai-org/GLM-5.3-Flash (modelo base) | no disponible | no disponible | no disponible en esta ficha | no disponible | Hugging Face |
+| Modelo / receta | Memoria residente | Caché KV | Decode C=1 (prefijo) | Agregado C=4 | Licencia | Disponibilidad |
+|---|---:|---:|---:|---:|---|---|
+| Flare TP=1 DFlash2 Q-Draft | 95,77 GiB | 2,26 M tok | 47,46 tok/s | 46,46 tok/s (52,47 warm) | MITNC-1.0 | Patches en GitHub del autor |
+| TensorFold TP=1 DFlash2 (T=0) | ~110 GiB | 1,64 M tok | 47,45 tok/s | 60,97 tok/s | no disponible | no disponible |
+| Flare TP=1 No-MTP | 95,50 GiB | 3,07 M tok | 18,00 tok/s | 44,80 tok/s | MITNC-1.0 | Misma receta sin draft |
+| Flare TP=2 DFlash2 Q-Draft | 50,06 GiB/rank | 20,29 M tok | 75,32 tok/s | 81,44 tok/s (92,79 warm) | MITNC-1.0 | Requiere 2x DGX Spark |
+
+No se dispone de comparativas de calidad con otros LLM (Llama, Qwen, Mistral) en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- El repositorio no incluye pesos: hay que exportarlos localmente desde Mia-AiLab/GLM-5.3-Flash-DERISKED-Cyber-EXL3-2.33bpw y incoai/GLM-5.3-Flash-DFlash2 con `ignition export`.
-- La cuantizacion a 2,33 bpw con split 2/3 bits puede degradar la calidad frente al modelo BF16; no se han publicado evaluaciones de calidad (perplejidad, MMLU u otras) en la informacion disponible.
-- La licencia mitnc-1.0 (MIT + NO CLAUDE) impone restricciones adicionales sobre el uso con productos de Anthropic; conviene revisar el archivo LICENSE antes de un uso comercial.
-- El modelo solo cubre ingles y chino; no se documenta soporte para castellano.
-- El despliegue esta atado a hardware GB10/sm_121 y al motor Hyperflare/Ignition; no hay soporte documentado para otras GPUs ni para motores estandar como vLLM o llama.cpp.
-- Las cifras de rendimiento provienen de mediciones del propio autor con `max_tokens=256` y C=4; no hay verificacion independiente.
-- El modelo conserva el modo thinking por defecto, lo que incrementa el numero de tokens generados y puede afectar a la latencia percibida en comparacion con salidas directas.
-- Riesgo de alucinacion y sesgos: no se ha publicado informacion especifica sobre sesgos ni sobre tasas de alucinacion de esta variante.
-- La fecha de creacion del repositorio (2026-12-25) y el hecho de que tenga 0 descargas y 0 likes indican que es una publicacion muy reciente y sin validacion comunitaria.
+- Es un *drop* de inferencia, no un modelo nuevo: el comportamiento semántico y de sesgos es el de GLM-5.3-Flash base, sobre el que no hay datos de evaluación en la info.
+- Repo con 0 descargas, 0 likes y tamaño declarado 0,0 GB: los pesos no se incluyen y hay que exportarlos localmente. La reproducibilidad depende de aplicar dos parches (`b12x_mcg_split.patch`, `glm53_exl3_dflash2.patch`) y de tener `flare v0.7.11` y los repos base de Mia-AiLab e incoai.
+- Licencia MITNC-1.0: cláusula "NO CLAUDE" que excluye su uso con modelos de Claude/Anthropic; verificar compatibilidad comercial antes de producción.
+- Solo inglés y chino; sin capacidades de visión (se ejecuta con `--language-model-only`).
+- Cifras de benchmark del propio autor, sin auditoría independiente ni evaluación de calidad.
+- La comparativa con TensorFold está sesgada por modo thinking activo en Flare, no directamente comparable en tokens generados.
+- Requiere hardware específico GB10/Blackwell; no se ha verificado en GPUs consumer como RTX 4090.
+- El tamaño de contexto nominal no está documentado; las cifras de KV son емкость de caché, no ventana efectiva.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/zsample1/GLM-5.3-Flash-Cyber-EXL3-DFlash2-Hyperflare-GB10
-- Repositorio GitHub con parches y benchmarks: https://github.com/ZackSample/hyperflare-dgx-spark/tree/main/glm53-exl3-dflash2
-- Pesos cuantizados EXL3: https://huggingface.co/Mia-AiLab/GLM-5.3-Flash-DERISKED-Cyber-EXL3-2.33bpw
+- Hugging Face del drop: https://huggingface.co/zsample1/GLM-5.3-Flash-Cyber-EXL3-DFlash2-Hyperflare-GB10
+- Repo GitHub del autor: https://github.com/ZackSample/hyperflare-dgx-spark/tree/main/glm53-exl3-dflash2
+- Pesos EXL3 MCG base: https://huggingface.co/Mia-AiLab/GLM-5.3-Flash-DERISKED-Cyber-EXL3-2.33bpw
+- Borrador DFlash2: https://huggingface.co/incoai/GLM-5.3-Flash-DFlash2
 - Modelo BF16 derisked: https://huggingface.co/Blackfrost-AI/GLM-5.3-Flash-Derisked-BF16
-- Modelo base: https://huggingface.co/zai-org/GLM-5.3-Flash
-- Borrador especulativo DFlash2: https://huggingface.co/incoai/GLM-5.3-Flash-DFlash2
+- Modelo base original: https://huggingface.co/zai-org/GLM-5.3-Flash

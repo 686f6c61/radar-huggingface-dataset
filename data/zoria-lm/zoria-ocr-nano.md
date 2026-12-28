@@ -2,108 +2,101 @@
 
 ## Resumen
 
-Zoria-OCR-Nano es una de las tres variantes que componen Zoria OCR Trio, un conjunto de modelos de reconocimiento óptico de caracteres (OCR) y de texto manuscrito (HTR) especializados en documentos en ucraniano y desarrollados por zoria-lm. El modelo toma la imagen de una página (foto o escaneo) y devuelve, en una sola pasada, la localización de cada región detectada, su tipo (`handwritten`, `printed`, `formula`, `table`, `annotation`, `image` o `graph`) y el texto que contiene. Es un «Nano» porque emplea una tokenización carácter a carácter: cada carácter se corresponde con un token individual, lo que permite una transcripción muy precisa del alfabeto ucraniano.
+Zoria-OCR-Nano es un modelo vision-language de tipo image-text-to-text especializado en OCR y reconocimiento de texto manuscrito (HTR) en ucraniano, desarrollado por zoria-lm. Se obtiene mediante ajuste fino completo de Qwen/Qwen3.5-4B sobre el conjunto de datos RUKOPYS (Universidad Católica Ucraniana), con un total de 4.539.265.536 parámetros en pesos safetensors y un repositorio de 9,1 GB.
 
-Se trata de un ajuste completo (finetune) del modelo multimodal Qwen/Qwen3.5-4B sobre el dataset RUKOPYS (Ukrainian Catholic University), con aproximadamente 4.539 millones de parámetros (4.54 B) y pesos en formato safetensors. Su relevancia práctica radica en que, combinado con las otras dos variantes de la trilogía (Mini y Nano BPE), alcanza un composite de 0.951 en el benchmark RUKOPYS test, el mejor resultado publicado entre sistemas abiertos para OCR de manuscrito ucraniano en el momento de redactar esta ficha. Por sí solo, obtiene un composite de 0.858.
+El modelo forma parte del conjunto Zoria OCR Trio y resuelve una tarea concreta: recibir una fotografía o escaneo de una página y devolver, en una sola pasada, los regiones de la página con su tipo (`handwritten`, `printed`, `formula`, `table`, `annotation`, `image`, `graph`), sus coordenadas normalizadas 0..999 y el texto transcrito. Su relevancia ahora radica en que combina detección de layout, clasificación de regiones y transcripción en una única salida estructurada, algo que tradicionalmente requiere varios modelos encadenados, y lo hace con licencia Apache-2.0 y pesos abiertos.
 
-El modelo está orientado a pipelines de document AI donde se requiere localización + clasificación + transcripción en un único modelo y en un solo modelo de pesos, sin necesidad de cascadas de detección, clasificación y reconocimiento independientes. Su licencia Apache 2.0 permite uso comercial.
+En el benchmark RUKOPYS test (382 páginas, presupuesto de imagen de 4,19 MP, consenso MBR con 6 muestras) obtiene un composite de 0,858, por debajo de los otros miembros del trío (0,951 en conjunto) pero como modelo individual es el mejor del grupo en el conjunto dev (0,920 sin dictados).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (base Qwen/Qwen3.5-4B finetune, imagen-texto a texto) |
-| Parametros totales | 4.539.265.536 (≈4,54 B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (la model card menciona un límite de generación de 16384 tokens) |
-| Tipos de cuantizacion | No disponible en la model card; al ser safetensors son aplicables las cuantizaciones estándar de Qwen3.5 (GGUF, AWQ, GPTQ) pero no se documenta soporte oficial |
-| Idiomas soportados | Ucraniano (`uk`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors |
-| Libreria | transformers |
-| Pipeline | image-text-to-text |
-| Tamano del repo | 9,1 GB |
-| Dataset de entrenamiento | UkrainianCatholicUniversity/rukopys |
+| Arquitectura | Transformer vision-language multimodal (image-text-to-text), derivada de Qwen3.5-4B; no se detalla si es densa o MoE |
+| Parametros totales | 4.539.265.536 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (el límite de generación observado en evaluación es de 16 384 tokens) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ucraniano (uk) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (repositorio de 9,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B, un modelo de lenguaje multimodal con entrada de imagen y texto y salida de texto. Sobre esa base, zoria-lm realizó un ajuste completo sobre el split `train` del dataset RUKOPYS, excluyendo el split `dev` y eliminando tanto filas `silver` derivadas de `dev` como páginas sintéticas de cuaderno. El entrenamiento duró 4 épocas, con la última realizada únicamente sobre `train` a resolución completa; los pesos finales son el promedio de tres snapshots.
+El modelo es un ajuste fino completo de Qwen/Qwen3.5-4B con la librería `transformers`, orientado a la salida en formato `x1 y1 x2 y2 <tipo> texto`, un registro por región, con coordenadas en rango 0..999 y el símbolo `↵` para indicar saltos de línea internos. El decodificador es de tipo carácter a carácter (cada carácter es un token propio) y la decodificación está restringida al conjunto de caracteres presentes en los datos de entrenamiento, listado en `zoria_vocab.json`.
 
-La salida del modelo es una línea por región con el formato `x1 y1 x2 y2 <tipo> texto`, donde las coordenadas van de 0 a 999 y el símbolo `↵` marca un salto de línea dentro de una región. La tokenización carácter a carácter es la innovación técnica principal de esta variante «Nano»: cada carácter equivale a un token y la decodificación se restringe al vocabulario de caracteres observado en los datos de entrenamiento (lista en `zoria_vocab.json`, aplicada por `eval_v2.py`). Este diseño mejora la precisión en la transcripción de alfabeto ucraniano frente a tokenizaciones BPE, a coste de mayor longitud de secuencia. La model card indica que en `dev` fue la mejor de las variantes individuales (composite 0.920 sin dictados).
+El entrenamiento se hizo sobre el split `train` de RUKOPYS, depurándolo de las líneas `silver` de dev y de páginas sintéticas de cuadernos, durante 4 épocas, la última a resolución completa y solo sobre `train`. Los pesos finales son el promedio de tres checkpoints. El recetario sigue de cerca al de Karb-4B: salida compacta "una línea por región", vocabulario reducido (aquí por carácter), token dropout en la entrada durante teacher forcing, penalización por letras visualmente parecidas e Interline CutMix, que mezcla líneas de páginas distintas. El presupuesto de imagen durante el entrenamiento y la evaluación fue de 4,19 MP. La selección de hiperparámetros se hizo sobre 48 páginas de dev apartadas del entrenamiento; las páginas de test no se usaron.
 
 ## Capacidades
 
-- Reconocimiento óptico de texto impreso y manuscrito en ucraniano.
-- Detección de regiones de texto con coordenadas normalizadas (0-999) y clasificación en siete tipos: `handwritten`, `printed`, `formula`, `table`, `annotation`, `image`, `graph`.
-- Transcripción de texto por región con marcado de saltos de línea internos (`↵`).
-- Salida en formato parseable a JSON de regiones RUKOPYS mediante la función `parse()` de `zoria_mini/train_v2.py`.
-- Inferencia de una sola pasada para localización, clasificación y transcripción, sin cascadas de modelos.
-- Decodificación con muestreo y multi-escala opcional (`--samples 4 --scales 1.0,0.85`) para mejorar la precisión a cambio de reducir el throughput.
-- Decodificación restringida por vocabulario de caracteres ucranianos (`zoria_vocab.json`).
-- Soporte de cuantización estándar mediante safetensors + transformers (no se documenta soporte de herramienta de agente o tool calling).
-- No se documenta visión más allá de la lectura de la imagen de página, ni audio, ni soporte multilingüe distinto del ucraniano.
+- Detección de regiones sobre una página escaneada o fotografiada y devolución de sus coordenadas normalizadas 0..999.
+- Clasificación de cada región en `handwritten`, `printed`, `formula`, `table`, `annotation`, `image` o `graph`.
+- Reconocimiento de texto manuscrito en ucraniano (HTR) y de texto impreso (OCR).
+- Salida estructurada en una sola pasada, convertible a JSON de regiones RUKOPYS mediante la función `parse()` de `zoria_mini/train_v2.py`.
+- Decodificación restringida por vocabulario de caracteres del conjunto de entrenamiento.
+- Evaluación con consenso MBR sobre múltiples muestras y escalas (`--samples 4 --scales 1.0,0.85`), o modo greedy (unas 6 veces más rápido y algo peor).
+- Soporte de `pipeline_tag: image-text-to-text` y uso con endpoints compatibles.
+- No se documentan capacidades de tool calling, agentes, visión general, audio o razonamiento multi-paso fuera del dominio OCR documental.
 
 ## Casos de uso
 
-- Digitalización de archivos históricos: el modelo procesa escaneos de manuscritos de archivo ucranianos y devuelve las regiones y sus transcripciones. Conviene usar la variante Trio o Mini cuando haya páginas con líneas de puntos, ya que esta variante presentó un bucle degenerativo en una página de archivo (escribiendo puntos hasta el límite de 16384 tokens).
-- Procesamiento de exámenes y dictados escolares: la ventaja del modelo sobre los datasets de dictados (0.962 de composite parcial) lo hace apto para corrección automática de transcripciones manuscritas de alumnos.
-- Reconocimiento en documentos universitarios: apto para exámenes y apuntes (0.918 en el subset «universidad»), en escenarios de gestión documental de instituciones educativas.
-- Extracción estructurada de tablas y fórmulas: al clasificar las regiones en `table` y `formula`, permite derivar pipelines específicos para cada tipo de contenido sin un detector adicional.
-- Integración en sistemas OCR de página completa: al devolver bounding boxes normalizados y texto, se puede convertir a JSON RUKOPYS con `parse()` y guardar en una base documental o indexar para búsqueda.
-- Pipeline de OCR en servidor con vLLM: la model card documenta un script `zoria_mini/eval_v2.py` que sirve de esqueleto para procesar lotes de carpetas con escaneos propios (`--label-dir my_scans`), útil en procesamiento por lotes de archivos administrativos.
-- Evaluación comparativa de sistemas OCR en ucraniano: uso como referencia en benchmarks sobre RUKOPYS con el scorer `rukopys-eval`.
-- Reconocimiento asistido en cuadernos y notas de clase: pese a que los datos sintéticos de cuaderno se eliminaron del entrenamiento, la variante Nano es apta para documentos escolares y universitarios con regiones mixtas.
+- Digitalización de archivos históricos ucranianos: el modelo devuelve por cada página las regiones con coordenadas y el texto, lo que permite reconstruir un corpus buscable sin segmentación previa; conviene aplicar consenso MBR (varias muestras) para mitigar bucles de generación en páginas con puntillados o líneas repetitivas.
+- Procesado de ejercicios escolares y universitarios: la clasificación en `handwritten`, `formula`, `printed` y `table` permite separar enunciados impresos de respuestas manuscritas y alimentar sistemas de corrección automática.
+- Dictados y apuntes de aula: en RUKOPYS obtiene recuerdo alto en la fuente de dictados (0,962 en el composite por fuente en el marco del trío), lo que encaja con transcripción de cuadernos de clase en serie.
+- Extracción de layout para pipelines de Document AI: el formato `x1 y1 x2 y2 <tipo> texto` y la función `parse()` permiten convertir la salida en JSON de regiones para integrarla en motores de búsqueda documental o bases de datos estructuradas.
+- Análisis de formularios y tablas manuscritas: la etiqueta `table` y las coordenadas de región sirven para localizar tablas dentro de la página antes de un post-procesado tabular.
+- Procesado por lotes con vLLM: con `vllm==0.33.0` y ejecución greedy (aproximadamente 6 veces más rápida) es viable transcribir volúmenes grandes de escaneos donde se prioriza throughput sobre exactitud máxima.
+- Etiquetado asistido de nuevos corpus: su salida estructurada y su vocabulario cerrado permiten generar anotaciones preliminares de regiones y texto para un posterior juez humano, como se refleja en las páginas `silver` del propio RUKOPYS.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre la evaluación RUKOPYS test (scorer oficial `rukopys-eval`, 382 páginas, presupuesto de imagen 4.19 MP, consenso MBR sobre 6 variantes de reconocimiento):
+Evaluación oficial con el scorer `rukopys-eval`, 382 páginas de test, presupuesto de imagen 4,19 MP, consenso MBR sobre 6 variantes de reconocimiento:
 
 | Modelo | Composite ↑ | DetF1 ↑ | ClassAcc ↑ | RegionCER ↓ | PageCER ↓ |
 |---|---|---|---|---|---|
-| **Zoria OCR Nano** | 0,858 | 0,938 | 0,986 | 0,056 | 0,231 |
-| Zoria OCR Trio | 0,951 | 0,942 | 0,989 | 0,041 | 0,056 |
+| Zoria-OCR-Nano | 0,858 | 0,938 | 0,986 | 0,056 | 0,231 |
+| Zoria OCR Trio (conjunto) | 0,951 | 0,942 | 0,989 | 0,041 | 0,056 |
 
-Por fuente (model card): archivo 0.472, dictados 0.962, escuela 0.918, universidad 0.918. La model card achaca el bajo resultado en archivo a que en una página de archivo con líneas de puntos el modelo entró en un bucle y escribió puntos hasta el límite de tokens (16 384), lo que arrastra el composite. En el resto de fuentes la variante Nano se encuentra en niveles comparables a Nano BPE. En `dev`, sin dictados, el composite fue de 0.920.
-
-No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+Desglose por fuente para Zoria-OCR-Nano: archivo 0,472, dictados 0,962, escuela 0,918, universidad 0,918. Según la model card, el valor de archivo se debe a una única página con líneas de puntos en la que el modelo entró en bucle repitiendo puntos hasta el límite de 16 384 tokens; en el resto de fuentes el modelo está al nivel de Nano BPE. En dev, Nano fue la mejor de las modelos individuales, con composite 0,920 sin dictados.
 
 ## Requisitos de hardware
 
-- VRAM estimada en inferencia (no disponible de forma oficial; estimación basada en el tamaño de los pesos): aproximadamente 9-10 GB en FP16/BF16; ≈5 GB en int8; ≈3 GB en 4 bits. Al aunar visión y texto, el pico de memoria puede superar estas cifras según la resolución de página y el presupuesto de imagen usado.
-- GPU recomendadas: A100/H100 para evaluación RUKOPYS a tamaño completo con 6 muestras; en consumer destacan RTX 4090 (24 GB), RTX 3090 (24 GB), A6000 (48 GB) y L40S. En GPUs por debajo de 8 GB solo sería viable con cuantización 4 bits y presupuesto de imagen reducido.
-- Opciones de despliegue: la model card usa vLLM 0.33.0 junto con `rapidfuzz`, y scripts propios `eval_v2.py`. No se documenta soporte oficial de llama.cpp, Ollama ni TGI, aunque por el formato safetensors son herramientas potencialmente compatibles pero no verificadas.
-- Latencia y throughput: no disponibles de forma oficial. La model card indica que sin `--samples` y `--scales` la inferencia es aproximadamente 6 veces más rápida, a cambio de peor calidad (modo greedy). El límite de generación observado en la página problemática fue de 16 384 tokens, lo que marca un techo de longitud por página.
+- VRAM estimada: no se publica. Con 4,54 mil millones de parámetros, una inferencia en bf16/fp16 de los pesos requiere del orden de 9 GB solo en pesos; el tamaño del repositorio (9,1 GB) es coherente con ello. Con cuantización de 4 bits las estimaciones de los pesos caen aproximadamente a un cuarto, pero no se documentan formatos de cuantización disponibles.
+- GPU recomendadas: no disponible en la información proporcionada; el ejemplo oficial usa vLLM, por lo que el despliegue canónico está pensado para GPU de clase datacenter o workstation con soporte de atención eficiente para modelos de visión-lenguaje.
+- Cabeza en GPU de consumo: no confirmado explícitamente; el tamaño de los pesos (unos 9 GB en bf16) está dentro del rango de tarjetas de 16-24 GB de VRAM solo en esa modalidad, sin contar activaciones ni buffers de imagen.
+- Opciones de despliegue: `vllm==0.33.0` (indicado en la model card), más `transformers` y `rapidfuzz` como dependencias; no se ofrecen GGUF ni instrucciones para llama.cpp u Ollama.
+- Latencia y throughput: no se publican cifras absolutas. La model card indica únicamente que la ejecución greedy (sin `--samples` ni `--scales`) es aproximadamente 6 veces más rápida que el modo con consenso.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Resultado RUKOPYS test | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Composite RUKOPYS test | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Zoria OCR Nano | ≈4,54 B | No disponible (límite de generación 16 384 tokens) | Composite 0,858 | Apache 2.0 | Hugging Face |
-| Zoria OCR Mini | No disponible | No disponible | No disponible en esta ficha | Apache 2.0 (por herencia de la trilogía) | Hugging Face |
-| Zoria OCR Nano BPE | No disponible | No disponible | No disponible en esta ficha | Apache 2.0 (por herencia de la trilogía) | Hugging Face |
-| Zoria OCR Trio | No disponible | No disponible | Composite 0,951 | Apache 2.0 | Hugging Face |
+| Zoria-OCR-Nano | 4,54 B | no disponible (límite de generación 16 384 tokens observado) | 0,858 | Apache-2.0 | Hugging Face, pesos safetensors |
+| Zoria OCR Trio | no disponible (conjunto de tres modelos, Nano entre ellos) | no disponible | 0,951 | Apache-2.0 | Hugging Face |
+| Zoria-OCR-Mini | no disponible | no disponible | no disponible | Apache-2.0 (según repositorio zoria-lm) | Hugging Face |
+| Zoria-OCR-Nano-BPE | no disponible | no disponible | no disponible | Apache-2.0 (según repositorio zoria-lm) | Hugging Face |
 
-Todas las variantes comparten el dataset RUKOPYS y la arquitectura base Qwen3.5-4B. La diferencia principal entre Nano y Nano BPE está en la tokenización (carácter a carácter frente a BPE), con ventaja de Nano en `dev` sin dictados (composite 0.920). La comparativa con sistemas OCR cerrados (Google Vision, Azure Document Intelligence, Tesseract entrenado para ucraniano) no está disponible en la información consultada.
+La model card recomienda usar la variante Mini o Nano-BPE en lugar de Nano cuando se despliega un único modelo fuera del trío. No se han especificado en la información disponible comparativas con modelos externos de OCR.
 
 ## Limitaciones y advertencias
 
-- **Sesgo de idioma**: el modelo está entrenado exclusivamente para ucraniano (`uk`). Su uso en castellano, ruso u otros idiomas no está documentado y es probable que produzca transcripciones erróneas.
-- **Riesgo de bucle degenerativo**: se documenta un caso real en una página de archivo con líneas de puntos donde el modelo escribió puntos hasta el límite de 16 384 tokens, degradando el composite de archivo hasta 0.472. En producción conviene aplicar un detector de repetición o un límite de tokens por página.
-- **PageCER alto en solitario**: 0.231 de PageCER es considerablemente peor que el 0.056 de Zoria OCR Trio. Si la precisión de página es crítica, se recomienda usar la trilogía o la variante Mini.
-- **Resolución de página**: el resultado oficial se obtiene con presupuesto de imagen de 4.19 MP; resoluciones inferiores pueden degradar la precisión sin aviso.
-- **Decodificación**: sin muestreo multi-escala, la inferencia es ~6 veces más rápida pero peor en calidad. El coste de la decodificación con 6 muestras (MRB) es alto.
-- **Dependencia del ecosistema vLLM**: la guía de ejecución fija `vllm==0.33.0`; versiones distintas pueden no ser compatibles. No se documenta soporte de llama.cpp, Ollama ni TGI.
-- **Licencia**: Apache 2.0 permite uso comercial siempre que se mantengan los avisos de atribución. No obstante, el dataset RUKOPYS subyacente tiene sus propias condiciones que conviene revisar antes de redistribuir derivados.
-- **Falta de documentación de cuantizaciones**: la model card no proporciona pesos GGUF, AWQ ni GPTQ; las estimaciones de memoria son derivadas.
-- **Contexto**: no se publica la longitud de contexto total, solo el límite de generación (16 384 tokens); esto condiciona la máxima longitud de transcripción por página.
+- Idioma: el único idioma declarado es ucraniano; no hay soporte documentado de otros idiomas.
+- Bucles de generación: en una página de archivo con líneas de puntos el modelo repitió puntos hasta agotar el límite de 16 384 tokens, lo que hunde el composite en la fuente de archivo (0,472). Fuera del trío conviene fijar límites de generación y validar salida.
+- Calidad inferior a la del conjunto: PageCER de 0,231 frente a 0,056 del trío; el consenso MBR con varias muestras y escalas mejora el resultado, pero multiplica el coste.
+- Rendimiento dependiente del modo: el modo greedy es unas 6 veces más rápido pero "algo peor" según el autor; no se cuantifica la degradación.
+- Vocabulario cerrado: la decodificación está restringida a los caracteres vistos en entrenamiento, por lo que cualquier símbolo inédito (otros alfabetos, glifos raros, notación especial) no puede generarse.
+- Sesgos: no se documenta análisis de sesgos en la información disponible; el rendimiento varía de forma sustancial por fuente (archivo frente a dictados), lo que implica sesgo hacia registros escolares y universitarios contemporáneos.
+- Riesgo de alucinación: en OCR, el riesgo se materializa como transcripciones plausibles pero incorrectas o bucles; la model card no reporta tasas de alucinación más allá del caso mencionado.
+- Licencia: Apache-2.0, lo que permitiría uso comercial, pero la licencia no exime de verificar el modelo base Qwen/Qwen3.5-4B ni los términos del dataset RUKOPYS de la Universidad Católica Ucraniana.
+- Producción: el repositorio es reciente (creado en diciembre de 2026) y con poca tracción (51 descargas, 0 me gusta); no hay datos de estabilidad a largo plazo ni de soporte.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/zoria-lm/Zoria-OCR-Nano
-- Repositorio de la trilogía Zoria OCR Trio: https://huggingface.co/zoria-lm/Zoria-OCR-Trio
-- Modelo base Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
-- Variante Nano BPE: https://huggingface.co/zoria-lm/Zoria-OCR-Nano-BPE
+- Conjunto Zoria OCR Trio (card con detalles de entrenamiento y evaluación): https://huggingface.co/zoria-lm/Zoria-OCR-Trio
 - Variante Mini: https://huggingface.co/zoria-lm/Zoria-OCR-Mini
-- Dataset RUKOPYS: https://huggingface.co/datasets/UkrainianCatholicUniversity/rukopys
-- Scorer rukopys-eval: https://huggingface.co/UkrainianCatholicUniversity/rukopys-eval
-- Script de eval y parse: https://huggingface.co/zoria-lm/Zoria-OCR-Trio/blob/main/zoria_mini/train_v2.py
+- Variante Nano BPE: https://huggingface.co/zoria-lm/Zoria-OCR-Nano-BPE
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- Dataset de entrenamiento: https://huggingface.co/UkrainianCatholicUniversity/rukopys
+- Scorer oficial: https://huggingface.co/UkrainianCatholicUniversity/rukopys-eval
+- Receta de entrenamiento de referencia (Karb-4B): https://huggingface.co/Deelle/Karb-4B

@@ -2,84 +2,102 @@
 
 ## Resumen
 
-Swift-Qwen4-35B-A3B-Uncensored-Radiance-IQ4R-V4-DFlash2 es un repositorio de pesos cuantizados publicado por el usuario davetha en Hugging Face, identificado como un derivado "uncensored" del modelo Swift-Qwen4-35B-A3B, empaquetado en una cuantizacion IQ4R V4 junto con un drafter DFlash2. El nombre indica que se trata de la variante pequena de una familia que tambien incluye una version IQ6R V4, orientada a ejecucion en GPUs de consumo y en hardware CDNA2 (AMD).
+Swift-Qwen4-35B-A3B-Uncensored-Radiance-IQ4R-V4-DFlash2 es una cuantizacion de la variante "uncensored" (obtenida mediante tecnicas de abliteration/Heretic) del modelo Swift-Qwen4-35B-A3B, empaquetada en el formato de contenedor Radiance por el usuario davetha. El modelo base original es de ukisai, y esta version concreta deriva de OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic, sobre el que se aplica la receta de cuantizacion IQ4R-V4 calibrada con GPTQ.
 
-El repositorio se encuentra en estado de staging: la model card indica explicitamente que la construccion esta en curso y que el archivo .rad se subira cuando este listo. En el momento de la consulta no hay pipeline declarado, ni licencia, ni idiomas, ni descargas registradas, y la unica interaccion es un like.
+Se trata de un modelo de arquitectura Mixture of Experts (MoE) con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token (denotado como "A3B"). La cuantizacion reduce los expertos enrutados a 4 bits, lo que permite ejecutar el modelo en GPUs de consumo de gama alta. Ademas, se ha fusionado (merged in) un borrador de decodificacion especulativa: el Qwen4-35B-A3B-Dflash2 de RadixArk.
 
-Por el nombre puede inferirse que el modelo base es un Qwen de cuarta generacion con arquitectura Mixture-of-Experts de 35.000 millones de parametros totales y 3.000 millones activos (notacion 35B-A3B), pero esta inferencia no esta confirmada por la documentacion disponible. La relevancia actual del repositorio es limitada: se trata de un artefacto en construccion, sin pesos publicados ni especificaciones verificables.
+El interes actual de esta ficha reside en que es una opcion reciente (publicada el 25 de diciembre de 2026) orientada a ejecucion en GPUs AMD RDNA4/ROCm, con la promesa de un rendimiento muy alto (578,1 tok/s en una prueba de humo con una sola peticion y tp 2 en dos R9700). La eliminacion de los filtros de seguridad (uncensored) la hace relevante para usos creativos o de investigacion sin restricciones, aunque con las advertencias habituales de este tipo de modificaciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere Mixture-of-Experts, sin confirmar) |
-| Parametros totales | no disponible (el nombre indica 35B) |
-| Parametros activos | no disponible (el nombre indica A3B, es decir, 3B activos) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ4R V4 (segun el nombre del repositorio) |
+| Arquitectura | Mixture of Experts (MoE); cuantizacion IQ4R-V4 con contenedor Radiance y decodificacion especulativa DFlash2 |
+| Parametros totales | 35B (segun el nombre del modelo, no confirmado en la model card) |
+| Parametros activos | ~3B (denotado "A3B" en el nombre) |
+| Longitud de contexto | 200K (segun la configuracion de servicio `-tp1.radiance.yaml`, con KV en int8) |
+| Tipos de cuantizacion | IQ4R-V4 (expertos enrutados a 4 bits, calibracion GPTQ); el modelo base existe en bf16 |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | .rad (segun la model card; archivo aun no subido) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Contenedor propietario Radiance (`.rad`); no se incluyen safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion en la model card sobre la arquitectura interna, los datos de entrenamiento, el numero de tokens vistos, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. El nombre del repositorio sugiere un modelo base Qwen de cuarta generacion con arquitectura MoE de 35B totales y 3B activos, pero no se aporta ninguna confirmacion tecnica.
+El modelo subyacente es un transformer MoE con 35B de parametros totales y aproximadamente 3B activos por token. Esta version es una cuantizacion del checkpoint Heretic bf16 de OS-Software, que a su vez es una abliteration del modelo original de ukisai (Swift-Qwen4-35B-A3B). El proceso de abliteration ("Heretic") modifica los pesos para eliminar la direccion de rechazo del modelo, manteniendo intactos los expertos enrutados segun la model card.
 
-El unico detalle tecnico explicito es la inclusion de un "DFlash2 drafter", lo que apunta a decodificacion especulativa con un modelo borrador que acelera la generacion del modelo principal. La cuantizacion empleada es IQ4R en su version V4, un esquema de cuantizacion de 4 bits con calibracion por importancia, aunque no se documentan los detalles del proceso de cuantizacion ni la perdida de calidad asociada. El formato de pesos es .rad, un formato no estandar cuyo soporte depende del runtime que lo consuma (presumiblemente el ecosistema asociado a la comunidad Launch80 mencionada en la model card).
+La cuantizacion se realizo con `rad-convert` de Radiance 2.13.0 usando la receta IQ4R-V4, calibrada con el conjunto de calibracion del modelo base original (Qwen4-35B-A3B), ya que la abliteration deja sin cambio los expertos. El contenedor se ha probado con Radiance 2.9.0 o posterior, en configuracion tensor-parallel 2 sobre dos AMD R9700. Adicionalmente, se ha integrado el drafter DFlash2 de RadixArk para decodificacion especulativa, lo que explica el alto throughput observado en la prueba de humo.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperada por tratarse de un modelo de lenguaje, aunque no documentada.
-- Razonamiento y matematicas: no documentado.
-- Generacion de codigo: no documentado.
-- Soporte de tool calling / function calling: no documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingues: no documentado; el campo de idiomas del repositorio figura vacio.
-- Modo "uncensored": segun el nombre del repositorio, el modelo ha sido modificado para eliminar o reducir filtros de rechazo, pero no se especifica la metodologia ni el alcance de la modificacion.
-- Decodificacion especulativa: se incluye un drafter DFlash2 para acelerar la inferencia mediante decodificacion especulativa.
+- Generacion de texto en ingles (idiomas adicionales no declarados).
+- Razonamiento y resolucion de aritmetica (comprobado en el smoke test: "answers arithmetic correctly").
+- Generacion de codigo funcional (verificado que escribe codigo que funciona).
+- Decodificacion especulativa mediante DFlash2, con aceleracion notable en generacion de codigo.
+- Modo sin censura (abliterated): elimina los rechazos del modelo base ante solicitudes que este rechazaria.
+- Soporte multilingue: no disponible (no se declara en la model card).
+- Tool calling / function calling: no disponible.
+- Capacidades de vision o audio: no disponibles (modelo de texto).
 
 ## Casos de uso
 
-- Ejecucion local en GPU de consumo: el tamano de cuantizacion (4 bits) y la designacion "IQ4R" apuntan a un uso previsto en GPUs de consumo y en aceleradores AMD CDNA2, segun la comunidad Launch80 citada en la model card. Debe tenerse en cuenta que los pesos aun no estan disponibles.
-- Experimentacion con decodificacion especulativa: la inclusion del drafter DFlash2 permite evaluar el impacto de la decodificacion especulativa sobre el throughput en el runtime .rad correspondiente.
-- Investigacion sobre modelos "uncensored": el modelo puede servir para estudiar el comportamiento de variantes sin filtros de rechazo, siempre con las advertencias legales y eticas correspondientes.
-- Comparativa de cuantizaciones: al existir un hermano IQ6R V4, el repositorio permite comparar calidad y tamano entre cuantizaciones de 4 y 6 bits del mismo modelo base.
-- Integracion en pipelines de inferencia de la comunidad Launch80: el formato .rad y el drafter estan orientados a ese ecosistema concreto.
-- Uso como base para fine-tuning: no confirmado, ya que no se documenta si los pesos cuantizados permiten un fine-tuning posterior.
+- Generacion de codigo en produccion sobre GPUs AMD: el modelo escribe codigo funcional y, con DFlash2, alcanza 578,1 tok/s en un prompt corto con tp 2; puede integrarse en pipelines de autocompletado o generacion de code en entornos ROCm/RDNA4.
+- Investigacion sobre modelos sin censura: sirve para estudiar el efecto de la abliteration en un MoE de 35B comparando directamente con el modelo base original o con las versiones Heretic sin cuantizar.
+- Evaluacion de cuantizacion IQ4R-V4 en expertos MoE: al estar calibrada con el set original y publicarse con recetas, permite estudiar la perdida de calidad de la cuantizacion 4-bit en expertos enrutados.
+- Inferencia en GPU de consumo con presupuesto de 24 GB: con la configuracion por defecto de 200K de contexto, en una tarjeta de 24 GB se puede reducir `max-model-len` o delegar parte de los expertos a RAM del host, segun indicaciones del autor.
+- Generacion de texto creativo sin restricciones: para escritura de narrativa, guiones o contenido donde las censuras del modelo base sean un obstaculo.
+- Prototipado local con decodificacion especulativa: como banco de pruebas para medir el impacto del drafter DFlash2 en latencia y throughput en hardware AMD RDNA4.
+- Despliegue en entornos ROCm con Docker: el autor proporciona una linea `docker run` con la imagen `stilldeadcode/radiance:2.9.0`, lo que facilita montar un servidor local reproducible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+El autor no publica resultados de benchmarks formales. La unica cifra oficial es una prueba de humo:
+
+| Metrica | Valor | Condiciones |
+|---|---|---|
+| Throughput (prueba de humo) | 578,1 tok/s | Prompt corto de codigo, una sola peticion, DFlash2 activo, tp 2 sobre 2x AMD R9700, Radiance 2.9.0 |
+| Perdida de KL vs bf16 | No medida | El autor declara no disponer de contenedor bf16 de referencia para este modelo |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma oficial. Como referencia orientativa, un modelo MoE de 35B totales en cuantizacion de 4 bits suele requerir del orden de 18-22 GB de VRAM solo para los pesos, pero esta cifra es una estimacion generica no confirmada por la documentacion.
-- GPU recomendadas: no disponibles. La model card menciona la comunidad Launch80, centrada en GPUs de consumo y CDNA2 (AMD), lo que sugiere soporte para hardware AMD.
-- GPU de consumo: probablemente viable en tarjetas con 24 GB de VRAM (por ejemplo, RTX 4090) segun el tamano implicado por el nombre, sin confirmar.
-- Opciones de despliegue: no documentadas. El formato .rad no es compatible con vLLM, llama.cpp, Ollama o TGI de forma estandar; requerira el runtime especifico del ecosistema .rad.
-- Latencia y throughput: no disponibles. La decodificacion especulativa con el drafter DFlash2 esta pensada para mejorar el throughput, pero no se aportan cifras.
+- El repo ocupa 42,8 GB, lo que incluye el contenedor `.rad`, las recetas y la configuracion YAML; el peso efectivo en inferencia es menor.
+- GPU aplicables segun el autor: 2x AMD Radeon R9700 (RDNA4, 24-32 GB segun SKU) en tp 2; el modelo ha sido probado y validado con esa configuracion.
+- Segun el autor, cabe en una tarjeta de 24 GB con ajustes: bajar `max-model-len` o dejar que Radiance aloje algunos expertos en RAM del host.
+- No hay recomendaciones publicadas para NVIDIA (A100, H100, RTX 4090), aunque la cuantizacion a 4 bits y los 3B activos hacen plausible su ejecucion en una RTX 4090 si se dispone de un backend compatible.
+- Backend de despliegue: Radiance (imagen Docker `stilldeadcode/radiance:2.9.0` o superior); llama.cpp, vLLM, Ollama y TGI no estan soportados oficialmente para este contenedor propietario.
+- Latencia y throughput: 578,1 tok/s en la prueba de humo descrita (una sola peticion, prompt corto, tp 2, DFlash2).
+- Requiere ROCm y acceso a dispositivos `/dev/kfd` y `/dev/dri`, con grupos `video` y `render`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Estado |
-|---|---|---|---|---|
-| Swift-Qwen4-35B-A3B-Uncensored-Radiance-IQ4R-V4-DFlash2 | 35B totales / 3B activos (segun nombre) | no disponible | no disponible | staging, sin pesos |
-| Swift-Qwen4-35B-A3B-Uncensored-Radiance-IQ6R-V4-DFlash2 | 35B totales / 3B activos (segun nombre) | no disponible | no disponible | hermano en 6 bits, segun la model card |
-| Modelo base Qwen (cuarta generacion, 35B-A3B) | 35B totales / 3B activos (segun nombre) | no disponible | no disponible | no confirmado en la informacion |
-
-La unica comparativa documentada es con el hermano IQ6R V4 del mismo repositorio, que emplea una cuantizacion de 6 bits en lugar de 4. No se dispone de datos de rendimiento para comparar ninguno de los dos.
+| Modelo | Parametros totales/activos | Contexto | Cuantizacion | Licencia | Disponibilidad en HF | Notas |
+|---|---|---|---|---|---|---|
+| Este modelo (davetha IQ4R-V4 + DFlash2) | ~35B / ~3B | 200K (config YAML) | IQ4R-V4 + DFlash2 | Apache 2.0 | Si (5644 descargas, 2 likes) | Formato Radiance, ROCm/RDNA4 |
+| OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic | ~35B / ~3B | no disponible | bf16 | segun el modelo base | Si (enlazado en la card) | Version bf16 sin cuantizar del mismo linaje |
+| ukisai/Swift-Qwen4-35B-A3B | ~35B / ~3B | no disponible | bf16 | Apache 2.0 (enlazado en la card) | Si | Modelo original, con filtros de seguridad |
+| davetha IQ6R-V4 + DFlash2 | ~35B / ~3B | 200K | IQ6R-V4 (6 bits) | Apache 2.0 | Si (hermano de este) | Mayor calidad, mayor uso de memoria |
 
 ## Limitaciones y advertencias
 
-- El repositorio esta en staging: la model card indica que la construccion esta en curso y que el archivo .rad se subira cuando este listo, por lo que los pesos no estan disponibles.
-- No se declara licencia, lo que impide conocer las restricciones de uso comercial o de redistribucion.
-- La etiqueta "uncensored" implica que el modelo puede no aplicar filtros de rechazo; esto conlleva riesgos legales, eticos y de seguridad en produccion, especialmente en aplicaciones expuestas a usuarios finales.
-- No hay informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni longitud de contexto.
-- El formato .rad no es estandar y limita la portabilidad entre runtimes de inferencia.
-- La cuantizacion de 4 bits puede degradar la calidad respecto al modelo base, sin que se documente la magnitud de la perdida.
-- El repositorio tiene 0 descargas y 1 like, sin pipeline declarado, lo que indica ausencia de validacion por parte de la comunidad.
+- La abliteration ("Heretic") elimina los rechazos del modelo base, lo que puede incrementar la generacion de contenido sensible, sesgado o danino; no hay filtrado de seguridad de fabrica.
+- No se ha medido la perdida de calidad (KL) frente al modelo en bf16, por lo que la fidelidad de la cuantizacion 4-bit no esta cuantificada.
+- El autor califica la unica evaluacion disponible como "smoke test, not a benchmark": no hay benchmarks formales ni comparaciones rigurosas.
+- Formato propietario Radiance (`.rad`): no es portable a llama.cpp, vLLM, Ollama ni GGUF, y requiere la imagen Docker de Radiance 2.9.0 o posterior.
+- Idiomas soportados no declarados; no se garantiza rendimiento en castellano u otros idiomas distintos del ingles.
+- No se documentan capacidades de tool calling, function calling ni agentes.
+- En una tarjeta de 24 GB es necesario reducir la ventana de contexto o descargar expertos a RAM del host, con la penalizacion de velocidad correspondiente.
+- El repositorio tiene 42,8 GB, lo que exige bastante espacio en disco para el despliegue.
+- La informacion procede de una model card muy breve: no se ofrece composicion de datasets, detalles de RLHF/DPO, ni datos sobre el entrenamiento original.
+- Licencia Apache 2.0 declarada, pero se remite a un LICENSE alojado en otro repositorio (ukisai/Swift-Qwen4-35B-A3B); verificar los terminos antes de uso comercial.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/davetha/Swift-Qwen4-35B-A3B-Uncensored-Radiance-IQ4R-V4-DFlash2
-- Comunidad Launch80 (Discord, mencionada en la model card): https://discord.gg/launch80
+- Modelo en Hugging Face: https://huggingface.co/davetha/Swift-Qwen4-35B-A3B-Uncensored-Radiance-IQ4R-V4-DFlash2
+- Modelo base (Heretic): https://huggingface.co/OS-Software/Swift-Qwen4-35B-A3B-Uncensored-Heretic
+- Modelo original (ukisai): https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
+- Licencia: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B/blob/main/LICENSE
+- Radiance (repositorio): https://codeberg.org/StillDeadcode/radiance
+- Drafter DFlash2 (RadixArk): https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Version hermano IQ6R-V4 + DFlash2: https://huggingface.co/davetha/Swift-Qwen4-35B-A3B-Uncensored-Radiance-IQ6R-V4-DFlash2
+- Comunidad Launch80 (Discord): https://discord.gg/launch80

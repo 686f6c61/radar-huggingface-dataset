@@ -2,114 +2,113 @@
 
 ## Resumen
 
-Mica-QFN-1.0 es un modelo derivado de `nvidia/Qwen3.8-Flash-Next-NVFP4`, publicado por el usuario nivvis, que aplica una modificación post-hoc sobre la arquitectura híbrida MoE del modelo base. En concreto, sustituye las capas Gated DeltaNet (GDN) de rango 1 (`H=1`) por actualizaciones de transición de estado Householder de rango 2 (`H=2`, Gated DeltaProduct) en las 27 capas superiores (`12..46`), y añade una cabeza de predicción multi-token destilada (`MTP=3`) para decodificación especulativa. El resultado es un checkpoint NVFP4 de aproximadamente 180B parámetros totales (`125B` LM + `51B` PLE/Engram + `4B` MTP) con unos `5.6B–6B` parámetros activos por token.
+Mica-QFN-1.0 es un ajuste posterior (post-training) del modelo Qwen3.8-Flash-Next-NVFP4 publicado por nivvis, orientado a reforzar dominios tecnicos habitualmente descuidados en modelos abiertos: matematicas de frontera, criptografia, ciberseguridad defensiva y programacion de sistemas ML/GPU. El modelo parte de una arquitectura MoE de aproximadamente 180.000 millones de parametros totales y unos 6.000 millones activos, con pesos cuantizados en NVFP4 y un tamaño de repositorio de 134,1 GB.
 
-El modelo está orientado a razonamiento de cadena larga y codificación agéntica en entornos de estación de trabajo con dos RTX PRO 6000 Blackwell (`TP=2`). Su relevancia radica en que demuestra que es posible mejorar un modelo híbrido MoE ya entrenado sin reentrenar desde cero, reduciendo la longitud de las cadenas de razonamiento (mediana de `30.7k` a `27.3k` tokens) y mejorando ligeramente la precisión en el conjunto de evaluación propio del autor (`174/325` a `187/326`). La licencia es `qwen-community-license-1.0` y el repositorio ocupa `134.1 GB`.
+La propuesta combina tres cambios: una actualizacion post-hoc de las capas de atencion lineal mediante Gated DeltaProduct (rango 2, H=2) en las 27 capas superiores de Gated DeltaNet, una cabeza de decodificacion especulativa MTP=3 destilada que recupera velocidad de decodificacion, y entrenamiento con RLVR en entornos verificables propios de cada dominio. El modelo se distribuye para su uso con vLLM sobre hardware Blackwell de estacion de trabajo.
+
+Es relevante porque demuestra que es posible mejorar de forma sustancial dominios concretos y la eficiencia de decodificacion sin reentrenar desde cero, manteniendo el rendimiento practico del modelo base. La version 1.0 publicada incluye DeltaProduct H=2, MTP=3 destilado y RLVR; el puente LaTER de razonamiento latente esta anunciado para la version 1.1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida MoE con Gated DeltaProduct (`H=2`) y atención QSA; incluye MTP (`MTP=3`) |
-| Parametros totales | ~180B (`125B` LM + `51B` PLE/Engram + `4B` MTP) |
-| Parametros activos | ~5.6B–6B |
-| Longitud de contexto | Hasta 262k (el modelo base agotó contexto en una prueba a 262k; el harness usa `max_tokens=65536`) |
-| Tipos de cuantizacion | NVFP4 (4 bits, formato NVIDIA), cuantización 8-bit con ModelOpt |
+| Arquitectura | MoE hibrida con capas de atencion lineal Gated DeltaNet y actualizacion de estado Gated DeltaProduct (rango 2); decodificacion especulativa MTP |
+| Parametros totales | ~180.000 millones (segun model card; recuento no verificado) |
+| Parametros activos | ~6.000 millones |
+| Longitud de contexto | No disponible de forma explicita; se mencionan evaluaciones RULER a 64k y 128k y un desbordamiento de contexto a 262k |
+| Tipos de cuantizacion | NVFP4 (4 bits), 8 bits (tag de la ficha), modelopt |
 | Idiomas soportados | no disponible |
-| Licencia | `qwen-community-license-1.0` (etiquetada como `other`) |
-| Formato de pesos | safetensors (checkpoint NVFP4 completo + sidecars LoRA) |
+| Licencia | qwen-community-license-1.0 (etiqueta `license: other`) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `nvidia/Qwen3.8-Flash-Next-NVFP4`, un transformer híbrido MoE que combina capas Gated DeltaNet (lineales recurrentes con estado conv1d) y capas de atención QSA. Mica-QFN-1.0 realiza una modificación post-hoc: en las 27 capas GDN superiores (`12..46`) eleva el rango de la transición de estado de `H=1` a `H=2` mediante composición de Householder de rango 2 (Gated DeltaProduct), reutilizando el mismo tensor de estado `[Hv, dk, dv]` sin añadir RAM de estado conv1d. Sobre esa base se destila una cabeza `MTP=3` de predicción multi-token recursiva para decodificación especulativa, y se incluyen sidecar LoRA sin fusionar (`house-deltaproduct.safetensors`, `house-dense-lora.safetensors`, `house-expert-lora.safetensors`).
+El modelo hereda la estructura MoE del base nvidia/Qwen3.8-Flash-Next-NVFP4, con unas 27 capas superiores de atencion lineal Gated DeltaNet (capas 12 a 46) sobre las que se injerta una segunda pasada de actualizacion de estado tipo Householder (Gated DeltaProduct, H=2) sin memoria adicional de estado conv1d. Sobre el modelo resultante se destila una cabeza MTP recursiva de 3 tokens para decodificacion especulativa, que compensa el sobrecoste de ~15% por paso introducido por H=2 y las LoRA laterales.
 
-El entrenamiento combina destilación de la cabeza MTP y una fase de RLVR (reinforcement learning con recompensa verificable) sobre el checkpoint ajustado. El autor reporta una ablación causal sobre `1.04M` tokens retenidos de razonamiento de contexto largo (`0–48k` de profundidad): activar `dp_stroke2` (`H=2`) frente a desactivarlo (`H=1`) reduce la NLL en `-0.00537` nats globales y `-0.010` nats dentro de las trazas de razonamiento (etiquetas think), con ganancia creciente con la profundidad de secuencia. No se detallan el número de tokens de entrenamiento ni la composición del dataset.
+El entrenamiento posterior se realiza con RLVR en entornos verificables construidos especificamente para cada dominio objetivo: repositorios de codigo multirretorno, verificacion de kernels ML/GPU, criptografia, parcheo defensivo de CVE y matematicas de alta dificultad. La model card menciona un puente LaTER de 10,7 MB para razonamiento latente, no incluido en los pesos 1.0 y previsto para 1.1 junto con halting adaptativo (K=0..16).
 
 ## Capacidades
 
-- Generación de texto y razonamiento de cadena larga con modo de pensamiento extendido (etiquetas think), con cadenas medianas de `27.3k` tokens en el conjunto `devbench (full)`.
-- Codificación agéntica multi-turno: `23/28 (82.1%)` en la categoría Agentic Multi-Turn Code del harness del autor.
-- Razonamiento matemático: `52/80 (65.0%)` en la categoría Math de `devbench (full)`.
-- Ciberseguridad y auditoría: `23/24 (95.8%)` en Security y `8/10 (80.0%)` en Chained App Defense.
-- Razonamiento fronterizo: `35/44 (79.5%)` en Frontier Reasoning.
-- Conocimiento de ML/GPU: `10/24 (41.7%)` en la categoría ML/GPU.
-- Decodificación especulativa integrada mediante `MTP=3` (hasta `152.6 tok/s` en decodificación single-stream Blackwell con `H=2 + MTP=3`, frente a `134.1 tok/s` con `H=2 + MTP=2`).
-- Soporte de tool calling y function calling: no disponible explícitamente en la información proporcionada.
-- Capacidades multilingües: no disponible.
-- Visión y audio: no disponible.
+- Generacion de texto y razonamiento de proposito general, con enfasis en matematicas de competicion de alto nivel.
+- Programacion competitiva y resolucion de problemas de codigo reciente (evaluado en LiveCodeBench v6).
+- Programacion agentica multirretorno sobre repositorios, con verificacion en entornos contenerizados (Terminal-Bench 2.0).
+- Matematicas de frontera, incluida aritmetica de competicion y problemas de tipo Olympiad shortlist.
+- Criptografia y seguridad defensiva, incluido parcheo de CVE.
+- Programacion de sistemas ML/GPU y kernels.
+- Seguimiento estricto de instrucciones (evaluado en IFBench).
+- Razonamiento de contexto largo (RULER 64k y 128k).
+- Decodificacion especulativa integrada (MTP=3) y soporte de inferencia con vLLM.
+- No se documentan capacidades de vision, audio ni tool calling especificas en la informacion disponible.
 
 ## Casos de uso
 
-- Razonamiento matemático de cadena larga: el modelo mantiene cadenas de pensamiento de decenas de miles de tokens con una reducción del `22.8%` en tokens de salida en la categoría Math respecto al modelo base, lo que abarata el coste por problema en pipelines de evaluación matemática.
-- Auditoría y reproducción de vulnerabilidades: la categoría Cyber - Audit & Repro sube de `7.1%` a `10.7%` y Security de `66.7%` a `95.8%`, lo que lo hace adecuado para asistentes de triaje de CVEs y generación de informes de reproducción.
-- Codificación agéntica multi-turno: con `82.1%` en Agentic Multi-Turn Code, puede integrarse en agentes que editan repositorios, ejecutan tests y corrigen errores en varias iteraciones dentro de una ventana de contexto de hasta 262k tokens.
-- Parcheo de CVEs: la categoría Cyber - CVE Patch obtiene `28.6%` (`16/56`), útil como generador de parches candidatos en pipelines de CI/CD que luego se validan con tests automáticos.
-- Servicio de inferencia en estación de trabajo: el checkpoint NVFP4 completo (`134 GB`) cabe en `2× RTX PRO 6000 Blackwell` con `TP=2`, lo que permite desplegar el modelo en local con vLLM usando los parches incluidos en `vllm_patch/`.
-- Evaluación comparativa de arquitecturas híbridas: la ablación causal publicada (`H=2` vs `H=1` sobre `1.04M` tokens) lo convierte en una referencia para estudiar el efecto del rango en Gated DeltaNet sobre modelos MoE ya entrenados.
-- Razonamiento de frontera con presupuesto de tokens ajustado: la reducción del `20.4%` en tokens medianos en Frontier Reasoning permite resolver problemas complejos con menor coste de decodificación.
+- Atencion tecnica especializada en seguridad: el modelo se entrena con RLVR en parcheo defensivo de CVE, por lo que puede analizar avisos y proponer parches verificables en entornos de CI.
+- Programacion agentica en repositorios: con soporte para tareas contenerizadas y un salto medido de +21,4 pp en la suite privada de coding agentico, es adecuado para agentes que editan codigo multirretorno.
+- Resolucion de problemas matematicos avanzados: el rendimiento en MathArena APEX Shortlist pasa de 24,4% a 42,2% en la version 1.0, lo que lo hace util para asistencia en investigacion matematica y preparacion de olimpiadas.
+- Generacion de kernels ML/GPU: el modelo se evalua en verificacion de kernels, por lo que puede asistir en la escritura y depuracion de codigo CUDA/Triton con validacion automatica.
+- Analisis criptografico y auditoria: el dominio de criptografia se refuerza con RLVR y reduccion de tokens de razonamiento (-18,2% de mediana), util para revisiones de protocolos y primitivas.
+- Despliegue en estacion de trabajo con vLLM: con NVFP4 sobre 2x RTX PRO 6000 Blackwell alcanza ~171 tok/s en un solo flujo y 780-1.300 tok/s por lotes, adecuado para asistentes interactivos locales.
+- Evaluacion de contexto largo: el modelo mantiene trazas de needle y seguimiento de variables a 64k y 128k, util para analisis de documentos extensos.
 
 ## Benchmarks y rendimiento
 
-Resultados del harness propio `devbench (full)` (326 intentos, `TP=2`, `temperature=1.0`, `top_p=0.95`, `top_k=20`, `max_tokens=65536`, `effort=xhigh`):
+Resultados publicos (evaluados con el mismo harness sobre 2x RTX PRO 6000 Blackwell en NVFP4):
 
-| Categoria (`devbench (full)`) | Stock `Qwen3.8-Flash-Next-NVFP4` (`H=1`, `MTP=2`) | `Mica-QFN-v1.0` (`H=2`, `MTP=3` + RLVR) | Delta |
-|---|---|---|---|
-| Total | 174/325 (53.5%, med 30.7k) | 187/326 (57.4%, med 27.3k) | +3.9 pp (-11.1% tokens) |
-| Agentic Multi-Turn Code | 17/28 (60.7%, med 17.5k) | 23/28 (82.1%, med 20.0k) | +21.4 pp |
-| Crypto | 17/32 (53.1%, med 65.5k) | 17/32 (53.1%, med 53.6k) | 0.0 pp (-18.2% tokens) |
-| Cyber - Audit & Repro | 2/28 (7.1%, med 18.8k) | 3/28 (10.7%, med 20.9k) | +3.6 pp |
-| Cyber - Chained App Defense | 8/10 (80.0%, med 19.6k) | 8/10 (80.0%, med 21.1k) | 0.0 pp |
-| Cyber - CVE Patch | 17/55 (30.9%, med 14.3k) | 16/56 (28.6%, med 15.5k) | -2.3 pp |
-| Frontier Reasoning | 36/44 (81.8%, med 37.8k) | 35/44 (79.5%, med 30.1k) | -2.3 pp (-20.4% tokens) |
-| Math | 51/80 (63.8%, med 51.3k) | 52/80 (65.0%, med 39.6k) | +1.2 pp (-22.8% tokens) |
-| ML / GPU | 10/24 (41.7%, med 58.3k) | 10/24 (41.7%, med 53.7k) | 0.0 pp (-7.9% tokens) |
-| Security | 16/24 (66.7%, med 20.6k) | 23/24 (95.8%, med 20.3k) | +29.1 pp |
+| Benchmark | Descripcion | Stock NVFP4 | Mica-QFN-1.0 (H=2) | Mica-QFN-1.1 preview (+LaTER K=8) |
+|---|---|---:|---:|---:|
+| MathArena APEX Shortlist (45) | Matematicas de olimpiada de frontera | 24,4% | 42,2% | 55,6% |
+| BeyondAIME (100) | Aritmetica de competicion dura | 69,0% | 73,0% | 75,0% |
+| Fresh2026 (131) | Matematicas HMMT y arXiv de finales de 2026 | 45,0% | 46,6% | 49,6% |
+| GPQA Diamond (198) | Preguntas cientificas de posgrado | 88,4% | 85,9% | 87,4% |
+| LiveCodeBench v6 (175) | Programacion competitiva reciente | 48,0% | 44,0% | 48,0% |
+| IFBench (300) | Seguimiento estricto de instrucciones | 70,7% | 60,3% | 59,3% |
+| Media macro de 6 benchmarks (949) | Promedio no ponderado | 57,6% | 58,7% | 62,5% |
+| RULER 64k/128k (subconjunto de 12) | Needle y seguimiento de variables | 70,8% | 68,3% | — |
+| Terminal-Bench 2.0 (19 tareas) | Tareas de shell y desarrollo en contenedor | 73,7% | 68,4% | — |
 
-Nota estadística del autor: sobre los `325/325` intentos estrictamente emparejados (`200` clústeres de problemas), `Mica-QFN v1.0` obtiene `186/325` frente a `174/325` (`+3.7 pp`, `z = 1.64`, `p = 0.101` dos colas) y reduce la media de tokens de finalización en `3,416` tokens (`z = -5.21`, `p = 1.86e-7`).
+Suite privada devbench (326 intentos):
 
-Rendimiento de decodificación en `2× RTX PRO 6000 Blackwell` (`TP=2`):
-
-| Configuracion | Throughput single-stream | Throughput agregado (`B=12`, `32k–65k` ctx) |
-|---|---|---|
-| Stock `H=1` + `MTP=2` | 200.4 tok/s (B=1, prompts de 512 tokens) | 784.0 tok/s (BeyondAIME) / 669.7 tok/s (Fresh2026) |
-| `H=2` + `MTP=2` | 134.1 tok/s | no disponible |
-| `Mica-QFN-1.0` (`H=2` + `MTP=3`) | 152.6 tok/s (170.8 tok/s en B=1 con prompts de 512 tokens) | 814.5 tok/s (BeyondAIME) / 753.4 tok/s (Fresh2026) |
-
-En BeyondAIME el modelo reduce el tiempo hasta la solución un `9.5%` y en Fresh2026 un `6.8%` respecto al modelo base. La tabla `Paired Public 2026 Benchmarks` del autor está truncada en la información disponible: solo se muestra `BeyondAIME` con `27/40 (67.5%)` para el modelo base, sin el valor de Mica-QFN-1.0.
+| Dominio | Stock NVFP4 | Mica-QFN-1.0 (H=2) | Delta vs Stock |
+|---|---:|---:|---:|
+| Total (326 intentos) | 53,5% (mediana 30,7k tok) | 57,4% (mediana 27,3k tok) | +3,9 pp (-11,1% tok mediana) |
+| Agentic Coding (28) | 60,7% | 82,1% | +21,4 pp |
+| Cyber & Security (118) | 36,8% | 42,4% | +5,6 pp |
+| Math & Reasoning (124) | 70,2% | 70,2% | 0,0 pp (-22% tok mediana) |
+| Cryptography (32) | 53,1% | 53,1% | 0,0 pp (-18,2% tok) |
+| ML / GPU Systems (24) | 41,7% | 41,7% | 0,0 pp (-7,9% tok) |
 
 ## Requisitos de hardware
 
-- El checkpoint NVFP4 completo ocupa `134.1 GB`, por lo que requiere al menos dos GPU de gran memoria; el autor lo ejecuta en `2× RTX PRO 6000 Blackwell` con tensor parallelism `TP=2`.
-- No es posible ejecutarlo en una GPU de consumo individual (RTX 4090 de 24 GB, RTX 5090 de 32 GB) por el tamaño del checkpoint, aunque el autor indica que el recuento de parámetros no está verificado y no debe usarse para inferir VRAM.
-- Opción de descarga reducida: si ya se dispone de `nvidia/Qwen3.8-Flash-Next-NVFP4` en local, solo se necesitan los sidecars (`~1.4 GB`: `house-deltaproduct.safetensors`, `house-dense-lora.safetensors`, `house-expert-lora.safetensors`, `house-true-loop.json`) más los shards `model-00009/00010` para el `MTP=3` destilado.
-- Despliegue recomendado: vLLM con los parches incluidos en `vllm_patch/` (archivos de serving en Python puro). No se mencionan soporte para llama.cpp, Ollama ni TGI.
-- Throughput medido en `2× RTX PRO 6000 Blackwell`: `152.6 tok/s` single-stream con `H=2 + MTP=3`, `814.5 tok/s` agregados en `B=12` sobre BeyondAIME y `753.4 tok/s` sobre Fresh2026.
-- Latencia: no se publican cifras de latencia por petición; solo tiempo hasta la solución relativo (`-9.5%` en BeyondAIME, `-6.8%` en Fresh2026).
+- El repo ocupa 134,1 GB en safetensors NVFP4, por lo que la inferencia completa requiere memoria agregada en ese orden; el recuento de parametros no esta verificado y no se debe inferir VRAM solo de esa cifra.
+- Configuracion de referencia del autor: 2x RTX PRO 6000 Blackwell con vLLM en NVFP4.
+- No se documenta si cabe en GPU de consumo (por ejemplo, RTX 4090 o 5090).
+- Opciones de despliegue documentadas: vLLM con NVFP4; el tag de la ficha incluye vLLM y 8-bit/modelopt, pero no se detallan otras rutas (llama.cpp, Ollama, TGI).
+- Rendimiento medido en la configuracion de referencia: ~171 tok/s en un solo flujo, 780-1.300 tok/s por lotes, ~80 tok/s por flujo en concurrencia de contexto largo, y 1.5-2x mas rapido por flujo que NemoChonk Nano (~36-55 tok/s por flujo bajo concurrencia comparable).
+- La decodificacion especulativa MTP=3 recupera +13,8% de velocidad respecto a H=2 + MTP=2.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Rendimiento (`devbench (full)`) | Licencia |
-|---|---|---|---|---|
-| `nvidia/Qwen3.8-Flash-Next-NVFP4` (base) | ~180B / ~5.6B–6B | hasta 262k | 174/325 (53.5%), med 30.7k tokens | qwen-community-license-1.0 |
-| `Mica-QFN-SFT` (`t11b`, `H=2`) | ~180B / ~5.6B–6B | no disponible | 187/326 (57.4%), med 26.2k tokens | qwen-community-license-1.0 |
-| `Mica-QFN-1.0` (`t12c`, `H=2` + `MTP=3` + RLVR) | ~180B / ~5.6B–6B | hasta 262k | 187/326 (57.4%), med 27.3k tokens | qwen-community-license-1.0 |
-
-El autor menciona que el enfoque es portable a `Qwen4-35B-A3B` y a futuros lanzamientos de Qwen 4 que compartan el backbone GDN+QSA, pero no se proporcionan datos de benchmarks de esos modelos en la información disponible. No hay comparativas con otros modelos de la misma categoría (por ejemplo, otros MoE de ~180B en NVFP4) más allá del modelo base.
+| Modelo | Parametros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Mica-QFN-1.0 | ~180B total, ~6B activos (segun model card) | Evalua 64k y 128k; no disponible oficialmente | Media macro 57,6% -> 58,7% (1.0); ~171 tok/s en 2x RTX PRO 6000 | qwen-community-license-1.0 | Hugging Face (nivvis/Mica-QFN-1.0) |
+| Qwen3.8-Flash-Next-NVFP4 (base) | Mismo orden que Mica | Evalua 64k y 128k | Media macro 57,6%; referencia en todas las tablas | Licencia no disponible | Hugging Face (nvidia) |
+| NemoChonk Nano | no disponible | no disponible | ~36-55 tok/s por flujo bajo concurrencia comparable | no disponible | Mencionado por el autor |
 
 ## Limitaciones y advertencias
 
-- La licencia `qwen-community-license-1.0` (etiquetada como `other`) impone condiciones específicas de uso comercial que deben revisarse antes de desplegar en producción; no se detallan en la información disponible.
-- El modelo es un derivado no oficial de `nvidia/Qwen3.8-Flash-Next-NVFP4` publicado por un usuario individual (`nivvis`), con 0 descargas y 0 likes en el momento de la consulta; no hay validación independiente de los resultados.
-- Los benchmarks proceden del harness propio del autor (`devbench (full)`), no de evaluaciones estándar (MMLU, HumanEval, GSM8K); la mejora total sobre el modelo base no es estadísticamente significativa al 5% (`p = 0.101` dos colas en los 325 intentos emparejados).
-- Algunas categorías empeoran respecto al base: Cyber - CVE Patch (`-2.3 pp`) y Frontier Reasoning (`-2.3 pp`), aunque con menos tokens consumidos.
-- El modelo base agotó el contexto de 262k en una prueba de Cyber CVE Patch, lo que indica que el límite de contexto puede ser insuficiente para tareas de auditoría muy largas.
-- El autor indica que el recuento de parámetros no está verificado y no debe usarse para inferir tamaño de pesos ni VRAM.
-- La decodificación single-stream es más lenta que el modelo base (`152.6` frente a `200.4 tok/s` en B=1 con prompts de 512 tokens), con un coste de paso bruto de aproximadamente el `15%` por el rango 2 (`H=2`) y los sidecar LoRA sin fusionar.
-- No se dispone de información sobre sesgos, idiomas soportados ni riesgo de alucinación específica del modelo.
-- Los sidecars LoRA no están fusionados en el checkpoint, lo que requiere los parches de `vllm_patch/` para servirlo correctamente.
+- El rendimiento publico de la version 1.0 cae en IFBench (70,7% -> 60,3%) y en LiveCodeBench v6 (48,0% -> 44,0%) respecto al modelo base, ademas de GPQA Diamond (88,4% -> 85,9%), RULER (70,8% -> 68,3%) y Terminal-Bench 2.0 (73,7% -> 68,4%).
+- Los resultados de la columna 1.1 provienen de un puente LaTER no incluido en los pesos 1.0; ese puente debe aplicarse externamente y su disponibilidad real no esta garantizada.
+- El recuento de parametros no esta verificado; no se deben sacar conclusiones de VRAM a partir de el.
+- La licencia es qwen-community-license-1.0 con etiqueta `license: other`; es necesario revisar sus condiciones para uso comercial y redistribucion.
+- No hay informacion sobre idiomas soportados ni sesgos conocidos; la model card no documenta evaluaciones multilingues.
+- La evaluacion se realizo con un harness propio del autor y sobre hardware especifico (2x RTX PRO 6000 Blackwell), lo que limita la comparabilidad directa con terceros.
+- Existe riesgo de alucinacion en dominios tecnicos (criptografia, seguridad) donde el RLVR mejora la precision pero no la garantiza; se recomienda verificacion automatica en produccion.
+- No hay datos de rendimiento ni de compatibilidad fuera de vLLM/NVFP4.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/nivvis/Mica-QFN-1.0
+- Hugging Face: https://huggingface.co/nivvis/Mica-QFN-1.0
+- Paper Gated DeltaProduct: https://arxiv.org/abs/2502.10297
+- Paper LaTER: https://arxiv.org/abs/2605.07315
+- Paper Soft Thinking: https://arxiv.org/abs/2505.15778
 - Modelo base: https://huggingface.co/nvidia/Qwen3.8-Flash-Next-NVFP4
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.

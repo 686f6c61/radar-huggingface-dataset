@@ -1,81 +1,83 @@
 # FardoX/PRISM
 
 ## Resumen
-PRISM no es un modelo de lenguaje propiamente dicho, sino un conjunto de artefactos de investigación (código C++/AVX2, scripts de evaluación, datos y mediciones en bruto) asociado a un preprint sobre inferencia eficiente en CPU para modelos de lenguaje congelados. Lo publica el usuario FardoX en Hugging Face bajo licencia CC BY 4.0 y está etiquetado para inferencia en CPU, atención dispersa (sparse attention) y cuantización de la caché KV.
 
-El material describe motores propios (`prism_cpp`, `prism_cpp_v26`, `prism_cpp_v27`, `prism_cpp_omega`) compilados para x86-64 con AVX2, FMA y F16C, que enlazan contra las librerías `ggml` de llama.cpp (commit `868803eb`) para acelerar la inferencia de modelos congelados en CPU con menor huella de memoria. El repositorio no incluye pesos del modelo, pesos auxiliares (sidecar), binarios compilados ni cachés tokenizadas, por lo que no puede usarse de forma directa como un modelo desplegable.
+PRISM no es un modelo de lenguaje entrenado, sino un repositorio de investigacion publicado por el autor FardoX que contiene codigo, preregistracion, particiones de datos y mediciones en bruto para un articulo (preprint) sobre inferencia eficiente en CPU de modelos de lenguaje congelados ("frozen"). El paquete incluye motores C++ con extensiones AVX2 (`prism_cpp`, `prism_cpp_v26`, `prism_cpp_v27`, `prism_cpp_omega`), scripts de evaluacion y estadistica, y material teorico y de literatura, orientados a reducir huella de memoria y latencia mediante atencion dispersa (recuperacion de paginas) y cuantizacion de la cache KV a 4 bits.
 
-Es relevante porque aborda un nicho concreto: reducir el coste de memoria y aumentar la velocidad de decodificación en CPU mediante atención dispersa y cuantización de la caché KV, con una metodología preregistrada y manifiestos SHA-256 para reproducibilidad. El tamaño del repositorio es de 0.0 GB y no registra descargas ni "likes".
+La relevancia actual reside en que propone tecnicas (atencion dispersa aproximada y cache KV cuantizada) aplicables a modelos congelados que se ejecutan en hardware x86-64 sin GPU, un escenario cada vez mas demandado para despliegue en borde y entornos con restricciones de memoria. El repositorio no distribuye pesos: el flujo de inicio rapido descarga `Qwen/Qwen2.5-0.5B-Instruct-GGUF` (cuantizacion Q4_K_M) y lo ejecuta a traves de un motor construido sobre `llama.cpp` (commit `868803eb`).
+
+El tamano del repositorio es de 0,0 GB, no registra descargas ni "likes" en el momento de la consulta (publicado el 24 de diciembre de 2026 y actualizado el mismo dia), y la unica arquitectura de modelo efectivamente probada segun la model card es la de Qwen2.5-0.5B-Instruct.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica: es un conjunto de motores de inferencia y artefactos de investigación, no un modelo con arquitectura propia. Los motores usan `ggml` de llama.cpp (commit `868803eb`) y técnicas de atención dispersa |
-| Parametros totales | no disponible (los pesos del modelo no se incluyen en el repositorio) |
+| Arquitectura | No es un modelo: framework de inferencia en CPU sobre `llama.cpp` (commit 868803eb) con atencion dispersa y cache KV cuantizada; modelo de prueba: Qwen2.5-0.5B-Instruct |
+| Parametros totales | no disponible (no se distribuyen pesos) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Cuantizacion de la caché KV (etiqueta `kv-cache-quantization`); no se especifican niveles ni bits en la información disponible |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | CC BY 4.0 (los textos derivados de WikiText-2 en `data/` mantienen CC BY-SA) |
-| Formato de pesos | No se incluyen pesos (ni GGUF ni safetensors); el repositorio contiene código C++/AVX2, Python, scripts y datos |
+| Tipos de cuantizacion | Pesos: Q4_K_M (via GGUF de Qwen2.5-0.5B-Instruct). Cache KV: `pro_q4_0` (4 bits) |
+| Idiomas soportados | en (segun metadatos); no se documentan otros idiomas |
+| Licencia | cc-by-4.0 (material original); texto derivado de WikiText-2 en `data/` bajo CC BY-SA |
+| Formato de pesos | GGUF (no incluidos en el repo; se descargan aparte) |
 
 ## Arquitectura y entrenamiento
-No hay información sobre un modelo entrenado. El repositorio documenta motores de inferencia en C++ con extensiones SIMD AVX2, FMA y F16C, compilados mediante `Makefile` por cada directorio de motor. Se describen cuatro variantes: `prism_cpp` (evaluación en conjunto de retención) y `prism_cpp_v26`, `prism_cpp_v27` y `prism_cpp_omega` (extensiones de desarrollo posteriores).
 
-Las innovaciones declaradas son el uso de atención dispersa y la cuantización de la caché KV para inferencia en CPU sobre modelos congelados. El trabajo incluye preregistro (`prereg/`), manifiestos SHA-256 (`manifests/`), particiones de desarrollo y test ciego (`data/`) y registros de mediciones en bruto (`raw/`). Los scripts de evaluación y estadística están en `scripts/`, y el material de soporte (benchmarks, teoría, literatura) en `bench/`, `theory/` y `literature/`. No se detalla el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO, porque no procede: no es un modelo entrenado en este repositorio. Los scripts y Makefiles conservan la ruta original `/home/antigravity/research`; existe `relocate.py` para reescribir rutas.
+PRISM se describe como un trabajo de inferencia rapida y eficiente en memoria para modelos de lenguaje "congelados" (frozen), es decir, sin reentrenamiento de los pesos. El paquete contiene varios motores en C++ compilados para x86-64 con AVX2, FMA y F16C, que enlazan contra las bibliotecas `ggml` de `llama.cpp` (commit `868803eb`). La model card menciona dos extensiones clave: un modo de atencion `--attn-mode prism` que realiza recuperacion dispersa de paginas ("sparse page retrieval", aproximada) y un tipo de cache KV `--kv-type pro_q4_0` de 4 bits. Ambos se exponen como opciones de linea de comandos en `quickstart/prism.py`.
+
+No se describe ningun proceso de entrenamiento ni de ajuste (ni RLHF, ni DPO, ni SFT), dado que no es un modelo sino un conjunto de herramientas. El repositorio incluye preregistracion (`prereg/`), manifiestos SHA-256 (`manifests/`), particiones de desarrollo y de prueba ciega (`data/`, con texto derivado de WikiText-2), registros de mediciones (`raw/`) y scripts de escalado en GPU (`scripts/`). Los motores `prism_cpp` se usan para evaluacion en conjunto retenido y `prism_cpp_v26`, `prism_cpp_v27` y `prism_cpp_omega` son extensiones posteriores de desarrollo. Los scripts y Makefiles referencian la ruta original `/home/antigravity/research` y deben reubicarse con `python3 relocate.py DEST`.
 
 ## Capacidades
-- Inferencia de modelos de lenguaje congelados en CPU x86-64 con instrucciones AVX2, FMA y F16C.
-- Atención dispersa para reducir el coste computacional y de memoria durante la decodificación.
-- Cuantización de la caché KV para disminuir la huella de memoria en inferencia.
-- Evaluación reproducible con particiones de desarrollo y test ciego, preregistro y verificación por SHA-256.
-- Scripts de estadística y de escalado en GPU (`scripts/`).
-- No se documentan capacidades de generación, razonamiento, código, matemáticas, visión, tool calling, agentes ni multilingüismo, porque el repositorio no incluye un modelo ni una API de inferencia lista para usar.
+
+- Ejecucion de inferencia de modelos GGUF en CPU x86-64 (AVX2, FMA, F16C) mediante motores C++ propios.
+- Modo de atencion dispersa aproximada (`--attn-mode prism`) basado en recuperacion de paginas.
+- Cache KV cuantizada a 4 bits (`--kv-type pro_q4_0`).
+- Generacion de un unico prompt por ejecucion: el script de inicio rapido no soporta chat interactivo.
+- Soporte de modelos con plantilla ChatML; probado unicamente con Qwen2.5-0.5B-Instruct.
+- No se documenta soporte de tool calling, agentes, vision, audio ni razonamiento multi-paso.
+- Capacidades multilingues: no documentadas (idioma declarado: en).
 
 ## Casos de uso
-- Investigación en eficiencia de inferencia: usar los motores y scripts para reproducir las mediciones del preprint sobre atención dispersa y cuantización de la caché KV en CPU.
-- Despliegue en servidores sin GPU: compilar los motores con `ggml` y evaluar el coste de memoria y la latencia de modelos congelados en entornos x86-64 con AVX2.
-- Comparativas de algoritmos de atención: emplear `prism_cpp` como motor de referencia en conjuntos de retención y contrastar con las variantes `v26`, `v27` y `omega`.
-- Auditoría de reproducibilidad: verificar los artefactos frente a `manifests/*.json` y ejecutar los tests de `src/tests` para validar integridad.
-- Optimización de memoria en despliegues con caché KV grande: aplicar las técnicas de cuantización de caché KV documentadas en el código para reducir el consumo en CPU.
-- Escalado híbrido CPU/GPU: usar los scripts de escalado en GPU para estimar el rendimiento relativo frente a la ejecución en CPU.
-- Base para prototipos de motores de inferencia: reutilizar la estructura de `Makefile` y la integración con `ggml` para construir otros motores compatibles.
+
+- Despliegue en CPU sin GPU: el motor permite ejecutar un modelo cuantizado Q4_K_M en maquinas x86-64 con AVX2/FMA/F16C, reduciendo la huella de memoria usando cache KV de 4 bits.
+- Investigacion reproducible de eficiencia en inferencia: el repositorio incluye preregistracion, particiones de datos y manifiestos SHA-256 para validar mediciones de latencia y memoria.
+- Evaluacion comparativa de estrategias de atencion: permite alternar entre atencion densa y atencion dispersa (`--attn-mode prism`) para medir el impacto en calidad y recursos sobre el mismo modelo.
+- Prototipado en entornos de borde con memoria limitada: la cuantizacion Q4_K_M de los pesos junto a la cache KV de 4 bits reduce el consumo, aunque no se publican cifras concretas.
+- Reproduccion de resultados de un preprint: los logs en `raw/`, los scripts de estadistica en `scripts/` y el codigo LaTeX en `paper/` permiten regenerar figuras y tablas.
+- Banco de pruebas de ingenieria: el paquete incluye 32 tests (30 pasan en una copia reubicada; dos de integridad de manifiesto fallan por binarios y caches omitidos).
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible. El repositorio incluye registros de mediciones en bruto (`raw/`), material de benchmarking (`bench/`) y un preprint en `paper/`, pero los valores concretos no aparecen en la información proporcionada.
+
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que existen mediciones en bruto en `raw/` y material de soporte en `bench/`, `theory/` y `literature/`, pero no se proporcionan cifras concretas (conjunto retenido, WikiText-2) en la informacion disponible.
 
 ## Requisitos de hardware
-- CPU x86-64 con AVX2, FMA y F16C (requisito explícito de los `Makefile`).
-- Dependencia de `ggml` de llama.cpp en el commit `868803eb`, que debe compilarse en `third_party/llama.cpp`; no se distribuyen binarios.
-- VRAM: no disponible (el repositorio no incluye pesos ni configuración de despliegue).
-- GPU recomendadas: no disponible; existen scripts de escalado en GPU, pero sin datos de modelos concretos.
-- Cabe en GPU de consumo: no disponible.
-- Opciones de despliegue: motores C++ propios (`prism_cpp`, `prism_cpp_v26`, `prism_cpp_v27`, `prism_cpp_omega`) compilados con `Makefile`; no se documenta integración con vLLM, Ollama, TGI ni llama.cpp como servidor.
-- Latencia y throughput: no disponible en la información proporcionada.
+
+- Hardware de CPU requerido: Linux x86-64 con AVX2, FMA y F16C.
+- Dependencias de compilacion: `git`, `cmake`, `g++`, `make` y `python3`; es necesario compilar `llama.cpp` (commit `868803eb`) en `third_party/llama.cpp` porque los binarios no se distribuyen.
+- VRAM/GPU: no aplica para el flujo descrito (inferencia en CPU); no se publican estimaciones de memoria para GPU.
+- Modelo de prueba: Qwen2.5-0.5B-Instruct en GGUF Q4_K_M, descargado aparte del repositorio `Qwen/Qwen2.5-0.5B-Instruct-GGUF`.
+- Despliegue: motores propios C++ sobre `ggml`/`llama.cpp`. No se documenta integracion con vLLM, Ollama ni TGI.
+- Latencia y throughput: no disponibles (existen logs en `raw/` que no se incluyen con cifras en la informacion proporcionada).
 
 ## Comparativa con modelos similares
 
-| Aspecto | PRISM | llama.cpp (ggml) | vLLM |
-|---|---|---|---|
-| Tipo de artefacto | Motores C++/AVX2 y scripts de investigación | Motor de inferencia en C/C++ | Servidor de inferencia en Python |
-| Pesos incluidos | No | No (se aportan aparte) | No (se aportan aparte) |
-| Licencia | CC BY 4.0 (datos WikiText-2 en CC BY-SA) | MIT (según el proyecto llama.cpp) | Apache 2.0 |
-| Enfoque | Atención dispersa y cuantización de caché KV en CPU | Inferencia general en CPU y GPU | Inferencia de alto rendimiento en GPU |
-| Reproducibilidad | Preregistro y manifiestos SHA-256 | No documentado en la información disponible | No documentado en la información disponible |
+No disponible. PRISM no es un modelo de lenguaje y la informacion proporcionada no identifica proyectos comparables de inferencia en CPU con atencion dispersa y cache KV cuantizada.
 
 ## Limitaciones y advertencias
-- No incluye pesos GGUF, pesos auxiliares, binarios compilados ni cachés tokenizadas: no es utilizable como modelo sin añadir un modelo compatible por separado.
-- Los scripts y Makefiles contienen rutas absolutas originales (`/home/antigravity/research`); hay que ejecutar `relocate.py DEST` para obtener una copia funcional.
-- Debido a las omisiones y a la reescritura de rutas, dos tests de integridad de manifiestos en `src/tests` fallan en una copia reubicada (los otros 30 pasan).
-- Requiere compilar `ggml` de llama.cpp en el commit `868803eb` previamente; no se distribuye.
-- Requiere CPU x86-64 con AVX2, FMA y F16C; no es portable a ARM u otras arquitecturas sin adaptación.
-- El idioma declarado es únicamente inglés.
-- La licencia CC BY 4.0 permite uso comercial con atribución, pero los textos derivados de WikiText-2 en `data/` quedan bajo CC BY-SA, lo que impone condiciones adicionales de compartición.
-- No hay métricas de rendimiento publicadas en la información disponible, por lo que no se pueden validar afirmaciones de velocidad o memoria sin ejecutar los experimentos.
-- Es un artefacto de investigación con preregistro; el preprint puede no haber pasado revisión por pares.
+
+- No es un modelo de lenguaje: es codigo, datos y documentacion de investigacion; no se incluyen pesos GGUF, pesos auxiliares, binarios compilados ni caches tokenizadas.
+- El modo de atencion dispersa (`--attn-mode prism`) es aproximado, lo que puede degradar la calidad frente a atencion densa.
+- El script de inicio rapido envia un unico prompt por ejecucion y no soporta chat interactivo.
+- Solo se ha probado con Qwen2.5-0.5B-Instruct; el comportamiento con otros modelos GGUF no esta verificado.
+- Los scripts contienen rutas absolutas (`/home/antigravity/research`); es necesario ejecutar `relocate.py` para obtener una copia funcional.
+- Tras reubicar, dos tests de integridad de manifiesto fallan por los binarios y caches omitidos; los otros 30 pasan.
+- Licencia CC BY 4.0 para el material original; el texto derivado de WikiText-2 en `data/` permanece bajo CC BY-SA, con obligaciones de atribucion y comparticion.
+- Sesgos y riesgo de alucinacion: no disponibles en la informacion proporcionada (dependen del modelo subyacente, no de PRISM).
+- Repositorio con 0 descargas y 0 "likes" en el momento de la consulta, sin evidencia de mantenimiento ni de uso en produccion.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/FardoX/PRISM
-- Preprint (referenciado en el repositorio): `paper/PRISM_preprint.pdf`
-- llama.cpp (dependencia `ggml`, commit `868803eb`): https://github.com/ggml-org/llama.cpp (no enlazado explícitamente en la información disponible)
+- Preprint incluido en el repo: `PRISM_preprint.pdf`
+- `llama.cpp` (commit referenciado): https://github.com/ggml-org/llama.cpp (commit `868803eb`; no se garantiza el formato exacto de la URL en la informacion disponible)
+- Modelo de prueba: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF

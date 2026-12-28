@@ -2,131 +2,129 @@
 
 ## Resumen
 
-manga-ocr-charspot-small es un modelo de OCR especializado en bocadillos de texto de manga japones, desarrollado por muscgab. A diferencia de los pipelines OCR clasicos basados en un detector de personajes seguido de un decodificador de texto (CTC o secuencia a secuencia), este modelo detecta cada caracter de un recorte ya segmentado, lo clasifica y predice el orden de lectura sin utilizar decodificador de texto, devolviendo ademas la caja delimitadora y una puntuacion por caracter.
+manga-ocr-charspot-small es un modelo de OCR especializado en globos de texto de manga japonés, desarrollado por el usuario muscgab. Con 11,0 millones de parámetros, es la variante intermedia de la familia CharSpot, que también incluye `base` (44,2M) y `nano` (1,7M). Resuelve el problema de la lectura automática de texto en japonés dentro de viñetas de manga, un dominio caracterizado por tipografías deformadas, texto vertical, texto horizontal, furigana, onomatopeyas y ruido de fondo procedente del dibujo.
 
-Con 11,0 millones de parametros, es la variante intermedia de la familia CharSpot, que se completa con `base` (44,2 M) y `nano` (1,7 M). Su tamano reducido le permite ejecutarse en CPU con latencias de decenas de milisegundos por recorte, lo que resulta relevante para digitalizacion masiva de manga, pipelines de traduccion automatica o aplicaciones en cliente sin GPU dedicada.
+La innovación principal es que no utiliza un decodificador de texto: el modelo detecta cada carácter de la caja recortada, lo clasifica y predice el orden de lectura, devolviendo además la caja delimitadora y una puntuación de confianza por carácter. Esta arquitectura sin decodificador reduce la latencia en CPU, lo que convierte al modelo en candidato para procesamiento masivo de páginas en entornos sin GPU.
 
-El modelo se distribuye en ONNX (FP32 e int8) y safetensors, con licencia Apache-2.0, y esta entrenado sobre el dataset `JustANormalTinkerer/animetext-ocr`. Su actualizacion mas reciente se produjo el 25 de diciembre de 2026.
+El modelo forma parte del ecosistema CharSpot, con versiones distribuidas en ONNX y PyTorch, una licencia permisiva Apache-2.0 y un vocabulario de 6.817 caracteres. Es relevante para aplicaciones de traducción automática de manga, digitalización de colecciones y pipelines de OCR con requisitos estrictos de latencia. Existe una versión posterior denominada `manga-ocr-charspot-v2-small` que el autor recomienda como reemplazo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Detector de caracteres sin decodificador de texto (deteccion, clasificacion y orden de lectura en una sola pasada; segun model card) |
-| Parametros totales | 10.960.143 (11,0 M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica: entrada de imagen con presupuesto de 256 celdas, definido en `config.json` |
-| Tipos de cuantizacion | FP32 y 8 bits (`MatMulNBits`) en ONNX; FP32 en safetensors |
-| Idiomas soportados | Japones (ja), incluyendo la politica de normalizacion de caracteres de `vocab.json` |
+| Arquitectura | Detección y clasificación de caracteres sin decodificador de texto (CharSpot) |
+| Parámetros totales | 11,0M |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (presupuesto de entrada de 256 celdas según `config.json`) |
+| Tipos de cuantización | FP32, FP8/int8 (`MatMulNBits` en ONNX), cascada 2×2 en variantes `*_fast` |
+| Idiomas soportados | Japonés (`ja`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`model_fp32.onnx`, `model_fast.onnx`, `model_q8.onnx`, `model_q8_fast.onnx`, `model.onnx`) y safetensors (`model.safetensors`) |
-
-Vocabulario: 6.817 caracteres definidos en `vocab.json`. Tamano del repositorio: 0,2 GB. El archivo por defecto FP32 ONNX ocupa 44,0 MB.
+| Formato de pesos | ONNX (`model_fp32.onnx`, `model_q8.onnx`, `model_fast.onnx`, `model_q8_fast.onnx`, `model.onnx`) y `model.safetensors` (PyTorch FP32) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe el modelo como un sistema de deteccion de caracteres para cajas de texto de manga: recibe un recorte de un bocadillo, localiza cada caracter, lo clasifica frente a un vocabulario de 6.817 simbolos y estima el orden de lectura, sin decodificador de texto dependiente del contexto. El presupuesto de entrada es de 256 celdas y la decodificacion aplica un umbral de calor de 0,30 (`heat > 0.30`), ambos especificados en `config.json`. Se ofrecen variantes con una cascada `If` 2x2 en la primera pasada (`model_fast.onnx` y `model_q8_fast.onnx`, en formato NCHW) que mejoran ligeramente la precision a cambio de un coste de computo extra.
+El modelo sigue un enfoque de OCR sin decodificador de secuencia: procesa la imagen de una caja de texto recortada, genera una representación por celdas (presupuesto de 256 celdas según `config.json`), detecta cada carácter, predice su clase en un vocabulario de 6.817 caracteres y deduce el orden de lectura mediante un campo de calor con umbral de decodificación `heat > 0.30`. Devuelve, por cada carácter, su identidad, la caja delimitadora y una puntuación de confianza. La entrada ONNX por defecto usa formato NHWC en FP32 sin cascada.
 
-El entrenamiento utiliza el dataset `JustANormalTinkerer/animetext-ocr`. No se ha publicado en la informacion disponible el numero de tokens o imagenes de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de ajuste como RLHF o DPO (para un modelo discriminativo como este, las tecnicas de alineamiento por preferencias no son directamente aplicables). El informe tecnico de la variante `nano`/v1 esta disponible en el repositorio de GitHub del proyecto. Los pesos se exportan a ballistic ONNX y a PyTorch safetensors, y el repositorio incluye una nota de procedencia de datos en `NOTICE.md`.
+El entrenamiento se realizó sobre el conjunto de datos `JustANormalTinkerer/animetext-ocr`. Los detalles concretos de número de tokens, composición del dataset, fases de ajuste (RLHF, DPO u otras) y procedimiento de aumento de datos no están disponibles en la información proporcionada; el autor remite al repositorio de GitHub (`small/README.md`) y al informe técnico de la serie `nano`/v1 para obtenerlos. Las variantes `*_fast.onnx` incorporan una cascada de primera pasada con operador `If` de 2×2, lo que incrementa ligeramente precisión y velocidad en CPU x86.
 
 ## Capacidades
 
-- OCR de caracteres japoneses en recortes de bocadillos de manga: deteccion, clasificacion y puntuacion por caracter.
-- Prediccion del orden de lectura dentro de la caja, con salida de cajas delimitadoras y puntuaciones (`ocr.read()` devuelve `{"text", "chars": [{"char", "box", "score"}]}`).
-- Distincion entre texto impreso y no impreso (en la evaluacion se reportan ambas cifras por separado).
-- Manejo de texto horizontal, ademas del vertical propio del manga japones.
-- Normalizacion de caracteres segun la politica de `vocab.json`.
-- Ejecucion en CPU (x86 y ARM64) y GPU via ONNX Runtime CUDA EP o PyTorch CUDA.
-- No dispone de tool calling, capacidades de agente ni razonamiento de multiples pasos: es un modelo de vision puro de imagen a texto.
+- OCR de texto japonés en cajas de globos de manga, con detección de cada carácter y clasificación en 6.817 clases.
+- Predicción del orden de lectura dentro de la caja, cubriendo texto vertical y horizontal.
+- Retorno de caja delimitadora y puntuación de confianza por carácter, útil para filtrado y verificación.
+- Distinción entre texto impreso y no impreso (puntuaciones EM específicas publicadas para ambas categorías).
+- Operación en CPU, GPU (PyTorch CUDA o ONNX Runtime CUDA EP) y Apple Silicon.
+- API Python (`MangaOcrCharspot`) y CLI (`manga-ocr-charspot --model small crop.png`).
+- Sin soporte de tool calling, agentes, visión general ni audio: el alcance se limita a reconocimiento de texto en recortes de manga.
+- No es un modelo de conversación ni genera texto libre; la salida es siempre la lectura de la caja de entrada.
 
 ## Casos de uso
 
-- Digitalizacion masiva de manga: con 11,0 M de parametros y 44 MB en FP32 ONNX, procesa cualquier recorte en CPU en 21,9 ms (Xeon 6148, 8 hilos) o 24,7 ms (M1 Pro), lo que permite indexar catalagos completos sin GPU. El modelo asume que los bocadillos ya estan segmentados por un detector previo.
-- Pipelines de traduccion automatica de manga: la salida estructurada por caracter con caja y orden de lectura facilita reordenar el texto japones para alimentar un traductor; la puntuacion por caracter permite marcar incertidumbres.
-- Revision de calidad con relectura: la variante `model_q8_fast.onnx` mantiene un EM de 92,76 % en JMangaBench_Read y 76,14 % en JMangaBench_Hard en ARM64 CPU a 14,1 ms, adecuada para procesar lotes grandes en portatil Apple Silicon.
-- Procesamiento en el dispositivo: el modelo cabe en memoria sin problemas y la variante int8 ocupa 13,0 MB, lo que permite integrarlo en aplicaciones de escritorio o moviles junto al pipeline de deteccion de bocadillos.
-- Aplicaciones de estudio de japonés: al devolver la caja y el orden de lectura de cada caracter, se pueden generar anotaciones interactivas sobre la imagen original sin recalcular el pipeline.
-- Extraccion de metadatos y texto impreso: la tasa de acierto en texto impreso (EM 96,49 %) es alta, lo que lo hace adecuado para leer cartelas, rotulos editoriales o firmas con un volumen bajo de errores.
-- Evaluacion comparativa de pipelines OCR: la disponibilidad de tres tamanos (`nano`, `small`, `base`) con un protocolo comun de JMangaBench permite elegir el tamano en funcion de la latencia objetivo.
+- Traducción automática de manga: el modelo extrae el texto japonés y el orden de lectura de cada globo para alimentar un pipeline de traducción; la salida estructurada con cajas y puntuaciones permite al traductor asistido filtrar caracteres de baja confianza.
+- Digitalización de colecciones de manga: procesamiento por lotes de miles de páginas en CPU (24,7 ms por imagen en M1 Pro con 8 hilos) para generar transcripciones y metadatos textuales indexables.
+- Aplicaciones de lectura asistida en dispositivos móviles o Raspberry Pi: con 11 M de parámetros y 44 MB en FP32 (13 MB en `q8`), el modelo cabe en memoria reducida y se ejecuta con descendencia de latencia en ARM64 usando `model_q8_fast.onnx` (14,1 ms en M1 Pro con 4 hilos).
+- Verificación de calidad de escaneos: las puntuaciones por carácter permiten marcar páginas con texto ilegible o mal recortado para revisión manual antes de publicar una edición digital.
+- Investigación en OCR de japonés: el modelo sirve como referencia para comparar técnicas sin decodificador frente a enfoques seq2seq sobre JMangaBench_Read y JMangaBench_Hard.
+- Integración en pipelines de edición: la API Python devuelve un diccionario con `text`, `chars`, `box` y `score`, lo que permite construir correcciones manuales selectivas en un editor de rótulos.
+- Extracción de diálogos para análisis de personajes o sentimiento en corpus de manga: el orden de lectura previsto simplifica la asociación de cada línea con su globo y su posición en la página.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, medidos con `eval/score.py` (RIN v1.2) sobre JMangaBench_Read v1.3.3 (7.789 cajas) y JMangaBench_Hard v1.1 (2.980 cajas), en cada caso con el ONNX FP32 por defecto del modelo:
+Resultados publicados por el autor sobre JMangaBench_Read v1.3.4 (7.745 cajas) y JMangaBench_Hard v1.2 (2.939 cajas), con el ONNX FP32 por defecto y el script oficial `eval/score.py` (RIN v1.2):
 
-| Metrica | `base` (44,2 M) | `small` (11,0 M) | `nano` (1,7 M) |
+| Métrica | `base` (44,2M) | `small` (11,0M) | `nano` (1,7M) |
 |---|---|---|---|
-| Default FP32 ONNX | 176,9 MB | 44,0 MB | 6,9 MB |
-| Read v1.3.3 Composite ↑ | 98,42 | 97,17 | 95,75 |
-| Read v1.3.3 CER % ↓ | 0,95 | 1,37 | 2,14 |
-| Read v1.3.3 EM % ↑ | 94,84 | 92,37 | 89,40 |
-| EM impreso / no impreso % ↑ | 96,97 / 88,28 | 96,49 / 79,71 | 95,59 / 70,35 |
-| EM horizontal % ↑ (439 cajas) | 87,70 | 75,40 | 65,83 |
-| JMB-Hard v1.1 Score ↑ | 96,23 | 90,30 | 85,33 |
-| JMB-Hard v1.1 CER % ↓ | 4,36 | 11,01 | 17,47 |
-| JMB-Hard v1.1 EM % ↑ | 89,56 | 75,17 | 66,04 |
+| ONNX FP32 por defecto | 176,9 MB | 44,0 MB | 6,9 MB |
+| Read v1.3.4 Composite ↑ | 98,62 | 97,37 | 96,03 |
+| Read v1.3.4 CER % ↓ | 0,84 | 1,28 | 2,01 |
+| Read v1.3.4 EM % ↑ | 95,44 | 93,01 | 90,10 |
+| EM impreso / no impreso % ↑ | 97,37 / 89,41 | 96,88 / 80,95 | 96,10 / 71,37 |
+| EM horizontal % ↑ (435 cajas) | 88,05 | 76,09 | 66,21 |
+| JMB-Hard v1.2 Score ↑ | 96,56 | 90,63 | 85,66 |
+| JMB-Hard v1.2 CER % ↓ | 4,05 | 10,68 | 17,15 |
+| JMB-Hard v1.2 EM % ↑ | 90,23 | 75,77 | 66,59 |
+| CPU M1 Pro, fp32, 8T / 4T (ms) ↓ | 75,4 / — | 24,7 / 26,4 | 6,96 / 6,54 |
+| CPU Xeon 6148, fp32, 8T (ms) ↓ | 68,1 | 21,9 | 6,29 |
+| GPU RTX 2080 Ti, PyTorch (ms) ↓ | 3,70 | 7,2 | 5,2 |
+| GPU RTX 2080 Ti, ONNX CUDA EP (ms) ↓ | 15,2 | 10,7 | 9,3 |
 
-Latencia publicada para `small`:
+Rendimiento por variante de fichero en `small` (M1 Pro / Xeon 6148 / RTX 2080 Ti CUDA EP) y precisión:
 
-| Entorno | `small` | `base` | `nano` |
-|---|---|---|---|
-| CPU M1 Pro FP32, 8 hilos / 4 hilos | 24,7 / 26,4 ms | 75,4 ms | 6,96 / 6,54 ms |
-| CPU Xeon 6148 FP32, 8 hilos | 21,9 ms | 68,1 ms | 6,29 ms |
-| GPU RTX 2080 Ti PyTorch, por imagen | 7,2 ms | 3,70 ms | 5,2 ms |
-| GPU RTX 2080 Ti ONNX CUDA EP | 10,7 ms | 15,2 ms | 9,3 ms |
+| Fichero | Tamaño | Latencia | Read EM / Hard EM |
+|---|---:|---|---|
+| `model_fp32.onnx` | 44,0 MB | 24,7 / 21,9 / 10,7 ms | 93,01% / 75,77% |
+| `model_fast.onnx` | 44,1 MB | — / 18,3 / — ms | 93,42% / 76,83% |
+| `model_q8.onnx` | 13,0 MB | 19,8 (4T) / 36,1 / — ms | 92,94% / 75,60% |
+| `model_q8_fast.onnx` | 13,1 MB | 14,1 / 30,2 / — ms | 93,42% / 76,76% |
+| `model.safetensors` | 43,9 MB | PyTorch GPU: 7,2 ms | 93,01% / 75,77% |
+| `model.onnx` (export 1.0.0) | 44,0 MB | 26,5 / 20,8 / 32,9 ms | 93,01% / 75,77% |
 
-Rendimiento de variantes de `small` segun el repositorio (M1 Pro / Xeon 6148 / RTX 2080 Ti CUDA EP y EM en Read / Hard):
-
-| Archivo | Tamano | Entorno / latencia | Read EM / Hard EM |
-|---|---|---|---|
-| `model_fp32.onnx` | 44,0 MB | 24,7 / 21,9 / 10,7 ms | 92,37 / 75,17 % |
-| `model_fast.onnx` | 44,1 MB | — / 18,3 / — ms | 92,76 / 76,21 % |
-| `model_q8.onnx` | 13,0 MB | 19,8 (4 hilos) / 36,1 / — ms | 92,30 / 75,00 % |
-| `model_q8_fast.onnx` | 13,1 MB | 14,1 / 30,2 / — ms | 92,76 / 76,14 % |
-| `model.onnx` | 44,0 MB | 26,5 / 20,8 / 32,9 ms | 92,37 / 75,17 % |
+No se han publicado resultados de benchmarks frente a modelos externos de OCR japonés en la información disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: 11,0 M de parametros, 44 MB en FP32 ONNX y 13 MB en cuantizacion int8; cabe en cualquier CPU moderna como M1 Pro, ARM64 o Xeon.
-- GPU: `model.safetensors` con PyTorch CUDA es la combinacion mas rapida en NVIDIA (7,2 ms por imagen en RTX 2080 Ti); con ONNX Runtime CUDA EP, `model_fp32.onnx` tarda 10,7 ms. Las variantes `*_fast` son mas lentas en GPU.
-- Consumer: cualquier GPU consumer NVIDIA es suficiente. No se han publicado pruebas con las series RTX 40/50; las mediciones publicadas son sobre RTX 2080 Ti.
-- Cuantizacion int8 (`q8`): requiere `onnxruntime>=1.18` y rinde peor en x86 sin VNNI; el repositorio recomienda no usar `q8` en x86 no VNNI. En ARM64, `model_q8_fast.onnx` es la opcion de menor latencia (14,1 ms).
-- Despliegue: paquete Python `manga-ocr-charspot` (`pip install "git+https://github.com/muscgab/manga-ocr-charspot[cpu]"`) con interfaz de linea de comandos (`manga-ocr-charspot --model small crop.png`) y API Python (`MangaOcrCharspot("small")`). Tambien via `hf download`. No se indica soporte propio para vLLM, TGI, Ollama o llama.cpp, al no ser un modelo de lenguaje.
-- Latencia y throughput: 21,9 ms por recorte en Xeon 6148 (8 hilos) y 24,7 ms en M1 Pro con FP32; 14,1 ms en M1 Pro con `model_q8_fast.onnx`. El throughput en lote no esta publicado.
+- VRAM para inferencia: mínimo 44 MB con `model_fp32.onnx` en FP32; 13 MB con `model_q8.onnx`/`model_q8_fast.onnx` en 8 bits. La VRAM real de ejecución en GPU es muy reducida al no existir decodificador.
+- GPU recomendadas: RTX 2080 Ti (7,2 ms por imagen con PyTorch, 10,7 ms con ONNX CUDA EP), RTX 4070 (probada solo para ONNX CUDA EP; ver advertencia sobre cuDNN 9.10 que introduce 0,62 s por cambio de tamaño de imagen). Compatible con cualquier GPU CUDA con `onnxruntime-gpu` o PyTorch CUDA.
+- Cabe en GPU de consumo: sí, con mucho margen, dado que el modelo ocupa 44 MB en FP32. También cabe en Apple Silicon y en CPU x86.
+- Despliegue: ONNX Runtime (CPU, CUDA EP, ARM64), PyTorch (CUDA), paquete `manga-ocr-charspot` con extras `[cpu]`, y descarga directa de ficheros con `hf download`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, por tratarse de un modelo de visión sin decodificador de texto.
+- Latencia y throughput: 24,7 ms por imagen en M1 Pro con 8 hilos (por defecto) y 14,1 ms con `model_q8_fast.onnx` en 4 hilos; 21,9 ms en Xeon 6148 con 8 hilos; entre 7,2 y 10,7 ms en RTX 2080 Ti. El throughput en CPU optimizada ronda decenas de imágenes por segundo por hilo de proceso; el autor no publica cifras agregadas.
+- Requisitos de software: `onnxruntime>=1.18` para `q8`; cuDNN 9.1 recomendado para ONNX Runtime CUDA EP.
 
 ## Comparativa con modelos similares
 
-| Aspecto | manga-ocr-charspot-small | manga-ocr-charspot-base | manga-ocr-charspot-nano |
-|---|---|---|---|
-| Parametros | 11,0 M | 44,2 M | 1,7 M |
-| ONNX FP32 | 44,0 MB | 176,9 MB | 6,9 MB |
-| Read Composite ↑ | 97,17 | 98,42 | 95,75 |
-| Read EM % ↑ | 92,37 | 94,84 | 89,40 |
-| JMB-Hard EM % ↑ | 75,17 | 89,56 | 66,04 |
-| CPU M1 Pro (8 hilos) | 24,7 ms | 75,4 ms | 6,96 ms |
-| Licencia | Apache-2.0 | Apache-2.0 (segun la familia CharSpot) | Apache-2.0 (segun la familia CharSpot) |
+| Modelo | Parámetros | Contexto / entrada | Read EM | Hard EM | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `manga-ocr-charspot-base` | 44,2M | 256 celdas | 95,44% | 90,23% | Apache-2.0 | Hugging Face |
+| `manga-ocr-charspot-small` | 11,0M | 256 celdas | 93,01% | 75,77% | Apache-2.0 | Hugging Face |
+| `manga-ocr-charspot-nano` | 1,7M | 256 celdas | 90,10% | 66,59% | Apache-2.0 | Hugging Face |
+| `manga-ocr-charspot-v2-small` | No disponible | No disponible | No disponible | No disponible | No disponible | Hugging Face (versión recomendada por el autor) |
 
-La familia CharSpot es la unica comparativa publicada en la informacion disponible. No se han aportado datos de otros sistemas OCR japoneses de manga para comparar sobre los mismos conjuntos de evaluacion (JMangaBench_Read v1.3.3 y JMangaBench_Hard v1.1), por lo que la comparativa externa queda como "no disponible".
+No se han encontrado en la información disponible comparativas con modelos OCR externos de la misma categoría, por lo que la única referencia cuantitativa es la familia CharSpot. La versión `v2-small` se cita como reemplazo pero sin métricas publicadas en esta ficha.
 
 ## Limitaciones y advertencias
 
-- Operacion en dos etapas: requiere que los bocadillos esten ya segmentados; el modelo opera sobre un recorte (`crop.png`), no sobre una pagina completa.
-- Error mayor en texto no impreso (EM 79,71 %) y en texto horizontal (EM 75,40 % sobre 439 cajas), donde es mucho menos fiable que `base` (88,28 % y 87,70 %).
-- En JMangaBench_Hard la tasa de error de caracter es del 11,01 % y el EM del 75,17 %, con degradacion notable frente a `base` (4,36 % CER y 89,56 % EM); en entradas dificiles o con ruido/estilizacion puede requerir revision humana.
-- Vocabulario cerrado de 6.817 caracteres: simbolos, furigana o caracteres fuera de `vocab.json` no pueden reconocerse; la politica de normalizacion altera la transcripcion literal.
-- Idiomas: solo japones; no soporta otros idiomas en la informacion disponible.
-- Licencia Apache-2.0: permite uso comercial y modificacion, pero la procedencia de los datos de entrenamiento (`JustANormalTinkerer/animetext-ocr`) debe consultarse en `NOTICE.md` antes de un despliegue comercial en gran escala.
-- El repositorio conserva `model.onnx` (exportacion original 1.0.0) y el paquete `manga_ocr_charspot_small/` por compatibilidad; conviene no mezclar variantes (`*_fast` en GPU son mas lentas).
-- Requisito de dependencias: `q8` necesita `onnxruntime>=1.18` y presenta regresiones de rendimiento en x86 sin VNNI.
-- Fechas de creacion (2026-10-21) y actualizacion (2026-12-25); el numero de descargas en el Hub es de 2.306 y los likes, 5.
+- La precisión cae de forma notable en texto no impreso (EM 80,95% frente a 96,88% en impreso) y en texto horizontal (EM 76,09% con tan solo 435 cajas de evaluación), lo que indica menor robustez en estos subdominios.
+- El rendimiento en JMangaBench_Hard empeora de forma marcada respecto a `base` (CER 10,68% frente a 4,05%), por lo que en corpus con ruido o tipografías muy deformadas conviene escalar a la variante superior.
+- El idioma soportado es únicamente japonés; no hay datos sobre caracteres latinos, números en texto horizontal mixto ni otros alfabetos.
+- No hay evidencia publicada sobre sesgos sociales o culturales; el modelo es de reconocimiento y no genera texto libre, por lo que el riesgo de alucinación se limita a confundir caracteres gráficamente similares y a producir lecturas erróneas con puntuación baja.
+- En ONNX Runtime CUDA EP con cuDNN 9.10 el coste por cambio de tamaño de imagen se multiplica (0,62 s frente a 0,02 s con cuDNN 9.1); se recomienda fijar cuDNN 9.1 o ejecutar en CPU.
+- `model_q8.onnx` es más lento en CPU x86 sin VNNI; usar `model_fast.onnx` en su lugar. No se han publicado pruebas con CPU x86 de consumo con VNNI.
+- Las variantes `*_fast.onnx` no deben usarse en GPU; embeben un operador `If` con cascada 2×2 probado solo en ONNX Runtime CPU de macOS y Linux.
+- La licencia Apache-2.0 permite uso comercial, pero el aviso de procedencia de los datos (`NOTICE.md`) debe revisarse en el repositorio antes de desplegar en producto.
+- Existe una versión posterior (`manga-ocr-charspot-v2-small`) recomendada por el autor; mantener esta versión implica asumir su obsolescencia progresiva.
+- El último commit y las actualizaciones del repositorio son relativamente recientes (26 de diciembre de 2026), pero no se especifican garantías de mantenimiento futuro.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/muscgab/manga-ocr-charspot-small
-- Repositorio y documentacion del proyecto: https://github.com/muscgab/manga-ocr-charspot
-- Informe tecnico (nano / v1): https://github.com/muscgab/manga-ocr-charspot/blob/main/nano/TECHNICAL_REPORT.md
-- README de la variante small: https://github.com/muscgab/manga-ocr-charspot/blob/main/small/README.md
-- Benchmark JMangaBench_Read: https://github.com/muscgab/JMangaBench_Read
+- Hugging Face: https://huggingface.co/muscgab/manga-ocr-charspot-small
+- Versión v2-small: https://huggingface.co/muscgab/manga-ocr-charspot-v2-small
 - Variante base: https://huggingface.co/muscgab/manga-ocr-charspot-base
 - Variante nano: https://huggingface.co/muscgab/manga-ocr-charspot-nano
-- Coleccion de la familia CharSpot: https://huggingface.co/collections/muscgab/manga-ocr-charspot-6b2db961fcb7fc2add6020ba
-- Dataset de entrenamiento: https://huggingface.co/datasets/JustANormalTinkerer/animetext-ocr
+- Colección CharSpot: https://huggingface.co/collections/muscgab/manga-ocr-charspot-6b2db961fcb7fc2add6020ba
+- Repositorio GitHub: https://github.com/muscgab/manga-ocr-charspot
+- Informe técnico de la serie `nano`/v1: https://github.com/muscgab/manga-ocr-charspot/blob/main/nano/TECHNICAL_REPORT.md
+- Especificación ONNX y arquitectura: https://github.com/muscgab/manga-ocr-charspot/blob/main/FIRST_SERIES.md
+- README específico de `small`: https://github.com/muscgab/manga-ocr-charspot/blob/main/small/README.md
+- Protocolos de velocidad: https://github.com/muscgab/manga-ocr-charspot/blob/main/FIRST_SERIES.md#benchmarks
+- Dataset: https://huggingface.co/datasets/JustANormalTinkerer/animetext-ocr
+- Benchmark JMangaBench_Read: https://github.com/muscgab/JMangaBench_Read

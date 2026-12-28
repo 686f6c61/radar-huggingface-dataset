@@ -2,91 +2,104 @@
 
 ## Resumen
 
-Inkling-2-Mini-abliterated-FITQ2-3.5bpw-BASALT es un paquete de pesos cuantizados publicado por abliter8-ai el 24 de diciembre de 2026. Deriva del checkpoint Inkling-2-Mini-abliterated-FITQ2-3.5bpw, que a su vez es una variante "abliterated" (con las direcciones de rechazo suprimidas) de un modelo de la familia Inkling-2-Mini. El paquete esta empaquetado en el formato BASALT y utiliza una combinacion mixta de precisiones (BF16, FP32, MXFP8 y NVFP4) para los expertos enrutados.
+Inkling-2-Mini-abliterated-FITQ2-3.5bpw-BASALT es un pack cuantizado del modelo multimodal Inkling 2 Mini de Thinking Machines, que distribuye abliter8-ai en formato nativo para el motor de inferencia Basalt. El modelo original es un mixture-of-experts (MoE) de 26,39 mil millones de parametros con 128 expertos enrutados por capa (8 seleccionados por token), entrada de texto e imagen y una ventana de contexto configurada de 1.048.576 tokens.
 
-La relevancia de este checkpoint es que ofrece un modelo multimodal (incluye pesos de vision) comprimido en 18,231 GiB de pesos nativos con una asignacion nominal de 3,5 bits por peso, lo que facilita su despliegue en GPUs con VRAM limitada. Segun la model card, los capataces de expertos van en NVFP4 en las capas 0-19 y en MXFP8 en las 20-23, lo que introduce una compression agresiva que puede afectar a la calidad respecto al checkpoint original.
+Esta version aplica cuantizacion FITQ 2.0 a 3,5 bits por peso sobre la build abliterated (reducida en rechazos) de 3MPER0RR, comprimiendo el modelo en un unico archivo `.basalt` de 12,70 GiB (13,64 GB). La relevancia practica esta en que permite ejecutar un MoE de 26,7 B con contexto de 1 M en GPUs consumer de 16 GB, con decodificacion especulativa DFlash2 y rendimiento medido de hasta 199,1 tok/s de generacion en una RTX 5070 Ti.
 
-No se dispone de datos sobre arquitectura concreta, parametros totales, contexto, idiomas, licencia ni benchmarks en la informacion proporcionada. El paquete omite el componente MTP (multi-token prediction) presente en el modelo base.
+Es relevante ahora porque demuestra que la cuantizacion agresiva a 3,5 bpw puede mantener la fidelidad frente a BF16 (PPL 5,4853 frente a 5,5891 de referencia) mientras reduce el requisito de memoria de decenas de gigabytes a 13,64 GB, abriendo el despliegue local de modelos MoE multimodales de gran contexto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el uso de expertos enrutados sugiere mezcla de expertos, sin confirmar) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Mixta: 322 tensores BF16, 334 F32, 512 expertos MXFP8, 2560 expertos NVFP4; asignacion nominal 3,5 bpw |
-| Idiomas soportados | No disponibles |
-| Licencia | No disponible |
-| Formato de pesos | BASALT (contenedor propio con sumas de comprobacion SHA256); lectura nativa via lector BASALT |
-| Modelo base | abliter8-ai/Inkling-2-Mini-abliterated-FITQ2-3.5bpw |
-| Tamano del repo | 19,6 GB |
-| Pesos nativos | 18,231 GiB (mas buffers de runtime y KV cache) |
-| Modalidad | Texto y vision (los pesos de vision estan incluidos) |
-| Componente MTP | Omitido en este paquete |
+| Arquitectura | MoE con "looped-MoE"; 128 expertos enrutados por capa, 8 seleccionados por token; entrada texto e imagen |
+| Parametros totales | 26,39 mil millones (modelo base; citado tambien como 26,7 B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 1.048.576 tokens (configurado; ejecuciones registradas a 16.384 y 16K) |
+| Tipos de cuantizacion | FITQ 2.0 a 3,5 bpw (trellis allocation, 9.360 matrices; codigos fitq_t4, fitq_fq2, fitq_fq3) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.basalt` (contenedor nativo FITQ 2.0, archivo unico de 12,70 GiB); libreria `basalt` |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura del transformer subyacente ni el proceso de entrenamiento (tokens, composicion del dataset, RLHF/DPO). Lo que si se especifica es la estructura del paquete cuantizado: el tronco (trunk) se mantiene en BF16 y FP32, mientras que las capas de expertos enrutados se cuantizan de forma diferenciada por profundidad. Las capas 0-19 usan NVFP4 y las capas 20-23 usan MXFP8. El autor indica que se verifico un experto enrutado por capa frente a la fuente decodificada en cuanto a orden de filas, codigos y escalas.
+Inkling 2 Mini es un modelo de mezcla de expertos de Thinking Machines con 128 expertos enrutados por cada capa de expertos, de los cuales se activan 8 por token, y una arquitectura descrita como "looped-MoE". Acepta texto e imagenes como entrada (pipeline `image-text-to-text`) y trabaja con una ventana de contexto configurada de 1.048.576 tokens. El numero de parametros del modelo base es de 26,39 mil millones (26,7 B segun la model card).
 
-El modelo procede de una cadena de derivaciones: primero una variante abliterated del modelo original, despues una cuantizacion FITQ2 a 3,5 bpw, y finalmente este empaquetado BASALT que vuelve a combinar precisiones. El lector nativo de BASALT verifico los metadatos y cada suma de comprobacion incrustada, pero estas comprobaciones cubren unicamente el contenedor: la generacion y la velocidad en una GPU objetivo no se han medido. La model card advierte explicitamente de que la codificacion nativa puede cambiar la calidad, y que las puntuaciones de perplejidad y KL del checkpoint padre solo aplican a ese checkpoint, no a este.
+El entrenamiento original del modelo no se detalla en la informacion disponible (no hay datos de tokens de entrenamiento, composicion del dataset ni uso de RLHF/DPO). Sobre esta base, 3MPER0RR aplico una modificacion de abliteration (reduccion de rechazos) sobre la build BF16, y abliter8-ai ha realizado la cuantizacion con FITQ 2.0 a 3,5 bpw usando asignacion trellis sobre 9.360 matrices. La innovacion de esta release es triple: la cuantizacion FITQ 2.0 con PPL y KLD medidos frente a BF16, el contenedor nativo `.basalt` de archivo unico, y la inclusion de un borrador de decodificacion especulativa DFlash2 emparejado con el modelo.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada de forma explicita en la informacion disponible.
-- Procesamiento de imagenes: los pesos de vision estan incluidos en el paquete, por lo que se espera soporte multimodal, aunque no se detalla.
-- Razonamiento y codigo: no disponibles.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Generacion de texto y razonamiento general en un MoE de 26,39 mil millones de parametros.
+- Entrada multimodal de texto e imagen (`image-text-to-text`).
+- Contexto largo de hasta 1.048.576 tokens configurados (probado con NIAH de 16K a 1.998 pp/s).
+- Razonamiento de codigo y matematicas (evaluado con LiveCodeBench, MATH y MMLU en el pack de evaluacion del autor).
+- Seguimiento de instrucciones (evaluado con IFEval).
+- Decodificacion especulativa mediante borrador DFlash2 para aumentar el throughput.
+- Build abliterated con reduccion de rechazos (0,0% de rechazo parcial segun el evaluador LLM-judge del autor).
+- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
 - Capacidades multilingues: no disponibles.
-- Modo thinking: no disponible.
-- Componente MTP: no incluido en este paquete (presente en el modelo base).
 
 ## Casos de uso
 
-- Despliegue en GPUs de consumo: el paquete ocupa 18,231 GiB en pesos nativos, por lo que puede cargarse en tarjetas con 24 GB de VRAM (por ejemplo, RTX 4090 o RTX 3090) dejando margen ajustado para KV cache y buffers; es adecuado para experimentacion en local.
-- Investigacion de cuantizacion mixta: permite comparar el efecto de NVFP4 en capas tempranas frente a MXFP8 en capas profundas sobre la calidad de generacion frente al checkpoint padre.
-- Evaluacion de modelos abliterated: util para estudiar comportamiento sin rechazo en tareas de red teaming controlado o analisis de sesgos, con las cautelas eticas correspondientes.
-- Pruebas de inferencia multimodal: al incluir los pesos de vision, sirve para validar pipelines de imagen-texto en entornos de investigacion.
-- Verificacion de integridad de contenedores: el paquete incluye sumas SHA256 y lectura nativa BASALT, util para validar pipelines de distribucion de modelos cuantizados.
-- Despliegue en servidores con VRAM limitada: 18,231 GiB de pesos permiten servir el modelo en GPUs de 24-32 GB, aunque el rendimiento real no ha sido medido por el autor.
+- **Analisis de documentos e imagenes en local**: el modelo acepta entradas de texto e imagen con hasta 1 M de tokens de contexto, lo que permite resumir y consultar documentos extensos con figuras, capturas o paginas escaneadas en una sola GPU de 16 GB.
+- **RAG de larga memoria**: la ventana de 1.048.576 tokens permite ingectar repositorios de documentacion completos; el test NIAH registrado a 16K con 1.998 pp/s de prefill confirma que el proceso de recuperacion dentro del contexto es viable a velocidad de produccion.
+- **Asistentes de escritorio sin rechazos**: al tratarse de una build abliterated (0,0% de rechazo segun el LLM-judge), encaja en aplicaciones donde un comportamiento de rechazo excesivo bloquea la tarea (por ejemplo, analisis de contenido sensible o redaccion tecnica).
+- **Inferencia de codigo asistida por contexto**: las pruebas registradas en LCB (6/10) y MATH (10/10) indican utilidad en tareas de codigo y matematicas; el modelo puede integrarse en pipelines locales de revision y generacion de codigo.
+- **Procesamiento por lotes en tabletas de 16 GB**: con throughput medido de 199,1/215,7 tok/s en RTX 5070 Ti y 128,2/134,6 tok/s en RTX 5060 Ti, admite procesado de lotes (B=8 a 344,1 tok/s en 5070 Ti) en despliegues compactos.
+- **Despliegue en estaciones de trabajo Grace Blackwell**: la ejecucion registrada en NVIDIA GB10 (201,8 C12, 61,2/79,8 tok/s) lo hace apto para portatiles o mini-servidores con memoria unificada de 128 GB.
+- **Investigacion sobre cuantizacion MoE**: el pack es un caso de estudio reproducible de FITQ 2.0 a 3,5 bpw con metricas de KLD, permitiendo a investigadores evaluar la degradacion de un MoE multimodal cuantizado agresivamente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card confirma que la generacion y la velocidad en GPU objetivo no se han medido, y que las metricas de perplejidad y KL del checkpoint padre no son extrapolables a este paquete.
+| Metrica | Valor | Referencia / contexto |
+|---|---|---|
+| PPL (FITQ 2.0 3,5 bpw) | 5,4853 | BF16 ref: 5,5891 |
+| Mean KLD | 0,0394 | mediana 0,0173; p90 0,0898 |
+| Uniform 4K | 87,5% (35/40) | M1 Max Metal FA: 85,0%; MLX control: 77,5% |
+| LCB | 6/10 | — |
+| MATH | 10/10 | — |
+| MMLU | 10/10 | — |
+| IFEval | 9/10 | — |
+| LLM-judge refusal | 0,00% | MLX control: 10,8% |
+| Throughput (RTX 5070 Ti, s8) | 199,1 / 215,7 tok/s | B=8 344,1; 16K NIAH 1.998 pp/s |
+| Throughput (RTX 5060 Ti, s8) | 128,2 / 134,6 tok/s | B=8 198,3 |
+| Throughput (GB10) | 61,2 / 79,8 tok/s | C12 201,8 |
+| Tasa de rechazo | 0,0% | 0 stalls |
 
 ## Requisitos de hardware
 
-- VRAM estimada: al menos 18,231 GiB para los pesos nativos, mas buffers de runtime y KV cache; se recomienda un margen de al menos 2-4 GB adicionales, lo que situa el minimo practico en 22-24 GB.
-- GPU recomendadas: RTX 4090 (24 GB) o RTX 3090 (24 GB) como minimo; A100 40/80 GB, H100 80 GB o L40S 48 GB para mayor holgura y contexto.
-- Cabe en GPU de consumo: si, en tarjetas de 24 GB o superiores, con margen limitado.
-- Opciones de despliegue: el formato BASALT requiere un lector nativo BASALT; no se confirma compatibilidad con vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no medidos por el autor; no disponibles.
+- **VRAM estimada en inferencia**: 12,70 GiB (13,64 GB) de payload en el archivo unico `.basalt`; encaja en GPUs de 16 GB con margen para contexto (la ejecucion en 5070 Ti uso 16.384 tokens de contexto).
+- **GPUs recomendadas**: NVIDIA GeForce RTX 5070 Ti (16 GB GDDR7) y RTX 5060 Ti (16 GB GDDR7), ambas con ejecuciones registradas; NVIDIA GB10 Grace Blackwell Superchip (128 GB de memoria unificada) tambien registrada.
+- **Consumer GPU**: si, cabe en GPUs de 16 GB como las citadas. Hardware distinta esta no probado, no soportado.
+- **Opciones de despliegue**: el pack es nativo para el motor Basalt (`basalt-fitq2-7096f58500` o `basalt-fitq2-29120ad`); no se documentan soportes para vLLM, llama.cpp, Ollama ni TGI en la informacion disponible. Existe ademas una ruta de control en MLX para Apple Silicon (M1 Max).
+- **Latencia y throughput estimados**: 199,1/215,7 tok/s en 5070 Ti; 128,2/134,6 tok/s en 5060 Ti; 61,2/79,8 tok/s en GB10; 0 stalls registrados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato / disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-abliterated-FITQ2-3.5bpw-BASALT | No disponible | No disponible | No disponible | Repo HF, 0 descargas | Este paquete, BASALT, con vision y sin MTP |
-| Inkling-2-Mini-abliterated-FITQ2-3.5bpw | No disponible | No disponible | No disponible | Checkpoint padre | Referencia de calidad segun el autor |
-| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible | Sin datos para comparar |
+| Inkling-2-Mini-abliterated-FITQ2-3.5bpw-BASALT | 26,39 B (MoE, 128 exp., 8 activos) | 1.048.576 | Apache 2.0 | `.basalt` (12,70 GiB), motor Basalt | PPL 5,4853, KLD 0,0394, 0% rechazo |
+| 3MPER0RR/Inkling-2-mini-BF16-3MPER0RR-Abliterated | 26,7 B (MoE) | 1.048.576 | Apache 2.0 (mismo base) | BF16, safetensors (no disponible) | Base del pack; PPL de referencia 5,5891 |
+| Control MLX (Apple M1 Max) | no disponible | no disponible | no disponible | MLX | 77,5% en uniform 4K, 10,8% rechazo |
+| Apple M1 Max Metal FA | no disponible | no disponible | no disponible | Metal FA | 85,0% en uniform 4K |
 
-No se dispone de informacion suficiente para establecer una comparativa con modelos de la misma categoria; los datos de parametros, contexto, licencia y rendimiento no estan publicados.
+No se dispone de datos de modelos comparables de terceros en la informacion proporcionada; las unicas referencias son la build BF16 base y las comparaciones internas del autor con MLX y Metal FA en Apple M1 Max.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: antes de uso comercial es imprescindible verificar la licencia del modelo base y del checkpoint padre.
-- Calidad degradada por cuantizacion: la codificacion nativa (NVFP4 en capas 0-19, MXFP8 en 20-23) puede alterar la calidad; las metricas de perplejidad y KL del padre no son aplicables.
-- Sin mediciones de rendimiento: la generacion y la velocidad en GPU objetivo no han sido medidas por el autor.
-- Componente MTP omitido: este paquete no incluye el modulo de multi-token prediction del modelo base, lo que puede afectar al throughput esperado.
-- Variante abliterated: el modelo ha sido modificado para suprimir rechazos, con implicaciones eticas y de seguridad que deben evaluarse antes de usarlo en produccion.
-- Formato propietario: BASALT no tiene confirmada compatibilidad con los motores de inferencia habituales; puede requerir tooling especifico.
-- Verificacion limitada: solo se comprobo un experto enrutado por capa frente a la fuente decodificada; las sumas SHA256 cubren el contenedor, no el comportamiento funcional.
-- Sesgos y alucinacion: no hay informacion publicada; no disponibles.
+- Sesgos conocidos: no disponibles; el proceso de abliteration reduce rechazos, lo que puede incrementar la probabilidad de respuestas no deseadas en contenido sensible y debe evaluarse antes de su uso.
+- Riesgo de alucinacion: no hay una metrica directa de alucinacion en la informacion; el autor reporta MMLU y MATH perfectos en la muestra (10/10) pero el conjunto evaluado es pequeno (40 preguntas uniformes 4K), por lo que la precision general no puede extrapolarse de forma fiable.
+- Limitaciones de contexto: el modelo esta configurado a 1.048.576 tokens, pero las ejecuciones registradas en 16 GB usaron 16.384 tokens de contexto; la longitud maxima real en hardware de 16 GB puede estar limitada por la memoria.
+- Idiomas: no disponibles en la model card; no se confirma soporte multilingue.
+- Licencia: Apache 2.0 permite uso comercial, pero la build abliterated y la cuantizacion son modificaciones de terceros por lo que conviene revisar los terminos del modelo base (Thinking Machines) y de 3MPER0RR antes de produccion.
+- Caveat de produccion: el formato `.basalt` solo se ejecuta en el motor Basalt (no portable a otros motores como vLLM o llama.cpp segun la informacion disponible); 15 archivos en el repo, con 1 archivo de pesos de 12,70 GiB en Git LFS.
+- El modelo requiere leer AGENTS.md antes de la configuracion segun la model card del autor.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/abliter8-ai/Inkling-2-Mini-abliterated-FITQ2-3.5bpw-BASALT
-- Checkpoint padre: https://huggingface.co/abliter8-ai/Inkling-2-Mini-abliterated-FITQ2-3.5bpw
-- Perfil del autor: https://huggingface.co/abliter8-ai
+- Hugging Face: https://huggingface.co/abliter8-ai/Inkling-2-Mini-abliterated-FITQ2-3.5bpw-BASALT
+- Modelo base (3MPER0RR): https://huggingface.co/3MPER0RR/Inkling-2-mini-BF16-3MPER0RR-Abliterated
+- Revision citada del modelo base: https://huggingface.co/3MPER0RR/Inkling-2-mini-BF16-3MPER0RR-Abliterated/tree/2ec62abb06
+- Motor Basalt: https://github.com/abliter8-ai/basalt
+- Coleccion FITQ2: https://huggingface.co/collections/abliter8-ai/fitq2-qwen-38-and-inkling-2-6b2e6164acf6dcaacef2426a
+- Archivo de pesos: https://huggingface.co/abliter8-ai/Inkling-2-Mini-abliterated-FITQ2-3.5bpw-BASALT/blob/06cd816f362d107894029de71b95ea3a06c60cd0/Inkling-2-Mini-abliterated-FITQ2-3.5bpw-BASALT.basalt

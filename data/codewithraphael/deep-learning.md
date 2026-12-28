@@ -2,55 +2,49 @@
 
 ## Resumen
 
-`codewithraphael/deep-learning` no es un modelo de fundacion, sino un repositorio de codigo y proyectos didacticos de deep learning publicados en Hugging Face por el usuario `codewithraphael`. La model card describe un conjunto de proyectos centrados en datos reales que abarcan preparacion de datos, implementacion de modelos, evaluacion y notas de aprendizaje.
+`codewithraphael/deep-learning` no es un modelo de lenguaje preentrenado, sino un repositorio de proyectos educativos de aprendizaje profundo subido a Hugging Face con la libreria Keras como etiqueta principal. El contenido descrito en su model card se organiza en tres carpetas (`computer-vision/`, `natural-language-processing/` y `neural-networks/`) que agrupan implementaciones de redes neuronales desde cero y experimentos sobre conjuntos de datos reales de imagen y texto.
 
-El contenido se organiza en tres carpetas: `computer-vision/`, con experimentos de vision por computador; `natural-language-processing/`, con proyectos de clasificacion de texto y analisis de sentimiento; y `neural-networks/`, con implementaciones desde cero de conceptos basicos de redes neuronales. Las herramientas declaradas son Python, NumPy, pandas, TensorFlow, Keras y scikit-learn, con exploracion en notebooks y bibliotecas de visualizacion.
+El objetivo declarado es formativo: practicar la construccion de modelos desde primeros principios, explorar datos mediante preprocesamiento y analisis de caracteristicas, y comparar el comportamiento de distintos modelos en tareas aplicadas como deteccion de spam o clasificacion de texto. No se publica informacion sobre arquitectura, numero de parametros, corpus de entrenamiento ni resultados de evaluacion cuantitativos.
 
-Es relevante solo como material educativo o de referencia para quien quiera reproducir experimentos basicos. No hay evidencia en la informacion disponible de que el repositorio contenga pesos entrenados, una arquitectura definida, una licencia o una model card tecnica propiamente dicha. A fecha de creacion (25 de diciembre de 2026) registra 0 descargas y 1 like.
+Su relevancia es limitada fuera del ambito didactico. Con cero descargas, un solo "like", sin pipeline declarado y sin pesos de modelo identificables, debe tratarse como material de estudio o portafolio, no como un artefacto listo para desplegar en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (repositorio de proyectos; no se define una arquitectura de modelo concreta) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | No disponible |
+| Arquitectura | no disponible (repositorio de proyectos; se mencionan implementaciones de redes neuronales desde cero y experimentos de vision por computador y PLN) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje con ventana de contexto declarada) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ingles (segun el campo `language: en` de la model card) |
+| Licencia | MIT |
+| Formato de pesos | no disponible (no se publican pesos; la libreria declarada es Keras) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe una arquitectura de modelo. El repositorio se presenta como una coleccion de proyectos de deep learning construidos con TensorFlow y Keras, con implementaciones desde cero de conceptos de redes neuronales usando NumPy y con dependencias minimas.
+La informacion disponible no describe una arquitectura concreta. La model card indica que el repositorio contiene implementaciones de redes neuronales desde cero con dependencias minimas, experimentos con conjuntos de datos reales en los dominios de imagen y texto, y flujos de trabajo completos que combinan preprocesamiento, entrenamiento y analisis. El stack declarado incluye Python, NumPy, pandas, TensorFlow, Keras y scikit-learn, con exploracion basada en notebooks y librerias de visualizacion para interpretacion de modelos.
 
-Tampoco se detallan volumenes de entrenamiento, composicion de datasets, tecnicas de alineacion como RLHF o DPO, ni innovaciones tecnicas. La model card menciona experimentos practicos en dominios de imagen y texto, incluyendo clasificacion y deteccion de spam, pero sin especificar modelos, metricas ni resultados.
+No se especifica el numero de tokens de entrenamiento, la composicion de los datos, ni si se aplicaron tecnicas de ajuste como RLHF o DPO. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal. Los proyectos citados por la model card son clasificacion de texto, analisis de sentimiento y deteccion de spam, ademas de experimentos de vision por computador sin detalle de datasets ni metricas.
 
 ## Capacidades
 
-- Implementaciones desde cero de conceptos basicos de redes neuronales.
-- Experimentos de vision por computador con modelos de deep learning.
-- Proyectos de procesamiento de lenguaje natural para clasificacion de texto.
-- Analisis de sentimiento sobre datos reales.
-- Flujos de trabajo de extremo a extremo: preprocesamiento, entrenamiento y evaluacion.
+- Implementaciones didacticas de conceptos basicos de redes neuronales, segun la descripcion del repositorio.
+- Experimentos de vision por computador en la carpeta `computer-vision/`.
+- Proyectos de procesamiento de lenguaje natural para clasificacion de texto y analisis de sentimiento en `natural-language-processing/`.
 - Comparacion del comportamiento de modelos en tareas aplicadas como deteccion de spam.
-- Documentacion de experimentos con estructura de proyecto reproducible.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (modo de razonamiento, vision, audio): no disponibles como capacidades de un modelo desplegable; el repositorio incluye codigo de vision y NLP.
+- Flujos de trabajo reproducibles que incluyen preprocesamiento, entrenamiento y analisis.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, modo de pensamiento ni capacidades multimodales de audio.
 
 ## Casos de uso
 
-- Aprendizaje de fundamentos de redes neuronales: usar la carpeta `neural-networks/` para estudiar implementaciones desde cero con dependencias minimas y comprender retropropagacion, capas y funciones de perdida.
-- Formacion practica en vision por computador: emplear `computer-vision/` como base para reproducir experimentos de clasificacion de imagenes y adaptar el pipeline de preprocesamiento a otros datasets.
-- Deteccion de spam y clasificacion de texto: reutilizar los proyectos de NLP como punto de partida para construir clasificadores binarios o multiclase sobre correos o mensajes.
-- Analisis de sentimiento en resenas: tomar los notebooks de NLP para entrenar y evaluar modelos de sentimiento sobre opiniones de usuarios.
-- Comparacion de frameworks y enfoques: utilizar los ejemplos con TensorFlow, Keras y scikit-learn para contrastar implementaciones y resultados en tareas equivalentes.
-- Docencia y talleres tecnicos: el repositorio sirve como material de apoyo en cursos introductorios de deep learning por su estructura por dominios y su caracter reproducible.
-- Prototipado rapido de experimentos academicos: reutilizar la organizacion de carpetas y notebooks para documentar nuevos experimentos con datos reales.
-- Evaluacion de pipelines de preprocesamiento: analizar las notas de preparacion de datos para disenar flujos propios de limpieza y feature engineering.
+- Formacion practica en aprendizaje profundo: el repositorio sirve como material de estudio para construir redes neuronales desde cero con dependencias minimas y comparar su comportamiento frente a implementaciones con Keras o TensorFlow.
+- Clasificacion de texto y analisis de sentimiento como ejercicio academico: los proyectos de la carpeta de PLN permiten reproducir un flujo completo de preprocesamiento, entrenamiento y evaluacion sobre corpus de texto en ingles.
+- Deteccion de spam como caso de estudio: la model card menciona explicitamente la comparacion de modelos en esta tarea, util para ilustrar tecnicas de evaluacion y seleccion de caracteristicas.
+- Experimentos de vision por computador con fines docentes: la carpeta `computer-vision/` agrupa codigo de modelos sobre imagen, adecuado para practicar pipelines de carga de datos y entrenamiento.
+- Referencia para estructurar proyectos reproducibles: la organizacion en carpetas y el uso de notebooks permiten adoptar una plantilla de trabajo para nuevos experimentos.
+- Apoyo a la docencia o a revisiones de codigo: al estar bajo licencia MIT, el codigo puede reutilizarse y adaptarse en materiales formativos internos.
+- No es adecuado como componente de inferencia en produccion: no se publican pesos, pipeline ni metricas que permitan evaluar su rendimiento en un servicio real.
 
 ## Benchmarks y rendimiento
 
@@ -58,31 +52,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al no existir pesos ni modelo desplegable identificado.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles.
-- Latencia y throughput estimados: no disponible.
-- Nota: los proyectos del repositorio, al basarse en TensorFlow, Keras, scikit-learn y NumPy, pueden ejecutarse previsiblemente en CPU para los ejemplos mas pequenos y en GPU de consumo para los experimentos de vision, pero el repositorio no documenta requisitos concretos.
+- VRAM estimada: no disponible; el repositorio no publica pesos ni tamanos de modelo que permitan estimarla.
+- GPU recomendadas: no disponible. Los experimentos de vision por computador y PLN descritos son de escala formativa y, previsiblemente, ejecutables en GPU de consumo, pero la model card no lo confirma.
+- Ejecucion en GPU de consumo: no confirmada por el autor; los proyectos con TensorFlow, Keras y scikit-learn suelen poder ejecutarse en CPU para conjuntos de datos pequenos.
+- Opciones de despliegue: no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI. El entorno previsto es Python con TensorFlow, Keras, NumPy, pandas y scikit-learn, en formato de notebooks.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No hay informacion suficiente para identificar modelos comparables, ya que el repositorio no define un modelo concreto con parametros, contexto o rendimiento medible.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `codewithraphael/deep-learning` | Repositorio de proyectos didacticos (Keras) | no disponible | no disponible | MIT | Publicado en Hugging Face, 0 descargas |
+| Repositorios de referencia de Keras (p. ej. ejemplos oficiales de keras.io) | Repositorio de proyectos y tutoriales | no disponible | no disponible | Apache 2.0 (segun el proyecto Keras) | Publico en GitHub |
+| Repositorios de implementaciones "from scratch" tipo tinygrad o micrograd | Librerias educativas de redes neuronales | no disponible | no disponible | MIT (micrograd) / MIT (tinygrad) | Publicos en GitHub |
+
+La comparativa es aproximada: la informacion proporcionada solo cubre el repositorio de `codewithraphael`, por lo que los datos de los modelos alternativos deben verificarse en sus fuentes originales. No se dispone de metricas que permitan comparar rendimiento.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene una model card tecnica de un modelo; no se puede garantizar la existencia de pesos entrenados ni de un artefacto desplegable.
-- No se especifica licencia: el uso comercial, la redistribucion y la modificacion quedan en un estado legal indeterminado hasta que el autor la declare.
-- No hay informacion sobre sesgos de los modelos entrenados en los proyectos.
-- No hay informacion sobre riesgo de alucinacion, ya que no se documenta un modelo generativo desplegable.
-- No se declaran idiomas soportados ni cobertura de contexto.
-- El repositorio registra 0 descargas, lo que sugiere ausencia de validacion por parte de la comunidad.
-- Para produccion, la falta de versionado de pesos, metricas y licencia impide considerar el contenido como un activo desplegable sin trabajo adicional de verificacion.
+- No se publican pesos, por lo que no existe un artefacto de inferencia descargable ni un pipeline declarado en Hugging Face.
+- Ausencia total de metricas, datasets y detalles de entrenamiento: no es posible evaluar calidad, sesgos ni robustez.
+- El idioma declarado es unicamente ingles, lo que limita la aplicacion de los proyectos de PLN a otros idiomas.
+- Al tratarse de codigo didactico, es probable que no incluya practicas de produccion como versionado de datos, pruebas automatizadas o gestion de dependencias fijadas; no se confirma en la informacion disponible.
+- Riesgo de alucinacion no aplica en el sentido habitual, al no ser un modelo generativo de lenguaje; el riesgo relevante es reutilizar el codigo sin revisar su correccion.
+- La licencia MIT permite uso comercial y modificacion con atribucion, pero no ofrece garantias de ningun tipo.
+- El historial de la ficha (creada y actualizada el 25 de diciembre de 2026, 0 descargas, 1 like) indica que es un repositorio reciente y sin validacion por parte de la comunidad.
+- No debe presentarse como un modelo de IA open source en el sentido de modelo preentrenado; etiquetarlo asi en un catalogo induciria a error.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/codewithraphael/deep-learning
-- Paper: no disponible
-- Blog: no disponible
-- Repositorio de codigo adicional: no disponible
-- Demo: no disponible
+- Hugging Face: https://huggingface.co/codewithraphael/deep-learning
+- No se han encontrado en la busqueda web papers, blogs, repositorios adicionales ni demos asociados a este identificador.

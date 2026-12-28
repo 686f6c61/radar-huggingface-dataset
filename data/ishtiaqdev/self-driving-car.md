@@ -2,80 +2,105 @@
 
 ## Resumen
 
-Self-Driving Car es un modelo de conduccion autonoma basado en vision desarrollado por Ishtiaqdev (Ishtiaq Ahmed) para el simulador CARLA 0.9.16. Se compone de dos redes neuronales: un conductor principal (`student.safetensors`) basado en una ResNet-18 que procesa una imagen de camara de 256x128 pixeles junto con la velocidad y dos puntos de ruta, y emite como salida direccion (steering) y aceleracion/frenado; y una red secundaria (`tlnet.safetensors`) de 94.000 parametros que clasifica recortes de 48x48 de semaforos en rojo, amarillo, verde o ninguno.
+Self-Driving-Car es un paquete de dos redes neuronales desarrollado por Ishtiaq Ahmed (usuario Ishtiaqdev) para conduccion autonoma en simulacion. El componente principal es una ResNet-18 (`student.safetensors`) que recibe una unica imagen de camara de 256 x 128 pixeles junto con velocidad, limite de velocidad y dos puntos de ruta, y predice direccion de volante y acelerador o freno. El segundo componente (`tlnet.safetensors`) es una red pequena que clasifica recortes de 48 x 48 pixeles de semaforos en cuatro clases: rojo, amarillo, verde o ninguno.
 
-El modelo se entreno mediante aprendizaje por imitacion en dos fases: primero con un experto simulado mas fuerte entrenado con PPO en MetaDrive, y despues con DAgger en CARLA. Es relevante como ejemplo de pipeline completo de conduccion end-to-end en simulacion, con pesos publicados en formato safetensors y codigo de inferencia incluido, aunque su uso se restringe estrictamente al entorno simulado.
+El modelo resuelve el problema de mapear percepcion visual a control de bajo nivel mediante imitation learning con DAgger: primero se entrena un experto en el simulador MetaDrive (imitacion y PPO) y despues la red de camara aprende de ese experto en CARLA 0.9.16. Es relevante como ejemplo reproducible de pipeline completo de conduccion en simulacion entrenado en un solo PC con una RTX 5070 Ti, pero no esta pensado para uso en vehiculos reales.
+
+El repositorio ocupa 0,1 GB, la licencia es MIT y no se publican datos sobre el numero de parametros de las redes individuales. Los resultados reportados en la model card corresponden al sistema completo (redes mas capa de seguridad con radar y lidar, cambios de carril basados en reglas y datos de mapa), no a las redes por separado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ResNet-18 (conductor) + red CNN pequena de 94k parametros (semaforos) |
-| Parametros totales | no disponible (red de semaforos: 94.000; conductor no especificado) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
+| Arquitectura | ResNet-18 para conduccion (`student`) y red convolucional pequena para semaforos (`tl_net`) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de percepcion y control, sin ventana de texto) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de vision, no linguistico) |
+| Idiomas soportados | no disponible (el tag de la model card indica `en`, pero no hay capacidades linguisticas) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (PyTorch) |
+| Formato de pesos | safetensors (`student.safetensors`, `tlnet.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El conductor principal es una ResNet-18 que recibe una imagen RGB de 256x128 pixeles en formato uint8 junto con un vector de 6 mediciones (que incluye velocidad y dos puntos de ruta). La salida se distribuye como una distribucion sobre dos acciones (steering y accel) en el rango [-1, 1]. La red de semaforos es una CNN ligera de 94.000 parametros que clasifica recortes de 48x48 en cuatro clases: rojo, amarillo, verde y ninguno.
+La red de conduccion usa un backbone ResNet-18 configurado con `temporal=False` y `tl_max=False` en el codigo de ejemplo, es decir, sin agregacion temporal y sin salida maxima de semaforo. La entrada combina una imagen RGB de 256 x 128 pixeles con un vector de medidas normalizadas: velocidad dividida entre 10, limite de velocidad dividido entre 10 y dos puntos de ruta (10 m y 30 m por delante) normalizados entre 30. La salida son dos escalares: volante y acelerador (valores negativos indican frenada). La red de semaforos `TLNet` clasifica recortes de 48 x 48 pixeles en cuatro clases.
 
-El entrenamiento sigue un esquema de aprendizaje por imitacion en dos etapas: primero se entrena un experto mas fuerte con PPO en el simulador MetaDrive, y despues se aplica DAgger (Dataset Aggregation) en CARLA para que el estudiante aprenda a recuperarse de sus propios errores. El stack completo anade capas adicionales no incluidas en estos dos archivos: una capa de seguridad basada en radar/lidar, cambios de carril basados en reglas, lectura de semaforos guiada por mapa y gestion de friccion.
+El entrenamiento del conductor se realizo exclusivamente con imagenes de simulador. La ultima ejecucion utilizo 193.875 fotogramas de CARLA. El metodo es imitation learning en dos fases: primero un experto se entrena en MetaDrive con imitacion y posteriormente PPO, teniendo acceso a posiciones exactas, y despues se transfiere a CARLA. En la segunda fase, la red de camara aprende del experto mediante DAgger, donde la red conduce y el experto indica la accion que habria tomado. Durante el entrenamiento se anadieron tareas auxiliares de segmentacion de imagen, profundidad y deteccion de semaforos.
 
 ## Capacidades
 
-- Conduccion autonoma en simulacion CARLA a partir de una unica imagen de camara.
-- Prediccion de direccion (steering) y aceleracion/frenado en rango [-1, 1].
-- Clasificacion de semaforos en cuatro categorias (rojo, amarillo, verde, ninguno).
-- Integracion con mediciones de estado (velocidad y puntos de ruta) como entrada adicional.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues.
-- No dispone de modo de razonamiento (thinking) ni capacidades de vision general fuera del dominio de conduccion.
+- Generacion de acciones de control (volante y acelerador/freno) a partir de una sola imagen de camara en CARLA.
+- Clasificacion de semaforos en rojo, amarillo, verde o ninguno mediante `TLNet`.
+- Aprendizaje por imitacion con DAgger a partir de un experto entrenado en MetaDrive.
+- Tareas auxiliares entrenadas: segmentacion de imagen, estimacion de profundidad y reconocimiento de semaforos.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible (no es un modelo de lenguaje).
+- Capacidades multilingues: no disponible.
+- Modo de razonamiento o thinking: no disponible.
+- Capacidades de vision: solo imagen RGB de camara a baja resolucion (256 x 128 para conduccion, 48 x 48 para semaforos).
 
 ## Casos de uso
 
-- Investigacion en aprendizaje por imitacion: el par de redes sirve como linea base reproducible para experimentos con DAgger en CARLA, dado que incluye pesos y codigo de inferencia.
-- Desarrollo de pipelines de conduccion end-to-end en simulacion: permite evaluar tecnicas de vision para control vehicular sin necesidad de entrenar desde cero.
-- Docencia en robotica y vehiculos autonomos: ejemplo compacto (ResNet-18 + CNN de 94k parametros) para ilustrar el flujo camara-a-accion en un simulador estandar.
-- Prototipado de capas de seguridad: los dos modelos se pueden combinar con capas de radar/lidar y reglas de cambio de carril para estudiar arquitecturas hibridas.
-- Evaluacion de generalizacion a entornos no vistos: el autor reporta resultados en Town06 y Town07, lo que permite reproducir pruebas de transferencia entre mapas.
-- Deteccion de semaforos en simulacion: la red `tlnet` de 94k parametros se puede reutilizar de forma independiente para clasificar recortes de semaforos en pipelines de simulacion.
+- Investigacion en imitation learning para conduccion: usar el pipeline DAgger (experto en MetaDrive, estudiante en CARLA) como referencia para reproducir experimentos academicos sobre aprendizaje de politicas de control a partir de una camara.
+- Evaluacion comparativa de redes de percepcion en simulacion: medir el efecto de cambiar el backbone (por ejemplo, ResNet-18 frente a otras variantes) manteniendo fija la interfaz de entrada/salida descrita en `student.py`.
+- Desarrollo de percepción de semaforos en simulacion: integrar `TLNet` como modulo de clasificacion de recortes de semaforos en prototipos de CARLA o MetaDrive antes de escalar a modelos mayores.
+- Docencia en vision por computador y robótica: el codigo de inferencia en menos de 30 lineas permite ilustrar un bucle completo de percepcion a accion con pesos safetensors y PyTorch.
+- Generacion de datos sinteticos para modelos de conduccion: usar el experto entrenado en MetaDrive y la politica DAgger para etiquetar trayectorias e imagenes en nuevos mapas del simulador.
+- Analisis de generalización a entornos no vistos: reproducir el protocolo de evaluacion en Town06 y Town07 (80 y 70 rutas) para estudiar la caida de rendimiento fuera de distribucion.
+- Pruebas de capa de seguridad en automatizacion: combinar la salida de `student` con reglas basadas en mapa y sensores adicionales, tal como describe la model card, para evaluar la aportacion de cada componente.
 
 ## Benchmarks y rendimiento
 
-Resultados del stack completo en CARLA 0.9.16 reportados por el autor (los dos modelos por si solos rinden peor, segun la model card):
+Los datos publicados corresponden al sistema de conduccion completo en CARLA 0.9.16, que anade una capa de seguridad con radar y lidar, cambios de carril basados en reglas y datos de mapa. La model card indica que las redes solas conducen peor. Los intervalos son de confianza al 95 %.
 
 | Prueba | Resultado |
 |---|---|
-| 270 rutas reservadas | driving score 79.6 [75.5, 83.3], 0.00 semaforos rojos por km |
-| Town06 no vista | 89.6 |
-| Town07 no vista (carreteras rurales estrechas) | 66.6 (no alcanza el umbral de aprobado del autor) |
+| Test reservado en 6 localidades y 9 tipos de situacion: 270 rutas, 250 ejecutables en el simulador | puntuacion de conduccion 79.6 sobre 100 [75.5, 83.3] |
+| Semáforos en rojo y senales de stop incumplidos en esas rutas | 0.00 por km |
+| Primera version solo con camara en el mismo test | 52.2 [47.9, 56.8] |
+| Town06, no usado en entrenamiento, 80 rutas | 89.6 |
+| Town07, carreteras rurales estrechas, no usado en entrenamiento, 70 rutas | 66.6 |
+| Town06 y Town07 combinados frente a localidades de entrenamiento | 6.5 puntos peor [-12.7, -0.3] |
+
+No hay resultados de benchmarks de MMLU, HumanEval o GSM8K por no tratarse de un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de una ResNet-18 con entrada de 256x128, la huella es reducida y cabe en GPUs consumer basicas.
-- GPU recomendadas: no especificadas por el autor; cualquier GPU con soporte PyTorch es suficiente.
-- Cabe en GPU consumer: si, por el tamano reducido de ambas redes.
-- Opciones de despliegue: PyTorch con `safetensors` (codigo de inferencia incluido en `student.py` y `tl_net.py`); no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; el backbone es ResNet-18, por lo que en FP32 la huella de pesos es de decenas de MB, pero no se publica el tamano exacto de los checkpoints.
+- GPU recomendadas: RTX 5070 Ti (utilizada por el autor para entrenar) para entrenamiento; cualquier GPU compatible con PyTorch en inferencia.
+- Cabe en GPU de consumo: si, por el tamano del repositorio (0,1 GB) y la arquitectura ResNet-18.
+- Opciones de despliegue: PyTorch con `safetensors` y `huggingface_hub` (`hf download`), segun el ejemplo oficial. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
+- Dependencias indicadas: `torch`, `torchvision`, `safetensors`, `pillow`, `huggingface_hub`.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con otros modelos en la informacion disponible. Como referencia estructural, la arquitectura (ResNet-18 para conduccion end-to-end en CARLA) es similar a lineas base clasicas de conduccion por imitacion, pero no se dispone de datos comparativos concretos.
+No se dispone de comparativas publicadas en la informacion proporcionada. Como referencia de categoria, el modelo pertenece a la familia de policies de conduccion extremo a extremo en simulacion (por ejemplo, agentes basados en ResNet entrenados con DAgger en CARLA), pero no se dispone de datos verificables de otros modelos para elaborar una tabla comparativa.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Ishtiaqdev/Self-Driving-Car | no disponible | no aplica | 79.6 de 100 en CARLA (sistema completo) | MIT | Hugging Face |
+| Alternativas de conduccion extremo a extremo | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Solo simulacion: el autor advierte explicitamente que nunca debe usarse en un coche real.
-- Sigue colisionando: los peatones que aparecen tarde son su punto mas debil.
-- Partes del stack completo dependen de datos de mapa y objetos del simulador, por lo que los resultados no son puramente perceptuales.
-- Los dos modelos publicados por si solos conducen peor que el stack completo (que anade radar/lidar, reglas de cambio de carril, lectura de semaforos guiada por mapa y gestion de friccion).
-- Rendimiento inferior en Town07 (66.6), por debajo del umbral de aprobado del autor.
-- Licencia MIT: permite uso comercial, pero las advertencias de seguridad del autor siguen aplicando.
-- No se especifican sesgos, idiomas ni cuantizaciones; el modelo no es linguistico.
+- Solo simulacion: la model card advierte explicitamente que nunca debe usarse en un coche real.
+- Sigue colisionando: los peatones que aparecen tarde son el punto mas debil.
+- Carreteras rurales estrechas resultan dificiles, en parte por falta de tiempo de reaccion.
+- Parte del sistema completo depende de posiciones exactas y datos de mapa que solo existen en el simulador.
+- La puntuacion de 79.6 se midio antes de anadir el lidar y dos reglas menores; Town06 y Town07 se midieron con esos elementos, por lo que las cifras no son estrictamente comparables entre si.
+- La generalizacion a localidades no vistas fallo el criterio de aprobado fijado por el autor (6.5 puntos peores, con intervalo que cruza cero en el extremo superior).
+- La model card indica que la salida de semaforos integrada en el conductor no es fiable y recomienda usar `tlnet`.
+- El codigo de entrenamiento es privado, por lo que no es posible reproducir el entrenamiento a partir del repositorio.
+- No hay informacion sobre sesgos del dataset de simulacion ni sobre composicion detallada de los fotogramas de CARLA.
+- Licencia MIT: permite uso comercial, pero el propio autor restringe el uso a simulacion en su model card.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Ishtiaqdev/Self-Driving-Car
-- GitHub del autor: https://github.com/ishtiaq-ahmed-dev
+- Caso de estudio y video de entrenamiento: https://ishtiaqahmed-portfolio.vercel.app/work/self-driving-car
+- Lista de modelos del autor: https://huggingface.co/Ishtiaqdev/models
+- Portfolio: https://ishtiaqahmed-portfolio.vercel.app
+- GitHub: https://github.com/ishtiaq-ahmed-dev
+- LinkedIn: https://www.linkedin.com/in/ishtiaq-ahmed-90a70b35a
+- X: https://x.com/ishtiaqahmeddev

@@ -1,95 +1,102 @@
 # MaklukGabut/GabutGPT-v2
 
 ## Resumen
-GabutGPT-v2, tambien conocido como Bob, es un modelo de lenguaje de tipo decoder-only transformer con aproximadamente 20 millones de parametros, entrenado desde cero con PyTorch por el autor MaklukGabut. Forma parte de la serie GabutGPT, un proyecto personal para aprender a construir modelos de lenguaje, y se ha entrenado sobre un corpus en indonesio procedente de Wikipedia, FineWeb-2 y CulturaX.
 
-Con una arquitectura de 6 capas y 8 cabezas de atencion, ventana de contexto de 1.024 tokens y un vocabulario BPE a nivel de byte de 8.195 tokens, Bob procesa secuencias cortas con un coste computacional muy reducido: el entrenamiento completo se realizo en 2 horas y 53 minutos sobre una sola GPU NVIDIA T4. El modelo se publica bajo licencia MIT y esta orientado a generacion de texto en indonesio, con resultados de fluidez razonables pero una fiabilidad factual muy limitada.
+GabutGPT-v2, tambien conocido como Bob, es un modelo de lenguaje de tipo decoder-only Transformer desarrollado por MaklukGabut como proyecto personal de aprendizaje sobre construccion de modelos de lenguaje. Cuenta con aproximadamente 20 millones de parametros (24.161.280 segun los metadatos del Hub, 19.965.440 segun la model card) y fue entrenado desde cero con PyTorch sobre datos en indonesio procedentes de Wikipedia, FineWeb-2 y CulturaX.
 
-Su relevancia es didactica y de investigacion exploratoria: sirve como referencia practica para comprender el diseno de un transformer completo, los procesos de tokenizacion, el ciclo de entrenamiento y la evaluacion con perplexity sin necesidad de recursos de gran escala. No obstante, no cumple estandares de calidad para aplicaciones en produccion.
+Es un modelo base, no instruccional ni conversacional, con una ventana de contexto de 1.024 tokens y un vocabulario de 8.195 tokens mediante BPE a nivel de byte. Su relevancia es principalmente educativa y experimental: documenta de forma transparente el proceso de entrenamiento, los fallos detectados y las correcciones aplicadas, lo que lo convierte en un caso practico util para quienes quieren entender el ciclo completo de entrenamiento de un LM pequeno.
+
+El entrenamiento completo se realizo en una unica GPU NVIDIA T4 en 2 horas y 53 minutos, procesando unos 400 millones de tokens en 9.300 pasos, con una perdida de validacion final de 3.287 y una perplejidad de 26,77.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only, 6 capas, 8 cabezas, 512 dimensiones ocultas, SwiGLU, RoPE, pre-LayerNorm |
-| Parametros totales | ~20 millones (19.965.440 segun la model card; 24.161.280 segun metadatos del Hub) |
-| Parametros activos | No aplica (modelo denso) |
+| Arquitectura | Transformer decoder-only; 6 capas, 8 cabezas, dimension oculta 512, FFN SwiGLU (1.024), RoPE, pre-LayerNorm, embeddings de entrada y salida compartidos |
+| Parametros totales | 19.965.440 segun la model card; 24.161.280 segun los metadatos del Hub |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 1.024 tokens |
-| Tipos de cuantizacion | No disponible (pesos publicados en float32) |
+| Tipos de cuantizacion | No disponible (los pesos se publican en float32) |
 | Idiomas soportados | Indonesio (id) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (float32) y definicion en PyTorch (`Bob.py`) |
-| Vocabulario | 8.195 tokens, BPE a nivel de byte |
-| Datos de entrenamiento | ~627 millones de tokens de entrenamiento y 33 millones de validacion |
+| Formato de pesos | safetensors (float32, menos de 100 MB) |
 
 ## Arquitectura y entrenamiento
-El modelo sigue un diseno clasico de transformer decoder-only con 6 capas, 8 cabezas de atencion y dimension oculta de 512, con una red feed-forward SwiGLU de 1.024 dimensiones. Emplea RoPE para codificacion posicional, pre-LayerNorm, dropout 0 y embeddings de entrada y salida compartidos (weight tying). El tokenizador es un BPE a nivel de byte con 8.192 tokens base, que pasan a 8.195 tras anadir tokens especiales.
 
-El entrenamiento se llevo a cabo durante 9.300 pasos con batch size de 42 secuencias de 1.024 tokens, procesando aproximadamente 400 millones de tokens (unas 0.64 epocas del corpus). Se utilizo programacion de tasa de aprendizaje con warmup y decaimiento coseno. La perdida final de entrenamiento fue de 3,2955 y la de validacion de 3,2872 (perplexity 26,77), sin signos evidentes de sobreajuste. El autor documenta correcciones tecnicas relevantes respecto a un primer experimento fallido: disposicion de angulos RoPE, falta de inicializacion de pesos y tasa de aprendizaje constante.
+El modelo sigue una arquitectura Transformer decoder-only clasica con 6 capas, 8 cabezas de atencion y una dimension oculta de 512. Utiliza FFN SwiGLU con dimension intermedia de 1.024, codificacion posicional rotatoria (RoPE), normalizacion pre-LayerNorm y pesos compartidos entre los embeddings de entrada y la cabeza de salida (LM head). El tokenizador es BPE a nivel de byte con un vocabulario de 8.192 tokens, que pasa a 8.195 tras anadir los tokens especiales.
+
+El entrenamiento empleo aproximadamente 627 millones de tokens de entrenamiento y 33 millones de validacion en indonesio, extraidos de los datasets wikimedia/wikipedia, HuggingFaceFW/fineweb-2 y uonlp/CulturaX. Se ejecutaron 9.300 pasos con un tamano de lote de 42 secuencias de 1.024 tokens, procesando unos 400 millones de tokens en total (aproximadamente 0,64 epocas). No se menciona el uso de RLHF, DPO ni ajuste por instrucciones; se trata de un modelo base preentrenado unicamente.
+
+La model card documenta tres correcciones importantes tras un primer experimento fallido (que se detuvo en una perdida de validacion de aproximadamente 3,76): el diseno incorrecto de RoPE (los angulos se concatenaban por mitades mientras la rotacion emparejaba elementos adyacentes, lo que no preservaba las normas vectoriales, con una diferencia maxima de 0,915), la ausencia de inicializacion de pesos (la perdida inicial era de unas 483 frente al valor esperado de ln(vocab) ~ 9,0; tras corregirlo paso a 9,08) y el uso de una tasa de aprendizaje constante (se anadieron warmup y decaimiento coseno). Tambien se incremento la evaluacion de 5 a 50 lotes, se fijo el dropout a 0 y se anadieron top-p y penalizacion por repeticion en la funcion `generate()`.
 
 ## Capacidades
-- Generacion de texto en indonesio sobre prompts cortos, con fluidez gramatical razonable durante una o dos frases.
-- Continuacion de texto a partir de un prefijo, con decodificacion greedy o por muestreo (temperature, top-k, top-p y repetition penalty).
-- No dispone de modo conversacional ni de ajuste para seguimiento de instrucciones: es un modelo base.
-- No soporta tool calling, function calling, razonamiento en multiples pasos ni agentes.
-- Generacion multilingue limitada: el ingles produce salidas pobres y mezcladas con indonesio.
-- No incluye capacidades de vision, audio ni modo de razonamiento explicito.
+
+- Generacion de texto en indonesio con fluidez limitada a una o dos frases coherentes antes de derivar el tema.
+- Modelo base sin ajuste instruccional: no sigue instrucciones ni mantiene conversaciones.
+- Generacion autoregresiva con decodificacion voraz o por muestreo (temperatura, top-k, top-p y penalizacion por repeticion configurables).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: solo indonesio; en ingles la generacion es deficiente y puede mezclar indonesio a mitad de frase.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
-- Aprendizaje de construccion de transformers: el repositorio incluye el script de definicion y entrenamiento (`Bob.py`), el fichero de configuracion y un registro completo del entrenamiento, lo que permite reproducir y estudiar el pipeline de principio a fin.
-- Experimentos de tokenizacion BPE a nivel de byte: su vocabulario pequeno de 8.195 tokens sirve para analizar como afecta el tamano del vocabulario a la eficiencia en idiomas con morfologia rica como el indonesio.
-- Validacion de tecnicas de decodificacion: las metricas de distinct-3-gram entre decodificacion greedy y muestreo permiten comparar el efecto de top-k, top-p y repetition penalty en modelos pequenos.
-- Demostracion de correccion de errores en entrenamiento: la documentacion de los fallos de RoPE, inicializacion y tasa de aprendizaje es material didactico para identificar y diagnosticar fallos comunes.
-- Prototipado de infraestructura de inferencia en GPU pequeña: un modelo de 20 millones de parametros en float32 ocupa unos 80 MB, ideal para pruebas de servidores de inferencia en hardware modesto o recursos compartidos.
-- Generacion de texto sintetico en indonesio para tareas de aumento de datos o test de pipelines de evaluacion, asumiendo que el contenido no sera fiable factuamente.
-- Investigacion sobre divergencia entre perdida de validacion y calidad textual: la perplexity de 26,77 contrasta con las alucinaciones documentadas, lo que sirve como caso de estudio.
+
+- Investigacion educativa sobre entrenamiento de LLM: el repositorio incluye el script de definicion del modelo, la configuracion de entrenamiento, el log completo y la documentacion de errores corrigidos, lo que permite reproducir y estudiar el proceso de entrenamiento de un LM pequeno desde cero.
+- Experimentos de tokenizacion en indonesio: el tokenizador BPE byte-level con 8.195 tokens sirve para analizar el compromiso entre tamano de vocabulario y eficiencia en idiomas con menor representacion.
+- Prototipado rapido de completado de texto en indonesio: con 20 millones de parametros y pesos en float32 de menos de 100 MB, el modelo cabe en cualquier GPU de consumo y permite probar pipelines de generacion sin infraestructura dedicada.
+- Estudio de tecnicas de decodificacion: comparar decodificacion voraz frente a muestreo con temperatura, top-k, top-p y penalizacion por repeticion, usando la metrica de trigramas distintos (distinct 3-gram) documentada en la model card (0,13-0,28 en voraz frente a 0,98 en muestreo).
+- Evaluacion de perdida y perplejidad en modelos pequenos: la curva de validacion publicada (de 4,0963 en el paso 1.000 a 3,2872 en el paso 9.300, con perplejidad de 60,12 a 26,77) sirve como referencia para experimentos comparativos.
+- Generacion de texto sintetico de baja calidad para pruebas de carga: util para generar trafico de prueba en aplicaciones de procesamiento de texto en indonesio sin coste de API externa.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor proporciona unicamente metricas de entrenamiento y de calidad textual subjetiva.
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card solo reporta perdida de validacion y perplejidad durante el entrenamiento, asi como la metrica distinct 3-gram sobre siete prompts de prueba.
 
 | Metrica | Valor |
 |---|---|
-| Perdida de entrenamiento final (paso 9.300) | 3,2955 |
-| Perdida de validacion final | 3,2872 |
-| Perplexity de validacion final | 26,77 |
-| Perdida de validacion en paso 1.000 | 4,0963 (perplexity 60,12) |
-| Norma de gradiente durante el entrenamiento | 0,45–0,52 |
-| Distinct 3-gram, greedy (indonesio) | 0,13–0,23 |
-| Distinct 3-gram, muestreo (indonesio) | 0,98 media |
-| Distinct 3-gram, greedy (ingles) | 0,17–0,28 |
-| Distinct 3-gram, muestreo (ingles) | 0,98 media |
+| Perdida de entrenamiento final | 3,2955 |
+| Perdida de validacion final (paso 9.300) | 3,2872 |
+| Perplejidad de validacion final | 26,77 |
+| Norma del gradiente durante el entrenamiento | 0,45-0,52 |
+| Distinct 3-gram, decodificacion voraz (prompts en indonesio) | 0,13-0,23 |
+| Distinct 3-gram, decodificacion voraz (prompts en ingles) | 0,17-0,28 |
+| Distinct 3-gram, muestreo, promedio | 0,98 |
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: aproximadamente 80 MB en float32 para los pesos; la memoria total en runtime depende del framework y de la longitud de la secuencia, pero se mantiene por debajo de 1 GB.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM. El entrenamiento se realizo en una NVIDIA T4; el modelo es compatible con GTX 1060, RTX 2060, RTX 3060, RTX 4090, A100 o H100 sin restricciones practicas.
-- Cabe holgadamente en GPU de consumo y tambien en CPU.
-- Opciones de despliegue: PyTorch nativo con la definicion `Bob.py` del repositorio; no se han probado ni documentado integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible. No se han publicado mediciones de velocidad de generacion.
+
+- VRAM estimada para inferencia: inferior a 1 GB en float32 (los pesos ocupan menos de 100 MB, unos 80 MB para 20 millones de parametros, mas las activaciones de la ventana de 1.024 tokens).
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; el entrenamiento se realizo en una unica NVIDIA T4.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo actual (GTX 1050, GTX 1660, RTX 2060, RTX 3060, RTX 4090, etc.), y tambien en CPU.
+- Opciones de despliegue: PyTorch con el script `Bob.py` incluido en el repositorio; al ser un modelo de 20 millones de parametros, el despliegue con vLLM, llama.cpp, Ollama o TGI no esta documentado en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| GabutGPT-v2 (Bob) | ~20 M | 1.024 | ~400 M tokens, indonesio | MIT | Hugging Face |
-| GabutGPT-v1 (Leo) | No disponible | No disponible | Texto de Shakespeare, ingles | No disponible | Parte de la serie GabutGPT |
-| GabutGPT-v3 (Billy) | ~50 M | No disponible | ~1.000 M tokens, indonesio, vocabulario 16k | No disponible | En entrenamiento en la fecha de la model card |
-| GabutGPT-v4 (Nibble) | ~100 M (planificado) | No disponible | ~4.000 M tokens | No disponible | Planificado |
-| GPT-2 pequeno | 124 M | 1.024 | 40 GB de texto, ingles | MIT | Hugging Face |
 
-La comparativa se limita a los modelos de la propia serie y a GPT-2 pequeno por tener tamano y contexto similares. No se han publicado resultados de evaluacion de GabutGPT-v2 frente a modelos externos.
+No disponible. La model card menciona las versiones futuras y pasadas de la misma serie (v1 Leo entrenado en Shakespeare en ingles, v3 Billy con unos 50 millones de parametros y 16.000 tokens de vocabulario en entrenamiento, v4 Nibble planificado con unos 100 millones de parametros y 4.000 millones de tokens, y v5 Pip planificado), pero no proporciona comparaciones con modelos de terceros.
+
+| Modelo | Parametros | Contexto | Idioma | Licencia | Estado |
+|---|---|---|---|---|---|
+| GabutGPT-v2 (Bob) | ~20 M | 1.024 | Indonesio | MIT | Publicado |
+| GabutGPT-v1 (Leo) | No disponible | No disponible | Ingles (Shakespeare) | MIT (probable, misma serie) | Publicado |
+| GabutGPT-v3 (Billy) | ~50 M | No disponible | Indonesio | No disponible | En entrenamiento |
+| GabutGPT-v4 (Nibble) | ~100 M (planificado) | No disponible | No disponible | No disponible | Planificado |
 
 ## Limitaciones y advertencias
-- Alucinacion factual: el autor documenta explicitamente nombres y anos inventados en las salidas (por ejemplo, un supuesto fundador llamado Tyrannus Kinetislav en 1968).
-- Coherencia limitada: incluso con muestreo, la coherencia suele mantenerse solo una o dos frases antes de derivar el tema.
-- Repeticion con decodificacion greedy: entra en bucles y repite frases; es necesario usar muestreo con repetition penalty.
-- Entrenamiento incompleto: solo se proceso el 0,64 de una epoca del corpus, lo que limita la calidad final.
-- Idioma: el entrenamiento es exclusivamente en indonesio. Las salidas en ingles son pobres y pueden mezclar idiomas.
-- Contexto corto: 1.024 tokens impiden tareas que requieran documentos largos o conversaciones extensas.
-- No es un modelo conversacional: no interpreta instrucciones ni sigue formatos solicitados.
-- Licencia MIT para el codigo y el proyecto: se permite uso comercial, pero no exime de las limitaciones tecnicas descritas.
-- Modelo experimental sin benchmarks publicados ni pruebas de produccion: no se recomienda su uso en aplicaciones con requisitos de fiabilidad.
-- Diferencia entre parametros: la model card indica 19.965.440 parametros y los metadatos del Hub 24.161.280; conviene verificar el conteo real antes de planificar recursos.
+
+- Exactitud factual muy baja: la model card advierte explicitamente de que las frases pueden sonar fluidas pero la precision factual es pobre. Se documenta un ejemplo de nombre y ano fabricados ("1968", "Tyrannus Kinetislav").
+- Modelo base sin ajuste instruccional: no responde a instrucciones ni mantiene conversaciones; requiere ingenieria de prompts especifica o ajuste adicional.
+- Coherencia limitada: con muestreo, la coherencia suele durar solo una o dos frases antes de que el tema derive.
+- Decodificacion voraz repetitiva: entra en bucles y repite la misma frase, comportamiento habitual en modelos de este tamano.
+- Generacion en ingles deficiente: los datos de entrenamiento son en indonesio y las salidas pueden cambiar a indonesio a mitad de frase.
+- Ventana de contexto corta: 1.024 tokens, insuficiente para tareas que requieran contexto extenso.
+- Riesgo de alucinacion elevado en cualquier uso factual; no debe emplearse en produccion para tareas que requieran fiabilidad factual.
+- Dependencia de la decodificacion: los resultados varian mucho entre decodificacion voraz y muestreo; la configuracion de generacion debe ajustarse con cuidado.
+- Licencia MIT: permite uso comercial, pero la propia model card desaconseja su uso por las limitaciones anteriores.
+- Vocabulario pequeno (8.195 tokens): puede penalizar la eficiencia y la calidad en textos con terminologia especializada o caracteres poco frecuentes.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/MaklukGabut/GabutGPT-v2
-- Dataset Wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia
-- Dataset FineWeb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
-- Dataset CulturaX: https://huggingface.co/datasets/uonlp/CulturaX
+
+- Modelo en Hugging Face: https://huggingface.co/MaklukGabut/GabutGPT-v2
+- Datasets citados: https://huggingface.co/datasets/wikimedia/wikipedia
+- Datasets citados: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
+- Datasets citados: https://huggingface.co/datasets/uonlp/CulturaX

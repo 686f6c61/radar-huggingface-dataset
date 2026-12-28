@@ -5,7 +5,7 @@
   "author": "Ishtiaqdev",
   "url": "https://huggingface.co/Ishtiaqdev/Rocket-Launch-and-Landing",
   "created_at": "2026-12-23T09:02:48.000Z",
-  "updated_at": "2026-12-23T09:03:42.000Z",
+  "updated_at": "2026-12-27T12:54:56.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "reinforcement-learning",
@@ -16,10 +16,15 @@
     "imitation-learning",
     "dagger",
     "rocket",
+    "rocket-landing",
+    "guidance",
     "control",
+    "aerospace",
     "simulation",
     "reinforcement-learning",
+    "en",
     "license:mit",
+    "model-index",
     "region:us"
   ],
   "likes": 0,
@@ -27,8 +32,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 2021208,
-  "storage_human": "2 MB",
+  "storage_bytes": 8306965,
+  "storage_human": "8 MB",
   "context_length": null,
   "base_model": null,
   "formats": [],
@@ -40,6 +45,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Launch, landing and orbit",
+      "dataset": "Rocket Mission Lab simulator, 1,300 held-out missions",
+      "metric": "Full missions completed (%)",
+      "value": 100
+    },
+    {
+      "task": "Launch, landing and orbit",
+      "dataset": "Rocket Mission Lab simulator, 1,300 held-out missions",
+      "metric": "Landings after a forced engine fault, 400 flights (%)",
+      "value": 99.75
+    }
+  ],
   "sources": []
 }

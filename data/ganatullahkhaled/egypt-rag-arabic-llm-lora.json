@@ -5,7 +5,7 @@
   "author": "GanatullahKhaled",
   "url": "https://huggingface.co/GanatullahKhaled/egypt-rag-arabic-llm-lora",
   "created_at": "2026-12-26T16:18:10.000Z",
-  "updated_at": "2026-12-26T16:49:09.000Z",
+  "updated_at": "2026-12-27T14:27:10.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -22,6 +22,8 @@
     "rag",
     "ancient-egypt",
     "ar",
+    "base_model:Qwen/Qwen2.5-1.5B-Instruct",
+    "base_model:adapter:Qwen/Qwen2.5-1.5B-Instruct",
     "license:other",
     "region:us"
   ],
@@ -33,7 +35,7 @@
   "storage_bytes": 85333107,
   "storage_human": "85 MB",
   "context_length": null,
-  "base_model": null,
+  "base_model": "Qwen/Qwen2.5-1.5B-Instruct",
   "formats": [
     "safetensors"
   ],

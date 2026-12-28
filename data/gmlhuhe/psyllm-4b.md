@@ -1,11 +1,12 @@
 # GMLHUHE/PsyLLM-4B
 
 ## Resumen
-PsyLLM-4B es un ajuste fino completo (full fine-tuning) del modelo Qwen3-4B, desarrollado por el grupo GMLHUHE, orientado a la generacion de dialogos de consejeria psicologica y salud mental. El modelo integra razonamiento diagnostico (siguiendo marcos como DSM/ICD) y razonamiento terapeutico (CBT, ACT, terapia psicodinamica), con trazas de razonamiento explicitas que buscan hacer la respuesta mas interpretable clinicamente.
 
-El modelo se entrena sobre el dataset OpenR1-Psy, un conjunto de dialogos multi-turno de consejeria con trazas de razonamiento, y se ha implementado con el framework LLaMA-Factory. Con 4.022 millones de parametros, hereda la arquitectura y la ventana de contexto de Qwen3-4B, e incorpora el modo de pensamiento (thinking mode) de la familia Qwen3, que permite separar el razonamiento interno de la respuesta final.
+PsyLLM-4B es un ajuste fino del modelo Qwen3-4B desarrollado por el equipo GMLHUHE, disenado especificamente para dialogo de consejeria psicologica y salud mental. El modelo integra razonamiento diagnostico, alineado con marcos como DSM e ICD, y razonamiento terapeutico basado en enfoques como CBT, ACT y terapia psicodinamica, produciendo trazas de razonamiento explicitas que hacen la respuesta interpretable.
 
-Es relevante ahora porque aborda una de las aplicaciones mas delicadas de los LLM (salud mental) con un enfoque de razonamiento estructurado y datos especificos del dominio, y porque su tamano (4B) permite desplegarlo en hardware relativamente modesto para investigacion. No obstante, su licencia restringe el uso a fines de investigacion y educativos, y no debe emplearse como sustituto de atencion clinica profesional.
+El modelo se ha entrenado sobre el dataset OpenR1-Psy (arXiv:2505.15715), que contiene dialogos de consejeria multi-turno con trazas de razonamiento clinicas. Cuenta con 4.022.468.096 parametros y una ventana de contexto de 32.768 tokens, heredada de Qwen3-4B. Su relevancia radica en la creciente demanda de sistemas de apoyo a la salud mental asistidos por IA que sean auditables y clinicamente fundamentados, aunque su licencia CC BY-NC 4.0 restringe el uso a fines no comerciales.
+
+Al estar basado en Qwen3-4B, mantiene el modo de pensamiento (thinking mode) activable mediante plantilla de chat, lo que permite separar la cadena de razonamiento de la respuesta final.
 
 ## Especificaciones tecnicas
 
@@ -14,74 +15,82 @@ Es relevante ahora porque aborda una de las aplicaciones mas delicadas de los LL
 | Arquitectura | Transformer decoder-only (base Qwen3-4B) |
 | Parametros totales | 4.022.468.096 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen3-4B) |
+| Longitud de contexto | 32.768 tokens (segun ejemplo de generacion de la model card) |
 | Tipos de cuantizacion | no disponible en la informacion proporcionada |
-| Idiomas soportados | no disponible en la informacion proporcionada |
-| Licencia | other (solo investigacion y uso educativo) |
+| Idiomas soportados | no disponible |
+| Licencia | other (CC BY-NC 4.0 para los pesos ajustados; base Qwen3 bajo Apache 2.0) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
-El modelo parte de Qwen3-4B, un transformer decoder-only de la familia Qwen3, y se somete a un ajuste fino completo (tag "full" en LLaMA-Factory), no a un ajuste con adaptadores. La model card no detalla la composicion exacta del corpus de entrenamiento mas alla de indicar que se usa el dataset OpenR1-Psy, compuesto por dialogos multi-turno de consejeria con trazas de razonamiento explicito que cubren marcos diagnosticos (DSM/ICD) y enfoques terapeuticos (CBT, ACT, psicodinamico). No se especifica el numero de tokens de entrenamiento ni si se aplicaron etapas de RLHF o DPO.
 
-La innovacion principal es la incorporacion de razonamiento explicito en dos niveles (diagnostico y terapeutico) dentro del dialogo, apoyandose en el modo thinking de Qwen3. El codigo de ejemplo de la model card muestra el uso de `enable_thinking=True` y la separacion de la salida en contenido de pensamiento y respuesta final mediante el token especial 151668. No se documentan tecnicas adicionales como decodificacion especulativa o atencion lineal.
+PsyLLM-4B es un ajuste fino completo (full fine-tuning) de Qwen3-4B, un transformer decoder-only de 4.022.468.096 parametros. El entrenamiento se ha realizado con el framework LLaMA-Factory sobre el dataset OpenR1-Psy, compuesto por dialogos de consejeria psicologica multi-turno con trazas de razonamiento que cubren razonamiento diagnostico (DSM/ICD) y razonamiento terapeutico (CBT, ACT, terapia psicodinamica).
+
+El modelo conserva el mecanismo de thinking mode de Qwen3, con etiquetas think que separan la cadena de razonamiento interna de la respuesta. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron fases de RLHF o DPO adicionales al ajuste supervisado.
 
 ## Capacidades
-- Generacion de texto conversacional orientada a dialogos de consejeria psicologica y salud mental.
-- Razonamiento diagnostico estructurado segun marcos DSM/ICD.
+
+- Generacion de texto conversacional orientada a dialogo de consejeria psicologica multi-turno.
+- Razonamiento diagnostico estructurado siguiendo marcos DSM/ICD.
 - Razonamiento terapeutico con enfoques CBT, ACT y psicodinamico.
-- Modo de pensamiento (thinking mode) con trazas de razonamiento separadas de la respuesta final.
-- Dialogo multi-turno con contexto conversacional.
-- Soporte de plantilla de chat mediante `apply_chat_template` de transformers.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y multi-step reasoning: no disponible en la informacion proporcionada (mas alla del razonamiento interno del modo thinking).
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Vision, audio u otras modalidades: no disponible en la informacion proporcionada.
+- Modo de pensamiento (thinking mode) activable mediante la plantilla de chat, con trazas de razonamiento interpretables.
+- Capacidades multilinguisticas: no disponibles en la informacion proporcionada (heredadas de Qwen3, pero no confirmadas).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades de vision o audio: no disponible; el modelo es text-only.
 
 ## Casos de uso
-- Investigacion en dialogo terapeutico asistido por IA: el modelo permite estudiar como un LLM articula razonamiento diagnostico y terapeutico en conversaciones multi-turno, gracias a sus trazas de pensamiento explicitas.
-- Formacion y simulacion para estudiantes de psicologia: se puede emplear como paciente o terapeuta simulado en practicas supervisadas, aprovechando el modo thinking para revisar el razonamiento subyacente.
-- Analisis de marcos clinicos: comparar como el modelo aplica CBT, ACT o terapia psicodinamica ante un mismo caso, util para investigacion comparativa de enfoques.
-- Generacion de material educativo: producir ejemplos de dialogos con razonamiento clinico explicito para cursos y talleres, siempre con revision profesional.
-- Estudio de interpretabilidad: la separacion entre contenido de pensamiento y respuesta final facilita analizar la cadena de razonamiento del modelo en contextos sensibles.
-- Evaluacion de sesgos y seguridad en salud mental: usar el modelo como objeto de estudio para medir alucinaciones, sesgos y riesgos en respuestas terapeuticas antes de cualquier despliegue.
-- Prototipado de asistentes de apoyo emocional en entornos de investigacion controlados, con supervision humana y sin uso clinico real.
+
+- Investigacion en IA para salud mental: el modelo permite estudiar como un LLM integra razonamiento diagnostico y terapeutico en dialogos multi-turno, con trazas de razonamiento auditables para analisis academico.
+- Generacion de respuestas de apoyo emocional en entornos simulados: adecuado para prototipos de investigacion donde se evalua la calidad de respuestas empaticas con contexto de hasta 32.768 tokens.
+- Formacion y evaluacion de terapeutas en entornos educativos: el modelo puede generar escenarios de dialogo con reasoning explicito que los estudiantes analizan como material de estudio.
+- Analisis de conversaciones de consejeria con contexto largo: su ventana de 32.768 tokens permite procesar sesiones extensas manteniendo coherencia entre turnos.
+- Benchmarking de modelos clinicos: sirve como referencia para comparar modelos especializados en salud mental con modelos de proposito general de tamano similar.
+- Investigacion sobre interpretabilidad: las trazas de razonamiento separadas de la respuesta final facilitan estudiar que razonamientos llevan a que respuestas clinicas.
+- Prototipos de investigacion en telepsicologia (no produccion): el modelo puede integrarse en demos academicas siempre que se respete la restriccion de uso no comercial.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia en precision completa (fp16/bf16): aproximadamente 8 GB solo para pesos, mas overhead de activaciones y cache KV; en la practica se recomienda 16 GB o mas.
-- Cuantizacion: la model card no documenta pesos cuantizados, pero al estar basado en Qwen3-4B es plausible aplicar cuantizaciones de la comunidad (GGUF, AWQ, GPTQ); no confirmado por el autor.
-- GPU recomendadas: A100, H100 o L40S para inferencia en fp16 con contexto largo; RTX 4090 (24 GB) y RTX 3090 (24 GB) son suficientes para fp16 con margen.
-- GPU de consumo: cabe en GPUs consumer con 16 GB o mas en fp16; con cuantizacion de 8 bits o 4 bits podria caber en GPUs de 8-12 GB, aunque no hay pesos cuantizados oficiales.
-- Opciones de despliegue: transformers (soporte nativo, tal como muestra la model card), text-generation-inference (tag `text-generation-inference` y `endpoints_compatible`), y potencialmente vLLM o llama.cpp si se generan pesos compatibles; no confirmado para este modelo concreto.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+
+- VRAM estimada para inferencia en precision completa (bf16): aproximadamente 8-9 GB solo para los pesos, mas overhead de activaciones y KV cache.
+- Cuantizacion en 8 bits: alrededor de 4-5 GB de VRAM.
+- Cuantizacion en 4 bits (si se generan GGUF o AWQ, no disponibles en el repositorio): alrededor de 2,5-3 GB.
+- GPU recomendadas: A100 40GB, H100, L40S para despliegue en produccion de investigacion; RTX 4090 (24GB) y RTX 3090 (24GB) para inferencia en precision completa con holgura.
+- Cabe en GPUs de consumo: si, en RTX 4090, RTX 3090 y, con cuantizacion, en GPUs de 8-12 GB (RTX 3080, RTX 4070, etc.).
+- Opciones de despliegue: transformers (metodo documentado en la model card), text-generation-inference (tag endpoints_compatible), LLaMA-Factory para reentrenamiento. vLLM, llama.cpp y Ollama no estan confirmados en la informacion proporcionada.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| PsyLLM-4B | 4.022 M | no disponible | other (solo investigacion) | Consejeria psicologica con razonamiento diagnostico/terapeutico |
-| Qwen3-4B (base) | 4.000 M aprox. | no disponible | Apache 2.0 (segun Qwen) | Proposito general |
-| PsyLLM-8B (mismo autor) | no disponible | no disponible | other | Misma familia, mayor tamano |
+| PsyLLM-4B | 4.022.468.096 | 32.768 tokens | CC BY-NC 4.0 | Especializado en consejeria psicologica con razonamiento diagnostico y terapeutico |
+| Qwen3-4B (base) | ~4B | 32.768 tokens | Apache 2.0 | Modelo general sin especializacion clinica; permite uso comercial |
+| PsyLLM-8B (mismo equipo) | ~8B | no disponible | CC BY-NC 4.0 | Variante de mayor tamano del mismo proyecto |
+| Modelos generales de 7-8B (p. ej., Llama 3.1 8B) | ~8B | 128K tokens | licencia propia | No especializados en salud mental; requieren prompting o fine-tuning adicional |
 
-La comparacion con alternativas especializadas en salud mental de otros autores no esta disponible en la informacion proporcionada. Frente a Qwen3-4B, PsyLLM-4B anade especializacion de dominio y trazas de razonamiento clinico, a costa de una licencia mas restrictiva y de un posible deterioro en capacidades generales tras el ajuste fino completo.
+La comparativa con otros modelos especializados en salud mental (p. ej., variantes de counsel-chat o modelos clinicos publicados) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- Licencia "other": uso restringido a investigacion y educacion; no se permite uso comercial segun la model card.
-- No es un dispositivo medico ni sustituye la atencion clinica profesional; cualquier uso en salud mental requiere supervision humana cualificada.
-- Riesgo de alucinacion en diagnosticos y recomendaciones terapeuticas, especialmente en casos complejos o fuera de la distribucion de entrenamiento.
-- Sesgos potenciales heredados de Qwen3-4B y del dataset OpenR1-Psy; no se documenta una evaluacion de sesgos.
-- Idiomas soportados no especificados; el entrenamiento parece centrado en ingles (ejemplo de la model card en ingles), por lo que el rendimiento en castellano es incierto.
-- Longitud de contexto no documentada en la ficha; conviene verificar la de Qwen3-4B antes de disenar aplicaciones con contexto largo.
-- El ajuste fino completo puede degradar capacidades generales del modelo base (codigo, matematicas, instrucciones generales).
-- Solo 68 descargas y 2 likes en el momento de la consulta: comunidad pequena, poca validacion externa y escaso soporte.
-- No hay pesos cuantizados oficiales ni benchmarks publicados, lo que dificulta evaluar su calidad frente a alternativas.
+
+- La model card advierte explicitamente que PsyLLM esta destinado unicamente a investigacion y fines educativos y no debe usarse en entornos clinicos o de consejeria psicologica reales.
+- Licencia CC BY-NC 4.0: prohibido el uso comercial de los pesos ajustados. Cualquier producto o servicio comercial queda excluido.
+- Riesgo de alucinacion: como todo LLM, puede generar diagnosticos o recomendaciones clinicamente incorrectas; las trazas de razonamiento no garantizan correccion clinica.
+- Sesgos: no se documentan analisis de sesgos en la informacion disponible; el modelo hereda los sesgos de Qwen3-4B y del dataset OpenR1-Psy.
+- Idiomas soportados no confirmados: los ejemplos de la model card estan en ingles; el rendimiento en castellano no esta verificado.
+- No hay benchmarks publicados que respalden el rendimiento clinico o conversacional frente a alternativas.
+- El ejemplo de la model card usa max_new_tokens=32768, lo que implica contextos muy largos y requisitos de memoria considerables en produccion.
+- La temperatura, el muestreo y otras recomendaciones de inferencia no estan documentadas.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/GMLHUHE/PsyLLM-4B
 - Dataset OpenR1-Psy: https://huggingface.co/datasets/GMLHUHE/OpenR1-Psy
-- Paper (arXiv 2505.15715): https://arxiv.org/pdf/2505.15715v2
-- Repositorio GitHub: https://github.com/Emo-gml/PsyLLM
-- LLaMA-Factory: https://github.com/hiyouga/LLaMA-Factory
+- Paper (arXiv): https://arxiv.org/pdf/2505.15715v2
+- Repositorio GitHub del proyecto: https://github.com/Emo-gml/PsyLLM
+- Framework de entrenamiento LLaMA-Factory: https://github.com/hiyouga/LLaMA-Factory
 - Modelo base Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
+- Licencia CC BY-NC 4.0: https://creativecommons.org/licenses/by-nc/4.0/
+- Licencia Apache 2.0 (modelo base): https://www.apache.org/licenses/LICENSE-2.0

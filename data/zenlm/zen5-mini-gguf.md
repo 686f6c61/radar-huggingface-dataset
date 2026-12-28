@@ -2,91 +2,95 @@
 
 ## Resumen
 
-Zen 5 Mini GGUF es un repositorio de artefactos GGUF publicado por zenlm (Hanzo AI, Inc. y Zoo Labs Foundation) bajo licencia Apache-2.0. Se trata de una release heredada que el propio autor ha marcado como obsoleta ("superseded") y cuyo contenido ha sido retirado: segun la model card, los artefactos GGUF de terceros sin marca asociados a este staging se eliminaron como parte de una auditoria interna denominada "Zen LM Pure Apache-2.0 audit". El repositorio conserva 138,3 GB de datos pese a la retirada declarada.
+Zen 5 Mini · GGUF es un listado de especificacion y documentacion publicado por Zen LM (proyecto conjunto de Hanzo AI, Inc., San Francisco, y Zoo Labs Foundation) dentro de su coleccion Zen 5 de modelos compactos de razonamiento. El repositorio se presenta bajo licencia Apache-2.0 y etiquetado como GGUF, pero **no contiene pesos descargables**: la model card indica explicitamente que la revision actual no incluye pesos `.gguf` y que estos no se publicaran hasta completar la alineacion canonica en BF16 de 16 bits y obtener un recibo independiente `hanzo-gate` con 12/12 PASS. El archivo `NOTICE` identifica **MiniMax-M2.5** como referencia upstream de esta especificacion.
 
-El modelo no resuelve ningun problema por si mismo en su estado actual: funciona como redireccion documental hacia las releases canonicas verificadas que el autor recomienda en su lugar, concretamente Zen 5, Zen 6 (MLX y nano) y Zen 7 (variantes mini-35b-a3b y 35b-a3b). Es relevante ahora unicamente como aviso para desarrolladores que encuentren enlaces antiguos a este ID y deban migrar a las releases vigentes.
+El modelo resuelve, por tanto, una funcion de documentacion y trazabilidad de la linea Zen 5, no de inferencia inmediata. Su relevancia practica ahora mismo es limitada: cualquiera que quiera ejecutar un modelo de la familia Zen 5 debe recurrir a la variante publicada con pesos vivos, Zen 5 Nano 9B (`zenlm/zen5`, cuantizacion MLX 4-bit, 9,39 GB, con recibos de evaluacion verificados), o a otras generaciones de la linea (Zen 6, Zen 7). El repositorio ocupa 138,3 GB en Hugging Face y registra 318 descargas y 0 likes en el momento de redactar esta ficha.
 
-La informacion publica disponible no incluye arquitectura, numero de parametros, longitud de contexto, idiomas ni resultados de evaluacion, por lo que esta ficha documenta el estado real del repositorio y las limitaciones derivadas de esa falta de datos.
+Al no existir pesos, la arquitectura, el tamano de parametros y la longitud de contexto de este listado no se detallan en la informacion disponible mas alla de la referencia a MiniMax-M2.5 y de la descripcion de la linea Zen 5 como "9B Nano hybrid GDN + MoE specs".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible |
+| Arquitectura | No disponible en el repositorio (referencia upstream: MiniMax-M2.5; la linea Zen 5 se describe como hybrid GDN + MoE en la documentacion del autor) |
 | Parametros totales | No disponible |
 | Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (GGUF, segun el nombre del repo; niveles no especificados) |
+| Tipos de cuantizacion | GGUF indicado en la etiqueta del repositorio; sin pesos publicados. No se especifican tipos concretos de cuantizacion |
 | Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (artefactos de terceros retirados segun la model card) |
-
-Otros metadatos del repositorio: ID `zenlm/zen5-mini-gguf`, autor `zenlm`, tamano del repo 138,3 GB, 334 descargas, 0 likes, creado el 2026-05-30 y actualizado el 2026-12-24. No se declara pipeline.
+| Licencia | Apache-2.0 (atribuciones upstream en `NOTICE`) |
+| Formato de pesos | GGUF (planificado; actualmente 0 B de pesos descargables) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre arquitectura, datos de entrenamiento, composicion del dataset ni tecnicas de alineamiento (RLHF, DPO u otras) en la informacion disponible.
+La model card de este listado no aporta detalles propios sobre arquitectura, datos de entrenamiento, numero de tokens, composicion del dataset ni proceso de postentrenamiento (RLHF o DPO). La unica informacion tecnica vinculante es que la especificacion se referencia contra **MiniMax-M2.5** como upstream y que la linea Zen 5 se describe en el catalogo del autor como "9B Nano hybrid GDN + MoE specs", es decir, una combinacion hibrida de capas Gated DeltaNet (atencion lineal) y mezcla de expertos.
 
-La unica informacion tecnica relevante es de gobernanza del repositorio: el autor lo describe como un staging heredado retirado, cuyos artefactos GGUF "de terceros sin marca" se eliminaron durante una auditoria para garantizar cumplimiento Apache-2.0. Los tags del repositorio incluyen `superseded`, `zenlm` y `hanzo`, lo que confirma que no es una release activa.
+El criterio de publicacion anunciado exige dos condiciones: alineacion canonica en BF16 de 16 bits y una verificacion independiente `hanzo-gate` con resultado 12/12 PASS, junto con un recibo "Blind SEI". Hasta que se cumplan, no hay artefactos ejecutables en este repositorio. No se describe ninguna innovacion tecnica adicional (decodificacion especulativa, modos de pensamiento, etc.) en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto: no verificable; no hay documentacion de capacidades en el repositorio.
-- Codigo, matematicas, razonamiento: no verificable.
-- Vision o audio: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (idiomas no declarados).
-- Modo thinking con etiquetas think: no disponible.
-- Funcion real del repositorio: redireccion documental hacia releases verificadas de Zen LM (Zen 5, Zen 6, Zen 7).
+- No hay capacidades verificables, porque no existen pesos descargables en esta revision; cualquier afirmacion al respecto seria una extrapolacion no respaldada.
+- Segun el catalogo de la linea Zen 5, la generacion se orienta a razonamiento compacto y a una variante "Nano" de 9B, pero este listado concreto no documenta capacidades operativas.
+- No se documenta soporte de tool calling, function calling, uso de agentes, modo "thinking" ni capacidades multilingues para esta especificacion.
+- No se documenta ninguna capacidad multimodal (vision, audio).
+- La funcionalidad actual del repositorio es documental: indice de la linea Zen 1-8, enlaces a colecciones y estado de cumplimiento de la puerta de calidad.
 
 ## Casos de uso
 
-- Auditoria de cadena de suministro de modelos: un equipo puede usar este ID como punto de partida para identificar artefactos GGUF retirados de terceros y sustituirlos por las releases Apache-2.0 verificadas (`zenlm/zen5`, `zenlm/zen6-mlx`, `zenlm/zen7-35b-a3b`).
-- Migracion de pipelines existentes: si un servicio de inferencia apunta a `zenlm/zen5-mini-gguf`, conviene reescribir la referencia al modelo hacia la release canonica y revalidar el comportamiento antes de desplegar.
-- Verificacion de cumplimiento de licencia: el aviso de auditoria permite justificar ante un comite legal por que un artefacto GGUF concreto ha dejado de utilizarse en produccion bajo una politica Apache-2.0 estricta.
-- Trazabilidad de releases heredadas: sirve como evidencia de fecha de retirada (la model card documenta la auditoria) en registros de cambio internos de una organizacion.
-- Gestion de almacenamiento en infraestructura: con 138,3 GB de repo, los equipos pueden detectar consumo residual en caches o mirrors internos y liberar espacio eliminando copias obsoletas.
-- Formacion interna: se puede usar como caso de estudio sobre el riesgo de depender de staging repos sin artefactos firmados ni informes de evaluacion adjuntos, frente a las releases que incluyen `eval_report.json`.
+- **Verificacion de procedencia de un modelo:** un ingeniero de plataforma puede consultar este repositorio antes de integrar una variante Zen 5 en un pipeline y confirmar que no hay pesos publicados y que la publicacion depende de un recibo `hanzo-gate` 12/12 PASS, evitando descargar 138,3 GB sin obtener artefactos utilizables.
+- **Auditoria de licencias y atribuciones:** el `NOTICE` documenta MiniMax-M2.5 como referencia upstream; un equipo legal o de compliance puede usar ese rastro para revisar obligaciones de atribucion en una cadena Apache-2.0.
+- **Seleccion de una alternativa ejecutable:** dado que este listado no es ejecutable, el repositorio sirve como punto de entrada para redirigir a Zen 5 Nano 9B (`zenlm/zen5`, MLX 4-bit, 9,39 GB) con recibos de evaluacion verificados, o a Zen 6 / Zen 7 segun requisitos de tamano.
+- **Seguimiento de la puerta de calidad como referencia interna:** equipos que publican modelos propios pueden adoptar el esquema anunciado (alineacion BF16 + verificacion independiente + recibo SEI) como plantilla de control de versiones de pesos.
+- **Trazabilidad de linaje en investigacion:** el repositorio mantiene una tabla completa de la linea Zen 1-8 con repositorios y colecciones asociados, util para construir grafos de dependencia entre generaciones de modelos.
+- **Punto de control antes de despliegues en produccion:** en un entorno con politicas de aprobacion de artefactos, este listado actua como registro de "no apto para despliegue", evitando que un pipeline de CI descargue un modelo sin pesos validados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no contiene pesos, por lo que no existen mediciones de MMLU, HumanEval, GSM8K ni de ningun otro conjunto de evaluacion asociadas a esta especificacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El tamano del repo (138,3 GB) sugiere multiples cuantizaciones GGUF agregadas, pero no hay desglose por archivo ni por nivel de cuantizacion, por lo que no se puede estimar la VRAM de una inferencia concreta.
+- VRAM estimada para inferencia: no disponible, al no haber pesos publicados.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no verificable sin conocer los niveles de cuantizacion presentes.
-- Opciones de despliegue: teoricamente cualquier runtime GGUF (llama.cpp, Ollama, vLLM con soporte GGUF), pero al haberse retirado los artefactos no hay pesos validados que cargar.
-- Latencia y throughput: no disponible.
+- Compatibilidad con GPU de consumo: no determinable con la informacion actual; el repositorio ocupa 138,3 GB en Hugging Face, un tamano de almacenamiento que no indica el tamano de un modelo descargable concreto.
+- Opciones de despliegue: no aplicables mientras no existan `.gguf` validados; para alternativas vivas de la misma familia, la documentacion del autor menciona MLX 4-bit para Zen 5 Nano 9B y GGUF `PTQ1_0` (GGML type 143, 1,75 bpw) para Zen 7 Mini 35B-A3B, con un componente `PLE-Q4_0.gguf` en RAM del host.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Contexto | Licencia | Estado |
-|---|---|---|---|---|
-| `zenlm/zen5-mini-gguf` | Staging heredado | No disponible | Apache-2.0 | Retirado (superseded) |
-| `zenlm/zen5` | Release verificada con `eval_report.json` | No disponible | Apache-2.0 | Canonica, recomendada por el autor |
-| `zenlm/zen6-mlx` / `zenlm/zen6-nano` | Releases verificadas | No disponible | Apache-2.0 | Canonicas |
-| `zenlm/zen7-mini-35b-a3b-GGUF` / `zenlm/zen7-35b-a3b` | Generacion actual; el nombre indica 35B con 3B activos | No disponible | Apache-2.0 | Canonicas |
+| Modelo | Parametros | Contexto | Estado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Zen 5 Mini · GGUF (este listado) | No disponible | No disponible | Sin pesos (0 B) | Apache-2.0 | Solo documentacion |
+| Zen 5 Nano 9B (`zenlm/zen5`) | 9B (Nano) | No disponible | Pesos MLX 4-bit, 9,39 GB, SEI v1.0 25,51 | Apache-2.0 | Descargable |
+| Zen 7 Mini 35B-A3B GGUF | 35B-A3B (MoE) | No disponible | GGUF `PTQ1_0` 1,75 bpw, 10,35 GB core | Apache-2.0 | Descargable |
+| Zen 6 Mini (`zenlm/zen6-gguf`) | 27B denso en la linea Zen 6 | No disponible | GGUF | Apache-2.0 | Descargable |
 
-Todos los datos de parametros y contexto de la comparativa se toman exclusivamente de los nombres de repositorio y de la model card; el resto de especificaciones no esta disponible publicamente en la informacion suministrada.
+La comparativa se limita a la propia familia Zen porque la informacion proporcionada no incluye modelos de terceros con los que contrastar parametros y rendimiento. El dato diferenciador de este listado frente al resto es precisamente la ausencia de pesos.
 
 ## Limitaciones y advertencias
 
-- El repositorio esta marcado como `superseded` y los artefactos GGUF de terceros han sido retirados segun la propia model card: cualquier descarga puede estar incompleta o corresponder a contenido no verificado.
-- El repo ocupa 138,3 GB, lo que sugiere la presencia de artefactos legados no documentados; no hay garantia de procedencia ni de integridad de cada archivo.
-- Sin idiomas, parametros, contexto ni informe de evaluacion no es posible auditar sesgos, alucinacion, calidad multilingue ni idoneidad para produccion.
-- Aunque la licencia declarada es Apache-2.0, el autor retira los artefactos de terceros precisamente por dudas sobre su conformidad con esa licencia; no se recomienda su uso comercial mientras existan las releases canonicas verificadas.
-- No se debe integrar este ID en nuevos despliegues; la ruta soportada es `zenlm/zen5`, `zenlm/zen6-mlx`, `zenlm/zen6-nano`, `zenlm/zen7-mini-35b-a3b-GGUF` o `zenlm/zen7-35b-a3b`.
+- **No es un modelo ejecutable:** la revision actual contiene 0 B de pesos `.gguf`; no puede cargarse en llama.cpp, Ollama, vLLM ni en ningun runtime compatible con GGUF.
+- **Riesgo de consumo inutil de almacenamiento:** el repositorio ocupa 138,3 GB; una descarga automatizada en un pipeline de CI/CD consumiria ese espacio sin aportar un modelo funcional.
+- **Referencia upstream incompleta:** MiniMax-M2.5 se cita como referencia en `NOTICE`, sin detallar condiciones de uso asociadas ni el alcance de la derivacion.
+- **Sin datos de idioma, contexto ni sesgo:** no hay informacion sobre idiomas soportados, ventana de contexto, sesgos conocidos ni tasas de alucinacion.
+- **Sin benchmarks ni recibos:** no existe recibo `hanzo-gate` ni evaluacion publicada para esta especificacion, por lo que no puede acreditarse calidad de inferencia.
+- **Licencia Apache-2.0 sin restricciones comerciales explicitas**, pero las atribuciones del upstream deben revisarse en el archivo `NOTICE` antes de un uso comercial derivado.
+- **Estado cambiante:** el autor indica que los pesos se publicaran tras completar la alineacion BF16 y la verificacion independiente, de modo que la ficha debe revalidarse si el repositorio se actualiza.
 
 ## Enlaces
 
-- Repositorio: https://huggingface.co/zenlm/zen5-mini-gguf
-- Zen 5 verificado Apache-2.0: https://huggingface.co/zenlm/zen5
-- Zen 6 (MLX): https://huggingface.co/zenlm/zen6-mlx
-- Zen 6 (nano): https://huggingface.co/zenlm/zen6-nano
-- Zen 7 (GGUF): https://huggingface.co/zenlm/zen7-mini-35b-a3b-GGUF
-- Zen 7: https://huggingface.co/zenlm/zen7-35b-a3b
+- Repositorio Hugging Face: https://huggingface.co/zenlm/zen5-mini-gguf
+- Zen LM: https://zenlm.io
+- Modelos: https://zenlm.io/models
+- Documentacion: https://docs.hanzo.ai/docs/models/zen
+- Investigacion: https://zenlm.io/research
+- Blog: https://zenlm.io/blog
+- Papers: https://papers.hanzo.ai
+- Coleccion Zen 5: https://huggingface.co/collections/zenlm/zen-5-compact-reasoning-with-nano
+- Zen 5 Nano 9B: https://huggingface.co/zenlm/zen5
+- Zen 6 GGUF: https://huggingface.co/zenlm/zen6-gguf
+- Zen 7 Mini 35B-A3B GGUF: https://huggingface.co/zenlm/zen7-mini-35b-a3b-GGUF
 - Hanzo AI: https://hanzo.ai
 - Zoo Labs Foundation: https://zoo.ngo
+- HIP-0311 / HIP-0300: https://hips.hanzo.ai
+- Zen 8 (vista previa privada): https://zenlm.io/zen8

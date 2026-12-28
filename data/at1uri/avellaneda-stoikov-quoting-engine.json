@@ -1,0 +1,70 @@
+{
+  "schema": 2,
+  "id": "At1uri/avellaneda-stoikov-quoting-engine",
+  "slug": "at1uri-avellaneda-stoikov-quoting-engine",
+  "author": "At1uri",
+  "url": "https://huggingface.co/At1uri/avellaneda-stoikov-quoting-engine",
+  "created_at": "2026-12-28T04:10:31.000Z",
+  "updated_at": "2026-12-28T04:10:45.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "safetensors",
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "gated_residual_mlp",
+    "quantitative-finance",
+    "market-making",
+    "avellaneda-stoikov",
+    "hft",
+    "order-book",
+    "inventory-risk",
+    "institutional-trading",
+    "dataset:At1uri/avellaneda-stoikov-mm-benchmarks",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 5480,
+  "parameters_human": "5480",
+  "storage_bytes": 22816,
+  "storage_human": "22816 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Avellaneda-Stoikov Optimal Bid/Ask Offset Prediction",
+      "dataset": "At1uri/avellaneda-stoikov-mm-benchmarks",
+      "metric": "Mean OOS Pearson IC",
+      "value": 0.9993
+    },
+    {
+      "task": "Avellaneda-Stoikov Optimal Bid/Ask Offset Prediction",
+      "dataset": "At1uri/avellaneda-stoikov-mm-benchmarks",
+      "metric": "OOS MAE (bps)",
+      "value": 19.4875
+    },
+    {
+      "task": "Avellaneda-Stoikov Optimal Bid/Ask Offset Prediction",
+      "dataset": "At1uri/avellaneda-stoikov-mm-benchmarks",
+      "metric": "Long/Short Skew Direction Accuracy",
+      "value": 1
+    }
+  ],
+  "sources": []
+}

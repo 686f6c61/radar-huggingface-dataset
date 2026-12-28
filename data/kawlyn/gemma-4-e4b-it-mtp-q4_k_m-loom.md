@@ -2,102 +2,102 @@
 
 ## Resumen
 
-Gemma 4 E4B-it (Q4_K_M + MTP) — RX 9070 XT / 8 GB RX 9060 Loom Package es un paquete de inferencia publicado por Kawlyn (usuario de Hugging Face) para ejecutar Gemma 4 E4B-it en GPU AMD con la pila Loom (`hrx-loom v0.3.0`). No es un modelo reentrenado: los pesos proceden de `unsloth/gemma-4-E4B-it-GGUF`, revisión `bfc15c382204943c3a8fff0c750b94ae2364d7a3`, complementados con un borrador de decodificación especulativa MTP (`mtp-gemma-4-E4B-it.gguf`, 98,7 MB).
+Gemma 4 E4B-it es un modelo multimodal de Google (etiqueta `gemma4`) del que esta ficha empaqueta una variante cuantizada en GGUF (`Q4_K_M`) junto con el módulo de visión `mmproj-F16.gguf` y un borrador MTP (`mtp-gemma-4-E4B-it.gguf`, en Q8_0) para decodificación especulativa con profundidad 3. El paquete lo distribuye Kawlyn bajo el ecosistema `hrx-loom` (`loom-serve` y Lemonade Server), orientado específicamente a GPU AMD RDNA4: RX 9070 XT (16 GB) y RX 9060 (8 GB, `gfx1201`).
 
-El paquete resuelve un problema de ingeniería concreto: la inferencia de un modelo de 4B en cuantización Q4_K_M (4,98 GB) sobre GPU RDNA4 (gfx1201) con decodificación especulativa nativa (MTP, `draft_depth=3`) y streaming PLE. Incluye presets verificados para tarjetas de 16 GB (`chat-16gb`, contexto de 32K) y de 8 GB (`chat-8gb`, contexto de 8K), lo que permite desplegar el modelo tanto en RX 9070 XT como en RX 9060.
+El problema que resuelve es doble: por un lado, ofrece una ruta de inferencia local de un modelo con visión sobre hardware AMD sin depender de ROCm/llama.cpp; por otro, explota el MTP (multi-token prediction) incluido en el modelo base para multiplicar el throughput de decodificación. Según las mediciones publicadas por el autor, el paquete alcanza 199-281 tok/s de decodificación, 9,7K tok/s de prefill, 16,9 ms de TTFT y aproximadamente 0,7-0,8 s por pregunta sobre imagen en una RX 9070 XT.
 
-Su relevancia actual es operativa: el autor reporta en RX 9070 XT entre 97 y 281 tok/s de decodificación y hasta 9,7K tok/s de prefill, frente a `llama.cpp` ROCm `b12973` con `draft-mtp`. Es un artefacto de empaquetado y optimización, no un lanzamiento de modelo nuevo, y así debe evaluarse.
+El paquete está pensado para usuarios que quieran ejecutar un modelo multimodal de 4B con contexto de hasta 32K en GPU de gama media-alta de AMD, con presets verificados tanto para 16 GB como para 8 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Gemma 4) via runtime Loom; decodificacion especulativa MTP |
-| Parametros totales | 4B (designacion E4B del modelo base) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 32K (`chat-16gb`) / 8K (`chat-8gb`) |
-| Tipos de cuantizacion | Q4_K_M (pesos principales) + Q8_0 (borrador MTP) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (4,98 GB + 98,7 MB de borrador MTP) |
+| Arquitectura | Transformer multimodal (texto + visión, proyector `gemma4v`) con cabezas MTP para decodificación especulativa |
+| Parametros totales | No disponible de forma explícita; el nombre E4B sugiere un modelo de ~4B efectivos |
+| Parametros activos | No disponible (no se confirma si es MoE) |
+| Longitud de contexto | 32K en el preset `chat-16gb`; 8K (8192) en el preset `chat-8gb` |
+| Tipos de cuantizacion | GGUF `Q4_K_M` para el modelo principal; `Q8_0` para el borrador MTP; `F16` para el proyector de visión (`mmproj-F16.gguf`) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (pesos principales, MTP y `mmproj`) |
+
+Tamaños de fichero publicados: `gemma-4-E4B-it-Q4_K_M.gguf` 4.977.171.584 B; `mtp-gemma-4-E4B-it.gguf` 98.653.248 B; `mmproj-F16.gguf` 990.372.672 B. Los pesos se descargan de `unsloth/gemma-4-E4B-it-GGUF` en la revisión `bfc15c382204943c3a8fff0c750b94ae2364d7a3`, con hashes SHA-256 indicados en la model card.
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Gemma 4 E4B-it, publicado por Google, en su variante instruct y en cuantizacion Q4_K_M producida por Unsloth. Sobre ese material, este repositorio aporta una capa de ejecución: la librería `hrx-loom`, el servidor `loom-serve` y el preset de configuración para GPUs AMD RDNA4 (gfx1201). No se documentan en la información disponible datos de entrenamiento, número de tokens, composición del dataset ni etapas de RLHF/DPO, ya que son atribuibles al modelo base y quedan fuera del alcance de esta ficha.
+No se detallan en la información disponible los datos de entrenamiento del modelo base (número de tokens, composición del dataset, etapas de RLHF/DPO). Sí se indica que Gemma 4 E4B-it es un modelo multimodal de texto e imagen (`pipeline_tag: image-text-to-text`) con un proyector de visión identificado como `gemma4v` (fichero `mmproj-F16.gguf`).
 
-La innovación técnica relevante es la decodificación especulativa multi-token prediction (MTP) con `draft_depth=3`, es decir, un borrador Q8_0 de 98,7 MB que propone hasta tres tokens por paso y que el modelo principal verifica. Se acompaña de streaming PLE y de parámetros de memoria explícitos (`memory_bytes`, `state_slab_bytes=4mib`, `weight_slab_bytes=64mib`, `completion_spin_ns=4294967295`, `workers=8`). El preset de 8 GB ajusta contexto, filas y buffer (`ctx=8192, rows=1, pf=512, d=3`).
+En el plano de inferencia, el paquete añade tres optimizaciones del runtime Loom (`hrx-loom v0.3.0`): decodificación especulativa con MTP (`draft_depth=3`), streaming de embeddings de posición (PLE streaming) y proceso multimodal mediante el proyector `mmproj-F16`. El borrador MTP va en Q8_0 (98,6 MB), separado de los pesos Q4_K_M, y la carga se configura con slabs de memoria (`state_slab_bytes=4mib`, `weight_slab_bytes=64mib`) y un número de workers de 8.
 
 ## Capacidades
 
-- Generación de texto en modo conversacional (variante instruct) y completado de prompts.
-- Decodificación especulativa con MTP y profundidad de borrador configurable (`d`).
-- Streaming PLE, orientado a reducir latencia percibida en el primer token.
-- Servidor HTTP compatible con clientes tipo OpenAI mediante `loom-serve` (`--listen=127.0.0.1:8080`).
-- Integración con Lemonade Server mediante `lemonade pull`.
-- Despliegue declarativo por presets (`chat-16gb`, `chat-8gb`) con límites de memoria acotados.
-- Soporte de tool calling, agentes y razonamiento extenso: **no disponible en la información proporcionada**.
+- Generación de texto y razonamiento en un modelo de tamaño E4B (4B efectivos según la nomenclatura).
+- Visión: entrada de imagen más texto (`image-text-to-text`), con proyector `gemma4v` en F16.
+- Decodificación especulativa nativa mediante MTP con profundidad de borrador 3.
+- Ejecución local en GPU AMD RDNA4 (RX 9070 XT y RX 9060, arquitectura `gfx1201`).
+- Soporte de dos presets de memoria/contexto: `chat-16gb` (32K) y `chat-8gb` (8K).
+- Servido como API HTTP local: `loom-serve` en `127.0.0.1:8080`, o integración con Lemonade Server.
+- Tool calling, capacidades de agente, razonamiento multi-paso y listado de idiomas: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Servido local en estaciones de trabajo con RX 9070 XT: con `chat-16gb` (contexto de 32K) y `memory_bytes=15000000000`, el modelo ofrece hasta 281 tok/s en generación de código y 16,9 ms de TTFT en prompts cortos, adecuado para asistentes de edición locales.
-- Despliegue en GPUs de 8 GB (RX 9060): con `chat-8gb` y `memory_bytes=7500000000` se obtiene un contexto de 8192 tokens dentro del presupuesto de VRAM, útil para asistentes de documentación y resúmenes de tamaño medio.
-- Asistente de programación con prefill intensivo: el caso `code` reporta 1629,5 tok/s de prefill y 280,5 tok/s de decodificación, lo que reduce la espera al procesar repositorios o archivos largos.
-- Procesado por lotes de documentos de hasta 8K tokens: el caso `8k_pp` sostiene 8500,2 tok/s de prefill y 828,4 ms de TTFT, viable para resumen y clasificación en cola.
-- Retroalimentación interactiva de baja latencia (`short`: 16,9 ms de TTFT): chats con turnos cortos donde el tiempo hasta el primer token domina la experiencia.
-- Servido compatible con API en local: `loom-serve --listen=127.0.0.1:8080 --workers=8` permite conectar aplicaciones y agentes propios a un endpoint HTTP sin depender de la nube.
-- Evaluación comparativa de stacks de inferencia AMD: las métricas publicadas frente a `llama.cpp` ROCm `b12973` sirven para elegir runtime en despliegue propio, no para produccion sin validacion (ver advertencias).
+- Asistente local con visión para escritorio: el preset `chat-16gb` con 32K de contexto permite mantener conversaciones largas con imágenes (capturas, documentos escaneados) sin salir del equipo, con latencia de imagen de ~0,7-0,8 s.
+- Preguntas y respuestas sobre capturas de pantalla o diagramas: con 16,9 ms de TTFT y ~0,7-0,8 s por consulta de imagen, es apto para un flujo interactivo de revisión visual repetida.
+- Generación de código asistida en local: el caso `code` del benchmark reporta 280,5 tok/s de decodificación y 1.629,5 tok/s de prefill en RX 9070 XT, por encima del `llama-mtp` de referencia (147,7 tok/s dec / 781 tok/s pp).
+- Procesamiento por lotes de documentos largos: el prefill de 8K alcanza 9.698 tok/s en `8k_dec` y 8.500 tok/s en `8k_pp`, adecuado para ingerir contexto extenso antes de responder.
+- Servidor de inferencia local multiusuario ligero: `--workers=8` con API HTTP permite atender varias peticiones concurrentes de un equipo pequeño sin coste de nube.
+- Despliegue en equipos con GPU de 8 GB: el preset `chat-8gb` (`ctx=8192, rows=1, pf=512, d=3`, `memory_bytes=7500000000`) cubre tarjetas como RX 9060 con visión verificada en 0,73 s.
+- Sustitución de `llama.cpp` en entornos ROCm/AMD: el benchmark comparativo muestra mejoras de 2-4x en decodificación y 7-15x en prefill frente a `llama.cpp` ROCm b12973 con `draft-mtp`.
 
 ## Benchmarks y rendimiento
 
-Métricas publicadas por el autor en RX 9070 XT (Loom MTP `d=3` frente a `llama.cpp` ROCm `b12973` con `draft-mtp`):
+Tabla comparativa publicada en la model card, RX 9070 XT, Loom MTP `d=3` frente a `llama.cpp` ROCm b12973 con `draft-mtp`:
 
-| Caso | TTFT Loom (ms) | TTFT llama (ms) | Dec Loom (tok/s) | Dec llama (tok/s) | Prefill Loom (tok/s) | Prefill llama (tok/s) |
-|---|---:|---:|---:|---:|---:|---:|
-| `short` | 16,9 | 177,7 | 97,1 | 28,7 | 1242,4 | 118,2 |
-| `essay` | 17,6 | 595,7 | 198,7 | 93,7 | 1588,0 | 47,0 |
-| `code` | 20,9 | 43,5 | 280,5 | 147,7 | 1629,5 | 781,0 |
-| `1k_pp` | 120,6 | 184,9 | 178,5 | 93,1 | 8469,3 | 5522,8 |
-| `2k_dec` | 222,8 | 337,4 | 172,4 | 83,4 | 9122,9 | 6024,9 |
-| `8k_pp` | 943,6 | 1223,1 | 138,0 | 74,4 | 8500,2 | 6558,1 |
-| `8k_dec` | 828,4 | 1155,7 | 183,6 | 93,1 | 9698,3 | 6951,8 |
+| Caso | Loom TTFT (ms) | llama-mtp TTFT (ms) | Loom dec (tok/s) | llama-mtp dec (tok/s) | Loom pp (tok/s) | llama-mtp pp (tok/s) |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `short` | 16,9 | 177,7 | 97,1 | 28,7 | 1.242,4 | 118,2 |
+| `essay` | 17,6 | 595,7 | 198,7 | 93,7 | 1.588,0 | 47,0 |
+| `code` | 20,9 | 43,5 | 280,5 | 147,7 | 1.629,5 | 781,0 |
+| `1k_pp` | 120,6 | 184,9 | 178,5 | 93,1 | 8.469,3 | 5.522,8 |
+| `2k_dec` | 222,8 | 337,4 | 172,4 | 83,4 | 9.122,9 | 6.024,9 |
+| `8k_pp` | 943,6 | 1.223,1 | 138,0 | 74,4 | 8.500,2 | 6.558,1 |
+| `8k_dec` | 828,4 | 1.155,7 | 183,6 | 93,1 | 9.698,3 | 6.951,8 |
 
-No se han publicado resultados de benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K ni similares) en la información disponible; los datos anteriores miden rendimiento de inferencia, no calidad.
 
 ## Requisitos de hardware
 
-- VRAM: pesos de 4,98 GB (Q4_K_M) más 98,7 MB de borrador MTP; el preset de 16 GB fija `memory_bytes=15000000000` y el de 8 GB `memory_bytes=7500000000`.
-- GPU objetivo: AMD RDNA4 / gfx1201, en concreto RX 9070 XT y RX 9060; `llama.cpp` ROCm sirve como referencia comparativa.
-- No cabe en GPUs consumer de NVIDIA de forma documentada en esta ficha: no hay presets publicados para CUDA.
-- Opciones de despliegue: `loom-serve` standalone (`--model=./model.json --preset=chat-16gb --device='amdgpu://?completion_spin_ns=4294967295' --memory_bytes=15000000000 --state_slab_bytes=4mib --weight_slab_bytes=64mib --listen=127.0.0.1:8080 --workers=8`) y Lemonade Server (`lemonade pull Kawlyn/gemma-4-e4b-it-mtp-q4_k_m-loom`). vLLM, llama.cpp y Ollama no aparecen como opciones documentadas del paquete.
-- Latencia y throughput: según las métricas del apartado anterior (16,9 ms de TTFT en `short`, 97,1 a 280,5 tok/s de decodificación, hasta 9698,3 tok/s de prefill). No hay datos de latencia para RX 9060.
+- RX 9070 XT (16 GB): preset recomendado `chat-16gb`, contexto de 32K, `memory_bytes=15000000000`.
+- RX 9060 (8 GB): preset `chat-8gb`, contexto 8192, `rows=1`, `pf=512`, `d=3`, `memory_bytes=7500000000`; visión verificada a 0,73 s.
+- Tamaño de pesos en disco: ~6,1 GB sumando Q4_K_M (~4,98 GB), MTP (~98 MB) y `mmproj-F16` (~990 MB).
+- Arquitectura objetivo: RDNA4, `gfx1201` (tags `rx-9070-xt`, `rx-9060`).
+- Opciones de despliegue: `loom-serve` standalone (escucha en 127.0.0.1:8080, `--workers=8`) o Lemonade Server mediante `lemonade pull Kawlyn/gemma-4-e4b-it-mtp-q4_k_m-loom`.
+- Dispositivo: `amdgpu://?completion_spin_ns=4294967295`, con slabs de memoria configurables (`state_slab_bytes=4mib`, `weight_slab_bytes=64mib`).
+- Compatibilidad con vLLM, llama.cpp, Ollama, TGI, o GPUs NVIDIA/A100/H100/RTX: no disponible para este paquete concreto; la comparativa del autor usa llama.cpp ROCm como referencia, no como formato de este paquete.
+- Throughput y latencia: ver tabla de benchmarks (TTFT mínimo de 16,9 ms; decodificación de 97,1 a 280,5 tok/s; prefill de 1.242 a 9.698 tok/s según caso y longitud de contexto).
 
 ## Comparativa con modelos similares
 
-| Aspecto | Gemma 4 E4B-it Loom (Q4_K_M + MTP) | `unsloth/gemma-4-E4B-it-GGUF` (multiples cuants) | `llama.cpp` ROCm `b12973` con `draft-mtp` |
-|---|---|---|---|
-| Parametros | 4B | 4B | 4B (mismos pesos) |
-| Cuantizacion | Q4_K_M + MTP Q8_0 | Q2_K a Q8_0 | la que admite llama.cpp |
-| Contexto | 32K / 8K por preset | segun runtime | segun runtime (se ha usado hasta 8K) |
-| Throughput (RX 9070 XT) | 97,1–280,5 tok/s dec | no disponible | 28,7–147,7 tok/s dec |
-| Prefill (RX 9070 XT) | 1242,4–9698,3 tok/s | no disponible | 47,0–6951,8 tok/s |
-| Licencia | apache-2.0 | apache-2.0 | no aplica (motor) |
-| Disponibilidad | repo HF de Kawlyn, `loom-serve`, Lemonade | Hugging Face | proyecto llama.cpp |
+| Modelo | Tamaño | Contexto | Rendimiento (RX 9070 XT, casos compartidos) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este paquete (Gemma 4 E4B-it Q4_K_M + MTP, Loom) | ~4B efectivos (E4B) | 32K (16 GB) / 8K (8 GB) | dec 97-281 tok/s; pp 1.242-9.698 tok/s; TTFT 16,9-943,6 ms | Apache 2.0 | Hugging Face + Lemonade + `loom-serve` |
+| `llama.cpp` ROCm b12973 con `draft-mtp` | mismos pesos Q4_K_M | no disponible | dec 28,7-147,7 tok/s; pp 47-6.951 tok/s; TTFT 43,5-1.223,1 ms | Apache 2.0 (modelo base) | llama.cpp |
+| `unsloth/gemma-4-E4B-it-GGUF` | mismos pesos Q4_K_M | no disponible | no disponible | Apache 2.0 | Hugging Face (fuente de pesos) |
 
-La comparativa es de stacks de inferencia, no de modelos distintos: los tres comparten los mismos pesos. No hay modelos alternativos de arquitectura comparable en la información disponible.
+Alternativas de terceros del mismo tamaño o tarea (otras familias multimodales de ~4B) no se han incluido en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo de empaquetado, no de entrenamiento: cualquier mérito del modelo subyacente (Gemma 4 E4B-it) proviene de Google y Unsloth, y cualquier fallo de calidad recae en los mismos pesos.
-- Las métricas son de plataforma específica: RX 9070 XT, `hrx-loom v0.3.0`, `draft_depth=3`, con `completion_spin_ns=4294967295` (sondeo de CPU ocupado). No representan comportamientos en GPU NVIDIA ni en configuraciones distintas.
-- No se publican datos de benchmarks de calidad ni estimaciones de VRAM para el preset de 8 GB, solo para RX 9070 XT.
-- La interfaz de `hrx-loom` es propia y de una versión concreta: `loom-serve` requiere `model.json` generado por el propio flujo (`--model=./model.json`), lo que introduce dependencia de este formato.
-- El paquete descarga los pesos reales desde otra revisión (`bfc15c382204943c3a8fff0c750b94ae2364d7a3`), por lo que `hf download` necesita ese hash y una conexión activa incluso con el repo localizado.
-- Se desconoce el tratamiento de tool calling, agentes, sesgos o riesgo de alucinación: la documentación no los aborda y deben verificarse contra la model card original de Gemma 4.
-- Licencia `apache-2.0` declarada, sin condiciones adicionales visibles en la información disponible.
-- Cualquier uso en producción requiere validación propia de calidad (evaluaciones internas), porque el paquete acredita velocidad, no precisión.
+- La model card no documenta sesgos, riesgo de alucinación ni idiomas soportados; estos aspectos no se pueden verificar con las fuentes disponibles.
+- El paquete está validado solo sobre GPU AMD RDNA4 (RX 9070 XT y RX 9060, `gfx1201`); no se ha verificado su funcionamiento en NVIDIA, Apple Silicon u otros runtimes.
+- El contexto efectivo depende del preset: 32K en `chat-16gb` y 8192 en `chat-8gb`. Forzar más contexto en la tarjeta de 8 GB no está soportado según la configuración publicada.
+- El repositorio declara tamaño 0.0 GB y 30 descargas con 0 likes: es un empaquetado de configuración raro, no un almacenamiento de pesos; los pesos se descargan de `unsloth/gemma-4-E4B-it-GGUF` en una revisión fija. Conviene verificar el SHA-256 de los tres ficheros.
+- Q4_K_M y `mmproj-F16` implican cuantización del modelo principal y proyector sin cuantizar; el uso de borrador MTP en Q8_0 introduce dependencia de que el runtime soporte `draft_depth`. Sin él, no debe esperarse el throughput de la tabla.
+- Los resultados de benchmark corresponden al entorno del autor (Lemonade/Loom v0.3.0, RX 9070 XT, 15 GB de `memory_bytes`); no son comparaciones de calidad del modelo.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base de Google (Gemma 4) en su propia publicación, que no se detalla aquí.
 
 ## Enlaces
 
-- Repo en Hugging Face: https://huggingface.co/Kawlyn/gemma-4-e4b-it-mtp-q4_k_m-loom
+- Modelo en Hugging Face: https://huggingface.co/Kawlyn/gemma-4-e4b-it-mtp-q4_k_m-loom
 - Modelo base (pesos): https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF (revisión `bfc15c382204943c3a8fff0c750b94ae2364d7a3`)
-- Repositorio y dashboard interactivo: https://kawlyn.github.io/rx9070xt-loom-models/
+- Benchmarks interactivos y reporte: https://lemoncream.paniclab.org/

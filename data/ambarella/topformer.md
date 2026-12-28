@@ -2,89 +2,99 @@
 
 ## Resumen
 
-TopFormer es un backbone de visión artificial diseñado específicamente para dispositivos móviles y sistemas embebidos. Lo desarrolla Ambarella, fabricante de SoCs de visión por computador, y se publica en Hugging Face como una implementación optimizada del modelo original presentado en el paper "TopFormer: Token Pyramid Transformer for Mobile Vision" (arXiv:2204.05525). El modelo introduce un transformer de pirámide de tokens que fusiona progresivamente representaciones locales y globales, logrando un equilibrio entre precisión y eficiencia computacional.
+TopFormer-B es una variante del modelo TopFormer (Token Pyramid Transformer), una arquitectura de vision por computador disenada para dispositivos moviles y de borde (edge). El modelo original fue desarrollado por el grupo hustvl y ha sido empaquetado y optimizado por Ambarella para su despliegue en sus chips de procesamiento de imagen y vision (N1-655, X7, CV7, CV72 y CV75). Su objetivo es ofrecer un equilibrio entre precision y eficiencia computacional en tareas de clasificacion de imagenes y como backbone para tareas downstream.
 
-La variante publicada en este repositorio es TopFormer-B (Base), con resolución de entrada 3x512x512. El modelo se distribuye principalmente como artefactos binarios compilados para los distintos SoCs de Ambarella (N1-655, X7, CV7, CV72 y CV75), lo que refleja su orientación a despliegue en hardware de borde más que a investigación genérica. No se trata de un modelo de lenguaje ni de un modelo multimodal generativo: es un backbone de visión para clasificación de imágenes y tareas downstream como segmentación o detección.
+La relevancia actual del modelo radica en su enfoque de piramide de tokens, que fusiona progresivamente representaciones locales y globales manteniendo un coste computacional bajo. Esto lo hace adecuado para aplicaciones en tiempo real con restricciones de latencia y consumo energetico, como camaras inteligentes, sistemas de vigilancia y dispositivos IoT.
 
-Su relevancia actual radica en la creciente demanda de modelos de visión ligeros que puedan ejecutarse en cámaras inteligentes, drones y dispositivos IoT con presupuesto energético y de cómputo muy limitado. La disponibilidad de binarios precompilados para el SDK Cooper de Ambarella facilita la integración en producción, aunque limita su uso fuera del ecosistema del fabricante.
+El repositorio de Hugging Face contiene pesos optimizados para el SDK Cooper de Ambarella en dos variantes de compresion (Amba_optimized y Activation_fp16) para cada uno de los cinco dispositivos soportados. La resolucion de entrada de referencia es 3x512x512 y el peso original corresponde al checkpoint TopFormer-B_512x512_4x8_160k entrenado con 160k iteraciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de pirámide de tokens (token pyramid transformer) para visión |
+| Arquitectura | Token Pyramid Transformer (vision transformer jerarquico) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; resolución de entrada 3x512x512) |
-| Tipos de cuantizacion | Amba_optimized y Activation_fp16 (variantes de compresión propietarias) |
-| Idiomas soportados | no disponible (modelo de visión, no lingüístico) |
+| Longitud de contexto | no aplica (modelo de vision, resolucion 512x512) |
+| Tipos de cuantizacion | Amba_optimized, Activation_fp16 |
+| Idiomas soportados | no aplica (modelo de vision) |
 | Licencia | no disponible |
-| Formato de pesos | binarios compilados (.bin) para SoCs Ambarella; pesos PyTorch originales referenciados externamente |
+| Formato de pesos | .bin (formato propietario Ambarella); pesos PyTorch originales en el enlace externo |
 
 ## Arquitectura y entrenamiento
 
-TopFormer emplea una arquitectura de transformer con pirámide de tokens que procesa la imagen de entrada a múltiples escalas, fusionando información local (alta resolución, bajo nivel semántico) con información global (baja resolución, alto nivel semántico) de forma progresiva. Esta jerarquía permite capturar tanto detalles finos como contexto global sin el coste cuadrático de un transformer de visión estándar sobre resoluciones altas, lo que resulta clave para su despliegue en dispositivos de borde.
+TopFormer emplea una arquitectura de transformer de piramide de tokens que procesa imagenes a distintas escalas. A diferencia de los Vision Transformers clasicos que operan sobre una unica resolucion, TopFormer construye una piramide de tokens donde la informacion local y global se combina de forma progresiva. Esto permite capturar tanto detalles finos como contexto semantico amplio con un coste computacional reducido, lo que resulta adecuado para hardware con recursos limitados.
 
-El modelo original fue entrenado sobre el conjunto de datos ImageNet (según el paper de referencia) y se presenta como backbone para clasificación y tareas downstream. La variante publicada por Ambarella corresponde a los pesos TopFormer-B_512x512_4x8_160k, es decir, entrenados con resolución 512x512, batch 4x8 y 160k iteraciones. No se dispone en la información proporcionada de detalles sobre composición exacta del dataset, uso de RLHF/DPO (no aplicable en visión) ni innovaciones adicionales más allá de la pirámide de tokens.
+El checkpoint de referencia es TopFormer-B_512x512_4x8_160k, entrenado con 160k iteraciones a una resolucion de 512x512. El modelo esta pensado para clasificacion de imagenes y como backbone para tareas downstream (segmentacion, deteccion, etc.). No se dispone en la informacion proporcionada de detalles sobre la composicion del dataset, el numero de tokens de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO, ya que se trata de un modelo de vision y no de lenguaje.
+
+Los pesos incluidos en el repositorio han sido optimizados por Ambarella para su SDK Cooper (version 3.0.0) y Cooper Foundry (version 3.0), con dos esquemas de compresion: Amba_optimized (optimizacion propietaria de Ambarella) y Activation_fp16 (activaciones en fp16).
 
 ## Capacidades
 
-- Clasificación de imágenes: el modelo está diseñado como backbone para clasificación en dispositivos móviles y de borde.
-- Extracción de características multiescala: la pirámide de tokens produce representaciones a varias resoluciones, útiles como backbone para segmentación semántica y detección.
-- Inferencia de baja latencia: optimizado para eficiencia energética y computacional en SoCs Ambarella.
-- Despliegue en hardware específico: binarios precompilados para N1-655, X7, CV7, CV72 y CV75 con SDK Cooper 2.5.4 y Cooper Foundry 2.3.
-- No soporta tool calling, function calling, agentes, razonamiento multi-step ni capacidades multilingües, al no ser un modelo de lenguaje.
-- No dispone de modo thinking, visión generativa, audio ni otras capacidades generativas.
+- Clasificacion de imagenes a resolucion 512x512.
+- Actua como backbone para tareas downstream de vision por computador (segmentacion, deteccion, etc.).
+- Optimizado para inferencia en hardware de borde con restricciones de latencia y consumo energetico.
+- Compatible con los chips de Ambarella N1-655, X7, CV7, CV72 y CV75 mediante el SDK Cooper.
+- No soporta generacion de texto, codigo, matematicas ni capacidades linguisticas (es un modelo puramente de vision).
+- No dispone de soporte de tool calling, agentes ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Cámaras de vigilancia inteligente: el modelo puede ejecutarse en el SoC CV72 o CV75 de Ambarella para clasificar escenas y detectar objetos en tiempo real, aprovechando los binarios Amba_optimized y el bajo consumo del hardware.
-- Drones y robots de inspección: como backbone ligero, permite procesar imágenes a bordo en el SoC N1-655 sin necesidad de enviar datos a la nube, reduciendo latencia y ancho de banda.
-- Segmentación semántica en automoción: la pirámide de tokens proporciona características multiescala adecuadas para distinguir carreteras, peatones y señalización en sistemas ADAS embebidos.
-- Clasificación de imágenes en IoT industrial: integrado mediante Cooper SDK, permite inspección visual de calidad en líneas de producción con hardware de bajo coste.
-- Backbone para modelos downstream personalizados: los pesos PyTorch originales pueden servir como punto de partida para fine-tuning en tareas de visión específicas antes de compilar para el hardware objetivo.
-- Procesamiento de vídeo en el borde: al ser un modelo convolucional-transformer ligero, puede encadenarse con detectores o trackers para analítica de vídeo en directo en dispositivos con presupuesto energético restringido.
+- Clasificacion de imagenes en camaras de vigilancia: el modelo procesa fotogramas a 512x512 y clasifica escenas o objetos en tiempo real directamente en el chip Ambarella, evitando el envio de video a la nube y reduciendo la latencia y el ancho de banda.
+- Backbone para segmentacion en dispositivos IoT: al ser un transformer jerarquico ligero, puede usarse como extractor de caracteristicas para modelos de segmentacion semantica en dispositivos con recursos limitados.
+- Sistemas de vision para automocion: los chips CV7, CV72 y CV75 de Ambarella estan orientados a aplicaciones de automocion y seguridad, donde TopFormer-B puede ejecutar tareas de percepcion con bajo consumo.
+- Deteccion de objetos en tiempo real en camaras inteligentes: con resolucion 512x512 y pesos optimizados, el modelo permite inferencia de baja latencia en hardware embebido sin necesidad de GPU.
+- Procesamiento de imagen en el borde para aplicaciones industriales: inspeccion de calidad o monitorizacion de entornos donde no hay conectividad a la nube y se requiere clasificacion local.
+- Investigacion en eficiencia de transformers de vision: el modelo sirve como referencia para estudiar el equilibrio precision-eficiencia en arquitecturas de piramide de tokens, con pesos originales disponibles para reproducir experimentos.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
+El paper original (arXiv:2204.05525) contiene resultados de referencia, pero no se han incluido en la informacion proporcionada para esta ficha.
+
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el modelo está pensado para ejecutarse en SoCs Ambarella, no en GPU convencionales.
-- GPU recomendadas: no aplica para el despliegue objetivo; para experimentación con los pesos PyTorch originales se requeriría una GPU compatible con PyTorch (no especificada).
-- Cabe en consumer GPU: no disponible; el modelo está optimizado para hardware de borde, no para GPU de consumo.
-- Opciones de despliegue: SDK Cooper 2.5.4 y Cooper Foundry 2.3 de Ambarella; los binarios están compilados para N1-655, X7, CV7, CV72 y CV75.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- El modelo esta disenado para ejecutarse en los chips de Ambarella N1-655, X7, CV7, CV72 y CV75, no en GPU de proposito general.
+- No se dispone de estimaciones de VRAM porque el despliegue objetivo es en hardware embebido especializado, no en GPU convencionales.
+- No hay informacion sobre si cabe en GPU de consumo (RTX 4090, etc.); los pesos son especificos del formato .bin de Ambarella y requieren el SDK Cooper para su ejecucion.
+- Opciones de despliegue: SDK Cooper 3.0.0 y Cooper Foundry 3.0 de Ambarella. No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje).
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto/Entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| TopFormer-B (este) | Transformer de pirámide de tokens para visión | no disponible | 3x512x512 | no disponible | Binarios Ambarella + pesos PyTorch referenciados |
-| MobileViT | Transformer híbrido para visión móvil | no disponible en esta ficha | variable | no disponible en esta ficha | Pesos públicos en repositorios de investigación |
-| MobileNetV3 | CNN ligera para visión móvil | no disponible en esta ficha | variable | no disponible en esta ficha | Ampliamente disponible |
-| EfficientViT | Transformer eficiente para visión | no disponible en esta ficha | variable | no disponible en esta ficha | Pesos públicos |
+| Modelo | Parametros | Contexto/Resolucion | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| TopFormer-B (Ambarella) | no disponible | 512x512 | no disponible | Hugging Face (pesos .bin para chips Ambarella) |
+| MobileViT | no disponible | variable | no disponible | Repositorios publicos |
+| EfficientFormer | no disponible | variable | no disponible | Repositorios publicos |
+| LeViT | no disponible | variable | no disponible | Repositorios publicos |
 
-No se dispone de datos comparativos de rendimiento en la información proporcionada para establecer una comparación cuantitativa fiable.
+No se dispone de datos suficientes en la informacion proporcionada para realizar una comparativa cuantitativa fiable con alternativas. Los modelos citados son arquitecturas de vision eficientes comparables en concepto, pero no se han incluido sus especificaciones en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se indica la licencia del modelo, lo que impide confirmar si el uso comercial está permitido; es imprescindible contactar con Ambarella antes de un despliegue en producción.
-- Dependencia de hardware propietario: los binarios publicados solo funcionan en SoCs Ambarella con el SDK Cooper, lo que limita la portabilidad a otros entornos.
-- Ausencia de model card completa: no se detallan sesgos, composición del dataset de entrenamiento ni métricas de evaluación.
-- Riesgo de alucinación no aplicable en el sentido lingüístico, pero sí existe riesgo de errores de clasificación en dominios alejados de la distribución de entrenamiento (ImageNet).
-- Contexto limitado a visión: no es un modelo de lenguaje ni multimodal generativo; no debe evaluarse con benchmarks de texto.
-- Idiomas no aplicables: al ser un modelo de visión, la cobertura lingüística no es relevante, pero tampoco se documenta el rendimiento en dominios visuales específicos (médico, satelital, etc.).
-- Escasez de documentación técnica: el repositorio tiene pocas descargas y likes, y la información sobre parámetros, entrenamiento y evaluación es mínima.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; es imprescindible verificar la licencia antes de usar el modelo en produccion.
+- Los pesos del repositorio estan en formato .bin propietario de Ambarella y requieren el SDK Cooper para su ejecucion; no son directamente utilizables en frameworks estandar como PyTorch o ONNX sin conversion.
+- El modelo es de vision exclusivamente; no soporta tareas de lenguaje, razonamiento simbolico ni generacion de texto.
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion (en el sentido de errores de clasificacion) ni limitaciones de dominio del entrenamiento.
+- La resolucion de entrada esta fijada en 512x512; entradas de otra resolucion pueden requerir redimensionado y afectar al rendimiento.
+- El repositorio tiene muy pocas descargas (46) y ningun like, lo que sugiere un uso limitado y poca validacion comunitaria.
+- No se han publicado benchmarks en la informacion disponible, por lo que no se puede verificar el rendimiento real frente a las afirmaciones de la model card.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Ambarella/TopFormer
+- Repositorio Hugging Face: https://huggingface.co/Ambarella/TopFormer
 - Paper original: https://arxiv.org/abs/2204.05525
 - Repositorio de referencia: https://github.com/hustvl/TopFormer
-- Pesos originales TopFormer-B_512x512_4x8_160k: https://drive.google.com/file/d/1m7CxYKWAyJzl5W3cj1vwsW4DfqAb_rqz/view?usp=sharing
-- Binario N1-655 Amba_optimized: https://huggingface.co/Ambarella/TopFormer/blob/main/n1-655_topformer_base_amba_optimized.bin
-- Binario X7 Amba_optimized: https://huggingface.co/Ambarella/TopFormer/blob/main/x7_topformer_base_amba_optimized.bin
-- Binario CV72 Amba_optimized: https://huggingface.co/Ambarella/TopFormer/blob/main/cv72_topformer_base_amba_optimized.bin
-- Binario CV75 Amba_optimized: https://huggingface.co/Ambarella/TopFormer/blob/main/cv75_topformer_base_amba_optimized.bin
+- Pesos originales: https://drive.google.com/file/d/1m7CxYKWAyJzl5W3cj1vwsW4DfqAb_rqz/view?usp=sharing
+- Pesos N1-655 Amba_optimized: https://huggingface.co/Ambarella/TopFormer/blob/main/n1-655_topformer_base_amba_optimized.bin
+- Pesos N1-655 Activation_fp16: https://huggingface.co/Ambarella/TopFormer/blob/main/n1-655_topformer_base_act16.bin
+- Pesos X7 Amba_optimized: https://huggingface.co/Ambarella/TopFormer/blob/main/x7_topformer_base_amba_optimized.bin
+- Pesos X7 Activation_fp16: https://huggingface.co/Ambarella/TopFormer/blob/main/x7_topformer_base_act16.bin
+- Pesos CV7 Amba_optimized: https://huggingface.co/Ambarella/TopFormer/blob/main/cv7_topformer_base_amba_optimized.bin
+- Pesos CV7 Activation_fp16: https://huggingface.co/Ambarella/TopFormer/blob/main/cv7_topformer_base_act16.bin
+- Pesos CV72 Amba_optimized: https://huggingface.co/Ambarella/TopFormer/blob/main/cv72_topformer_base_amba_optimized.bin
+- Pesos CV72 Activation_fp16: https://huggingface.co/Ambarella/TopFormer/blob/main/cv72_topformer_base_act16.bin
+- Pesos CV75 Amba_optimized: https://huggingface.co/Ambarella/TopFormer/blob/main/cv75_topformer_base_amba_optimized.bin
+- Pesos CV75 Activation_fp16: https://huggingface.co/Ambarella/TopFormer/blob/main/cv75_topformer_base_act16.bin

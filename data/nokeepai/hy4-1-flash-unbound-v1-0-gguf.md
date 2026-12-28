@@ -2,104 +2,97 @@
 
 ## Resumen
 
-Hy4.1-flash-Unbound-v1.0-GGUF es la distribucion cuantizada en formato GGUF del modelo Hy4.1-flash-Unbound-v1.0, publicado por nokeepai (nokeep labs) a partir del modelo Hy4.1-flash de Tencent. Se trata de una variante sin capa de seguridad reaplicada (etiquetada por el autor como «uncensored» y «abliterated») de un modelo multimodal de arquitectura MoE hibrida con 220.000 millones de parametros totales y 11.300 millones activos, disenada para inferencia local con llama.cpp.
+Hy4.1-flash-Unbound-v1.0-GGUF es una compilacion cuantizada en formato GGUF del modelo Hy4.1-flash-Unbound-v1.0, publicado por nokeep labs (nokeepai) el 24 de diciembre de 2026. Se trata de una variante "abliterated" (sin capa de rechazo) de Tencent Hy4.1-flash, un modelo MoE hibrido multimodal con vision de 220B parametros totales y 11,3B activos, desarrollado por Tencent y redistribuido bajo la licencia Tencent Hy v1.0. El modelo resuelve la necesidad de ejecutar localmente un MoE de gran tamano con capacidades de razonamiento, codigo, tool calling y vision, manteniendo el coste de computo acotado al activar solo una fraccion de sus expertos por token.
 
-La relevancia tecnica de esta publicacion reside en el motor de cuantizacion propietario Nokeep-Q (NKQ), que comprime las 62.976 matrices de expertos enrutados de las 41 capas MoE manteniendo prestaciones superiores al `llama.cpp --imatrix` estandar en un mismo tamano de archivo. El repositorio cubre una escalera completa de cuantizaciones, desde Q8_0 de referencia hasta IQ2_M para equipos de 64 GB, e incluye un proyector de vision `mmproj-BF16` y una tabla Engram de 63.500 millones de parametros separada en un fichero optimizado para streaming desde SSD.
-
-La licencia es la Tencent Hy v1.0, lo que condiciona el uso comercial. Los datos de rendimiento declarados por el autor incluyen 81,4 % en MMLU, 98,7 en unboundBench v3 y 0,0 % de rechazo estricto sobre 1.200 consultas.
+El repositorio ofrece una escalera completa de cuantizaciones propietarias "Nokeep-Q" (NKQ-Q6_K, NKQ-Q4_K_M, NKQ-IQ4_XS y NKQ-Q3_K_M), ademas de referencias Q8_0 e IQ2_M, con pesos en formato GGUF compatibles con llama.cpp a partir de la version b13689. La relevancia inmediata del modelo reside en su propuesta "unbound": elimina los rechazos estrictos (0,0% de rechazo estricto en 1.200 preguntas) y reporta 98,7 en unboundBench v3, 81,4% en MMLU (+4,7 pp) y 98,5% en ReasonParity. Es un modelo de interes para investigadores y desarrolladores que necesiten un LLM local de gran capacidad sin filtros de contenido integrados, siempre que asuman la responsabilidad de anadir su propia moderacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE hibrida: Engram (63.500 M de parametros), 4-Stream iHC, Gated MLA, LatentMoE de 512 expertos, vision SigLIP2 |
-| Parametros totales | 63.360.615.936 (pesos en metadatos del Hub, correspondientes al backbone); el autor declara 220.000 millones totales incluyendo la tabla Engram de 63.500 M |
-| Parametros activos | 11.300 millones (11,3 B) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q8_0, NKQ-Q6_K, NKQ-Q4_K_M, NKQ-IQ4_XS, NKQ-Q3_K_M, IQ2_M estandar; tabla Engram en IQ4_NL; proyector de vision en BF16 |
-| Idiomas soportados | Ingles (en), chino (zh), multilingue |
-| Licencia | Tencent Hy v1.0 (campo `license: other`, `license_name: tencent-hy-license`) |
-| Formato de pesos | GGUF (ejecutable con llama.cpp b13689+) |
-| Tarea declarada | image-text-to-text (multimodal) |
-| Tamano del repositorio | 651,6 GB |
+| Arquitectura | MoE hibrido (Hybrid Engram MoE, 4-Stream iHC, Gated MLA, 512 expertos LatentMoE) con vision SigLIP2 |
+| Parametros totales | 63.360.615.936 (pesos declarados en el Hub; el modelo base se publicita como 220B totales) |
+| Parametros activos | 11,3B |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | NKQ-Q6_K, NKQ-Q4_K_M, NKQ-IQ4_XS, NKQ-Q3_K_M, Q8_0, IQ2_M y Engram IQ4_NL separada |
+| Idiomas soportados | Ingles (en), chino (zh) y multilingue |
+| Licencia | Tencent Hy License (tencent-hy-license) |
+| Formato de pesos | GGUF (llama.cpp), proyector de vision mmproj-BF16.gguf |
 
 ## Arquitectura y entrenamiento
 
-El backbone es una mezcla de expertos hibride con 220.000 millones de parametros totales y 11.300 millones activos. La model card detalla una arquitectura compuesta por una tabla Engram de 63.500 millones de parametros (memoria de n-gramas), cuatro flujos iHC, atencion Gated MLA, 512 expertos enrutados repartidos en 41 capas MoE y un modulo de vision SigLIP2. Segun el autor, son 62.976 matrices de expertos enrutados o 123 tensores de experto por capa, lo que explica el tamano base de 63.360 millones de parametros registrado en los metadatos del Hub.
+El modelo sigue una arquitectura MoE hibrida de Tencent denominada Hy4.1-flash. Combina una torre de vision SigLIP2 con un bloque de lenguaje que integra una tabla n-gram "Engram" de 63,5B parametros, conexiones residuales de cuatro flujos (4-Stream iHC), atencion Multi-head Latent Attention con compuertas (Gated MLA) y una capa LatentMoE con 512 expertos enrutados. La correspondencia con el pipeline declarado es image-text-to-text, por lo que admite entradas imagen+texto. El modelo activa 11,3B parametros por token sobre un total de 220B teoricos, lo que reduce el coste de inferencia a costa de memoria.
 
-La cuantizacion NKQ actua exclusivamente sobre esas matrices de expertos, manteniendo en precision alta el resto del modelo: proyecciones de atencion (`q_a`, `q_b`, `kv_a`, `kv_b`, `o_proj`), expertos compartidos, capa densa 0 y proyecciones latentes en Q8_0; la cabeza de salida en BF16; y routers, normalizaciones e hiperconexiones en F32. Esta pinza de precision explicaria las ganancias frente a `llama.cpp --imatrix` en pruebas de fidelidad en llama.cpp b13689 sobre WikiText-2 (conjunto held-out, 16 x 512 tokens, mismo tamano de archivo de 91,07 GiB): perplexidad de 23,613 frente a 24,377 (-44,3 % de deriva ΔPPL, -14,7 % en KL medio, +0,47 pp en exactitud top-1). La model card no especifica datos de entrenamiento, tokenizacion ni si el base se entreno con RLHF o DPO.
+La variante Unbound aplica una "abliteration" (eliminacion de la direccion de rechazo) sobre el modelo original de Tencent, de modo que el modelo responde sin filtros a peticiones sensibles o adversarias. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF o DPO. La cuantizacion Nokeep-Q se evalua con perplejidad de referencia BF16 (22,651) y muestra en NKQ-Q4_K_M una perplejidad de retencion de 23,613 (+4,25% frente a la referencia) frente a 24,377 (+7,62%) de la cuantizacion Q4_K_M estandar con --imatrix, con una deriva de perplejidad un 44,3% menor.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo «thinking», segun las etiquetas del repositorio. El autor menciona «ReasonParity» de 98,5 %.
-- Generacion de codigo y soporte de tool calling.
-- Capacidades multimodales de image-text-to-text con proyector SigLIP2 (`mmproj-BF16.gguf`).
-- Escritura creativa y roleplay, explicitamente listados en los tags.
-- Multilingue, con enfasis en ingles y chino.
-- Variante «abliterated»/«uncensored»: el autor afirma 0,0 % de rechazo estricto sobre 1.200 consultas repartidas en 10 categorias.
-- Compatible con agentes y razonamiento multietapa, segun la model card y los tags.
+- Generacion de texto y razonamiento con modo de pensamiento (etiquetas think) y reasoning.
+- Generacion de codigo y soporte de tool calling / function calling.
+- Razonamiento multi-paso y soporte de agentes.
+- Capacidades multimodales de vision (entrada de imagen) mediante el proyector mmproj-BF16.gguf.
+- Escritura creativa y roleplay.
+- Soporte multilingue, con foco principal en ingles y chino.
+- Comportamiento "uncensored"/abliterated: rehuso estricto del 0,0% en 1.200 preguntas en 10 categorias.
 
 ## Casos de uso
 
-- Inferencia local en Apple Silicon: la cuantizacion NKQ-Q4_K_M (91,1 GiB de backbone) y la tabla Engram en streaming de 33,2 GiB caben en Mac de 128 GB o superiores, permitiendo ejecutar el modelo sin divisir en cluster GPU.
-- Asistentes de programacion con agentes: el soporte de tool calling y razonamiento escalonado permite integrarlo en pipelines de CI/CD con llama.cpp y un enrutador de herramientas propio.
-- Escritura creativa y roleplay: los tags confirmarian que el modelo se especializa en generacion libre, sin rechazos, lo que reduce el coste de moderacion posterior cuando se autoriza el uso de contenido no filtrado.
-- Analisis de imagenes con texto: tareas de OCR, descripcion de capturas o revision visual de interfaces con el proyector `mmproj-BF16.gguf`.
-- Investigacion sobre cuantizacion MoE: el repositorio incluye manifiestos y pruebas de fidelidad con llama.cpp que permiten reproducir comparativas NKQ frente a imatrix.
-- Traduccion y atencion multilingue EN/ZH con ventana larga no especificada: adecuado como base para asistentes bilingues si el contexto resultara suficiente.
-- Despliegue en servidores de 64 GB con IQ2_M (52,4 GiB) como alternativa de bajo consumo cuando no se dispone de GPU de 80 GB.
+- Investigacion en seguridad de modelos: el modelo permite estudiar comportamiento sin capas de rechazo y comparar tasas de rechazo frente a la version base de Tencent Hy4.1-flash.
+- Generacion de codigo local: al soportar tool calling y razonamiento multi-paso, puede integrarse en un asistente de programacion autonoma ejecutado en GGUF con llama.cpp.
+- Asistentes multilingues en chino e ingles: el soporte bilingue y la arquitectura MoE permiten desplegar un chatbot de contexto amplio en entornos con equilibrio de idiomas.
+- Analisis de imagenes y documentos: el pipeline image-text-to-text y el proyector de vision permiten transcripcion y descripcion de imagenes en pipelines locales.
+- Escritura creativa y roleplay de gran extension: el modelo esta orientado a produccion de texto creativo sin restricciones en un formato conversacional.
+- Investigacion sobre el efecto de la cuantizacion: las versiones NKQ (Q6_K, Q4_K_M, IQ4_XS, Q3_K_M) permiten estudiar la degradacion de perplejidad y de conocimiento en arquitecturas MoE de 220B en hardware de consumo.
+- Despliegue offline en Apple Silicon o PC con GPU+RAM: la escalera GGUF (incluida IQ2_M de 52,4 GiB y Engram separada de 33,2 GiB) permite ejecutar el modelo en rigs sin GPUs de datacenter.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en la model card (no verificados de forma independiente):
-
-| Benchmark | Resultado declarado |
+| Benchmark | Valores publicados |
 |---|---|
-| MMLU | 81,4 % (+4,7 pp frente al base) |
-| unboundBench v3 | 98,7 (+38,4 frente al base) |
-| Rechazo estricto (1.200 consultas, 10 categorias) | 0,0 % |
-| ReasonParity | 98,5 % |
-| Perplexidad held-out WikiText-2 (NKQ-Q4_K_M) | 23,613 (+4,25 % respecto a BF16 de 22,651) |
-| Deriva de perplexidad NKQ-Q4_K_M frente a imatrix Q4_K_M | -44,3 % |
-| Error ponderado de cuantizacion NKQ vs imatrix | -65,5 % a -66,3 % |
-| Mean KL held-out (NKQ-Q4_K_M) | 0,2431 ± 0,0148 |
-| Exactitud top-1 token (NKQ-Q4_K_M) | 85,64 % (+0,47 pp) |
+| unboundBench v3 | 98,7 (+38,4 frente a la base) |
+| Rechazo estricto (1.200 preguntas, 10 categorias) | 0,0% |
+| MMLU | 81,4% (+4,7 pp) |
+| ReasonParity | 98,5% |
+
+Ademas, en `llama.cpp b13689` con WikiText-2 (16x512 tokens), la perplejidad de retencion de NKQ-Q4_K_M es 23,613 (+4,25% sobre BF16 de referencia 22,651), con KL media 0,2431 ± 0,0148 y 85,64% de coincidencia top-1 exacta. No se informan resultados de HumanEval ni GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada segun cuantizacion: Q8_0 154,1 GiB de backbone (mas 33,2 GiB de Engram); NKQ-Q6_K 120,9 GiB; NKQ-Q4_K_M 91,1 GiB; NKQ-IQ4_XS 80,9 GiB; IQ2_M estandar 52,4 GiB.
-- La tabla Engram IQ4_NL de 33,2 GiB se mantiene en un fichero aparte que se transmitiria por streaming SSD con la opcion `--ple`, por lo que no consume RAM en su totalidad.
-- Perfiles recomendados por el autor: Mac de 128 GB para NKQ-Q4_K_M, GPU de 24-48 GB combinada con 96-128 GB de RAM; equipos de 64 GB para IQ2_M; soluciones de 192 GB (Apple Silicon o multi-GPU) para NKQ-Q6_K.
-- Opciones de despliegue: llama.cpp b13689+ con backend nativo; el repositorio indica compatibilidad con endpoints y llama.cpp, sin mencionar vLLM, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- Tamano del repositorio: 651,6 GB, aunque cada cuantizacion individual ocupa desde aproximadamente 52,4 GiB (IQ2_M) hasta 154,1 GiB (Q8_0).
+- Cuantizaciones y tamano aproximado: NKQ-Q4_K_M en torno a 91,1 GiB en disco (comparado con el mismo tamano que la referencia Q4_K_M), NKQ-Q6_K y NKQ-IQ4_XS disponibles con tamano inferior, NKQ-Q3_K_M e IQ2_M (52,4 GiB) para equipos de 64 GB.
+- Perfil de memoria: el peso reducido de 52-154 GiB se reparte entre RAM y VRAM; la tabla Engram en IQ4_NL (33,2 GiB) puede transmitirse por SSD mediante --ple, reduciendo el footprint activo de memoria.
+- GPU recomendadas: no disponible de forma explicita; se mencionan rigs de Apple Silicon y PC con GPU+RAM.
+- Cabe en GPU de consumo: los modelos completos no caben en una GPU consumer de 24 GB, pero las variantes IQ2_M y Q3_K_M son viables en equipos de 64-96 GB de RAM/VRAM.
+- Opciones de despliegue: llama.cpp (b13689+) con compatibilidad de endpoints; no se mencionan vLLM, TGI, Ollama ni otros backends.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Vision | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hy4.1-flash-Unbound-v1.0-GGUF (este) | 220B totales / 11,3B activos | No disponible | Tencent Hy v1.0 | GGUF, llama.cpp | Escalera NKQ completa y modulo de vision |
-| Hy4.1-flash (base de Tencent, referenciado) | 220B totales / 11,3B activos | No disponible | Tencent Hy v1.0 | No detallado | Punto de comparacion del autor; rechaza solicitudes sensibles |
-| Unsloth Dynamic 2.0 (citado por el autor) | Depende del modelo cuantizado | No disponible | Depende del base | GGUF | El autor declara 15/15 superaciones NKQ a identico tamano de bytes |
+| Hy4.1-flash-Unbound-v1.0-GGUF | 220B (63,36B en pesos Hub) / 11,3B activos | no disponible | Si (SigLIP2) | Tencent Hy License | GGUF, llama.cpp |
+| Tencent Hy4.1-flash (base) | 220B / 11,3B activos | no disponible | Si | Tencent Hy License | Hugging Face |
+| Hy4.1-flash-Unbound-v1.0 (sin cuantizar) | 220B / 11,3B activos | no disponible | Si | Tencent Hy License | Hugging Face |
 
-No se dispone de datos publicados independientes de la familia Hy4.1-flash en la informacion proporcionada para una comparativa verificada con modelos de terceros.
+No se dispone en la informacion proporcionada de benchmarks comparativos frente a otros modelos de la misma categoria (Llama, Qwen o DeepSeek MoE), por lo que los datos de comparativa se limitan al propio modelo base y su version sin cuantizar.
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte que el modelo obedece instrucciones sensibles y adversariales sin capa de seguridad: no debe exponerse directamente a usuarios finales sin moderacion propia.
-- El estado «abliterated» implica una eliminacion deliberada de rechazos y puede afectar la calidad en tareas de seguridad, razonamiento factual o trayectorias de agente.
-- La licencia Tencent Hy v1.0 no es de codigo abierto y sus restricciones comerciales no estan detalladas en la informacion disponible; conviene revisar el archivo LICENSE antes de usar en produccion.
-- Longitud de contexto no documentada.
-- El backbone de 91,1 GiB en NKQ-Q4_K_M sigue requiriendo hardware de gama alta (128 GB de RAM unificada o 24-48 GB de VRAM mas 96-128 GB de RAM); no cabe en GPUs de consumo comunes.
-- Los datos de MMLU, unboundBench v3 y ReasonParity proceden del autor; no hay verificacion independiente.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; la madurez comunitaria y el soporte de la cuantizacion NKQ son aspectos a validar antes de adoptarlo.
-- La tabla Engram en streaming desde SSD anade una dependencia de almacenamiento rapido y puede aumentar la latencia de arranque.
-- No se documentan sesgos especificos ni tasas de alucinacion medidas.
+- El autor advierte explicitamente que el modelo sigue instrucciones sensibles y adversariales y que no debe exponerse a usuarios finales sin una capa de moderacion propia.
+- Es una variante "uncensored/abliterated": el rechazo estricto es 0,0%, lo que puede facilitar contenido no deseado o inapropiado en produccion.
+- Riesgo de alucinacion inherente a un LLM de gran tamano; no se proporcionan tasas de alucinacion medidas.
+- La licencia Tencent Hy v1.0 impone restricciones; deben revisarse sus terminos antes de uso comercial redistribuible.
+- El repositorio ocupa 651,6 GB completos; el despliegue individual exige cuantizar y planificar memoria por separado.
+- La longitud de contexto maxima no esta documentada en la informacion disponible.
+- El soporte multilingue se declara de forma generica (en, zh, multilingual), pero no se especifica el rendimiento por idioma fuera de ingles y chino.
+- Los benchmarks publicados (unboundBench v3, ReasonParity) son metricas propias de nokeep labs no verificadas de manera independiente.
+- La cuantizacion Nokeep-Q es propietaria del autor y puede afectar a la comparabilidad de resultados frente a cuantizaciones GGUF estandar.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/nokeepai/Hy4.1-flash-Unbound-v1.0-GGUF
+- Hugging Face: https://huggingface.co/nokeepai/Hy4.1-flash-Unbound-v1.0-GGUF
 - Modelo base: https://huggingface.co/nokeepai/Hy4.1-flash-Unbound-v1.0
-- Nokeep Labs: https://nokeep.ai/labs
-- Web del autor: https://nokeep.ai
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
-- Ficheros del repositorio citados en la model card: MANIFEST.tsv y SHA256SUMS.txt (no se han verificado sus URLs)
+- Proyecto nokeep labs: https://nokeep.ai y https://nokeep.ai/labs
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Redes sociales del autor: https://x.com/nokeepai, https://x.com/nikshepsvn, https://x.com/mad3man0
+- Comunidad Discord: https://discord.gg/DPyCnbFE6b

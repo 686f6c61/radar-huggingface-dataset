@@ -5,7 +5,7 @@
   "author": "BrnCorp",
   "url": "https://huggingface.co/BrnCorp/wwt-tester-transcript-whisper-sk-q8-sm8750",
   "created_at": "2026-12-27T13:26:23.000Z",
-  "updated_at": "2026-12-27T13:26:54.000Z",
+  "updated_at": "2026-12-27T20:44:30.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",

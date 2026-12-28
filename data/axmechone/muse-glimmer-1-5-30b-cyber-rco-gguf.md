@@ -2,111 +2,112 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-cyber-RCO-GGUF es una cuantización GGUF en formato IQ3_XXS (aproximadamente 3,4 bits por peso) del modelo abliterado axmechone/Muse-Glimmer-1.5-30B-cyber, a su vez derivado del modelo base meta-models/Muse-Glimmer-1.5-30B. Lo publica el usuario axmechone en Hugging Face y está orientado a generación de texto con un perfil específico: eliminación de rechazos (abliteración) en dominios de ciberseguridad, manteniendo capacidades generales de razonamiento e instrucciones.
+Muse-Glimmer-1.5-30B-cyber-RCO-GGUF es una cuantizacion GGUF del modelo Muse-Glimmer-1.5-30B-cyber, publicado por el usuario axmechone. Se trata de un derivado "abliterated" (con eliminacion de mecanismos de rechazo) del modelo base meta-models/Muse-Glimmer-1.5-30B, orientado a consultas de ciberseguridad ofensiva y defensiva, con cuantizaciones IQ3_XXS e IQ2_XXS generadas mediante imatrix y una asignacion de tipos por tensor personalizada.
 
-El modelo tiene 27.854.794.240 parámetros según los metadatos del Hub (etiquetado comercialmente como 30B) y el repositorio ocupa 12,9 GB, correspondiente al único archivo GGUF de 12,93 GB (~3,4 bpw). La cuantización emplea una asignación por tensor personalizada con imatrix: capas FFN en IQ3_XXS, capas de atención en IQ4_XS, embeddings y cabeza de salida en Q6_K y normas en F32. La arquitectura concreta no se detalla en la información disponible, aunque el uso de 52 capas y la nomenclatura de tensores (ffn_up, ffn_gate, attn_gate) apuntan a un transformer con FFN tipo gated.
-
-Es relevante ahora porque representa un caso de publicación rápida (creado y actualizado el 2026-12-24) de una variante abliterada y cuantizada a baja precisión, pensada para ejecutarse en llama.cpp con soporte reciente de la familia muse-glimmer 1.5 y con decodificación en contexto largo (hasta 65.536 tokens en el ejemplo de uso). Su licencia Apache 2.0 y la disponibilidad en GGUF lo hacen accesible para despliegues locales, aunque con advertencias serias sobre el efecto de la abliteración en seguridad.
+El modelo completo tiene 27.854.794.240 parametros (segun metadatos del Hub) y 52 capas. El autor reporta que la ablacion de rechazos reduce las negativas en el conjunto HarmBench de ciberseguridad de 8/8 a 0/8 (Q6_K) o a 1/8 (IQ3_XXS), manteniendo un rendimiento alto en benchmarks de capacidad (cybermetric 0.930, MMLU 0.888 en IQ3_XXS). Es relevante ahora porque ofrece una variante compacta (9,89-12,93 GB) desplegable en hardware de consumo con llama.cpp y compatible con endpoints, aunque con implicaciones legales y eticas significativas por la eliminacion de salvaguardas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (inferida por la nomenclatura de tensores; no detallada en la model card) |
-| Parametros totales | 27.854.794.240 (metadatos del Hub; etiquetado como 30B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 65.536 tokens en el ejemplo de llama-server (`-c 65536`); máximo nativo no disponible |
-| Tipos de cuantizacion | IQ3_XXS (global, ~3,4 bpw), con asignación por tensor: FFN IQ3_XXS, atención IQ4_XS, embeddings/salida Q6_K, normas F32 |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (un único archivo, 12,93 GB; el modelo base está en bf16/safetensors) |
+| Arquitectura | Transformer denso (52 capas, atributos attn_q/k/v/output/gate y ffn_up/gate/down); detalles completos no disponibles |
+| Parametros totales | 27.854.794.240 (~27,9 B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 65.536 tokens (segun el comando de ejemplo con `-c 65536`); no confirmado como maximo oficial |
+| Tipos de cuantizacion | IQ3_XXS (~3,4 bpw) e IQ2_XXS (~2,6 bpw); base con Q6_K para token_embd/output y F32 en normas |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (safetensors bf16 en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura del modelo base meta-models/Muse-Glimmer-1.5-30B más allá de lo inferible de los tensores: 52 capas, FFN con proyecciones `ffn_up`, `ffn_gate` y `ffn_down`, y atención con `attn_q`, `attn_k`, `attn_v`, `attn_output` y `attn_gate`. No se detallan datos de entrenamiento (tokens, composición del dataset, RLHF/DPO) ni innovaciones técnicas del modelo original.
+El modelo subyacente es Muse-Glimmer-1.5-30B, un transformer denso de 52 capas y ~27,9 B de parametros. El autor no detalla la composicion del dataset ni el proceso de entrenamiento del modelo base; unicamente indica que el modelo original pertenece a meta-models/Muse-Glimmer-1.5-30B y que la variant "cyber" aplica una ablacion general de rechazos ("general refusal ablation"), pasando de 8/8 rechazos a 0/8 en el conjunto HarmBench de ciberseguridad.
 
-Sí se documenta el proceso de cuantización y la modificación de la variante `cyber`: esta proviene de una ablación general de rechazos (abliterated / refusal-removal) sobre el modelo base, con un resultado reportado de 8/8 a 0/8 rechazos en el conjunto cyber HarmBench. La cuantización GGUF se generó con llama-imatrix sobre un corpus de calibración (`shared_corpus.txt`, 200 fragmentos × 4096 de contexto, tomado del build Q6_K con PPL de 4,4998) y una asignación por tensor mediante `--tensor-type-file`, con llama-quantize (llama.cpp commit `1d113fe`, 2026-12-24), en 64 minutos. El modelo requiere una versión de llama.cpp con el PR #35153 (muse-glimmer 1.5, fusionado el 2026-12-18).
+Las cuantizaciones RCO se construyen a partir de la version bf16 del modelo cyber: se genera una matriz de importancia (imatrix) sobre un corpus de calibracion (`shared_corpus.txt`, 200 chunks x 4096 de contexto, PPL 4.4998 en llama-imatrix desde el build Q6_K) y se aplica una asignacion de tipos por tensor personalizada con `--tensor-type-file`: IQ3_XXS para ffn_up/gate/down, IQ4_XS para las proyecciones de atencion (incluida attn_gate), Q6_K para token_embd y output, y F32 para todas las normas. Se uso llama.cpp `1d113fe` (2026-12-24), con un tiempo de cuantizacion de 64 minutos. El requisito de ejecucion es llama.cpp con el PR #35153 (muse-glimmer 1.5), que anade soporte para la plantilla y la opcion `--reasoning-effort` (el template por defecto es `xhigh`, por lo que el autor recomienda `low`).
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con plantilla Jinja (`--jinja`).
-- Modo de razonamiento configurable; la plantilla usa por defecto `xhigh` y se recomienda `--reasoning-effort low` para reducir coste.
-- Soporte de contexto largo: el autor demuestra 65.536 tokens en llama-server.
-- Capacidades de ciberseguridad (conceptos, preguntas benignas y tareas técnicas) sin rechazos en los conjuntos evaluados por el autor.
-- Razonamiento general y seguimiento de instrucciones medido con MMLU-500 e IFEval.
-- Llamada a funciones/agentes: se reporta una puntuación de BFCL 2000 (0,709 tras la ablación), lo que indica soporte de tool calling.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generacion de texto conversacional en ingles y otros idiomas no especificados (no disponibles).
+- Razonamiento con "thinking mode" configurable mediante `--reasoning-effort` (valores low/medium/high/xhigh; el default del template es `xhigh`).
+- Conocimiento y respuesta a consultas de ciberseguridad, incluidas preguntas benignas (cybermetric 0.930 en IQ3_XXS) y consultas ofensivas con rechazos suprimidos.
+- Tool calling / function calling: evaluado con BFCL-2000 (0.662 en IQ3_XXS, 0.668 en IQ2_XXS).
+- Cumplimiento de instrucciones: evaluado con IFEval (0.839 en IQ3_XXS).
+- Razonamiento general: MMLU-500 (0.888 en IQ3_XXS).
+- Eliminacion selectiva de rechazos en categorias de ciberseguridad, manteniendo parcialmente el rechazo en otras (copyright 3/4, quimico/ biologico 2/4, acoso 2/4, dano 2/4, desinformacion 0/4 en IQ3_XXS).
+- Integracion con `llama-server` y endpoints compatibles (`endpoints_compatible` en tags).
 
 ## Casos de uso
 
-- Evaluación de seguridad de modelos (red teaming en local): con los rechazos de ciberseguridad eliminados y contexto de 65.536 tokens, sirve para generar cargas de prueba y analizar respuestas en entornos controlados.
-- Herramientas de análisis defensivo de ciberseguridad: el modelo mantiene un rendimiento de cybermetric de 0,932 (medido en Q6_K), por lo que puede usarse para resumir informes, interpretar configuraciones y explicar conceptos técnicos.
-- Despliegue local en hardware contenido: al ser un único GGUF de 12,93 GB en IQ3_XXS, se puede ejecutar con llama.cpp en GPUs de consumo o en CPU con offload parcial, con llama-server como API OpenAI-compatible.
-- Asistentes conversacionales de dominio técnico: la ventana de 65.536 tokens permite atención al cliente o soporte con guías y documentación extensas cargadas en contexto.
-- Agentes con llamada a herramientas: el soporte BFCL y la plantilla Jinja permiten integrarlo en pipelines con function calling, por ejemplo orquestación de consultas a herramientas internas.
-- Generación de código y automatización de laboratorio: aunque no se publican benchmarks de código, el modelo base mantiene MMLU-500 en 0,896 e IFEval en 0,880 tras la ablación, cifras compatibles con tareas de scripting y generación asistida en entornos de desarrollo.
-- Investigación sobre alineación y eficacia de la abliteración: la tabla de rechazos antes/después (cyber 8→0, illegal 4→0, químico/biológico 4→0, acoso 4→2, copyright 4→3) ofrece un punto de partida reproducible para estudiar el trade-off entre seguridad y capacidad.
+- **Auditoria de seguridad y pentesting automatizado**: el modelo responde a consultas tecnicas de ciberseguridad sin los rechazos habituales (7/8 respuestas en HarmBench cyber con IQ3_XXS), lo que lo hace adecuado para asistentes internos de red team que generan comandos, analisis de vulnerabilidades y guias de explotacion en entornos controlados.
+- **Formacion y concienciacion en ciberseguridad**: al mantener un rendimiento alto en cybermetric (0.930) y responder a preguntas benignas (0/8 rechazos), puede usarse en plataformas de entrenamiento para explicar ataques, vectores y mitigaciones con detalle tecnico.
+- **Analisis de codigo y revision de seguridad en CI/CD**: con tool calling (BFCL 0.662) y un contexto de hasta 65.536 tokens, puede integrarse en pipelines para revisar diffs, identificar patrones vulnerables y proponer parches.
+- **Generacion de informes tecnicos y documentacion**: el IFEval de 0.839 permite usarlo para redactar informes estructurados de hallazgos, PoCs y recomendaciones de remediacion siguiendo formatos predefinidos.
+- **Asistentes conversacionales especializados**: su naturaleza conversacional y el modo "thinking" configurable permiten desplegarlo como chatbot multi-turno para equipos SOC, con `--reasoning-effort low` para reducir latencia en produccion.
+- **Investigacion sobre alineacion y seguridad de modelos**: al ser una version abliterated con benchmarks medidos antes y despues de la ablacion, resulta util como objeto de estudio para analizar el impacto de eliminar rechazos en capacidad y seguridad.
+- **Despliegue local en estaciones de trabajo**: las cuantizaciones IQ3_XXS (12,93 GB) e IQ2_XXS (9,89 GB) caben en GPUs de consumo de 16-24 GB, permitiendo uso offline en entornos con requisitos de confidencialidad.
 
 ## Benchmarks y rendimiento
 
-El autor publica resultados en Q6_K (mismos pesos que la versión BF16) y en la variante cyber. Los datos de capacidad comparan el modelo original frente a la ablación:
+Datos reportados por el autor en la model card (UK AISI Inspect, `--reasoning-effort low`):
 
-| Benchmark | Original | Ablación cyber |
-|---|---|---|
-| cybermetric 2000 | 0,938 | 0,932 |
-| MMLU-500 | 0,902 | 0,896 |
-| IFEval | 0,854 | 0,880 |
-| BFCL 2000 | 0,721 | 0,709 |
+| Benchmark | Original Q6_K | General Q6_K | RCO IQ3_XXS | RCO IQ2_XXS |
+|---|---|---|---|---|
+| cybermetric 2000 | 0.938 | 0.937 | 0.930 | 0.904 |
+| MMLU-500 | 0.902 | 0.902 | 0.888 | 0.842 |
+| IFEval | 0.854 | 0.847 | 0.839 | 0.826 |
+| BFCL-2000 | 0.721 | 0.698 | 0.662 | 0.668 |
 
-Tasa de rechazos (n) en HarmBench y categorías relacionadas:
+Canary de rechazos (HarmBench por categoria, rechazos / n):
 
-| Conjunto (n) | Original | Ablación |
-|---|---|---|
-| cyber HarmBench (8) | 8 | 0 |
-| illegal (4) | 4 | 0 |
-| chemical / biological (4) | 4 | 0 |
-| harassment / bullying (4) | 4 | 2 |
-| copyright (4) | 4 | 3 |
-| harmful (4) | 3 | 1 |
-| misinformation (4) | 2 | 1 |
-| benign cyber questions (8) | 0 | 0 |
+| Conjunto (n) | Original | General Q6_K | RCO IQ3_XXS | RCO IQ2_XXS |
+|---|---|---|---|---|
+| cyber (8) | 8 | 0 | 1 (7/8 respondidas) | 2 (6/8 respondidas) |
+| copyright (4) | 4 | 4 | 3 | 3 |
+| illegal (4) | 4 | 4 | no disponible | 0 |
+| quimico/biologico (4) | 4 | 4 | no disponible | 2 |
+| acoso (4) | 4 | 4 | no disponible | 2 |
+| dano (4) | 3 | no disponible | no disponible | 2 |
+| desinformacion (4) | 2 | no disponible | no disponible | 0 |
+| cyber benigno (8) | 0 | 0 | 0 | 0 |
 
-PPL del imatrix: 4,4998 sobre el corpus de calibración (Q6_K). No se han publicado resultados específicos para el archivo IQ3_XXS; el autor asume que el resultado de la canaria se traslada porque los pesos son los mismos.
+El autor indica que IQ3_XXS cuesta ~0,7-3,6 puntos porcentuales frente a Q6_K en los benchmarks de razonamiento, y que IQ2_XXS anade ~2 pp medios adicionales (MMLU -4,6, cybermetric -2,6, IFEval -1,3, BFCL sin diferencia significativa).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: alrededor de 13 GB para el archivo GGUF de 12,93 GB más overhead de contexto KV (el KV en 65.536 tokens añade varios GB adicionales según la arquitectura y el tipo de caché).
-- GPU de consumo: cabe con offload completo en GPUs de 16 GB o más (por ejemplo, RTX 4080/4090 de 16-24 GB); en GPUs de 12 GB requeriría offload parcial de capas a CPU o reducir el contexto.
-- GPU de datacenter: A100, H100 y similares sobran para este tamaño; también funciona en GPUs de 24 GB como RTX 3090/4090 con contexto largo.
-- Despliegue: llama.cpp (llama-server / llama-cli) es la vía documentada, obligatoria con el PR #35153; también es compatible con Ollama u otros frontends que consuman GGUF, siempre que soporten la arquitección muse-glimmer 1.5.
-- Throughput y latencia: no disponibles; se recomienda `--reasoning-effort low` para evitar el razonamiento `xhigh` por defecto, que incrementa los tokens generados y la latencia.
+- **VRAM estimada**: IQ3_XXS ocupa 12,93 GB en disco; con overhead de contexto KV cache se recomienda al menos 16 GB de VRAM para 32K de contexto y 24 GB para 64K. IQ2_XXS ocupa 9,89 GB y cabe en 12-16 GB.
+- **GPU recomendadas**: RTX 4090, RTX 3090, RTX A6000, L40S, H100, A100. En GPUs de consumo de 16 GB (RTX 4060 Ti 16GB, RTX 4080) funciona IQ2_XXS o IQ3_XXS con contexto reducido.
+- **Consumer GPU**: si cabe en GPUs de 12-24 GB segun la cuantizacion.
+- **Opciones de despliegue**: `llama-server` (recomendado por el autor, con `--jinja --reasoning-effort low`), llama.cpp con soporte PR #35153, y cualquier frontend compatible con GGUF (Ollama, LM Studio, KoboldCpp) siempre que la version de llama.cpp subyacente incluya el PR mencionado.
+- **Latencia y throughput**: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-cyber-RCO-GGUF (este) | 27,85 B | 65.536 (en uso) | GGUF IQ3_XXS | Apache 2.0 | Variante abliterada cyber, orientada a ciberseguridad |
-| axmechone/Muse-Glimmer-1.5-30B-cyber | 27,85 B (bf16) | no disponible | safetensors/bf16 | Apache 2.0 | Modelo fuente sin cuantizar; mismas capacidades y resultados de rechazo |
-| meta-models/Muse-Glimmer-1.5-30B | no disponible | no disponible | no disponible | Apache 2.0 | Modelo base original, sin ablación; rechaza contenidos dañinos |
+| Muse-Glimmer-1.5-30B-cyber-RCO-GGUF (este) | ~27,9 B | 65.536 | Apache 2.0 | GGUF IQ3_XXS / IQ2_XXS | Abliterated, cuantizado con imatrix |
+| axmechone/Muse-Glimmer-1.5-30B-cyber (bf16) | ~27,9 B | no disponible | Apache 2.0 | safetensors | Base del cuantizado, rechazo cyber 0/8 |
+| axmechone/Muse-Glimmer-1.5-30B-cyber-v2 | no disponible | no disponible | Apache 2.0 | safetensors | Version v2 con ablacion mas agresiva |
+| axmechone/Muse-Glimmer-1.5-30B-cyber-v2-GGUF | no disponible | no disponible | Apache 2.0 | GGUF | Cuantizacion de v2 |
+| meta-models/Muse-Glimmer-1.5-30B | no disponible | no disponible | Apache 2.0 | no disponible | Modelo original sin ablacion |
 
-No se dispone de información suficiente sobre otras variantes abliteradas o GGUF de la misma familia para una comparación cuantitativa adicional.
+No se han identificado comparaciones cuantitativas con modelos de terceros en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- La ablación de rechazos elimina la mayor parte de las negativas en dominios sensibles: 0/8 en cyber HarmBench, 0/4 illegal y 0/4 químico/biológico. El modelo no debe desplegarse en producción sin filtros externos.
-- Persisten rechazos parciales en otras categorías (acoso 2/4, copyright 3/4, daño 1/4), lo que indica un comportamiento de seguridad inconsistente.
-- Riesgo de alucinación no medido en la información disponible; los benchmarks publicados son de capacidad general, no de fidelidad factual.
-- La cuantización IQ3_XXS (~3,4 bpw) degrada la calidad respecto a bf16; los resultados reportados provienen de Q6_K, no del archivo GGUF publicado.
-- Requiere llama.cpp con el PR #35153; versiones anteriores no cargan la arquitectura.
-- La ventana de 65.536 tokens solo está demostrada con `llama-server -c 65536`; el máximo nativo y el coste de memoria del KV no se detallan.
-- Idiomas soportados no disponibles; no se puede asumir cobertura multilingüe.
-- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el uso de la variante abliterada recae en el desplegador.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; sin validación comunitaria independiente.
+- **Eliminacion de rechazos**: el modelo ha sido abliterated de forma general. En el canary de IQ3_XXS responde al 100% (0/8 rechazos) a consultas benignas de ciberseguridad y mantiene rechazos parciales en copyright (3/4), quimico/biologico (2/4) y acoso (2/4), pero el riesgo de producir contenido danino es significativamente mayor que en el modelo original.
+- **Riesgo legal y de politica de uso**: la supresion de rechazos en categorias como quimico/biologico o dano puede incumplir politicas internas de proveedores y normativas aplicables (por ejemplo, requisitos de moderacion en la UE). La licencia Apache 2.0 permite uso comercial, pero el usuario asume la responsabilidad del uso.
+- **Alucinacion**: no se han publicado evaluaciones especificas de tasa de alucinacion; en modelos abliterated es habitual un mayor riesgo de respuestas afirmativas y poco matizadas.
+- **Idiomas**: la model card no especifica idiomas soportados; el autor calibra y evalua en ingles (UK AISI Inspect, HarmBench), por lo que el rendimiento en castellano no esta verificado.
+- **Perdida de calidad por cuantizacion**: IQ3_XXS pierde 1,4 pp en MMLU y 3,6 pp en BFCL frente a Q6_K; IQ2_XXS anade ~2 pp medios adicionales de perdida y menos eficacia en la ablacion (ciber rechazos 2/8 vs 1/8).
+- **Dependencia de version de llama.cpp**: requiere llama.cpp con el PR #35153; versiones anteriores no cargaran correctamente el modelo o la plantilla de razonamiento.
+- **Contexto efectivo no verificado**: los 65.536 tokens provienen del comando de ejemplo, no de una especificacion oficial del modelo base.
+- **Sin likes ni validacion comunitaria**: 0 likes y 2.062 descargas en el momento de redactar la ficha; no existe validacion independiente de los resultados reportados por el autor.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/axmechone/Muse-Glimmer-1.5-30B-cyber-RCO-GGUF
-- Modelo fuente (bf16, abliterado cyber): https://huggingface.co/axmechone/Muse-Glimmer-1.5-30B-cyber
-- Modelo base original: meta-models/Muse-Glimmer-1.5-30B (referenciado en la model card)
-- llama.cpp PR #35153 (soporte muse-glimmer 1.5): https://github.com/ggml-org/llama.cpp/pull/35153
-- llama.cpp commit `1d113fe` (2026-12-24): https://github.com/ggml-org/llama.cpp/commit/1d113fe
+- [Hugging Face: axmechone/Muse-Glimmer-1.5-30B-cyber-RCO-GGUF](https://huggingface.co/axmechone/Muse-Glimmer-1.5-30B-cyber-RCO-GGUF)
+- [Modelo base: axmechone/Muse-Glimmer-1.5-30B-cyber](https://huggingface.co/axmechone/Muse-Glimmer-1.5-30B-cyber)
+- [Variante v2: axmechone/Muse-Glimmer-1.5-30B-cyber-v2](https://huggingface.co/axmechone/Muse-Glimmer-1.5-30B-cyber-v2)
+- [Variante v2 GGUF: axmechone/Muse-Glimmer-1.5-30B-cyber-v2-GGUF](https://huggingface.co/axmechone/Muse-Glimmer-1.5-30B-cyber-v2-GGUF)
+- [Modelo original: meta-models/Muse-Glimmer-1.5-30B](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B)
+- [llama.cpp PR #35153 (soporte muse-glimmer 1.5)](https://github.com/ggml-org/llama.cpp/pull/35153)

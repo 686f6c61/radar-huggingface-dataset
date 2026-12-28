@@ -2,52 +2,48 @@
 
 ## Resumen
 
-FastViT-HD es un codificador de imagenes independiente (image encoder) extraido del modelo vision-lenguaje FastVLM-7B, desarrollado originalmente por Apple en el marco de su investigacion en modelos multimodales eficientes. Este repositorio, publicado por el usuario ChangyuLiu, empaqueta unicamente la torre visual del modelo base como un `TimmWrapperModel` compatible con Transformers, de modo que puede utilizarse de forma aislada para extraccion de caracteristicas visuales sin cargar el modelo completo de 7 mil millones de parametros.
+FastViT-HD es un codificador de imágenes (vision encoder) independiente, exportado en BF16 a partir del modelo FastVLM-7B de KamilaMila. El autor, ChangyuLiu, lo publica como un `TimmWrapperModel` de Transformers que envuelve el backbone `fastvit_mci3` de la librería timm, con el objetivo de ofrecer un extractor de características visuales desacoplado del modelo multimodal completo. El modelo resuelve la extracción de representaciones espaciales de imagen para tareas posteriores (retrieval visual, clasificación con cabezales ad-hoc, pipelines multimodales propios) sin necesidad de cargar los 7.000 millones de parámetros del VLM original.
 
-El modelo emplea la arquitectura FastViT, concretamente la variante `fastvit_mci3`, una red convolucional hibrida con bloques de atencion (repMixer y MCI, Multi-scale Convolutional Interaction) disenada para reducir el coste computacional manteniendo una calidad de representacion competitiva. Con 122,7 millones de parametros, procesa imagenes de 1024 x 1024 pixeles y devuelve un mapa de caracteristicas espacial de 3072 canales con una rejilla de 16 x 16 localizaciones.
-
-Su relevancia practica reside en que permite reutilizar el encoder visual de FastVLM en pipelines propios de vision por computador (busqueda visual, clasificacion, segmentacion o como backbone para tareas downstream) sin necesidad de desplegar el modelo multimodal completo, con un repositorio de apenas 0,2 GB y pesos en BF16. Es un modelo de nicho, con muy poca traccion en la plataforma (2 descargas, 0 likes), pero tecnicamente interesante por su origen y su licencia de investigacion de Apple.
+Con 122.749.920 parámetros (unos 122,7 millones) y un peso en repositorio de 0,2 GB, es un modelo ligero orientado a inferencia eficiente. Acepta entradas de 1024 × 1024 píxeles y devuelve un mapa de características espacial con 3072 canales y 16 × 16 posiciones. Su relevancia actual radica en que permite reutilizar el encoder visual de FastVLM dentro de arquitecturas propias bajo un contrato de API estándar de Transformers, aunque su licencia Apple AMLR y la ausencia de documentación de entrenamiento limitan su uso en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FastViT (variante `fastvit_mci3`), red convolucional hibrida con atencion; empaquetada como `TimmWrapperModel` |
+| Arquitectura | Vision transformer hibrido (backbone FastViT `fastvit_mci3` de timm, con convoluciones reparameterizables y atención) |
 | Parametros totales | 122.749.920 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision; entrada de imagen 1024 x 1024) |
-| Tipos de cuantizacion | pesos en BF16; no se documentan otras cuantizaciones |
-| Idiomas soportados | no disponible (modelo de extraccion de caracteristicas visuales, sin salida de texto) |
+| Longitud de contexto | no disponible (modelo de visión; entrada de imagen de 1024 × 1024 píxeles, salida de 16 × 16 posiciones) |
+| Tipos de cuantizacion | BF16 (formato de exportacion); no se documentan otros |
+| Idiomas soportados | no disponible (es un codificador visual sin salida de texto) |
 | Licencia | apple-amlr (Apple Machine Learning Research Model License Agreement) |
 | Formato de pesos | safetensors |
-| Dimension de salida | mapa espacial de 3072 canales, 16 x 16 localizaciones |
-| Tamano del repositorio | 0,2 GB |
-| Modelo base | KamilaMila/FastVLM-7B (revision 188ae63c204c762af941caabb7d32c221f54793d) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a FastViT, una familia de redes neuronales para vision que combina operaciones convolucionales con mecanismos de atencion para lograr un buen equilibrio entre precision y eficiencia. La variante `fastvit_mci3` incorpora bloques de interaccion convolucional multi-escala (MCI) y un diseno de "reparameterizacion estructural" que permite fusionar ciertas capas en tiempo de inferencia, reduciendo la latencia sin perder capacidad expresiva. El modelo se carga a traves del wrapper nativo de Transformers para modelos de timm, lo que facilita su integracion en pipelines existentes.
+FastViT-HD no es un modelo entrenado desde cero, sino una exportación independiente del subcomponente visual de KamilaMila/FastVLM-7B. El backbone es `fastvit_mci3` de timm, una arquitectura FastViT basada en bloques híbridos de convolución y atención con reparameterización en inferencia, que procesa la imagen a 1024 × 1024 píxeles y produce un mapa de características de 16 × 16 ubicaciones con 3072 canales por posición. El modelo se carga en Transformers como `TimmWrapperModel` y se acompaña de un `preprocessor_config.json` que replica los ajustes de redimensionado, recorte y normalización definidos en `pretrained_cfg` dentro de `config.json`.
 
-No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens o imagenes vistas, ni sobre si hubo fases de ajuste fino posteriores (RLHF, DPO u otras) en la informacion proporcionada. El modelo se presenta como un "standalone BF16 image encoder" empaquetado a partir de FastVLM-7B, por lo que hereda los pesos del encoder visual de ese modelo base, pero el repositorio no documenta el proceso de entrenamiento original ni el preprocesado mas alla de los parametros de resize, crop y normalizacion expuestos en `pretrained_cfg`.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si el backbone recibió ajuste fino posterior dentro de FastVLM-7B o durante la exportación. Tampoco se documenta si hubo técnicas de alineación (RLHF, DPO) ni innovaciones específicas más allá del propio diseño FastViT y su empaquetado como modelo aislado.
 
 ## Capacidades
 
-- Extraccion de caracteristicas visuales: genera un mapa espacial de 3072 canales con 16 x 16 posiciones a partir de imagenes RGB de 1024 x 1024.
-- Preprocesado integrado: el image processor lee resize, crop y normalizacion directamente de `pretrained_cfg` y de `preprocessor_config.json`.
-- Compatibilidad con Transformers: se carga con `AutoImageProcessor` y `AutoModel`, y expone `last_hidden_state`.
-- Integracion con timm: requiere la libreria `timm` para el backbone `fastvit_mci3`.
-- Uso como backbone: las caracteristicas extraidas pueden alimentar cabezales de clasificacion, retrieval, deteccion o segmentacion.
-- No genera texto, no soporta tool calling, no tiene capacidades de agente ni modo de razonamiento; es puramente un encoder visual.
+- Extracción de características visuales: devuelve un mapa espacial de 16 × 16 posiciones con 3072 canales, adecuado para tareas de retrieval, segmentación o clasificación con cabezales externos.
+- Compatibilidad con la API de Transformers vía `TimmWrapperModel` y `TimmWrapperImageProcessor`, con carga explícita del `preprocessor_config.json`.
+- Entrada de imagen RGB de 1024 × 1024 píxeles con redimensionado y normalización gestionados por el procesador incluido.
+- Exportado en BF16, con opción de cargar en el dtype nativo mediante `dtype="auto"`.
+- No soporta generación de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingües al no ser un modelo de lenguaje.
+- Compatible con endpoints (`endpoints_compatible` en los tags del Hub).
+- No se documentan capacidades de audio, vídeo ni visión temporal.
 
 ## Casos de uso
 
-- Busqueda y recuperacion visual (image retrieval): usar el mapa de caracteristicas de 16 x 16 x 3072 como embedding denso para indexar imagenes en un motor de busqueda vectorial y recuperar imagenes similares por similitud coseno.
-- Clasificacion de imagenes con cabezal propio: congelar el encoder y entrenar una capa lineal o un MLP sobre las caracteristicas globales (por ejemplo, pooling del mapa espacial) para tareas de clasificacion especificas de dominio.
-- Segmentacion semantica ligera: aprovechar la resolucion espacial de 16 x 16 para tareas de segmentacion gruesa o como encoder de un modelo tipo U-Net en aplicaciones de bajo coste.
-- Preprocesado para pipelines multimodales: reutilizar el encoder visual de FastVLM en un sistema propio que combine estas caracteristicas con un LLM externo, evitando cargar el modelo completo de 7B.
-- Deteccion de similitud y deduplicacion de imagenes: calcular embeddings para agrupar o deduplicar grandes colecciones de imagenes en un catalogo.
-- Analisis de contenido visual en produccion: extraer caracteristicas para moderacion o etiquetado automatico de imagenes con un coste computacional bajo (122,7M de parametros) frente a alternativas tipo ViT-L.
-- Investigacion en eficiencia de arquitecturas: usar el modelo como referencia para comparar FastViT con otros backbones en tareas de extraccion de caracteristicas.
+- Recuperación de imágenes por similitud (image retrieval): extraer el mapa de 3072 × 16 × 16 y agregarlo con pooling global para construir un índice vectorial en bases de imágenes; el encoder ligero (122,7 M) permite indexar grandes catálogos con coste computacional bajo.
+- Etiquetado y clasificación de imágenes con cabezales externos: congelar el encoder y entrenar un cabezal lineal o ligero sobre las representaciones de 3072 canales para dominios específicos (radiología, inspección industrial, moda).
+- Preprocesado en pipelines multimodales propios: sustituir el encoder visual de un VLM personalizado usando este peso como base congelada o inicialización, al ser el mismo backbone que emplea FastVLM-7B.
+- Detección y segmentación espacial: el mapa de 16 × 16 posiciones se puede pasar a un decodificador tipo FPN o SegFormer para tareas densas; la resolución de 1024 px ofrece granularidad suficiente para objetos medianos.
+- Búsqueda visual en catálogos de comercio electrónico: indexación vectorial de productos para búsqueda "por imagen" con embeddings reproducibles y sin dependencia de un VLM completo.
+- Filtrado y deduplicación de datasets de imágenes a gran escala: calcular embeddings y agrupar por similitud coseno para eliminar duplicados o muestrear subconjuntos diversos antes de entrenar otros modelos.
+- Verificación de calidad visual en pipelines de datos sintéticos: comparar embeddings generados con el encoder para detectar derivas entre lotes o imágenes corruptas en producción.
 
 ## Benchmarks y rendimiento
 
@@ -55,38 +51,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de 122,7M de parametros en BF16, los pesos ocupan aproximadamente 0,25 GB; con activaciones para imagenes de 1024 x 1024, el consumo total se situa en el rango de 1 a 3 GB de VRAM, aunque no se proporcionan cifras oficiales.
-- GPU recomendadas: cualquier GPU moderna con al menos 4 GB de VRAM; funciona en RTX 3060, RTX 4060, RTX 4090, A100 y H100.
-- Cabe en GPU de consumo: si, practicamente en cualquier GPU consumer con 4 GB o mas.
-- Opciones de despliegue: Transformers con `TimmWrapperModel` (requiere `timm`), exportacion a ONNX o TorchScript para servir con ONNX Runtime o Triton; no se documenta soporte nativo para vLLM, llama.cpp u Ollama (no aplica a un encoder visual).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: en BF16, aproximadamente 0,3-0,5 GB para los pesos (122,7 M × 2 bytes ≈ 245 MB) más la activación de imagen 1024 × 1024; estimación práctica de 1-2 GB para un batch pequeño.
+- GPU recomendadas: cualquier GPU consumer con al menos 4 GB, incluidas RTX 3050, RTX 3060, RTX 4070, RTX 4090; también A100 y H100 para lotes grandes.
+- Cabe en GPU consumer: sí, en prácticamente todo el rango actual (incluso iGPU modernas con 6-8 GB compartidos).
+- Opciones de despliegue: Transformers con timm (camino documentado), exportación a ONNX o TorchScript, y despliegue en Hugging Face Inference Endpoints por la compatibilidad con endpoints indicada en los tags. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un encoder visual).
+- Latencia y throughput estimados: no disponibles. El tamaño del modelo sugiere decenas de milisegundos por imagen en una RTX 4090, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | Salida | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / resolucion | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| FastViT-HD (este) | 122,7M | 1024 x 1024 | 16 x 16 x 3072 | apple-amlr | Hugging Face (2 descargas) |
-| FastVLM-7B (modelo base) | ~7B (multimodal) | imagen + texto | texto | apple-amlr | Hugging Face |
-| ViT-L/14 (CLIP) | ~304M | 224 x 224 | 257 x 1024 | MIT (segun variante) | Amplia |
-| DINOv2 ViT-B/14 | ~86M | 518 x 518 | 37 x 37 x 768 | Apache 2.0 (segun variante) | Amplia |
+| FastViT-HD (este) | 122,7 M | 1024 × 1024 → 16 × 16 × 3072 | image-feature-extraction | apple-amlr | Hugging Face |
+| SigLIP (ViT-B) | ~86 M (encoder) | 224-384 px | vision encoder con alineacion texto-imagen | Apache 2.0 (variantes) | Hugging Face, timm |
+| DINOv2 (ViT-B) | ~86 M | 224-518 px | extraccion de features auto-supervisada | Apache 2.0 (mayoritariamente) | Hugging Face, torch.hub |
+| FastVLM-7B (origen) | ~7.000 M | multimodal | VLM completo | apple-amlr | Hugging Face |
 
-La comparativa es orientativa: FastViT-HD es un encoder visual especifico extraido de un modelo multimodal, mientras que CLIP y DINOv2 son encoders genericos con ecosistemas mucho mas amplios. No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+Comparado con SigLIP y DINOv2, FastViT-HD ofrece una resolución de entrada mayor (1024 px frente a 224-518) y un tamaño de embed por posicion elevado (3072 canales), lo que resulta util para tareas densas, pero carece de benchmarks publicados y de documentacion de entrenamiento que permitan validar su calidad frente a esos modelos. Su principal ventaja frente al FastVLM-7B original es el coste computacional: ~57 veces menos parametros al separar solo el encoder visual.
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: la Apple Machine Learning Research Model License Agreement limita el uso comercial; es necesario revisar el texto completo de la licencia antes de cualquier despliegue en produccion.
-- Modelo de nicho con muy poca validacion comunitaria: 2 descargas y 0 likes, sin documentacion de calidad ni evaluaciones independientes.
-- No es un modelo generativo: no produce texto ni respuestas; solo devuelve caracteristicas visuales.
-- Sin informacion sobre sesgos: no se documentan sesgos conocidos del encoder ni del dataset de entrenamiento original.
-- Riesgo de alucinacion no aplica directamente (no genera texto), pero las caracteristicas pueden no ser representativas para dominios muy alejados del entrenamiento original.
-- Dependencia de `timm`: el ejemplo de carga requiere esta libreria y una version compatible con `fastvit_mci3`.
-- Preprocesado especifico: es necesario cargar `preprocessor_config.json` explicitamente con `TimmWrapperImageProcessor`; un preprocesado incorrecto degrada las caracteristicas.
-- Sin garantias de mantenimiento: el repositorio es de un autor individual y no hay compromiso de actualizaciones.
+- Licencia Apple Machine Learning Research Model License Agreement (apple-amlr): no es una licencia permisiva estándar; debe revisarse el archivo `LICENSE` del repositorio y, probablemente, requiere autorización para uso comercial. No asumir uso productivo sin revisión legal.
+- No hay documentación del proceso de entrenamiento, del dataset empleado ni del ajuste fino recibido dentro de FastVLM-7B; el rendimiento en dominios concretos es impredecible sin evaluación previa.
+- Ausencia total de benchmarks publicados: cualquier decisión de uso debería basarse en una evaluación propia con datos representativos del dominio objetivo.
+- Es un encoder puro: no genera texto ni razona; no debe usarse para tareas que requieran comprensión semántica sin un modelo downstream.
+- Requiere `timm` instalado y un cuidado por parte del usuario en cargar explícitamente el `preprocessor_config.json`; un mal ajuste de las rutas provoca desnormalización y features degradadas silenciosamente.
+- La salida tiene resolución espacial fija de 16 × 16: tareas de detección con objetos pequeños pueden requerir interpolación o decodificadores específicos.
+- Sesgos conocidos: no disponibles (no se documentan bias experiments ni sesgos sobre el dataset de origen).
+- Riesgo de alucinación: no aplica (no es un modelo generativo de texto), pero sí puede producirse degradación silenciosa de features por falta de documentación del dominio de entrenamiento.
+- El repositorio sólo registra 41 descargas y 0 likes a la fecha de actualización (2026-12-25), lo que indica que es un modelo con escaso uso y validación por la comunidad.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/ChangyuLiu/fast-vit-hd
-- Modelo base FastVLM-7B: https://huggingface.co/KamilaMila/FastVLM-7B
-- Revision concreta del modelo base: https://huggingface.co/KamilaMila/FastVLM-7B/tree/188ae63c204c762af941caabb7d32c221f54793d
-- Licencia (archivo LICENSE del repositorio): https://huggingface.co/ChangyuLiu/fast-vit-hd/blob/main/LICENSE
-- Libreria timm: https://github.com/huggingface/pytorch-image-models
+- [ChangyuLiu/fast-vit-hd en Hugging Face](https://huggingface.co/ChangyuLiu/fast-vit-hd)
+- [KamilaMila/FastVLM-7B (modelo base)](https://huggingface.co/KamilaMila/FastVLM-7B)
+- [LICENSE del repositorio (Apple AMLR)](https://huggingface.co/ChangyuLiu/fast-vit-hd/blob/main/LICENSE)
+- [Paper de FastVLM (Apple) - referencia del modelo base](https://arxiv.org/abs/22.09281) — no verificado en la búsqueda, enlace de referencia al modelo base
+- [timm: librería de backbones FastViT](https://github.com/huggingface/pytorch-image-models)

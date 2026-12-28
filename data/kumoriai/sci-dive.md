@@ -1,74 +1,69 @@
 # KumoriAI/Sci-Dive
 
 ## Resumen
-
-Sci-Dive es un proyecto de modelo de IA de uso local anunciado por KumoriAI (mencionado en la model card como "Blue Labs") y publicado en Hugging Face bajo licencia CC BY-SA 4.0. Segun la propia model card, el objetivo es desarrollar "herramientas de IA de uso de ordenador local de nueva generacion" y, en concreto, un modelo que "funciona mientras hablas", es decir, orientado a interaccion en tiempo real con el usuario.
-
-En el momento de la publicacion no se han liberado pesos, codigo ni documentacion tecnica: la model card indica explicitamente que el proyecto esta "aun sin terminar" y que las actualizaciones, hallazgos y, eventualmente, los pesos y el harness se publicaran mas adelante. No hay informacion sobre arquitectura, tamano, contexto, datos de entrenamiento ni resultados de evaluacion.
-
-Por tanto, esta ficha documenta el estado actual del repositorio y sus implicaciones practicas, pero no es posible evaluar el modelo tecnicamente ni recomendarlo para produccion. La relevancia actual es meramente informativa: se trata de un anuncio temprano de un proyecto, no de un artefacto desplegable.
+Sci-Dive es un repositorio de Hugging Face publicado por KumoriAI (tambien referida en la model card como Blue Labs) el 25 de diciembre de 2026. No contiene pesos ni ficheros de modelo: la model card describe un proyecto embrionario de herramienta de "computer use" local y el nombre del harness (Sci-Dive) que ejecutaria modelos compatibles de una hipotetica familia propia denominada "Atmosphere".
+La propuesta tecnica menciona cinco niveles (Troposphere, Stratosphere, Mesosphere, Thermosphere y Exosphere) segmentados por requisitos de memoria (desde 8 GB de VRAM hasta estaciones de trabajo de gama alta), con Stratosphere planteado inicialmente sobre "Mini-CPM-Omni" de tamano indeterminado. Toda esta informacion es declarativa: no hay arquitectura publicada, datos de entrenamiento, tokenizador, configuracion ni artefactos descargables.
+Su relevancia actual es, por tanto, nula desde el punto de vista de ingenieria: es un anuncio de intenciones con una licencia CC BY-SA 4.0 y una descripcion que incluye afirmaciones ironicas sobre disponibilidad geografica. No debe evaluarse como modelo utilizable en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | CC BY-SA 4.0 |
-| Formato de pesos | no disponible (no se han publicado pesos) |
+| Arquitectura | No disponible (la model card no describe arquitectura; sugiere ejecutar modelos externos tipo "Mini-CPM-Omni") |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | CC BY-SA 4.0 (segun etiqueta y frontmatter de la model card) |
+| Formato de pesos | No disponible (no se han publicado pesos) |
 
 ## Arquitectura y entrenamiento
-
-No se ha publicado informacion sobre la arquitectura del modelo. La model card no menciona si se trata de un transformer denso, un modelo MoE, una arquitectura hibrida o un sistema multimodal, ni detalla el numero de parametros, la longitud de contexto o el esquema de atencion.
-
-Tampoco hay datos sobre el proceso de entrenamiento: no se indica el volumen de tokens, la composicion del dataset, el uso de tecnicas de alineacion como RLHF o DPO, ni innovaciones tecnicas concretas. La unica referencia funcional es la descripcion del objetivo del proyecto: un modelo que opere "mientras hablas", lo que sugiere una orientacion a entrada/salida en tiempo real (posiblemente voz), pero sin especificaciones que lo confirmen.
+No se ha publicado informacion tecnica sobre arquitectura, datos de entrenamiento, numero de tokens, composicion del dataset ni procesos de alineacion (RLHF, DPO o similares). La model card unicamente enumera planes de entrenamiento sobre "proprietary internal computer use data" para una futura clase de modelos llamada "Atmosphere", sin detallar metodos.
+El unico elemento arquitectonico mencionado es un posible soporte sobre un modelo base de terceros ("Mini-CPM-Omni-somethingB") del que no se concreta version, parametros ni contexto. No hay innovaciones tecnicas documentadas: ni decodificacion especulativa, ni atencion lineal, ni modo thinking, ni detalles de tokenizacion.
 
 ## Capacidades
-
-- No hay capacidades verificadas ni documentadas en la informacion disponible.
-- La model card sugiere como objetivo del proyecto la interaccion en tiempo real durante el habla, pero no detalla si el modelo procesa audio, texto o ambos.
-- No se menciona soporte de tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues.
-- No se indica la existencia de modos especiales como etiquetas think, vision o audio.
-- No hay demo, API ni harness publicados para probar el modelo.
+- No hay capacidades verificables: el repositorio no contiene pesos, configuracion ni scripts de inferencia.
+- La model card declara de forma prospectiva un enfoque de "computer use" local (control de aplicaciones y escritorio) operando en tiempo real mientras el usuario habla.
+- Se menciona soporte futuro de entrada/salida de voz ("works while you speak") como objetivo del producto, sin especificacion tecnica.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingues.
+- No se publica informacion sobre modo thinking, vision, audio o capacidades multimodales reales.
 
 ## Casos de uso
-
-No es posible proponer casos de uso concretos y realistas porque no existen pesos, API ni documentacion funcional del modelo. Cualquier escenario de aplicacion seria especulativo. Los unicos usos posibles hoy son:
-
-- Seguimiento del repositorio en Hugging Face para estar al tanto de futuras actualizaciones del proyecto.
-- Evaluacion de la licencia (CC BY-SA 4.0) para planificar una eventual integracion si se publican pesos compatibles con el caso de uso previsto.
-- Referencia para equipos interesados en herramientas de "computer use" local, como contexto de tendencia del sector.
+- Evaluacion preliminar de un proyecto emergent: el repositorio puede consultarse para seguir el estado de la iniciativa Blue Labs/KumoriAI, dado que la model card promete publicar actualizaciones, hallazgos y eventualmente pesos; hoy no permite ejecutar nada.
+- Seguimiento de requisitos de memoria planificados: la segmentacion por niveles (8 GB / 12-16 GB / estacion de trabajo) sirve como referencia de diseno para quienes planifiquen despliegues locales de agentes de computer use, aunque no existan artefactos.
+- Integracion futura en harness de automatizacion de escritorio: el nombre Sci-Dive identifica el harness que supuestamente ejecutaria los modelos "Atmosphere"; un equipo podria vigilar el repositorio para evaluar su adopcion si se publican pesos.
+- Prototipado de interfaces de voz sobre modelos abiertos: la idea descrita (asistente que actua mientras se habla) puede replicarse hoy con modelos open source distintos, usando este repositorio solo como inspiracion conceptual.
+- Analisis de licencias en pipelines de datos: al declararse CC BY-SA 4.0, cualquier derivado compartido obligaria a mantener la misma licencia, lo que conviene verificar antes de considerar el proyecto en un producto comercial.
+- Seguimiento de publicaciones de terceros sobre "Mini-CPM-Omni": el unico modelo base mencionado podria ser relevante, aunque el repositorio no aporta informacion adicional sobre el mismo.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible (no hay pesos ni arquitectura publicados).
+- No hay requisitos reales medibles: al no existir pesos, no puede estimarse VRAM de inferencia ni throughput.
+- La model card declara, a nivel de planificacion, los siguientes tramos de memoria:
+  - Troposphere: 8 GB de GPU o RAM de PCs de gama baja.
+  - Stratosphere: 12-16 GB de GPU.
+  - Mesosphere: estacion de trabajo con offload a RAM.
+  - Thermosphere: estacion de trabajo de gama alta (dudosa su existencia, segun el propio autor).
+  - Exosphere: declarado como no publicable.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible.
-- Latencia y throughput estimados: no disponible.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles, no hay artefactos que cargar.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-
-No disponible. Al no existir especificaciones tecnicas ni resultados de evaluacion, no es posible establecer una comparativa fundamentada con modelos de la misma categoria. La unica dimension comparable es la licencia: CC BY-SA 4.0, que exige atribucion y compartir bajo la misma licencia las obras derivadas, a diferencia de licencias permisivas como Apache 2.0 o MIT habituales en modelos abiertos.
+No disponible: el repositorio no contiene un modelo comparable. Como referencia de categoria, los modelos abiertos de agentes de computer use o de voz en tiempo real con pesos publicos son la alternativa real, pero la informacion proporcionada no incluye datos de ninguno de ellos para hacer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
-
-- No hay pesos publicados: el modelo no se puede descargar, ejecutar ni evaluar.
-- La model card esta en estado de anuncio y contiene afirmaciones no verificables ("nadie mas ha intentado esto", "estamos aun sin terminar").
-- No existe informacion sobre sesgos, riesgo de alucinacion, limitaciones de contexto o idioma.
-- La licencia CC BY-SA 4.0 impone obligaciones de atribucion y de compartir bajo la misma licencia las obras derivadas, lo que puede ser restrictivo para uso comercial o integracion en productos propietarios; conviene revisarla antes de cualquier despliegue.
-- No se debe considerar el repositorio como un modelo listo para produccion: es un proyecto en fase temprana sin garantias de continuidad ni de calidad.
-- El autor menciona estar solicitando acceso como proveedor en OpenRouter, lo que sugiere que la distribucion prevista podria depender de terceros.
+- El repositorio no contiene pesos ni ficheros ejecutables; no es un modelo utilizable hoy.
+- La model card incluye afirmaciones no verificables y de tono ironico, como disponibilidad restringida a determinados paises "segun tu ISP" y acceso para usuarios de EE. UU. "hacia 2030"; no deben tomarse como informacion tecnica o legal.
+- No hay datos de entrenamiento, evaluacion, sesgos ni tasas de alucinacion, por lo que no puede realizarse una evaluacion de riesgos tecnicos.
+- La licencia CC BY-SA 4.0 es copyleft por derivadas: implica atribucion y mantener la misma licencia en obras derivadas, lo que puede ser incompatible con flujos de produccion propietarios.
+- La autoria aparece como KumoriAI en Hugging Face y como "Blue Labs" en la model card; no hay identificacion corporativa verificable ni registro de contactos.
+- No existe informacion sobre seguridad, filtrado de contenido, privacidad ni telemetria, cuestiones criticas en herramientas de computer use que controlan el escritorio del usuario.
+- Recomendacion operativa: no incorporar este repositorio en entornos de produccion ni en procesos de evaluacion formales hasta que existan pesos, configuracion, licencia clarificada y documentacion tecnica.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/KumoriAI/Sci-Dive
-- No se han encontrado otros enlaces (paper, blog, repositorio de codigo, demo) en la informacion proporcionada.
+- Hugging Face: https://huggingface.co/KumoriAI/Sci-Dive
+- No se han encontrado en la informacion disponible otros enlaces a papers, blog, repositorio de codigo o demostraciones.

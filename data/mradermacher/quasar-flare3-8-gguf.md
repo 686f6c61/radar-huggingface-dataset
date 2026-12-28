@@ -2,46 +2,52 @@
 
 ## Resumen
 
-Quasar-Flare3.8-GGUF es un repositorio de cuantizaciones en formato GGUF generadas por el usuario mradermacher a partir del modelo base Quasar-Flare3.8, publicado por Convergent-ch. No se trata de un modelo entrenado desde cero, sino de una redistribucion optimizada para inferencia local con llama.cpp y derivados (Ollama, LM Studio, etc.) a partir de los pesos originales en formato Hugging Face.
+Quasar-Flare3.8 es un modelo de lenguaje conversacional desarrollado por Convergent-ch (Suiza), orientado a chat, generacion de codigo y razonamiento, y distribuido bajo licencia Apache 2.0. Esta ficha cubre la version cuantizada en GGUF publicada por mradermacher el 25 de diciembre de 2026, que convierte el modelo base a formatos compatibles con llama.cpp y Ollama para su ejecucion local.
 
-La model card disponible es minima: unicamente indica que son "static quants" del modelo original e incluye metadatos del proceso de cuantizacion (version 2, tensor quantization activada, conversion desde HF). No se proporciona informacion sobre arquitectura, numero de parametros, contexto, licencia, idiomas ni capacidades del modelo subyacente en la informacion disponible.
+El modelo se ha entrenado sobre una mezcla de datasets orientados a instrucciones generales, codigo y matematicas: smoltalk, OpenCodeInstruct, OpenCodeReasoning, OpenMathInstruct-2, OpenR1-Math-220k y MBPP. Los metadatos lo etiquetan como "small-language-model" y "llama", lo que sugiere una arquitectura basada en Llama con adaptadores LoRA, aunque el numero exacto de parametros y la longitud de contexto no aparecen en la informacion disponible.
 
-Su relevancia practica radica en que permite ejecutar Quasar-Flare3.8 en hardware de consumo mediante cuantizaciones de baja precision (desde Q2_K hasta Q8_0 e IQ4_XS), aunque la ausencia de documentacion tecnica obliga a consultar el repositorio del modelo base para evaluar su idoneidad en produccion.
+Su relevancia radica en que es un modelo pequeno, de licencia permisiva y con cuantizaciones que van de 0,6 GB (Q2_K) a 2,3 GB (f16), lo que permite ejecutarlo en hardware de consumo y en entornos locales sin GPU dedicada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q4_K_S, Q2_K, Q8_0, Q6_K, Q3_K_M, Q3_K_S, Q3_K_L, Q4_K_M, Q5_K_S, Q5_K_M, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF |
+| Arquitectura | Tipo Llama (tags: llama, lora); detalles concretos no disponibles |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas); base_model en formato transformers |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base Quasar-Flare3.8 en la informacion proporcionada. El repositorio es exclusivamente un conjunto de cuantizaciones GGUF generadas con una version 2 del pipeline de cuantizacion de mradermacher, con cuantizacion de tensores activada (`output_tensor_quantised: 1`) y conversion desde formato Hugging Face (`convert_type: hf`).
+La informacion disponible indica que Quasar-Flare3.8 se basa en una arquitectura del tipo Llama con adaptadores LoRA, segun los tags y los metadatos del repositorio. El modelo base es Convergent-ch/Quasar-Flare3.8 y el proceso de cuantizacion ha sido realizado por mradermacher con conversion de tipo hf y cuantizacion estatica (quantize_version 2, output_tensor_quantised 1).
 
-No se documentan datos de entrenamiento, numero de tokens, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones tecnicas del modelo subyacente. Para obtener esta informacion seria necesario consultar la model card del modelo base en https://huggingface.co/Convergent-ch/Quasar-Flare3.8.
+Los datasets de entrenamiento listados son smoltalk (instrucciones generales), OpenCodeInstruct y OpenCodeReasoning (codigo), OpenMathInstruct-2 y OpenR1-Math-220k (matematicas) y MBPP (programacion basica). No se especifican el numero de tokens de entrenamiento, la composicion porcentual del corpus ni si se emplearon tecnicas de RLHF, DPO o RL. Tampoco hay informacion sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- No se documentan capacidades especificas en la informacion disponible.
-- Al ser una cuantizacion GGUF de un modelo de lenguaje, se asume generacion de texto, pero no hay confirmacion explicita de soporte de codigo, matematicas, vision, tool calling, agentes o capacidades multilingues.
-- No se indica si el modelo base emplea modo de razonamiento con etiquetas think.
-- No se indica soporte de function calling ni multi-step reasoning.
+- Generacion de texto conversacional en ingles con formato de chat.
+- Generacion de codigo, con entrenamiento especifico en datasets de programacion (OpenCodeInstruct, OpenCodeReasoning, MBPP).
+- Razonamiento matematico, con datos de OpenMathInstruct-2 y OpenR1-Math-220k.
+- Razonamiento multi-paso asociado a los tags "reasoning".
+- Compatibilidad con llama.cpp y Ollama, asi como con endpoints compatibles.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes: no disponible en la informacion proporcionada.
+- Capacidades multimodales (vision, audio): no disponibles.
+- Modo de pensamiento explicito: no disponible.
 
 ## Casos de uso
 
-- Inferencia local en equipos de consumo: las cuantizaciones Q4_K_M, Q4_K_S e IQ4_XS permiten ejecutar el modelo en GPU domesticas o incluso en CPU con llama.cpp, reduciendo el requisito de VRAM respecto al modelo en precision completa.
-- Despliegue en entornos sin conexion: el formato GGUF y las cuantizaciones de baja precision (Q2_K, Q3_K_S) facilitan ejecutar el modelo en maquinas aisladas con recursos limitados.
-- Prototipado rapido con Ollama o LM Studio: al ser GGUF, el modelo puede importarse directamente en estas herramientas para pruebas de generacion de texto sin infraestructura de servidor.
-- Integracion en pipelines de llama.cpp: la disponibilidad de multiples niveles de cuantizacion permite ajustar el equilibrio entre calidad y latencia segun el hardware objetivo.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 11 variantes (desde Q2_K hasta Q8_0) para medir el impacto de la precision en la calidad de salida antes de fijar una version para produccion.
-- Uso en estaciones de trabajo con GPU de gama media: las variantes Q5_K_M y Q6_K ofrecen mayor fidelidad que Q4 mientras siguen siendo viables en GPUs con 16-24 GB de VRAM, aunque el tamano exacto del modelo no esta disponible.
+- Asistente de codigo local en el IDE: gracias a su entrenamiento en OpenCodeInstruct, OpenCodeReasoning y MBPP y a sus cuantizaciones de 0,6 a 0,9 GB, puede ejecutarse en un portatil sin GPU para autocompletado, explicacion de funciones y generacion de tests.
+- Tutoria de matematicas en local: los datos de OpenMathInstruct-2 y OpenR1-Math-220k permiten resolver problemas paso a paso en un entorno sin conexion, util para entornos educativos con requisitos de privacidad.
+- Chat conversacional integrado en aplicaciones de escritorio: el modelo es conversacional y cabe en menos de 1 GB en Q4_K_M, lo que facilita empaquetarlo dentro de una aplicacion distribuible.
+- Prototipado con Ollama: al ser GGUF, se puede levantar con `ollama run` a partir del archivo Q4_K_M para pruebas rapidas de prompts y evaluacion cualitativa antes de pasar a un modelo mayor.
+- Generacion de codigo en pipelines offline de CI: para tareas ligeras como generar documentacion a partir de codigo o proponer mensajes de commit, con la ventaja de no depender de APIs externas.
+- Filtrado y clasificacion de texto en lote: la licencia Apache 2.0 y el bajo coste de inferencia permiten usarlo como clasificador o resumidor en procesos por lotes sobre CPU.
+- Educacion en modelos de lenguaje: el f16 de 2,3 GB permite estudiar el comportamiento de un modelo instructivo pequeno y experimentar con tecnicas de cuantizacion comparando Q2_K frente a Q8_0.
 
 ## Benchmarks y rendimiento
 
@@ -49,27 +55,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, ya que se desconoce el numero de parametros del modelo base.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: depende del tamano del modelo base; las cuantizaciones Q2_K a Q4_K_M son las mas adecuadas para GPUs domesticas, pero no se puede confirmar sin conocer los parametros.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; vLLM y TGI no consumen GGUF de forma nativa sin conversion previa.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada segun cuantizacion: Q2_K y Q3_K_S, 0,6 GB; Q4_K_S y Q4_K_M, 0,8 GB; Q5_K_M, 0,9 GB; Q6_K, 1,0 GB; Q8_0, 1,3 GB; f16, 2,3 GB. Hay que sumar el espacio para la ventana de contexto (no disponible).
+- GPU recomendadas: no se especifican; por tamano, cualquier GPU de consumo con 4 GB o mas de VRAM puede ejecutar las cuantizaciones Q4 y superiores (GTX 1650, RTX 3060, RTX 4090, etc.).
+- Cabe en GPU de consumo: si, practicamente en cualquier GPU moderna; tambien es viable en CPU.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el modelo base es compatible con transformers.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion sobre el modelo base ni sobre alternativas comparables en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Quasar-Flare3.8 (GGUF) | No disponible | No disponible | Sin benchmarks publicados | Apache 2.0 | Hugging Face, GGUF/transformers |
+| Qwen2.5-Coder-1.5B | 1,5B | No disponible en esta ficha | No disponible | Apache 2.0 | Hugging Face |
+| SmolLM2-1.7B-Instruct | 1,7B | No disponible en esta ficha | No disponible | Apache 2.0 | Hugging Face |
+
+Nota: los modelos comparables se citan por categoria (modelos pequenos de codigo/razonamiento con licencia permisiva); no se dispone de datos verificados en la informacion proporcionada para establecer una comparacion numerica de rendimiento.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta la licencia del modelo base ni de las cuantizaciones; antes de cualquier uso comercial es imprescindible verificar la licencia en el repositorio original de Convergent-ch.
-- No se conocen los idiomas soportados; el rendimiento en castellano no esta garantizado.
-- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) introducen degradacion de calidad respecto al modelo en F16; no se han publicado evaluaciones que cuantifiquen esa perdida.
-- Al no haber benchmarks publicados, no es posible estimar la tasa de alucinacion ni el rendimiento en tareas de razonamiento, codigo o matematicas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion comunitaria.
-- La fecha de creacion indicada (2026-12-25) es posterior a la fecha actual de referencia habitual; conviene verificar la integridad y procedencia de los archivos antes de su uso en produccion.
-- No se documenta si el modelo base tiene sesgos conocidos, restricciones de contexto o limitaciones especificas de seguridad.
+- Solo entrenado y declarado para ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
+- No hay benchmarks publicados, por lo que no se puede verificar su calidad frente a alternativas.
+- Riesgo de alucinacion inherente a modelos pequenos de este tipo, especialmente en tareas de codigo y matematicas fuera de dominio.
+- El numero de parametros y la ventana de contexto no se publican; esto dificulta dimensionar despliegues en produccion.
+- Riesgo de sesgos no evaluados, dado que no se documenta el filtrado del corpus de entrenamiento.
+- Licencia Apache 2.0 permisiva para uso comercial, pero conviene revisar la licencia del modelo base y de los adaptadores LoRA en Convergent-ch/Quasar-Flare3.8.
+- Las cuantizaciones Q2_K y Q3_K degradan notablemente la calidad; la model card marca Q3_K_M como "lower quality" y recomienda Q4_K_S, Q4_K_M u Q8_0.
+- Los archivos GGUF son estaticos; no hay, de momento, cuantizaciones con imatrix o pesos ponderados.
+- Los adaptadores LoRA pueden no fusionarse de forma identica al modelo original; conviene validar el comportamiento tras la cuantizacion.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Quasar-Flare3.8-GGUF
 - Modelo base: https://huggingface.co/Convergent-ch/Quasar-Flare3.8
+- Pagina de descargas de mradermacher: https://hf.tst.eu/model#Quasar-Flare3.8-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (referencia): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Comparativa de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Datasets de entrenamiento: https://huggingface.co/datasets/HuggingFaceTB/smoltalk, https://huggingface.co/datasets/nvidia/OpenCodeInstruct, https://huggingface.co/datasets/nvidia/OpenCodeReasoning, https://huggingface.co/datasets/nvidia/OpenMathInstruct-2, https://huggingface.co/datasets/open-r1/OpenR1-Math-220k, https://huggingface.co/datasets/google-research-datasets/mbpp
+- Empresa del cuantizador: https://www.nethype.de/

@@ -2,105 +2,104 @@
 
 ## Resumen
 
-Hy4.1-Flash Horizon 86G · SurgMix es una redistribución GGUF del modelo Hy4.1-flash, publicada por Emansecia Labs (usuario Emansec) el 24 de diciembre de 2026. Se deriva directamente de la cuantización Q4_K_M de AngelSlim/Hy4.1-flash-GGUF y aplica dos técnicas sin entrenamiento adicional: una recompresión selectiva de pesos orientada a reducir la huella en VRAM y una edición quirúrgica de 3.728 bytes destinada a mitigar el sobrepensamiento del modelo en modo think.
+Hy4.1-Flash-Horizon-86G-SurgMix-GGUF es una cuantización GGUF quirúrgica del modelo Hy4.1-Flash (en su variante Q4_K_M publicada por AngelSlim), redistribuida por el autor Emansec bajo su sello Emansecia Labs. El modelo original es de arquitectura Mixture of Experts (MoE) con 512 expertos y 20.992 expertos enrutables en total, orientado a generación de texto con ventanas de contexto muy largas (hasta 500K, con operación estable a 256K en una sola GPU de 96 GB). El problema que resuelve esta versión es de despliegue: el shard Q4_K_M original ocupa 97,77 GiB, lo que desborda una GPU de 96 GB y deja poco margen en un Mac Studio de 128 GB.
 
-El problema que resuelve es concreto: la versión original Q4_K_M ocupa 97,77 GiB en su primer shard, lo que provoca desalojo de expertos MoE a RAM del host en GPUs de 96 GiB cuando crece el contexto. Esta variante reduce el shard 1 a 85,87 GiB manteniendo 20.992 de 20.992 expertos residentes en VRAM hasta 128K en FP16 y 256K en KV Q8, además de reducir entre un 38% y un 71% los tokens de razonamiento en tareas de tool calling y contexto largo.
+La aportación técnica de Horizon 86G es un "weight surgery" que reduce el primer shard a 85,87 GiB (11,90 GiB menos) manteniendo las capas densas en Q8_0 y el 84,6 % de los expertos MoE en Q4_K bit-exactos. Además añade un ajuste de sesgo de enrutador de 848 bytes (`PureZero_g050_Err96_A1.00`) que penaliza 116 expertos con tendencia al "overthinking" circular (-0,50) y 96 expertos enriquecidos en errores (-0,35), sin entrenamiento adicional.
 
-Es relevante porque demuestra que es posible mejorar el rendimiento práctico de un MoE de muy gran escala con intervenciones de ingeniería sobre pesos, sin reentrenamiento, manteniendo precisión bit-exacta en atención, MLA, indexador DSA, routers y expertos compartidos. El modelo es de texto, multilingüe en inglés, chino y portugués.
+Es relevante porque permite ejecutar un MoE de gran tamaño con contexto de 256K–500K íntegramente en VRAM de una GPU de 80–96 GB, reutilizando el segundo shard (Engram, 59,01 GiB) por streaming desde NVMe o RAM sin coste de VRAM. El repo ocupa 277,0 GB y acumula 1.723 descargas y 1 like desde su creación el 24 de diciembre de 2026.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (routers + expertos compartidos + expertos MoE; MLA y indexador DSA), 512 expertos por capa |
-| Parámetros totales | No disponible |
-| Parámetros activos | No disponible |
-| Longitud de contexto | Hasta 256K (validado a 242K con 6/6 needles); residencia en VRAM completa a 128K FP16 y 256K Q8 |
-| Tipos de cuantizacion | GGUF; Q8_0 en atención, MLA, indexador DSA, routers y expertos compartidos; Q4_K en expertos MoE principales; base Q4_K_M |
-| Idiomas soportados | Inglés (en), chino (zh), portugués (pt) |
-| Licencia | Other (sin detalle en la información disponible) |
-| Formato de pesos | GGUF (repositorio de 92,6 GB; shard 1 de 85,873 GiB y shard 2 de 59,01 GiB) |
+| Arquitectura | Mixture of Experts (MoE) tipo transformer, con 512 expertos y 20.992 expertos enrutables; segundo shard Engram |
+| Parametros totales | no disponible (no se indica el conteo exacto de parámetros en la información proporcionada) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 256K en GPU de 96 GB (verificado); 500K en A100/H100 de 80 GB (verificado); hasta 512K–1M en H200; ventana nativa citada de 500K/256K en las etiquetas |
+| Tipos de cuantizacion | GGUF mixto: capas densas en Q8_0, 84,6 % de expertos MoE en Q4_K; shard 2 (Engram) en Q4_K_M; KV cache Q8 |
+| Idiomas soportados | inglés, chino, portugués (en, zh, pt) |
+| Licencia | other (licencia personalizada; condiciones no detalladas en la información disponible) |
+| Formato de pesos | GGUF, en dos shards (Shard 1: 85,87 GiB; Shard 2: 59,01 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE con 512 expertos y mecanismos de atención MLA (multi-head latent attention) y un indexador DSA. La variante Horizon 86G es el resultado de una compresión "PureDense" que mantiene bit-exactos en Q8_0 todos los tensores sensibles (atención, MLA, indexador DSA, routers y expertos compartidos) y conserva el 84,6% de los expertos MoE principales (104 de 123) bit-exactos en Q4_K, evitando doble cuantización. Según la model card, el shard 2 (Engram, 59,01 GiB) se transmite fila a fila desde NVMe/RAM y no ocupa VRAM.
+El modelo base Hy4.1-Flash es un Mixture of Experts con 512 expertos y 20.992 expertos enrutables, del que no se especifican en la información disponible el número total de parámetros ni los parámetros activos por token. Esta variante Horizon 86G introduce una "weight surgery" sin entrenamiento: se recorta el primer shard de 97,77 GiB a 85,87 GiB, se mantienen bit-exactos los expertos MoE en Q4_K para el 84,6 % de ellos y se conservan las capas densas en Q8_0. El segundo shard (Engram, 59,01 GiB) se reutiliza bit a bit desde el modelo original de AngelSlim y se puede servir por streaming desde NVMe o memoria del sistema sin consumir VRAM.
 
-La segunda intervención es una edición de 3.728 bytes guiada por una auditoría empírica de 30 pruebas sobre código, matemáticas, tool calling y contextos de 96K a 242K. Concretamente, se ajustaron 116 expertos asociados a sobrepensamiento en `blk.{12..41}.exp_probs_b.bias` (464 bytes) y se aplicó un factor de escala de 1,50x sobre `output.weight[120030]`, el token asociado a la etiqueta think (3.264 bytes). No se ejecutó ningún tipo de reentrenamiento ni RLHF adicional: todo el trabajo es cirugía de pesos posterior a la cuantización.
+La innovación más destacada es el ajuste del sesgo del enrutador `exp_probs_b.bias`, en el que se aplican penalizaciones de -0,50 a 116 expertos con tendencia al overthinking circular y de -0,35 a 96 expertos enriquecidos en errores. Este cambio de 848 bytes en 0,46 % de los expertos mejora la perplejidad de 5,4464 a 5,4352 en OpenFrontier-10K, eleva el gate A/B de Python DP de 3/10 a 4/10 y aumenta la aceptación media de MTP en 1,3 puntos porcentuales (73,4 % → 74,7 %). No se detallan en la información disponible los datos de entrenamiento del modelo base (tokens, composición del dataset, uso de RLHF/DPO).
 
 ## Capacidades
 
-- Generación de texto, razonamiento de múltiples pasos y modo think con control del presupuesto de tokens.
-- Escritura y depuración de código en varios lenguajes, con pruebas específicas en Rust (problema Fenwick) y en evaluación de perplejidad de código (CODE PPL 1,9370).
-- Razonamiento matemático, incluyendo problemas tipo AIME.
-- Tool calling y function calling, con formato XML limpio en pruebas de JSON anidado.
-- Flujos agénticos de horizonte largo (hasta 256K), con 6/6 needles validados a 242K.
-- Multilingüe: inglés, chino y portugués, con comportamiento estable respecto a fugas de caracteres CJK.
-- Modo de razonamiento ajustado por pesos para reducir tokens de la etiqueta think en contextos largos y tool calling.
-- No se mencionan capacidades de visión ni de audio.
+- Generación de texto en inglés, chino y portugués.
+- Razonamiento de múltiples pasos con "thinking mode" (etiquetas think): el modelo emite razonamiento interno cerrado con una etiqueta de cierre y admite presupuesto de tokens de pensamiento (`think_budget`) y control de esfuerzo (`effort:high`, `reasoning_effort: "low"`).
+- Generación de código de gran calidad: la tarjeta muestra tres aplicaciones Three.js generadas en una sola pasada (35,5–47,2 KB de código, 0 errores JS en dos de ellas y 2 correcciones menores de inicialización en la tercera), con temperatura 0,6–0,9 y `indexer.top_k = 2048`.
+- Ventana de contexto muy larga: 256K con la caché KV en Q8 cabe en una GPU de 96 GB y la KV de 512K en Q8 ocupa solo 5,07 GB.
+- Decodificación especulativa nativa mediante MTP (Multi-Token Prediction) con aceptación media del 74–77 %.
+- Soporte de "anti-overthinking" mediante cirugía de enrutador, que penaliza expertos propensos a bucles de razonamiento.
+- Capacidad de servir el shard 2 del modelo base por streaming (Engram) sin coste de VRAM.
+- No se mencionan en la información disponible capacidades de visión, audio ni function calling/tool calling.
 
 ## Casos de uso
 
-- Agentes de programación en contexto largo: con 256K de ventana y residencia total de expertos en VRAM, el modelo puede mantener repositorios enteros y sesiones multi-paso sin recargar expertos desde RAM, lo que evita los cuellos de botella por PCIe.
-- Tool calling en producción: la reducción del 71% en tokens de la etiqueta think en pruebas de JSON anidado abarata las llamadas encadenadas y mejora la latencia en pipelines de automatización.
-- Asistencia de código en IDE sobre GPU individual: al caber en una tarjeta de 96 GiB (Blackwell G4 / RTX PRO 6000), permite despliegues locales con análisis de código extenso sin recurrir a la nube.
-- Razonamiento matemático con presupuesto de tokens acotado: en AIME, el modelo resuelve el problema en 927 tokens frente a 1.130 en la base, útil cuando se aplican límites estrictos de cómputo por pregunta.
-- Atención a clientes multilingüe (en/zh/pt): la ventana de 256K permite arrastrar historial largo y documentación de producto en una sola conversación.
-- Análisis de documentos extensos con síntesis: la validación de needles a 242K respalda el trabajo sobre informes técnicos, expedientes o transcripciones largas.
-- Despliegue en estaciones con memoria unificada: el shard 2 se transmite desde NVMe/RAM, lo que reduce el requisito mínimo de VRAM a aproximadamente 86 GiB.
-- Auditoría de sesgos de razonamiento y comparativas de cuantización: la propia model card documenta un protocolo experimental (ablaciones de compresión, tests CODE/KNOW/tool calling) reutilizable por investigadores.
+- Generación de aplicaciones web en una sola pasada: con 256K de contexto y decodificación MTP, el modelo produce aplicaciones Three.js autocontenidas (35–47 KB, 0 errores JS) en un prompt, útil para prototipado rápido en frontend y demo técnica.
+- Servicio de inferencia de largo contexto en una sola GPU: para RAG o análisis de codebases extensos, una GPU A100/H100 de 80 GB sostiene 512K de contexto con 91–96 % de aciertos de caché caliente y 43–67,7 tok/s.
+- Edición asistida de código y diffs en producción: con `reasoning_effort: "low"` y temperatura 0,0–0,2, el modelo responde de forma rápida y determinista para extracción y parcheado de código.
+- Investigación de razonamiento: la variante con cirugía de expertos (anti-overthinking) es adecuada para experimentos que necesitan reducir bucles de razonamiento en tareas de matemáticas y lógica.
+- Despliegue en Mac Studio M3/M4 Ultra de 128 GB: el shard 1 (85,87 GiB) cabe en memoria unificada y el shard 2 (59,01 GiB) se transmite desde NVMe, permitiendo 256K de contexto en una máquina de escritorio.
+- Evaluación de arquitecturas MoE: el ajuste de 848 bytes en el enrutador y los datos de perplejidad (OpenFrontier-10K: 5,4464 → 5,4352; CODE PPL: 2,1405 → 1,9370) sirven como estudio de caso de cirugía de pesos sin entrenamiento.
+- Aplicaciones de atención al cliente multi-turno: con el presupuesto de pensamiento configurable y la ventana de 256K–500K, el modelo puede gestionar conversaciones largas con historial extenso y mantener coherencia.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Stock Q4_K_M (AngelSlim) | P1 PureDense (sin cirugía) | Horizon 86G · SurgMix | Delta |
-|---|---|---|---|---|
-| Huella shard 1 | 97,771 GiB | 85,873 GiB | 85,873 GiB | -11,90 GiB (-12,2%) |
-| Expertos en VRAM 96 GiB @ 256K Q8 | Desalojo a RAM | 20.992/20.992 (100%) | 20.992/20.992 (100%) | Sin spill a CPU |
-| CODE Top-1 Agreement | Referencia | 96,08% | 96,47% | +0,39 pp |
-| CODE Perplexity | 2,1405 | 1,9516 | 1,9370 | Mínimo medido |
-| KNOW Top-1 Agreement | Referencia | 95,69% | 96,47% | +0,78 pp |
-| KNOW KLD (media/mediana) | Referencia | 0,0583 / 0,00053 | 0,0604 / 0,00046 | Mediana mejor |
-| Tool calling T6 (tokens think) | 136t | 136t (8/8 XML limpio) | 40t (165,3 t/s) | -71% |
-| AIME L6 (respuesta 50) | 1.130t (PASS) | 1.130t (PASS) | 927t (t=0,0) / 1.267t (t=0,9) | -18% (PASS en ambos) |
-| Rust Fenwick R5 (límite 2.400t) | FAIL | FAIL | PASS (2.102t @ 0,0 / 2.057t @ 0,9) | Desbloqueado |
-| Override de estado a 242K | Desalojo | 784t (90,3 t/s) | 487t (93,7 t/s) | -38% |
-| Fugas CJK / bucles léxicos | 0 / bajo | 0 / ≤3 | 0 / ≤2 | Sin degradación |
+| Metrica | Hy4.1-Flash-Horizon-86G (v1.2) | Hy4.1-flash Q4_K_M (stock) | Unidad / contexto |
+|---|---|---|---|
+| Perplejidad OpenFrontier-10K | 5.4352 | 5.4464 | v1.1 → v1.2; v1.2 reduce 0,011 |
+| Perplejidad CODE | 1.9370 | 2.1405 | 96,47 % de acuerdo top-1 |
+| Gate A/B Python DP | 4/10 (v1.2) | 3/10 (v1.1) | 10 tareas deterministas |
+| Aceptacion media MTP | 74,7 % (v1.2) | 73,4 % (v1.1) | Decodificación especulativa |
+| Perplejidad v1.1 vs v1.2 | 5.4464 → 5.4352 | — | OpenFrontier-10K |
+| Carga en frío | 16,2 s | 56,1 s | Tiempo de carga |
+| Contexto 500K | 4/4 Pass | — | Prueba de contexto largo |
+| Throughput en G4 (96 GB) | 72–165 tok/s | — | 256K Q8, 100 % expertos en VRAM |
+| Throughput en A100/H100 (80 GB) | 43–67,7 tok/s | — | 512K Q8, 71 % VRAM, 91–96 % hit rate |
+| Showcase Three.js | 48,8–64,5 tok/s | — | 35,5–47,2 KB, 0 errores JS (2 de 3) |
 
-Datos de configuración: GPU Blackwell G4 de 96 GiB, parámetros `--kv q8 --mtp`. Rendimiento declarado entre 72 y 165 tok/s en una única G4 Blackwell. No hay resultados de MMLU, HumanEval ni GSM8K en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 86 GiB para el shard 1 (expertos MoE) son el mínimo funcional para residencia completa; el shard 2 (59,01 GiB) se transmite desde NVMe o RAM y no requiere VRAM.
-- GPU recomendadas: NVIDIA Blackwell G4 / RTX PRO 6000 de 96 GiB, con residencia total a 128K FP16 y 256K Q8. En estaciones con memoria unificada puede ser viable si se garantizan ~86-100 GB disponibles.
-- GPU de consumo: no cabe en tarjetas de consumo (RTX 4090, 24 GB) ni en configuraciones estándar sin offload masivo; no se reportan pruebas en ese escenario.
-- Opciones de despliegue: la model card referencia `maya-hy4` (runtime propio, con flags `--kv q8 --mtp`). Son compatibles las herramientas GGUF habituales (llama.cpp, Ollama, vLLM en GGUF), pero no se publican configuraciones validadas para ellas en la información disponible.
-- Rendimiento estimado: 72–165 tok/s en una única G4 Blackwell; 90,3–93,7 tok/s en la prueba de override a 242K; 165,3 tok/s en tool calling T6.
-- Espacio en disco: repositorio de 92,6 GB; se recomienda además almacenamiento rápido (NVMe) para el streaming del shard 2.
+- VRAM mínima necesaria: el shard 1 requiere 85,87 GiB íntegramente en GPU o memoria unificada; el shard 2 (59,01 GiB) se transmite desde NVMe/RAM a 0 GB de VRAM.
+- GPU recomendadas verificadas: Blackwell G4 / RTX PRO 6000 de 96 GB (256K Q8, 72–165 tok/s, 100 % de expertos en VRAM) y A100/H100 de 80 GB (512K Q8, 43–67,7 tok/s, 71 % de VRAM y 91–96 % de hit rate en caché caliente).
+- H200 de 141 GB: permite 512K–1M completamente en VRAM con unos 55 GiB libres.
+- Mac Studio M3/M4 Ultra con 128 GB de memoria unificada: shard 1 caben en memoria; el shard 2 se lee por streaming.
+- GPUs de consumo (RTX 4090 de 24 GB, etc.): no cabe con el formato actual de dos shards de 85,87 + 59,01 GiB; no se menciona ninguna cuantización más agresiva (Q2/Q3) en la información disponible.
+- Opciones de despliegue: servidor `maya-hy4` (empaquetado con `pack_gguf.py`), con flags `--serve`, `--max-context 262144`, `--kv q8`, `--mtp`, `--eos 120025` y `--room-report`; descarga de pesos vía `hf download` (soporta delta Xet para actualizaciones).
+- KV cache: 5,07 GB para 512K en Q8.
+- Latencia/throughput: 72–165 tok/s (G4 96 GB, 256K Q8), 43–67,7 tok/s (A100/H100 80 GB, 512K Q8); carga en frío de 16,2 s frente a 56,1 s del Q4_K_M original.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Estado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Hy4.1-flash (AngelSlim Q4_K_M) | MoE de 512 expertos por capa (total no disponible) | Hasta 256K | Base de referencia; desaloja expertos en GPU de 96 GiB | Other | Hugging Face (AngelSlim/Hy4.1-flash-GGUF) |
-| Hy4.1-Flash Horizon 86G P1 PureDense | Misma arquitectura | Hasta 256K | Sin cirugía anti-sobrepensamiento; CODE PPL 1,9516 | Other | No publicado como modelo separado en la información disponible |
-| Hy4.1-Flash Horizon 86G · SurgMix (este) | Misma arquitectura | Hasta 256K | CODE PPL 1,9370, tool calling 40t, residencia 100% en VRAM | Other | Hugging Face (Emansec/Hy4.1-Flash-Horizon-86G-SurgMix-GGUF) |
+| Modelo | Formato / cuantizacion | Tamano | Contexto | Rendimiento / PPL | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Hy4.1-Flash-Horizon-86G-SurgMix-GGUF (v1.2) | GGUF mixto (Q8_0 + Q4_K) | 85,87 GiB shard 1 + 59,01 GiB shard 2 | 256K–500K | PPL 5,4352; CODE 1,9370; 4/4 a 500K | other | Hugging Face (Emansec), 1.723 descargas, 1 like |
+| Hy4.1-flash-GGUF (stock, AngelSlim) | GGUF Q4_K_M | 97,77 GiB shard 1 + 59,01 GiB shard 2 | 256K–500K | PPL 5,4464; CODE 2,1405 | other | Hugging Face (AngelSlim) |
+| Otros MoE de contexto largo de 80–96 GB | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se identifican en la información proporcionada otros modelos comparables de terceros; se recomienda usar los dos registros anteriores como comparativa directa.
+No se dispone en la información proporcionada de otros modelos comparables de la misma categoría (MoE con 512 expertos y contexto de 256K–500K) para completar la comparativa.
 
 ## Limitaciones y advertencias
 
-- El modelo es una redistribución derivada de AngelSlim/Hy4.1-flash-GGUF; la licencia "other" no se detalla en la información disponible, por lo que debe consultarse en el repositorio base antes de uso comercial.
-- La cirugía de pesos modifica el comportamiento del modelo (reduce el presupuesto de razonamiento en modo think). Aunque las métricas reportadas mejoran, usuarios con necesidad de razonamiento exhaustivo o en dominios fuera de código/matemáticas/tool calling pueden ver recortada la profundidad de análisis.
-- Las pruebas son de un autor único (Emansecia Labs) con una sola GPU (Blackwell G4 de 96 GiB) y no han sido replicadas por terceros; los números son declarativos y no verificados de forma independiente.
-- Dependencia de hardware: residencia total en VRAM asume 96 GiB. En GPUs con menos memoria, el shard 1 puede volver a desalojar expertos, anulando las ventajas.
-- Riesgo de alucinación: no se documentan evaluaciones de hallucination rate ni de fiabilidad factual general; aplican las limitaciones típicas de un MoE Q4_K.
-- Idiomas: soporte explícito en inglés, chino y portugués; el castellano no está listado como idioma evaluado, por lo que su rendimiento no está garantizado.
-- El uso de etiquetas think controlado por pesos puede interactuar de forma no prevista con integraciones externas que dependan de la pasada de razonamiento.
-- El shard 2 (Engram) se transmite desde NVMe/RAM: exige almacenamiento rápido y puede introducir latencia basada en I/O en contexto largo.
-- No se reportan evaluaciones sobre contextos por encima de 242K pese a declarar 256K.
+- Licencia "other": no se detallan en la información disponible las condiciones de uso comercial, por lo que conviene revisar el texto de licencia del modelo base `AngelSlim/Hy4.1-flash-GGUF` antes de desplegarlo en producción.
+- El modelo solo cubre inglés, chino y portugués; no se mencionan otros idiomas.
+- Riesgo de bucles de razonamiento: el propio autor documenta "circular overthinking" en ciertos expertos y recomienda `effort:high` con 32K–64K de `max_tokens` para que la etiqueta think se cierre correctamente; con presupuestos de pensamiento ajustados pueden aparecer repeticiones si no se aplica la cirugía v1.2.
+- La cirugía del enrutador modifica el comportamiento del modelo sin reentrenamiento, por lo que puede degradar tareas que dependían de los 116 expertos penalizados; no se aportan métricas de cobertura general más allá de OpenFrontier-10K y del gate A/B de 10 tareas.
+- El modelo requiere hardware de gama alta (80–96 GB de GPU o Mac Studio de 128 GB); no está disponible en cuantizaciones más pequeñas para GPUs de consumo.
+- El segundo shard (59,01 GiB) depende del modelo base de AngelSlim: hay que descargarlo por separado o crear un enlace simbólico; un empaquetado incorrecto puede provocar errores de carga.
+- La mayor parte de la documentación procede de una tarjeta de autor no auditada por un tercero; las cifras (72–165 tok/s, PPL, aceptación MTP) son declaraciones del autor y no se acompañan de código de evaluación reproducible.
+- La información disponible no detalla el tamaño total de parámetros ni los parámetros activos, lo que dificulta estimar el coste computacional por token.
+- La fecha de creación (24 de diciembre de 2026) y actualización (26 de diciembre de 2026) es muy reciente; pueden aparecer cambios de shard que requieran resincronizar la descarga.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/Emansec/Hy4.1-Flash-Horizon-86G-SurgMix-GGUF
-- Modelo base: https://huggingface.co/AngelSlim/Hy4.1-flash-GGUF
-- Organización del autor: https://emansecia.com
-- No se han encontrado papers, blogs, repos de código ni demos adicionales en la información disponible.
+- Hugging Face: https://huggingface.co/Emansec/Hy4.1-Flash-Horizon-86G-SurgMix-GGUF
+- Modelo base (AngelSlim): https://huggingface.co/AngelSlim/Hy4.1-flash-GGUF
+- No se han encontrado en la información disponible enlaces a papers, blogs, repositorios ni demos adicionales.

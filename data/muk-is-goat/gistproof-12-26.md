@@ -1,87 +1,82 @@
 # MUK-IS-GOAT/GistProof-12.26
 
 ## Resumen
+GistProof-12.26 es un modelo de lenguaje causal orientado a la suma­rización y verificación de documentos legislativos y de políticas públicas, desarrollado por MUK-IS-GOAT (identificado en la model card como GistProof AI). Se construye como un fusión (merge) de pesos en 16 bits de Qwen2.5-7B-Instruct, ajustado sobre el conjunto de datos FiscalNote/billsum, y genera resúmenes estructurados en inglés divididos en tres secciones: resumen ejecutivo, datos clave y marcas de verificación.
 
-GistProof-12.26 es un modelo de lenguaje causal para generacion de resumenes estructurados y marcado de verificacion sobre documentos legislativos y de politicas publicas. Lo publica el usuario MUK-IS-GOAT en Hugging Face bajo el nombre interno GistProof-Commercial, y esta construido como un fine-tuning de Qwen/Qwen2.5-7B-Instruct con pesos fusionados en 16 bits (7.615.616.512 parametros en los metadatos del Hub).
+El modelo resuelve un problema concreto: convertir textos densos de facturas legislativas en briefings ejecutivos con señales de cumplimiento y auditoría, incluyendo fechas, plazos, referencias externas y cláusulas de obligación o prohibición. Su relevancia radica en que ataca una tarea de nicho legal con un modelo de 7.615.616.512 pesos y licencia Apache-2.0, lo que permite despliegue autocontenido.
 
-El modelo resuelve un problema concreto: convertir textos legales densos en informes ejecutivos divididos en tres secciones obligatorias (resumen ejecutivo, cifras y fechas clave, y banderas de verificacion con obligaciones, prohibiciones y referencias cruzadas). Se entreno sobre el dataset FiscalNote/billsum, con una perdida de entrenamiento de 0.5616 y una perdida de validacion de 0.5021 declaradas por el autor.
+Con solo 13 descargas y 0 likes desde su creación el 24 de diciembre de 2026, se trata de un artefacto reciente y poco validado por la comunidad. La ventana de contexto no está declarada explícitamente en la información disponible, aunque hereda la de Qwen2.5-7B-Instruct; en esta ficha se marca como no disponible en la información proporcionada.
 
-Su relevancia es limitada por ahora: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y la ficha no documenta resultados de benchmarks ni evaluacion independiente. Aun asi, es un ejemplo de especializacion vertical sobre un modelo base de 7B con licencia Apache-2.0, util para flujos de revision documental donde se necesita una salida auditables y no solo un resumen libre.
-
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (Qwen2, base Qwen2.5-7B-Instruct); pesos fusionados en 16 bits |
+| Arquitectura | Transformer decoder-only causal (Qwen2, base Qwen2.5-7B-Instruct) |
 | Parametros totales | 7.615.616.512 |
 | Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible (heredada del modelo base Qwen2.5-7B-Instruct, sin dato explicito en la ficha) |
-| Tipos de cuantizacion | No disponible en el repositorio; al estar en safetensors de 16 bits es posible cuantizar a GGUF/AWQ/GPTQ con herramientas externas |
-| Idiomas soportados | Ingles (en) |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantizacion | No disponible en la información proporcionada (pesos distribuidos en 16 bits; el repo pesa 15,2 GB) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (16 bits, pesos fusionados; tamano del repo 15,2 GB) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
+El modelo es un transformer decoder-only causal de la familia Qwen2, derivado de Qwen/Qwen2.5-7B-Instruct mediante fusión de pesos en 16 bits (merged) y ajuste adicional. La model card indica que no requiere PEFT para su carga, ya que los pesos están fusionados en el repositorio. La arquitectura subyacente emplea atención estándar con decoder causal y plantilla de chat de Qwen, con atención a tokens especiales de rol system/user.
 
-El modelo es un transformer causal derivado de Qwen2.5-7B-Instruct, con los adaptadores ya fusionados en pesos bfloat16/float16, de modo que se carga directamente con `AutoModelForCausalLM` sin necesidad de PEFT. La arquitectura subyacente es la de Qwen2.5-7B: atencion con RoPE, mecanismo Grouped Query Attention y el tokenizador de Qwen2.5; la ficha no detalla configuracion de capas, dimensiones ni ventana de contexto.
-
-El entrenamiento se realizo sobre FiscalNote/billsum, un corpus de proyectos de ley estadounidenses con resumenes asociados. El autor reporta una perdida de entrenamiento de 0.5616, una perdida de validacion de 0.5021, un tiempo de entrenamiento de aproximadamente 5,3 minutos y un pico de VRAM de 27,3 GB. No se documenta el numero de tokens consumidos, la composicion exacta del dataset, ni si se aplico RLHF, DPO o alguna fase de alineamiento adicional tras el entrenamiento supervisado. Tampoco se describe ninguna innovacion tecnica mas alla del ajuste supervisado con formato de salida en tres secciones.
+El ajuste se realizó sobre el conjunto FiscalNote/billsum, orientado a documentos legislativos en inglés. Los datos de entrenamiento reportados son: pérdida de entrenamiento 0,5616, pérdida de validación 0,5021, tiempo aproximado de entrenamiento de 5,3 minutos y VRAM pico de 27,3 GB. No se declara en la información disponible el número de tokens de entrenamiento, la composición completa del dataset, ni si se aplicaron técnicas de RLHF, DPO o similares. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal.
 
 ## Capacidades
-
-- Generacion de texto y resumen abstractivo en ingles sobre documentos largos de tipo legislativo o de politicas.
-- Salida estructurada en tres bloques: resumen ejecutivo de estilo CRS, hechos y cifras clave, y banderas de verificacion.
-- Extraccion de metricas cuantitativas, fechas, plazos e identificadores presentes en el documento fuente.
-- Marcado de clausulas de obligacion o prohibicion, referencias cruzadas a provisiones externas y plazos que requieren revision humana.
-- Conversacion multi-turno mediante plantilla de chat (se hereda el formato de mensajes de Qwen2.5).
-- Capacidad multilingue: solo ingles declarado.
-- No se declara soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
+- Generación de texto y suma­rización estructurada en tres secciones (Executive Summary, Key Facts & Figures, Verification Flags).
+- Extracción de métricas cuantitativas, fechas e identificadores presentes en el documento fuente.
+- Marcado de auditoría: señales sobre fechas y plazos, referencias a provisiones externas y cláusulas de obligación o prohibición.
+- Análisis de documentos legales y legislativos en inglés.
+- Conversación por turnos mediante plantilla de chat de Qwen (roles system y user).
+- Generación en modo determinista si se configura `do_sample=False`.
+- Soporte de tool calling / function calling: no declarado en la información disponible.
+- Capacidades de agentes o razonamiento multi-paso: no declarado en la información disponible.
+- Capacidades multilingües: solo inglés declarado; no se reporta soporte de otros idiomas.
+- Modelo de razonamiento con modo thinking: no declarado en la información disponible (no se mencionan etiquetas think).
 
 ## Casos de uso
-
-- Revision preliminar de proyectos de ley: el modelo recibe el texto completo y devuelve un resumen ejecutivo con agencias responsables y requisitos estatutarios, lo que permite a un analista parlamentario descartar rapidamente documentos de poco interes.
-- Auditoria de plazos y obligaciones en cumplimiento normativo: la seccion de banderas de verificacion senala fechas, referencias cruzadas y prohibiciones para que un equipo legal las revise antes de la publicacion.
-- Extraccion de cifras de documentos presupuestarios o politicas publicas: el bloque de hechos y cifras concentra importes, plazos e identificadores sin necesidad de busqueda manual en el texto.
-- Alimentacion de pipelines de gestion documental: la salida en tres secciones es facil de parsear e indexar en un motor de busqueda o en una base de conocimiento interna junto al documento original.
-- Preprocesado para revision humana en despachos juridicos: el modelo actua como primera pasada sobre facturas legislativas o normativa interna y reduce el tiempo de lectura del revisor.
-- Generacion de resumenes comparables entre documentos: al usar un formato fijo, dos textos distintos producen fichas homogeneas que pueden tabularse o compararse entre si.
-- Demos de prototipado con Transformers y TGI: al estar en safetensors de 16 bits y con etiqueta `text-generation-inference`, se puede desplegar como endpoint de pruebas sin pasos de conversion.
+- Resumen automático de facturas legislativas para equipos de asuntos públicos: el modelo recibe el texto completo de un proyecto de ley y devuelve un briefing de tres secciones, permitiendo filtrar grandes volúmenes documentales antes de la revisión humana.
+- Auditoría de plazos y obligaciones: la sección de Verification Flags permite localizar fechas límite y cláusulas de prohibición, utilizables como primera pasada para departamentos de cumplimiento normativo.
+- Generación de informes ejecutivos para despachos jurídicos: a partir de contratos o políticas internas, el modelo produce un executive summary con datos cuantitativos extraídos, reduciendo el tiempo de lectura inicial.
+- Control de calidad documental en pipelines de ingestión: integrar el modelo tras un extractor de texto (PDF/HTML) para producir anotaciones estructuradas que luego se almacenan en bases de datos de compliance.
+- Preparación de briefings para stakeholders internos: el modelo traduce lenguaje técnico-legal en un formato consumible por dirección, con secciones fijas y consistencia entre ejecuciones gracias a temperatura baja y decodificación determinista.
+- Servicio de API de suma­rización especializada: el repositorio declara compatibilidad con Text Generation Inference y endpoints, por lo que puede desplegarse como servicio HTTP para equipos que envíen documentos en inglés.
+- Detección de referencias cruzadas: las marcas de verificación señalan provisiones externas que requieren revisión, útiles en flujos de análisis de impacto regulatorio.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada por el autor es la perdida de entrenamiento (0.5616) y de validacion (0.5021), que no son comparables con MMLU, HumanEval, GSM8K ni metricas de resumen como ROUGE.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta pérdidas de entrenamiento y validación (0,5616 y 0,5021) y no incluye MMLU, HumanEval, GSM8K, ROUGE ni otras métricas comparables.
 
 ## Requisitos de hardware
-
-- VRAM para inferencia en 16 bits: aproximadamente 15-16 GB solo para los pesos, mas estado de la cache KV y activaciones; el autor reporta 27,3 GB de pico de VRAM durante el entrenamiento.
-- GPU recomendadas: A100 40GB, H100, L40S o A6000 para carga en 16 bits sin cuantizar con contexto largo; tambien cabe en dos RTX 4090 de 24 GB con `device_map="auto"`.
-- Cabe en GPU de consumo: una RTX 4090 (24 GB) puede ejecutarlo en 16 bits con margen limitado; en cuantizacion 4-8 bits (GGUF, AWQ, GPTQ generados externamente) entra en GPUs de 8-12 GB.
-- Opciones de despliegue: `transformers` (documentado en la ficha con `AutoModelForCausalLM`), Text Generation Inference por la etiqueta `text-generation-inference`, y en general servidores compatibles con endpoints; llama.cpp, Ollama o vLLM requeririan conversion o cuantizacion externas.
-- Latencia y throughput: no disponible; la ficha no publica tiempos de inferencia ni tokens por segundo.
+- VRAM estimada en 16 bits (bfloat16): aproximadamente 15-16 GB para los pesos del modelo, con overhead adicional según longitud de secuencia y tamaño de lote; la model card reporta un pico de 27,3 GB durante el entrenamiento.
+- GPU recomendadas: A100 40/80 GB, H100, o GPUs con al menos 24 GB para inferencia en 16 bits con overhead holgado.
+- Caben en GPU de consumo: sí en RTX 4090 (24 GB) con margen limitado; en tarjetas de 12-16 GB se requeriría cuantización a 8 o 4 bits, técnica no declarada explícitamente pero compatible con el pipeline de transformers.
+- Opciones de despliegue: transformers con `AutoModelForCausalLM` y `device_map="auto"`; Text Generation Inference (declarado en los tags); endpoints compatibles declarados. No se declara soporte de GGUF, llama.cpp ni Ollama, aunque serían reproducibles con herramientas externas.
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| GistProof-12.26 | 7,6B (denso) | No disponible | Sin benchmarks publicados; perdida de validacion 0.5021 | Apache-2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen2.5-7B-Instruct (modelo base) | 7,6B (denso) | No disponible en esta ficha | Publica benchmarks propios en su model card | Apache-2.0 | Muy extendido |
-| Otros fine-tunes de Billsum sobre modelos 7B | No disponible | No disponible | No disponible | Variable | Variable |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Especialización | Disponibilidad |
+|---|---|---|---|---|---|---|
+| GistProof-12.26 | 7.615.616.512 | No disponible | Inglés | Apache-2.0 | Suma­rización legislativa con marcas de verificación | Hugging Face (13 descargas) |
+| Qwen/Qwen2.5-7B-Instruct | ~7,6 B | No disponible en la información proporcionada | Multilingüe | Apache-2.0 | Instrucción general | Amplia, soporte oficial |
+| FiscalNote/billsum (datos) | No aplica (dataset) | No aplica | Inglés | No disponible en la información | Suma­rización legislativa | Hugging Face Datasets |
 
-La comparativa directa con alternativas especializadas en resumen legislativo no esta disponible en la informacion proporcionada; el unico punto de referencia claro es el modelo base Qwen2.5-7B-Instruct, del que este modelo hereda arquitectura, tokenizador y licencia, pero al que anade un formato de salida especifico para revision normativa.
+La comparación relevante es con el modelo base Qwen2.5-7B-Instruct: GistProof añade un ajuste específico sobre billsum y un formato estructurado de salida, pero hereda la licencia Apache-2.0. No hay información suficiente para comparar rendimiento contra otros modelos especializados en resumen legal.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no documentados por el autor; al derivar de Qwen2.5 y entrenarse solo con Billsum (legislacion estadounidense), el modelo refleja el sesgo del corpus y de su modelo base.
-- Riesgo de alucinacion: alto en tareas de extraccion de cifras, fechas y referencias cruzadas, especialmente si el documento excede la ventana de contexto o contiene tablas; las banderas de verificacion no sustituyen la revision humana.
-- Limitaciones de idioma: solo ingles declarado; no hay evaluacion en castellano ni en otros idiomas.
-- Limitaciones de contexto: la ficha no declara una ventana concreta, y el modelo no documenta estrategias de truncado o chunking para documentos de gran longitud.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el nombre del repo indica GistProof-Commercial y el autor es un usuario individual; conviene revisar los terminos de la ficha antes de desplegar en produccion.
-- Caveat de produccion: el repositorio tiene 0 descargas, 0 likes y una unica version (12.26) creada en diciembre de 2026; no hay evaluacion independiente ni datos de robustez, y el entrenamiento reportado (5,3 minutos, 27,3 GB de VRAM) sugiere un ajuste ligero que puede sufrir deriva fuera de la distribucion de Billsum.
-- La ficha del modelo menciona el nombre comercial GistProof-Commercial, distinto del ID del repositorio MUK-IS-GOAT/GistProof-12.26, lo que puede generar confusion en la trazabilidad de artefactos.
+- Sesgos conocidos: no se documentan en la información disponible; cabe esperar sesgos heredados de Qwen2.5-7B-Instruct y del corpus FiscalNote/billsum (documentos legislativos estadounidenses en inglés).
+- Riesgo de alucinación: el modelo extrae métricas y fechas; cualquier cifra o identificador generado debe validarse contra el documento fuente antes de uso en producción.
+- Contexto e idioma: solo inglés declarado; documentos largos pueden exceder la ventana de contexto, que no está documentada en la información proporcionada.
+- Licencia: Apache-2.0 permite uso comercial, pero conviene revisar los términos de FiscalNote/billsum y de Qwen2.5-7B-Instruct por si imponen obligaciones de atribución adicionales.
+- Advertencia de producción: con 13 descargas y 0 likes desde su creación, el modelo carece de validación externa; se recomienda evaluar en muestras propias antes de desplegar.
+- La model card cita un identificador de repositorio (`GistProof-AI/GistProof-12.26`) distinto del ID real (`MUK-IS-GOAT/GistProof-12.26`), lo que puede causar errores al cargar el modelo.
+- La etiqueta del pipeline es `summarization`, pero la carga recomendada usa `AutoModelForCausalLM`, no `AutoModelForSeq2SeqLM`; es necesario ajustar la integración en consecuencia.
+- El formato de salida depende del prompt system; no hay garantía de que el modelo respete las tres secciones sin ese prompt.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/MUK-IS-GOAT/GistProof-12.26
+- Repositorio en Hugging Face: https://huggingface.co/MUK-IS-GOAT/GistProof-12.26
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- Dataset: https://huggingface.co/datasets/FiscalNote/billsum
-- Paper o blog oficial: no disponible
+- Dataset de ajuste: https://huggingface.co/datasets/FiscalNote/billsum

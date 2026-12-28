@@ -2,83 +2,86 @@
 
 ## Resumen
 
-Sine-language-speech es un repositorio de pesos de reconocimiento automático del habla (ASR) publicado por sinelanguage. No contiene un modelo ejecutable de forma autonoma: recoge los pesos del encoder de NVIDIA Nemotron Speech Streaming 0.6B, adaptados a 4 bits para ONNX Runtime, que consume la extension de Chrome "Sine Language", destinada a mostrar subtitulos en directo de lenguaje matematico hablado en equipos con WebGPU.
+Sine Language Speech es un conjunto de pesos de reconocimiento automático del habla (ASR) en streaming derivados del modelo Nemotron Speech Streaming 0.6B de NVIDIA, publicados por el proyecto Sine Language. Su propósito es servir de motor de transcripción en una extensión de Chrome que muestra las explicaciones matemáticas habladas como subtítulos en directo, ejecutándose íntegramente en el equipo del estudiante.
 
-El modelo deriva de nvidia/nemotron-speech-streaming-en-0.6b, un modelo de ASR en streaming para ingles con aproximadamente 0,6 mil millones de parametros y licencia NVIDIA Open Model License. La modificacion de sinelanguage rebaja los pesos del encoder a 4 bits y los trocea en bloques de 560 ms, de modo que el repositorio ocupa solo 0,4 GB.
+El repositorio no contiene un modelo ejecutable de forma autónoma: aporta únicamente los pesos del codificador (`encoder.data` en 4 bits para ONNX Runtime y WebGPU, y `encoder.int8.onnx` en 8 bits para CPU, copia sin modificar de la exportación de sherpa-onnx). La estructura de la red, el decodificador, el joiner y el vocabulario viajan dentro de la extensión. El modelo base tiene 0,6 mil millones de parámetros, trabaja con ventanas de streaming de 560 ms y está entrenado únicamente para inglés.
 
-Su relevancia es practica y muy acotada: documenta exactamente que pesos, en que formato y bajo que licencia usa una aplicacion cliente concreta. La estructura del modelo, el decoder, el joiner y el vocabulario del modelo original no se distribuyen aqui, por lo que este repositorio no sirve por si solo para desplegar un sistema de transcripcion.
+Es relevante porque demuestra un patrón de despliegue en el navegador: cuantización a 4 bits de un codificador ASR de NVIDIA empaquetada en ONNX para WebGPU, con una alternativa int8 para CPU, lo que permite transcripción de baja latencia sin salida de audio a servidores. El tamaño total del repositorio es de 1,0 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder del modelo original, ejecutado con ONNX Runtime (estructura del modelo original no detallada en la informacion disponible) |
-| Parametros totales | Aproximadamente 0,6 B en el modelo base (Nemotron Speech Streaming 0.6B); parametros del encoder no indicados por separado |
-| Parametros activos | No aplica (no se describe como MoE) |
-| Longitud de contexto | No disponible en tokens; los pesos se trocean en piezas de 560 ms |
-| Tipos de cuantizacion | Pesos del encoder convertidos a 4 bits para ONNX Runtime |
-| Idiomas soportados | Ingles (en) |
-| Licencia | NVIDIA Open Model License (license: other) |
-| Formato de pesos | Archivo `encoder.data` para ONNX Runtime (el resto de pesos no se distribuye) |
+| Arquitectura | Codificador de ASR en streaming derivado de Nemotron Speech Streaming (arquitectura exacta no disponible en la informacion proporcionada) |
+| Parametros totales | 0,6B (modelo base) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible; ventana de streaming de 560 ms por bloque |
+| Tipos de cuantizacion | 4 bits (ONNX Runtime, WebGPU) e int8 (ONNX, CPU) |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | NVIDIA Open Model License (`license: other`) |
+| Formato de pesos | ONNX (`encoder.data`, `encoder.int8.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es NVIDIA Nemotron Speech Streaming 0.6B, un sistema de reconocimiento del habla en streaming para ingles. Esta ficha no incluye la descripcion tecnica detallada del modelo original, de modo que no se dispone de datos sobre el tipo exacto de encoder o decoder, el numero de tokens de entrenamiento, la composicion del dataset ni el uso de tecnicas de RLHF o DPO.
+Los pesos proceden del modelo base `nvidia/nemotron-speech-streaming-en-0.6b`, un reconocedor de voz en streaming de 0,6B parámetros de NVIDIA. El repositorio publica solo el codificador, dividido en dos variantes: `encoder.data`, una versión cuantizada a 4 bits preparada para ONNX Runtime y ejecutable sobre WebGPU en equipos con chip gráfico compatible con Chrome, y `encoder.int8.onnx`, una copia sin cambios de la exportación int8 de sherpa-onnx (ventanas de 560 ms, publicada en `csukuangfj2/sherpa-onnx-nemotron-speech-streaming-en-0.6b-560ms-int8-2026-04-25`) pensada para ejecución en CPU.
 
-La innovacion de este repositorio es de empaquetado y despliegue: los pesos del encoder se han transformado a 4 bits para su ejecucion en ONNX Runtime con troceado temporal de 560 ms. No se distribuyen ni la estructura del modelo ni el decoder, el joiner o la lista de palabras, que viajan dentro de la extension cliente. Esto implica que no es posible reproducir la inferencia solo con los archivos del repositorio y que la cuantizacion de 4 bits es la unica variante disponible.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. Tampoco se documentan innovaciones técnicas adicionales más allá de la cuantización a 4 bits del codificador para inferencia en navegador. El decodificador, el joiner y el vocabulario no se distribuyen en este repositorio: se incorporan en la extensión Sine Language, por lo que estos ficheros no funcionan por sí solos.
 
 ## Capacidades
 
-- Transcripcion de voz en streaming en ingles con piezas de 560 ms.
-- Reconocimiento orientado a lenguaje matematico hablado, segun el caso de uso declarado de la aplicacion Sine Language.
-- Ejecucion en navegador via WebGPU a traves de ONNX Runtime, con subtitulos en directo como salida.
-- Uso como encoder preentrenado de base para ajustes finos (el modelo base es de 0,6 B parametros), aunque este repositorio solo aporta los pesos del encoder cuantizados.
+- Reconocimiento automático del habla en streaming en inglés con bloques de 560 ms.
+- Transcripción de audio en tiempo real orientada a subtitulado en directo de explicaciones matemáticas habladas.
+- Ejecución local en el navegador mediante ONNX Runtime y WebGPU (variante 4 bits).
+- Ejecución alternativa en CPU mediante ONNX int8 (variante `encoder.int8.onnx`).
+- Procesamiento sin envío de audio a servidores externos, al ejecutarse en el equipo del usuario.
+- No se documentan soporte de tool calling, capacidades de agente, visión, audio generativo ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Subtitulado en directo de lenguaje matematico hablado: la extension Sine Language consume el encoder de 4 bits en WebGPU para mostrar captions en tiempo real de formulas y expresiones dictadas, con piezas de 560 ms que mantienen baja la latencia.
-- Extensiones de Chrome para accesibilidad auditiva: mostrar texto en pantalla de audio captado por el microfono en equipos con GPU compatible con WebGPU, sin enviar el audio a servicios en la nube.
-- Clientes de inferencia locales en navegador: ONNX Runtime con WebGPU permite desplegar ASR sin backend, usando este repositorio como carpeta de pesos del encoder junto a los archivos de estructura, decoder, joiner y vocabulario que no se incluyen aqui.
-- Prototipado de aplicaciones de transcripcion educativa: el modelo puede usarse como ejemplo de pipeline de ASR en streaming de 0,6 B con cuantizacion agresiva, para evaluar la relacion entre precision y coste en modelos pequenos.
-- Generacion de pesos personalizados: sirve como referencia para inspeccionar el formato `encoder.data` y aplicar el mismo proceso de cuantizacion a 4 bits y troceado de 560 ms a encoders similares de NVIDIA.
-- Pruebas de latencia y memoria en gama consumer: al caber un encoder de 0,6 B en 4 bits en menos de 1 GB, es util para validar el rendimiento de WebGPU en portatiles y equipos de escritorio con grafica dedicada o integrada.
+- Subtitulado en directo de clases de matemáticas: la extensión captura el audio del estudiante o del docente y el codificador transcribe en bloques de 560 ms, mostrando las expresiones habladas como subtítulos sobre la pantalla.
+- Asistencia a estudiantes con discapacidad auditiva: la transcripción en tiempo real en el propio equipo permite seguir explicaciones orales sin depender de servicios en la nube.
+- Aplicaciones educativas en el navegador: cualquier extensión o web app que necesite ASR en inglés puede reutilizar los pesos del codificador con ONNX Runtime y WebGPU.
+- Dictado de problemas matemáticos: el flujo de audio se transcribe localmente para convertirlo en texto de entrada en herramientas de resolución de ejercicios.
+- Anotación de sesiones de estudio: grabaciones de explicaciones orales en inglés pueden transcribirse en local por lotes usando la variante int8 en CPU.
+- Prototipado de ASR en el borde: desarrolladores que quieran evaluar un codificador de 0,6B cuantizado a 4 bits en WebGPU sin infraestructura de servidor.
+- Investigación sobre cuantización de modelos de voz: comparación directa entre la variante 4 bits y la int8 sobre el mismo codificador base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no recoge metricas de WER ni comparativas con otros sistemas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no cuantizada, un modelo de 0,6 B en fp16 ronda 1,2 GB; con los pesos del encoder a 4 bits, la huella del encoder es inferior a 1 GB (el repo pesa 0,4 GB). El consumo final depende tambien de los archivos que no se distribuyen aqui (estructura, decoder, joiner y vocabulario).
-- GPU recomendadas: no se especifican. Requiere una GPU o modulo grafico accesible por WebGPU de Chrome; arquitecturas con soporte WebGPU estandar (GPUs de escritorio y portatiles recientes) son candidatas, pero no hay datos de rendimiento.
-- Gama consumer: si, un modelo de este tamano y cuantizacion cabe en GPUs consumer e incluso en graficas integradas, segun el requisito de disponibilidad de WebGPU.
-- Opciones de despliegue: ONNX Runtime (WebGPU) dentro de la extension de Chrome; otros motores no se mencionan y no seria posible usarlos solo con estos pesos.
-- Latencia y throughput: no disponibles. El troceado en piezas de 560 ms fija la granularidad temporal minima, pero no se aportan cifras medidas.
+- VRAM estimada: no disponible de forma explícita; el repositorio ocupa 1,0 GB en disco y la variante 4 bits del codificador está pensada para ejecutarse en la GPU integrada o dedicada accesible desde Chrome vía WebGPU.
+- GPU recomendadas: no disponibles; se requiere un equipo con chip gráfico compatible con WebGPU para la variante de 4 bits, o CPU para la variante int8.
+- Cabe en GPU de consumo: sí, siempre que el navegador exponga WebGPU; no se especifican modelos concretos de GPU.
+- Opciones de despliegue: ONNX Runtime con WebGPU dentro de una extensión de Chrome; ONNX Runtime en CPU para la variante int8; la exportación original de sherpa-onnx es la fuente de la variante int8.
+- Latencia y throughput: no disponibles; el diseño por bloques de 560 ms implica una latencia mínima de procesamiento de ese orden, aunque no se publican mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato y disponibilidad |
-|---|---|---|---|---|
-| sinelanguage/sine-language-speech | 0,6 B (encoder, no exacto) | Piezas de 560 ms | NVIDIA Open Model License | ONNX `encoder.data` a 4 bits; solo encoder |
-| nvidia/nemotron-speech-streaming-en-0.6b | 0,6 B | Modelo en streaming | NVIDIA Open Model License | Pesos completos del modelo (no se detalla formato en esta ficha) |
-| Whispers similares (no disponibles) | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto / streaming | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| sine-language-speech | 0,6B (base) | Bloques de 560 ms | Ingles | NVIDIA Open Model License | Hugging Face (solo pesos del codificador) |
+| nvidia/nemotron-speech-streaming-en-0.6b | 0,6B | Streaming | Ingles | NVIDIA Open Model License | Hugging Face (modelo base completo) |
+| sherpa-onnx-nemotron-speech-streaming-en-0.6b-560ms-int8 | 0,6B | Bloques de 560 ms | Ingles | No disponible en la informacion proporcionada | Hugging Face (exportacion int8 para sherpa-onnx) |
 
-La comparativa se reduce al modelo base del que deriva, ya que no se dispone de datos de otros modelos en la informacion proporcionada. Frente a nvidia/nemotron-speech-streaming-en-0.6b, este repositorio entrega solo el encoder cuantizado a 4 bits y troceado, no el modelo ejecutable completo.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: structure, decoder, joiner y vocabulario no estan en el repositorio, por lo que sin los archivos de la extension no se puede inferir.
-- Idioma unico: solo ingles.
-- Cuantizacion de 4 bits en el encoder: puede degradar la precision frente al modelo original en fp16 o bf16; no se documentan medidas de la perdida.
-- Latencia estructural: las piezas de 560 ms ponen un suelo a la granularidad de la transcripcion en streaming.
-- Licencia NVIDIA Open Model License: es una licencia "other" con condiciones especificas (ver `LICENSE` y `NOTICE.txt` del repositorio); antes de un uso comercial hay que revisar sus terminos.
-- El repositorio es una modificacion no oficial: no esta hecho ni respaldado por NVIDIA.
-- Riesgo de alucinacion y errores de transcripcion en audio ruidoso o lenguaje tecnico no representado en datos de entrenamiento no cuantificado en la informacion disponible.
-- Estado del repositorio: 0 descargas y 0 "likes" en el momento de la consulta, creado el 25 de diciembre de 2026 y actualizado dos minutos despues; no hay historial de mantenimiento.
+- Solo soporta inglés; no hay soporte multilingüe documentado.
+- El repositorio no es ejecutable por sí mismo: faltan estructura del modelo, decodificador, joiner y vocabulario, que residen en la extensión Sine Language.
+- Los pesos están modificados respecto al modelo original de NVIDIA y no están avalados ni producidos por NVIDIA.
+- La licencia NVIDIA Open Model License impone condiciones adicionales al uso comercial; es necesario revisar `LICENSE` y `NOTICE.txt` antes de redistribuir o integrar en productos.
+- La cuantización a 4 bits puede degradar la precisión de transcripción frente al modelo en precisión completa; no se publican métricas de error (WER) que lo cuantifiquen.
+- El modelo está orientado a un caso de uso concreto (subtitulado de matemáticas habladas), por lo que su comportamiento en otros dominios acústicos no está documentado.
+- Riesgo de alucinación en segmentos de audio con ruido o silencio no cuantificado en la información disponible.
+- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin señales de validación por parte de la comunidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/sinelanguage/sine-language-speech
+- Repositorio en Hugging Face: https://huggingface.co/sinelanguage/sine-language-speech
 - Modelo base: https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b
-- Aplicacion Sine Language (extension de Chrome): https://sinelanguageapp.com
-- Licencia NVIDIA Open Model License: ver archivo `LICENSE` y `NOTICE.txt` en el repositorio.
+- Exportación int8 de sherpa-onnx: https://huggingface.co/csukuangfj2/sherpa-onnx-nemotron-speech-streaming-en-0.6b-560ms-int8-2026-04-25
+- Aplicación Sine Language: https://sinelanguageapp.com

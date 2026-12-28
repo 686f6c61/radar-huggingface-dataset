@@ -2,56 +2,59 @@
 
 ## Resumen
 
-RUA-Compiler-Qwen3.5-9B-V8-Pure es un checkpoint de ajuste fino supervisado (SFT) de Qwen3.5-9B orientado a robótica y vision-lenguaje, publicado por el usuario sniper-qian en Hugging Face. Su propósito es adaptar un modelo de lenguaje multimodal ya entrenado para emitir llamadas a herramientas de robot (tool calls), es decir, traducir instrucciones y observaciones visuales en decisiones accionables para un agente robótico.
+RUA-Compiler-Qwen3.5-9B-V8-Pure es un checkpoint de Qwen/Qwen3.5-9B ajustado mediante supervisión (SFT) por el usuario sniper-qian para emitir llamadas a herramientas de robot ("robot tool calls"). El ajuste actualizó los pesos del modelo de lenguaje y mantuvo congelado el codificador de visión del modelo base, de modo que el resultado conserva la naturaleza visión-lenguaje del original mientras especializa la salida hacia decisiones de acción robótica. El conjunto de entrenamiento contiene 3.876 decisiones procedentes de 450 trayectorias internas, con una validación de 174 decisiones y 22.377 tokens supervisados.
 
-El ajuste se realizó sobre el dataset FlyCole/RoboTwin-Fast-RUA-SFT-45-V8-Pure, compuesto por 3.876 decisiones extraídas de 450 trayectorias internas, con un conjunto de validación de 174 decisiones y 22.377 tokens supervisados. Durante el entrenamiento se actualizó el modelo de lenguaje y se mantuvo congelado el codificador de visión, lo que preserva las capacidades visuales del modelo base mientras se especializa la parte textual para la tarea de compilación de acciones robóticas.
+El modelo tiene 9.409.813.744 parámetros según los metadatos del Hub, un tamaño de repositorio de 18,8 GB y se distribuye con licencia Apache 2.0 en formato transformers/safetensors. Es relevante porque ejemplifica el patrón actual de especialización de modelos de propósito general de ~9B en dominios de robótica mediante datasets pequeños y auditados, publicando además el historial completo de métricas por paso para evaluar el sobreajuste.
 
-El modelo es relevante como ejemplo de especialización vertical de un LLM multimodal de ~9.000 millones de parámetros para control robótico mediante tool calling, con licencia Apache 2.0. No obstante, la model card advierte de que el checkpoint final presenta una pérdida de validación de 0,943986, muy superior al mínimo registrado (0,446265 en el paso 122), y de que el éxito en bucle cerrado requiere una evaluación separada que no se ha publicado.
+Cabe señalar que el checkpoint final (paso 610, décima época) presenta una pérdida de validación de 0,943986, frente a un mínimo de 0,446265 en el paso 122 (segunda época), lo que indica un sobreajuste considerable respecto al conjunto de validación interno.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (vision-language) derivado de Qwen3.5-9B; codificador de visión congelado durante el SFT |
-| Parametros totales | ~9.000 millones (heredados del modelo base Qwen3.5-9B; no se detalla el desglose exacto) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer visión-lenguaje (derivada de Qwen3.5-9B); detalles internos no disponibles |
+| Parametros totales | 9.409.813.744 |
+| Parametros activos | No aplica (no consta que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (librería transformers; el repositorio aparece con tamaño 0.0 GB en el momento de la consulta) |
+| Formato de pesos | safetensors (librería transformers) |
+| Modelo base | Qwen/Qwen3.5-9B |
+| Dataset de entrenamiento | FlyCole/RoboTwin-Fast-RUA-SFT-45-V8-Pure |
+| Pipeline declarado | robotics |
+| Tamaño del repositorio | 18,8 GB |
+| Descargas / likes | 18 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-9B, un transformer multimodal de aproximadamente 9.000 millones de parámetros con codificador de visión. El ajuste fino supervisado actualizó únicamente los pesos del modelo de lenguaje y mantuvo congelado el codificador de visión, de modo que la adaptación se concentra en la generación de llamadas a herramientas robóticas a partir de las representaciones visuales y textuales del modelo base.
+El modelo parte de Qwen3.5-9B, un modelo multimodal (visión-lenguaje) de la familia Qwen3.5 con 9.409.813.744 parámetros. El ajuste supervisado actualizó el modelo de lenguaje y dejó congelado el codificador de visión; se conservan la configuración original, el tokenizer, la plantilla de chat y el procesador del modelo base. El entrenamiento utilizó el wrapper `ActionModel` del repositorio RUA-Compiler-Training.
 
-El entrenamiento se realizó sobre 3.876 decisiones procedentes de 450 trayectorias internas, con 174 decisiones de validación que suman 22.377 tokens supervisados. Se completaron 610 pasos de optimizador distribuidos en diez épocas. La validación final se reanudó desde el checkpoint guardado en el paso 610 tras un error de CUDA. La pérdida de tokens de validación del checkpoint final es 0,943986, mientras que el mínimo registrado fue 0,446265 en el paso 122; ese checkpoint intermedio solo aparece en las métricas y no se distribuye. El conjunto de validación incluye una demostración completa y 29 prefijos auditados de tareas vistas. No se documentan técnicas de RLHF, DPO ni innovaciones de decodificación.
+El proceso completó 610 pasos de optimizador repartidos en diez épocas sobre 3.876 decisiones extraídas de 450 trayectorias internas. La validación consta de 174 decisiones (22.377 tokens supervisados), incluyendo una demostración completa y 29 prefijos auditados de tareas vistas. El historial de pérdida de tokens en validación muestra un mínimo de 0,446265 en el paso 122 y un ascenso sostenido hasta 0,943986 en el paso 610; el checkpoint final se reanudó desde el paso 610 tras un error de CUDA, y los estados de optimizador y reanudación no se incluyen en el repositorio. El autor advierte que la pérdida offline mide la predicción sobre demostraciones retenidas y que el éxito en bucle cerrado del robot requiere una evaluación separada. Los registros de tiempos de los 610 pasos están en `metrics/timing.jsonl`.
 
 ## Capacidades
 
-- Generación de llamadas a herramientas (tool calling) para control robótico, orientada a compilar instrucciones en decisiones accionables.
-- Procesamiento vision-lenguaje: el modelo base incluye codificador de visión congelado, por lo que conserva la capacidad de interpretar observaciones visuales.
-- Razonamiento multimodal para planificación de acciones a partir de instrucciones y contexto visual.
-- Capacidades multilingües: no disponibles (no se especifican idiomas soportados).
-- Modo de razonamiento con etiquetas think: no disponible en la información proporcionada.
-- Generación de texto general y código: heredadas del modelo base, aunque no se documentan específicamente para este checkpoint.
+- Generación de llamadas a herramientas de robot ("robot tool calls") como tarea principal tras el ajuste supervisado.
+- Procesamiento visión-lenguaje: conserva el codificador de visión del modelo base, aunque congelado durante el ajuste.
+- Razonamiento y generación de texto heredados de Qwen3.5-9B (capacidades específicas del modelo base no detalladas en la información disponible).
+- Soporte de plantilla de chat y procesador multimodal del modelo base.
+- No se documentan en la información disponible capacidades explícitas de tool calling genérico, agentes multi-paso, modo thinking, audio ni multilingüismo.
 
 ## Casos de uso
 
-- Control de brazos robóticos en tareas de manipulación: el modelo traduce una instrucción en lenguaje natural y la observación visual en una secuencia de llamadas a herramientas (tool calls) que el controlador del robot ejecuta. Es adecuado porque el SFT se realizó específicamente sobre decisiones de trayectorias robóticas del dataset RoboTwin.
-- Compilación de instrucciones en acciones de bajo nivel: en un pipeline de robótica, el modelo actúa como capa intermedia entre el planificador de alto nivel y el controlador de bajo nivel, emitiendo llamadas estructuradas en lugar de texto libre.
-- Evaluación de políticas de imitación: el checkpoint puede servir como política de referencia en experimentos de aprendizaje por imitación, comparando sus decisiones con las de un experto en el mismo entorno.
-- Investigación en SFT de modelos multimodales para robótica: el repositorio incluye métricas completas por paso (pérdida de entrenamiento, validación, tasa de aprendizaje, norma del gradiente y tiempos), lo que lo convierte en un caso de estudio reproducible para analizar el sobreajuste en SFT de vision-lenguaje.
-- Prototipado de agentes robóticos con tool calling: al estar etiquetado como endpoints_compatible y usar la librería transformers, puede desplegarse tras un endpoint de inferencia compatible para pruebas de integración con frameworks de agentes.
-- Análisis de degradación por sobreajuste: la curva de validación (mínimo en el paso 122, degradación hasta el paso 610) permite estudiar estrategias de early stopping y selección de checkpoints en tareas de robótica.
-- Generación de datos sintéticos de decisiones robóticas: en entornos simulados, el modelo puede proponer llamadas a herramientas que luego se filtran y auditan antes de incorporarse a un dataset de entrenamiento.
+- Planificación de acciones robóticas en manipulación de laboratorio: el modelo traduce observaciones e instrucciones en llamadas a herramientas de acción, entrenado sobre 3.876 decisiones reales de 450 trayectorias.
+- Compilación de instrucciones en lenguaje natural a comandos de robot: el ajuste SFT especializa la salida hacia el formato de acción del wrapper `ActionModel`, reduciendo la necesidad de post-procesado.
+- Evaluación de experimentos de SFT en robótica: el repositorio publica métricas por paso (CSV y JSONL con pérdida de entrenamiento, validación, learning rate y norma de gradiente), útil para estudiar dinámicas de sobreajuste en datasets pequeños.
+- Investigación en visión-lenguaje aplicada a robótica: al mantener el codificador de visión congelado, sirve como referencia para comparar el efecto de ajustar solo el LM frente a ajustar ambos componentes.
+- Prototipado de pipelines de acción con datos auditados: los 29 prefijos auditados y la demostración completa de validación permiten reproducir la evaluación offline en entornos controlados.
+- Base para fine-tuning posterior en tareas robóticas específicas: con licencia Apache 2.0 y pesos en safetensors compatibles con transformers, se puede continuar el ajuste con nuevos datos de trayectorias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta métricas de pérdida de tokens en validación durante el entrenamiento:
+No se han publicado resultados de benchmarks en la información disponible. El único dato cuantitativo de rendimiento es la pérdida de tokens en validación a lo largo del entrenamiento:
 
 | Paso | Época | Pérdida de tokens (validación) |
-|---:|---:|---:|
+| ---: | ---: | ---: |
 | 61 | 1 | 0,475160 |
 | 122 | 2 | 0,446265 |
 | 183 | 3 | 0,450588 |
@@ -63,45 +66,39 @@ No se han publicado resultados de benchmarks en la información disponible. La m
 | 549 | 9 | 0,938099 |
 | 610 | 10 | 0,943986 |
 
-La propia model card advierte de que la pérdida offline mide la predicción sobre demostraciones retenidas y que el éxito del robot en bucle cerrado requiere una evaluación separada, que no se proporciona.
-
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Para un modelo de ~9.000 millones de parámetros en precisión completa (FP16/BF16) se requerirían aproximadamente 18 GB de VRAM solo para pesos; en cuantización de 8 bits, alrededor de 9-10 GB, y en 4 bits, alrededor de 5-6 GB. Estas cifras son estimaciones generales basadas en el tamaño del modelo base, no datos publicados para este checkpoint.
-- GPU recomendadas: no disponibles en la información proporcionada. Por tamaño del modelo, cabría esperar ejecución en GPUs de 24 GB o superiores (por ejemplo, RTX 4090, A10G, L4) en cuantización, y en A100/H100 para precisión completa, pero no se documenta.
-- Cabe en GPU de consumo: no confirmado; en cuantización de 4-8 bits sería viable en GPUs de consumo con 16-24 GB, sujeto a verificación.
-- Opciones de despliegue: transformers (librería declarada) y endpoints compatibles (etiqueta endpoints_compatible). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles. El repositorio incluye registros de tiempos del entrenamiento (metrics/timing.jsonl), pero no de inferencia.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa por tamaño (9,41B parámetros), en fp16 requeriría aproximadamente 18,8 GB de pesos, coherente con el tamaño del repositorio; en cuantización de 8 bits rondaría 9-10 GB y en 4 bits 5-6 GB, aunque el autor no publica cuantizaciones ni requisitos.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible (no se documentan pruebas en RTX 4090 u otras).
+- Opciones de despliegue: librería transformers (declarada); no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible; el repositorio incluye `metrics/timing.jsonl` con duraciones de los 610 pasos de entrenamiento, no de inferencia.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de alternativas en la información proporcionada, por lo que la comparativa cuantitativa no está disponible. Como referencia estructural, el único punto de comparación documentado es el propio modelo base:
-
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| RUA-Compiler-Qwen3.5-9B-V8-Pure | ~9.000 M | no disponible | Apache 2.0 | Hugging Face (repo de 0.0 GB en la consulta) |
-| Qwen3.5-9B (base) | ~9.000 M | no disponible | no disponible en esta ficha | Hugging Face |
-| Alternativas de robótica vision-lenguaje | no disponible | no disponible | no disponible | no disponible |
+| RUA-Compiler-Qwen3.5-9B-V8-Pure | 9.409.813.744 | No disponible | Apache 2.0 | SFT para llamadas a herramientas de robot sobre Qwen3.5-9B |
+| Qwen/Qwen3.5-9B (modelo base) | No disponible en la información | No disponible | No disponible en la información | Modelo visión-lenguaje generalista del que deriva |
+| Otras alternativas de robótica VLA | No disponible | No disponible | No disponible | No se han identificado comparables en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Sobreajuste evidente: la pérdida de validación del checkpoint final (0,943986) es más del doble del mínimo registrado (0,446265 en el paso 122), lo que sugiere degradación de la generalización en las épocas finales. El checkpoint con mejor validación no se distribuye.
-- Validación limitada: el conjunto de validación consta de una demostración completa y 29 prefijos auditados de tareas vistas, por lo que la capacidad de generalización a tareas no vistas no está demostrada.
-- Sin evaluación en bucle cerrado: la model card indica explícitamente que el éxito del robot en bucle cerrado requiere una evaluación separada que no se ha publicado. La pérdida offline no es un indicador fiable de éxito robótico.
-- Repositorio incompleto en el momento de la consulta: el tamaño del repositorio es 0.0 GB y la model card indica que los pesos de inferencia finales se estaban subiendo, por lo que el checkpoint podría no ser descargable o estar incompleto.
-- Idiomas no especificados: no se documentan los idiomas soportados.
+- Sobreajuste: la pérdida de validación pasa de 0,446265 (paso 122) a 0,943986 (paso 610); el checkpoint publicado es el final, no el de mejor validación.
+- Evaluación offline únicamente: la pérdida de tokens no mide éxito en bucle cerrado del robot, que requiere evaluación separada según el propio autor.
+- Conjunto de validación pequeño (174 decisiones, 22.377 tokens supervisados) y parcialmente compuesto por prefijos de tareas vistas, lo que limita la generalización estimada.
 - Sesgos conocidos: no disponibles.
-- Riesgo de alucinación: no documentado específicamente; en tareas de tool calling robótico, una llamada a herramienta incorrecta puede traducirse en una acción física errónea, por lo que se recomienda validación y límites de seguridad en el controlador.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y conservación del aviso de licencia; los pesos han sido modificados respecto al modelo base.
-- Uso en producción: no se recomienda sin una evaluación propia en el entorno robótico objetivo, dado el sobreajuste observado y la ausencia de métricas de éxito.
+- Riesgo de alucinación en llamadas a herramientas: no cuantificado; el formato de salida está especializado pero no se documentan tasas de error.
+- Idiomas soportados y longitud de contexto no documentados.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución; los pesos han sido modificados respecto al modelo base.
+- No se incluyen estados de optimizador ni de reanudación; el checkpoint final se reanudó tras un error de CUDA.
+- Repositorio con muy baja adopción (18 descargas, 0 likes) y sin resultados de benchmarks publicados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sniper-qian/RUA-Compiler-Qwen3.5-9B-V8-Pure
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Dataset de entrenamiento: https://huggingface.co/datasets/FlyCole/RoboTwin-Fast-RUA-SFT-45-V8-Pure
-- Métricas completas: metrics/metrics.zip (en el repositorio del modelo)
-- Métricas por paso: metrics/metrics.csv (en el repositorio del modelo)
-- Registros de tiempos: metrics/timing.jsonl (en el repositorio del modelo)
-- Métricas SwanLab: metrics/swanlab.jsonl (en el repositorio del modelo)
-- Licencia: LICENSE (Apache 2.0, en el repositorio del modelo)
+- Dataset de entrenamiento: FlyCole/RoboTwin-Fast-RUA-SFT-45-V8-Pure (referenciado en la model card; sin URL directa en la información disponible)
+- Repositorio de entrenamiento: https://github.com/FlyCole/RUA-Compiler-Training
+- Métricas: `metrics/metrics.zip`, `metrics/metrics.csv`, `metrics/swanlab.jsonl` y `metrics/timing.jsonl` en el repositorio del modelo
+- Licencia: `LICENSE` (Apache 2.0) en el repositorio del modelo

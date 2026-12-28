@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "mradermacher/jamba-mini-1.7-rp-GGUF",
+  "slug": "mradermacher-jamba-mini-1-7-rp-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/jamba-mini-1.7-rp-GGUF",
+  "created_at": "2025-10-10T05:43:38.000Z",
+  "updated_at": "2026-12-27T23:01:11.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "llama-factory",
+    "full",
+    "generated_from_trainer",
+    "en",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 206,
+  "trending_score": 0,
+  "parameters": 51570323328,
+  "parameters_human": "51.57B",
+  "storage_bytes": 349532160288,
+  "storage_human": "349.5 GB",
+  "context_length": 262144,
+  "base_model": "taozi555/jamba-mini-1.7-rp",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

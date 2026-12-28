@@ -2,93 +2,98 @@
 
 ## Resumen
 
-megamidwater es un detector de objetos basado en YOLOv5, desarrollado por MBARI (Monterey Bay Aquarium Research Institute) para la deteccion de fauna marina en imagenes de aguas medias (midwater). El modelo se enmarca en el proyecto de internado de verano de 2024 de Tarun Sharma (Caltech), cuyo objetivo era comparar estrategias de preentrenamiento autosupervisado y semisupervisado para la deteccion de animales marinos en conjuntos de datos con distribucion de cola larga.
+megamidwater es un detector de objetos de una sola clase ("object") desarrollado por MBARI-org (Monterey Bay Aquarium Research Institute) para imagenes submarinas. Se basa en la arquitectura YOLOv5 (libreria yolov5 7.0.7) y fue entrenado sobre datos de ROV y AUV del propio MBARI, partiendo de un ajuste fino de MegaFishDetector (Yang et al. 2023). El modelo responde a la tarea de deteccion generica de organismos en la zona mesopelagica ("midwater"), un dominio donde las clases son extremadamente long-tailed y no resulta practico entrenar un detector con cientos de categorias superpuestas.
 
-El modelo parte de MegaFishDetector (Yang et al., 2023), un detector entrenado sobre la combinacion de seis conjuntos de datos submarinos, y se ajusta finamente para el dominio especifico de aguas medias del MBARI. La relevancia practica reside en su aplicacion a la monitorizacion ecologica marina automatizada: permite procesar grandes volumenes de imagenes capturadas por vehiculos submarinos autonomos (AUV) y estaciones de observacion, tarea en la que la anotacion manual resulta inviable por volumen.
+El entrenamiento forma parte del proyecto de beca de 2024 de Tarun Sharma (California Institute of Technology), titulado "Making use of unlabeled data: Comparing strategies for marine animal detection in long-tailed datasets using self-supervised and semi-supervised pre-training". El modelo se publica bajo licencia Apache 2.0, ocupa aproximadamente 0,2 GB en el repositorio y esta pensado como punto de partida para fine-tuning en datasets propios.
 
-Se distribuye con licencia Apache 2.0, un tamano de repositorio de 0,2 GB y una unica clase de tarea de deteccion de objetos. El modelo declara un mAP@0.5 de 0,73555 sobre el conjunto de evaluacion del autor. No es un modelo de lenguaje: no genera texto ni soporta razonamiento, tool calling ni capacidades conversacionales.
+Es relevante ahora porque ofrece un baseline ligero y abierto, con licencia permisiva, para pipelines de analisis de video submarino en investigacion oceanografica y monitorizacion ambiental, evitando partir de detectores genericos de COCO que no estan adaptados al dominio bajo el agua.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLOv5 (detector de objetos de una etapa, backbone CSPDarknet con cuello PANet) |
+| Arquitectura | YOLOv5 (detector de objetos de una etapa, backbone CSPDarknet) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de texto) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (vision por computador; la inferencia se hace a resolucion configurable, 1280 px en el ejemplo de la model card) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (etiquetas y documentacion en ingles) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | pesos YOLOv5 (PyTorch, cargables via libreria yolov5); repo de 0,2 GB |
+| Idiomas soportados | en (etiquetas y documentacion) |
+| Licencia | apache-2.0 |
+| Formato de pesos | pesos de YOLOv5 (formato nativo PyTorch .pt), repositorio de 0,2 GB |
 
 ## Arquitectura y entrenamiento
 
-megamidwater es un detector YOLOv5, es decir, una red convolucional de una etapa que predice simultaneamente cajas delimitadoras y puntuaciones de clase en una unica pasada. La libreria declarada es yolov5 version 7.0.7, y el modelo se carga mediante el paquete `yolov5` de PyPI (fcakyon/yolov5-pip). La resolucion de inferencia recomendada en la model card es de 1280 pixeles, lo que refleja la necesidad de detectar objetos pequenos en imagenes submarinas de alta resolucion.
+El modelo es un YOLOv5 estandar, un detector de una etapa con backbone CSPDarknet, cuello PANet y cabeza de prediccion anclada; la libreria declarada es yolov5 7.0.7 y el modelo se carga con `yolov5.load('MBARI-org/megamidwater')`. Se entrena con una unica clase llamada "object", lo que reduce el problema a localizacion mas diferenciacion de primer plano frente a fondo marino. La resolucion utilizada en la inferencia de ejemplo es de 1280 px, coherente con imagenes de alta resolucion de camaras de ROV y AUV.
 
-El entrenamiento parte de MegaFishDetector (Yang et al., 2023), entrenado sobre seis conjuntos de datos submarinos combinados, y se ajusta finamente sobre datos de aguas medias del MBARI. El trabajo asociado (Sharma, Caltech, 2024) estudia el uso de datos sin etiquetar mediante preentrenamiento autosupervisado y semisupervisado para mitigar el problema de cola larga caracteristico de los censos marinos, donde unas pocas especies son frecuentes y muchas son raras. No se especifican en la informacion disponible el numero de imagenes de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de aumento mas alla de las estandar de YOLOv5.
+El entrenamiento parte de MegaFishDetector (Yang et al. 2023), que fue entrenado con la combinacion de seis datasets submarinos, y se ajusta fino con datos internos de ROV y AUV de MBARI (dataset i2MAP y VARS). El proyecto de beca asociado evalua estrategias de pre-entrenamiento autosupervisado y semisupervisado para datasets long-tailed, lo que sugiere que el objetivo es aprovechar datos sin etiquetar del dominio marino. No se dispone de informacion detallada sobre numero de imagenes de entrenamiento, epocas, recetas de aumentos ni regimen de regularizacion; la model card solo documenta el comando de fine-tuning: `yolov5 train --data data.yaml --img 1280 --batch 16 --weights mbari-org/megamidwater-yolov5 --epochs 10`.
+
+No hay indicios de RLHF, DPO ni tecnicas de refinamiento por preferencias, ya que no aplican a deteccion de objetos.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes submarinas de aguas medias (fauna marina, principalmente invertebrados y peces).
-- Inferencia sobre imagenes individuales o lotes, con parametros de NMS configurables (confianza, IoU, multi-label, max_det).
-- Ajuste fino sobre conjuntos de datos personalizados mediante el comando `yolov5 train` con pesos preentrenados.
-- Salida estructurada en formato de cajas delimitadoras con clase y puntuacion, exportable a pandas.
-- Procesamiento a resolucion 1280 px, adecuado para objetos de pequeno tamano.
-- No soporta tool calling, agentes, razonamiento multi-paso ni generacion de texto.
-- Capacidad multilingue no aplica: el modelo no procesa lenguaje.
+- Deteccion de objetos de una sola clase ("object") en imagenes submarinas.
+- Generacion de cajas delimitadoras con puntuacion de confianza y umbrales NMS configurables (`conf`, `iou`, `agnostic`, `multi_label`, `max_det`).
+- Inferencia sobre imagenes a resolucion configurable (ejemplo proporcionado a 1280 px).
+- Integracion directa con la libreria `yolov5` de PyPI mediante `yolov5.load` y salida en pandas (`results.pandas().xyxy[0]`).
+- Fine-tuning sobre datasets propios mediante el comando `yolov5 train` con pesos preentrenados del modelo.
+- No soporta tool calling, razonamiento multi-paso, agentes ni comprension multimodal en lenguaje natural: es exclusivamente un detector visual.
 
 ## Casos de uso
 
-- Monitorizacion ecologica automatizada: procesar lotes de imagenes capturadas por AUV y estaciones bentonicas para cuantificar la presencia de fauna de aguas medias, reduciendo el cuello de botella de anotacion manual.
-- Censos de biodiversidad marina: detectar y contar organismos en transectos de video o imagen para estimar abundancia relativa y riqueza de especies en estudios de largo plazo.
-- Filtrado previo en pipelines de datos: usar el detector como primera etapa para descartar imagenes sin organismos antes de enviarlas a revision humana o a modelos mas costosos.
-- Punto de partida para ajuste fino en nuevos dominios: al estar preentrenado sobre seis datasets submarinos y ajustado en aguas medias, sirve como inicializacion para detectores especificos de otras regiones o campanas.
-- Investigacion en aprendizaje semisupervisado: el modelo y su contexto de entrenamiento son utiles como linea base en experimentos sobre cola larga y datos sin etiquetar en vision marina.
-- Educacion y prototipado: ejemplo reproducible de pipeline YOLOv5 aplicado a biologia marina, con codigo de carga e inferencia documentado en la model card.
-- Integracion en herramientas de analisis de video submarino: combinado con seguimiento (tracking) para analizar secuencias y no solo fotogramas sueltos.
+- Conteo y localizacion de organismos en transectos de ROV/AUV: el modelo detecta cajas de la clase "object" sobre fotogramas de video submarino, permitiendo cuantificar biomasa aparente y densidad a lo largo de rutas de muestreo. Es adecuado porque esta entrenado específicamente en imagenes de midwater de MBARI y parte de un backbone ajustado a dominio marino.
+- Pre-etiquetado para acelerar la creacion de datasets: los resultados (`results.pandas().xyxy[0]`) se pueden exportar como etiquetas iniciales para anotacion manual en herramientas como CVAT o Label Studio. Reduce el coste de etiquetado en datasets long-tailed.
+- Filtrado de fotogramas relevantes en archivos de video masivos: con `max_det` y `conf` ajustados, se puede descartar automaticamente fotogramas sin detecciones y centrar la revision humana en los segmentos con biologia.
+- Monitorizacion de habitat en campanas oceanograficas: integrado en un pipeline de procesado batch (por ejemplo, sobre discos de almacenamiento de cruceros) para generar mosaicos de detecciones georreferenciadas.
+- Baseline para comparativas de metodos de deteccion marina: dado que la model card lo publica con DOI y licencia Apache 2.0, sirve como referencia reproducible frente a modelos autosupervisados o semisupervisados del mismo proyecto.
+- Punto de partida para fine-tuning en nuevas clases o taxones: el comando `yolov5 train` con `--img 1280 --batch 16` permite adaptar el detector a un dataset propio con etiquetas especificas (por ejemplo, medusas, ctenoforos o larvas) sin partir de cero.
+- Analisis de imagenes de camaras remotas o landers bentonicos: siempre que el dominio visual se parezca al de ROV/AUV, el modelo puede aplicar deteccion generica antes de pasar a clasificadores especificos.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Conjunto | Verificado |
-|---|---|---|---|
-| mAP@0.5 | 0,73555 | Conjunto de evaluacion del autor | No |
+Los resultados declarados por el autor en el model-index son los siguientes:
 
-No se han publicado en la informacion disponible otros resultados (mAP@0.5:0.95, precision/recall por clase, latencia) ni comparaciones cuantitativas con modelos alternativos.
+| Modelo | Tarea | Metrica | Valor | Dataset | Split | Verificado |
+|---|---|---|---|---|---|---|
+| mbari-org/megamidwater-yolov5 | Object Detection | mAP@0.5 (declarado como precision) | 0,73555 | MBARI i2MAP and VARS (no publico) | validation | no |
+
+El valor procede de un dataset interno no publico, por lo que no es reproducible externamente. No se han publicado resultados de benchmarks adicionales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; para un YOLOv5 a 1280 px se situa tipicamente en el rango de pocos GB, pero no se confirma para este checkpoint concreto.
-- GPU recomendadas: no especificadas por el autor. Cualquier GPU con soporte CUDA suficiente para YOLOv5 a 1280 px deberia servir; no se aportan datos de latencia ni throughput.
-- GPU de consumo: probablemente viable en GPUs consumer recientes por el tamano del repo (0,2 GB), pero no confirmado.
-- Opciones de despliegue: libreria `yolov5` (pip) segun la model card; exportacion a otros formatos (ONNX, TensorRT) no documentada para este checkpoint.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Al tratarse de un YOLOv5 con pesos de ~0,2 GB, la inferencia cabe previsiblemente en GPUs de consumo, pero el dato exacto no esta documentado.
+- GPU recomendadas: no disponible. En el ejemplo de la model card la inferencia se ejecuta con `size=1280`, lo que incrementa el uso de memoria respecto a resoluciones estandar de 640 px.
+- Compatibilidad con GPU de consumo: probable, ya que YOLOv5 esta disenado para ejecutarse en GPUs consumer; sin embargo, no se proporcionan requisitos oficiales.
+- Opciones de despliegue: libreria `yolov5` de PyPI (`pip install -U yolov5`); no se documentan exportaciones a ONNX, TensorRT, OpenVINO ni integraciones con vLLM, llama.cpp, Ollama o TGI (no aplican a este tipo de modelo).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Contexto/resolucion | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MBARI-org/megamidwater | YOLOv5 | 1280 px | mAP@0.5 0,73555 (autor) | Apache 2.0 | Hugging Face |
-| MegaFishDetector (Yang et al., 2023) | YOLOv5 (base) | no disponible | no disponible | no disponible | no disponible |
-| Otros detectores YOLOv5 genericos | YOLOv5 | variable | no comparable (dominio distinto) | GPL-3.0 / AGPL segun variante | Amplia |
+| Modelo | Arquitectura | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| MBARI megamidwater | YOLOv5 (una etapa, una clase) | no disponible | no aplica (vision) | mAP@0.5 0,73555 en validacion interna | apache-2.0 | Hugging Face (MBARI-org/megamidwater) |
+| MegaFishDetector (Yang et al. 2023) | YOLOv5 ajustado a seis datasets submarinos | no disponible | no aplica | no disponible | no disponible en esta ficha | fuente del fine-tuning de este modelo |
+| YOLOv5 estandar (Ultralytics) | YOLOv5 (80 clases COCO) | no disponible | no aplica | no disponible en esta ficha | GPL-3.0 / AGPL según version | ampliamente disponible |
+| Detector generico COCO (por ejemplo YOLOv8) | YOLOv8 | no disponible | no aplica | no disponible en esta ficha | AGPL-3.0 / licencia comercial aparte | ampliamente disponible |
 
-No se dispone de datos cuantitativos de MegaFishDetector ni de otros detectores marinos comparables en la informacion proporcionada, por lo que la comparativa de rendimiento no puede completarse.
+Observacion: la principal diferencia frente a YOLOv5 o YOLOv8 genericos es la especializacion en imagenes submarinas de midwater y la licencia Apache 2.0, mas permisiva que las AGPL de Ultralytics.
 
 ## Limitaciones y advertencias
 
-- Dominio restringido: entrenado para aguas medias del MBARI; el rendimiento puede degradarse en otros entornos, condiciones de iluminacion o especies no representadas.
-- Cola larga: el propio trabajo de origen aborda la dificultad de detectar clases raras; es esperable un recall bajo en especies poco frecuentes.
-- Riesgo de falsos positivos y negativos en imagenes con baja visibilidad, turbidez o particulas en suspension.
-- Metrica no verificada: el mAP@0.5 declarado (0,73555) figura como no verificado en el model-index.
-- Sin datos de sesgo: no se documentan analisis de sesgo por especie, profundidad o campana.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones de los datasets de origen (MegaFishDetector y los seis conjuntos submarinos) antes de explotacion comercial.
-- No es un modelo generativo: no debe usarse para tareas de texto, razonamiento o dialogo.
-- Idiomas: documentacion y etiquetas solo en ingles.
-- Mantenimiento: creado en diciembre de 2023, con muy pocas descargas (30) y una actualizacion posterior; el soporte comunitario es limitado.
+- El modelo es de una sola clase ("object"): no distingue especies ni taxones, solo propone regiones donde hay algo que se parece a un organismo.
+- El rendimiento declarado (mAP@0.5 = 0,73555) se mide sobre un dataset interno no publico (MBARI i2MAP y VARS); no esta verificado externamente y puede no trasladarse a otros entornos, camaras o condiciones de iluminacion.
+- Sesgos conocidos: entrenado con datos de ROV y AUV de MBARI, por lo que puede degradarse en imagenes de otras zonas, profundidades o tipos de camaras; tambien en datasets long-tailed con especies raras.
+- Riesgo de falsos positivos en fondos con texturas o particulas marinas; los umbrales `conf` e `iou` deben calibrarse para cada dominio.
+- La model card declara `inference: false` en los metadatos, aunque el ejemplo de la model card muestra como hacer inferencia con la libreria `yolov5`; conviene validar el entorno de ejecucion antes de usarlo en produccion.
+- No hay informacion sobre cuantizacion ni requisitos de VRAM oficiales; hay que medirlos en el despliegue concreto.
+- Idiomas: la etiqueta de idioma es `en` y las etiquetas de salida son solo nombres genericos; no hay capacidades linguisticas.
+- Uso comercial: Apache 2.0 lo permite con atribucion y manteniendo el aviso de licencia. Conviene revisar la licencia de los modelos base (MegaFishDetector y YOLOv5 de Ultralytics) para confirmar compatibilidad en productos derivados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MBARI-org/megamidwater
-- Informe del proyecto (Tarun Sharma, Caltech): https://www.mbari.org/wp-content/uploads/Sharma_Tarun.pdf
-- Paper de MegaFishDetector: https://arxiv.org/abs/2305.02330
-- Repositorio de la libreria yolov5-pip: https://github.com/fcakyon/yolov5-pip
-- Organizacion MBARI en Hugging Face: https://huggingface.co/MBARI-org
+- DOI del modelo: https://doi.org/10.57967/hf/12649
+- Model card (YOLOv5): https://huggingface.co/MBARI-org/megamidwater-yolov5
+- Proyecto de beca 2024 (PDF): https://www.mbari.org/wp-content/uploads/Sharma_Tarun.pdf
+- Paper de MegaFishDetector en arXiv: https://arxiv.org/abs/2305.02330
+- Libreria yolov5-pip: https://github.com/fcakyon/yolov5-pip
+- Contacto indicado por el autor: dcline@mbari.org

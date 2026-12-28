@@ -2,49 +2,48 @@
 
 ## Resumen
 
-`mradermacher/Qwen3.8-27B-ablit-i1-GGUF` es una coleccion de cuantizaciones GGUF generadas por el usuario mradermacher (conocido por su herramienta de cuantizacion automatica) a partir del modelo `peelsa/Qwen3.8-27B-ablit`. El modelo base tiene 27.320.697.856 parametros (aproximadamente 27,3 B) y se presenta como un modelo de tipo conversacional, segun las etiquetas del repositorio.
+`mradermacher/Qwen3.8-27B-ablit-i1-GGUF` es una coleccion de cuantizaciones GGUF generadas con metodo imatrix (etiquetadas `i1`) a partir de `peelsa/Qwen3.8-27B-ablit`, una variante del modelo Qwen de 27.320.697.856 parametros a la que se ha aplicado ablacion direccional para eliminar los mecanismos de rechazo (modelo "abliterated"). El repo lo mantiene mradermacher, conocido por publicar cuantizaciones de terceros para inferencia local con llama.cpp y herramientas compatibles.
 
-El repositorio emplea cuantizacion con matriz de importancia (imatrix) y pesos ponderados, lo que permite obtener versiones de baja precision (desde IQ1_S hasta Q6_K, incluyendo Q4_K_M y Q5_K_M) con una degradacion de calidad mas controlada que la cuantizacion uniforme. El tamano total del repositorio es de 11,3 GB, consistente con las distintas variantes de cuantizacion incluidas.
+El modelo resuelve el problema de ejecutar un LLM de ~27B en hardware de consumo o en servidores con VRAM limitada: ofrece 25 cuantizaciones desde 7,9 GB (i1-IQ1_S) hasta 22,6 GB (i1-Q6_K), lo que permite ajustar el compromiso entre calidad y huella de memoria. El repo ocupa 311,1 GB en total y suma 5.232 descargas desde su creacion el 24 de diciembre de 2026.
 
-Es relevante porque facilita la ejecucion local de un modelo de 27 B de parametros en hardware de consumo mediante llama.cpp u Ollama, un escenario cada vez mas demandado para inferencia privada. No obstante, la informacion disponible no especifica la licencia, los idiomas soportados ni las capacidades detalladas del modelo base, por lo que su evaluacion en produccion requeriria consultar la ficha del modelo original.
+Es relevante porque combina tres factores poco frecuentes a la vez: un modelo base de tamano medio-grande, una modificacion de comportamiento (supresion de rechazos) y un empaquetado GGUF listo para desplegar sin GPU de datacenter. La informacion disponible no detalla la longitud de contexto, los idiomas soportados ni resultados de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base `peelsa/Qwen3.8-27B-ablit`) |
-| Parametros totales | 27.320.697.856 (~27,3 B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ3_XXS, Q2_K, Q2_K_S, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, Q4_K_S, IQ4_XS, IQ4_NL (small), Q4_K_M, Q5_K_S, Q5_K_M, Q6_K |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (derivado de pesos Hugging Face, convert_type: hf) |
+| Arquitectura | Transformer (familia Qwen; detalles concretos no disponibles) |
+| Parametros totales | 27.320.697.856 (~27,3B) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-Q3_K_S, i1-IQ3_XS, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (mas fichero imatrix de 0,1 GB) |
+| Idiomas soportados | Ingles (segun la model card; el campo de idiomas del Hub no esta disponible) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (el modelo base se distribuye en formato Hugging Face/transformers) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna del modelo base (tipo de transformer, atencion, si emplea Mixture of Experts o tecnicas hibridas). Los metadatos indican que el proceso de cuantizacion partio de pesos en formato Hugging Face (`convert_type: hf`) y aplico cuantizacion con imatrix (`quantize_version: 2`), una tecnica que estima la importancia de cada tensor a partir de activaciones de calibracion para reducir el error de cuantizacion en capas sensibles.
+La informacion disponible no describe la arquitectura interna del modelo base: no se detallan el numero de capas, la dimension del modelo, el mecanismo de atencion ni si emplea atencion lineal o decodificacion especulativa. Los metadatos lo etiquetan con la familia `qwen3_5`, lo que sugiere una generacion Qwen 3.5, pero no hay confirmacion en la model card. El modelo base es una variante "abliterated" de `peelsa/Qwen3.8-27B-ablit`, obtenida mediante ablacion direccional de las direcciones de rechazo en los pesos (tecnica habitual para eliminar la tendencia a negarse a responder).
 
-No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base recibio ajuste por RLHF o DPO. Tampoco se documentan innovaciones tecnicas especificas del modelo original.
+Tampoco se detallan los datos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO). Lo unico verificable sobre el proceso de este repo es el post-entrenamiento de cuantizacion: mradermacher aplica cuantizacion con calibracion imatrix (`quantize_version: 2`, `output_tensor_quantised: 1`, `convert_type: hf`), lo que produce los ficheros `i1-*` con mejor calidad por bit que las cuantizaciones estaticas equivalentes. Ademas, la model card indica que el modelo es multimodal en origen ("This is a vision model"), y que los ficheros `mmproj` necesarios para la vision se encuentran en el repositorio estatico `mradermacher/Qwen3.8-27B-ablit-GGUF`, no en este.
 
 ## Capacidades
 
-- Modelo conversacional (etiqueta `conversational` en el repositorio).
-- Compatibilidad con endpoints de inferencia (`endpoints_compatible`).
-- Capacidades detalladas de generacion, razonamiento, codigo, matematicas o vision: no disponibles en la informacion proporcionada.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (modo think, vision, audio): no disponibles.
+- Generacion de texto conversacional en ingles (pipeline `text-generation`, tag `conversational`).
+- Capacidad multimodal de vision heredada del modelo base, siempre que se use el fichero `mmproj` del repositorio estatico.
+- Comportamiento sin rechazos (`refusal-removed`, `abliterated`): el modelo no aplica las negativas tipicas del modelo original ante peticiones sensibles.
+- Compatible con endpoints (`endpoints_compatible`) y con el ecosistema GGUF (llama.cpp, Ollama, LM Studio y derivados).
+- No se documentan en la informacion disponible capacidades especificas de tool calling, function calling, uso de agentes, razonamiento multi-paso, modo thinking, audio o matematicas.
 
 ## Casos de uso
 
-- Inferencia local en estaciones de trabajo: el modelo puede ejecutarse en GPU de 16-24 GB con cuantizaciones Q4_K_M o Q5_K_M, adecuado para entornos donde no se quiere enviar datos a la nube.
-- Prototipado de asistentes conversacionales: la etiqueta `conversational` y la compatibilidad con endpoints permiten integrarlo en APIs compatibles con OpenAI mediante servidores como llama.cpp server o vLLM.
-- Despliegue en CPU con cuantizaciones extremas (IQ1_S, IQ2_XXS): permite ejecutar el modelo en maquinas sin GPU, a costa de mayor perdida de calidad.
-- Evaluacion de cuantizaciones para pipelines propios: el repositorio ofrece hasta 26 variantes que permiten comparar calidad frente a consumo de memoria en una tarea concreta.
-- Investigacion sobre cuantizacion con imatrix: util como referencia para medir el impacto de distintas precisiones en un modelo de 27 B.
-- Distribucion en entornos air-gapped: el formato GGUF facilita el empaquetado y la ejecucion aislada en redes cerradas.
+- Investigacion sobre seguridad y alineacion: el modelo permite estudiar el efecto de la ablacion direccional sobre la tasa de rechazos, comparando respuestas frente al Qwen base no modificado.
+- Evaluacion de cuantizaciones: con 25 variantes en el mismo repo se puede medir la degradacion de perplejidad y calidad entre IQ1_S y Q6_K para un modelo de ~27B, usando el fichero `imatrix.gguf` como referencia.
+- Inferencia local en estacion de trabajo: la variante i1-Q4_K_M (17,1 GB) permite ejecutar el modelo en una GPU de consumo con 24 GB de VRAM, sin depender de APIs externas.
+- Despliegue en servidor con VRAM ajustada: i1-Q5_K_M (19,8 GB) o i1-Q6_K (22,6 GB) encajan en GPUs de 24-32 GB para tareas de generacion de texto en lote.
+- Analisis de imagenes en local: usando los ficheros `mmproj` del repo estatico, el modelo puede procesar imagenes junto con texto sin salir del entorno del usuario.
+- Generacion de texto sin filtros editoriales: para prototipos de escritura creativa o simulacion de personajes donde las negativas del modelo alineado resultan un obstaculo.
+- Pruebas de compatibilidad de runtimes: el rango de cuantizaciones permite validar cargadores GGUF (llama.cpp, Ollama, LM Studio) con diferentes tamanos de fichero y configuraciones de offload.
 
 ## Benchmarks y rendimiento
 
@@ -52,40 +51,44 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (orcamento aproximado segun cuantizacion y 27,3 B de parametros):
-  - Q6_K: aproximadamente 22-24 GB.
-  - Q5_K_M: aproximadamente 19-21 GB.
-  - Q4_K_M: aproximadamente 16-18 GB.
-  - Q3_K_M: aproximadamente 13-15 GB.
-  - IQ2_XXS / IQ2_M: aproximadamente 9-11 GB.
-  - IQ1_S: aproximadamente 7-8 GB.
-- GPU recomendadas: A100 40 GB, H100, RTX 4090 (24 GB) para Q4_K_M o Q5_K_M; RTX 3090 (24 GB) equivalente; RTX 4080 (16 GB) para cuantizaciones Q3 o inferiores.
-- En GPU de consumo: cabe en RTX 4090 y RTX 3090 con cuantizaciones de 4 bits o menores; en GPU de 12-16 GB requiere cuantizaciones de 2-3 bits.
-- Opciones de despliegue: llama.cpp, Ollama, lmstudio, wllama y servidores compatibles con GGUF; TGI y vLLM no consumen GGUF de forma nativa sin conversion.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia (solo pesos, sin contar cache KV ni overhead del runtime): entre 7,9 GB con i1-IQ1_S y 22,6 GB con i1-Q6_K. Las opciones recomendadas por el autor son i1-Q4_K_S (16,0 GB) e i1-Q4_K_M (17,1 GB).
+- GPU recomendadas: no hay recomendaciones explicitas en la informacion disponible. Por tamano de pesos, encajan tarjetas de 24 GB o mas (RTX 3090, RTX 4090, RTX 5090) en cuantizaciones Q4_Q5; Q6_K requiere acercarse a los 24 GB con overhead.
+- GPUs de datacenter (A100 40/80 GB, H100 80 GB) pueden alojar el modelo en Q6_K o en formatos mayores derivados del modelo base, con margen para cache KV.
+- En GPU de consumo: las cuantizaciones IQ1 a IQ3 (7,9-15,7 GB) caben en tarjetas de 12-16 GB; i1-Q2_K_S (10,9 GB) y superiores encajan en 12 GB con contexto corto. Las cuantizaciones Q4 y superiores necesitan 16-24 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; el repo se marca como `endpoints_compatible`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-ablit-i1-GGUF (este) | ~27,3 B | no disponible | no disponible | GGUF | Hugging Face |
-| Modelo base `peelsa/Qwen3.8-27B-ablit` | ~27,3 B | no disponible | no disponible | Hugging Face (safetensors) | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| mradermacher/Qwen3.8-27B-ablit-i1-GGUF (este) | ~27,3B | No disponible | Sin benchmarks publicados | Apache 2.0 | GGUF, 25 cuantizaciones, 5.232 descargas |
+| peelsa/Qwen3.8-27B-ablit (modelo base) | ~27,3B | No disponible | Sin benchmarks publicados | Apache 2.0 | Pesos completos en formato HF |
+| mradermacher/Qwen3.8-27B-ablit-GGUF (cuantizaciones estaticas) | ~27,3B | No disponible | Sin benchmarks publicados | Apache 2.0 | GGUF estatico, incluye ficheros `mmproj` para vision |
+| Qwen original de ~27B sin ablacionar | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de informacion sobre modelos comparables de la misma categoria para una comparativa rigurosa.
+La model card menciona el tag `qwen3_5` como referencia de familia, pero no se conocen en la informacion disponible los nombres, parametros ni licencias de los modelos Qwen comparables.
 
 ## Limitaciones y advertencias
 
-- La licencia no esta especificada en la informacion disponible; antes de un uso comercial es imprescindible consultar la ficha del modelo base y la del repositorio.
-- Al derivarse de un modelo base no documentado aqui, no se puede confirmar la calidad de la cuantizacion ni el comportamiento del modelo en tareas especificas.
-- Las cuantizaciones de precision muy baja (IQ1_S, IQ1_M, IQ2_XXS) suelen degradar sensiblemente la coherencia y la fidelidad en tareas de razonamiento o generacion de codigo; no se recomiendan para produccion.
-- Los sesgos conocidos y el riesgo de alucinacion no estan documentados en la informacion proporcionada.
-- No se especifican los idiomas soportados; no puede asumirse un buen rendimiento en castellano sin validacion previa.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validacion comunitaria.
-- Los cuantizados extremos pueden fallar al cargar en versiones antiguas de llama.cpp; se recomienda actualizar el runtime.
+- La ablacion direccional elimina mecanismos de rechazo y puede degradar la coherencia, la utilidad en tareas que requieren cautela y la capacidad de seguir instrucciones de seguridad. No es recomendable para produccion sin evaluacion propia.
+- Riesgo de alucinacion: no hay datos de evaluacion; un modelo sin rechazos tiende a responder con seguridad a preguntas para las que deberia admitir incertidumbre.
+- El campo de idiomas del Hub no esta disponible; la model card solo declara ingles. No hay soporte documentado de otros idiomas.
+- No se documenta la longitud de contexto, lo que impide calcular memoria de cache KV y planificar despliegues de contexto largo.
+- Licencia Apache 2.0 heredada del modelo base: permite uso comercial, pero la responsabilidad legal por respuestas sin filtros recae en el usuario. Conviene verificar que el modelo base y el Qwen original permiten efectivamente la relicenciacion Apache 2.0.
+- Las cuantizaciones bajas (IQ1_S, IQ1_M, IQ2_XXS) estan marcadas por el autor como "for the desperate" o "mostly desperate", con degradacion esperable de calidad.
+- El repositorio ocupa 311,1 GB: descargar el conjunto completo es inviable en la mayoria de entornos domésticos; hay que seleccionar un unico fichero GGUF.
+- La vision requiere ficheros `mmproj` adicionales que no estan en este repo sino en el estatico, lo que complica el despliegue multimodal.
+- El repo tiene 0 likes y fue creado dos dias antes de la fecha de referencia; no hay validaciones de terceros.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/Qwen3.8-27B-ablit-i1-GGUF
+- Repo principal: https://huggingface.co/mradermacher/Qwen3.8-27B-ablit-i1-GGUF
 - Modelo base: https://huggingface.co/peelsa/Qwen3.8-27B-ablit
-- Repositorio de referencia de imatrix quants: no disponible en la informacion proporcionada.
+- Repositorio de cuantizaciones estaticas (incluye `mmproj` para vision): https://huggingface.co/mradermacher/Qwen3.8-27B-ablit-GGUF
+- Listado de descargas del modelo: https://hf.tst.eu/model#Qwen3.8-27B-ablit-i1-GGUF
+- README de referencia sobre GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Proveedor de hardware del autor: https://www.nethype.de/

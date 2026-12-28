@@ -2,81 +2,87 @@
 
 ## Resumen
 
-MiniGPT-30M es un modelo de lenguaje de tipo transformer decoder-only de apenas 30 millones de parametros, publicado por el usuario tanmoycb en Hugging Face bajo licencia MIT. Segun la informacion disponible, forma parte de un proyecto de implementacion desde cero ("from first principles") de un GPT autoregresivo compacto, orientado a fines educativos y de experimentacion mas que a uso en produccion.
+MiniGPT-30M es un modelo de lenguaje causal decoder-only de 29,55 millones de parametros desarrollado por el usuario tanmoycb, entrenado desde cero sobre el dataset TinyStories (roneneldan/TinyStories) con un tokenizador Byte-Level BPE propio de 8.192 tokens. Sigue la arquitectura nanoGPT de estilo GPT-2 con atencion causal escalada, embeddings posicionales aprendidos y pesos de embedding y cabeza de lenguaje atados.
 
-El modelo no cuenta con model card descriptiva: el README solo declara la licencia MIT, sin informacion sobre arquitectura detallada, datos de entrenamiento, tokenizador o capacidades. Tampoco registra descargas ni likes en el momento de la consulta (0 y 0), lo que sugiere un artefacto recien publicado.
-
-Su relevancia es limitada pero clara: sirve como referencia minima para estudiar el ciclo completo de entrenamiento e inferencia de un GPT (tokenizacion, atencion causal, decodificacion autoregresiva) en hardware muy modesto. No debe confundirse con el modelo multimodal MiniGPT-4 de KAIST, con el que solo comparte nombre.
+El modelo resuelve el caso de generacion de historias infantiles cortas y sirve como pieza educativa para experimentar con arquitecturas transformer de escala reducida. Su relevancia actual es limitada: se publico el 25 de diciembre de 2026, acumula 93 descargas y 1 like, y su ventana de contexto es de solo 256 tokens. Con un tamaño de repo de 0,1 GB y pesos en float32 (118,2 MB en safetensors), esta disenado para ejecutarse y analizarse en hardware modesto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (GPT autoregresivo), segun la descripcion del proyecto |
-| Parametros totales | 30 millones (aproximadamente, segun el nombre del modelo) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decoder-only tipo GPT-2 (nanoGPT), pre-norm, atencion causal escalada (`F.scaled_dot_product_attention` con `is_causal=True`), MLP con GELU aproximacion tanh, embeddings posicionales aprendidos, pesos de embedding y LM head atados |
+| Parametros totales | 29.545.472 (~29,55M) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 256 tokens (`block_size`) |
+| Tipos de cuantizacion | no disponible (solo pesos float32 en el repo) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors (`model.safetensors`, FP32, 118,2 MB); definicion del modelo en `model.py` (PyTorch) |
+
+Otros hiperparametros: `n_layer=8`, `n_head=8`, `n_embd=512`, dropout 0,1, tokenizador Byte-Level BPE con `vocab_size=8192`, `min_frequency=2` y tokens especiales `[PAD]`, `[UNK]`, `[BOS]`, `[EOS]`.
 
 ## Arquitectura y entrenamiento
 
-La unica referencia tecnica disponible indica que MiniGPT se implementa como un transformer decoder-only de pequeno tamano, con decodificacion autoregresiva propia de la familia GPT. No se especifican numero de capas, dimension de embeddings, cabezas de atencion, tipo de normalizacion, funcion de activacion ni tokenizador empleado.
+El modelo es un transformer decoder-only pre-norm de 8 capas, 8 cabezas de atencion y dimension de embedding 512, con atencion de producto escalar escalada causal y MLP con GELU. No incorpora innovaciones como atencion lineal, decodificacion especulativa ni arquitecturas hibridas o MoE; es una implementacion directa y limpia de la arquitectura nanoGPT.
 
-Tampoco hay datos sobre el corpus de entrenamiento: se desconoce el numero de tokens, la composicion del dataset, si se aplico ajuste supervisado, RLHF o DPO, y si el entrenamiento se realizo desde cero o mediante destilacion. La ausencia de detalles en la model card impide evaluar la calidad y la trazabilidad del proceso.
+Entrenamiento: dataset roneneldan/TinyStories, con las primeras 200.000 historias de entrenamiento codificadas (28.934.445 tokens) y las primeras 5.000 de validacion, delimitadas con `[EOS]`. Hardware NVIDIA Tesla T4 (14,56 GB de VRAM) con PyTorch FP16 usando `autocast` y `GradScaler`. Optimizador AdamW con `lr=3e-4`, warmup lineal de 100 pasos y decaimiento coseno hasta `3e-5`, `betas=(0.9, 0.95)`, `weight_decay=0.1` y `max_grad_norm=1.0`. Batch de 16 con 4 pasos de acumulacion de gradiente (16.384 tokens por paso). Se ejecutaron 19.184 pasos en aproximadamente 97,2 minutos, procesando 314.310.656 tokens en total. La mejor perdida de validacion fue 2,5383 (perplejidad de validacion aproximada de 12,75 en el paso 19.000). No se documenta RLHF, DPO ni ajuste por instrucciones.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva basica, condicionada a la arquitectura GPT descrita en el proyecto.
-- No hay evidencia en la informacion disponible de soporte de tool calling ni de function calling.
-- No hay evidencia de capacidades de agente ni de razonamiento multi-paso.
-- No hay informacion sobre capacidades multilingues.
-- No hay informacion sobre modos especiales (thinking, vision, audio).
+- Generacion de texto autoregresiva de historias infantiles cortas en ingles combinando prompts narrativos.
+- Continuacion de texto con control de muestreo mediante temperatura, top-k y token de fin de secuencia.
+- Generacion multimodal no disponible; vision, audio y tool calling no soportados.
+- Razonamiento de multiples pasos, matematicas y codigo no disponibles de forma fiable (el entrenamiento se limita a historias simples).
+- Capacidad de seguimiento de instrucciones limitada: no se ha realizado ajuste por instrucciones.
+- Capacidades multilingues no disponibles: entrenado exclusivamente en ingles.
+- No dispone de modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Docencia y estudio de transformers: el modelo permite inspeccionar un GPT completo con solo 30 millones de parametros, util para explicar atencion causal y decodificacion en asignaturas de aprendizaje profundo.
-- Prototipado de pipelines de inferencia: sirve para probar integraciones con llama.cpp, ONNX Runtime o servidores propios antes de escalar a modelos mayores.
-- Experimentos de tokenizacion: al ser pequeno, permite entrenar y evaluar tokenizadores propios en minutos y medir su efecto en la perplejidad.
-- Pruebas de cuantizacion y despliegue en CPU: su tamano facilita comparar tecnicas de compresion y medir latencias en entornos sin GPU.
-- Benchmarking de infraestructura: puede usarse como carga de trabajo sintetica para validar servidores de inferencia (vLLM, TGI) con un modelo trivial de gestionar.
-- Generacion de texto de baja exigencia en entornos educativos o demos offline, siempre que el usuario acepte la ausencia de garantias de calidad.
+- Generacion de cuentos infantiles cortos: el modelo continua prompts narrativos en ingles con el estilo de TinyStories, adecuado para prototipos de aplicaciones educativas que necesitan historias breves sin coste de inferencia significativo.
+- Experimentacion educativa con nanoGPT: sirve como ejemplo reproducible de entrenamiento desde cero (configuracion, script de entrenamiento y tokenizador incluidos) para ensenar los fundamentos de un transformer causal.
+- Pruebas de infraestructura de despliegue: al pesar 118,2 MB en FP32 y admitir ventanas de 256 tokens, es util para validar pipelines de inferencia (carga de safetensors, tokenizador y generacion) en entornos de desarrollo.
+- Generacion de datos sinteticos de texto simple: puede producir corpus breves en ingles con vocabulario controlado para tareas de preprocesamiento o pruebas de tokenizacion.
+- Evaluacion de tecnicas de muestreo: su perplejidad de validacion (~12,75) y tamano reducido permiten comparar rapido estrategias de temperatura y top-k en entornos academicos.
+- Base para ajuste fino (fine-tuning) de bajo coste: el modelo cabe en cualquier GPU consumer y puede servir como punto de partida para experimentos de ajuste en dominios de texto muy restringidos.
+- Demo interactiva local: puede ejecutarse en CPU para demostraciones de generacion de texto en talleres o presentaciones sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor unicamente reporta la mejor perdida de validacion de 2,5383 (perplejidad aproximada de 12,75) tras 19.000 pasos sobre TinyStories.
 
 ## Requisitos de hardware
 
-- VRAM estimada en FP32: aproximadamente 120 MB solo para pesos (30 M x 4 bytes), mas overhead de activaciones y cache KV; en FP16 o BF16 baja a unos 60 MB.
-- Cabe sin dificultad en cualquier GPU consumer, incluidas GTX 1050 Ti, RTX 2060, RTX 3060 o superiores, y tambien en CPU.
-- GPU recomendadas: ninguna en particular; el modelo es demasiado pequeno para necesitar A100, H100 o incluso una RTX 4090.
-- Opciones de despliegue: llama.cpp, Ollama, Transformers con PyTorch o cualquier runtime que soporte el formato de pesos, que no se especifica en la informacion disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB en FP32 (pesos de 118,2 MB mas activaciones para contexto de 256 tokens); el modelo cabe sobradamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU NVIDIA CUDA disponible; el autor lo entreno en una NVIDIA Tesla T4 de 14,56 GB. Tambien funciona en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier tarjeta moderna (GTX 1060 o superior, RTX serie 20, 30, 40 y 50).
+- Opciones de despliegue: el repo incluye `model.py` con `.from_pretrained()` y `.generate()` en PyTorch; no se proporcionan conversiones a GGUF ni pesos compatibles con llama.cpp, Ollama, vLLM o TGI de forma nativa.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; el entrenamiento completo en T4 tardo 97,2 minutos para 314.310.656 tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| MiniGPT-30M (tanmoycb) | 30 M | no disponible | MIT | Hugging Face |
-| GPT-2 (OpenAI) | 124 M | 1024 tokens | MIT | Hugging Face |
-| TinyStories-1M (roneneldan) | 1 M | no disponible en la informacion | MIT | Hugging Face |
-| SmolLM-135M (HuggingFaceTB) | 135 M | 2048 tokens | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Observaciones |
+|---|---|---|---|---|---|
+| MiniGPT-30M (tanmoycb) | 29,55M | 256 tokens | TinyStories (200.000 historias) | MIT | Pesos FP32 safetensors; perdida de validacion 2,5383 |
+| GPT-2 small | 124M | 1024 tokens | WebText (40 GB de texto web) | MIT | Generico para texto en ingles; mayor cantidad de parametros y contexto |
+| SmolLM2-135M | 135M | 8192 tokens | Datos web y de codigo a gran escala | Apache 2.0 | Modelo de lenguaje pequeno moderno con contexto largo |
+| TinyStories GPT (variantes nanoGPT) | 10M-33M | 256-512 tokens | TinyStories | MIT (segun variante) | Familia de referencia para LLMs de codigo abierto en narrativa simple |
 
-La comparativa es aproximada: no hay datos publicados de rendimiento de MiniGPT-30M, por lo que solo puede contrastarse por tamano, licencia y disponibilidad.
+La comparativa de benchmarks no esta disponible al no haber resultados publicados. Frente a GPT-2 small o SmolLM2-135M, MiniGPT-30M prioriza un entrenamiento minimo y altamente reproducible en vez de capacidades generales de lenguaje.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta datos de entrenamiento, por lo que no puede evaluarse el riesgo de sesgos ni de contaminacion del corpus.
-- Un modelo de 30 millones de parametros tiene una capacidad de modelado del lenguaje muy limitada: es esperable una alta tasa de alucinacion y de incoherencias en generaciones largas.
-- Se desconoce la longitud de contexto soportada y los idiomas cubiertos; no debe asumirse buen rendimiento en castellano.
-- Licencia MIT: permite uso comercial y modificacion sin restricciones, siempre que se conserve el aviso de copyright, aunque la ausencia de informacion sobre el origen de los datos de entrenamiento es un riesgo legal a considerar.
-- No hay evidencia de evaluaciones de seguridad, filtros de contenido ni alineacion; no se recomienda su uso en produccion orientada al usuario final.
-- El proyecto comparte nombre con MiniGPT-4 (KAIST); hay que verificar la URL al referenciarlo para evitar confusiones.
+- Contexto muy limitado (256 tokens): no apto para conversaciones largas ni documentos extensos.
+- Entrenado solo con historias infantiles en ingles: produce texto fuera de dominio poco fiable y no soporta otros idiomas.
+- Sin ajuste por instrucciones: no responde como asistente y carece de alineacion, por lo que no debe usarse para atencion al cliente o tareas de razonamiento.
+- Riesgo de alucinacion alto en preguntas factuales; el dataset no incluye conocimiento del mundo.
+- Sesgos: no se han documentado sesgos concretos, pero el dominio TinyStories puede reproducir estereotipos simples de narrativa infantil.
+- Licencia MIT: permite uso comercial sin restricciones, pero se recomienda revisar la licencia del dataset TinyStories para usos derivados.
+- No se ofrecen versiones cuantizadas ni formato GGUF; la integracion en runtimes como llama.cpp requeriria conversiones manuales no documentadas.
+- Modelo con muy poca adopcion (93 descargas y 1 like): sin soporte de la comunidad ni garantias de mantenimiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tanmoycb/MiniGPT-30M
-- Proyecto "MiniGPT: Rebuilding GPT from First Principles": referencia en resultados de busqueda web (URL no verificable en la informacion disponible)
+- Modelo en Hugging Face: https://huggingface.co/tanmoycb/MiniGPT-30M
+- Dataset TinyStories: https://huggingface.co/datasets/roneneldan/TinyStories
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.

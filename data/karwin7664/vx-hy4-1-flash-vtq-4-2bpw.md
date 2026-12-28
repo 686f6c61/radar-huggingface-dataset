@@ -2,100 +2,99 @@
 
 ## Resumen
 
-VX-Hy4.1-flash-VTQ-4.2bpw es una conversión cuantizada en formato GGUF v3 mediante VTQ 1.0 (Volta Tensor-Core Lattice Quantization) del modelo tencent/Hy4.1-flash, publicada por el usuario karwin7664. El modelo base es un transformer MoE de 220,26B de parámetros totales (155,58B en el núcleo cuantizado) con 12B de parámetros activos, 42 capas (41 de ellas MoE con 512 expertos enrutados, 16 activos más 1 compartido), atención MLA, iHC y una ventana de contexto de 1M de tokens.
+VX-Hy4.1-flash-VTQ-4.2bpw es una conversión cuantizada en formato GGUF v3 del modelo tencent/Hy4.1-flash, publicada por el usuario karwin7664. La cuantización emplea VTQ 1.0 (Volta Tensor-Core Lattice Quantization), un esquema de cuantización vectorial sin calibración, con un tamaño efectivo de 4,369 bits por peso. El resultado ocupa 79,13 GiB (84,97 GB) repartidos en cinco shards y está diseñado específicamente para GPUs NVIDIA Volta (sm_70), como la Tesla V100 y la Titan V.
 
-La conversión está específicamente optimizada para GPUs NVIDIA Volta (sm_70: Tesla V100 y Titan V) mediante el motor VoltaXceed y el códec VTQ 1.0. El resultado ocupa 79,13 GiB (84,97 GB) repartidos en 5 shards, con una tasa efectiva de 4,369 bits por peso sobre el núcleo, y requiere sidecars adicionales (Engram, visión y drafter DFly2.1) alojados en un repositorio compartido aparte.
+El modelo base tencent/Hy4.1-flash es un transformer MoE de 220,26B parámetros totales y 12B activos, con 42 capas (41 de ellas MoE con 512 expertos enrutados, 16 activos y 1 compartido), atención MLA, iHC y una ventana de contexto de 1 millón de tokens. Es un modelo multimodal image-text-to-text orientado a conversación y despliegue multilingüe (en, zh, ko, ja).
 
-Su relevancia radica en que permite ejecutar un modelo MoE multimodal de más de 200B parámetros en hardware Volta de segunda mano sin calibración, algo que las cuantizaciones estándar de llama.cpp no permiten decodificar (los tipos VTQ_T3..VTQ_T5 no son compatibles con el upstream).
+Su relevancia radica en que permite ejecutar un modelo MoE de esta escala en hardware Volta, con una reducción de peso de BF16 a ~4,4 bpw manteniendo SQNR medidos de 22,31 dB en los expertos enrutados y 45,30 dB en las proyecciones densas. Requiere los motores de inferencia propios del ecosistema Xceed (VoltaXceed), ya que llama.cpp upstream no decodifica los tipos de tensor VTQ.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con MLA (Multi-head Latent Attention), iHC y Engram; arquitectura GGUF `hy_v4_flash` |
-| Parametros totales | 220,26B en el modelo base; 155,58B en el núcleo cuantizado; 155.577.737.805 según metadatos del Hub |
-| Parametros activos | 12B |
-| Longitud de contexto | 1M de tokens |
-| Tipos de cuantizacion | VTQ_T4 (GGML type 68, superbloques de 128 elementos) para MoE; Q8_0 para proyecciones densas y Engram; BF16 sin pérdida para embeddings y LM head; F32 sin pérdida para routers, normas e iHC |
-| Idiomas soportados | Inglés (en), chino (zh), coreano (ko), japonés (ja) y multilingüe |
-| Licencia | tencent-hy-license (Tencent Hy License, Version 1.0) |
-| Formato de pesos | GGUF v3 (5 shards; 79,13 GiB / 84,97 GB; 4,369 bpw efectivos) |
+| Arquitectura | Transformer MoE con MLA e iHC (campo general.architecture = hy_v4_flash) |
+| Parametros totales | 155,58B en los pesos del repo (220,26B en el modelo base según la model card) |
+| Parametros activos | 12B (modelo base) |
+| Longitud de contexto | 1M tokens (modelo base) |
+| Tipos de cuantizacion | VTQ_T4 para expertos MoE enrutados, Q8_0 para proyecciones densas, BF16 para embeddings y LM head, F32 para control, routing, indexado e iHC |
+| Idiomas soportados | en, zh, ko, ja, multilingüe |
+| Licencia | tencent-hy-license (other) |
+| Formato de pesos | GGUF v3; 1.379 tensores core en 5 shards; 85,0 GB de repo |
 
 ## Arquitectura y entrenamiento
 
-El modelo base tencent/Hy4.1-flash tiene 220,26B de parámetros totales con 12B activos. Su arquitectura combina 42 capas, de las cuales 41 son capas MoE con 512 expertos enrutados (16 activos y 1 compartido por token), atención MLA, iHC y un módulo Engram con tablas de búsqueda de 120.832 entradas y un gate doblado (`engram_gate`) junto con `engram_conv`. El motor VoltaXceed añade un drafter DFly2.1 para decodificación especulativa. La ventana de contexto declarada es de 1M de tokens.
+El modelo base emplea un transformer MoE con 42 capas, de las cuales 41 son capas MoE con 512 expertos enrutados, 16 activos y 1 experto compartido por capa. Incorpora atención MLA (Multi-head Latent Attention), iHC y un mecanismo denominado Engram con tablas de búsqueda de 120.832 entradas. El modelo también incluye un indexador comprimido y soporte de decodificación especulativa (etiqueta dfly2.1).
 
-Los datos de entrenamiento del modelo base no están disponibles en la información proporcionada: no se indican el volumen de tokens, la composición del dataset ni si se aplicaron fases de RLHF o DPO. La cuantización VTQ 1.0 es «calibration-free» y utiliza superbloques canónicos de 128 elementos, con mediciones de SQNR frente al BF16 original de 22,312 dB en los tensores MoE (mínimo por capa de 22,311 dB), 45,30 dB de media en las proyecciones densas Q8_0 (mínimo 43,67 dB) y 0,0 de diferencia máxima en los tensores BF16/F32 sin pérdida. El núcleo tiene 1.379 tensores.
+La cuantización VTQ 1.0 aplica superbloques canónicos de 128 elementos (tipo GGML 68) a las matrices gate, up y down de los expertos enrutados (123 tensores, 148,579B parámetros), con SQNR medido de 22,312 dB en el modelo completo frente a la fuente BF16 y un mínimo por capa de 22,311 dB. Las proyecciones densas (530 tensores, 6,182B parámetros) se mantienen en Q8_0 con SQNR medio de 45,30 dB y mínimo de 43,67 dB, incluyendo las proyecciones MLA q/k/v/o, la FFN densa (blk.0), los expertos compartidos y los engranajes engram_kv. Los embeddings y el LM head (0,742B parámetros) permanecen en BF16 sin pérdida, y 724 tensores (0,075B parámetros) de control, routing e iHC se conservan en F32.
+
+No se dispone de información detallada sobre el dataset de entrenamiento, el número de tokens procesados ni sobre técnicas de RLHF o DPO utilizadas en el modelo base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-turno con 1M de tokens de contexto.
-- Procesamiento multimodal de imagen y texto (pipeline `image-text-to-text`), con sidecar de visión BF16 sin pérdida de 0,97 GiB.
-- Capacidad multilingüe en inglés, chino, coreano, japonés y otros idiomas.
-- Decodificación especulativa mediante drafter DFly2.1 (Q8_0, 96 tensores).
-- Memoria Engram externa de 63,361B de parámetros en Q8_0 (62,70 GiB), gestionada en RAM del host.
-- No se documentan en la información disponible capacidades específicas de tool calling, function calling, agentes o modo de razonamiento con etiquetas think.
+- Generación de texto y razonamiento multimodal image-text-to-text (pipeline del modelo base).
+- Procesamiento de conversaciones multilingües en inglés, chino, coreano, japonés y otros idiomas.
+- Ventana de contexto de 1M tokens para tareas de contexto largo.
+- Decodificación especulativa soportada (etiqueta speculative-decoding y dfly2.1).
+- Capacidad de ejecución en GPUs Volta mediante los kernels cuantizados VTQ 1.0.
+- Soporte de routing MoE con 512 expertos (16 activos por token) para mejorar la eficiencia de inferencia.
+- No consta explicitamente soporte de tool calling, function calling ni uso como agente en la información disponible.
 
 ## Casos de uso
 
-- Inferencia de un MoE de 220B en infraestructura Volta existente: el modelo está diseñado para ejecutarse completo en memoria de GPU usando 6× V100-16GB o 3× V100-32GB, aprovechando los Tensor Cores sm_70 mediante VTQ sin recalibración.
-- Atención al cliente multilingüe: el contexto de 1M de tokens permite mantener conversaciones extensas con historial completo en inglés, chino, coreano y japonés sin truncar.
-- Procesamiento de documentos largos con imágenes: el pipeline image-text-to-text junto con la ventana de 1M permite analizar informes, contratos o expedientes que combinan texto extenso y figuras.
-- Generación de texto en producción con memoria externa: el módulo Engram, desacoplado en 64,52 GiB de sidecars, permite escalar el conocimiento de base sin duplicar pesos entre las distintas variantes (3,1 / 4,2 / 5,1 bpw).
-- Servicio de chat con decodificación especulativa: el drafter DFly2.1 reduce la latencia en generación autoregresiva, útil en apis conversacionales donde el coste por token depende del throughput.
-- Evaluación comparativa de cuantizaciones: las tres variantes publicadas (3,1 / 4,2 / 5,1 bpw) con SQNR medido permiten estudiar el compromiso fidelidad/hardware en modelos MoE de gran tamaño.
+- Análisis de documentos extensos: gracias a la ventana de 1M tokens, el modelo puede procesar libros, contratos o código fuente completos sin fragmentación previa, manteniendo coherencia sobre el documento entero.
+- Atención al cliente multilingüe: el soporte nativo de en, zh, ko y ja permite atender usuarios internacionales en un único modelo MoE con 12B parámetros activos, reduciendo el coste por token frente a modelos densos de tamaño comparable.
+- Investigación con restricciones de hardware Volta: investigadores que dispongan de V100-16GB (6 tarjetas) o V100-32GB (3 tarjetas) pueden ejecutar un modelo de 220B parámetros en local usando VoltaXceed, sin necesidad de GPUs de arquitectura superior.
+- Experimentación con cuantización: el repositorio documenta SQNR por capa y tipo de tensor, lo que permite estudiar el impacto de VTQ 1.0 frente a cuantizaciones estándar como Q4_K_M o Q8_0 en modelos MoE.
+- Prototipado de asistentes conversacionales de contexto largo: un pipeline de conversación que mantenga historiales de cientos de miles de tokens puede desplegarse con el sharding de 5 ficheros y los sidecars compartidos del ecosistema Xceed.
+- Evaluación de decodificación especulativa: la integración con dfly2.1 y los motores CUDAXceed permite medir mejoras de throughput en inferencia MoE con draft models en GPUs sm_70.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Únicamente constan métricas de fidelidad de cuantización:
+No se han publicado resultados de benchmarks en la información disponible. Los únicos datos medidos que aparecen en la model card son las métricas de cuantización:
 
 | Metrica | Valor |
 |---|---|
-| SQNR MoE (VTQ_T4, modelo completo) | 22,312 dB (mínimo por capa 22,311 dB) |
-| SQNR proyecciones densas Q8_0 | 45,30 dB de media (mínimo 43,67 dB) |
-| SQNR Engram Q8_0 | 45,41 dB |
-| SQNR drafter DFly2.1 Q8_0 | 45,34 dB |
-| Verificación independiente VTQ (blk.1/21/41) | 22,28–22,35 dB |
-| Tensores BF16/F32 sin pérdida | max_diff = 0,0 |
+| SQNR expertos MoE enrutados (VTQ_T4) | 22,312 dB (minimo 22,311 dB) |
+| SQNR proyecciones densas (Q8_0) | 45,30 dB de media (minimo 43,67 dB) |
+| BPW efectivos | 4,369 |
+| Tamano total core | 79,13 GiB (84,97 GB) en 5 shards |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 96 GiB para el núcleo completo (6× V100-16GB o 3× V100-32GB), con aproximadamente 16,9 GiB de margen para KV.
-- RAM del host: 64+ GiB, necesarios para el sidecar Engram (62,70 GiB).
-- GPUs compatibles: Tesla V100 (16GB y 32GB), Titan V; arquitectura Volta sm_70, requisito de los tipos VTQ.
-- No cabe en GPUs de consumo (RTX 4090, etc.): el núcleo solo ocupa 79,13 GiB y requiere sm_70.
-- Despliegue: exclusivamente con el motor VoltaXceed (sm_70); llama.cpp upstream no decodifica los tipos VTQ_T3..VTQ_T5 (66, 68, 69). Ollama y vLLM no son compatibles según la información disponible.
-- Latencia y throughput: no disponibles; existe un drafter DFly2.1 para decodificación especulativa, pero no se publican cifras.
+- VRAM recomendada: 96 GiB para mantener el core completo en VRAM con ~16,9 GiB de margen para KV cache (equivalente a 6× V100-16GB o 3× V100-32GB).
+- RAM del sistema: 64+ GiB para las tablas Engram.
+- GPU objetivo principal: NVIDIA Volta (sm_70), es decir, Tesla V100 y Titan V. El ecosistema incluye forks compatibles para Turing (sm_75), Ampere (sm_80/86), Ada (sm_89) y Blackwell (sm_100a/120a/121a).
+- No cabe en GPUs consumer convencionales de 24 GB; sería necesario el sharding entre múltiples tarjetas o el uso de offloading a RAM/host.
+- Opciones de despliegue: motores del ecosistema Xceed (CUDAXceed como hub unificado y VoltaXceed para sm_70). llama.cpp upstream no soporta los tipos de tensor VTQ (66, 68, 69).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Hardware objetivo |
-|---|---|---|---|---|---|
-| VX-Hy4.1-flash-VTQ-4.2bpw | 220,26B totales / 12B activos | 1M | GGUF v3 VTQ | tencent-hy-license | Volta sm_70, 96 GiB |
-| VX-Hy4.1-flash-VTQ-3.1bpw | 220,26B / 12B activos | 1M | GGUF v3 VTQ | tencent-hy-license | Volta, 80 GiB+ (SQNR 16,172 dB) |
-| VX-Hy4.1-flash-VTQ-5.1bpw | 220,26B / 12B activos | 1M | GGUF v3 VTQ | tencent-hy-license | Volta, 112–128 GiB (SQNR 28,367 dB) |
-| tencent/Hy4.1-flash (base) | 220,26B / 12B activos | 1M | Pesos originales | tencent-hy-license | No disponible |
-
-No hay en la información disponible comparativas con modelos de otras familias (Llama, Qwen, DeepSeek, etc.).
+No hay datos suficientes en la información disponible para comparar rendimiento con alternativas de la misma categoría. A efectos de referencia estructural, el modelo base tencent/Hy4.1-flash declara 220,26B parámetros totales, 12B activos y 1M de contexto, mientras que esta versión cuantizada ocupa 85 GB en GGUF con 4,369 bpw efectivos. Cualquier comparación con otros MoE cuantizados (por ejemplo, versiones GGUF Q4_K_M o Q8_0 del modelo base) requeriría datos de calidad y velocidad no disponibles aquí.
 
 ## Limitaciones y advertencias
 
-- Compatibilidad restringida: los tipos GGUF VTQ (66, 68, 69) solo los decodifica VoltaXceed; llama.cpp estándar falla al cargarlos.
-- Requisito estricto de GPU Volta: no funciona en Ampere, Ada, Hopper ni en CPU, según la documentación del repositorio.
-- Dependencia de sidecars: sin los 64,52 GiB de VX-Hy4.1-flash-Shared (Engram, visión y drafter) el modelo no es funcional.
-- Pérdida de fidelidad en MoE: la SQNR de 22,312 dB en los 148,579B de parámetros MoE es notablemente inferior a las proyecciones densas (45,30 dB), con riesgo de degradación en tareas sensibles a los expertos.
-- Licencia Tencent Hy 1.0: existen condiciones específicas para uso comercial que deben revisarse en el archivo LICENSE antes de desplegar en producción.
-- Sesgos: no se documentan en la información disponible; el modelo base puede heredar sesgos de sus datos de entrenamiento, no detallados.
-- Riesgo de alucinación: no cuantificado; el contexto de 1M incrementa la exposición a errores en ventanas muy largas sin datos de evaluación publicados.
-- Idiomas: la cobertura se limita a en, zh, ko, ja y multilingüe sin garantías ni evaluaciones por idioma.
-- Versión temprana: el repositorio se creó el 24 de diciembre de 2026 y tenía 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria.
+- La cuantización VTQ 1.0 requiere motores propios (VoltaXceed, CUDAXceed); llama.cpp estándar no decodifica los tipos de tensor 66, 68 y 69.
+- Dependencia de sidecars externos alojados en karwin7664/VX-Hy4.1-flash-Shared (64,52 GiB), sin los cuales el modelo no puede ejecutarse.
+- SQNR de 22,31 dB en los expertos enrutados implica pérdida de precisión apreciable en los pesos cuantizados, con posible impacto en tareas sensibles a precisión numérica.
+- Licencia tencent-hy-license: se debe revisar su texto antes de cualquier uso comercial; la ficha no detalla las restricciones exactas.
+- Riesgo de alucinación y sesgos: no hay evaluaciones de seguridad o sesgo publicadas en la información disponible.
+- El repo tiene 0 likes y 506 descargas, lo que indica un uso limitado y poca validación comunitaria.
+- El pipeline image-text-to-text sugiere capacidad multimodal, pero no se documentan en la model card detalles sobre el procesador de imagen ni sobre cómo afecta la cuantización a los tensores de visión.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/karwin7664/VX-Hy4.1-flash-VTQ-4.2bpw
+- Modelo en Hugging Face: https://huggingface.co/karwin7664/VX-Hy4.1-flash-VTQ-4.2bpw
+- Modelo base: https://huggingface.co/tencent/Hy4.1-flash (revisión 0db369642c550cab91645d0c4a6bc1739da2ac0c)
 - Sidecars compartidos: https://huggingface.co/karwin7664/VX-Hy4.1-flash-Shared
-- Variante 3,1 bpw: https://huggingface.co/karwin7664/VX-Hy4.1-flash-VTQ-3.1bpw
-- Variante 5,1 bpw: https://huggingface.co/karwin7664/VX-Hy4.1-flash-VTQ-5.1bpw
-- Modelo base: https://huggingface.co/tencent/Hy4.1-flash
-- Motor VoltaXceed: https://github.com/wjsghk7664/VoltaXceed
-- Códec VTQ: https://github.com/wjsghk7664/VTQ
+- Repositorio CUDAXceed (hub): https://github.com/wjsghk7664/CUDAXceed
+- Repositorio VoltaXceed: https://github.com/wjsghk7664/VoltaXceed
+- Repositorio TuringXceed: https://github.com/wjsghk7664/TuringXceed
+- Repositorio AmpereXceed: https://github.com/wjsghk7664/AmpereXceed
+- Repositorio AdaXceed: https://github.com/wjsghk7664/AdaXceed
+- Repositorio BlackwellXceed: https://github.com/wjsghk7664/BlackwellXceed
+- Herramienta VTQ: https://github.com/wjsghk7664/VTQ
+- Simulador GPU: https://wjsghk7664.github.io/CUDAXceed/
+- Discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
+- X (Twitter): https://x.com/CudaXceed
+- Sponsors: https://github.com/sponsors/wjsghk7664

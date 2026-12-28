@@ -5,33 +5,20 @@
   "author": "Affine-Earth",
   "url": "https://huggingface.co/Affine-Earth/vqbit-m8-pro",
   "created_at": "2026-12-03T12:43:14.000Z",
-  "updated_at": "2026-12-06T01:42:55.000Z",
-  "license": "affine-code-available-1.0",
-  "license_family": "unknown",
+  "updated_at": "2026-12-21T21:19:33.000Z",
+  "license": "other",
+  "license_family": "oss",
   "pipeline_tag": "text-generation",
   "library": null,
   "languages": [
     "en"
   ],
   "tags": [
-    "openai-compatible",
-    "responses-api",
-    "anthropic-messages",
-    "mcp",
     "zero-float",
-    "formal-verification",
-    "zdr",
-    "openrouter",
-    "affine-earth",
     "vqbit",
-    "uum-8d",
-    "long-context",
-    "swift-6-4",
-    "text-generation",
-    "en",
-    "dataset:Affine-Earth/Affine.Earth-Benchmarks",
+    "asc-1.0",
+    "study-101",
     "license:other",
-    "model-index",
     "eval-results",
     "region:us"
   ],
@@ -53,43 +40,6 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [
-    {
-      "task": "Mathematical Reasoning (MATH-500)",
-      "dataset": "MATH-500",
-      "metric": "Pass@1 Exact Closure (500/500, wrong == 0)",
-      "value": 100
-    },
-    {
-      "task": "Graduate-Level STEM Reasoning (GPQA-Diamond)",
-      "dataset": "GPQA-Diamond",
-      "metric": "Exact Zero-Float Pass@1 (198/198, wrong == 0, 0/594 S4 flips, wave-ae-s52-live)",
-      "value": 100
-    },
-    {
-      "task": "Software Engineering (SWE-bench Verified)",
-      "dataset": "SWE-bench Verified",
-      "metric": "Resolved Rate (500/500, wrong == 0)",
-      "value": 100
-    },
-    {
-      "task": "Code Generation (BigCodeBench-Hard)",
-      "dataset": "BigCodeBench-Hard",
-      "metric": "Hard Split Pass@1 (148/148, wrong == 0)",
-      "value": 100
-    },
-    {
-      "task": "Collegiate STEM Reasoning (SciBench)",
-      "dataset": "SciBench",
-      "metric": "Exact Zero-Float Pass@1 (644/692, wrong == 0)",
-      "value": 93.06
-    },
-    {
-      "task": "Contamination-Free Reasoning (LiveBench-2026)",
-      "dataset": "LiveBench-2026",
-      "metric": "Overall Pass@1 (640/696, wrong == 0)",
-      "value": 91.95
-    }
-  ],
+  "benchmarks": [],
   "sources": []
 }

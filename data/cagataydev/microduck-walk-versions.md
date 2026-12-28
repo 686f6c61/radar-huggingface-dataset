@@ -2,98 +2,105 @@
 
 ## Resumen
 
-MicroDuck Walk: every version es un repositorio de politicas de locomocion para el robot cuadrupedo MicroDuck de Pollen Robotics, publicado por el usuario cagataydev. No es un modelo de lenguaje: es un conjunto de politicas entrenadas mediante aprendizaje por refuerzo en MuJoCo que controlan la marcha del robot y se exportan en formato ONNX para su despliegue en el hardware real.
+MicroDuck Walk: every version es una coleccion de politicas de locomocion entrenadas mediante aprendizaje por refuerzo para el robot cuadrupedo MicroDuck de Pollen Robotics, publicada por el usuario cagataydev. El repositorio recopila siete iteraciones (v1 a v7) de una politica de marcha y bipedestacion, pensadas para comparar su comportamiento sobre un robot fisico propio, y complementa la publicacion principal del autor (cagataydev/microduck-walk).
 
-El repositorio agrupa tres versiones de la politica de caminar (v1, v2 y v3) con caracteristicas de comportamiento distintas, pensadas para que el usuario las compare sobre su propio MicroDuck. La model card indica que la version v3 es la mas estable a velocidad (se detiene limpiamente, permanece quieta y cae menos), mientras que v2 responde mas rapido al joystick pero presenta sacudidas y caidas frecuentes en hardware real.
+El modelo parte de pollen-robotics/microduck-training y se distribuye como pesos ONNX para inferencia en el robot, con un pipeline declarado de "robotics". Su relevancia radica en que expone el proceso iterativo de ajuste de una politica sim-to-real (caidas, velocidad maxima, estabilidad al recibir empujones, tiempo de arranque) con evidencia cualitativa de pruebas sobre hardware real en algunas versiones, lo que resulta util para quien quiera elegir un compromiso concreto entre agresividad y robustez.
 
-Su relevancia radica en el flujo sim-to-real: permite sustituir la politica original de Pollen Robotics por variantes finetuneadas directamente desde la aplicacion Quack, sin recompilar firmware. El modelo base es pollen-robotics/microduck-training y el repositorio no contiene pesos de un modelo generativo, sino artefactos ONNX de control.
+No hay datos publicados sobre arquitectura interna de la red, numero de parametros, contexto (no aplica en el sentido de LLM) ni licencia explicita. El tamano del repositorio figura como 0,0 GB en la ficha de Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Politica de control entrenada con reinforcement learning (no disponible el detalle de la red) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (exportacion en ONNX) |
-| Idiomas soportados | en (etiqueta de idioma del repositorio; no aplica a un modelo de control) |
-| Licencia | no disponible |
+| Arquitectura | No disponible (politica de control para robot cuadrupedo, probablemente red neuronal entrenada con RL; se distribuye en ONNX) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No aplica / no disponible |
+| Tipos de cuantizacion | No disponible (pesos ONNX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | Ingles (documentacion) |
+| Licencia | No disponible |
 | Formato de pesos | ONNX |
-| Libreria | microduck |
-| Pipeline | robotics |
 | Modelo base | pollen-robotics/microduck-training (finetune) |
-| Tamano del repositorio | 0.0 GB |
+| Libreria / pipeline | microduck / robotics |
+| Fecha de creacion | 2026-12-25 |
+| Descargas (ficha HF) | 273 |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura de la red neuronal que implementa la politica. Los tags del repositorio indican que se trata de una politica de locomocion entrenada con reinforcement learning en el simulador MuJoCo y orientada a sim-to-real. El autor atribuye el robot, la politica inicial y el codigo de entrenamiento a Pollen Robotics, y este repositorio se declara como un finetune de pollen-robotics/microduck-training.
+No se publica la arquitectura concreta de la red neuronal que produce las acciones de la politica (numero de capas, observaciones de entrada, acciones de salida ni frecuencia de control). Lo que si indica la model card es que las politicas se entrenan con aprendizaje por refuerzo (tag reinforcement-learning) sobre MuJoCo y siguen un enfoque sim-to-real para transferir la marcha al robot fisico. La autoria del robot, de la politica inicial y del codigo de entrenamiento corresponde a Pollen Robotics; este repositorio es un finetune sobre pollen-robotics/microduck-training.
 
-No se especifican el numero de tokens, la composicion del dataset, ni si se emplearon tecnicas como RLHF o DPO, que no aplican a este tipo de modelo. La innovacion practica del repositorio es la comparativa de tres variantes de politica (v1, v2, v3) con comportamientos diferenciados y su integracion en la aplicacion Quack para reemplazar la politica de caminar en el robot.
+Las siete versiones documentadas reflejan un proceso iterativo de ajuste con objetivos distintos: v1 es estable pero arranca tarde y deja la cabeza caida; v2 reacciona rapido al joystick y se recupera bien tras caer, pero vibra y cayo tres veces en medio minuto sobre hardware real; v3 es tranquila y se detiene limpiamente; v4 casi no cae e incorpora marcha atras a velocidad comandada; v5 mantiene la marcha de v4 con bipedestacion mas calma y desplazamiento lento a velocidad comandada; v6 anade recuperacion ante empujones por detras mientras esta de pie y se probo en robot real durante minuto y medio a hasta 0,4 m/s sin caidas; v7 anade a v6 la recuperacion ante empujones hacia atras en bipedestacion, aunque no se ha probado aun en hardware.
 
 ## Capacidades
 
-- Control de locomocion cuadrupeda del robot MicroDuck mediante politica exportada en ONNX.
-- Tres variantes de marcha: v1 (calmada, arranque tardio, cabeza inclinada), v2 (respuesta rapida al joystick, se levanta bien tras una caida, pero con sacudidas) y v3 (la mas estable a velocidad, se detiene limpiamente y permanece quieta).
-- Seguimiento de comandos de joystick (el grado de fidelidad varia segun la version).
-- Recuperacion tras caidas (destacada en v2).
-- Despliegue sim-to-real sobre el hardware MicroDuck.
-- Integracion con la aplicacion Quack mediante la ruta Care → How it moves → Walking → Replace.
-- Restauracion de la politica original de Pollen Robotics desde la misma interfaz.
-- No dispone de capacidades de generacion de texto, vision, audio ni tool calling.
+- Generacion de comandos de marcha y bipedestacion para el robot MicroDuck a partir de observaciones del entorno y de la velocidad solicitada.
+- Control de velocidad comandada hacia delante y hacia atras (v4 y posteriores) y giro (evidencia en v6 en robot real).
+- Detencion controlada y mantenimiento de la posicion de pie (v3 en adelante, con mejoras en v5 y v7).
+- Recuperacion tras caida (ejemplo documentado en v2).
+- Respuesta ante perturbaciones externas: empujones por detras en bipedestacion (v6 y v7) y empujones hacia delante (v5 cae mas que v4).
+- Control de inclinacion bajo comando con umbral documentado en v4: se inclina cuando se pide mas de 9 grados.
+- No aplica tool calling, function calling ni razonamiento multi-paso en el sentido de un LLM.
+- Capacidades multilingues no aplicables; la documentacion esta en ingles.
 
 ## Casos de uso
 
-- Comparativa de politicas en hardware propio: el usuario puede cargar v1, v2 y v3 en su MicroDuck desde Quack y medir estabilidad, velocidad de arranque y caidas en un entorno controlado, tal como propone la model card.
-- Marcha estable en interiores: v3 es la opcion indicada para desplazamientos a velocidad con paradas limpias y permanencia en reposo, reduciendo el riesgo de caidas.
-- Experimentacion academica de sim-to-real: el repositorio sirve como punto de partida para estudiar la brecha entre simulacion MuJoCo y robot real, comparando el comportamiento de cada version.
-- Desarrollo de aplicaciones sobre Quack: los desarrolladores pueden integrar el reemplazo de politica desde la interfaz Care → How it moves sin modificar el firmware.
-- Pruebas de robustez ante caidas: v2, que se levanta bien tras una caida, es adecuada para escenarios donde se evalua la recuperacion, siempre con una mano junto al robot segun advierte el autor.
-- Docencia y divulgacion en robotica: las tres versiones permiten ilustrar el efecto de distintos entrenamientos sobre el comportamiento final de un mismo robot.
-- Base para finetuning adicional: al declararse finetune de pollen-robotics/microduck-training, el repositorio puede servir de referencia para nuevas variantes de marcha.
+- Seleccion de politica de marcha para un MicroDuck fisico: comparar v1-v7 sobre el propio robot utilizando el flujo de Quack (Care → How it moves → Walking → Replace) e identificar la version que mejor se adapta a las condiciones de uso, en terminos de velocidad, estabilidad y recuperacion ante empujones.
+- Demostraciones educativas de sim-to-real en robotica: la model card documenta explicitamente que v6 recorrio y giro durante minuto y medio a hasta 0,4 m/s sin caidas en hardware real, lo que sirve como caso practico de transferencia de politicas RL entrenadas en MuJoCo.
+- Investigacion sobre robustez a perturbaciones: usar v6 y v7 como base para estudiar recuperacion ante empujones mientras el robot esta de pie, comparando el comportamiento con v5, que cae mas ante empujones hacia delante.
+- Integracion en el firmware o en un flujo de control externo: los pesos en ONNX permiten cargar la politica en el robot o en un PC conectado sin depender de framework de entrenamiento.
+- Comparativas de control de velocidad: v4 incorpora marcha atras a velocidad comandada y v5 un desplazamiento lento comandado, utiles para evaluar el seguimiento de consignas del joystick frente a la marcha fija.
+- Estudio de fallos y vibraciones: v2 sirve como referencia negativa documentada (vibra y cae tres veces en medio minuto en robot real), util para calibrar umbrales de seguridad y tests de regresion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye observaciones cualitativas sobre hardware real:
+No se han publicado resultados de benchmarks numericos en la informacion disponible. La unica evidencia de rendimiento es cualitativa y se recoge en la model card:
 
-| Version | Comportamiento en simulacion | Comportamiento en robot real |
+| Version | Comportamiento en simulacion/documentado | Prueba en robot real |
 |---|---|---|
-| v3 | La mas calmada a velocidad: se detiene limpiamente, permanece quieta y cae menos. Apenas se inclina ante el comando. | No probada todavia. |
-| v2 | Arranca de inmediato, sigue el joystick con fidelidad, se levanta bien tras una caida. | Presenta sacudidas y cayo 3 veces en medio minuto. Solo para comparar, con una mano junto al robot. |
-| v1 | Calmada. Arranca tarde y deja la cabeza colgando hacia un lado. | Cayo una o dos veces en 4 minutos de marcha. |
+| v7 | Camina y se mantiene de pie como v6; recupera empujones hacia atras estando de pie | No probada aun; v6, con las mismas redes para caminar y estar de pie, se balancea ligeramente al estar de pie |
+| v6 | Camina y se mantiene de pie como v5; recupera empujones por detras estando de pie | Camino y giro 1,5 minutos en total a hasta 0,4 m/s sin caidas; se balancea ligeramente al estar de pie |
+| v5 | Camina como v4; bipedestacion mas calma y desplazamiento lento comandado; cae mas que v4 ante empujones fuertes hacia delante | No probada |
+| v4 | Casi no cae; marcha atras a velocidad comandada; se inclina si se pide mas de 9 grados | No probada |
+| v3 | Tranquila; se detiene limpiamente y aguanta de pie; algo mas rapida hacia delante que v4 y mas lenta hacia atras; apenas se inclina bajo comando | No probada |
+| v2 | Arranca al instante, sigue el joystick de cerca y se levanta bien tras caer | Vibra y cae 3 veces en medio minuto; solo para comparar, con la mano junto al robot |
+| v1 | Tranquila; arranca tarde y deja la cabeza caida hacia un lado | Cae una o dos veces en 4 minutos de marcha |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El despliegue se realiza en el propio robot MicroDuck mediante ONNX, no en GPU de servidor.
-- GPU recomendadas: no aplica; la inferencia ocurre en el hardware embebido del robot.
-- Compatibilidad con GPU de consumo: no aplica.
-- Opciones de despliegue: exportacion ONNX cargada a traves de la aplicacion Quack (ruta Care → How it moves → Walking → Replace, introduciendo `cagataydev/microduck-walk-versions`).
-- Latencia y throughput: no disponibles.
+- No se publican requisitos de VRAM ni de computo; el tamano del repositorio figura como 0,0 GB y los pesos estan en ONNX, por lo que la inferencia esta disenada para ejecutarse en el propio MicroDuck o en un equipo conectado.
+- No hay datos sobre GPU recomendadas ni sobre si la inferencia requiere aceleracion dedicada.
+- No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI; no aplican a una politica de control robotico.
+- No se publican cifras de latencia ni de throughput. El unico dato dinamico disponible es la velocidad de desplazamiento observada en robot real: hasta 0,4 m/s con v6.
+- El flujo de uso descrito pasa por la aplicacion Quack (Care → How it moves → Walking → Replace) con el identificador cagataydev/microduck-walk-versions.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| cagataydev/microduck-walk-versions | Politica de locomocion RL (ONNX) | no disponible | no disponible | Cualitativo en model card | no disponible | Hugging Face |
-| pollen-robotics/microduck-training | Politica base de locomocion RL | no disponible | no disponible | No disponible | no disponible | Hugging Face |
-| cagataydev/microduck-walk | Version principal de la marcha | no disponible | no disponible | Incluye tests frente a la marcha de Pollen y video | no disponible | Hugging Face |
+| cagataydev/microduck-walk-versions | Politica RL para MicroDuck (ONNX) | No disponible | No aplica | Evidencia cualitativa por version; v6 a 0,4 m/s en robot real | No disponible | Hugging Face, 273 descargas |
+| cagataydev/microduck-walk | Politica RL para MicroDuck (version principal) | No disponible | No aplica | Incluye tests frente a la marcha de Pollen, video y la version mas reciente | No disponible | Hugging Face |
+| pollen-robotics/microduck-training | Politica base de Pollen Robotics | No disponible | No aplica | Marcha original de referencia | No disponible (robot y codigo bajo repositorio de Pollen) | Hugging Face y GitHub |
+
+No hay otros modelos comparables identificados en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- La licencia no esta declarada en el repositorio, por lo que no se puede confirmar el uso comercial.
-- v2 presenta sacudidas y caidas frecuentes en robot real (3 caidas en medio minuto); el autor recomienda usarla solo para comparar y con una mano junto al robot.
-- v1 arranca tarde y deja la cabeza colgando hacia un lado; registro de una o dos caidas en 4 minutos de marcha.
-- v3 no ha sido probada en un robot real segun la model card.
-- El autor advierte de iniciar la marcha despacio, con espacio libre alrededor del robot y permaneciendo junto a el.
-- Los modelos 3D del video son de Pollen Robotics bajo licencia CC BY-NC-SA 4.0, con restricciones para uso comercial.
-- El repositorio tiene 0 descargas y 0 likes, y un tamano de 0.0 GB, lo que sugiere que los artefactos pueden no estar completos o ser muy ligeros.
-- No es un modelo de lenguaje: no ofrece generacion de texto, razonamiento ni capacidades multilingues.
+- La licencia no esta declarada en la ficha de Hugging Face, por lo que no puede asumirse uso comercial sin consultar al autor. Los modelos 3D de Pollen Robotics usados en el video estan bajo CC BY-NC-SA 4.0, que restringe el uso comercial de esas representaciones.
+- Las versiones v3, v4, v5 y v7 no han sido probadas en robot fisico segun la model card; su rendimiento real es desconocido.
+- v2 se desaconseja para uso general: vibra y cae tres veces en medio minuto en hardware real y solo debe usarse para comparar, con la mano junto al robot.
+- v5 cae mas a menudo que v4 cuando se empuja con fuerza hacia delante estando de pie.
+- v6 y v7 se balancean ligeramente al permanecer de pie, segun la evidencia de v6.
+- v1 arranca tarde y deja la cabeza caida hacia un lado; v3 apenas se inclina bajo comando.
+- El control de inclinacion tiene un umbral documentado de 9 grados en v4: por encima de esa consigna el comportamiento cambia.
+- La documentacion no detalla la arquitectura, los datos de entrenamiento, el numero de episodios ni el procedimiento de evaluacion, lo que impide reproducir o auditar el entrenamiento.
+- Al ser una politica de control sim-to-real, el comportamiento puede degradarse fuera de las condiciones de simulacion o del entorno fisico documentado. Se recomienda arrancar despacio, con espacio libre alrededor del robot y supervision directa.
+- Toda la documentacion esta en ingles; no hay version en castellano.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/cagataydev/microduck-walk-versions
+- Hugging Face: https://huggingface.co/cagataydev/microduck-walk-versions
 - Version principal de la marcha: https://huggingface.co/cagataydev/microduck-walk
 - Modelo base: https://huggingface.co/pollen-robotics/microduck-training
-- Repositorio del robot MicroDuck: https://github.com/pollen-robotics/microduck
-- Aplicacion Quack: https://github.com/cagataycali/quack-the-microduck
-- Licencia CC BY-NC-SA 4.0 de los modelos 3D: https://creativecommons.org/licenses/by-nc-sa/4.0/
+- Repositorio del robot MicroDuck (Pollen Robotics): https://github.com/pollen-robotics/microduck
+- Aplicacion Quack para MicroDuck: https://github.com/cagataycali/quack-the-microduck
+- Licencia de los modelos 3D de Pollen Robotics (CC BY-NC-SA 4.0): https://creativecommons.org/licenses/by-nc-sa/4.0/

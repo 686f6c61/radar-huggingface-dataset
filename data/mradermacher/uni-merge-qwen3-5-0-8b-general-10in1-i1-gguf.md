@@ -2,48 +2,54 @@
 
 ## Resumen
 
-Uni-Merge-Qwen3.5-0.8B-General-10in1-i1-GGUF es una conversión a formato GGUF, generada por el usuario mradermacher, del modelo inclusionAI/Uni-Merge-Qwen3.5-0.8B-General-10in1. Se trata de un modelo de lenguaje de aproximadamente 0,5 mil millones de parámetros (506,886 según los metadatos del Hub) derivado de la familia Qwen3.5, pensado para ejecutarse en hardware modesto y en entornos de inferencia local.
+Uni-Merge-Qwen3.5-0.8B-General-10in1-i1-GGUF es la versión cuantizada en formato GGUF, generada por mradermacher, del modelo multimodal inclusionAI/Uni-Merge-Qwen3.5-0.8B-General-10in1. Se trata de un modelo de 772.845.888 parámetros (aproximadamente 0,8B) construido mediante técnicas de fusión de modelos (model merging, concretamente Uni-Merge/CalibFlow) sobre la familia Qwen3.5 y orientado a despliegue en dispositivos edge. Combina capacidades de LLM y VLM: texto, visión, OCR, comprensión de interfaces gráficas (GUI), código, matemáticas, razonamiento y razonamiento espacial.
 
-El repositorio ofrece cuantizaciones en formato GGUF con distintos niveles de compresión (desde IQ1_S hasta Q6_K), lo que permite ajustar el equilibrio entre calidad y consumo de memoria. La nomenclatura "10in1" y "Uni-Merge" sugiere que el modelo base se obtuvo mediante técnicas de model merging a partir de diez variantes o checkpoints, aunque la model card no detalla el procedimiento.
+La relevancia de esta ficha radica en que ofrece el modelo base en cuantizaciones GGUF con imatrix ponderada (prefijo i1), lo que permite ejecutarlo en hardware muy limitado (desde unos 0,4 GB en IQ1_S hasta 0,6 GB en Q4_K_M) sin necesidad de GPU de gama alta. El modelo está publicado bajo licencia Apache 2.0, lo que facilita su uso comercial y su integración en pipelines de inferencia locales como llama.cpp u Ollama. El repositorio ocupa 11,4 GB en total debido al gran número de variantes de cuantización incluidas.
 
-La relevancia de esta ficha reside en que permite evaluar rápidamente un modelo pequeño cuantizado para despliegue en CPU, GPU de consumo o dispositivos con recursos limitados, si bien la información publicada sobre el modelo es muy escasa.
+Al ser una cuantización de un modelo fusionado de 0,8B, su interés principal es la eficiencia en edge y la versatilidad multimodal a coste mínimo de memoria, no la competición en benchmarks de frontera.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivado de Qwen3.5, presumiblemente transformer) |
-| Parametros totales | 506.886 (según metadatos del Hub) |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (modelo base Qwen3.5 multimodal, fusión Uni-Merge; detalles no especificados en la información) |
+| Parametros totales | 772.845.888 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF |
+| Tipos de cuantizacion | GGUF i1 (imatrix ponderada): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q2_K_S, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_K_S, IQ4_XS, IQ4_NL, Q4_1, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ4_NL small, además de archivo imatrix |
+| Idiomas soportados | en, zh, multilingual |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizaciones i1 con imatrix); el modelo base en transformers/safetensors |
 
 ## Arquitectura y entrenamiento
 
-La model card no proporciona información sobre la arquitectura interna, el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. El nombre del modelo indica que se trata de un merge de diez variantes ("10in1") del modelo Qwen3.5-0.8B, pero no se documenta el método de fusión (por ejemplo, SLERP, TIES, DARE o model averaging).
+El modelo es el resultado de una fusión de modelos (model merging) denominada Uni-Merge, con el método CalibFlow asociado y referenciado en el paper arXiv:2612.38977. Parte de la familia Qwen3.5 en su variante de 0,8B y produce una variante "General-10in1", lo que sugiere la combinación de diez especializaciones (las etiquetas del modelo mencionan LLM, MLLM, VLM, OCR, GUI, coding, math, reasoning y spatial-reasoning). No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO.
 
-La conversión a GGUF se realizó con el tipo de conversión "hf" y cuantización de tensores de salida (output_tensor_quantised: 1), con quantize_version 2. Se ofrecen cuantizaciones ponderadas/mediante imatrix, lo que sugiere que se usó una matriz de importancia para preservar la calidad en niveles bajos de bits. No hay más detalles técnicos disponibles.
+La arquitectura concreta del transformer subyacente (número de capas, dimensión, mecanismos de atención, posible uso de etiquetas think u otras innovaciones) no está especificada en la información disponible. Esta versión i1-GGUF es una cuantización posterior del modelo base, realizada con matrices de importancia (imatrix) para reducir la pérdida de calidad en cuantizaciones de baja precisión; el autor indica que las cuantizaciones IQ suelen ser preferibles frente a cuantizaciones no IQ de tamaño similar.
 
 ## Capacidades
 
-- Generación de texto en modelos de la familia Qwen3.5 (capacidades específicas del merge no documentadas).
-- No se documenta soporte de tool calling o function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (vision, audio, modo thinking): no disponible.
+- Generación de texto conversacional y razonamiento general.
+- Razonamiento matemático.
+- Generación y comprensión de código (etiqueta coding).
+- Capacidades multimodales: el modelo es un VLM/MLLM (modelo de visión-lenguaje).
+- OCR y comprensión de documentos con texto e imágenes.
+- Comprensión de interfaces gráficas (GUI).
+- Razonamiento espacial (spatial-reasoning).
+- Multilingüe, con soporte declarado para inglés, chino y otros idiomas.
+- Orientado a despliegue en edge (0,8B).
+- Tool calling / function calling y soporte de agentes: no disponible en la información.
+- Modo thinking / etiquetas think: no disponible en la información.
 
 ## Casos de uso
 
-- Inferencia local en equipos de escritorio: al ser un modelo de ~0,5 B de parámetros en GGUF, puede ejecutarse en CPU o GPU de consumo con llama.cpp u Ollama para tareas de generación de texto sin conexión.
-- Prototipado rápido de aplicaciones de chat: permite validar pipelines de inferencia en entornos con recursos limitados antes de escalar a modelos mayores.
-- Despliegue en dispositivos edge: las cuantizaciones IQ1_S o IQ2_XXS reducen drásticamente la huella de memoria, útil en Raspberry Pi o mini-PC.
-- Evaluación comparativa de cuantizaciones: el repositorio incluye 24 niveles distintos, lo que sirve para estudiar el impacto de la cuantización en la calidad de salida.
-- Filtrado o clasificación de texto en lotes: un modelo pequeño permite procesar grandes volúmenes en CPU con bajo coste.
-- Generación de borradores o autocompletado en IDE: con baja latencia en GPU de consumo, puede servir como modelo auxiliar para sugerencias de texto.
-- Experimentación en investigación sobre model merging: permite reproducir o comparar el efecto de fusiones "10in1" en un modelo pequeño.
+- OCR en dispositivos edge: procesar capturas de documentos o recibos localmente en un portátil o mini-PC, extrayendo texto con un modelo de menos de 0,6 GB en Q4, sin enviar datos a la nube.
+- Automatización de GUI en escritorio: interpretar capturas de pantalla para localizar botones y elementos de interfaz en herramientas de automatización de escritorio, aprovechando la etiqueta GUI y el reducido tamaño.
+- Asistente de código local en IDE: autocompletado y explicación de fragmentos en entornos con recursos limitados (tarjetas integradas o laptops sin GPU dedicada), usando las cuantizaciones Q4_K_M o IQ4_XS.
+- Resolución de problemas matemáticos en entornos educativos offline: desplegar el modelo en aulas o aplicaciones sin conexión mediante llama.cpp u Ollama.
+- Análisis de imágenes y razonamiento espacial en robots pequeños o drones: el modelo multimodal de 0,8B permite inferencia en placas como Raspberry Pi o Jetson Nano con las cuantizaciones más pequeñas (IQ2/IQ3).
+- Chatbot multilingüe ligero para sitios web o aplicaciones de bajo coste: atender consultas en inglés y chino con presupuesto de memoria mínimo, integrando el GGUF en un servidor modesto.
+- Pipeline de clasificación y extracción documental en lotes: procesar grandes volúmenes de formularios escaneados combinando OCR y razonamiento en un único modelo compacto.
 
 ## Benchmarks y rendimiento
 
@@ -51,34 +57,38 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al tratarse de ~0,5 B de parámetros, las cuantizaciones Q4_K_M ocupan del orden de 300-400 MB; las Q8_0 o Q6_K rondan 500-700 MB; las IQ1_S o IQ2_XXS pueden bajar de 200 MB. Estas cifras son estimaciones basadas en el tamaño del modelo, no datos publicados.
-- GPU recomendadas: cualquier GPU con 1-2 GB de VRAM es suficiente; también funciona en CPU.
-- Cabe en GPU de consumo: sí, en cualquier RTX o GTX moderna, e incluso en iGPU.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y otros runners compatibles con GGUF.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: entre aproximadamente 0,4 GB (i1-IQ1_S) y 0,6 GB (Q4_K_M) para los pesos; con contexto y overhead del runtime, el consumo real será mayor según la longitud de contexto y el tamaño del archivo mmproj para visión.
+- GPU recomendadas: al ser un modelo de 0,8B, funciona en cualquier GPU moderna; no requiere A100 ni H100. Una RTX 3060, RTX 4060 o incluso GPU integrada es suficiente.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU consumer actual, y también en CPU y dispositivos edge (Raspberry Pi, Jetson, móvil de gama alta).
+- Opciones de despliegue: llama.cpp, Ollama, y servidores GGUF compatibles; el modelo base está en transformers. Para la parte de visión se necesitan los archivos mmproj, que el autor indica que están en el repositorio estático.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Uni-Merge-Qwen3.5-0.8B-General-10in1-i1-GGUF | ~0,5 B | no disponible | no disponible | Hugging Face (GGUF) |
-| Qwen3.5-0.8B (base) | ~0,8 B | no disponible | no disponible | Hugging Face |
-| Llama 3.2 1B | 1,2 B | 128k | Llama 3.2 Community | Hugging Face, GGUF |
-| Gemma 3 1B | 1 B | 32k | Gemma Terms | Hugging Face, GGUF |
+| Modelo | Parámetros | Contexto | Licencia | Formato / disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Uni-Merge-Qwen3.5-0.8B-General-10in1-i1-GGUF (este) | 0,77B | no disponible | Apache 2.0 | GGUF i1 (muchas cuantizaciones) | Fusión multimodal (visión, OCR, GUI, código) orientada a edge |
+| Qwen3.5-0.8B (base de la familia) | ~0,8B | no disponible | no disponible en la información | no disponible en la información | Referencia de la familia subyacente |
+| Modelos edge multimodal de tamaño similar (p. ej., variantes de 0,5B-1B) | ~0,5-1B | no disponible | variable | variable | No se dispone de datos comparativos en la información |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+No se dispone de datos suficientes en la información proporcionada para una comparativa numérica con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no puede confirmarse el uso comercial; debe consultarse el repositorio del modelo base (inclusionAI/Uni-Merge-Qwen3.5-0.8B-General-10in1) antes de desplegarlo.
-- Idiomas soportados no documentados: no se garantiza un rendimiento adecuado en castellano.
-- Riesgo de alucinación elevado por el tamaño reducido del modelo (~0,5 B) y por las cuantizaciones agresivas (IQ1_S, IQ2_XXS).
-- Las cuantizaciones de muy baja precisión pueden degradar notablemente la coherencia y la precisión factual.
-- No hay benchmarks publicados que permitan validar la calidad del merge ni compararlo con el modelo base.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria.
-- La model card no documenta el procedimiento de merging ni la composición del dataset, lo que dificulta auditar sesgos o procedencia de datos.
+- Es una cuantización muy agresiva en los niveles bajos: las variantes IQ1, IQ2 y Q2 tienen calidad degradada (el propio autor etiqueta IQ1_S como "for the desperate" y Q2_K_S como "very low quality").
+- Los resultados de las cuantizaciones i1 pueden variar respecto al modelo base; no se han publicado evaluaciones comparativas.
+- El modelo es una fusión de 0,8B: capacidad de razonamiento limitada en tareas complejas comparada con modelos de mayor tamaño; riesgo de alucinación notable en tareas abiertas.
+- No hay información sobre sesgos, datos de entrenamiento ni contexto máximo; verificar comportamiento antes de producción.
+- Idioma: soporte declarado para inglés y chino; el rendimiento en castellano no está garantizado.
+- Para capacidades de visión se requiere el archivo mmproj (disponible en el repositorio estático), y su calidad en cuantizaciones no está documentada.
+- Licencia Apache 2.0 permite uso comercial, pero debe cumplirse con los términos y conservar las atribuciones; el autor del modelo base es inclusionAI.
+- El repositorio pesa 11,4 GB por las múltiples cuantizaciones; descargar solo el archivo GGUF necesario.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Uni-Merge-Qwen3.5-0.8B-General-10in1-i1-GGUF
+- Repositorio Hugging Face de esta cuantización: https://huggingface.co/mradermacher/Uni-Merge-Qwen3.5-0.8B-General-10in1-i1-GGUF
+- Repositorio de cuantizaciones estáticas (incluye mmproj): https://huggingface.co/mradermacher/Uni-Merge-Qwen3.5-0.8B-General-10in1-GGUF
 - Modelo base: https://huggingface.co/inclusionAI/Uni-Merge-Qwen3.5-0.8B-General-10in1
+- Página de visión general del autor: https://hf.tst.eu/model#Uni-Merge-Qwen3.5-0.8B-General-10in1-i1-GGUF
+- Paper referenciado: arXiv:2612.38977
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

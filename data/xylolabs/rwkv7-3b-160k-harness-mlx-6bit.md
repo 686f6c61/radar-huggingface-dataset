@@ -2,139 +2,126 @@
 
 ## Resumen
 
-RWKV7-3B-160k-harness-MLX-6bit es una cuantizacion a 6 bits en formato MLX del modelo RWKV7-3B-160k-harness, publicado por Xylolabs a partir de los pesos oficiales de rwkv-org. Se trata de una variante de RWKV-7, una arquitectura de red neuronal recurrente lineal (linear RNN) disenada para mantener un coste de memoria constante en inferencia independientemente de la longitud de la secuencia, con una ventana de contexto declarada de 160.000 tokens.
+RWKV7-3B-160k-harness-MLX-6bit es una cuantizacion en 6 bits de los pesos de `rwkv-org/RWKV7-3B-160k-harness` en formato MLX, publicada por Xylolabs para su uso con `mlx-lm` en hardware Apple Silicon. El modelo base es RWKV-7 2.9B Agentic, un modelo de chat, razonamiento, codigo y uso de herramientas construido sobre `rwkv7-g1m-2.9b` que emplea una arquitectura RNN lineal (RWKV7ForCausalLM) en lugar de transformers clasicos.
 
-El modelo base esta orientado a chat, razonamiento, programacion y uso de herramientas (function calling), con soporte bilingue ingles y chino. Su rasgo diferencial es un control nativo del esfuerzo de razonamiento en cuatro niveles (`off`, `low`, `medium`, `high`) mediante etiquetas think en la plantilla de chat, junto con compatibilidad con harnesses agenticos multi-turno compatibles con OpenAI.
+La relevancia de este artefacto es doble: por un lado, RWKV-7 mantiene una huella de memoria constante O(1) sin KV cache, lo que permite inferencia de contexto largo con coste de memoria fijo; por otro, la cuantizacion permite ejecutar un modelo de 2.9B parametros en un Mac con 2.7 GB de pesos, manteniendo una fidelidad del 98.4% en top-1 frente a los pesos BF16.
 
-Esta ficha es relevante para desarrolladores que quieran ejecutar un modelo de ~3B de parametros con contexto muy largo en hardware Apple Silicon (formato MLX) sin degradar demasiado la fidelidad respecto a los pesos BF16, gracias a una cuantizacion de 6 bits con divergencia KL baja segun los datos publicados por el autor.
+El modelo soporta control de esfuerzo de razonamiento en cuatro niveles (`off`, `low`, `medium`, `high`) mediante etiquetas think, asi como tool calling multi-turno con formatos `<tool_call>` y `<tool_response>`, en ingles y chino.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Linear RNN RWKV-7 (`RWKV7ForCausalLM`), 32 capas, `hidden_size=2560`, `num_heads=40` |
-| Parametros totales | 2,9B en el modelo base (3B en la denominacion); el recuento de parametros de esta cuantizacion no ha sido verificado por el autor |
+| Arquitectura | RWKV-7 (RNN lineal, `RWKV7ForCausalLM`) con atencion libre de KV |
+| Parametros totales | 2.9B (32 capas, `hidden_size=2560`, `num_heads=40`, `vocab_size=65536`) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 160.000 tokens (segun la denominacion del modelo); los datos de precision publicados cubren hasta 64k tokens |
-| Tipos de cuantizacion | 6 bits en MLX (existen variantes de 8 y 4 bits del mismo autor) |
-| Idiomas soportados | Ingles y chino (`en`, `zh`) |
+| Longitud de contexto | 160k tokens (segun nombre del modelo base; el modelo card indica que la fidelidad se mantiene hasta 64k) |
+| Tipos de cuantizacion | 6 bits (variantes 4-bit y 8-bit disponibles en repositorios hermanos) |
+| Idiomas soportados | Ingles (`en`), chino (`zh`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX safetensors (repo de 2,72 GB) |
-
-Datos adicionales de la model card: `vocab_size=65536`, modelo base `rwkv-org/RWKV7-3B-160k-harness` (commit `a6d3a750c9`), libreria `mlx`, prueba inicial sobre `mlx-lm 0.32.2`.
+| Formato de pesos | safetensors (MLX), `library_name: mlx` |
 
 ## Arquitectura y entrenamiento
 
-RWKV-7 es una red neuronal recurrente lineal con huella de memoria constante O(1) y sin cache KV, lo que la diferencia de los transformers clasicos. Esto permite inferencia con memoria estable en secuencias muy largas (hasta 160k tokens en el modelo base). El modelo cuenta con 32 capas, dimension oculta de 2560 y 40 cabezas de atencion dentro del esquema RWKV7ForCausalLM.
+RWKV-7 es una RNN lineal que sustituye el mecanismo de atencion cuadratico por una recurrencia con estado constante. En esta implementacion (Clase `RWKV7ForCausalLM`, 32 capas, dimension oculta 2560, 40 cabezas y vocabulario de 65536 tokens) el modelo mantiene una huella de memoria O(1) independiente de la longitud de la secuencia, lo que elimina la necesidad de KV cache y reduce el consumo de memoria en inferencia de contexto largo. El modelo base es `rwkv7-g1m-2.9b`, del cual deriva la variante "harness" orientada a uso agentico.
 
-El modelo base esta construido sobre `rwkv7-g1m-2.9b` y orientado a tareas agenticas: razonamiento con niveles de esfuerzo configurables, codigo y tool calling multi-turno. La model card menciona mejoras sobre la version 1.0 en harnesses de agentes de codigo (`pi` y `dsh`), con reduccion de >65% en errores de tool call. No se dispone de datos publicados sobre numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF/DPO.
-
-La cuantizacion de Xylolabs anade un detalle tecnico: la primera capa de normalizacion se almacena en FP32, con lo que `mlx-lm` mantiene el estado recurrente tambien en FP32. Segun el autor, la divergencia KL respecto a BF16 no crece con la longitud hasta 64k tokens.
+El modelo ha sido entrenado para soportar razonamiento controlable en cuatro niveles (`off`, `low`, `medium`, `high`) mediante etiquetas think en la plantilla de chat (`chat_template.jinja`), y para compatibilidad con harnesses multi-turno tipo OpenAI (`dsh`, `pi`), incluyendo fusion automatica de mensajes `user` consecutivos y bloques `<tool_call>`/`<tool_response>`. No se ha publicado informacion sobre el numero de tokens de entrenamiento, composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La cuantizacion a 6 bits se ha realizado sobre los pesos BF16 mediante el flujo MLX de Xylolabs, midiendo divergencia KL frente a BF16 en generacion propia, WikiText-2 y un conjunto held-out.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en ingles y chino.
-- Razonamiento con esfuerzo controlable en cuatro niveles: `off`, `low`, `medium` (por defecto) y `high`, mediante etiquetas think en la plantilla de chat.
-- Function calling y tool calling multi-turno con formato `<tool_call>`/`<tool_response>`, compatible con harnesses estilo OpenAI, `pi` y `dsh`.
-- Agentic coding: lectura, escritura de tests y edicion de codigo dentro de harnesses (tareas `t1_read_bug`, `t2_write_test`, `t3_edit_fix`, `t4_no_tool`).
-- Matematicas y resolucion de problemas (GSM8K, MATH-500).
-- Programacion y generacion de codigo (HumanEval).
-- Fusion automatica de mensajes `user` consecutivos y preservacion del razonamiento en multiple turno (segun la model card).
-- No se mencionan capacidades de vision, audio ni multimodalidad.
+- Generacion de texto conversacional y razonamiento multi-paso.
+- Control de esfuerzo de razonamiento en cuatro niveles (`off`, `low`, `medium`, `high`) mediante etiquetas think.
+- Generacion de codigo, incluyendo tareas de reparacion y edicion segun los harnesses agenticos evaluados.
+- Resolucion de problemas matematicos (GSM8K, MATH-500).
+- Tool calling y function calling multi-turno con formato `<tool_call>`/`<tool_response>`, compatible con harnesses `pi`, `dsh` y OpenAI-like.
+- Soporte de agentes con preservacion de razonamiento entre turnos y fusion automatica de mensajes `user` consecutivos.
+- Multilingue: ingles y chino.
+- Inferencia de contexto largo con memoria constante O(1) sin KV cache.
 
 ## Casos de uso
 
-- Agentes de codigo en local: el modelo puede integrarse en harnesses agenticos como `pi` o `dsh` para leer bugs, escribir tests y editar ficheros; los datos publicados reportan un 84,77% de tasa de exito `avg@32` en el conjunto combinado.
-- Asistente de programacion dentro del IDE: con soporte de function calling y tool calling, se puede usar para consultar documentacion, ejecutar comandos y modificar codigo en flujos multi-paso.
-- Generacion de codigo en produccion asistida: HumanEval `pass@1` de 64,02% en nivel `medium`, adecuado para autocompletado y generacion de funciones unitarias con revision humana.
-- Atencion al cliente o asistente conversacional en ingles y chino: la arquitectura recurrente mantiene memoria constante, lo que lo hacia viable para conversaciones largas en dispositivos con RAM limitada (Apple Silicon).
-- Tutoria matematica y resolucion de problemas paso a paso: GSM8K de 78,06% y MATH-500 de 63,20% con esfuerzo `medium`, util para asistentes educativos con razonamiento explicado.
-- Analisis de documentos largos: la ventana nominal de 160k tokens permite resumir, interpretar o buscar informacion en contratos, logs o informes extensos, aunque el propio autor solo valida la precision hasta 64k.
-- Sistemas embebidos o en local para privacidad: al pesar 2,72 GB y ejecutarse con MLX, se puede desplegar en portatiles Apple sin enviar datos a servicios externos.
-- Automatizacion de pipelines con tool calling: el modelo puede orquestar llamadas a herramientas en cadenas de varios pasos (consultas a APIs, generacion de ficheros, ejecucion de tests).
+- Ejecucion local en Apple Silicon: el formato MLX permite cargar los pesos en 2.7 GB con `mlx-lm`, siendo adecuado para inferencia personal en Mac con GPU integrada sin GPU dedicada.
+- Agentes de codigo en tareas de lectura y edicion de ficheros: los harnesses `pi` y `dsh` alcanzan un `avg@32` del 84.77% en tareas de lectura de bugs, escritura de tests y edicion, lo que hace viable su integracion en flujos locales de asistencia a la programacion.
+- Atencion al cliente en ingles o chino con contexto largo: la ventana de 160k tokens (fidelidad mantenida hasta 64k) y la memoria O(1) permiten gestionar conversaciones extendidas o documentacion extensa sin crecimiento del coste de memoria.
+- Asistentes con niveles de razonamiento ajustables: usar `reasoning_effort=off` para respuestas directas de baja latencia en produccion, y `medium`/`high` para problemas matematicos o de razonamiento complejo.
+- Clasificacion y extraccion de informacion en documentos largos: la combinacion de contexto largo y cuantizacion 6-bit permite procesar informes largos en un unico pase con huella de memoria fija.
+- Despliegue en pipelines de prueba offline: la fidelidad del 98.4% top-1 frente a BF16 permite usar la cuantizacion 6-bit como sustituto en evaluaciones de regresion sin necesidad de GPUs de datacenter.
+- Chat multi-turno con herramientas en idioma chino o ingles: el modelo suporta tool calling multi-turno con formatos compatibles, apropiado para automatizacion interna de tareas.
 
 ## Benchmarks y rendimiento
 
-Resultados del modelo base (evaluados con `temperature=0.8`, `top_p=0.95`; `avg@3` en suites estaticas, `avg@32` en harnesses agenticos):
+El modelo card reporta evaluaciones del modelo base bajo `temperature=0.8, top_p=0.95`. Los suites estaticos usan `avg@3` (media ± desviacion tipica); los harnesses agenticos `pi` y `dsh` usan `avg@32` (8 tareas × 32 ejecuciones):
 
 | Benchmark | `low` | `medium` |
 |---|---:|---:|
-| GSM8K | 76,27% ± 0,72% | 78,06% ± 1,07% |
-| MATH-500 | 62,20% ± 1,31% | 63,20% ± 1,11% |
-| HumanEval (`pass@1`) | 55,89% ± 2,54% | 64,02% ± 0,61% |
-| BFCL-13 (estatico) | 70,92% ± 0,50% | 69,72% ± 0,80% |
-| BFCL Agentic (Memory) | 20,43% | — |
-| BFCL Multi-Turn | 6,75% | — |
-| `pi + dsh` combinado (`avg@32`, 256 ejecuciones) | 84,77% (217/256) | 84,38% (216/256) |
-| `pi` (4 tareas, `avg@32`) | 91,41% | 91,41% |
-| `dsh` (4 tareas, `avg@32`) | 78,12% | 77,34% |
+| GSM8K | 76.27% ± 0.72% | 78.06% ± 1.07% |
+| MATH-500 | 62.20% ± 1.31% | 63.20% ± 1.11% |
+| HumanEval (`pass@1`) | 55.89% ± 2.54% | 64.02% ± 0.61% |
+| BFCL-13 (Static) | 70.92% ± 0.50% | 69.72% ± 0.80% |
+| BFCL Agentic (Memory) | 20.43% | — |
+| BFCL Multi-Turn | 6.75% | — |
+| `pi + dsh` Overall (`avg@32`) | 84.77% (217/256) | 84.38% (216/256) |
+| `pi` (4 tareas) | 91.41% | 91.41% |
+| `dsh` (4 tareas) | 78.12% | 77.34% |
 
-Desglose por tarea (`pi + dsh`, `avg@32`):
+Desglose por tarea de los harnesses agenticos (`avg@32`):
 
 | Harness | Tarea | `low` | `medium` |
 |---|---|---:|---:|
-| `pi` | `t1_read_bug` | 100,0% (32/32) | 100,0% (32/32) |
-| `pi` | `t2_write_test` | 84,4% (27/32) | 90,6% (29/32) |
-| `pi` | `t3_edit_fix` | 81,2% (26/32) | 75,0% (24/32) |
-| `pi` | `t4_no_tool` | 100,0% (32/32) | 100,0% (32/32) |
-| `dsh` | `t1_read_bug` | 96,9% (31/32) | 96,9% (31/32) |
-| `dsh` | `t2_write_test` | 56,2% (18/32) | 53,1% (17/32) |
-| `dsh` | `t3_edit_fix` | 59,4% (19/32) | 62,5% (20/32) |
-| `dsh` | `t4_no_tool` | 100,0% (32/32) | 96,9% (31/32) |
+| `pi` | `t1_read_bug` | 100.0% (32/32) | 100.0% (32/32) |
+| `pi` | `t2_write_test` | 84.4% (27/32) | 90.6% (29/32) |
+| `pi` | `t3_edit_fix` | 81.2% (26/32) | 75.0% (24/32) |
+| `pi` | `t4_no_tool` | 100.0% (32/32) | 100.0% (32/32) |
+| `dsh` | `t1_read_bug` | 96.9% (31/32) | 96.9% (31/32) |
+| `dsh` | `t2_write_test` | 56.2% (18/32) | 53.1% (17/32) |
+| `dsh` | `t3_edit_fix` | 59.4% (19/32) | 62.5% (20/32) |
+| `dsh` | `t4_no_tool` | 100.0% (32/32) | 96.9% (31/32) |
 
-Precision de la cuantizacion 6 bits frente a BF16 (medida con `mlx-lm` sobre H200; KL menor es mejor; "respuestas propias" = 148 respuestas del modelo BF16 con todos los niveles de razonamiento, algunas con herramientas):
+Metricas de cuantizacion reportadas por Xylolabs (medidas en H200 con `mlx-lm`, frente a BF16):
 
-| Cuantizacion | Tamano | KL respuestas propias | top-1 | KL WikiText-2 | top-1 | KL held-out | top-1 |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| 8 bits | 3,25 GB | 0,00011 | 99,59% | 0,00021 | 99,15% | 0,00027 | 99,18% |
-| 6 bits (esta) | 2,72 GB | 0,00083 | 98,87% | 0,00130 | 98,10% | 0,00125 | 98,33% |
-| 4 bits | 2,06 GB | 0,01390 | 95,42% | 0,02566 | 92,40% | 0,02369 | 92,85% |
-
-Detalles adicionales: `BFCL Agentic (20,43%)` desglosado incluye `memory_kv 14,84%` (resto no disponible por truncado de la model card). La KL no crece con la longitud hasta 64k tokens segun el autor. No se han publicado porcentajes de recuperacion de cuantizacion sobre benchmarks de tareas finales (GSM8K, HumanEval, etc.) en la informacion disponible; los datos anteriores corresponden al modelo base BF16.
+| Cuantizacion | Tamano | KL (respuestas propias) | KL (WikiText-2) | KL (held-out) | Top-1 |
+|---|---:|---:|---:|---:|---:|
+| 8-bit | 3.25 GB | 0.0001 | 0.0002 | 0.0003 | 99.3% |
+| 6-bit (este repo) | 2.72 GB | 0.0008 | 0.0013 | 0.0013 | 98.4% |
+| 4-bit | 2.06 GB | 0.0139 | 0.0257 | 0.0237 | 93.6% |
 
 ## Requisitos de hardware
 
-- Peso del repositorio: 2,72 GB (6 bits MLX), por lo que el modelo cabe en los 8 GB de memoria unificada de un Apple Silicon base, aunque con margen justo para contexto largo.
-- Ejecucion con `mlx-lm 0.32.2`; segun el autor, se ha probado sobre CUDA con GPU NVIDIA H200 y "todavia no en Mac", por lo que el soporte de inferencia en Apple Silicon esta pendiente de validacion formal.
-- La primera capa de normalizacion en FP32 obliga a mantener el estado recurrente en FP32, lo que reduce ahorro de memoria pero mantiene precision.
-- El modelo base en BF16 ocupa ~5,5 GiB, lo que da una referencia de memoria para la variante sin cuantizar.
-- Alternativas de despliegue: `mlx-lm` (recomendado en la model card), y potencialmente otros backends RWKV-7 que acepten GGUF/safetensors, aunque no se documentan en la informacion disponible.
-- Latencia y throughput estimados: no disponibles. Solo se indica que el modelo base conserva "fast long-context inference" por la arquitectura recurrente y que la cuantizacion mide con `mlx-lm` en H200.
-- No hay datos sobre VRAM exacta por nivel de cuantizacion para GPUs dedicadas; la variante 6 bits ocupa 2,72 GB de pesos, y habria que sumar estado recurrente FP32 y overhead del runtime.
+- VRAM/memoria estimada para inferencia: ~2.72 GB de pesos en 6 bits (mas overhead de runtime MLX). La arquitectura RWKV-7 no requiere KV cache, por lo que la memoria no crece con la longitud del contexto.
+- GPU recomendadas: Apple Silicon (M1/M2/M3/M4) con suficiente memoria unificada. Los pesos caben en cualquier Mac con >= 8 GB de RAM unificada, aunque se recomienda >= 16 GB para margen de trabajo.
+- GPU de datacenter: la evaluacion de la cuantizacion se realizo en H200 con `mlx-lm`; el modelo esta pensado sobre todo para Apple Silicon, aunque el modelo base BF16 se puede ejecutar en GPUs convencionales con RunKit/RWKV estandar.
+- Cabe en consumer GPU: si, en Apple Silicon consumer (Mac con memoria unificada). En GPU NVIDIA consumer no aplica el formato MLX directamente.
+- Opciones de despliegue: `mlx-lm` (formato nativo del repo); para otras plataformas, conviene convertir o usar el modelo base BF16 `rwkv-org/RWKV7-3B-160k-harness` con runtimes RWKV (por ejemplo, `rwkv.cpp` o `ai00`), aunque esos runners no estan referenciados en el repo.
+- Latencia y throughput: no disponibles en la informacion proporcionada. La arquitectura O(1) sin KV cache implica un coste por token fijo independiente de la longitud de secuencia, pero no se publican cifras de tok/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Arquitectura | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| RWKV7-3B-160k-harness-MLX-6bit (esta) | ~3B (2,9B base) | 160k nominal, validado hasta 64k | Linear RNN RWKV-7, 6-bit MLX | Apache 2.0 | Hugging Face (MLX) |
-| RWKV7-3B-160k-harness-MLX-8bit | ~3B | 160k | RWKV-7, 8-bit MLX (3,25 GB) | Apache 2.0 | Hugging Face |
-| RWKV7-3B-160k-harness-MLX-4bit | ~3B | 160k | RWKV-7, 4-bit MLX (2,06 GB) | Apache 2.0 | Hugging Face |
-| rwkv-org/RWKV7-3B-160k-harness (BF16) | 2,9B | 160k | RWKV-7 BF16 (~5,5 GiB) | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---:|---:|---|---|
+| `Xylolabs/RWKV7-3B-160k-harness-MLX-6bit` | 2.9B (6-bit) | 160k | Apache 2.0 | Hugging Face, MLX |
+| `Xylolabs/RWKV7-3B-160k-harness-MLX-4bit` | 2.9B (4-bit) | 160k | Apache 2.0 | Hugging Face, MLX |
+| `Xylolabs/RWKV7-3B-160k-harness-MLX-8bit` | 2.9B (8-bit) | 160k | Apache 2.0 | Hugging Face, MLX |
+| `rwkv-org/RWKV7-3B-160k-harness` (BF16) | 2.9B | 160k | Apache 2.0 | Hugging Face |
 
-No se conocen comparativas publicadas frente a modelos de otros fabricantes (por ejemplo, Qwen, Llama o Gemma de tamano similar) en la informacion disponible. Tampoco hay datos de benchmarks de la cuantizacion 6 bits frente a otros formatos de cuantizacion (GGUF, GPTQ, AWQ) del mismo modelo.
+Dentro de la familia, la 6-bit ofrece un equilibrio entre tamano (2.72 GB) y fidelidad (98.4% top-1): la 4-bit ahorra 0.66 GB a costa de caer al 93.6% top-1 y un KL ~20x mayor; la 8-bit mejora la fidelidad al 99.3% con 0.53 GB extra. Frente a modelos transformers de ~3B con contexto 128k, RWKV-7 destaca por memoria O(1) sin KV cache, aunque no se dispone de comparaciones directas publicadas con esos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card advierte de que el modelo se ejecuto en `mlx-lm` sobre CUDA (H200) y "todavia no en Mac": la inferencia en Apple Silicon no esta validada.
-- Requiere `--trust-remote-code`, lo que ejecuta un fichero Python del repositorio (`hf_rwkv_tokenizer.py`, tokenizer de rwkv-org); hay que revisarlo antes de ejecutar en entornos sensibles.
-- Solo soporta ingles y chino; no se garantiza calidad en castellano ni en otros idiomas.
-- El entrenamiento del modelo base no esta documentado en la model card (tokens, dataset, RLHF/DPO): no disponibles.
-- Riesgo de alucinacion no cuantificado en la informacion disponible; los benchmarks reportados no incluyen evaluaciones de factualidad.
-- Rendimiento en BFCL Multi-Turn bajo (6,75%) y BFCL Agentic Memory bajo (20,43%), lo que limita su uso en tareas con memoria persistente o multi-turno compleja.
-- Los datos de precision de cuantizacion estan medidos hasta 64k tokens, aunque la ventana nominal sea de 160k; no hay validacion de precision por encima de 64k.
-- La cuantizacion de 6 bits introduce una divergencia KL de 0,00083 en respuestas propias (98,87% top-1), mayor que la de 8 bits pero menor que la de 4 bits; para aplicaciones sensibles a la fidelidad numerica se recomienda la variante de 8 bits.
-- El recuento de parametros del repositorio no ha sido verificado por el autor; no se debe inferir VRAM a partir de esa cifra sin medir.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base pertenece a rwkv-org y su licencia debe respetarse igualmente en redistribuciones.
-- El modelo tiene 0 descargas y 0 likes en el momento de redactar, por lo que no hay evidencia de batalla ni soporte comunitario.
+- Solo ingles y chino; el resto de idiomas no estan soportados oficialmente.
+- Sesgos conocidos: no se documentan sesgos especificos en la model card.
+- Riesgo de alucinacion: inherente a modelos de 2.9B; el rendimiento en BFCL Multi-Turn (6.75%) y BFCL Agentic Memory (20.43%) es bajo en tareas agenticas con estado, por lo que no se recomienda para flujos que dependan de memoria persistente entre turnos o tool calling con muchos turnos.
+- La cuantizacion 6-bit introduce una divergencia media KL de 0.0013; degradaciones notables pueden aparecer en casos borde.
+- El repo usa codigo remoto (`--trust-remote-code`) para cargar el tokenizer `hf_rwkv_tokenizer.py` de `rwkv-org`; requiere confiar en ese codigo.
+- La evaluacion agentica se apoya en un `avg@32` con `temperature=0.8`, por lo que la varianza entre ejecuciones es significativa (ver std en las tablas).
+- El modelo card reporta fidelidad de cuantizacion mantenida hasta 64k tokens; el comportamiento por encima de ese umbral no se documenta en detalle, aunque el modelo base indica 160k.
+- Aunque la licencia es Apache 2.0, la disponibilidad de uso comercial dependera del harness y del modelo base; conviene conservar el aviso y la licencia originales.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/RWKV7-3B-160k-harness-MLX-6bit
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/RWKV7-3B-160k-harness-MLX-6bit
 - Modelo base: https://huggingface.co/rwkv-org/RWKV7-3B-160k-harness
-- Variante 8 bits: https://huggingface.co/Xylolabs/RWKV7-3B-160k-harness-MLX-8bit
-- Variante 4 bits: https://huggingface.co/Xylolabs/RWKV7-3B-160k-harness-MLX-4bit
-- BENCHMARKS.md: https://huggingface.co/Xylolabs/RWKV7-3B-160k-harness-MLX-6bit/blob/main/BENCHMARKS.md
-- accuracy-by-size.csv: https://huggingface.co/Xylolabs/RWKV7-3B-160k-harness-MLX-6bit/blob/main/accuracy-by-size.csv
-- Imagen de KL media por tamano: https://huggingface.co/Xylolabs/RWKV7-3B-160k-harness-MLX-6bit/resolve/main/accuracy-mean-kl-dark.png
-- Imagen de top-1 por tamano: https://huggingface.co/Xylolabs/RWKV7-3B-160k-harness-MLX-6bit/resolve/main/accuracy-top1-dark.png
-- Repositorio de assets de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Variante 8-bit: https://huggingface.co/Xylolabs/RWKV7-3B-160k-harness-MLX-8bit
+- Variante 4-bit: https://huggingface.co/Xylolabs/RWKV7-3B-160k-harness-MLX-4bit
+- Benchmarks detallados: https://huggingface.co/Xylolabs/RWKV7-3B-160k-harness-MLX-6bit/blob/main/BENCHMARKS.md
+- Repositorio tensix-bfp-gptq (autor): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Licencia: https://huggingface.co/Xylolabs/RWKV7-3B-160k-harness-MLX-6bit/blob/main/LICENSE

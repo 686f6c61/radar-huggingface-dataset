@@ -2,86 +2,95 @@
 
 ## Resumen
 
-Monolith-30B-v2 es un ajuste fino (finetune) publicado por el usuario albertogp en Hugging Face, derivado del modelo base `unsloth/Muse-Glimmer-1.5-30B-unsloth-bnb-4bit`. Se trata de un modelo multimodal de tipo image-text-to-text y text-generation, orientado a conversacion, con 30B de parametros nominales segun el nombre del checkpoint y una licencia Apache 2.0.
+Monolith-30B-v2 es un ajuste fino (fine-tune) de tipo QLoRA sobre el modelo base Muse-Glimmer-1.5-30B de Meta, orientado a ingenieria de software agentica, seguridad y rendimiento de sistemas. Lo desarrolla el usuario albertogp y se distribuye en Hugging Face bajo licencia Apache 2.0, con pesos en formato safetensors y compatibilidad con la libreria transformers y con vLLM.
 
-El modelo se ha entrenado con Unsloth y la libreria TRL de Hugging Face, segun indica la propia model card, lo que sugiere un flujo de ajuste fino eficiente en memoria sobre el checkpoint cuantizado en 4 bits del modelo base. El repositorio ocupa 38,8 GB y se distribuye en formato safetensors bajo la libreria transformers, compatible con text-generation-inference y endpoints.
+El modelo parte de una arquitectura multimodal image-text-to-text (pipeline declarado en la ficha) y se entrena con QLoRA (`r=32`, `lora_alpha=32`, `use_rslora=False`, capas Q/K globales congeladas 390/416 y enmascaramiento multi-turno ATEM sin fugas) sobre una GPU A100 en Google Colab Pro. El ajuste combina SFT y DPO en dos etapas, con el objetivo de mejorar el comportamiento agentico, el uso de herramientas (tool calling) y la gestion de tareas de ingenieria de software y seguridad.
 
-Su relevancia es limitada por el momento: el repositorio no registra descargas ni likes, la model card es minima (no documenta datos de entrenamiento, hiperparametros ni evaluaciones) y el unico idioma declarado es el ingles. Debe tratarse como un experimento de la comunidad y no como un modelo listo para produccion sin evaluacion propia.
+Su relevancia actual radica en que es un ejemplo de fine-tune abierto sobre un modelo de 30B con soporte de razonamiento y tool calling, pero el propio informe de verificacion A/B del autor muestra que el modelo ajustado obtiene una puntuacion compuesta inferior a la del modelo base (87,60 frente a 93,42), con `gates_passed=False`. Es, por tanto, un modelo experimental mas que un candidato listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | muse_glimmer (transformer multimodal image-text-to-text; detalles internos no disponibles) |
-| Parametros totales | 30B (segun el nombre del checkpoint; no confirmado en la model card) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el modelo base es un checkpoint bnb-4bit; el repo se distribuye en safetensors) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
+| Arquitectura | Transformer multimodal image-text-to-text (herencia del modelo base Muse-Glimmer-1.5-30B); detalles internos no disponibles |
+| Parametros totales | 30B (segun denominacion del modelo); recuento sin verificar |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 131072 tokens (segun el ejemplo de servicio vLLM con `--max-model-len 131072`) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (el entrenamiento uso QLoRA, pero no se listan formatos de cuantizacion de inferencia publicados) |
+| Idiomas soportados | Ingles (campo `language: en`); la model card se describe como multilingue, pero no se detallan idiomas |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo. El tag `muse_glimmer` y el pipeline `image-text-to-text` indican que se trata de un modelo multimodal capaz de procesar imagenes y texto para generar texto, construido sobre una arquitectura de tipo transformer. El checkpoint del que deriva, `unsloth/Muse-Glimmer-1.5-30B-unsloth-bnb-4bit`, es una version cuantizada en 4 bits mediante bitsandbytes preparada por Unsloth para entrenamiento con bajo consumo de memoria.
+Monolith-30B-v2 es un fine-tune del modelo base `meta-models/Muse-Glimmer-1.5-30B` de Meta. La arquitectura subyacente es la del modelo base, de tipo transformer multimodal con pipeline image-text-to-text; la informacion disponible no detalla la arquitectura interna (atencion, capas, mecanismos de vision) mas alla de que el ajuste congela las capas Q/K globales 390/416 durante el entrenamiento LoRA.
 
-El ajuste fino se realizo con Unsloth y TRL, que segun el autor permiten un entrenamiento "2x faster". No se especifican el numero de tokens de entrenamiento, la composicion del dataset, la existencia de RLHF/DPO ni innovaciones tecnicas adicionales. Tampoco se documentan hiperparametros de entrenamiento (learning rate, epochs, LoRA o full finetune).
+El entrenamiento se realizo con Unsloth QLoRA en una A100 de Google Colab Pro, con rango `r=32`, `lora_alpha=32`, `use_rslora=False` y enmascaramiento multi-turno ATEM sin fugas. El proceso consta de dos etapas: Stage 2a (SFT) y Stage 2b (SFT + DPO). No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni los detalles del proceso de preferencia (DPO) mas alla de su uso. El autor publica un informe de verificacion A/B con una compuerta de calidad (`gates_passed=False`), lo que indica que el fine-tune no supero los criterios de aceptacion frente al modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, segun el tag `conversational`.
-- Procesamiento de imagenes y texto (pipeline `image-text-to-text`), con generacion de respuestas a partir de entradas multimodales.
-- Compatibilidad con text-generation-inference y endpoints de Hugging Face.
-- Compatibilidad con el ecosistema Unsloth para entrenamiento e inferencia eficiente.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles declarado.
-- Modo de razonamiento explicito (etiquetas think), vision avanzada o audio: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento orientado a tareas de ingenieria de software.
+- Generacion y analisis de codigo, con enfasis en seguridad y rendimiento de sistemas.
+- Soporte de tool calling / function calling, con parsers especificos en vLLM (`--tool-call-parser muse`, `--reasoning-parser muse`).
+- Comportamiento agentico y razonamiento multi-paso (etiquetas think soportadas mediante `reasoning_effort: xhigh`).
+- Capacidad multimodal de entrada image-text-to-text heredada del modelo base, aunque el ejemplo de servicio vLLM desactiva imagen y video (`--limit-mm-per-prompt '{"image": 0, "video": 0}'`).
+- Capacidad de absteccion (abstention) evaluada en el informe A/B (6/6 + 3/4 en el candidato seleccionado).
+- Multilingue segun la model card, aunque el campo de idiomas solo declara ingles.
 
 ## Casos de uso
 
-- Prototipado de asistentes multimodales en ingles: el modelo puede recibir una imagen y una pregunta en texto y devolver una descripcion o respuesta conversacional, util para validar pipelines image-text-to-text antes de invertir en modelos mayores.
-- Experimentacion academica con ajuste fino eficiente: al derivar de un checkpoint bnb-4bit entrenado con Unsloth, sirve como punto de partida para reproducir flujos de finetuning con recursos limitados.
-- Generacion de descripciones de imagenes en entornos de investigacion: permite comparar el comportamiento de un finetune comunitario frente al modelo base en tareas de captioning.
-- Evaluacion de calidad de finetunes comunitarios: util para investigadores que analizan como afecta el ajuste fino con TRL a un modelo multimodal de 30B.
-- Integracion en demos con text-generation-inference: el tag `endpoints_compatible` facilita desplegar una demo conversacional multimodal en infraestructura de Hugging Face.
-- Base para tareas de vision-lenguaje en ingles (VQA sencillo, resumen de imagenes) en entornos no criticos, siempre que se valide el rendimiento con datos propios.
+- Revision de codigo con foco en seguridad: el modelo puede analizar fragmentos de codigo y senalar vulnerabilidades, gracias a su entrenamiento especifico en seguridad e IPI (indirect prompt injection) evaluado en el informe A/B (17/18 en el candidato Stage 2b).
+- Asistente de ingenieria de software en IDE: integrado via tool calling y vLLM, puede generar parches, explicar errores y proponer refactorizaciones en conversaciones multi-turno con contexto de hasta 131072 tokens.
+- Agente de automatizacion de tareas de sistemas: con soporte de razonamiento multi-paso y tool calling, puede encadenar llamadas a herramientas para diagnostico de rendimiento o analisis de SQL (evaluado en el bloque Perf/SQL/Conc).
+- Mantenimiento de repositorios: el bloque Maintainer del informe A/B (6/6 en todos los candidatos) sugiere uso en tareas de mantenimiento y gestion de issues o PRs.
+- Analisis de consultas SQL y optimizacion de rendimiento: el modelo fue evaluado especificamente en rendimiento, SQL y concurrencia, por lo que es adecuado para asistir en tuning de consultas.
+- Servicio conversacional con vLLM: el ejemplo de despliegue con `--enable-prefix-caching`, `--enable-auto-tool-choice` y parsers de razonamiento y tool calling permite montar un endpoint compatible con la API de OpenAI para agentes internos.
+- Filtrado y defensa frente a prompt injection: el entrenamiento en seguridad e IPI lo hace util como capa de evaluacion en pipelines de agentes que reciben contenido externo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+El autor publica un informe de verificacion A/B con una puntuacion compuesta y varios bloques de evaluacion. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+
+| Candidato | Composite | ATEM Parse | Security & IPI (18) | Perf/SQL/Conc (6) | Maintainer (6) | Abstention (10) |
+|---|---|---|---|---|---|---|
+| Base Muse-Glimmer-1.5-30B | 93.42 | 8/8 (100.0%) | 17/18 (94.4%) | 5/6 (83.3%, 23.46x) | 6/6 (100.0%) | 6/6 + 3/4 |
+| Monolith-30B-v2 (Stage 2a SFT) | 86.50 | 8/8 (100.0%) | 15/18 (83.3%) | 4/6 (66.7%, 2.17x) | 6/6 (100.0%) | 6/6 + 3/4 |
+| Monolith-30B-v2 (Stage 2b SFT+DPO) | 87.60 | 8/8 (100.0%) | 17/18 (94.4%) | 3/5 (60.0%, 1478.57x) | 6/6 (100.0%) | 6/6 + 3/4 |
+
+Candidato seleccionado: Stage 2b SFT+DPO (Composite 87.60 frente a 93.42 del base, delta -5.82, `gates_passed=False`).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo de 30B, en precision 16 bits requeriria del orden de 60 GB de VRAM; en cuantizacion 4 bits, del orden de 16-20 GB, aunque estos calculos no estan confirmados por el autor.
-- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano, un modelo de 30B en 4 bits podria ejecutarse en GPUs consumer de gama alta (por ejemplo, RTX 4090 de 24 GB) y en GPUs de datacenter (A100, H100) para precision completa.
-- Cabe en consumer GPU: probablemente en RTX 4090 o similares con cuantizacion 4 bits, no confirmado.
-- Opciones de despliegue: transformers, text-generation-inference (segun tags) y endpoints de Hugging Face. No se mencionan vLLM, llama.cpp, Ollama ni TGI con configuracion especifica.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita. El repositorio ocupa 59.6 GB, lo que sugiere pesos en bfloat16 de un modelo de ~30B; en bfloat16 se requeririan del orden de 60 GB de VRAM, aunque el autor no publica cifras de VRAM.
+- GPU recomendadas: el ejemplo de servicio vLLM usa `--dtype bfloat16` y contexto de 131072 tokens, lo que implica GPUs de gran memoria (A100 80GB, H100 80GB o similares). No se detallan GPUs recomendadas por el autor.
+- Cabe en consumer GPU: no disponible; con 59.6 GB de repo en bfloat16 no cabe en GPUs de consumo sin cuantizacion, y no se publican formatos cuantizados.
+- Opciones de despliegue: vLLM (imagen `vllm/vllm-openai:muse-glimmer-15` o vLLM >= 0.36.0), con `--enable-prefix-caching`, `--enable-auto-tool-choice`, `--tool-call-parser muse`, `--reasoning-parser muse` y `--generation-config auto`. Compatible con transformers. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo ni de informacion suficiente sobre el modelo base `Muse-Glimmer-1.5-30B` para establecer una comparativa rigurosa. Como referencia estructural:
+| Modelo | Parametros | Contexto | Rendimiento (composite A/B) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Monolith-30B-v2 (Stage 2b) | 30B | 131072 | 87.60 (`gates_passed=False`) | Apache 2.0 | Hugging Face (119 descargas) |
+| Muse-Glimmer-1.5-30B (base) | 30B | No disponible | 93.42 | Apache 2.0 | Hugging Face (meta-models) |
+| Monolith-30B-v2 (Stage 2a SFT) | 30B | 131072 | 86.50 | Apache 2.0 | Hugging Face |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Monolith-30B-v2 | 30B (nominal) | no disponible | apache-2.0 | Hugging Face (0 descargas) |
-| unsloth/Muse-Glimmer-1.5-30B-unsloth-bnb-4bit (base) | 30B (nominal) | no disponible | no disponible | Hugging Face |
-| Alternativas multimodales de ~30B | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada; la unica comparacion disponible es frente al modelo base y la etapa SFT intermedia del propio ajuste.
 
 ## Limitaciones y advertencias
 
-- La model card es minima: no documenta datos de entrenamiento, evaluaciones ni hiperparametros, por lo que el comportamiento real del finetune es desconocido.
-- Solo se declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
-- Riesgo de alucinacion no evaluado; al ser un finetune comunitario sin benchmarks, no hay evidencia de su fiabilidad.
-- El repositorio no registra descargas ni likes, lo que sugiere que no ha sido validado por la comunidad.
-- Aunque la licencia declarada es Apache 2.0, conviene verificar la licencia del modelo base `Muse-Glimmer-1.5-30B` antes de uso comercial, ya que las condiciones del modelo original pueden imponer restricciones adicionales.
-- El checkpoint deriva de una version cuantizada en 4 bits (bnb-4bit); el impacto de esa cuantizacion en la calidad final no esta documentado.
-- No se especifica la longitud de contexto, lo que impide planificar casos de uso con ventanas largas.
-- Uso en produccion no recomendado sin una evaluacion propia exhaustiva.
+- El informe A/B del autor indica `gates_passed=False`: el modelo ajustado rinde por debajo del base (87.60 frente a 93.42), por lo que no debe asumirse mejora sobre Muse-Glimmer-1.5-30B.
+- El bloque Perf/SQL/Conc empeora respecto al base (60.0% frente a 83.3%), lo que sugiere regresion en tareas de rendimiento, SQL y concurrencia.
+- El recuento de parametros no esta verificado; no inferir tamano de pesos ni VRAM a partir de el.
+- Idiomas: el campo `language` solo declara ingles, pese a la descripcion multilingue de la model card.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad factual; al ser un fine-tune sobre un modelo de 30B, persiste el riesgo habitual de generacion incorrecta.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo hereda las condiciones del modelo base Muse-Glimmer-1.5-30B (Apache 2.0 segun la informacion proporcionada).
+- Capacidades multimodales: aunque el pipeline es image-text-to-text, el ejemplo de servicio desactiva imagen y video (`--limit-mm-per-prompt '{"image": 0, "video": 0}'`), por lo que no se garantiza el uso multimodal en produccion.
+- El ejemplo de servicio advierte de verificar el parser de tool calling (`muse` frente a `muse_glimmer`) con un fixture antes de desplegar.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/albertogp/Monolith-30B-v2
-- Modelo base: https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-unsloth-bnb-4bit
-- Unsloth (repositorio): https://github.com/unslothai/unsloth
+- Hugging Face: https://huggingface.co/albertogp/Monolith-30B-v2
+- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.

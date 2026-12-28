@@ -2,92 +2,104 @@
 
 ## Resumen
 
-Runo-Models es un repositorio de pesos en formato GGUF que reúne todos los modelos necesarios para ejecutar Runo y runo.cpp, un stack de generación musical por IA desarrollado por HoppouAI. No es un modelo único, sino una colección de componentes: el planificador/compositor ACE Music v1 Flash (en variantes de 16, 8 y 4 bits), el modelo de renderizado DiT, el decodificador de audio, el sistema YuE2 para generar partituras cantadas, modelos de escucha (transcripción, tokenización y alineado de letras) y divisores de pistas (stem splitters) basados en BS-RoFormer.
+Runo-Models es un repositorio de modelos en formato GGUF publicados por HoppouAI que reúne todo el conjunto de pesos necesario para ejecutar Runo, su cadena de generación musical, y su motor de inferencia runo.cpp. Incluye dos pilas principales de texto-a-música: ACE Music v1 Flash (planificación de canción, escritura de partitura, tokens musicales y renderizado) y YuE2, así como los modelos auxiliares de escucha (transcripción a partitura, tokenizadores de audio, alineador de letras), separadores de pistas y varios fine tunes de ACE-Step 1.5 XL propios.
 
-Su relevancia radica en que agrupa en un solo lugar los pesos convertidos específicamente para runo.cpp, incluyendo fine-tunes propios de ACE-Step 1.5 XL y traductores de latentes entre YuE2 y Flash. El repositorio ocupa 117,7 GB y está pensado para descargarse de forma selectiva por carpetas (`flash/`, `yue2/`, `common/` y raíz), de modo que el usuario solo obtiene los componentes que necesita.
+El repositorio no es un modelo único sino una colección curada de conversiones a GGUF con una disposición de carpetas que coincide con la carpeta `models` de Runo. El grueso de los pesos corresponde a Flash (compositor LM en 16, 8 y 4 bits, DiT de 5,9 GB y decoder de 0,7 GB), YuE2 (3B y 4,6B en Q8_0 con VAE) y los XL de ACE-Step 1.5 (5,3 GB cada uno en Q8_0). El tamaño total del repo es de 117,7 GB.
 
-La licencia es mixta ("mixed"), ya que cada componente proviene de un proyecto con condiciones distintas (ACE-Step, ACE Music, YuE2, BS-RoFormer y contribuciones de terceros). No se declaran idiomas soportados ni pipeline estándar de Hugging Face.
+Su relevancia actual es práctica: centraliza modelos que, según el autor, nadie más aloja en este formato y con este layout de tensores, de modo que un único `hf download` prepara un entorno de generación musical local completo con cuantización GGUF, ejecutable sobre CPU o GPU según la variante elegida. No obstante, la licencia es mixta y debe revisarse componente a componente antes de cualquier uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixta: LM compositor (transformer) + DiT + decoder de audio + VAE + modelos de escucha (SheetSage2, MERT, CTC) + BS-RoFormer para separación de pistas |
-| Parametros totales | No disponible (el repositorio contiene múltiples modelos; YuE2 3B y FTW 4.6B son los tamaños explícitos) |
-| Parametros activos | No disponible |
+| Arquitectura | Varias: compositor LM tipo transformer (Flash, ACE-Step XL), DiT de renderizado, decoder de audio, VAE; Y salientes (YuE2 3B / FTW 4,6B y tokenizadores de audio). No se detalla la arquitectura interna de cada componente. |
+| Parametros totales | No disponible. El autor indica el tamaño de cada archivo (p. ej. compositor Flash de 4,1 GB en 16 bits, YuE2 3B y FTW 4,6B en Q8_0), pero no el recuento de parámetros de cada componente. |
+| Parametros activos | No disponible (no se declara que ningún componente sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF en F16, Q8_0 y Q4_K_M (según componente); safetensors para el LoRA audiotok |
-| Idiomas soportados | No disponible |
-| Licencia | Mixta ("mixed", license: other) |
-| Formato de pesos | GGUF (mayoría), safetensors (audiotok-lora) |
+| Tipos de cuantizacion | Compositor Flash: 16 bits (`lm.gguf`, 4,1 GB), Q8_0 (`lm-Q8_0.gguf`, 2,3 GB), Q4_K_M (`lm-Q4_K_M.gguf`, 1,6 GB); variantes King Balance y King Diverse en los tres formatos; drafter en Q8_0; YuE2 y YuE2-FTW en Q8_0; VAE y modelos de escucha en F16; ACE-Step XL en Q8_0; separadores de pistas en F16. |
+| Idiomas soportados | No disponible. El repositorio se orienta a letra cantada y texto musical; no se enumeran idiomas. |
+| Licencia | Mixta (`license: other`, `license_name: mixed`). Incluye componentes Apache-2.0 (AceSpecEncoderV2) y pesos de terceros con licencias propias; debe verificarse cada componente. |
+| Formato de pesos | GGUF (principal), con un LoRA aparte en safetensors (`audiotok-lora.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena un modelo propio desde cero, sino que convierte y empaqueta modelos existentes para el motor runo.cpp. El componente central, ACE Music v1 Flash, se divide en un compositor LM (que planifica la canción, escribe la partitura y genera los tokens musicales), un modelo DiT que renderiza esos tokens y un decoder que transforma el latente renderizado en audio. Se ofrecen variantes del compositor en 16, 8 y 4 bits, además de un drafter Q8_0 para decodificación especulativa (composición más rápida), un LoRA audiotok que permite al compositor "escuchar" audio y dos compositores alternativos (King Balance y King Diverse) derivados de post-entrenamientos de la comunidad.
+El repositorio agrupa varias arquitecturas especializadas en generar música. ACE Music v1 Flash se descompone en un compositor de tipo modelo de lenguaje (`lm.gguf`) que planifica la canción, escribe la partitura y produce tokens musicales, un DiT (`dit.gguf`, 5,9 GB) que renderiza esos tokens en latentes y un decoder (`decoder.gguf`, 0,7 GB) que convierte latentes en audio. Se incluye un drafter Q8_0 (1,2 GB) para decodificación especulativa del compositor y un codificador de latentes MS2 (`encoder-ms2.gguf`) que permite usar canciones reales como referencia para versiones y covers, más un codificador antiguo AceSpecEncoderV2 (`encoder.gguf`). Un LoRA (`audiotok-lora.safetensors`) y su proyector (`audiotok-proj.gguf`) permiten al compositor "escuchar" audio, y existen compositores con este complemento fusionado.
 
-YuE2 sigue un esquema distinto: escribe una partitura (lead sheet) y la canta, apoyándose en un VAE para la síntesis. La carpeta `common/` contiene los modelos de escucha compartidos: SheetSage2 y SheetSage2-Refined para transcribir canciones a partitura, tokenizadores de audio (MERT estándar, Wannabe V3 y un tokenizador afinado propio de Flash) y un alineador CTC de letras que marca los tiempos de cada línea para letras sincronizadas. La raíz incluye fine-tunes XL de ACE-Step 1.5 (HoppouAI Fast V1, V1, V2 y Turbo Studio) y cinco modelos BS-RoFormer para separación de pistas (voces/instrumental, karaoke, 6 stems, dereverb y MVSEP mega).
+YuE2 se presenta como un modelo que escribe una guía de canción (lead sheet) y la canta: hay una variante de 3B y un fine tune mayor, FTW de 4,6B, ambos en Q8_0, acompañados de VAE (`yue2-vae-f16.gguf`) y una versión legacy. Los modelos de escucha en `common/` incluyen SheetSage2 y SheetSage2-Refined (transcripción a partitura, 1,4 GB cada uno), tres tokenizadores de audio (MERT estándar, Wannabe V3 y Flash, entre 0,9 y 1,2 GB) y un alineador de letras CTC (`lyrics-ctc-f16.gguf`). Los separadores de pistas son BS-RoFormer en varias variantes (voces/instrumental, karaoke, 6 pistas, dereverb y MVSEP mega). En la raíz se distribuyen cuatro fine tunes XL de ACE-Step 1.5 (HoppouAI Fast V1, HoppouAI V1, HoppouAI V2 y Turbo Studio), todos en Q8_0 de 5,3 GB.
 
-No se detallan en la información disponible los volúmenes de datos de entrenamiento, la composición de los datasets ni si hubo RLHF o DPO en los modelos originales.
+No se ofrecen datos sobre el volumen de entrenamiento, la composición de datasets, ni sobre RLHF o DPO. El autor sí advierte una restricción técnica importante: estos GGUF están convertidos para runo.cpp y usan un layout de tensores distinto del de otras compilaciones GGUF de YuE2 y Flash, por lo que no son intercambiables. Los modelos estándar de ACE-Step 1.5 (turbo, sft, base, XL, compositores, codificador de texto y VAE) no se copian aquí y provienen de Serveurperso/ACE-Step-1.5-GGUF.
 
 ## Capacidades
 
-- Generación de música a partir de texto (text-to-music) mediante ACE Music v1 Flash y ACE-Step 1.5.
-- Planificación de canción completa: estructura, partitura y tokens musicales antes del renderizado.
-- Canto con letra mediante YuE2 y su fine-tune FTW 4.6B.
-- Transcripción de audio a partitura con SheetSage2 y SheetSage2-Refined.
-- Tokenización de audio para comprensión de canciones (MERT, Wannabe V3, Flash tokenizer).
-- Alineado temporal de letras para letras sincronizadas (lyrics-ctc).
-- Separación de pistas: voces/instrumental, karaoke, 6 stems, eliminación de reverberación y separación mega (BS-RoFormer).
-- Covers y referencias: el encoder MS2 convierte una canción real en latentes de Flash.
-- Traducción de latentes entre YuE2 y Flash.
-- Decodificación especulativa mediante drafter para acelerar la composición.
-- Filtro opcional de siseo (hiss filter) sobre canciones terminadas.
-- Modo "escucha": el LoRA audiotok permite al compositor procesar audio de entrada.
+- Generación de música a partir de texto: planificación de canción, partitura y renderizado a audio mediante la pila Flash.
+- Generación de música cantada con letra mediante YuE2 y su fine tune FTW de 4,6B.
+- Covers y referencias a partir de una canción real, usando el codificador de latentes MS2.
+- Comprensión de audio: transcripción de canciones a partitura (SheetSage2 / SheetSage2-Refined) y tokenización de audio (MERT estándar, Wannabe V3 y Flash).
+- Alineación de letras para letras sincronizadas (`lyrics-ctc-f16.gguf`).
+- Separación de pistas: voces/instrumental, karaoke, 6 stems, eliminación de reverberación y separación mega MVSEP.
+- Filtrado opcional de siseo (`hissyfilter.gguf`) sobre canciones terminadas.
+- Compositores alternativos seleccionables: King Balance y King Diverse, en 16, 8 y 4 bits.
+- Decodificación especulativa mediante un modelo drafter Q8_0 para acelerar la composición.
+- Adaptación del compositor para "escuchar" audio (LoRA audiotok y variantes fusionadas).
+- No se documentan capacidades de tool calling, razonamiento multi-paso, visión ni agentes.
 
 ## Casos de uso
 
-- Generación de canciones completas desde una descripción textual: usando el compositor LM (lm-Q8_0 o lm-Q4_K_M), el DiT y el decoder, Flash planifica la estructura, escribe la partitura y renderiza el audio final; es el flujo principal del stack Runo.
-- Creación de covers: el encoder MS2 convierte una canción existente en latentes de Flash, que luego se re-renderizan con el DiT para producir una versión nueva manteniendo la referencia melódica.
-- Canciones cantadas con letra: YuE2 (3B o FTW 4.6B) escribe la partitura y la interpreta vocalmente, útil para prototipos de temas con letra antes de una producción real.
-- Transcripción musical automática: SheetSage2-Refined convierte una grabación en partitura, lo que permite digitalizar ideas, generar tablaturas o alimentar pipelines de análisis musical.
-- Generación de letras sincronizadas: lyrics-ctc marca el tiempo de cada línea, adecuado para karaoke, subtítulos o visualizadores de letras.
-- Separación de pistas para producción: los modelos BS-RoFormer permiten extraer voces, instrumental, 6 stems o eliminar reverberación de una mezcla, integrable en flujos de remezcla o masterización.
-- Aceleración de la composición en producción: el drafter Q8_0 habilita decodificación especulativa para reducir el tiempo de generación de tokens musicales en servidores con presupuesto de latencia ajustado.
-- Experimentación con variantes de compositor: King Balance y King Diverse ofrecen estilos de planificación alternativos sin cambiar el resto del pipeline.
+- Generación musical local sin servicios en la nube: la pila Flash completa (compositor + DiT + decoder, unos 6,7 GB en 16 bits o unos 4,9 GB con compositor en 4 bits) permite crear canciones desde una descripción de texto en un equipo de escritorio; es adecuado porque formato GGUF y runo.cpp están pensados para inferencia local.
+- Creación de covers y estilos a partir de audio existente: el codificador MS2 convierte una canción real en latentes de Flash que sirven de referencia; resulta útil para estudiar variaciones de género o reorquestar piezas propias.
+- Producción de canciones cantadas con letra: YuE2 (3B, 3,8 GB en Q8_0) o FTW (4,6B, 4,9 GB en Q8_0) escriben la guía y la cantan; encaja en proyectos que necesitan voces generadas sin paneles de control propietarios.
+- Transcripción automática de canciones a partitura: SheetSage2-Refined (1,4 GB, F16, usado por defecto según el autor) permite archivar partituras de un catálogo musical o generar material de estudio.
+- Creación de letras sincronizadas para karaoke: combinación de `lyrics-ctc-f16.gguf` con la separación de karaoke (`bs-roformer-karaoke-becruily-F16.gguf`, 0,10 GB) para aislar la voz principal y temporizar cada línea.
+- Remezcla y postproducción con separación de pistas: los BS-RoFormer de 6 stems (0,35 GB) y MVSEP mega (1,4 GB) permiten extraer batería, bajo, voz y otros elementos para reequilibrar una mezcla.
+- Ajuste del control compositivo: elegir entre los compositores King Balance y King Diverse (cada uno en 16, 8 y 4 bits) o los fine tunes XL de ACE-Step 1.5 (HoppouAI Fast V1, V1, V2 y Turbo Studio, 5,3 GB cada uno) para variar el balance o la diversidad creativa de las salidas.
+- Limpieza rápida de salidas: aplicar `hissyfilter.gguf` sobre canciones generadas o grabadas para reducir ruido de fondo antes de publicar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma agregada, pero por componente se puede acotar: el compositor LM ocupa entre 1,6 GB (Q4_K_M) y 4,1 GB (16 bits); el DiT 5,9 GB; el decoder 0,7 GB; YuE2 3B Q8_0 3,8 GB y FTW 4,6B Q8_0 4,9 GB; los modelos de escucha entre 0,9 y 1,4 GB cada uno; los fine-tunes XL de ACE-Step 1.5 Q8_0 5,3 GB cada uno; los splitters BS-RoFormer entre 0,10 y 1,4 GB.
-- Un flujo mínimo de Flash (compositor Q4 + DiT + decoder) suma aproximadamente 8,2 GB de pesos, por lo que cabe en GPUs consumer de 12-16 GB (RTX 3060 12 GB, RTX 4070 Ti, RTX 4080) con margen para activaciones.
-- Un flujo completo con compositor de 16 bits, DiT, decoder, drafter y modelos de escucha supera con facilidad los 16-20 GB, lo que recomienda GPUs de 24 GB (RTX 4090, RTX 3090) o profesionales (A100, H100) para pipelines completos.
-- Opciones de despliegue: el stack está diseñado para runo.cpp; los pesos GGUF son específicos de ese motor y no cargan en otras implementaciones GGUF de YuE2 o Flash (el autor lo advierte explícitamente). No se indica soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el drafter sugiere que la decodificación especulativa se usa para mejorar el rendimiento de composición, pero no se publican cifras.
+Los requisitos se estiman a partir de los tamaños de archivo declarados, no de recuentos de parámetros; el autor no publica VRAM ni latencias.
+
+- Pila Flash mínima recomendada: compositor Q4_K_M (1,6 GB) + DiT (5,9 GB) + decoder (0,7 GB) ≈ 8,2 GB de pesos; con cuantizaciones y buffers intermedias conviene reservar entre 9 y 10 GB de memoria. Con compositor en 16 bits (4,1 GB) la suma de pesos ronda los 10,7 GB.
+- Opciones de compositor más ligeras: `lm-Q8_0.gguf` (2,3 GB) o `lm-Q4_K_M.gguf` (1,6 GB); las variantes King Balance y King Diverse tienen los mismos tamaños.
+- Aceleración opcional: `drafter-Q8_0.gguf` añade 1,2 GB y sirve para decodificación especulativa.
+- Extras de Flash: `encoder-ms2.gguf` (0,08 GB), `encoder.gguf` (0,19 GB), `translator.gguf` (0,09 GB), LoRA de audio (0,13 GB) + proyector (0,03 GB), o los compositores fusionados `lm-audiotok` (4,1 GB en 16 bits o 2,3 GB en Q8_0).
+- YuE2: 3,8 GB (3B Q8_0) o 4,9 GB (FTW 4,6B Q8_0) más el VAE de 0,27 GB.
+- Modelos de escucha compartidos: SheetSage2 / SheetSage2-Refined de 1,4 GB cada uno, tokenizadores de 0,9 a 1,2 GB y alineador de letras de 1,2 GB.
+- ACE-Step XL: 5,3 GB por fine tune en Q8_0; se puede cargar uno a la vez.
+- Separadores de pistas: entre 0,10 GB (karaoke y dereverb) y 1,4 GB (MVSEP mega).
+- Descarga completa del repositorio: 117,7 GB, por lo que se recomienda descargar solo las carpetas o archivos necesarios con `--include`.
+- GPU recomendadas: no disponibles, el autor no las especifica. Por tamaño, una GPU de 16 GB como la RTX 4090 permite cargar la pila Flash completa en 16 bits o Q8_0; GPUs de 8 a 12 GB obligan a compositor en 4 bits y comparten memoria con el DiT. Las variantes de 20 a 40 GB permiten mantener cargados a la vez la pila Flash y un modelo de escucha.
+- Opciones de despliegue: el formato está diseñado para runo.cpp (motor propio del autor) y la aplicación Runo; la compatibilidad con llama.cpp, vLLM, Ollama o TGI no está documentada y el autor advierte que otros GGUF de YuE2 y Flash usan un layout de tensores diferente, por lo que no son intercambiables.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Runo-Models (HoppouAI) | Colección GGUF para generación musical (Flash, YuE2, splitters, escucha) | Múltiples (YuE2 3B y FTW 4.6B explícitos) | No disponible | Mixta | Hugging Face, 117,7 GB |
-| Serveurperso/ACE-Step-1.5-GGUF | Conversiones GGUF de ACE-Step 1.5 (turbo, sft, base, XL, composers, text encoder, VAE) | No disponible | No disponible | Según ACE-Step | Hugging Face |
-| ACE-Step 1.5 (original) | Modelo de generación musical | No disponible | No disponible | Según proyecto ACE-Step | GitHub y Hugging Face |
-| YuE2 (original) | Modelo text-to-music con canto | 3B (y fine-tune FTW 4.6B) | No disponible | Según proyecto YuE2 | Hugging Face |
+| Aspecto | Runo-Models (Flash + YuE2 + ACE-Step XL) | Serveurperso/ACE-Step-1.5-GGUF | Modelos de música propietarios en la nube (p. ej. ACE Music v1 Flash servido por API) | YuE2 estándar (GGUF fuera de runo.cpp) |
+|---|---|---|---|---|
+| Qué aporta | Conjunto curado de pesos GGUF para runo.cpp y Runo, con escucha, separadores y fine tunes propios | Conversiones GGUF de ACE-Step 1.5 turbo, sft, base, XL, compositores, codificador de texto y VAE | No requiere hardware propio; acceso por API | Pesos de YuE2 en otros layouts GGUF |
+| Formato | GGUF; un LoRA aparte en safetensors | GGUF | No aplica (servicio) | GGUF |
+| Tamaños | Compositores de 1,6 a 4,1 GB; DiT 5,9 GB; decoder 0,7 GB; YuE2 de 3,8 a 4,9 GB; XL 5,3 GB | No disponible en esta ficha | No aplica | Según compilación; no compatible con runo.cpp |
+| Licencia | Mixta; revisar componente a componente | No disponible en esta ficha | Comercial propietaria | Según autor original |
+| Ejecución local | Sí, con runo.cpp / Runo | Sí, en motores compatibles con esos GGUF | No | Sí, en motores compatibles con su layout |
+| Intercambiabilidad | No con otras compilaciones GGUF de YuE2 y Flash (layout de tensores distinto) | No con runo.cpp | No | No con runo.cpp |
 
-La diferencia clave de Runo-Models frente a las conversiones estándar es que sus GGUF usan un layout de tensores propio de runo.cpp, incompatible con otras builds GGUF de YuE2 y Flash. Además, incluye componentes que no aloja nadie más (traductor de latentes, tokenizador afinado de Flash, fine-tunes XL propios y compositores alternativos).
+Comparativa adicional: los fine tunes XL de HoppouAI (Fast V1, V1 y V2) conviven en la raíz con el XL Turbo Studio; todos ocupan 5,3 GB en Q8_0, por lo que la elección depende de preferencias cualitativas no documentadas en el repositorio.
 
 ## Limitaciones y advertencias
 
-- Los pesos GGUF están convertidos específicamente para runo.cpp: no cargan en otras implementaciones GGUF de YuE2 o Flash, y viceversa.
-- La licencia es mixta y cada componente arrastra condiciones distintas (ACE-Step, ACE Music, YuE2, BS-RoFormer, contribuciones de terceros); es necesario revisar cada licencia antes de uso comercial.
-- El repositorio no declara idiomas soportados ni pipeline estándar, lo que complica la integración con herramientas de Hugging Face.
-- El tamaño total (117,7 GB) obliga a descargas selectivas por carpeta; descargar todo el repositorio sin filtrar puede ser inviable en muchos entornos.
-- No hay benchmarks publicados, por lo que el rendimiento cualitativo frente a alternativas debe evaluarse empíricamente.
-- Al tratarse de una colección de modelos de terceros convertidos, la calidad y los sesgos dependen de cada modelo original (ACE Music, YuE2, SheetSage2, BS-RoFormer).
-- El autor advierte que el filtro de siseo y otros componentes opcionales son añadidos propios sin validación publicada.
-- El repositorio tiene muy pocas descargas (1973) y un solo "like", lo que sugiere una comunidad pequeña y poca validación externa.
+- Licencia mixta: el campo es `license: other` con `license_name: mixed`; cada componente conserva su licencia original (por ejemplo, AceSpecEncoderV2 es Apache-2.0, y King Balance procede de longyu1315). Es obligatorio verificar los términos comerciales de cada archivo antes de usarlo en producción.
+- Restricción de motor: los GGUF están convertidos para runo.cpp y llevan un layout de tensores propio. Otras compilaciones GGUF de YuE2 y Flash no cargarán en runo.cpp, y estos archivos no cargarán en esos motores. No hay soporte documentado para llama.cpp, vLLM u Ollama.
+- Repositorio de gran volumen (117,7 GB): descargar todo el conjunto puede no ser viable; conviene seleccionar carpetas concretas.
+- Dependencias ausentes: los modelos estándar de ACE-Step 1.5 (turbo, sft, base, XL, compositores, codificador de texto y VAE) no están incluidos y deben obtenerse de Serveurperso/ACE-Step-1.5-GGUF.
+- Comportamiento variable del LoRA de audio: el autor indica que en configuraciones de 4 bits el adaptador puede leerse mal y recomienda usar `lm-audiotok-Q8_0.gguf`, lo que implica un consumo de memoria mayor.
+- Sin datos de idiomas, longitud de contexto, benchmarks ni parámetros: la evaluación cuantitativa del rendimiento y de los sesgos no está disponible y debe realizarse con pruebas propias.
+- Riesgo de alucinación y calidad subjetiva: al no haber benchmarks ni evaluación publicada, la fidelidad de la música, la calidad de la letra y la estabilidad de las transcripciones no pueden garantizarse sin validación empírica.
+- Modelos de escucha y separadores: provienen de terceros (SheetSage, MERT y BS-RoFormer) y sus licencias no se describen en detalle; aplican las mismas precauciones.
+- El repositorio mezcla pesos de tamaño y función muy distintos; cargar simultáneamente varios modelos de escucha y la pila Flash puede agotar la memoria de una GPU doméstica.
+- No se documenta tool calling, agentes, visión ni razonamiento, por lo que no debe esperarse nada fuera del dominio de audio y música.
 
 ## Enlaces
 
@@ -95,9 +107,9 @@ La diferencia clave de Runo-Models frente a las conversiones estándar es que su
 - Proyecto Runo: https://github.com/HoppouAI/Runo
 - Motor runo.cpp: https://github.com/HoppouAI/runo.cpp
 - ACE-Step 1.5: https://github.com/ace-step/ACE-Step-1.5
-- Conversiones GGUF de ACE-Step 1.5 por Serveurperso: https://huggingface.co/Serveurperso/ACE-Step-1.5-GGUF
-- ACE Music: https://acemusic.ai
-- AceSpecEncoderV2 (romananderson): https://huggingface.co/romananderson/ACE-Music-V1-Flash-utils
-- MS2 Latent Encoder (mcnameface): https://huggingface.co/mcnameface/ACE-Music-v1-Flash-MS2-Latent-Encoder
-- Hissyfilter (mcnameface): https://huggingface.co/mcnameface/ACE-Music-v1-Flash-hissyfilter
-- King Balance (longyu1315): https://huggingface.co/longyu1315/king-balance-preview
+- Conversiones GGUF de ACE-Step 1.5 (Serveurperso): https://huggingface.co/Serveurperso/ACE-Step-1.5-GGUF
+- ACE Music v1 Flash (producto original): https://acemusic.ai
+- ACE-Music-V1-Flash-utils (AceSpecEncoderV2, romananderson): https://huggingface.co/romananderson/ACE-Music-V1-Flash-utils
+- ACE-Music-v1-Flash-MS2-Latent-Encoder (mcnameface): https://huggingface.co/mcnameface/ACE-Music-v1-Flash-MS2-Latent-Encoder
+- ACE-Music-v1-Flash-hissyfilter (mcnameface): https://huggingface.co/mcnameface/ACE-Music-v1-Flash-hissyfilter
+- king-balance-preview (longyu1315): https://huggingface.co/longyu1315/king-balance-preview

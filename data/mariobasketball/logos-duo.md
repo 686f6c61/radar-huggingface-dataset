@@ -2,78 +2,75 @@
 
 ## Resumen
 
-`mariobasketball/logos-duo` no es un modelo de inteligencia artificial, sino un proyecto personal alojado en Hugging Face que distribuye una aplicación Android. Según su model card, la aplicación muestra Logos Bible Study en las dos pantallas del dispositivo AYN Thor, con pestañas y libros independientes en cada pantalla. El repositorio se etiqueta únicamente con `android` y `region:us`, sin pipeline declarado ni licencia especificada.
+`mariobasketball/logos-duo` es un repositorio alojado en Hugging Face que, segun su model card, no contiene un modelo de inteligencia artificial sino una aplicacion Android. La aplicacion esta disenada especificamente para usuarios de LOGOS Bible Software con dispositivos de doble pantalla como el AYN THOR, y permite mostrar dos recursos simultaneamente en las pantallas superior e inferior para facilitar la investigacion y la consulta de multiples fuentes sin necesidad de alternar entre ellas.
 
-El proyecto declara no recopilar datos ni realizar seguimiento, y consulta un archivo `latest.json` alojado en el propio repositorio para comprobar si existe una versión más reciente. Es un proyecto personal no oficial, no fabricado ni respaldado por Logos o Faithlife, y requiere que el usuario disponga de su propia cuenta de Logos.
+El proyecto se presenta como un trabajo personal no oficial, no esta respaldado ni fabricado por Logos o Faithlife, y requiere que el usuario disponga de su propia cuenta de Logos. El autor indica que ha sido probado en un AYN THOR, que no se ha probado en otros dispositivos y que la carga es algo lenta y sigue en depuracion.
 
-No se dispone de información sobre arquitectura de modelo, parámetros, contexto, cuantizaciones o capacidades de inferencia, por lo que las secciones técnicas de esta ficha se completan con "no disponible" cuando corresponde.
+Desde la perspectiva de evaluacion de modelos, este repositorio no proporciona pesos, arquitectura, datos de entrenamiento ni resultados de benchmarks, por lo que la ficha se limita a documentar la informacion disponible y a senalar explicitamente los campos no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo de IA; es una aplicación Android) |
+| Arquitectura | no disponible (el repositorio contiene una aplicacion Android, no un modelo) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (el repositorio aloja una aplicación Android y un archivo `latest.json`) |
+| Formato de pesos | no disponible (no se distribuyen pesos; el repositorio se etiqueta como `android`) |
 
 ## Arquitectura y entrenamiento
 
-No disponible. El repositorio no contiene un modelo entrenado ni documentación sobre arquitectura de red, datos de entrenamiento o técnicas de optimización. La model card describe únicamente el comportamiento de una aplicación Android: mostrar Logos Bible Study en las dos pantallas del AYN Thor con pestañas y libros separados, sin recopilación de datos ni seguimiento, y con comprobación de actualizaciones mediante `latest.json`.
+No se dispone de informacion sobre arquitectura de red neuronal, datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion como RLHF o DPO. La model card describe unicamente el comportamiento de una aplicacion Android para gestionar dos pantallas en dispositivos compatibles.
 
-El único requisito funcional documentado es disponer de una cuenta de Logos propia. No se indica si la aplicación es nativa, híbrida o web empaquetada, ni qué versión mínima de Android requiere.
+El unico detalle tecnico funcional mencionado es que la aplicacion divide la visualizacion en las pantallas superior e inferior para mostrar dos recursos de LOGOS Bible Software de forma simultanea. No se documenta el stack de desarrollo, las versiones de Android soportadas ni el mecanismo de integracion con la cuenta de Logos.
 
 ## Capacidades
 
-- Visualización de Logos Bible Study en las dos pantallas del AYN Thor.
-- Gestión de pestañas y libros independientes en cada pantalla.
-- Comprobación de actualizaciones mediante la lectura de `latest.json` en el repositorio.
-- Declaración de ausencia de recopilación de datos y de seguimiento.
-- No se documentan capacidades de generación de texto, razonamiento, código, visión, tool calling, agentes ni multilingüismo.
+- Visualizacion simultanea de dos recursos de LOGOS Bible Software en las pantallas superior e inferior de un dispositivo de doble pantalla.
+- Consulta de multiples fuentes sin alternar entre ventanas, orientada a investigacion y estudio.
+- Requiere una cuenta propia de LOGOS Bible Software para funcionar.
+- Etiquetada como aplicacion para Android en los metadatos del repositorio.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, agentes ni multilingues, al no tratarse de un modelo.
 
 ## Casos de uso
 
-- Estudio bíblico en doble pantalla: un usuario con un AYN Thor puede abrir dos libros o pestañas de Logos Bible Study a la vez, una en cada pantalla, para comparar pasajes o consultar referencias cruzadas sin cambiar de ventana.
-- Consulta de comentarios y texto bíblico en paralelo: la separación de pestañas permite mantener el texto principal en una pantalla y un comentario o diccionario en la otra.
-- Uso en movilidad: al tratarse de una aplicación Android, puede instalarse en el dispositivo AYN Thor para estudiar sin depender de un ordenador.
-- Actualización controlada: la comprobación mediante `latest.json` permite al usuario saber si existe una versión más reciente del proyecto sin necesidad de tiendas de aplicaciones.
-- Entorno sin telemetría: al declarar que no recopila datos ni hace seguimiento, resulta adecuada para usuarios que prefieren aplicaciones sin analítica.
-- Proyecto personal de referencia: desarrolladores interesados en adaptar una aplicación Android a dispositivos de doble pantalla pueden consultar el repositorio como ejemplo de integración con el AYN Thor.
+- Estudio biblico comparado en AYN THOR: abrir dos traducciones o comentarios en paralelo (uno en cada pantalla) para contrastar pasajes sin cambiar de aplicacion. Es el caso de uso principal declarado por el autor.
+- Investigacion academica de fuentes primarias y secundarias: mantener el texto original en una pantalla y las notas o comentarios en la otra, reduciendo la carga cognitiva de alternar pestanas.
+- Preparacion de sermones o clases: consultar una referencia biblica y un diccionario o enciclopedia teologica de forma simultanea.
+- Lectura de referencias cruzadas: fijar una lista de referencias en una pantalla y navegar por los textos en la otra.
+- Edicion y revision de documentos de estudio: mantener la fuente y el borrador visibles a la vez en dispositivos plegables o de doble pantalla.
+- Uso en movilidad para usuarios de LOGOS: aprovechar el factor de forma del AYN THOR en lugar de recurrir a un portatil para tareas de consulta rapida.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo indica que la aplicacion funciona en AYN THOR, que la carga es algo lenta y que sigue en depuracion, sin cifras de latencia ni de consumo de recursos.
 
 ## Requisitos de hardware
 
-- Dispositivo Android compatible con el AYN Thor, según la model card.
-- VRAM estimada para inferencia: no disponible (no es un modelo de IA).
-- GPU recomendadas: no disponible.
-- Cabe en GPU consumer: no aplica.
-- Opciones de despliegue: instalación como aplicación Android; no se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
-- Requisito adicional: cuenta de Logos propia del usuario.
+- Dispositivo Android con doble pantalla; el unico dispositivo verificado es el AYN THOR.
+- No se documentan requisitos minimos de version de Android, RAM ni almacenamiento.
+- No aplica VRAM ni GPU dedicada, al no tratarse de un modelo de inferencia.
+- No se documentan opciones de despliegue como vLLM, llama.cpp, Ollama o TGI, al no haber pesos.
+- No se conocen datos de latencia o throughput.
 
 ## Comparativa con modelos similares
 
-No disponible. No se identifican modelos comparables en la información proporcionada, ya que el repositorio no contiene un modelo de lenguaje o de visión, sino una aplicación Android.
+No disponible. El repositorio no es un modelo de IA y no se identifican alternativas comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no debe evaluarse ni desplegarse como tal.
-- Proyecto personal no oficial: no está fabricado ni respaldado por Logos o Faithlife.
-- Requiere una cuenta de Logos propia para funcionar.
-- Licencia no especificada: no se aclaran los términos de uso, redistribución ni uso comercial.
-- Sin datos de idiomas, pipeline ni versión mínima de Android.
-- Sin documentación sobre sesgos, alucinación o límites de contexto, al no tratarse de un modelo generativo.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica una adopción nula o muy limitada.
-- La comprobación de actualizaciones depende de la disponibilidad de `latest.json` en el repositorio.
+- El repositorio no contiene un modelo de lenguaje ni pesos: quien busque un modelo para inferencia no encontrara nada util aqui.
+- Proyecto personal no oficial: no esta fabricado ni respaldado por Logos o Faithlife.
+- Requiere una cuenta propia de LOGOS Bible Software, por lo que no es una aplicacion autonomia.
+- Probado unicamente en AYN THOR; el comportamiento en otros dispositivos Android de doble pantalla es desconocido.
+- El propio autor advierte de una carga lenta y de que la aplicacion sigue en depuracion, lo que implica posibles fallos en produccion.
+- No se especifica licencia, por lo que el regimen de uso comercial y de redistribucion es indeterminado.
+- No se indica que datos recopila la aplicacion ni como gestiona las credenciales de la cuenta de Logos.
+- Sin descargas ni likes registrados en el momento de la consulta, lo que impide inferir validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mariobasketball/logos-duo
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.
+- Repositorio en Hugging Face: https://huggingface.co/mariobasketball/logos-duo

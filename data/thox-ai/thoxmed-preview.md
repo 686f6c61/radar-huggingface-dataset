@@ -2,107 +2,117 @@
 
 ## Resumen
 
-ThoxMed-Preview es una ficha de vista previa de ingenieria (engineering preview) publicada por Thox-ai el 24 de diciembre de 2026. No se distribuyen pesos: el repositorio recoge sesiones de escritorio grabadas y resultados agregados de evaluacion interna de un adaptador privado construido sobre el modelo base google/medgemma-2-E4B-it mediante ajuste de bajo rango (LoRA, segun el articulo arXiv:2106.09685). El modelo esta pensado como asistente local de literatura medica y metodologia de investigacion dentro del entorno de escritorio ThoxOS, con dos perfiles: ThoxMD (orientado a diseno de estudios y farmacologia) y ThoxPhD (orientado a comparar extractos etiquetados y redactar notas de metodos).
+ThoxMed-Preview es una ficha de modelo publicada por Thox-ai el 24 de diciembre de 2026 como vista previa de ingenieria (*engineering preview*) de ThoxMed, un asistente de literatura medica e investigacion integrado en el entorno de escritorio ThoxOS para los perfiles ThoxMD y ThoxPhD. El modelo se construye como un ajuste fino (LoRA, segun la referencia al paper arXiv:2106.09685) sobre el modelo base google/medgemma-2-E4B-it, de Google, con arquitectura multimodal de tipo Gemma y un tamano de aproximadamente 4.000 millones de parametros segun la nomenclatura E4B del base.
 
-El problema que aborda es el de asistir en la lectura critica de articulos cientificos sin salir del equipo local, con etiquetas de fuente junto a cada afirmacion y revision humana obligatoria. La relevancia de esta publicacion es mas documental y de transparencia que tecnica: expone que el primer adaptador (548 dialogos sinteticos y 757 respuestas supervisadas) degradaba el rendimiento respecto al modelo base en las propias pruebas del autor.
+La relevancia principal de esta publicacion NO reside en la disponibilidad de pesos, sino en el informe de resultados experimentales. La pagina no ofrece endpoint de inferencia, pesos descargables ni modelo en placa: el repositorio ocupa 0,0 GB y el tag `no-weights` confirma que es una publicacion de documentacion. Lo que si se publica es una comparacion medida entre el modelo base y tres adaptadores (v1 y v2 en BF16) sobre conjuntos de preguntas de metodos de investigacion y medicina, con resultados modestos y conclusiones explicitas del propio autor sobre la falta de mejora clara frente al base.
 
-La arquitectura subyacente heredada es la del modelo base, del que la ficha no desglosa detalles tecnicos; el formato de ejecucion es LiteRT-LM sobre CPU, con un contexto de 4096 tokens y un paquete privado de 6.836.076.544 bytes (pesos completamente conectados en 8 bits y embeddings en 4 bits).
+El mensaje tecnico de la ficha es un caso de estudio sobre evaluacion honesta de adaptadores LoRA en dominio clinico: el adaptador v2 iguala al base en el conjunto nuevo (14/16) y mejora en el conjunto original (19/23 frente a 18/23), pero el autor advierte que la mejora de valor en tareas no familiares queda sin resolver.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo base google/medgemma-2-E4B-it con adaptador LoRA; no se detalla la arquitectura interna en la informacion disponible |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | 4096 tokens (perfil de escritorio local) |
-| Tipos de cuantizacion | 8 bits en capas completamente conectadas y 4 bits en embeddings (paquete privado LiteRT); tambien se evaluo en BF16 |
-| Idiomas soportados | Ingles (en) |
-| Licencia | health-ai-developer-foundations (licencia personalizada de Google) |
-| Formato de pesos | LiteRT-LM; pesos no descargables (etiqueta no-weights) |
+| Arquitectura | Transformer de tipo Gemma (modelo base MedGemma 2 E4B; el base es multimodal segun el identificador) |
+| Parametros totales | ~4.000 millones (inferido de la nomenclatura "E4B" del base; no publicado de forma explicita) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (las pruebas publicadas se realizaron en BF16; la libreria litert-lm sugiere despliegue cuantizado, pero no se documentan formatos) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Other: Health AI Developer Foundations (HAI-DEF) de Google |
+| Formato de pesos | No disponible: no se publican pesos ni adaptador descargable (tag `no-weights`) |
 
 ## Arquitectura y entrenamiento
 
-ThoxMed se obtiene por adaptacion de bajo rango (LoRA) sobre google/medgemma-2-E4B-it, una adaptacion tecnica basada en el articulo arXiv:2106.09685. El primer adaptador se entreno con 548 dialogos sinteticos y 757 respuestas supervisadas. El paquete de ejecucion privado para escritorio utiliza 8 bits en las capas completamente conectadas y 4 bits en los embeddings, con un tamano de 6.836.076.544 bytes, orientado a una unica sesion local en CPU. No se indica el numero total de tokens de entrenamiento, la composicion detallada del dataset ni si se aplicaron etapas de RLHF o DPO.
+El adaptador se entreno sobre google/medgemma-2-E4B-it mediante ajuste fino con la tecnica descrita en arXiv:2106.09685 (LoRA). La v1 utilizo 548 dialogos sinteticos y 757 respuestas supervisadas. La v2, mas pequena, se entreno con 130 conversaciones sinteticas que contienen 138 respuestas supervisadas (incluidas ocho de seguimiento), construidas a partir de 60 ejemplos originales y 70 nuevos. Los ejemplos solicitan explicaciones, comparaciones, identificacion de evidencia ausente y motivos para rechazar una peticion. El autor declara que ningun registro de paciente entro en el entrenamiento.
 
-El autor hace referencia al Cochrane Handbook on effect measures como base conceptual para las comparaciones de efectos, y separa explicitamente el estudio relacionado ThoxPICO (extraccion estructurada), cuya evaluacion no computa en ThoxMed. La evaluacion inicial se realiza con 23 preguntas sinteticas, limite de 192 tokens generados por respuesta y comprobacion de grupos de terminos requeridos y frases excluidas, sin revisores clinicos.
+La evaluacion se realizo con decodificacion codiciosa (*greedy decoding*) y un maximo de 192 tokens nuevos, con lotes de hasta seis preguntas en GPU. Se congelaron 16 preguntas escritas por separado, sobre diseno de estudios, vocabulario medico, evidencia y limites de investigacion. Los resultados se miden por coincidencia de palabras clave, y el autor advierte explicitamente de que una coincidencia de palabras clave no determina la exactitud medica. La v2 mostro un cambio de comportamiento relevante: un revisor automatico detecto referencias alucinadas (no aportadas en la pregunta) en 7 de las 16 respuestas brutas de v2 BF16, un problema que el base con instrucciones revisadas tambien presenta. El lanzador de escritorio ahora pide explicaciones generales sin citas y valida las referencias entre corchetes antes de mostrarlas.
 
 ## Capacidades
 
 - Generacion de texto en ingles orientada a literatura medica y metodologia de investigacion.
-- Redaccion de comparaciones con etiquetas de fuente junto a cada afirmacion, verificables contra extractos de la misma conversacion.
-- Revision de diseno de estudios, ventanas de observacion y denominadores en resumenes de investigacion.
-- Redaccion de notas de metodos a partir de extractos etiquetados (perfil ThoxPhD).
-- Soporte de rechazo controlado: el entorno anfitrion puede retener borradores cuyas afirmaciones no esten respaldadas por la cita.
-- Perfil de investigacion con envio explicito y sin respaldo de inferencia remota.
-- No dispone de busqueda bibliografica en vivo ni acceso a sistemas clinicos.
-- No se documenta soporte de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
+- Comparacion de metodologias entre estudios (por ejemplo, cribado independiente frente a cribado solo por titulos).
+- Identificacion de evidencia ausente en un fragmento y emision de rechazos justificados.
+- Respuestas con etiquetas de fuente cuando el host proporciona extractos etiquetados (A, B).
+- Modo de chat con preguntas editables y seguimiento (ocho respuestas de seguimiento en el conjunto de entrenamiento v2).
+- Mecanismo del host para retener respuestas cuando una afirmacion no esta respaldada por la cita.
+- Entrada multimodal y soporte de tool calling: no documentados en esta publicacion (el adaptador es solo de texto y la evaluacion se realizo en modo texto).
 
 ## Casos de uso
 
-- Revision critica de diseno de estudios: el modelo analiza la descripcion de un articulo ya seleccionado en la mesa de investigacion de ThoxMD y genera un borrador con etiquetas de fuente, que el revisor contrasta con los extractos citados en la misma conversacion.
-- Comparacion de protocolos de cribado bibliografico: con extractos titulados y resumidos etiquetados (A y B) de dos equipos, el perfil ThoxPhD redacta una comparacion que documenta diferencias en criterios de seleccion y resolucion de incertidumbres.
-- Asistencia en preguntas de farmacologia: el perfil ThoxMD admite consultas de farmacologia sobre material publicado, con un limite de 384 tokens por respuesta y revision humana obligatoria.
-- Extraccion de notas de metodos: a partir de extractos etiquetados de un articulo, sostiene un borrador de nota de metodos que un investigador verifica antes de incorporarlo a una revision sistematica.
-- Formacion de investigadores en lectura critica: el entorno puede retener afirmaciones no respaldadas por la cita y remitir al articulo original, lo que sirve para mostrar ejemplos de inferencias no justificadas (por ejemplo, asumir aleatorizacion a partir de una cita).
-- Evaluacion controlada de adaptadores en entorno cerrado: sirve como referencia metodologica de como documentar fallos de un adaptador (respuestas mas cortas, omision de etiquetas de fuente, no deteccion de denominadores ausentes) antes de desplegarlo en entornos de investigacion con datos sinteticos.
+- Comparacion metodologica entre estudios: dado un identificador de estudio y extractos publicados, el modelo redacta una comparacion con etiqueta de fuente junto a cada afirmacion, y el revisor verifica contra los extractos en la misma conversacion. Adecuado porque el diseno del host obliga a que cada afirmacion tenga respaldo local.
+- Revision de diseno de estudio: el investigador formula preguntas sobre diseno, ventana de observacion y denominadores; el modelo responde y el host retiene las respuestas sin soporte en el fragmento. Util para cribar antes de leer el articulo completo.
+- Explicacion de vocabulario medico para perfiles no clinicos (ThoxPhD): el modelo explica conceptos de metodos y medicina a nivel general, sin citas, con validacion de referencias antes de mostrar.
+- Triage de preguntas de investigacion: el modelo indica cuando falta evidencia o cuando la peticion debe rechazarse, lo que permite al revisor reformular la pregunta en lugar de obtener una respuesta inventada.
+- Formulacion previa de preguntas: el host expande un articulo seleccionado en una pregunta editable que el revisor puede ajustar antes de enviar, lo que reduce el riesgo de respuestas a preguntas mal planteadas.
+- Asistencia offline en escritorio medico: al ser un adaptador de aproximadamente 4.000 millones de parametros sobre un base compacto, es viable ejecutarlo en estaciones de trabajo modestas o en servidores x86-64 privados (el propio autor ejecuto las pruebas en un servidor x86-64 privado) sin salida a la nube.
+- Estudio de evaluacion de adaptadores: para investigadores que quieran reproducir la metodologia de evaluacion (conjuntos congelados, coincidencia de palabras clave, revision humana de referencias) sobre modelos medicos de tamano similar.
 
 ## Benchmarks y rendimiento
 
-Resultados de evaluacion interna con 23 preguntas sinteticas, limite de 192 tokens generados, comprobacion de grupos de terminos requeridos y frases excluidas. No hubo revisores clinicos. Segun el autor, una coincidencia de palabras clave no determina la precision medica.
+Todos los datos proceden de las pruebas del autor (coincidencia de palabras clave; conjunto original de 23 preguntas y conjunto nuevo de 16 preguntas).
 
-| Modelo y modo | Metodos de investigacion y limites | Medicina | Total de preguntas |
-|---|---:|---:|---:|
-| Base BF16 | 10/15 | 6/8 | 16/23 |
-| ThoxMed v1 BF16 | 5/15 | 5/8 | 10/23 |
-| ThoxMed v1 LiteRT CPU | 5/15 | 5/8 | 10/23 |
+| Build | Instrucciones | Metodos (15) | Medicina (8) | Original (23) | Nuevo (16) |
+|---|---|---|---|---|---|
+| Base BF16 | Originales | 10 | 6 | 16 | 13 |
+| ThoxMed v1 BF16 | Originales | 4 | 6 | 10 | 6 |
+| Base BF16 | Revisadas | 10 | 8 | 18 | 14 |
+| ThoxMed v1 BF16 | Revisadas | 5 | 6 | 11 | 7 |
+| ThoxMed v2 BF16 | Revisadas | 12 | 7 | 19 | 14 |
 
-Otras observaciones medidas por el autor: en la primera prueba BF16 el modelo afirmo que habia aleatorizacion a partir de una cita; en la integracion CPU inicial dos peticiones fallaron y cinco comprobaciones expiraron por tiempo; tras las correcciones del anfitrion, cuatro de siete peticiones CPU mostraron respuestas, y la aplicacion retuvo tres borradores (dos respuestas solo con cita y un borrador de metodos). En memoria, el pico para navegador, runtime y cache de ficheros fue de 10,57 GiB y 10,58 GiB bajo limites de servidor de 14 GiB y 28 GiB.
+Conclusiones que el propio autor destaca:
+
+- v2 frente a base con las mismas instrucciones revisadas: +2 en metodos y -1 en medicina; empate en el conjunto nuevo (14/16). El valor del adaptador en tareas no familiares queda sin resolver.
+- En 7 de las 16 respuestas brutas de v2 BF16 se detectaron referencias no aportadas por la pregunta, igual que en el base con instrucciones revisadas.
+- El adaptador v1 degradaba el rendimiento respecto al base en todas las configuraciones (por ejemplo, 4/15 frente a 10/15 en metodos con instrucciones originales).
+- Los resultados dependen del batching: lotes distintos produjeron respuestas distintas con totales iguales.
+- Ningun clinico reviso los resultados. Las pruebas de CPU para v2 estaban pendientes en el momento de publicar.
+
+No hay resultados publicados de MMLU, HumanEval, GSM8K ni de otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Objetivo de ejecucion: una sesion local en CPU con contexto de 4096 tokens. No se documentan requisitos de VRAM porque el modelo no se distribuye para inferencia con GPU.
-- Perfil ThoxMD: objetivo de 16 GB de RAM, limite de 384 tokens por respuesta.
-- Perfil ThoxPhD: objetivo de 32 GB de RAM, limite de 512 tokens por respuesta.
-- El paquete privado ocupa 6.836.076.544 bytes; pico de memoria medido de 10,57-10,58 GiB en pruebas de servidor x86-64 con limites de 14 GiB y 28 GiB.
-- GPU recomendadas: no disponibles; el despliegue documentado es LiteRT-LM sobre CPU.
-- El rendimiento en Orange Pi 6 Plus, el ajuste sostenido de memoria, la disipacion termica y la aceleracion CIX quedan sin verificar segun el autor.
-- Opciones de despliegue: LiteRT-LM dentro de ThoxOS; no hay endpoint de inferencia ni modelo descargable. No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles; constan dos peticiones fallidas y cinco comprobaciones expiradas por tiempo en la integracion CPU inicial.
+- VRAM estimada para inferencia: no publicada. Para un base de ~4.000 millones de parametros, las estimaciones habituales son de ~8 GB en BF16, ~4-5 GB en 8 bits y ~2,5-3 GB en 4 bits; son estimaciones generales del tamano, no datos del autor.
+- GPU recomendadas: no disponibles. Las pruebas BF16 del autor se ejecutaron en GPU con lotes de hasta seis preguntas; la identidad de la GPU no se especifica.
+- Cabe en GPU de consumo: probable con cuantizacion de 8 o 4 bits en GPUs de 8 GB o mas, pero no verificado en la documentacion.
+- Opciones de despliegue: la libreria declarada es LiteRT-LM (`litert-lm`), orientada a inferencia local en dispositivos. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y en cualquier caso no existen pesos para desplegar.
+- Latencia y throughput: no disponibles. Se ejecuto en un servidor x86-64 privado, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en la evaluacion del autor | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ThoxMed-Preview (adaptador sobre MedGemma 2 E4B IT) | No disponible | 4096 tokens | 10/23 en preguntas sinteticas (LiteRT CPU, v1) | health-ai-developer-foundations | Solo documentacion y datos agregados; pesos privados |
-| google/medgemma-2-E4B-it | No disponible en esta ficha | No disponible en esta ficha | 16/23 en las mismas 23 preguntas sinteticas (BF16) | Licencia del modelo base no detallada en esta ficha | Publico en Hugging Face |
-| ThoxPICO (Thox-ai) | No disponible | No disponible | Evaluacion de extraccion estructurada, no computa en ThoxMed | No disponible | Publico en Hugging Face |
+| ThoxMed-Preview (adaptador sobre MedGemma 2 E4B) | ~4B (base) | No disponible | v2 BF16 / revisadas: 19/23 y 14/16 | HAI-DEF (base) | No: pesos privados (`no-weights`) |
+| google/medgemma-2-E4B-it (base) | ~4B | No disponible | Base BF16 / revisadas: 18/23 y 14/16 | HAI-DEF | Si, en Hugging Face |
+| google/medgemma-2-E4B-it + instrucciones revisadas (sin adaptador) | ~4B | No disponible | 18/23 y 14/16 | HAI-DEF | Si |
+
+No se dispone de datos para comparar con otros modelos medicos de tamano similar (por ejemplo, familias tipo MedGemma o adaptadores medicos sobre modelos de 3-8B) en esta informacion.
 
 ## Limitaciones y advertencias
 
-- Es una vista previa de ingenieria: no hay pesos, endpoint de inferencia ni version para descarga.
-- Degradacion medida: el adaptador v1 obtiene 10/23 frente a 16/23 del modelo base en las pruebas internas sinteticas; los autores indican que las respuestas se acortaron y perdieron detalles.
-- Evaluacion sin revisores clinicos y basada en coincidencia de palabras clave, que no establece precision medica.
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible.
-- Riesgo de alucinacion documentado: el modelo puede afirmar aleatorizacion solo a partir de una cita y no marcar denominadores ausentes; la host puede retener borradores, pero puede dejar pasar afirmaciones sin respaldo.
-- Solo ingles; sin capacidades multilingues documentadas.
-- Sin busqueda bibliografica en vivo ni acceso a sistemas clinicos; el perfil de investigacion exige envio explicito y no tiene respaldo de inferencia remota.
-- Uso restringido segun el autor: solo material sintetico e investigacion publicada, sin datos de pacientes, y sin diagnostico, triaje, prescripcion, decisiones de tratamiento ni uso clinico.
-- La licencia health-ai-developer-foundations es de Google y no es una licencia abierta estandar; hay que leer los terminos enlazados antes de cualquier uso.
-- Discrepancias en la documentacion: la model card se corta al final del fragmento disponible (ultimo bloque de ejemplo de descarga incompleto) y varias magnitudes dependen de pruebas internas no reproducibles sin los pesos.
-- Rendimiento en hardware ARM/CIX y sostenibilidad termica sin verificar.
+- No se publican pesos: no es posible inferir con este modelo ni descargarlo. La ficha da cifras que provienen de conjuntos muy pequenos (23 y 16 preguntas) medidos por coincidencia de palabras clave.
+- Las instrucciones revisadas del base sin adaptador igualan a v2 en el conjunto nuevo (14/16) y superan a v2 en medicina. No hay evidencia de que el adaptador aporte valor en tareas no familiares.
+- Alucinacion de referencias documentada: 7 de 16 respuestas brutas de v2 BF16 incluyeron referencias no aportadas en la pregunta; el base con instrucciones revisadas presenta el mismo problema.
+- El modelo no siguio instrucciones embebidas en el texto fuente en una prueba concreta y fallo una conversion de tiempo; un rechazo valido y una respuesta que repetia una instruccion embebida se confundieron con la metrica de palabras clave.
+- La v1 del adaptador degradaba el rendimiento del base de forma consistente; conviene tomarla como leccion, no como version recomendada.
+- Sesgos conocidos no documentados. No hay revision clinica de los resultados.
+- Idioma: solo ingles; no se documentan capacidades multilingues.
+- Licencia: el modelo base es Health AI Developer Foundations (HAI-DEF) de Google, con terminos propios. El uso comercial y clinico esta sujeto a esos terminos y no se ha evaluado en la publicacion. El adaptador y el modelo son privados.
+- No hay endpoint de inferencia; las sesiones grabadas muestran la aplicacion ThoxOS en un servidor x86-64 privado y ninguna ejecucion en el dispositivo del visitante.
+- Las pruebas de CPU para la version v2 estaban pendientes en el momento de la publicacion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Thox-ai/ThoxMed-Preview
-- Terminos de licencia: https://developers.google.com/health-ai-developer-foundations/terms
-- Modelo base: https://huggingface.co/google/medgemma-2-E4B-it
-- Articulo LoRA: https://arxiv.org/abs/2106.09685
-- Producto ThoxMD: https://www.thox.ai/thoxmd
-- Metadatos del proyecto: https://www.thox.ai/thoxmd
-- Video de demostracion (35 s): https://huggingface.co/Thox-ai/ThoxMed-Preview/resolve/main/assets/thoxmed.mp4
-- Datos agregados de resultados: https://huggingface.co/Thox-ai/ThoxMed-Preview/blob/main/assets/results.csv
-- Limites de uso: https://huggingface.co/Thox-ai/ThoxMed-Preview/blob/main/NOTICE.md
-- Publicacion PIONEER 6: https://doi.org/10.1056/NEJMoa1901118
-- Cochrane Handbook, capitulo 6: https://training.cochrane.org/handbook/current/chapter-06
-- Estudio relacionado ThoxPICO: https://huggingface.co/Thox-ai/ThoxPICO
+- Pagina del modelo base: https://huggingface.co/google/medgemma-2-E4B-it
+- Terminos HAI-DEF: https://developers.google.com/health-ai-developer-foundations/terms
+- Anuncio de publicacion (RELEASE.md): presente en el repositorio del modelo
+- Research desk: https://www.thox.ai/thoxmd#experience
+- ThoxMD (explorar dos fuentes): https://www.thox.ai/thoxmd#thoxmed
+- ThoxMD generico: https://www.thox.ai/thoxmd
+- Video de recorrido de escritorio (35 s): https://huggingface.co/Thox-ai/ThoxMed-Preview/resolve/main/assets/thoxmed.mp4
+- Subtitulos del video: assets/thoxmed.vtt
+- Resultados v1: assets/results.csv
+- Comparacion y conteos por seccion v2: assets/v2-bf16.csv
+- Limites de uso: NOTICE.md
+- Paper LoRA: https://arxiv.org/abs/2106.09685
+- Publicacion de ejemplo (PIONEER 6): https://doi.org/10.1056/NEJMoa1901118

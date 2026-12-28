@@ -2,108 +2,108 @@
 
 ## Resumen
 
-`quran-asr-small` es un modelo de reconocimiento automático del habla (ASR) especializado en recitación coránica, desarrollado por el usuario Abdou y publicado en Hugging Face. Se trata de un Conformer-CTC de 33 millones de parámetros que transcribe recitación del Corán en árabe, tanto en la riwaya de Hafs como en la de Warsh, desde un tartil lento hasta un hadr rápido. Su principal propuesta es la eficiencia: el modelo se distribuye como un fichero ONNX int8 de 36 MB y está pensado para ejecutarse de forma totalmente offline en un teléfono móvil mediante sherpa-onnx.
+quran-asr-small es un modelo de reconocimiento automático del habla (ASR) especializado en recitación coránica en árabe, desarrollado por el autor de Hugging Face Abdou. Con 33 millones de parámetros, está diseñado para ejecutarse de forma totalmente offline en dispositivos móviles mediante sherpa-onnx, ocupando apenas 36 MB en formato ONNX cuantizado a int8. El modelo transcribe las letras árabes de lo recitado, cubriendo tanto recitadores profesionales como aficionados, en las tradiciones Hafs y Warsh, desde tartil lento hasta hadr rápido.
 
-El modelo es el hermano mayor de `quran-asr-tiny` y está orientado a un caso de uso muy concreto: escribir las letras árabes de lo que se recita, tanto para recitadores profesionales como para usuarios comunes. Según la model card, obtiene un 4,49 % de WER y un 2,17 % de CER en el benchmark Quran-Lab, lo que lo situaba en el puesto 2 de 33 en la clasificación en el momento del envío. Ninguno de los recitadores ni grabaciones del benchmark se utilizó durante el entrenamiento.
+La relevancia del modelo radica en su relación rendimiento-tamaño: obtiene un 4,49% de WER y un 2,17% de CER en el benchmark Quran-Lab, posicionándose como segundo de 33 en la leaderboard en el momento de su envío, superando a modelos mucho mayores como Whisper large-v3 (1.500 millones de parámetros) en la misma tarea. Es el hermano mayor de quran-asr-tiny y se apoya en arquitectura Conformer-CTC con salida para pronunciación Uthmani.
 
-Su relevancia actual radica en que demuestra que un modelo de menos de 40 MB puede superar en precisión a modelos de 1,5 B parámetros (como Whisper large-v3) en una tarea de dominio específico, lo que lo convierte en una opción viable para aplicaciones móviles de recitación, corrección y seguimiento en tiempo real sin conexión.
+El modelo se entrenó con los datasets tarteel-ai/tlog e IqraEval/Iqra_train, y su autor publicó un artículo en Zenodo documentando la aproximación de modelos Conformer-CTC pequeños para reconocimiento de recitación coránica on-device.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conformer con cabeza CTC (transformer convolucional) |
-| Parametros totales | 33 M |
+| Arquitectura | Conformer CTC (zipformer CTC en la práctica de despliegue sherpa-onnx) |
+| Parametros totales | 33 millones |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 (ONNX int8, 36 MB) |
-| Idiomas soportados | arabe (recitacion coranica, Hafs y Warsh) |
+| Tipos de cuantizacion | int8 (modelo ONNX de 36 MB) |
+| Idiomas soportados | árabe (recitación coránica, tradiciones Hafs y Warsh) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (model.int8.onnx + tokens.txt), compatible con sherpa-onnx |
+| Formato de pesos | ONNX (`model.int8.onnx` + `tokens.txt`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura Conformer-CTC: un encoder Conformer (que combina bloques de auto-atención con convoluciones) seguido de una cabeza de Connectionist Temporal Classification (CTC). La decodificación es CTC voraz (greedy), sin modelo de lenguaje, sin léxico y sin pistas externas, lo que simplifica enormemente el despliegue y reduce la latencia.
+El modelo emplea una arquitectura Conformer-CTC, un transformer convolucional con decodificación CTC greedy sin modelo de lenguaje, sin léxico y sin pistas contextuales. Está pensado para ser ligero y ejecutable en dispositivo: el checkpoint int8 ocupa 36 MB y se carga como modelo zipformer CTC de sherpa-onnx en Android e iOS.
 
-El entrenamiento se realizó con los datasets `tarteel-ai/tlog` e `IqraEval/Iqra_train`, según los metadatos de la model card. No se dispone de información detallada sobre el número de tokens, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO (no aplicables en un modelo CTC puro). Como innovación destacable, el modelo escribe en ortografía Uthmani y, para el benchmark, las palabras de salida se reescriben a ortografía estándar mediante una tabla fija (`spelling.json`) que nunca altera una palabra mal reconocida. Además, el autor reporta un 0,30 % de CER y un 0,46 % de WER en un conjunto de prueba propio de 1.000 clips con recitadores nunca vistos en entrenamiento.
+El entrenamiento se realizó sobre los datasets `tarteel-ai/tlog` e `IqraEval/Iqra_train`. No se utilizaron ninguno de los recitadores ni grabaciones del benchmark Quran-Lab, lo que garantiza una evaluación limpia. El modelo escribe ortografía Uthmani; para el benchmark, las palabras de salida se reescriben a ortografía estándar mediante una tabla fija (`spelling.json`) que no modifica palabras mal reconocidas. En las referencias de teléfono, que están en Uthmani, la salida en bruto obtiene 3,29% WER y 1,16% CER.
+
+En un conjunto de prueba propio de 1.000 clips con recitadores nunca vistos en entrenamiento, el modelo alcanza 0,30% CER y 0,46% WER. El autor documenta el entrenamiento y la evaluación en el paper «Small Conformer-CTC Models for On-Device Quranic Recitation Recognition» (DOI 10.5281/zenodo.23761691).
 
 ## Capacidades
 
-- Reconocimiento automático de voz especializado en recitación coránica en árabe.
-- Transcripción en ortografía Uthmani (letras árabes sin tashkeel) y conversión opcional a ortografía estándar.
-- Soporte de las riwayas de Hafs y Warsh.
-- Funcionamiento offline en dispositivo (on-device), sin conexión a red.
-- Decodificación CTC voraz sin modelo de lenguaje ni léxico.
-- Integración con sherpa-onnx como modelo zipformer CTC en Android e iOS.
-- Pipeline de recuperación de aleyas exactas con tashkeel (`recite.py` + `retrieve.py`) que segmenta por pausas, transcribe cada fragmento y lo empareja con el mushaf.
-- Soporte de entrada de audio en varios formatos (wav, mp3, flac, ogg) y modo en directo por micrófono.
-- No dispone de tool calling, capacidades de agente, visión ni audio más allá del ASR.
+- Reconocimiento automático del habla en árabe para recitación coránica, desde tartil lento hasta hadr rápido.
+- Transcripción en ortografía Uthmani de las letras recitadas, con soporte para las tradiciones Hafs y Warsh.
+- Funcionamiento totalmente offline y on-device (36 MB int8, sherpa-onnx en Android e iOS).
+- Pipeline de recuperación de aleyas exactas con tashkeel completo: segmentación por pausas, transcripción y emparejamiento con el mushaf (`recite.py` + `retrieve.py`).
+- Reconocimiento en vivo desde micrófono, mostrando cada aleya a medida que se completa.
+- Emparejamiento de texto transcrito contra el mushaf con `retrieve.py` (usa rapidfuzz y descarga el texto Uthmani Hafs una sola vez).
+- Capacidad de identificar recitaciones con repeticiones o pausas intermedias, mostrando cada fragmento como una línea independiente con su referencia.
+- No dispone de tool calling, agentes ni capacidades multimodales: es un modelo ASR puro.
 
 ## Casos de uso
 
-- Aplicación móvil de seguimiento de recitación: el modelo se carga como ONNX int8 de 36 MB en Android o iOS vía sherpa-onnx y transcribe en tiempo real lo que recita el usuario, permitiendo resaltar la aleya correspondiente en el mushaf sin conexión.
-- Corrección de recitadores: el pipeline `recite.py` segmenta la recitación por pausas y empareja cada fragmento con el texto del Corán, mostrando la aleya exacta con tashkeel y una puntuación de coincidencia; las puntuaciones por debajo de 75 se marcan como poco claras, lo que ayuda a detectar errores.
-- Búsqueda de aleyas a partir de audio: dado un fragmento de recitación, el módulo `retrieve.py` devuelve la referencia (por ejemplo, `112:1-2`) y el texto completo de las aleyas en unos 10 ms por clip, con un 97 % de acierto en los clips QUL y de teléfono del benchmark.
-- Transcripción masiva de grabaciones de recitadores: el modelo procesa audio de cualquier duración (wav, mp3, flac, ogg) y, según la model card, transcribe y sitúa un audio de 7,5 minutos en unos 7 segundos en la CPU de un portátil.
-- Aplicaciones educativas de memorización: al mostrar las aleyas recitadas en orden y detectar repeticiones (por ejemplo, cuando el recitador vuelve atrás), el modelo sirve para verificar la memorización y el orden de las aleyas.
-- Integración en dispositivos de bajo consumo: al ser un modelo de 33 M parámetros en int8, puede ejecutarse en teléfonos y dispositivos embebidos sin GPU, lo que lo hace adecuado para aplicaciones de recitación en entornos con poca conectividad.
+- **Aplicaciones móviles de seguimiento de recitación:** el modelo se integra en apps Android/iOS como zipformer CTC de sherpa-onnx (36 MB), permitiendo transcribir la recitación del usuario sin conexión y verificar la correspondencia con el mushaf mediante `recite.py`.
+- **Verificación de memorización (hifz) para estudiantes:** el pipeline segmenta la recitación por pausas y muestra las aleyas correctas con tashkeel completo, facilitando que el estudiante compruebe si memorizó el texto correctamente.
+- **Transcripción y localización de recitaciones largas:** el ejemplo documentado de Al-Mulk por Mishary Alafasy (7,5 minutos) se transcribe y sitúa en 7 segundos en la CPU de un portátil, haciendo viable el procesamiento por lotes de audios extensos.
+- **Reconocimiento en directo con el micrófono:** modo `--live` que muestra cada aleya al terminar de recitarla, útil en sesiones de estudio o en aplicaciones de práctica de tartil.
+- **Búsqueda y recuperación de pasajes del Corán:** a partir de una transcripción imperfecta, `retrieve.py` empareja la salida del modelo con el texto del mushaf y devuelve la referencia exacta de la aleya (por ejemplo `112:1-2`) con el texto completo con tashkeel.
+- **Análisis de errores de recitación por parte de investigadores:** el modelo reporta la puntuación de similitud entre las letras transcritas y el mushaf (por debajo de 75 se marca como poco claro), lo que permite construir herramientas de diagnóstico pedagógico.
+- **Procesamiento offline en dispositivos con recursos limitados:** al ocupar 36 MB en int8 y no depender de modelos de lenguaje externos, es adecuado para entornos sin conexión y recursos de cómputo escasos.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el benchmark Quran-Lab (script oficial `score.py`, 600 clips). WER / CER en porcentaje:
+Resultados declarados por el autor en la model card (benchmark Quran-Lab, `score.py` oficial, 600 clips, WER / CER en %). Las métricas del model-index aparecen como no verificadas (`verified: false`).
 
-| Modelo | Parametros | Overall | Phone | EveryAyah | QUL |
+| Modelo | Params | Overall | Phone | EveryAyah | QUL |
 |---|---:|---|---|---|---|
-| zipformer_p-arabic-v3 (retrieval) | 66 M | 3,46 / 1,84 | 7,56 / 1,79 | 0,00 / 0,00 | 4,40 / 3,77 |
-| **quran-asr-small (int8)** | **33 M** | **4,49 / 2,17** | 10,45 / 2,84 | 0,69 / 0,20 | 4,61 / 3,80 |
-| fastconformer-quran | 115 M | 5,41 / 2,96 | 8,88 / 2,66 | 0,93 / 0,26 | 7,78 / 5,91 |
-| NVIDIA FastConformer | 115 M | 7,44 / 3,08 | 16,77 / 5,61 | 1,50 / 0,49 | 7,61 / 4,20 |
-| Whisper large-v3 | 1,5 B | 10,10 / 4,26 | 26,23 / 12,39 | 5,48 / 1,79 | 4,69 / 1,83 |
+| zipformer_p-arabic-v3 (retrieval) | 66M | 3,46 / 1,84 | 7,56 / 1,79 | 0,00 / 0,00 | 4,40 / 3,77 |
+| **quran-asr-small** (int8) | **33M** | **4,49 / 2,17** | 10,45 / 2,84 | 0,69 / 0,20 | 4,61 / 3,80 |
+| fastconformer-quran | 115M | 5,41 / 2,96 | 8,88 / 2,66 | 0,93 / 0,26 | 7,78 / 5,91 |
+| NVIDIA FastConformer | 115M | 7,44 / 3,08 | 16,77 / 5,61 | 1,50 / 0,49 | 7,61 / 4,20 |
+| Whisper large-v3 | 1,5B | 10,10 / 4,26 | 26,23 / 12,39 | 5,48 / 1,79 | 4,69 / 1,83 |
 
-Datos adicionales reportados por el autor:
-
-- Conjunto de prueba propio con recitadores nunca vistos en entrenamiento (1.000 clips): 0,30 % CER y 0,46 % WER.
-- En las referencias de teléfono, que están en Uthmani, la salida bruta del modelo obtiene 3,29 % WER y 1,16 % CER.
-- El pipeline de recuperación devuelve la aleya correcta en el 97 % de los clips QUL y de teléfono del benchmark, en unos 10 ms por clip.
+En el conjunto de prueba propio con recitadores nunca vistos en entrenamiento (1.000 clips), el modelo alcanza 0,30% CER y 0,46% WER. En las referencias telefónicas en Uthmani, la salida en bruto obtiene 3,29% WER y 1,16% CER, frente al 10,45 / 2,84 tras la reescritura ortográfica del benchmark.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo int8 ocupa 36 MB, por lo que la huella de memoria es mínima y no requiere GPU dedicada.
-- GPU recomendadas: no es necesario GPU; funciona en CPU de portátil y en teléfonos móviles. En la model card se menciona que un audio de 7,5 minutos se transcribe y sitúa en unos 7 segundos en la CPU de un portátil.
-- Cabe en cualquier GPU de consumo (incluso integradas) y en dispositivos móviles Android e iOS.
-- Opciones de despliegue: sherpa-onnx (modelo zipformer CTC con `model.int8.onnx` + `tokens.txt`), con scripts de Python (`transcribe.py`, `recite.py`, `retrieve.py`) que usan `sherpa-onnx`, `soundfile`, `numpy`, `scipy`, `rapidfuzz` y `sounddevice`.
-- Latencia y throughput: no se proporcionan cifras de throughput; la latencia del pipeline de recuperación es de unos 10 ms por clip.
+- **VRAM estimada:** no requiere VRAM dedicada; con 33 millones de parámetros y 36 MB en int8, la inferencia es viable en CPU.
+- **GPU recomendadas:** el modelo está orientado a CPU y dispositivos móviles; no se documentan GPU específicas.
+- **Consumer GPU:** el modelo cabe con holgura en cualquier GPU de consumo (e incluso sin GPU), dado su tamaño; no se ofrecen cifras concretas de compatibilidad.
+- **Opciones de despliegue:** sherpa-onnx (Android, iOS, escritorio); los scripts `transcribe.py` y `recite.py` se ejecutan con Python, sherpa-onnx, soundfile, numpy y scipy (más rapidfuzz y sounddevice para el modo en vivo).
+- **Latencia y throughput:** un recital de 7,5 minutos (Al-Mulk por Mishary Alafasy) se transcribe y sitúa en 7 segundos en la CPU de un portátil. La recuperación en los clips QUL y de teléfono tarda unos 10 ms por clip (97% de acierto de aleya).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | WER / CER (Quran-Lab) | Licencia | Disponibilidad |
+| Modelo | Params | WER overall | CER overall | Licencia | Disponibilidad |
 |---|---:|---|---|---|---|
-| quran-asr-small | 33 M | no disponible | 4,49 / 2,17 | MIT | Hugging Face, sherpa-onnx |
-| zipformer_p-arabic-v3 | 66 M | no disponible | 3,46 / 1,84 | no disponible | no disponible |
-| fastconformer-quran | 115 M | no disponible | 5,41 / 2,96 | no disponible | no disponible |
-| NVIDIA FastConformer | 115 M | no disponible | 7,44 / 3,08 | no disponible | no disponible |
-| Whisper large-v3 | 1,5 B | no disponible | 10,10 / 4,26 | no disponible | no disponible |
+| zipformer_p-arabic-v3 (retrieval) | 66M | 3,46 | 1,84 | no disponible | benchmark Quran-Lab |
+| **quran-asr-small (int8)** | **33M** | **4,49** | **2,17** | **MIT** | **Hugging Face (Abdou/quran-asr-small)** |
+| fastconformer-quran | 115M | 5,41 | 2,96 | no disponible | benchmark Quran-Lab |
+| NVIDIA FastConformer | 115M | 7,44 | 3,08 | no disponible | benchmark Quran-Lab |
+| Whisper large-v3 | 1,5B | 10,10 | 4,26 | MIT | Hugging Face (openai/whisper-large-v3) |
+
+Contexto: la longitud de contexto de los modelos comparados no está disponible en la información proporcionada. La licencia de los modelos del benchmark distinta de Whisper large-v3 y quran-asr-small no se ha especificado en la documentación disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo escribe letras Uthmani sin tashkeel; para obtener la aleya exacta con tashkeel es necesario usar el pipeline de recuperación (`recite.py` / `retrieve.py`).
-- Puede confundir letras o palabras; la model card recomienda el emparejamiento con el mushaf para corregir y localizar la aleya.
-- En el benchmark, los clips de teléfono tienen un WER notablemente peor (10,45 %) que el resto de fuentes, por lo que la calidad en grabaciones telefónicas es inferior.
-- El modelo está especializado exclusivamente en recitación coránica en árabe; no es un ASR general de árabe ni de otros idiomas.
-- La decodificación es CTC voraz sin modelo de lenguaje, lo que limita la corrección contextual.
-- El texto mostrado por el pipeline de recuperación es el del mushaf de Hafs; otras riwayas se encuentran pero se escriben como en Hafs.
-- Un clip de teléfono del benchmark (36:71) resultó ser la misma grabación que una del conjunto de entrenamiento, subida dos veces con identificadores distintos; el autor indica que se excluye de futuros entrenamientos.
-- La licencia MIT permite uso comercial, pero no se especifican restricciones adicionales sobre el uso del contenido coránico ni sobre los datasets de entrenamiento.
-- No se dispone de información sobre sesgos, alucinaciones fuera del dominio coránico ni sobre el rendimiento en acentos o dialectos no cubiertos.
+- **Ortografía Uthmani:** el modelo produce ortografía Uthmani; la conversión a ortografía estándar usada en el benchmark se hace con una tabla fija que no corrige palabras mal reconocidas.
+- **Sin tashkeel en la salida directa:** el modelo escribe letras Uthmani sin tashkeel; para obtener aleyas con tashkeel completo hay que usar el pipeline de recuperación (`recite.py` + `retrieve.py`).
+- **Textos ambiguos:** algunas aleyas aparecen palabra por palabra en varios lugares del Corán; la recuperación usa la posición relativa para seguir el orden, pero en esos casos puede existir ambigüedad.
+- **Rendimiento inferior en audio telefónico:** el WER en clips de teléfono (10,45%) es notablemente peor que el global (4,49%), lo que exige cautela en despliegues con audio de baja calidad.
+- **Dominio restringido:** está entrenado exclusivamente para recitación coránica en árabe (Hafs y Warsh); no es un ASR general para árabe conversacional ni para otros idiomas.
+- **Evaluación no verificada:** las métricas del model-index figuran como no verificadas (`verified: false`); son declaraciones del autor.
+- **Contaminación identificada:** un clip de teléfono del benchmark (36:71) resultó ser la misma grabación que una de los datos de entrenamiento, subida con otro identificador; el autor indica que se excluirá del entrenamiento futuro.
+- **Umbral de claridad:** la puntuación de similitud por debajo de 75 marca fragmentos como poco claros, pero es un umbral heurístico documentado por el autor.
+- **Licencia MIT:** permite uso comercial, sin restricciones adicionales documentadas en la model card.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Abdou/quran-asr-small
-- Modelo hermano (tiny): https://huggingface.co/Abdou/quran-asr-tiny
-- Paper: https://zenodo.org/records/23761691
-- DOI: https://doi.org/10.5281/zenodo.23761691
+- Modelo hermano pequeño: https://huggingface.co/Abdou/quran-asr-tiny
+- Repositorio sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx
+- Paper (Zenodo): https://zenodo.org/records/23761691
+- DOI del paper: https://doi.org/10.5281/zenodo.23761691
 - Benchmark Quran-Lab: https://huggingface.co/datasets/Quran-Lab/quranic-asr-benchmark
-- Leaderboard: https://huggingface.co/spaces/Quran-Lab/quranic-asr-leaderboard
-- sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx
+- Leaderboard Quran-Lab: https://huggingface.co/spaces/Quran-Lab/quranic-asr-leaderboard
 - Dataset tarteel-ai/tlog: https://huggingface.co/datasets/tarteel-ai/tlog
 - Dataset IqraEval/Iqra_train: https://huggingface.co/datasets/IqraEval/Iqra_train

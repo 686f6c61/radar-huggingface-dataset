@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "mradermacher/ARM2-7B-GGUF",
+  "slug": "mradermacher-arm2-7b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/ARM2-7B-GGUF",
+  "created_at": "2025-10-10T05:56:46.000Z",
+  "updated_at": "2026-12-27T23:00:10.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:arm-team/ARM2-7B",
+    "base_model:quantized:arm-team/ARM2-7B",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 259,
+  "trending_score": 0,
+  "parameters": 7615616512,
+  "parameters_human": "7.62B",
+  "storage_bytes": 70357164736,
+  "storage_human": "70.4 GB",
+  "context_length": 128000,
+  "base_model": "arm-team/ARM2-7B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

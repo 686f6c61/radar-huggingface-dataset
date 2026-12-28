@@ -1,0 +1,60 @@
+{
+  "schema": 2,
+  "id": "akalira/akalira-0.1-hydro",
+  "slug": "akalira-akalira-0-1-hydro",
+  "author": "akalira",
+  "url": "https://huggingface.co/akalira/akalira-0.1-hydro",
+  "created_at": "2026-12-28T01:35:54.000Z",
+  "updated_at": "2026-12-28T01:36:49.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "id",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "lora",
+    "qwen3.5",
+    "moe",
+    "coding",
+    "experimental",
+    "text-generation",
+    "id",
+    "en",
+    "base_model:Qwen/Qwen3.5-35B-A3B",
+    "base_model:adapter:Qwen/Qwen3.5-35B-A3B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1720320,
+  "parameters_human": "1.7M",
+  "storage_bytes": 13368190,
+  "storage_human": "13 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-35B-A3B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "AI-Hydro",
+      "url": "http://go/v1/AT9rIGQOB7zlazG9PAG-4wsCmPuRMQchdtEQFXeTggRk1XVYJ7uwuIvP88htotRBSuNP0D4kSdHnNW_2wE0c7-xpIGB8qoZ61IClNNPls3yEpGiJk5Oo4HK8WNfn-SV9qfkR1tHj47MfKBX8fHcSs85jHNQiR8Wvr40OcRjQtFfQ4JkNFeVxirym-T4TWIzcULaQo8neCg",
+      "snippet": "AI-Hydro connects validated tools, community knowledge, standardized workflows, and data sources into a single environment where AI agents can perform real, reproducible hydrological…"
+    }
+  ]
+}

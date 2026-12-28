@@ -2,107 +2,111 @@
 
 ## Resumen
 
-DeepSeek-V4-Flash-0731-ZeroDRAM es una recompresion del modelo MoE deepseek-ai/DeepSeek-V4-Flash-0731 que reduce el peso en disco de 167 GB a 114 GB y permite ejecutar los 284 000 millones de parametros completos con solo 24 GB de memoria, sin GPU dedicada. Lo publica el usuario dgjy dentro del ecosistema ZeroDRAM (repositorio de github.com/andreaaaaaaaaa11111/ZeroDRAM) y la ficha se publica el 24 de diciembre de 2026.
+DeepSeek V4 Flash ZeroDRAM es una version cuantizada y reempaquetada del modelo MoE deepseek-ai/DeepSeek-V4-Flash-0731, publicada por el usuario dgjy y preparada especificamente para el runtime ZeroDRAM. El archivo contiene 284.000 millones de parametros en un unico fichero de 114,1 GB (frente a los 167 GB del original) y esta disenado para ejecutarse en equipos sin GPU dedicada: segun el autor, necesita solo 3,3 GB de memoria residente y lee del disco SSD los expertos que cada token requiere (258 de los 11.008 experts).
 
-El mecanismo es un offload de expertos a unidad de estado solido: solo 258 de los 11 008 expertos del MoE se cargan por token, de modo que el 3 % del modelo se mantiene en memoria y el resto se lee desde disco. La consecuencia practica es que la velocidad depende delalmacenamiento y del limite de memoria asignado, no de la potencia grafica, lo que cambia el perfil de coste frente a un despliegue convencional.
+La relevancia reside en el mecanismo de offload a SSD: cada token activa aproximadamente el 3 % del modelo, de modo que la memoria necesaria no depende del tamano total del fichero y la velocidad depende del disco y del limite de memoria configurado. Es un artefacto de investigacion/experimentacion practica para maquinas con poca RAM, no un sustituto del modelo original: los pesos estan redondeados y ajustados de nuevo por el compresor de ZeroDRAM, lo que introduce divergencia respecto al original (0,064 de divergencia media, con mayor perdida en idiomas distintos del ingles y conocimiento enciclopedico).
 
-Es relevante porque demuestra que un modelo MoE de clase frontier con 284B de parametros puede caber en un portatil o en un servidor sin acelerador, con el coste de latencia inherente al acceso a disco y la limitacion de que el formato de pesos solo es compatible con este runtime.
+El modelo base DeepSeek-V4-Flash-0731 es un MoE con 11.008 expertos y ventana de contexto no detallada en la informacion disponible; esta variante solo soporta ingles y chino, tiene licencia MIT y funciona exclusivamente con ZeroDRAM 3.0 o superior.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mezcla de expertos) sobre transformer; 11 008 expertos, 258 activos por token |
-| Parametros totales | 284 000 millones (284B) |
-| Parametros activos | no disponible en valor absoluto (3 % del modelo por token; la model card solo indica el numero de expertos activos por token) |
+| Arquitectura | MoE (Transformer con mezcla de expertos); 11.008 expertos, 258 activos por token |
+| Parametros totales | 284.000 millones (pesos descomprimidos); fichero empaquetado de 114,1 GB |
+| Parametros activos | 258 de 11.008 expertos por token (aprox. 3 % del modelo) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible como cuantizaciones estandar; el modelo se distribuye como un unico archivo .zdram de 114 GB generado con el compresor de ZeroDRAM |
-| Idiomas soportados | ingles (en) y chino (zh) |
+| Tipos de cuantizacion | Cuantizacion propietaria del compresor ZeroDRAM (formato .zdram); no soporta GGUF ni safetensors |
+| Idiomas soportados | en, zh |
 | Licencia | MIT |
-| Formato de pesos | .zdram (formato propietario de ZeroDRAM, version 3.0 o superior); no compatible con safetensors, GGUF ni Transformers |
+| Formato de pesos | .zdram (unico fichero de 114 GB, SHA-256: 1bc80f5fd0492c5201f528b19c51c129c66f63e767b4fbc195a08f79705a5321) |
 
 ## Arquitectura y entrenamiento
 
-El modelo original es un transformer con arquitectura de mezcla de expertos. La ficha indica que hay 11 008 expertos y que cada token activa 258 de ellos, aproximadamente el 3 % del total, lo que mantiene el coste computacional por token muy por debajo del que implicaria un modelo denso de 284B. El resto de componentes (atencion y capas compartidas) se mantiene en memoria de forma permanente, con una necesidad base de 3,3 GB frente a los 24 GB recomendados para cachear expertos.
+El modelo es una derivacion cuantizada (base_model_relation: quantized) de deepseek-ai/DeepSeek-V4-Flash-0731, un modelo de mezcla de expertos con 284.000 millones de parametros y 11.008 experts, de los que 258 se activan por token. No se ha realizado entrenamiento nuevo: los pesos originales fueron redondeados y ajustados de nuevo en una sola pasada por el compresor de ZeroDRAM (directorio `large` del repositorio) para reducir el fichero de 167 GB a 114 GB. La informacion disponible no detalla numero de tokens de entrenamiento, composicion del dataset ni si el modelo base uso RLHF, DPO u otras tecnicas de alineacion.
 
-El proceso de este archivo concreto consiste en redondeo de los pesos originales y un ajuste posterior realizado por el compresor de ZeroDRAM, descrito en el directorio `large` del repositorio. La model card indica que el resultado se aleja numericamente del original: una divergencia de 0,064 en probabilidades predichas y 83,1 % de acierto en 498 preguntas de MMLU sin modo de razonamiento, frente a 84,9 % del modelo original. La divergencia es menor en chat, codigo, matematicas y razonamiento (0,012 a 0,017) y mayor en idiomas distintos del ingles y conocimiento enciclopedico (0,18). No hay datos en la ficha sobre el dataset de entrenamiento original, el numero de tokens ni sobre procesos como RLHF o DPO.
+La innovacion tecnica de esta variante no esta en la arquitectura del modelo sino en el sistema de ejecucion: ZeroDRAM mantiene en memoria un nucleo compartido de 3,3 GB (pesos comunes a todos los tokens) y solicita bajo demanda los expertos del SSD cuando un token los necesita. Cada experto no residente en memoria implica una lectura de disco de aproximadamente 10 MB, por lo que el rendimiento escala con la velocidad del dispositivo de almacenamiento y con el parametro `--memory` (limite de memoria en MB para todo el proceso), que afecta a la velocidad pero, segun el autor, no a la respuesta. El modelo soporta un modo de razonamiento opt-in activable con `--think` o mediante boton en la interfaz de chat.
 
 ## Capacidades
 
-- Generacion de texto conversacional, con modo chat disponible en la aplicacion de escritorio para Mac, en terminal y en una pagina web local con interfaz compatible con la API de OpenAI.
-- Razonamiento opcional mediante etiquetas think, activado con el flag `--think` o con un boton en la pagina de chat.
-- Generacion de codigo y matemeticas, con divergencia baja respecto al original en estas categorias (0,012 a 0,017).
-- Capacidad multilingue limitada a ingles y chino.
-- Servidor local tipo OpenAI (`serve deepseek-v4-flash --open`) para integrar el modelo en otras aplicaciones.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada, mas alla del modo de razonamiento bajo demanda.
-- Vision y audio: no disponibles.
+- Generacion de texto y conversacion multi-turno en ingles y chino.
+- Razonamiento: dispone de modo de pensamiento opt-in (`--think`), desactivado por defecto para responder de inmediato.
+- Programacion y matematicas: el autor reporta que la divergencia respecto al original es menor en chats, codigo, matematicas y razonamiento (0,012 a 0,017).
+- Integracion tipo OpenAI: el subcomando `serve` expone una pagina de chat y una interfaz estilo OpenAI para otros programas.
+- Ejecucion en CPU sin GPU con offload de expertos a SSD.
+- No se documenta soporte de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente de chat local en portatil: con un limite de memoria de 24 GB el modelo funciona sin GPU y genera respuestas en torno a 0,75 segundos por token en una maquina de pruebas; sirve para desarrollo individual sin suscripcion a API.
-- Evaluacion de modelos frontier en entornos sin acelerador: permite probar un modelo MoE de 284B en un servidor con RAM abundante y SSD rapido, por ejemplo para comparar respuestas antes de desplegar la version original.
-- Generacion de codigo asistida en el portatil: el modelo conserva una divergencia baja frente al original en codigo y matematicas, por lo que su uso asistencial en el IDE sobre ficheros individuales es razonable cuando no se necesita latencia alta.
-- Razonamiento con el modo think activado: util para depurar problemas en los que interesa revisar la traza de razonamiento, con la advertencia de que la velocidad cae al no tener todos los expertos en memoria.
-- Experimentacion en investigacion sobre compresion y offload de modelos MoE: el archivo es un objeto de estudio directo para medir el efecto del redondeo y del ajuste del compresor sobre la calidad.
-- Servicio interno de bajo trafico con interfaz OpenAI: `serve` expone una API compatible con clientes OpenAI, adecuada para herramientas internas con volumen reducido que toleren segundos por token.
+- Experimentacion con modelos de gran escala en portatiles: un MacBook Air M4 con 16 GB de RAM puede ejecutar el modelo con un limite de 8 GB a 0,7-0,8 s/token, lo que lo hace adecuado para pruebas exploratorias de razonamiento y generacion en equipos sin GPU dedicada.
+- Evaluacion comparativa de tecnicas de compresion: el fichero incluye una tabla de divergencia y MMLU (83,1 % frente a 84,9 % del original), por lo que sirve como material para medir el impacto de la cuantizacion en distintas tareas.
+- Chat local por linea de comandos o via navegador: los subcomandos `chat` y `serve --open` permiten usar el modelo como asistente conversacional privado con una interfaz estilo OpenAI para clientes externos.
+- Investigacion sobre offload a disco: el modelo es un banco de pruebas para estudiar la relacion entre ancho de banda de SSD, limite de memoria y latencia, con datos publicados para distintos limites (4 GB, 8 GB, 24 GB y 100 GB).
+- Generacion de codigo y problemas matematicos en entornos aislados: dado que la degradacion en codigo y matematicas es la menor (0,012-0,017), puede usarse en tareas offline de generacion de scripts sin conexion.
+- Pruebas de razonamiento con el modo `--think`: el modo de pensamiento permite evaluar capacidades de razonamiento paso a paso en maquinas con poca memoria, asumiendo latencias mayores.
 
 ## Benchmarks y rendimiento
 
-La model card incluye resultados comparativos con el modelo original, medidos sobre textos no usados en el proceso de compresion.
+El autor publica dos tipos de medicion en la model card: divergencia de probabilidades respecto al original y aciertos en 498 preguntas de MMLU sin modo de pensamiento.
 
-| Metrica | Original (167 GB) | Esta ficha (114 GB) |
+| Modelo | Tamano | Divergencia | MMLU (498 preguntas) |
+|---|---|---|---|
+| Original (DeepSeek-V4-Flash-0731) | 167 GB | 0 | 84,9 % |
+| Este fichero | 114 GB | 0,064 | 83,1 % |
+
+Desglose por tipo de tarea (divergencia): 0,012 a 0,017 en chats, programacion, matematicas y razonamiento; 0,18 en idiomas distintos del ingles y en conocimiento enciclopedico.
+
+Rendimiento en tiempo por token segun el limite de memoria y la maquina:
+
+| Limite | Segundos por token | Maquina |
 |---|---|---|
-| Divergencia frente al original | 0 | 0,064 |
-| Acierto en MMLU (498 preguntas, sin razonamiento) | 84,9 % | 83,1 % |
-| Divergencia en chat, codigo, matematicas y razonamiento | no disponible en detalle | 0,012 a 0,017 |
-| Divergencia en idiomas distintos del ingles y conocimiento enciclopedico | no disponible en detalle | 0,18 |
+| 8 GB | 0,7-0,8 | MacBook Air M4, 16 GB, SSD interno |
+| 4 GB | 4,2 | AMD EPYC, maquina virtual, disco lento (250 MB/s) |
+| 8 GB | 3,6 | AMD EPYC, maquina virtual, disco lento |
+| 24 GB | 0,75 | Intel Xeon, maquina virtual, prompts y tokens sueltos mezclados |
+| 100 GB | 0,23 | Intel Xeon, maquina virtual, prompts y tokens sueltos mezclados |
 
-Rendimiento de inferencia medido en una maquina virtual con Intel Xeon, con prompts y tokens individuales mezclados:
-
-| Limite de memoria | Segundos por token |
-|---|---|
-| 24 GB | 0,75 |
-| 100 GB | 0,23 |
-
-No se han publicado resultados de benchmarks adicionales en la informacion disponible.
+No se han publicado resultados de benchmarks adicionales (HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria: minimo obligatorio de 3,3 GB para los componentes compartidos, mas los expertos que se mantengan en cache; la model card recomienda 24 GB para uso practico.
-- GPU: no se requiere ninguna; el modelo esta disenado para ejecutarse sin tarjeta grafica. No hay datos de rendimiento con GPU.
-- Almacenamiento: el archivo de 114 GB debe residir en un SSD rapido interno a la maquina; cada experto ausente de memoria implica una lectura de 10 MB, y la model card advierte de varios segundos por token si la memoria es escasa.
-- Hardware ya medido: maquina virtual con Intel Xeon, 0,75 s/token con 24 GB y 0,23 s/token con 100 GB. El rendimiento en Apple Silicon y con menos de 24 GB no ha sido medido.
-- Plataformas: aplicacion de escritorio para Mac con descarga integrada; terminal en Mac y Linux mediante `build.sh` y el script `zerodram`.
-- Despliegue servidor: modo `serve` con interfaz compatible con OpenAI. No compatible con vLLM, llama.cpp, Ollama, TGI ni Transformers.
+- Memoria minima: 3,3 GB residentes siempre; el resto de expertos se leen del SSD cuando un token los necesita (aprox. 10 MB por experto no residente).
+- VRAM: no requiere GPU; funciona en CPU.
+- GPU recomendadas: no aplica; el runtime ZeroDRAM esta orientado a CPU con SSD. No se menciona aceleracion por GPU en la documentacion disponible.
+- Equipos probados por el autor: MacBook Air M4 (16 GB, SSD interno), maquinas virtuales con AMD EPYC y con Intel Xeon.
+- Almacenamiento: es imprescindible un SSD rapido dentro del equipo; con disco de 250 MB/s la latencia sube a 4,2 s/token con 4 GB de limite.
+- Opciones de despliegue: exclusivamente ZeroDRAM 3.0 o superior (CLI `zerodram get/chat/serve`, app para Mac con descarga automatica). No funciona con llama.cpp, Ollama, vLLM, TGI ni Transformers.
+- Latencia observada: de 0,23 s/token (100 GB de limite en Xeon) a 4,2 s/token (4 GB en EPYC con disco lento).
+- Throughput: no disponible de forma explicita; se deduce de los segundos por token publicados.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Dozy (esta ficha) | 284B totales, 258 expertos activos por token | no disponible | MMLU 83,1 %; 0,75 s/token con 24 GB | MIT | Solo con ZeroDRAM 3.0+ |
-| deepseek-ai/DeepSeek-V4-Flash-0731 (original) | 284B | no disponible | MMLU 84,9 % | MIT | Pesos originales, 167 GB, ejecutables con runtimes habituales |
-| dgjy/Qwen3-30B-A3B-Instruct-2507-ZeroDRAM | 30B | no disponible | no disponible | no disponible | Solo con ZeroDRAM; recomendado por la ficha para respuestas rapidas |
+| DeepSeek-V4-Flash-0731 (original) | 284.000 M (MoE, 11.008 expertos) | no disponible | MMLU 84,9 % en 498 preguntas | MIT | Hugging Face |
+| Este fichero (ZeroDRAM) | 284.000 M empaquetados en 114 GB | no disponible | MMLU 83,1 %; divergencia 0,064 | MIT | Hugging Face + ZeroDRAM |
+| Qwen3 30B A3B Instruct 2507 ZeroDRAM | 30.000 M (MoE, 3.000 M activos) | no disponible | no disponible | no disponible | Hugging Face, mismo runtime |
 
-La ficha indica que el original ocupa 167 GB y que esta version reduce a 114 GB con una perdida de 0,064 de divergencia y 1,8 puntos de exactitud en MMLU. Para entornos con poca memoria, la misma ficha recomienda el modelo de 30B de la misma coleccion frente a este de 284B, por latencia.
+El autor recomienda Qwen3 30B A3B Instruct 2507 ZeroDRAM cuando se prioriza velocidad en un ordenador pequeno; no se aportan datos numericos de comparacion para ese modelo en la informacion disponible. No se identifican otros modelos comparables en la misma categoria (MoE de gran escala con offload a SSD) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los pesos no son los originales: han pasado por redondeo y reajuste con el compresor de ZeroDRAM, por lo que las respuestas difieren del modelo de DeepSeek. La divergencia alcanza 0,18 en conocimiento enciclopedico y en idiomas distintos del ingles.
-- Solo funciona con ZeroDRAM 3.0 o superior. No es compatible con llama.cpp, Transformers ni otros runtimes, lo que ata el modelo a un proyecto mantenido por un único autor.
-- La compresion no esta revisada ni avalada por DeepSeek; esta nota lo hace constar explicitamente.
-- La latencia en escenarios de poca memoria es alta, con varios segundos por token cuando el archivo no cabe en cache, y el rendimiento en Apple Silicon o con menos de 24 GB no se ha medido.
-- El soporte de idiomas se restringe a ingles y chino; no hay datos de rendimiento en castellano.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de uso en produccion.
-- La licencia MIT se corresponde con la del modelo original; no se detallan restricciones adicionales en la ficha.
-- El SHA-256 del archivo (`1bc80f5fd0492c5201f528b19c51c129c66f63e767b4fbc195a08f79705a5321`) debe verificarse tras la descarga por el tamano y momento de la publicacion.
+- No son los pesos originales: el redondeo y reajuste del compresor cambia las respuestas; la divergencia media es 0,064 y alcanza 0,18 en conocimiento enciclopedico e idiomas distintos del ingles.
+- Exclusividad de runtime: solo funciona con ZeroDRAM 3.0 o superior; no es compatible con llama.cpp, Transformers, Ollama ni otros frameworks.
+- Velocidad dependiente del disco: con 4 GB de limite y disco de 250 MB/s la latencia es de 4,2 s/token, lo que invalida usos interactivos en configuraciones debiles.
+- Idiomas: solo ingles y chino; el castellano no figura entre los idiomas soportados y la perdida de calidad en idiomas distintos del ingles es la mayor reportada.
+- Riesgo de alucinacion: no se documenta una evaluacion de alucinacion especifica; el descenso de 1,8 puntos en MMLU y la mayor divergencia en conocimiento enciclopedico sugieren cautela en tareas de hechos.
+- Contexto: la longitud maxima de contexto no esta publicada; no debe asumirse la del modelo original sin verificacion.
+- Uso comercial: la licencia MIT permite uso comercial, pero el artefacto no esta fabricado ni verificado por DeepSeek y las mediciones provienen unicamente del autor.
+- Sin datos de seguridad ni alineacion: no se informa de filtros, evaluaciones de sesgo ni moderacion en esta variante.
+- Un unico fichero de 114 GB: es necesario espacio en disco y verificacion de integridad con el SHA-256 indicado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/dgjy/DeepSeek-V4-Flash-0731-ZeroDRAM
+- Hugging Face: https://huggingface.co/dgjy/DeepSeek-V4-Flash-0731-ZeroDRAM
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-0731
 - Repositorio ZeroDRAM: https://github.com/andreaaaaaaaaa11111/ZeroDRAM
+- Resultados detallados: https://github.com/andreaaaaaaaaa11111/ZeroDRAM/blob/main/docs/results.md#deepseek-v4-flash
 - Compresor de ZeroDRAM: https://github.com/andreaaaaaaaaa11111/ZeroDRAM/tree/main/large
-- Resultados de evaluacion: https://github.com/andreaaaaaaaaa11111/ZeroDRAM/blob/main/docs/results.md#deepseek-v4-flash
-- Descarga de la aplicacion para Mac: https://github.com/andreaaaaaaaaa11111/ZeroDRAM/releases/latest/download/ZeroDRAM-mac.zip
-- Modelo recomendado para poca memoria: https://huggingface.co/dgjy/Qwen3-30B-A3B-Instruct-2507-ZeroDRAM
+- App para Mac: https://github.com/andreaaaaaaaaa11111/ZeroDRAM/releases/latest/download/ZeroDRAM-mac.zip
+- Alternativa recomendada para equipos pequenos: https://huggingface.co/dgjy/Qwen3-30B-A3B-Instruct-2507-ZeroDRAM

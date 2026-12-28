@@ -2,91 +2,97 @@
 
 ## Resumen
 
-NVIDIA-Nemotron-Labs-Dory2.0-4B es un modelo de generacion de texto de 4.000 millones de parametros desarrollado por NVIDIA Labs, publicado en formato BF16 y redistribuido por la comunidad litert-community como una version cuantizada a int4 para el runtime LiteRT-LM de Google. El modelo resuelve tareas de generacion de texto y razonamiento en ingles con un modo de pensamiento ("thinking") activado por defecto, que puede desactivarse mediante un interruptor de control.
+NVIDIA-Nemotron-Labs-Dory2.0-4B es un modelo de generacion de texto de 4.000 millones de parametros desarrollado por NVIDIA Labs, distribuido en formato LiteRT-LM por la comunidad `litert-community` para su ejecucion con el runtime LiteRT-LM de Google. Esta ficha corresponde a la variante cuantizada a int4 del modelo base `nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16`, empaquetada en un unico archivo `.litertlm` de 2,3 GB con soporte para backend GPU y CPU.
 
-La version empaquetada en este repositorio ocupa 2,3 GB y esta disenada para ejecutarse en GPU de Apple Silicon (con backend GPU por defecto en macOS) y en CPU en Linux, lo que la hace adecuada para inferencia local en dispositivos de consumo. La arquitectura subyacente es un transformer de 4B parametros con una innovacion destacable: el archivo ejecuta las capas intermedias del modelo dos veces por cada token, una tecnica de computo recurrente que NVIDIA recomienda como configuracion inicial.
+El modelo resuelve la necesidad de ejecutar un LLM de 4B con modo razonamiento (thinking) en portatiles con Apple silicon y dispositivos moviles Android, sin depender de CUDA ni de infraestructura en la nube. La variante LiteRT-LM limita la ventana de contexto a 4.096 tokens compartidos entre pregunta, pensamiento y respuesta, y reduce el alcance idiomatico a ingles. Es relevante ahora porque LiteRT-LM 0.21.0 permite inferencia local con aceleracion GPU en Apple M5 Max a 1.351 tokens/s de prefill y 112,1 tokens/s de decodificacion, con 3,5 GB de memoria.
 
-La relevancia de esta publicacion radica en que permite ejecutar un modelo de razonamiento de NVIDIA en hardware de consumo sin GPU dedicada, con contexto de 4.096 tokens en el runtime LiteRT-LM, mientras que la version original de NVIDIA soporta hasta 256K tokens mediante vLLM en GPU NVIDIA.
+El modelo implementa una innovacion destacable: repetir sus capas intermedias dos veces por cada token, un mecanismo de profundidad recurrente que NVIDIA recomienda como configuracion inicial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (capas intermedias ejecutadas dos veces por token) |
-| Parametros totales | 4B |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4.096 tokens en LiteRT-LM; hasta 256K en la version original con vLLM |
-| Tipos de cuantizacion | int4 (version LiteRT-LM); BF16 en el modelo base |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | no disponible (se confirma repeticion de capas intermedias dos veces por token) |
+| Parametros totales | 4B (4.000 millones) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 4096 tokens en la variante LiteRT-LM (el original admite hasta 256K con vLLM) |
+| Tipos de cuantizacion | int4 (archivo `.litertlm`) |
+| Idiomas soportados | ingles |
 | Licencia | openmdw-1.1 |
-| Formato de pesos | litertlm (LiteRT-LM); BF16 en el modelo base |
+| Formato de pesos | LiteRT-LM (`.litertlm`), archivo int4 de 2,3 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de 4.000 millones de parametros de NVIDIA Labs, del que no se dispone de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La innovacion tecnica documentada en esta version es la ejecucion repetida de las capas intermedias: el archivo LiteRT-LM ejecuta las capas centrales del modelo dos veces por cada token, configuracion que NVIDIA recomienda como punto de partida.
+El modelo es una variante de NVIDIA Nemotron Labs Dory2.0 de 4.000 millones de parametros. La model card confirma una innovacion concreta: el archivo LiteRT-LM ejecuta las capas intermedias del modelo dos veces por cada token, siguiendo la recomendacion de NVIDIA como punto de partida. No se especifica en la informacion disponible si la arquitectura base es transformer denso, MoE, SSM hibrida u otra, ni el numero de capas o dimensiones.
 
-La version redistribuida por litert-community es una cuantizacion int4 del modelo BF16 original, empaquetada con el manifiesto de LiteRT-LM (schema 0.1.6). El runtime aplica por defecto top_k=1 (decodificacion greedy) y un limite de 4.096 tokens por conversacion, que incluye la pregunta, el pensamiento y la respuesta. NVIDIA recomienda sampling con temperatura 1.0 y top-p 0.95, aunque esta configuracion no se ha probado con este archivo.
+No se han publicado en la informacion disponible datos sobre volumen de tokens de entrenamiento, composicion del dataset, ni si se aplico RLHF, DPO u otras tecnicas de alineamiento. La model card tampoco describe metodos de decodificacion especulativa, atencion lineal u otras optimizaciones aparte de la repeticion de capas.
 
 ## Capacidades
 
-- Generacion de texto en ingles con modo de razonamiento ("thinking") activado por defecto y desactivable mediante interruptor.
-- Razonamiento matematico basico y resolucion de problemas aritmeticos (el ejemplo de la model card resuelve un calculo de duracion de viaje).
-- Soporte de conversaciones multi-turno mediante llamadas repetidas a `send_message_stream` dentro del mismo bloque de contexto.
-- Soporte de tool calling / function calling: se pueden pasar funciones de Python a `create_conversation`.
-- Capacidad de agentes y razonamiento multi-paso a traves del modo de pensamiento, con presupuesto de tokens configurable (por defecto 1.024 tokens de pensamiento en el ejemplo).
-- Capacidades multilingues: solo ingles.
-- Vision: no soportada.
-- Audio: no soportada.
+- Generacion de texto en ingles con modo razonamiento activable o desactivable mediante control de tipo switch.
+- Modo thinking: el modelo piensa antes de responder por defecto, con presupuesto configurable de tokens de pensamiento (por ejemplo, 1.024 tokens en el script de ejemplo para reservar espacio a la respuesta).
+- Decodificacion greedy configurada por defecto (`top_k=1`) en el manifiesto.
+- Ejecucion en backend GPU y CPU segun la plataforma.
+- No soporta vision.
+- No soporta audio.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso mas alla del modo thinking.
+- Capacidades multilingues limitadas al ingles: la model card advierte que en arabe, coreano y aleman el archivo es menos preciso que el original de NVIDIA, especialmente en arabe.
 
 ## Casos de uso
 
-- **Asistente local en Mac Apple Silicon**: el modelo se ejecuta en la GPU de un Mac con backend GPU por defecto, con un uso de memoria de 3,5 GB en un Apple M5 Max. Es adecuado para asistentes de escritorio que no envian datos a la nube.
-- **Inferencia en movil Android**: la model card documenta ejecucion correcta con el programa C++ `litert_lm_advanced_main` en GPU de Galaxy S26 (Snapdragon SM8850) y Pixel 9 Pro, lo que permite integrar un asistente de texto en aplicaciones Android.
-- **Resolucion de problemas aritmeticos y de logica**: el modo de pensamiento permite descomponer problemas en pasos intermedios antes de dar la respuesta, como demuestra el ejemplo del calculo de duracion de un viaje.
-- **Chatbots de atencion al cliente en ingles**: el soporte de conversaciones multi-turno y tool calling permite gestionar dialogos con acceso a funciones externas, aunque limitado a 4.096 tokens por conversacion en LiteRT-LM.
-- **Pipelines de agentes con herramientas**: la posibilidad de pasar funciones de Python a `create_conversation` permite construir agentes que invocan APIs o funciones locales en un entorno de escritorio o servidor Linux con CPU.
-- **Prototipado y evaluacion de modelos de razonamiento en local**: al ser un archivo de 2,3 GB ejecutable con `litert-lm==0.21.0` y Python 3.11+, sirve para probar tecnicas de razonamiento con presupuesto de tokens de pensamiento sin necesidad de GPU NVIDIA.
-- **Despliegue en servidores Linux sin GPU**: el backend CPU esta soportado en Linux x86-64, lo que permite ejecutar el modelo en entornos sin acelerador dedicado, aunque con latencias mayores.
+- Asistente local en portatil Apple silicon: el modelo corre en GPU de un Mac con Apple M5 Max y 64 GB, con 1.351 tokens/s de lectura de prompt y 112,1 tokens/s de escritura, adecuado para chat interactivo sin envio de datos a la nube.
+- Aplicaciones Android on-device: funciona en las GPU de un Galaxy S26 (Snapdragon SM8850, Android 16) y un Pixel 9 Pro (Android 15) usando el programa C++ `litert_lm_advanced_main` con thinking desactivado, para asistentes embebidos en movilidad.
+- Procesamiento local de preguntas con razonamiento: el modo thinking con presupuesto de 1.024 tokens permite tareas que requieren cadena de pensamiento en un formato compacto de 4.096 tokens totales.
+- Prototipado rapido en Linux x86-64 sin GPU: la variante funciona en CPU en Linux, util para pruebas de integracion y validacion de pipelines LiteRT-LM antes de desplegar en dispositivo.
+- Educacion y demos offline: el archivo int4 de 2,3 GB se distribuye por `hf download` y se ejecuta con un script de unas decenas de lineas, apto para talleres y demostraciones sin conectividad.
+- Evaluacion de cuantizacion: util como referencia para medir perdida de calidad int4 frente al modelo BF16 original de NVIDIA en tareas en ingles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
-Los unicos datos de rendimiento documentados son mediciones de inferencia en un Apple M5 Max con 64 GB: lectura de un prompt de 1.024 tokens a 1.350 tokens por segundo, generacion de respuesta a 111,8 tokens por segundo y uso de memoria de 3,5 GB. La model card indica que la velocidad aun se esta ajustando.
+Los unicos datos de rendimiento son de latencia y memoria en hardware concreto:
+
+| Metrica | Valor | Condiciones |
+|---|---|---|
+| Lectura de prompt | 1351 tokens/s | Apple M5 Max 64 GB, GPU, prompt de 1024 tokens |
+| Escritura de respuesta | 112,1 tokens/s | Apple M5 Max 64 GB, GPU |
+| Memoria usada | 3,5 GB | Apple M5 Max 64 GB, GPU |
+| Tiempo por token | aproximadamente 8,9 ms | derivado de 112,1 tokens/s |
 
 ## Requisitos de hardware
 
-- **VRAM / memoria estimada**: 3,5 GB de memoria en Apple M5 Max con el archivo int4 de 2,3 GB.
-- **GPU recomendadas**: Apple M5 Max (64 GB) con backend GPU en macOS; GPU de Galaxy S26 (Snapdragon SM8850) y Pixel 9 Pro documentadas para ejecucion con `litert_lm_advanced_main`.
-- **CPU**: Linux x86-64 soportado con backend CPU (la model card advierte que puede tardar varios minutos).
-- **Consumer GPU**: si, en Apple Silicon; no se han probado otras Mac, otras telefonos, GPU Linux ni Windows.
-- **Opciones de despliegue**: LiteRT-LM 0.21.0 (runtime principal, con backends GPU y CPU); la version original BF16 de NVIDIA soporta vLLM en GPU NVIDIA con contexto de hasta 256K tokens.
-- **Latencia y throughput**: 1.350 tokens/s de lectura de prompt y 111,8 tokens/s de generacion en Apple M5 Max (GPU).
+- VRAM o memoria estimada: 3,5 GB en el arranque medido en Apple M5 Max con backend GPU; el archivo pesa 2,3 GB en disco.
+- GPU recomendadas: Apple silicon de la clase M5 Max con 64 GB (unica configuracion Apple probada y recomendada por el autor); GPU Snapdragon SM8850 (Galaxy S26) y Pixel 9 Pro (Android 15) probadas con `litert_lm_advanced_main` para dos preguntas cortas sin thinking.
+- CPU: funciona en CPU de Apple M5 Max y en CPU de Linux x86-64.
+- Cabe en GPU consumer: si, en Apple silicon de gama alta; no se han probado otras Macs, otros telefonos, GPU Linux ni Windows.
+- Opciones de despliegue: LiteRT-LM 0.21.0 o superior con `pip install litert-lm==0.21.0 huggingface_hub`; ejecucion mediante `litert-lm run --from-huggingface-repo` o carga del archivo en cache de Hugging Face. La model card recomienda usar el original de NVIDIA con vLLM en GPU NVIDIA para contextos mayores de 4.096 tokens o para idiomas distintos del ingles.
+- Latencia y throughput: 1.351 tokens/s de prefill y 112,1 tokens/s de decodificacion en Apple M5 Max (GPU); el autor indica que la velocidad aun se esta ajustando.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. La unica referencia disponible es el modelo base `nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16`, del que esta version es una cuantizacion int4 para LiteRT-LM.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NVIDIA-Nemotron-Labs-Dory2.0-4B (LiteRT-LM int4) | 4B | 4096 (en esta variante) | ingles | openmdw-1.1 | Hugging Face, litert-community |
+| NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16 (original) | 4B | hasta 256K con vLLM | no disponible | openmdw-1.1 (segun el modelo base) | Hugging Face, nvidia |
+| Otros modelos de 4B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| NVIDIA-Nemotron-Labs-Dory2.0-4B (LiteRT-LM int4) | 4B | 4.096 (LiteRT-LM) | openmdw-1.1 | litertlm |
-| NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16 | 4B | hasta 256K (vLLM) | openmdw-1.1 | BF16 |
+La comparativa con alternativas de terceros no esta disponible en la informacion proporcionada. Frente al BF16 original de NVIDIA, la variante LiteRT-LM reduce el tamano a 2,3 GB en int4, restringe el contexto a 4.096 tokens y muestra peor precision en arabe, coreano y aleman.
 
 ## Limitaciones y advertencias
 
-- **Solo ingles**: el modelo no soporta otros idiomas segun la model card.
-- **Contexto reducido en LiteRT-LM**: 4.096 tokens compartidos entre pregunta, pensamiento y respuesta; para textos mas largos hay que usar la version original de NVIDIA con vLLM.
-- **Riesgo de alucinacion**: no se documentan evaluaciones de fidelidad; el modo de pensamiento puede consumir hasta 1.024 tokens antes de responder, lo que reduce el espacio disponible para la respuesta.
-- **Cortes de pensamiento**: LiteRT-LM no indica cuando corta un pensamiento, por lo que el conteo de tokens puede ser impreciso.
-- **Sampling no probado**: la configuracion recomendada por NVIDIA (temperatura 1.0, top-p 0.95) no se ha probado con este archivo; el runtime usa top_k=1 por defecto.
-- **Cobertura de plataformas limitada**: solo se ha probado en Apple M5 Max (macOS), CPU Linux x86-64 y dos telefonos Android; no se han probado otras Mac, GPU Linux ni Windows.
-- **Cache de GPU desactivada**: el ejemplo recomienda `cache_dir=":nocache"` porque la reutilizacion de cache no se ha probado en Mac.
-- **Licencia**: openmdw-1.1; es necesario revisar los terminos en https://openmdw.ai/license/1-1/ para uso comercial.
-- **Sin benchmarks publicados**: no hay datos de MMLU, HumanEval, GSM8K ni similares en la informacion disponible.
+- Sesgos: no se documentan sesgos especificos en la informacion disponible.
+- Alucinacion: el modo thinking esta activo por defecto y consume tokens del presupuesto compartido de 4.096; LiteRT-LM no informa cuando trunca un pensamiento, por lo que el script de ejemplo recontabiliza tokens manualmente.
+- Contexto limitado: pregunta, pensamiento y respuesta comparten 4.096 tokens; para textos mas largos hay que recurrir al modelo original con vLLM en GPU NVIDIA.
+- Idioma: solo ingles declarado; la model card advierte perdida de precision en arabe, coreano y aleman respecto al original.
+- Versionado del archivo: el 26 de diciembre de 2026 se reemplazo el archivo bajo el mismo nombre por una version mejorada; la primera version (sha256 `416d715d...`) puede perder el hilo en chino, japones o codigo C. La version actual tiene sha256 `606c0722...`. Si se descargo la anterior, hay que volver a ejecutar `hf download`, borrar `~/.litert-lm/cache/huggingface/` antes de relanzar `litert-lm run --from-huggingface-repo`, o eliminar descargas parciales para evitar mezclas de archivos.
+- Licencia: openmdw-1.1; revisar los terminos en https://openmdw.ai/license/1-1/ antes de uso comercial.
+- Plataformas no validadas: otras Macs, otros telefonos, GPU Linux y Windows no fueron probados; el autor indica que la velocidad aun esta en ajuste.
+- Uso de la cache GPU: el script de ejemplo desactiva la cache (`cache_dir=":nocache"`) porque reutilizarla no fue probado en Mac; las pruebas en Android se hicieron con thinking desactivado en dos preguntas cortas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/litert-community/NVIDIA-Nemotron-Labs-Dory2.0-4B
 - Modelo base BF16: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16
-- LiteRT-LM (repositorio): https://github.com/google-ai-edge/LiteRT-LM
-- Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
+- Repositorio LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
+- Licencia openmdw-1.1: https://openmdw.ai/license/1-1/

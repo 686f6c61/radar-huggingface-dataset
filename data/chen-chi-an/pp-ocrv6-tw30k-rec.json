@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Chen-Chi-An/PP-OCRv6-TW30K-Rec",
+  "slug": "chen-chi-an-pp-ocrv6-tw30k-rec",
+  "author": "Chen-Chi-An",
+  "url": "https://huggingface.co/Chen-Chi-An/PP-OCRv6-TW30K-Rec",
+  "created_at": "2026-12-28T03:00:11.000Z",
+  "updated_at": "2026-12-28T03:19:16.000Z",
+  "license": "all-rights-reserved-for-original-contributions",
+  "license_family": "unknown",
+  "pipeline_tag": "image-to-text",
+  "library": null,
+  "languages": [
+    "zh"
+  ],
+  "tags": [
+    "onnx",
+    "ocr",
+    "traditional-chinese",
+    "text-recognition",
+    "pp-ocrv6",
+    "paddleocr",
+    "image-to-text",
+    "zh",
+    "base_model:PaddlePaddle/PP-OCRv6_medium_rec",
+    "base_model:finetune:PaddlePaddle/PP-OCRv6_medium_rec",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 85325030,
+  "storage_human": "85 MB",
+  "context_length": null,
+  "base_model": "PaddlePaddle/PP-OCRv6_medium_rec",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

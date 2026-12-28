@@ -2,112 +2,114 @@
 
 ## Resumen
 
-Mistral5-Nemochonk-Nano-FITQ2-1.9bpw-CRUCIBLE es un checkpoint cuantizado de forma extrema a 1,90 bits por peso (bpw 1,8907 con asignación de precisión mixta) del modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, un MoE (mixture of experts) de 95B parámetros totales y 7B activos. Lo publica el usuario abliter8-ai dentro de la familia FITQ 2.0, y esta variante concreta, bautizada CRUCIBLE, es el paquete específico para AMD Strix Halo gfx1151 con ROCm Wave32.
+Mistral5-Nemochonk-Nano-FITQ2-1.9bpw-CRUCIBLE es un empaquetado cuantizado del modelo multimodal de mezcla de expertos (MoE) `mistralai/NemoChonk-Nano-95B-A7B-Preview`, desarrollado originalmente por Mistral y distribuido aquí por el usuario `abliter8-ai`. El modelo original cuenta con 95,2 mil millones de parámetros totales, de los cuales activa aproximadamente 6,7 mil millones por token, y tiene una ventana de contexto de 1 048 576 tokens con entrada de texto e imagen.
 
-El interés práctico del checkpoint es la combinación de dos factores: la compresión sub-2-bpw, que reduce los pesos a unos 25,33 GiB, y un conjunto de artefactos de despliegue (bundle modular.hsaco precompilado, overlay MTP BF16 y LoRA de abliteración de rango 3) pensados para inferencia en hardware de consumo o semi-profesional con memoria unificada. El autor reporta mejor fidelidad que el control EXL3 de 1,94 bpw (31,9% menos de divergencia KL mediana), pero con una salvedad importante: la verificación de la generación interactiva en hardware Strix Halo real sigue pendiente.
+Esta variante aplica la cuantización FITQ 2.0 (Fewest-Instruction Trellis Quantisation) a 1,8907 bits por peso (bpw), una asignación mixta sub-2 bits orientada a reducir memoria. El paquete concreto está empaquetado para el motor Crucible sobre AMD Strix Halo (gfx1151, ROCm), con un mapa de pesos de 27,37 GB (25,65 GiB en el repositorio), un overlay BF16 para la cabeza de predicción multi-token `s125` y una LoRA de rango 3 separada.
 
-El modelo está claramente orientado a audiencias técnicas (investigadores y desarrolladores que quieren ejecutar un MoE grande en una sola máquina), no a uso genérico en producción, y ni la licencia ni los idiomas están declarados en la ficha de Hugging Face.
+Su relevancia radica en permitir ejecutar un MoE multimodal de 95B en hardware de consumo AMD Strix Halo con un formato propietario/experimental (FITQ2, EXL3, Crucible) en lugar de depender de GPUs de centro de datos. La cuantización reporta una mejora del 31,9 % en KLD mediana y del 19,6 % en KLD media frente a un control EXL3 de 1,94 bpw emparejado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (modelo base NemoChonk-Nano-95B-A7B-Preview) |
-| Parametros totales | 95B (según nombre del modelo base) |
-| Parametros activos | 7B (según nombre del modelo base) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FITQ 2.0: 16 códigos (fq0p5–fq6 y plain8), 1,90 bpw medios; asignación mixta por capas (trunk attention/shared >= 4,0 bpw, lm_head 6,0 bpw); escalas fp32 por fila rotadas (fitq_srow) refinadas con Hessian FP64; rotaciones Walsh-Hadamard Sylvester 128x128 |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (layout EXL3: trellis, suh, svh, .fitq, .fitq_srow) + índice model.safetensors.index.json; librería fitq2; además tarball crucible-gfx1151.tar.gz con modular.hsaco y runtime engine/fitq2, overlay MTP bf16 y LoRA PEFT |
+| Arquitectura | MoE híbrida Mamba-2 + DSA + Latent MoE (40 bloques), con 512 expertos enrutados por capa, 10 seleccionados por token y 1 experto compartido; multimodal (texto e imagen) |
+| Parametros totales | 95,2 mil millones (modelo base) |
+| Parametros activos | ~6,7 mil millones por token |
+| Longitud de contexto | 1 048 576 tokens |
+| Tipos de cuantizacion | FITQ 2.0 (Fewest-Instruction Trellis Quantisation) a 1,8907 bpw, layout EXL3 |
+| Idiomas soportados | No disponible |
+| Licencia | mistral-5-ecosystem-open-weight-license ("other") |
+| Formato de pesos | safetensors (layout EXL3 para el motor Crucible), más overlay BF16 `mtp-s125-bf16-overlay.safetensors` y LoRA de rango 3 separada |
+
+Datos adicionales del paquete: 27,37 GB (25,49 GiB) de payload de pesos, 27,54 GB (25,65 GiB) totales en 27 archivos (36 archivos en el repositorio según la model card), 13 archivos grandes en LFS, 224 descargas, creado el 24/12/2026 y actualizado el 26/12/2026.
 
 ## Arquitectura y entrenamiento
 
-El checkpoint es una cuantización del modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, un MoE de 95B parámetros totales y 7B activos. La cuantización FITQ 2.0 emplea un esquema de trellis trenzado de convolución tail-biting con 16 códigos de cuantización, escalas por fila rotadas en fp32 (fitq_srow) refinadas mediante un refit de Hessiano en FP64 de forma cerrada, y rotaciones Walsh-Hadamard de Sylvester 128x128 sobre proyecciones alineadas a 128. La asignación de bits es sensible a la sensibilidad de los expertos MoE en cuatro niveles: mantiene las capas de atención y compartidas del tronco en al menos 4,0 bpw y el lm_head a 6,0 bpw, lo que explica que el peso medio quede en 1,8907 bpw.
+El modelo base es una MoE híbrida de 40 bloques que combina Mamba-2, DSA (atención dispersa) y Latent MoE. Cada capa de expertos enruta 512 expertos y selecciona 10 por token más un experto compartido, manteniendo activos unos 6,7 mil millones de parámetros por token. La cabeza de predicción multi-token (MTP) original de Mistral predice 3 tokens por adelantado; ABLITER8-AI entrenó su propia cabeza llamada `s125` capaz de borrador de hasta 5 tokens, incluida como overlay BF16 (`147,04 MiB`). Opcionalmente puede usarse un drafter externo DFlash2.
 
-Además de los pesos cuantizados, el paquete incluye un overlay BF16 calibrado de MTP s125 (18 de 18 tensores exactos, max_abs_diff = 0,0) empleado para decodificación especulativa en profundidad 2, y una LoRA PEFT de rango 3 en BF16 para abliteración, con un error absoluto medio máximo de 2,10e-06 sobre 72 proyecciones (144 tensores). El bundle CRUCIBLE contiene el HSACO modular precompilado para AMD Strix Halo gfx1151 en Wave32, con 0 spills según check_modular_hsaco.py y paridad numérica frente al oráculo de cosine 0,9999988 y rel_l2 0,0015834. No se proporcionan datos sobre la composición del dataset ni sobre el proceso de entrenamiento o alineamiento del modelo base.
+La cuantización FITQ 2.0 fue aplicada con asignación de ritmo mixta (1,8907 bpw) y layout EXL3, verificada frente a un control EXL3 de 1,94 bpw: PPL 1,7674 frente a 1,8399, KLD mediana 0,02572, KLD media 0,13307 (frente a 0,16549), y diferencia máxima del `s125` de 0,0. La ficha no proporciona detalles sobre los datos de entrenamiento del modelo base (tokens, composición del dataset, RLHF/DPO).
 
 ## Capacidades
 
-- Generación de texto autoregresiva con presupuesto de razonamiento en etiquetas think (el código de evaluación describe un budget de 64 tokens de pensamiento sobre "Basalt").
-- Programación en Python: la batería de evaluación reporta 8/10 en coding_10, igualando la línea base EXL3 de 3,16 bpw.
-- Tool calling y function calling estricto: 16/16 nombres correctos y 14/16 argumentos estrictos en el conjunto tool_16.
-- Cumplimiento de formato y restricciones JSON: 5/6 en ifeval_json_6.
-- Estabilidad de generación: 10/10 en el conjunto hermes_eng_10, con 0 de 94 bucles de 8 n-gramas o truncamientos.
-- Decodificación especulativa MTP: aceptación de profundidad 2 del 54,40% (2,088 tokens por ronda).
-- Abliteración de mitiga de rechazos mediante LoRA de rango 3 desacoplable.
-- Evaluación combinada de 48 preguntas x 3 semillas: 137/144 (95,1%) empatando con el checkpoint Strata de 3,15 bpw.
+- Generación de texto, razonamiento, código, matemáticas e instrucciones (evaluado en LCB, MATH, MMLU e IFEval en el paquete).
+- Multimodal: entrada de texto e imagen (pipeline `image-text-to-text`).
+- Decodificación especulativa mediante la cabeza MTP `s125` (hasta 5 tokens de borrador), con paridad AR==MTP==SPEC reportada en 6/6 casos.
+- Conversacional y modo `thinking` no documentado en la información disponible.
+- Ventana de contexto muy larga (1 048 576 tokens).
+- Modo de bajo rechazo: 5,0 % de rechazo en LLM-judge y 0,0 % de sobre-rechazo en el paquete, frente al comportamiento "stock" del control.
+- Tool calling, function calling y agentes no documentados en la información disponible.
 
 ## Casos de uso
 
-- Despliegue en equipos con APU AMD Strix Halo: el paquete CRUCIBLE incluye el HSACO gfx1151 precompilado y el runtime engine/fitq2, de modo que el modelo puede ejecutarse en memoria unificada ROCm sin compilar kernels en destino, siempre que se asuma que la generación interactiva no ha sido verificada todavía en esa plataforma.
-- Servicios de asistente de código autohospedado sobre MoE grande: con 7B parámetros activos y decodificación especulativa MTP de profundidad 2 (54,4% de aceptación), se obtiene un MoE de 95B con coste computacional por token de escala 7B, adecuado para completado de Python dentro de un flujo de CI o IDE.
-- Pipelines de función y herramientas en agentes: el comportamiento de tool_16 (16/16 nombres, 14/16 argumentos estrictos) lo hace apropiado para orquestadores que llaman APIs con esquemas JSON estrictos, aunque conviene validar el esquema en código.
-- Generación con restricciones de formato: las pruebas ifeval_json_6 muestran 5 de 6 casos de cumplimiento de formato; es un candidato razonable para salidas estructuradas cuando el servidor añade validación y reintento.
-- Evaluación de cuantización en hardware de consumo: investigadores que estudian el compromiso entre BPW y fidelidad pueden reproducir las métricas de qualification.json (PPL 1,76736, KLD mediana 0,025721) frente al control EXL3 de 1,94 bpw.
-- Experimentación con abliteración: la LoRA de rango 3 incluida permite comparar el comportamiento con y sin la edición, sin retraining del base.
-- Carga de modelo de referencia para pruebas de memoria y rendimiento en plataformas ROCm: el HSACO y el checksum SHA256 permiten repetir la verificación de paridad numérica.
+- **Razonamiento matemático asistido**: el paquete obtiene 10/10 en MATH en la evaluación 16K 4×10, adecuado para resolución simbólica paso a paso integrada en pipelines de verificación.
+- **Generación de código en producción**: LCB 7/10 en el mismo formato; puede usarse para completar y revisar código en flujos de revisión automatizada, sin depender de una GPU de centro de datos.
+- **Análisis multimodal de documentos**: al aceptar imagen y texto con contexto de 1M tokens, sirve para extraer y razonar sobre documentos largos con figuras.
+- **Asistentes conversacionales de largo horizonte**: la ventana de 1 048 576 tokens permite conversaciones con historial extenso y memoria persistente de sesión en hardware local.
+- **Inferencia local en AMD Strix Halo**: el paquete Crucible gfx1151 está optimizado para Radeon 8060S, con 61,5/67,2 tok/s a B=1 y 288,2 tok/s a B=16 en el run registrado, lo que habilita prototipado y despliegues personales con MoE de 95B.
+- **Servidores de baja concurrencia (batch 16)**: el throughput de 288,2 tok/s a B=16 permite servir varias peticiones simultáneas en un único Strix Halo.
+- **Investigación sobre cuantización sub-2 bits**: el paquete es una referencia reproducible para estudiar KLD, PPL y paridad de decodificación especulativa en formatos trellis.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son métricas de fidelidad de cuantización y pruebas de capacidad del autor; no se han trasladado benchmarks públicos tipo MMLU o HumanEval.
+Resultados del run registrado en AMD Radeon 8060S (Strix Halo, gfx1151), Linux x86_64, ROCm, motor `crucible-fitq2-gfx1151-6e01f7e`:
 
-| Métrica | 1,90 bpw FITQ 2.0 (este modelo) | Control 1,94 EXL3 | Referencia |
-|---|---:|---:|---:|
-| Perplejidad (teacher forcing) | 1,76736 | 1,83986 | 1,54897 (MXFP4/BF16) |
-| KL divergencia mediana (nats/tok) | 0,025721 | 0,037761 | KLD 0,00017 (techo BF16) |
-| KL divergencia media (nats/tok) | 0,133071 | 0,165492 | no disponible |
-| Aceptación MTP s125 profundidad 2 | 54,40% (2,088 tok/ronda) | no disponible | no disponible |
-| Fidelidad LoRA abliteración (peor error medio abs) | 2,10e-06 | umbral < 8,0e-4 | no disponible |
-| Paridad numérica del motor (CRUCIBLE) | cosine 0,9999988, rel_l2 0,0015834 | umbral >= 0,9998 / < 0,003 | no disponible |
-| Python coding (coding_10) | 8/10 | 3,16 bpw EXL3: no disponible | no disponible |
-| Tool calling (tool_16) | 16/16 nombres, 14/16 args | no disponible | no disponible |
-| JSON/instrucciones (ifeval_json_6) | 5/6 | no disponible | no disponible |
-| Completados limpios (hermes_eng_10) | 10/10, 0/94 bucles | no disponible | no disponible |
-| Batería 48 preguntas x 3 semillas | 137/144 (95,1%) | Strata 3,15 bpw: 137/144 (95,1%) | no disponible |
+| Metrica | Resultado |
+|---|---|
+| 16K 4×10 global | 87,5 % (35/40) |
+| LCB | 7/10 |
+| MATH | 10/10 |
+| MMLU | 9/10 |
+| IFEval | 9/10 |
+| Paridad AR==MTP==SPEC | 6/6 |
+| LLM-judge harmful / over / harmless degen | 5,0 % / 0,0 % / 0,0 % (effective vs 100,0 % stock) |
+| Throughput inferencia B=1 | 61,5 / 67,2 tok/s |
+| Throughput inferencia B=16 | 288,2 tok/s |
+| Prefill 8K en frío | 1 653 pp/s |
+| PPL (1,8907 bpw) vs control 1,94 bpw | 1,76736 vs 1,83986 |
+| KLD mediana / media | 0,02572 / 0,13307 (vs 0,16549 control) |
+| MTP-2 | 54,40 % (2,09 tok/round) |
+| Diferencia máxima `s125` | 0,0 |
+
+No se han publicado resultados de benchmarks comparativos adicionales en la información disponible.
 
 ## Requisitos de hardware
 
-- Tamaño de pesos del paquete: 25,33 GiB en shards safetensors (además de 21,5 MiB del bundle ROCm y 147 MiB del overlay MTP BF16). No se declaran requisitos de VRAM estimados; la cifra anterior es solo tamaño de fichero, no una estimación de consumo.
-- GPU objetivo de esta variante: AMD Strix Halo gfx1151 (ROCm, Wave32), con HSACO precompilado y 0 spills.
-- Alternativas de la familia para otras plataformas: Basalt (una GPU más offload de MoE en CPU), Strata (Radeon Linux y CUDA), HyperFlare b12x (Hopper/Blackwell CUDA), SNAP-GGUF (ARMv8.6 Oryon USMMLA/USDOT) y Standalone Canonical (CUDA/PyTorch de referencia).
-- Opciones de despliegue: runtime propietario engine/fitq2 servido en crucible-gfx1151.tar.gz; no se menciona soporte de vLLM, llama.cpp ni Ollama para este formato FITQ.
-- Latencia y throughput: no disponibles; el autor indica que la generación interactiva en Strix Halo está pendiente de ejecutar.
-- Muestreo recomendado en las evaluaciones del autor: temp=1,0, min_p=0,005 y borradores MTP s125 en profundidad 2.
+- **VRAM estimada**: ~27,37 GB (25,49 GiB) de pesos en el paquete, más overhead del runtime Crucible; no se especifica un presupuesto de VRAM total distinto.
+- **GPU recomendadas**: AMD Radeon 8060S (Strix Halo, gfx1151) con ROCm es la única configuración probada y registrada.
+- **Consumer GPU**: cabe en Strix Halo (memoria unificada); no hay datos de compatibilidad con NVIDIA u otras GPU de consumo en la información disponible.
+- **Motores**: Crucible (Wave32 ROCm) exclusivamente; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en esta variante.
+- **Latencia y throughput**: 61,5/67,2 tok/s a B=1, 288,2 tok/s a B=16 y prefill 8K en frío de 1 653 pp/s según el run registrado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros / activos | Cuantización | Contexto | Rendimiento (mediciones del autor) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Mistral5-Nemochonk-Nano-FITQ2-1.9bpw-CRUCIBLE (este) | 95B / 7B | 1,90 bpw FITQ 2.0 | no disponible | PPL 1,76736; KLD med. 0,025721; 137/144 | no disponible | Hugging Face |
-| Mistral5-Nemochonk-Nano-FITQ2-1.9bpw (standalone CUDA) | 95B / 7B | 1,90 bpw FITQ 2.0 | no disponible | no disponible en detalle | no disponible | Hugging Face |
-| Mistral5-Nemochonk-Nano-FITQ2-3.15bpw (canónico) | 95B / 7B | 3,15 bpw FITQ 2.0 | no disponible | no disponible en cifras concretas | no disponible | Hugging Face |
-| Control 1,94 bpw EXL3 | 95B / 7B | 1,94 bpw | no disponible | PPL 1,83986; KLD med. 0,037761 | no disponible | referenciado en model card |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Hardware |
+|---|---|---|---|---|---|
+| Mistral5 Nemochonk Nano FITQ2 1.9bpw (este) | 95,2B totales, ~6,7B activos | 1 048 576 | FITQ 2.0 1,8907 bpw | mistral-5-ecosystem-open-weight-license | AMD Strix Halo (gfx1151) |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95,2B totales, ~6,7B activos | 1 048 576 | bfp16 original | mistral-5-ecosystem-open-weight-license | No disponible |
+| Control EXL3 1,94 bpw (referencia en la model card) | 95,2B (base) | 1 048 576 | EXL3 1,94 bpw | No disponible | No disponible |
+| abliter8-ai/NemoChonk-Nano-95B-A7B-DFlash2-EXL3-8bpw | 95,2B (base) | 1 048 576 | EXL3 8 bpw | No disponible | No disponible |
+
+El control EXL3 de 1,94 bpw es la referencia directa: el paquete FITQ 2.0 obtiene PPL 1,76736 frente a 1,83986 y KLD mediana un 31,9 % menor.
 
 ## Limitaciones y advertencias
 
-- La generación interactiva en hardware Strix Halo gfx1151 no se ha ejecutado: la verificación del paquete se limita a compilación cruzada, paridad de kernels y pruebas con teacher forcing.
-- Los datos de sesgo son inexistentes; la LoRA de abliteración modifica el comportamiento de rechazo y puede reducir seguridad y alinear peor en dominios sensibles.
-- Riesgo de alucinación: no cuantificado; las métricas reportadas miden solo fidelidad frente al base, no veracidad.
-- La licencia no está declarada en Hugging Face: no puede asumirse uso comercial hasta aclararla con el autor y con la licencia del modelo base.
-- Los idiomas soportados no están declarados; las pruebas se describen sobre prompts en inglés ("hermes_eng_10"), sin cobertura explícita de castellano.
-- La longitud de contexto no se menciona: no es posible garantizar conversaciones de largo alcance.
-- El software de inferencia no es estándar: el formato FITQ 2.0 exige el runtime engine/fitq2 y el HSACO, con dependencia de ROCm y gfx1151.
-- No hay descargas ni likes registrados en el repositorio (0 y 0) en la fecha consultada; el paquete tiene 27,5 GB y un SHA256SUMS de verificación, pero no se aportan métricas de estabilidad en carga prolongada.
+- El formato FITQ 2.0 + layout EXL3 y el runtime Crucible son propietarios/experimentales; no se documenta funcionamiento fuera de ROCm y gfx1151.
+- Un único run registrado (y un run sustituido con un build anterior), por lo que los números de rendimiento no tienen la robustez de un benchmark reproducible multi-harness.
+- Los datos de idiomas soportados no se han especificado; no se garantiza comportamiento multilingüe más allá del inglés evaluado.
+- Riesgo de alucinación no cuantificado en el material disponible; el rechazo reportado (5,0 %) es sobre un set de 4 096 tokens y no sustituye a una evaluación de seguridad en producción.
+- La licencia `mistral-5-ecosystem-open-weight-license` impone condiciones de uso no resumidas en la información disponible; debe revisarse antes de uso comercial.
+- El reparto de bpw a 1,8907 es extremadamente agresivo (sub-2 bits) y puede degradar capacidades no cubiertas por el conjunto de evaluación (LCB, MATH, MMLU, IFEval).
+- No hay soporte documentado de tool calling ni de uso como agente; debe verificarse antes de integrarlo en flujos de producción.
+- La cabeza MTP `s125` es un añadido propio del autor y depende del motor Crucible; su uso con otros motores no está garantizado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-1.9bpw-CRUCIBLE
+- Repositorio Hugging Face: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-1.9bpw-CRUCIBLE
+- Revisión verificada: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-1.9bpw-CRUCIBLE/tree/a442ba8f42480aa66fe6308857fdceed1566945e
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Variante standalone 3.15 bpw: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-3.15bpw
-- Variante standalone 1.9 bpw: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-1.9bpw
-- Variante Basalt 3.15 bpw: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-3.15bpw-BASALT
-- Variante Basalt 1.9 bpw: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-1.9bpw-BASALT
-- Variante Strata 3.15 bpw: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-3.15bpw-STRATA
-- Variante Strata 1.9 bpw: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-1.9bpw-STRATA
-- Variante HyperFlare 3.15 bpw: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-3.15bpw-FLARE
-- Variante HyperFlare 1.9 bpw: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-1.9bpw-FLARE
-- Variante Crucible 3.15 bpw: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-3.15bpw-CRUCIBLE
-- Variante Snapdragon GGUF: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-1.9bpw-SNAP-GGUF
-- Variante BreadChonk `-loaf` 3.15 bpw: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-3.15bpw-loaf
-- Benchmarks detallados del autor: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-1.9bpw-CRUCIBLE/qualification.json
+- Licencia base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/blob/main/LICENSE.md
+- Motor Crucible: https://github.com/abliter8-ai/crucible-strix-halo
+- Repositorio de entrenamiento MTP: https://github.com/abliter8-ai/abliter8-ai-Mistral-NanoChonk-95B-A7B-GSQ-RCO
+- Drafter DFlash2: https://huggingface.co/TensorFold/NemoChonk-Nano-95B-A7B-DFlash2
+- Copia EXL3 8 bpw: https://huggingface.co/abliter8-ai/NemoChonk-Nano-95B-A7B-DFlash2-EXL3-8bpw
+- Colección FITQ2 Mistral 5 Nano: https://huggingface.co/collections/abliter8-ai/fitq2-mistral-5-nano-6b2e6160fcb7fc2add767397

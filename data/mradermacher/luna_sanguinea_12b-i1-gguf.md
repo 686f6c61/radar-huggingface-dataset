@@ -2,80 +2,92 @@
 
 ## Resumen
 
-Luna_Sanguinea_12B-i1-GGUF es una coleccion de cuantizaciones en formato GGUF del modelo base Luna_Sanguinea_12B, publicada por el usuario mradermacher. El modelo original, alojado en el repositorio SicariusSicariiStuff/Luna_Sanguinea_12B, cuenta con aproximadamente 12.250 millones de parametros (12.247.802.880 segun los metadatos del Hub) y esta orientado a tareas conversacionales, segun las etiquetas del repositorio.
+Luna_Sanguinea_12B-i1-GGUF es una cuantización en formato GGUF del modelo Luna_Sanguinea_12B, un ajuste fino (fine-tune) de 12,25 mil millones de parámetros orientado a escritura creativa, ficción, roleplay y conversación con personajes. El modelo original lo desarrolla SicariusSicariiStuff y las cuantizaciones las produce mradermacher, un autor habitual en el ecosistema de cuantizaciones GGUF para llama.cpp.
 
-El repositorio ofrece cuantizaciones generadas con el metodo imatrix (importance matrix), lo que permite reducir el peso del modelo manteniendo la calidad relativa en distintos niveles de compresion. El tamano total del repositorio es de 81,3 GB, lo que indica que incluye un amplio abanico de variantes de cuantizacion, desde IQ1_S hasta Q6_K.
+El modelo está pensado para generación de texto narrativo sin censura, con énfasis en personas (persona), roleplay y escritura de ficción, según las etiquetas de la model card. Se distribuye como pesos GGUF cuantizados con imatrix (método i1), lo que permite ejecutarlo en hardware de consumo con requisitos de VRAM que van desde unos 3 GB (IQ1_S) hasta unos 10 GB (Q6_K), a costa de pérdida variable de calidad en los niveles más agresivos.
 
-Es relevante para desarrolladores que necesitan ejecutar un modelo de 12B en hardware con recursos limitados mediante llama.cpp, Ollama u otros motores compatibles con GGUF. La ficha se elabora a partir de la informacion disponible en el repositorio y la model card; muchos datos tecnicos del modelo base no estan documentados en las fuentes consultadas.
+La relevancia de esta ficha radica en que ofrece un punto de entrada práctico para ejecutar un modelo de 12B especializado en escritura creativa en local, con licencia Apache 2.0 y disponibilidad inmediata en Hugging Face. No obstante, la información pública disponible es escasa: no se documentan benchmarks, arquitectura detallada ni datos de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 12.247.802.880 (~12,25B) |
-| Parametros activos | no aplica / no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones); modelo base en formato Hugging Face (convert_type: hf) |
+| Arquitectura | No disponible (modelo transformer de 12B; la model card no detalla la arquitectura) |
+| Parametros totales | 12.247.802.880 |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF con imatrix (i1): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, IQ4_NL, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K; además imatrix e i1-IQ3_XXS |
+| Idiomas soportados | Inglés (en); el resto no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizado con imatrix); el base model también en bfloat16 safetensors según etiquetas Hub |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base Luna_Sanguinea_12B en las fuentes consultadas. Los metadatos indican que el modelo fue convertido desde formato Hugging Face (convert_type: hf) y cuantizado a GGUF mediante el proceso de mradermacher, con quantize_version 2 y output_tensor_quantised 1. Las cuantizaciones emplean el metodo imatrix (weighted/imatrix quants), que utiliza una matriz de importancia para asignar mayor precision a los tensores mas relevantes.
+La información disponible indica que Luna_Sanguinea_12B es un modelo de 12,25 mil millones de parámetros, presumiblemente basado en una arquitectura transformer (etiqueta `transformers`, pesos en bfloat16 en el modelo base), pero la model card no documenta el número de capas, cabezas de atención, dimensión de embeddings ni la longitud de contexto nativa. Tampoco se detalla si emplea atención multi-cabeza estándar, grouped-query attention u otras innovaciones.
 
-No hay datos disponibles sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de RLHF, DPO u otras fases de alineamiento. Tampoco se documentan innovaciones tecnicas especificas del modelo base.
+Respecto al entrenamiento, la model card únicamente referencia el dataset SicariusSicariiStuff/UBW_Tapestries y etiquetas que apuntan a un ajuste fino orientado a escritura creativa, ficción, roleplay y conversación. No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF, DPO u otras técnicas de alineamiento. Las etiquetas incluyen «uncensored» y «shitposting», lo que sugiere un ajuste orientado a reducir rechazos y fomentar estilos de escritura más libres, pero no se aportan detalles técnicos sobre cómo se logró.
 
 ## Capacidades
 
-- Generacion de texto conversacional, segun la etiqueta "conversational" del repositorio.
-- Compatible con endpoints (etiqueta "endpoints_compatible"), lo que sugiere integracion con infraestructuras de inferencia estandar.
-- No se documentan capacidades de razonamiento, codigo, matematicas, vision, tool calling, agentes ni multilingues en la informacion disponible.
-- No se menciona modo de pensamiento ni etiquetas think en la model card.
+- Generación de texto narrativo y escritura creativa: ficción, historias y prosa en inglés.
+- Roleplay y conversación con personas (character, persona), con etiqueta `conversational`.
+- Estilo «uncensored»: menor propensión a rechazos en temas creativos, según las etiquetas del modelo.
+- Generación de ficción y construcción de tramas (story generation).
+- Modo chat y conversación multi-turno (etiqueta `chat`).
+- Escritura con estilo informal o provocador («shitposting», «schizorambling»), según etiquetas.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: solo inglés documentado; no disponible para otros idiomas.
+- Capacidades especiales (modo pensamiento, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Asistentes conversacionales locales: al estar disponible en GGUF con cuantizaciones desde IQ1_S hasta Q6_K, el modelo puede ejecutarse en equipos de sobremesa con llama.cpp u Ollama para prototipar chatbots conversacionales sin depender de la nube.
-- Despliegue en entornos con VRAM limitada: las variantes Q4_K_M o Q4_K_S permiten cargar un modelo de 12B en GPUs consumer de 8-12 GB, adecuado para pruebas de concepto y desarrollo local.
-- Evaluacion comparativa de cuantizaciones: el amplio rango de variantes (desde IQ1_S hasta Q6_K) permite medir el impacto de la compresion en la calidad de las respuestas conversacionales.
-- Integracion en pipelines de inferencia compatibles con endpoints: la etiqueta endpoints_compatible sugiere que puede servirse mediante servidores de inferencia estandar para aplicaciones internas.
-- Investigacion sobre cuantizacion imatrix: util como caso de estudio para analizar el comportamiento de las cuantizaciones ponderadas por importancia en modelos de ~12B.
-- Despliegue en CPU: las variantes de menor precision (Q2_K, IQ2_XS, IQ1_M) permiten inferencia en CPU con memoria RAM moderada, aunque con perdida de calidad esperada.
+- Escritura creativa asistida en local: el modelo puede generar relatos, diálogos y descripciones en inglés para autores que quieran una herramienta privada y sin dependencia de API, ejecutándose con llama.cpp u Ollama en GPU de consumo con cuantizaciones Q4_K_M (7,6 GB).
+- Roleplay y personajes interactivos: su ajuste como modelo de personaje y las etiquetas de roleplay permiten construir chatbots de personaje con conversaciones multi-turno, siempre que se ajuste la longitud de contexto al hardware disponible (no documentada).
+- Generación de ficción serializada: para proyectos de ficción por entregas, el modelo sirve como generador de borradores de capítulos en inglés, reduciendo costes frente a APIs comerciales en volúmenes altos de texto.
+- Prototipado de narrativa interactiva: desarrolladores de videojuegos o ficción interactiva pueden integrar el GGUF mediante llama.cpp y generar respuestas de personajes no jugadores (NPC) en tiempo real en hardware modesto.
+- Exploración de estilos de escritura sin filtros: investigadores de generación creativa pueden estudiar estilos «uncensored» y comparar la calidad de variantes cuantizadas (por ejemplo, i1-Q2_K frente a i1-Q4_K_M) de un mismo modelo.
+- Experimentación con cuantizaciones imatrix: el repositorio incluye el fichero imatrix y una amplia gama de cuantizaciones, útil para medir el impacto de la cuantización en un modelo de 12B con hardware limitado, como GPU de 8 GB o Apple Silicon.
+- Generación de borradores en pipelines de escritura: para equipos editoriales que necesiten borradores en inglés, el modelo puede ejecutarse con vLLM (si se usa el formato safetensors del base model) o llama.cpp (formato GGUF) según el presupuesto de hardware.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun cuantizacion y 12,25B de parametros):
-  - IQ1_S / IQ1_M: ~2,5-3,5 GB
-  - Q2_K / IQ2_XS / IQ2_S / IQ2_M / IQ2_XXS: ~4-5 GB
-  - Q3_K_S / Q3_K_M / Q3_K_L / IQ3_XS / IQ3_S / IQ3_M / IQ3_XXS: ~5,5-7 GB
-  - Q4_0 / Q4_1 / Q4_K_S / Q4_K_M / IQ4_XS / small-IQ4_NL: ~7-8,5 GB
-  - Q5_K_S / Q5_K_M: ~8,5-9,5 GB
-  - Q6_K: ~10-11 GB
-- GPU recomendadas: RTX 3060 12 GB, RTX 4070 Ti, RTX 4080, RTX 4090, A100, H100 para las variantes de mayor precision; las variantes Q4 caben en GPUs consumer de 8-12 GB.
-- Cabe en GPU consumer: si, en GPUs con 8 GB o mas para cuantizaciones Q4 o inferiores; las variantes Q5/Q6 requieren 10-12 GB.
-- Opciones de despliegue: llama.cpp, Ollama, y otros motores compatibles con GGUF; la etiqueta endpoints_compatible sugiere soporte en servidores de inferencia estandar.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente entre 3,1 GB (i1-IQ1_S) y 10,2 GB (i1-Q6_K) de pesos en disco; en memoria se requiere algo más para el contexto y overhead de ejecución. Las opciones de compromiso habituales son i1-Q4_K_S (7,2 GB) e i1-Q4_K_M (7,6 GB), recomendadas en la model card.
+- GPU recomendadas: no se indican por el autor; por tamaño, encajan en GPUs de consumo como RTX 3060 12 GB, RTX 4070/4080 y RTX 4090, así como en Apple Silicon con memoria unificada de 12 GB o más. GPUs de datacenter (A100, H100) son compatibles pero sobredimensionadas para este modelo.
+- Cabe en GPU de consumo: sí, especialmente en cuantizaciones IQ4_XS (6,8 GB), Q4_K_S (7,2 GB) y Q4_K_M (7,6 GB); las versiones IQ2/IQ3 (entre 3,3 y 5,8 GB) caben en GPUs de 6-8 GB con contexto limitado.
+- Opciones de despliegue: llama.cpp y sus derivados (Ollama, LM Studio, KoboldCpp) para los GGUF; la librería `transformers` se indica para el modelo base. vLLM y TGI no están documentados para esta cuantización GGUF.
+- Latencia y throughput estimados: no disponibles; dependen de la GPU, la cuantización y la longitud de contexto, ninguno de los cuales se documenta.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria con datos verificables.
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Luna_Sanguinea_12B-i1-GGUF | 12,25 B | No disponible | Benchmarks no disponibles | Apache 2.0 | GGUF con ~25 cuantizaciones en Hugging Face; base en safetensors bf16 |
+| Alternativas de la misma categoría | No disponible (no se han proporcionado modelos comparables) | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- La licencia del modelo base y del repositorio de cuantizaciones no esta disponible; no puede confirmarse si se permite uso comercial.
-- Los idiomas soportados no estan documentados; no se garantiza cobertura multilingue.
-- La arquitectura y el contexto maximo no estan documentados, lo que impide planificar aplicaciones con requisitos de contexto largo.
-- Las cuantizaciones de muy baja precision (IQ1_S, IQ1_M, IQ2_XXS) degradan notablemente la calidad de generacion; deben reservarse para entornos con recursos muy limitados.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion comunitaria.
-- No hay benchmarks publicados que permitan estimar el riesgo de alucinacion o el rendimiento real.
-- El modelo fue creado en diciembre de 2026 segun los metadatos, dato a verificar por su caracter atipico.
+- Sesgos conocidos: no se documentan sesgos específicos, pero el ajuste «uncensored» y las etiquetas de escritura sin filtros pueden producir contenido sensible, ofensivo o inapropiado sin las salvaguardas habituales de modelos alineados.
+- Riesgo de alucinación: inherente a todos los modelos de lenguaje; no hay benchmarks de fidelidad factual en la información disponible.
+- Limitaciones de contexto o idioma: el contexto máximo no está documentado; el único idioma soportado es el inglés. No se garantiza calidad en castellano u otros idiomas.
+- Restricciones de licencia: licencia Apache 2.0, que permite uso comercial, pero el autor del ajuste fino no documenta condiciones adicionales; conviene revisar el modelo base original (SicariusSicariiStuff/Luna_Sanguinea_12B) antes de producción.
+- Caveats para producción: la cuantización introduce pérdida de calidad; las etiquetas de la model card advierten de que las cuantizaciones IQ1/IQ2 son de calidad «desesperada» o «muy baja». Para uso serio, usar Q4_K_M o superior.
+- La model card está orientada a un público de roleplay/escritura y no documenta aspectos de seguridad, evaluación de sesgos ni límites de contexto, por lo que no se recomienda para aplicaciones reguladas o sensibles sin evaluación propia.
+- El tamaño del repo (141,9 GB) contiene todas las cuantizaciones; para descargar solo una variante se recomienda usar los ficheros individuales o el enlace «model page» de mradermacher.
+- Idioma del autor de cuantizaciones: mradermacher. Repositorio huérfano de benchmarks: no hay datos de evaluación publicados.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Luna_Sanguinea_12B-i1-GGUF
+- Modelo cuantizado: https://huggingface.co/mradermacher/Luna_Sanguinea_12B-i1-GGUF
+- Página de resumen y descarga de mradermacher: https://hf.tst.eu/model#Luna_Sanguinea_12B-i1-GGUF
+- Cuantizaciones estáticas (no imatrix): https://huggingface.co/mradermacher/Luna_Sanguinea_12B-GGUF
 - Modelo base: https://huggingface.co/SicariusSicariiStuff/Luna_Sanguinea_12B
+- Dataset: SicariusSicariiStuff/UBW_Tapestries (referenciado en la model card; sin URL directa en la información)
+- Guía de uso de GGUF (referencia de la model card): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantización de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Gráfica de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

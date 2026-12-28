@@ -2,95 +2,91 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Unbound-v2.0-StyleTune-Gufo-GGUF es una cuantizacion GGUF de precision mixta publicada por Dave-Lab sobre el modelo Qwen4-35B-A3B-Unbound v2.0 de nokeep, al que se le ha sustituido la cabeza de salida (`lm_head`) por una mezcla en BF16 de ratio 0,80/0,20 con Gryphe/Qwen4-35B-A3B-StyleTune. El resultado es un modelo orientado a roleplay, escritura creativa y generacion de texto sin censura editorial, con la estilistica de StyleTune aplicada sobre la logica de un modelo tipo MoE (35B totales, ~3B activos segun la nomenclatura del backbone).
+Qwen4-35B-A3B-Unbound-v2.0-StyleTune-Gufo-GGUF es un reempaquetado en GGUF de precisión mixta del modelo Qwen4-35B-A3B-Unbound v2.0 (nokeep.ai), con la capa de salida (`lm_head`) mezclada en `float32` con el `lm_head` BF16 de Gryphe/Qwen4-35B-A3B-StyleTune. Lo publica Dave-Lab y está orientado a equipos con AMD Strix Halo (`gfx1151`) que ejecutan el runtime Gufo, aunque los ficheros GGUF son estándar y pueden cargarse en llama.cpp.
 
-El paquete esta construido especificamente para AMD Strix Halo (gfx1151) y para el runtime Gufo, manteniendo todas las capas del tronco, los expertos MoE, la tabla PLE y la cabeza MTP del modelo base sin tocar. Solo el tensor `output.weight` se reemplaza por la mezcla cuantizada en Q8_0. Incluye ademas un proyector de vision BF16 opcional (`mmproj-BF16.gguf`) tomado de nokeepai, lo que habilita inferencia multimodal en el runtime. La licencia es Apache 2.0 con el aviso de atribucion (NOTICE) exigido por la seccion 4(d).
+El propósito del modelo es doble: conservar el backbone "Unbound" (variante de rol, escritura creativa y menos censurada) y modular el estilo de la prosa mediante el ratio de mezcla del `lm_head`, sin tocar ni una sola capa del transformer. Se ofrecen dos variantes con pesos byte a byte idénticos en todo el trunk, los expertos MoE, la tabla PLE, la cabeza MTP y el proyector de visión: una mezcla 80/20 (por defecto, más StyleTune) y otra 60/40 (más anclaje Unbound v2.0 para estabilidad de las etiquetas think y del contexto largo).
 
-Es relevante ahora porque representa un caso poco habitual: un GGUF "estrecho" (36,42 GB) pensado para una APU con memoria unificada, con receta de cuantizacion verificada tensor a tensor contra una whitelist de compatibilidad y con decodificacion especulativa MTP integrada, en lugar de un GGUF generico de proposito general.
+El modelo es relevante como ejemplo de cuantización "quirúrgica" para hardware con memoria unificada: un Q4_K_XL de 36,42 GB con `lm_head` en Q8_0, expertos enrutados en Q4_K/Q6_K, tabla PLE en IQ4_NL y cabeza MTP incluida para decodificación especulativa. Se publica bajo licencia Apache 2.0 con aviso de atribución incluido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con capas SSM y hyper-connections (familia Qwen4-35B-A3B, variante qwen4exp); incluye tabla PLE/Engram y cabeza MTP para decodificacion especulativa |
-| Parametros totales | 56.376.690.560 (56,4 B en metadatos del Hub; el nombre comercial indica 35B-A3B) |
-| Parametros activos | No disponible en la informacion proporcionada (la nomenclatura A3B sugiere ~3B activos, dato no confirmado en la ficha) |
+| Arquitectura | Transformer con MoE y capas SSM/hyper-connections (familia `qwen4exp`), más cabeza MTP y proyector de visión |
+| Parametros totales | No disponible con verificación; el alcance del recuento de parámetros no está verificado (el ID indica "35B-A3B", dato no confirmado por el autor) |
+| Parametros activos | No disponible con verificación (el ID sugiere "A3B") |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF de precision mixta: Q4_K, IQ4_NL, Q6_K, Q8_0, F32, BF16, F16 (912 tensores en total) |
-| Idiomas soportados | No disponibles (la matriz imatrix de origen se denomina `unbound-v2.0-multilingual`, sin listado de idiomas) |
-| Licencia | Apache 2.0 (con NOTICE de atribucion obligatorio) |
-| Formato de pesos | GGUF (`Qwen4-35B-A3B-Unbound-v2.0-StyleTune-Gufo-Q4_K_XL.gguf`, 36,42 GB) + `mmproj-BF16.gguf` (0,90 GB) |
+| Tipos de cuantizacion | Q4_K_XL (precisión mixta: Q4_K, Q6_K, Q8_0, IQ4_NL, F16, BF16, F32); proyector de visión en BF16 |
+| Idiomas soportados | No disponibles (la imatrix de origen se denomina `unbound-v2.0-multilingual`, sin lista de idiomas) |
+| Licencia | Apache 2.0 (con fichero NOTICE de atribución obligatoria) |
+| Formato de pesos | GGUF (`Q4_K_XL` de 36,42 GB, `mmproj-BF16.gguf` de 0,90 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una combinacion de dos linajes: por un lado, Qwen4-35B-A3B-Unbound v2.0, un modelo base tipo DeepSeek/Qwen moderno con mezcla de expertos, bloques SSM, hyper-connections, tabla PLE/Engram y una cabeza MTP (Multiple Token Prediction) que permite decodificacion especulativa integrada (`blk.40.*`). Por otro, la mezcla de la cabeza de salida con StyleTune, que en una mezcla `lm_head` al 0,80/0,20 (StyleTune / Unbound v2.0) en float32 antes de cuantizar a Q8_0.
+La arquitectura procede del backbone Qwen/Qwen4-35B-A3B (Apache 2.0) tal como lo distribuye **Qwen4-35B-A3B-Unbound v2.0 de nokeep**. Según la model card, el modelo combina capas de atención con módulos SSM, hyper-connections y una tabla PLE (per-layer token embedding) de gran tamaño, más una cabeza MTP (multi-token prediction) en `blk.40.*` que habilita decodificación especulativa, y un proyector de visión `qwen3vl_merger` para entrada multimodal. El autor del reempaquetado verifica que los 912 tensores respetan la lista blanca de `qwen4exp_model/weights.cpp` de Gufo (sin `Q5_0`, `Q4_0` ni `IQ*` en expertos enrutados).
 
-El proceso de cuantizacion, segun la model card, es el siguiente: el tronco de 40 capas, los expertos MoE, la tabla PLE y la cabeza MTP provienen intactos del v2.0 de nokeep. Solo `output.weight` se reemplaza por la mezcla en BF16 de los dos `lm_head.weight` originales (blend 0,80/0,20 en float32, despues cuantizado a Q8_0). La cuantizacion se hace con `llama-quantize` de llama.cpp (build b13678) con `--allow-requantize --imatrix`, usando una imatrix de 599 chunks (`unbound-v2.0-multilingual`), y se verifica que todos los 912 tensores cumplan la whitelist de Gufo (`qwen4exp_model/weights.cpp`), sin `Q5_0`, `Q4_0` ni `IQ*` en los expertos enrutados. Las dimensiones de tensor se normalizan a 1D-3D eliminando ejes de tamano 1 para compatibilidad con Gufo y llama.cpp (PR #31845+). No hay datos publicados sobre tokens de entrenamiento, composicion del dataset ni uso de RLHF/DPO en la informacion proporcionada.
+No se dispone de información sobre volumen de tokens, composición del dataset, ni sobre si hubo RLHF, DPO o fine-tuning mediante roleplay. Lo que sí describe la model card es la receta de cuantización y mezcla: los 40 niveles del trunk, los expertos MoE, la tabla PLE y la cabeza MTP provienen intactos de Unbound v2.0; solo `output.weight` se sustituye por una mezcla directa en FP32 de dos `lm_head` BF16 (Unbound v2.0 y StyleTune) en ratio 80/20 o 60/40, cuantizada después a Q8_0. La cuantización se realizó con `llama-quantize` de `ggml-org/llama.cpp` (build `b13678`) con `--allow-requantize --imatrix`, usando la imatrix `unbound-v2.0-multilingual` de 599 chunks. Las dimensiones de tensor se normalizaron a 1D–3D (sin dimensiones unitarias finales) para compatibilidad con Gufo y con llama.cpp PR #31845+.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles principalmente, segun la matriz de instrucciones y los prompts ejemplo de la model card.
-- Roleplay y escritura creativa: la mezcla de StyleTune pretende mejorar la fluidez y el registro de personaje en narrativa, sin censura editorial ("uncensored").
-- Razonamiento con control de esfuerzo (reasoning effort): la tarjeta menciona `--reasoning-effort low` como ajuste recomendado en Gufo, lo que indica soporte para multiples niveles de "thinking".
-- Capacidad multimodal: con el `mmproj-BF16.gguf` (clip / qwen3vl_merger, 334 tensores) admite entrada de imagen (vision-lenguaje).
-- Soporte de especulacion MTP: la cabeza `blk.40.*` de Qwen4-35B-A3B se conserva cuantizada en Q8_0 y se usa con `--speculative mtp`.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte para agentes y multi-step reasoning: no disponible explicitamente; la model card solo menciona razonamiento y chat.
-- Multilingue: la imatrix se llama `unbound-v2.0-multilingual`, pero no se listan idiomas concretos.
+- Generación de texto conversacional con orientación a rol y escritura creativa (tags `roleplay`, `creative-writing`).
+- Modo de razonamiento mediante etiquetas think, cuya estabilidad varía según la mezcla del `lm_head` (la variante 60/40 está pensada para mejorarla).
+- Comprensión de imágenes gracias al proyector `mmproj-BF16.gguf` (334 tensores: 224 en F32 y 110 en BF16).
+- Decodificación especulativa nativa mediante la cabeza MTP incluida (`blk.40.*`).
+- Soporte multilingüe no documentado explícitamente; la imatrix de origen es multilingüe.
+- Tool calling / function calling y comportamiento de agente: no documentados en la información disponible.
+- Modelo etiquetado como "uncensored", es decir, con menor rechazo en contenidos sensibles.
 
 ## Casos de uso
 
-- Roleplay conversacional local: el modelo combina un tronco Qwen4 con una `lm_head` afinada para estilo narrativo (StyleTune) y ajustes recomendados (`temperature=1.0`, `min_p=0.10`, `presence_penalty=0.25`), lo que lo hace adecuado para personajes con voz consistente en una APU Strix Halo sin depender de la nube.
-- Escritura creativa asistida: la mezcla al 0,80/0,20 en la cabeza de salida favorece giros estilisticos y vocabulario menos generico en relatos y dialogos; el ajuste `temperature=0.7, top_p=0.95` permite usarlo como asistente de redaccion con menor temperatura.
-- Prototipado de asistentes conversacionales sin restricciones editoriales: el "uncensored" del backbone evita el rechazo sistematico en prompts de ficcion violenta o temas sensibles, util en investigacion de narrativa o simulacion.
-- Analisis de imagenes con vision: con `mmproj-BF16.gguf` cargado via `--mmproj`, el modelo puede responder preguntas sobre imagenes; util para tareas de descripcion de capturas, alt-text y clasificacion visual ligera en un solo dispositivo.
-- Despliegue en hardware AMD Strix Halo: la receta esta verificada tensor a tensor para Gufo y llama.cpp, lo que reduce el riesgo de errores de carga o cuantizacion en un runtime menos trillado que la ruta NVIDIA.
-- Inferencia de baja latencia con MTP: la cabeza especulativa del Qwen4-35B-A3B se conserva y puede usarse con `--speculative mtp`; en un 35B-A3B con ~3B activos, esto duplica potencialmente la velocidad de generacion en decodificacion.
-- Investigacion sobre tecnicas de mezcla de cabezas (`lm_head` merge) a 0,80/0,20: la receta es reproducible porque la model card documenta los tensores, el metodo y las builds; util para estudiar hasta que punto la estilistica se puede cambiar sin reentrenar.
-- Base para fine-tuning o cuantizacion adicional: al tener el tronco sin tocar y la cabeza cuantizada, el modelo sirve como punto de partida para derivados en la familia Qwen4-35B-A3B.
+- Escritura creativa asistida: redacción de ficción, diálogos y prosa narrativa en la que el ajuste de estilo importa; la variante 80/20 prioriza la voz de prosa StyleTune y la reducción de clichés.
+- Juegos de rol y personajes conversacionales: la combinación de backbone Unbound con el `lm_head` StyleTune busca diálogos con registro más cuidado y menos rechazos, desplegable en local sobre memoria unificada.
+- Generación multimodal en escritorio: con `mmproj-BF16.gguf` se pueden describir o comentar imágenes desde una máquina con Strix Halo, sin depender de API externa.
+- Exploración de style tuning como técnica: permite comparar dos ratios de mezcla de `lm_head` (80/20 frente a 60/40) con todas las demás capas idénticas, lo que aísla el efecto del `lm_head` sobre el estilo y sobre la adherencia al razonamiento.
+- Evaluación de cuantizaciones híbridas para hardware con memoria unificada: útil para medir el compromiso entre huella de memoria (36,42 GB) y calidad al distribuir Q4_K en expertos y Q8_0 en atención, embeddings y `lm_head`.
+- Inferencia local con decodificación especulativa: la cabeza MTP integrada permite probar aceleraciones de generación en llama.cpp/Gufo sin modelos draft adicionales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 36,42 GB para el modelo de texto en Q4_K_XL; 37,32 GB si se anade el proyector BF16 de 0,90 GB. Es una cuantizacion mixta con bloques Q8_0 (433 tensores), Q6_K (40), IQ4_NL (1) y Q4_K (80).
-- GPU recomendadas: AMD Strix Halo (gfx1151) es el objetivo declarado, con el runtime Gufo. No se documentan recomendes especificas para RTX 4090, A100 ni H100 en la informacion disponible, pero una GPU con 48 GB o mas de VRAM podria alojar la version Q4_K_XL.
-- Cabe en consumer GPU: el paquete de 36,42 GB no cabe en GPUs de 24 GB; una RTX 4090 de 24 GB no puede cargar el modelo completo en VRAM. En APU Strix Halo con memoria unificada (p. ej. 64 GB compartidos) si es viable.
-- Opciones de despliegue: Gufo (`gufo serve llm` con `--speculative mtp` y, opcionalmente, `--mmproj`), y llama.cpp / GGUF-compatible por el formato. La model card indica compatibilidad con endpoints; no menciona vLLM, TGI ni Ollama.
-- Latencia y throughput estimados: no disponibles. Solo hay indicacion de que con `--speculative mtp` se activa decodificacion especulativa, sin cifras publicadas.
+- VRAM/RAM estimada: 36,42 GB para el GGUF principal `Q4_K_XL` más 0,90 GB para `mmproj-BF16.gguf` si se usa visión. Requiere memoria unificada o VRAM de al menos ~38–40 GB para dejar margen de contexto.
+- Hardware objetivo declarado: AMD Strix Halo (`gfx1151`), donde el tamaño del fichero encaja en la memoria unificada del sistema.
+- GPU del centro de datos: no hay datos de rendimiento, pero por tamaño encaja en una A100 40/80 GB o H100; no se proporcionan cifras de latencia ni throughput.
+- GPU de consumo: no cabe en una RTX 4090 de 24 GB; en tarjetas de 32 GB (por ejemplo, modelos con 32 GB de VRAM) quedaría muy justo y sin margen de contexto.
+- Despliegue: runtime Gufo (objetivo) y llama.cpp compatible con la versión de build indicada; el autor no menciona vLLM, TGI ni Ollama para esta distribución.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Unbound-v2.0-StyleTune-Gufo (este) | 56,4 B totales (nombre: 35B-A3B) | No disponible | No disponible | Apache 2.0 + NOTICE | GGUF en HF, orientado a Gufo/Strix Halo |
-| nokeepai/Qwen4-35B-A3B-Unbound-GGUF | Mismo backbone, sin mezcla StyleTune | No disponible | No disponible | Apache 2.0 | GGUF en HF; incluye su propio mmproj |
-| Gryphe/Qwen4-35B-A3B-StyleTune | Mismo backbone, sin mezcla; solo `lm_head` | No disponible | No disponible | Apache 2.0 | HF, formato BF16/otro, no disponible detalle |
-| nsrag2030/Qwen4-35B-A3B-Unbound-StyleTune | Mismo concepto en v1.4 | No disponible | No disponible | No disponible | HF |
-
-El modelo de Dave-Lab es una variante cuantizada del de nokeep con la `lm_head` de StyleTune mezclada al 0,80/0,20; se diferencia de los originales en que es el unico de la familia descrito como especifico para Gufo/Strix Halo y con MTP integrado en el GGUF.
+| Dave-Lab/Qwen4-35B-A3B-Unbound-v2.0-StyleTune-Gufo-GGUF | No verificado (ID "35B-A3B") | No disponible | GGUF Q4_K_XL, 36,42 GB | Apache 2.0 + NOTICE | Backbone Unbound v2.0 con `lm_head` StyleTune mezclado 80/20 o 60/40, MTP y mmproj BF16 |
+| nokeepai/Qwen4-35B-A3B-Unbound | No verificado | No disponible | Repo fuente (Q8_0 GGUF en variante -GGUF) | Apache 2.0 | Origen del backbone; mismo modelo sin la mezcla de `lm_head` con StyleTune |
+| Gryphe/Qwen4-35B-A3B-StyleTune | No verificado | No disponible | Peso BF16 del `lm_head` | Apache 2.0 | Aporta únicamente el `lm_head` con sesgo estilístico |
+| nsrag2030/Qwen4-35B-A3B-Unbound-StyleTune | No verificado | No disponible | Mezcla v1.4 (concepto 0,80/0,20) | No disponible | Precursor conceptual del merge; la model card lo cita como inspiración |
 
 ## Limitaciones y advertencias
 
-- El modelo esta etiquetado como "uncensored": carece de filtros editoriales y puede generar contenido sensible, violento o explicit appropiate; su uso en producto orientado al publico requiere moderacion externa.
-- Riesgo de alucinacion no cuantificado: no hay benchmarks publicados, y la mezcla de cabezas puede introducir deriva estilistica sin validacion en tareas factuales.
-- La sustitucion de la `lm_head` por una mezcla a 0,80/0,20 (procedente de StyleTune) es una intervencion cosmetica y severa sobre la distribucion de tokens; el comportamiento en tareas de codigo, matematicas o tool calling puede degradarse sin aviso frente al Unbound v2.0 original.
-- La compatibilidad con llama.cpp depende de una build reciente (PR #31845+) por la normalizacion de dimensiones de tensor; builds antiguas pueden fallar al cargar el GGUF.
-- Las dimensiones del archivo (36,42 GB) lo hacen inviable en GPUs consumer de 24 GB; el "fits" solo aplica a hardware con memoria unificada de 48 GB o mas.
-- La licencia Apache 2.0 obliga a mantener el archivo NOTICE de atribucion (seccion 4(d)); la redistribucion sin el NOTICE incumple la licencia.
-- El modelo y la model card estan en ingles; no se han publicado evaluaciones en castellano ni en otros idiomas, a pesar del nombre `multilingual` de la imatrix.
-- No se documentan politicas de privacidad ni garantias de reproducibilidad del blend float32 -> Q8_0 en otras builds de llama.cpp.
+- Alucinación: sin benchmarks ni evaluación de fidelidad publicados; el uso en producción de tareas factuales requiere validación propia.
+- Sesgos: no documentados por el autor; la variante "uncensored" implica menor rechazo y, por tanto, mayor exposición a contenido sensible o sesgado.
+- Contexto e idiomas: no se declara longitud de contexto ni lista de idiomas; la adherente al contexto largo depende de la variante (60/40 más estable según el autor).
+- Licencia: Apache 2.0 exige conservar el fichero `NOTICE` de atribución de nokeep; no está claro desde esta ficha si el etiquetado "uncensored" choca con los términos de uso del modelo base Qwen.
+- Compatibilidad: la model card advierte de que la cuantización está verificada frente a Gufo y a llama.cpp PR #31845+; versiones anteriores de llama.cpp podrían no cargar las dimensiones normalizadas.
+- Uso comercial: la licencia Apache 2.0 lo permite en principio, pero conviene revisar la licencia del modelo base Qwen y las políticas de uso del fine-tune Unbound antes de distribuir.
+- No hay evaluación de calidad diferenciada entre las variantes 80/20 y 60/40; la única evidencia es cualitativa en la model card.
+- Repo de 73,7 GB: hay que descargar solo los ficheros necesarios.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Dave-Lab/Qwen4-35B-A3B-Unbound-v2.0-StyleTune-Gufo-GGUF
-- Modelo base (Unbound v2.0): https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
-- GGUF de origen (Unbound v2.0, con mmproj y NOTICE): https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-GGUF
-- Modelo de la mezcla StyleTune: https://huggingface.co/Gryphe/Qwen4-35B-A3B-StyleTune
-- Inspiracion original de la receta de merge: https://huggingface.co/nsrag2030/Qwen4-35B-A3B-Unbound-StyleTune
-- Qwen4-35B-A3B (modelo base original): https://huggingface.co/Qwen/Qwen4-35B-A3B
-- nokeep.ai: https://nokeep.ai
+- Hugging Face: https://huggingface.co/Dave-Lab/Qwen4-35B-A3B-Unbound-v2.0-StyleTune-Gufo-GGUF
+- Modelo base Unbound: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
+- GGUF de origen: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-GGUF
+- StyleTune: https://huggingface.co/Gryphe/Qwen4-35B-A3B-StyleTune
+- Merge inspiración: https://huggingface.co/nsrag2030/Qwen4-35B-A3B-Unbound-StyleTune
+- Modelo Qwen de partida: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Sitio del autor del backbone: https://nokeep.ai
 - Runtime Gufo: https://github.com/gufo-org/gufo
-- llama.cpp (herramienta `llama-quantize`): https://github.com/ggml-org/llama.cpp
+- llama.cpp: https://github.com/ggml-org/llama.cpp

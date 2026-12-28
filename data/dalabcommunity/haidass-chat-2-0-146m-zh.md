@@ -1,103 +1,102 @@
 # DALabCommunity/Haidass-Chat-2.0-146M-zh
 
 ## Resumen
+Haidass-Chat-2.0-146M-zh es un modelo de conversación en chino de 146,4 millones de parámetros desarrollado por DALabCommunity, afinado desde el modelo base Haidass-2.0-146M-Base. Está diseñado específicamente para chat cotidiano multi-turno en chino con respuestas breves (aproximadamente 34 tokens por respuesta), tono natural y sin plantillas de "asistente artificial", además de aritmética básica de suma, resta, multiplicación y división con números positivos y negativos entre 1 y 100.
 
-Haidass-Chat-2.0-146M-zh es un modelo de lenguaje conversacional de 146 millones de parametros desarrollado por DALabCommunity, especializado en chat diario multi-turno en chino mandarin. Se construye sobre el modelo base Haidass-2.0-146M-Base mediante transplante de tablas de n-gramas entre idiomas, un mid-training de 71.500 millones de tokens en chino, un SFT de dos etapas con 600.000 + 60.000 dialogos y tres rondas de GRPO on-policy con doble juez conservador. El resultado es un modelo pequeno (aproximadamente 282 MiB en BF16) pensado para despliegue on-device.
+El modelo parte de una arquitectura propietaria con una tabla de consulta de n-gramas (bigramas y trigramas) dentro de la red que concentra 15.000.064 parámetros (el 10,2 % del total). DALabCommunity transplantó esa tabla a frases chinas de alta frecuencia, reactivando la capa de memoria para chino mientras preservaba los 131 millones de parámetros del backbone preentrenado en inglés.
 
-El modelo no es un asistente generalista: esta afinado para conversacion cotidiana concisa en chino (unas 30 tokens por respuesta, 99,8 % de paradas limpias por EOS y sin plantillas de "conferencia" de IA). Su relevancia actual radica en demostrar que un modelo de 146M puede competir, en calidad de conversacion natural, con modelos cuatro veces mayores como Qwen3-0.6B en modo no-thinking, con una licencia Apache 2.0 permisiva y un coste de inferencia muy bajo.
-
-La arquitectura es un transformer con una capa de memoria in-network basada en tablas de bigramas y trigramas de 15 millones de parametros (el 10,2 % del total), reentrenada para chino. Ademas del modelo en chino, existe un hermano en ingles y un motor de inferencia para hardware Ascend publicado en GitHub.
+El post-entrenamiento combina 71,5 mil millones de tokens de mid-training en chino, 3,40 millones de diálogos (1,14 mil millones de tokens) de SFT multi-turno en dos etapas, tres rondas de GRPO on-policy y un parche de vectores de tarea específico para aritmética con signo. Es relevante ahora por su enfoque en despliegue en dispositivo (on-device) con solo ~282 MiB en BF16 y por su entrenamiento sobre hardware Ascend de Huawei (Atlas 800T A3).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con capa de memoria n-gram (tablas de bigramas y trigramas en red) |
-| Parametros totales | 146.420.938 (146M); 15.000.064 (10,2 %) en `model.ngram.table` |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el modelo se publica en BF16, ~282 MiB) |
-| Idiomas soportados | Chino (zh) e ingles (en) |
+| Arquitectura | Transformer con tabla de n-gramas integrada (bigramas/trigramas), código personalizado (custom_code) |
+| Parametros totales | 146.420.938 (146,4 M); 15.000.064 en la tabla de n-gramas (10,2 %) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | chino (zh), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (con `custom_code`, requiere `trust_remote_code`) |
+| Formato de pesos | safetensors; repositorio de 1,8 GB |
 
 ## Arquitectura y entrenamiento
+La arquitectura es un transformer con una tabla de consulta de n-gramas (bigramas y trigramas) embebida en la red (model.ngram.table) que almacena 15.000.064 parámetros, el 10,2 % del total. En el modelo base original en inglés esa tabla contenía solo un 0,04 % de bigramas y un 0,00 % de trigramas con entradas íntegramente en chino; el proceso de transplantación de tablas entre idiomas la reasignó a frases chinas de alta frecuencia, reactivando los 15 M de parámetros para chino sin alterar los 131 M de pesos del backbone preentrenado. El modelo requiere código personalizado (custom_code) para cargarse.
 
-El modelo parte de Haidass-2.0-146M-Base, con arquitectura transformer potenciada por una tabla de consulta de n-gramas in-network (`model.ngram.table`) de 15.000.064 parametros. En el base original, solo el 0,04 % de los bigramas y el 0,00 % de los trigramas tenian entradas integramente en chino. El entrenamiento de Haidass-Chat-2.0-146M-zh transpone las tablas de indices de bigramas y trigramas a frases chinas de alta frecuencia, manteniendo los 131M de pesos del backbone preentrenado y reactivando los 15M de la capa de memoria para chino. A continuacion realiza un mid-training de 71.500 millones de tokens en 16 dies Ascend 910 dentro de un cluster Huawei Atlas 800T A3.
-
-La fase de alineado emplea 600.000 dialogos sinteticos de cinco pilares y 60.000 dialogos de annealing de alta densidad (incluyendo 3.072×2 dialogos verificados anti-fabricacion y de actualizacion estricta de restricciones, y 4.096 dialogos de role-binding), sintetizados con Qwen3.8-27B sin exposicion de datos del juez MoE (`moe_exposure = 0`). Sobre ellos aplica tres rondas de GRPO on-policy con un objetivo de consenso conservador entre dos jueces densos (`Qwen3.8-27B` y `Qwen3-4B-Instruct-2507`): `0.60·z_27B + 0.40·z_4B − 0.25·|z_27B − z_4B|`, con `beta = 0.06`, `anchor_ce = 0.14` y buffers de n-gramas congelados. Verificadores de anti-echo, anti-fabricacion y role-binding restringen la optimizacion.
+El entrenamiento se realizó sobre un clúster de 16 die de Huawei Atlas 800T A3 e incluye: mid-training en chino con 71,5 mil millones de tokens; SFT multi-turno en dos etapas con 3,40 millones de diálogos (1,14 mil millones de tokens) de procedencia limpia; tres rondas de GRPO on-policy con doble juez conservador (Conservative Dual-Clean-Judge); y, en la revisión Rev.2 del 27 de diciembre de 2026, un parche de vectores de tarea de aritmética con signo pura ($\lambda = 0{,}80$) aplicado sobre el checkpoint de 3,40 M + GRPO, entrenado con 3.600 ejemplos aritméticos con signo, 1.000 positivos, 240 de rechazo y 6.000 de replay de chat frente a 6.000 de control, todo con cero fuga (zero-leakage) en la evaluación. La tabla de n-gramas y los cuatro buffers de consulta int64 permanecen sin cambios bit a bit.
 
 ## Capacidades
-
-- Generacion de texto conversacional en chino mandarin, con respuestas cortas (en torno a 30 tokens) y parada limpia por EOS en el 99,8 % de casos.
-- Chat multi-turno con seguimiento de detalles de la conversacion: nombres, roles y cambios de restricciones introducidos en turnos previos.
-- Estilo coloquial y empatico: evaluacion interna con alta puntuacion en banter (4,30/5) y empatia (3,90/5).
-- Grounding basico: respuestas ancladas a lo dicho en la conversacion (puntuacion 3,30/5, maximo historico del modelo).
-- Reescritura practica de mensajes (por ejemplo, cambiar hora o tono de un mensaje, eliminar saludos).
-- Abstencion sobre detalles no mencionados, dentro de los limites del presupuesto de 146M de parametros.
-- No soporta tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito (no es apto para matematicas, programacion ni QA enciclopedico).
+- Chat multi-turno natural y conciso en chino cotidiano, con respuestas de unos 34 tokens y parada EOS limpia del 100,00 % en la suite de evaluación.
+- Aritmética cotidiana de cuatro operaciones con números positivos entre 1 y 100 y con signo/negativos: resta con minuendo menor (14/15), resta negativa (11/15), multiplicación/división con signo y doble negación (13/15), suma negativa (8/15), temperaturas bajo cero, saldos y cambios simples.
+- Seguimiento de entidades y detalles en conversaciones multi-turno (por ejemplo, quién recibió un premio y quién fue a recogerlo).
+- Reconocimiento de información ausente: ante preguntas sobre gastos no mencionados responde pidiendo aclaración (10/10 en la suite de rechazo por contexto ausente) con 0 rechazos falsos.
+- Reescritura práctica de mensajes (SMS, correcciones de horario) ajustando el registro en turnos sucesivos.
+- Capacidad de responder con empatía y humor en intercambio cotidiano, sin plantillas de asistente.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agentes y razonamiento multi-paso: no disponible.
+- Modelo hermano en inglés: Haidass-Chat-2.0-146M.
 
 ## Casos de uso
-
-- Chat conversacional on-device en movil o dispositivo empotrado: el modelo ocupa ~282 MiB en BF16 y puede ejecutarse en CPU o NPU sin conexion, gestionando charla cotidiana multi-turno en chino con respuestas breves.
-- Compañia conversacional y bienestar ligero: por su puntuacion alta en empatia (3,90/5) y banter (4,30/5), encaja en asistentes de conversacion casual que responden con tono coloquial y sin plantillas rigidas.
-- Seguimiento de detalles en conversaciones largas de chat, por ejemplo recordar quien recibio un premio o quien lo fue a recoger en turnos sucesivos (role-binding con 31,7 % de acierto en el test interno de 60 dialogos).
-- Reescritura de mensajes de texto: reescribir un SMS con otra hora, cambiar el tono o eliminar saludos y vocativos, como muestra la propia model card.
-- Jugueteo y banter en espanol no disponible: solo chino e ingles; puede usarse en productos de chat para usuarios chinos con necesidades de baja latencia y coste.
-- Prototipado de pipelines de generacion de datos conversacionales en chino: al ser pequeño y con licencia Apache 2.0, puede servir como generator o anotador dentro de un pipeline mas grande.
-- Investigacion sobre capas de memoria n-gram in-network: la implementacion permite experimentar con transplante de tablas de n-gramas y evaluar el impacto en idiomas distintos del original.
+- Chat de compañía en dispositivo (on-device) para dispositivos con poca memoria: con ~282 MiB en BF16 cabe en móviles, routers o placas ARM y puede gestionar conversaciones cotidianas multi-turno con bajo coste de inferencia.
+- Asistente de mensajería para reescritura de textos: el modelo ajusta el registro de un SMS o mensaje en turnos sucesivos (por ejemplo, cambiar día, tono y eliminar el saludo), útil en aplicaciones de mensajería que necesitan reformulación rápida.
+- Cálculos cotidianos embebidos en aplicaciones de finanzas personales: resuelve restas con saldo negativo, diferencias de temperatura y cálculos de cambio (99/100 en la suite positiva y 76,7 % en la suite con signo) sin necesidad de invocar una herramienta externa.
+- Evaluación de la falta de contexto en asistentes de gestión de gastos: el modelo plantea aclaraciones cuando faltan datos, lo que permite integrarlo como primer filtro antes de consultar una base de datos en una app de registro de compras.
+- Seguimiento de entidades en asistentes de agenda o secretaría: mantiene el hilo de quién es quién y qué se ha dicho en turnos anteriores, adecuado para recordatorios ligeros o gestión de notas rápidas.
+- Base para afinado o investigación de SFT y GRPO en chino de bajo coste: los datos de reproducibilidad y la arquitectura con tabla de n-gramas permiten estudiar estrategias de transplantación entre idiomas sobre hardware Ascend, con licencia Apache 2.0 para uso comercial.
+- Tareas de conversación en entornos sin GPU: al ser un modelo pequeño de 146 M, puede ejecutarse en CPU y servir de demostración o prototipo para chatbots de dominio reducido antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados corresponden a un benchmark interno de 200 dialogos multi-turno en chino (2-4 turnos por dialogo, sin teacher forcing), evaluado por un juez MoE de 35B (`Qwen3.6-35B-A3B`) sin exposicion al entrenamiento ni a la seleccion.
-
-| Metrica | Valor |
+| Evaluacion | Resultado |
 |---|---|
-| Puntuacion global de calidad (juez 35B MoE, 200 dialogos) | 3,210 / 5,0 (87/200 aprobados claros) |
-| Puntuacion inicial de referencia | 2,960 / 5,0 (+0,250; IC 95 % [+0,025, +0,470]) |
-| Banter | 4,30 / 5,0 |
-| Empatia | 3,90 / 5,0 |
-| Grounding | 3,30 / 5,0 |
-| Practical | 2,37 / 5,0 |
-| Memory | 2,30 / 5,0 |
-| Win rate vs Qwen3-0.6B (3 semillas) | 67,75 % (DE 0,81 pp; juez 35B MoE 54,67 %; +3,29 pp; IC 95 % [+0,63, +5,92]) |
-| Head-to-head vs release inicial en chino (3 semillas) | 54,54 % (IC 95 % [52,38 %, 56,71 %]; juez 35B MoE 53,00 %) |
-| Role-binding accuracy (suite de 60 dialogos) | 31,7 % |
+| Aritmetica china con signo/negativa (60 preguntas, zero-leakage) | 46/60 (76,7 %) frente a 3/60 (5,0 %) antes del parche (+71,7 pp) |
+| Resta con minuendo menor | 14/15 (antes 0/15) |
+| Resta negativa | 11/15 (antes 1/15) |
+| Multiplicacion/division con signo y doble negacion | 13/15 (antes 2/15) |
+| Suma negativa | 8/15 (antes 0/15) |
+| Rechazos por contexto ausente | 10/10; rechazos falsos: 0 |
+| Aritmetica positiva china 1-100 (100 preguntas) | 99/100 (99,0 %) frente a 96/100 antes del parche |
+| Aritmetica positiva con fraseo alternativo (100 preguntas) | 99/100 frente a 92/100 antes del parche |
+| Chat multi-turno vs pre-parche (200 dialogos, 3 semillas, doble juez, 27B Dense) | 49,42 % ± 2,13 % (paridad) |
+| Chat multi-turno vs pre-parche (35B MoE held-out) | 51,75 % ± 3,27 % |
+| Chat multi-turno vs Qwen3-0.6B (media 3 semillas, doble juez) | 67,59 % (79,92 % ± 1,23 % Dense; 55,25 % ± 2,22 % MoE) |
+| Chat multi-turno vs Qwen3-0.6B (greedy) | 69,75 % (83,50 % Dense; 56,00 % MoE) |
+| Parada EOS limpia | 100,00 % (antes 99,94 %) |
+| Tasa de repeticion | 1,18 % (antes 1,30 %) |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: aproximadamente 282 MiB en BF16; unos 150 MiB en cuantizacion de 4 bits (la cuantizacion no esta documentada en la informacion proporcionada, pero el tamaño de pesos lo permite).
-- GPU recomendadas: cualquiera con mas de 1 GiB de memoria; el entrenamiento se realizo en 16 dies Huawei Ascend 910 (cluster Atlas 800T A3).
-- Cabe en GPU consumer y, muy probablemente, en dispositivos moviles o CPU: es un modelo on-device por diseno.
-- Opciones de despliegue: el modelo usa `custom_code` (requiere `trust_remote_code`), por lo que la compatibilidad con llama.cpp, Ollama, vLLM o TGI no esta confirmada en la informacion disponible. Existe un motor de inferencia especifico para Ascend en GitHub (`Haidass2.0-Ascend`).
-- Latencia y throughput estimados: no disponibles. La model card indica que el modelo detiene en EOS en el 99,8 % de casos y genera en promedio unas 30 tokens por respuesta.
+- VRAM estimada: ~282 MiB en BF16 según la model card; el resto de cuantizaciones no está detallado.
+- GPU recomendadas: no se especifican modelos de GPU concretos para inferencia; el entrenamiento se realizó sobre un clúster de 16 die Huawei Atlas 800T A3.
+- Cabe en GPU de consumo: sí, con 282 MiB en BF16, cabe en cualquier GPU actual, integrada o dedicada, y en dispositivos de poca memoria; también en CPU.
+- Opciones de despliegue: el modelo requiere custom_code, por lo que no se garantiza la compatibilidad directa con vLLM, llama.cpp u Ollama; existe una demo en vivo en ZeroGPU (Hugging Face Spaces) y un motor C para Ascend (Haidass2.0-Ascend).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Rendimiento | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Rendimiento en chat frente a este modelo |
 |---|---|---|---|---|---|
-| Haidass-Chat-2.0-146M-zh | 146M | No disponible | Apache 2.0 | 3,210/5,0 en el benchmark interno (juez 35B MoE); 67,75 % win rate vs Qwen3-0.6B | Hugging Face; demo ZeroGPU |
-| Qwen3-0.6B (no-thinking) | 600M (4× mayor) | No disponible en la informacion | Licencia de Qwen (no disponible detalle) | Referencia de comparacion; win rate 67,75 % a favor de Haidass y 54,67 % con juez 35B MoE | Hugging Face |
-| Haidass-Chat-2.0-146M (ingles) | 146M | No disponible | Apache 2.0 | No disponible | Hugging Face |
-| Qwen3-4B-Instruct-2507 | 4B | No disponible | No disponible | Usado como juez en GRPO, no como comparable directo | Hugging Face |
+| Haidass-Chat-2.0-146M-zh | 146,4 M | no disponible | zh, en | Apache 2.0 | — |
+| Qwen3-0.6B | ~600 M (no confirmado en la ficha) | no disponible | no disponible | no disponible | 67,59 % de victorias para Haidass en media de 3 semillas (doble juez) |
+| Haidass-Chat-2.0-146M (ingles) | 146,4 M | no disponible | en | Apache 2.0 | Modelo hermano, misma familia |
+
+El modelo también se compara internamente con su versión previa al parche (3640c17886) y con jueces de 27B Dense y 35B MoE; no se dispone de datos de otros modelos pequeños de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- El propio autor la define como limitada para matematicas, programacion, QA enciclopedico y redaccion larga: esta afinada para conversacion cotidiana en chino.
-- Riesgo de alucinacion: pese a los verificadores anti-fabricacion y a la abstencion entrenada, el modelo puede inventar detalles; el acierto en memoria multi-turno sobre detalles no mencionados es bajo (2,30/5,0).
-- El role-binding accuracy es del 31,7 % en la suite interna, lo que supone errores frecuentes al atribuir acciones a personajes.
-- Contexto: la longitud de contexto no esta documentada, por lo que no se garantiza el manejo de conversaciones muy largas.
-- Idiomas: solo chino e ingles; no hay soporte documentado de espanol.
-- Sesgos: no se han publicado analisis de sesgos; el entrenamiento con datos sinteticos de Qwen3.8-27B puede heredar sesgos de ese generador.
-- Licencia Apache 2.0: permite uso comercial sin restricciones de produccion por parte de la licencia, pero requiere `trust_remote_code` por el codigo personalizado; hay que auditar dicho codigo antes de desplegar en produccion.
-- El benchmark publicado es interno (200 dialogos) y no un leaderboard de terceros; la comparativa con Qwen3-0.6B usa un modo no-thinking y debe interpretarse con cautela.
+- No es un asistente de propósito general: está fuera de su alcance la matemática de competición, la generación de código, el QA enciclopédico y la redacción extensa.
+- Su rendimiento en aritmética con signo es del 76,7 % (46/60), no del 100 %; la suma negativa (8/15) y la resta con signo de divisiones/multiplicaciones son los puntos más débiles.
+- Tabla de n-gramas y buffers int64 congelados: cualquier cambio en ellos rompería los comportamientos ajustados.
+- La evaluación de regresión de chat frente al pre-parche se mantiene en paridad dentro de la varianza aleatoria (49,42 % ± 2,13 % en el juez de 27B), por lo que algunas conversaciones pueden degradarse de forma imperceptible o leve.
+- El modelo requiere código personalizado (custom_code) para cargarse; las herramientas estándar de inferencia pueden no soportarlo directamente.
+- La longitud de contexto y los tipos de cuantización no están documentados: no se pueden planificar despliegues con ventanas largas ni formatos comprimidos sin pruebas propias.
+- La licencia Apache 2.0 permite uso comercial, pero no se han auditado sesgos ni riesgos de alucinación en dominios sensibles; el modelo se ha entrenado para rechazar preguntas con contexto ausente, no para responderlas.
+- La tabla de n-gramas se transplantó a frases chinas de alta frecuencia; no hay garantía de calidad equivalente para chino de baja frecuencia o para entradas mixtas chino-inglés.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/DALabCommunity/Haidass-Chat-2.0-146M-zh
 - Modelo base: https://huggingface.co/DALabCommunity/Haidass-2.0-146M-Base
-- Modelo hermano en ingles: https://huggingface.co/DALabCommunity/Haidass-Chat-2.0-146M
-- Demo interactivo (Space ZeroGPU): https://huggingface.co/spaces/umeiko/Haidass-Chat-2.0-146M-demo
-- Motor Ascend: https://github.com/Haidass/Haidass2.0-Ascend
+- Modelo hermano en inglés: https://huggingface.co/DALabCommunity/Haidass-Chat-2.0-146M
+- Demo interactiva (ZeroGPU): https://huggingface.co/spaces/umeiko/Haidass-Chat-2.0-146M-demo
+- Motor C para Ascend: https://github.com/Haidass/Haidass2.0-Ascend
+- Archivo de reproducibilidad (carpeta repro del repositorio): ./repro/zh450_neg_20261227 y ./repro/zh450_20261227

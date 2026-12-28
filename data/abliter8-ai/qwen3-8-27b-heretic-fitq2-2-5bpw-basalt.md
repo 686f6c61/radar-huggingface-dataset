@@ -2,86 +2,111 @@
 
 ## Resumen
 
-Qwen3.8-27B-Heretic-FITQ2-2.5bpw-BASALT es un paquete cuantizado del modelo Qwen3.8-27B-Heretic-FITQ2-2.5bpw, publicado por abliter8-ai el 24 de diciembre de 2026. Se distribuye en formato BASALT, una librería y contenedor de pesos propio del mismo autor, y deriva de un checkpoint ya bóveda con sufijo «Heretic», que en la nomenclatura del autor indica un ajuste de tipo abliteración (eliminación de la dirección de rechazo) y cuantización FITQ2 a 2,5 bits por peso (bpw).
+Qwen3.8-27B-Heretic-FITQ2-2.5bpw-BASALT es un paquete de pesos cuantizados del modelo Qwen3.8 27B en su variante Heretic (edición de rechazo por ablación direccional realizada por Umranz), distribuido por abliter8-ai para el motor de inferencia Basalt. El modelo subyacente tiene 27,36 mil millones de parámetros, acepta texto e imágenes como entrada y maneja una ventana de contexto de 262.144 tokens.
 
-El modelo base es de la familia Qwen3 de 27.000 millones de parámetros, aunque la ficha no incluye datos de arquitectura, longitud de contexto ni idiomas. Este paquete concreto ocupa 21,039 GiB en pesos nativos y contiene una mezcla de 97 tensores BF16, 553 F32, 1 F8_E4M3, 192 NVFP4_PLANES y 216 Q8_0, lo que indica una cuantización híbrida orientada a GPU Blackwell (FP4 nativo) con algunas capas sin cuantizar.
+Se trata de la versión cuantizada a 2,5 bits por peso mediante FITQ 2.0 (Fewest-Instruction Trellis Quantisation), empaquetada en un único contenedor nativo `.basalt` de 14,81 GB (13,80 GiB) con un borrador especulativo DFlash2 emparejado. El objetivo explícito es ejecutar un modelo de 27B dentro de una sola GPU de 16 GB, algo relevante ahora porque los modelos de este tamaño suelen requerir 48-80 GB en BF16 o 16-24 GB en cuantizaciones de 4-6 bits.
 
-Su relevancia es limitada y muy experimental: el repositorio tiene 0 descargas y 0 «likes», no declara licencia ni idiomas, y el propio autor advierte de que la velocidad y la calidad de generación en GPU objetivo no se han medido. Debe tratarse como un artefacto de investigación, no como un modelo listo para producción.
+La cuantización mantiene una perplejidad de 5,5481 frente a 5,3747 del modelo BF16 de referencia y un KLD medio de 0,1057 sobre 400 matrices, lo que permite evaluar el coste real de comprimir a 2,5 bpw con esta técnica de trellis.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (deriva de la familia Qwen3; arquitectura del base no detallada) |
-| Parámetros totales | no disponible (el identificador indica 27B) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | híbrida: BF16 (97 tensores), F32 (553), F8_E4M3 (1), NVFP4_PLANES (192), Q8_0 (216); 2,5 bpw en el padre |
+| Arquitectura | Híbrida Gated DeltaNet + atención (modelo base Qwen3.8 27B) |
+| Parametros totales | 27,36 mil millones |
+| Parametros activos | no disponible |
+| Longitud de contexto | 262.144 tokens (16.384 en la prueba registrada) |
+| Tipos de cuantizacion | FITQ 2.0 a 2,5 bpw (trellis, 400 matrices: fitq_q4k6 x173, fitq_fq2 x146, fitq_fq3 x82) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | BASALT (librería `basalt`), 21,039 GiB en pesos nativos; tamaño del repo 22,6 GB |
-| Modelo base | abliter8-ai/Qwen3.8-27B-Heretic-FITQ2-2.5bpw |
-| Verificación de integridad | checksums de metadatos y secciones verificados; `SHA256SUMS` incluido |
+| Licencia | apache-2.0 |
+| Formato de pesos | `.basalt` (contenedor nativo FITQ 2.0 de archivo único, 14,81 GB); hermanos `-SNAP-GGUF` en Q8_0 para ARM64 |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo ni su proceso de entrenamiento. Por el identificador se deduce que el checkpoint original pertenece a la familia Qwen3 de 27.000 millones de parámetros, mientras que el sufijo «Heretic» apunta a una modificación de tipo abliteración (ajuste para eliminar la dirección latente asociada a rechazos) y «FITQ2-2.5bpw» a una cuantización fina a 2,5 bits por peso.
+El modelo base combina capas Gated DeltaNet con atención, una arquitectura híbrida de Qwen para secuencias muy largas (262.144 tokens). Sobre ese base, Umranz aplicó una edición de rechazo "Heretic" mediante ablación direccional, que elimina los mecanismos de negativa del modelo según mide el propio autor con un juez LLM (0,0 % de rechazo y 0,0 % de exceso de rechazo sobre n=40+40).
 
-Tampoco se especifican datos de entrenamiento, número de tokens, composición del dataset, uso de RLHF o DPO, ni innovaciones técnicas como decodificación especulativa o atención lineal. Lo único verificable es la composición del paquete: una mezcla de tensores en BF16, F32, FP8 (F8_E4M3), NVFP4 y Q8_0, lo que sugiere cuantización selectiva por capa: las capas más sensibles se mantienen en BF16/F32 y las restantes se comprimen a FP4 o Q8_0. El uso de NVFP4 indica compatibilidad prevista con GPUs Blackwell que tienen unidades de tensor FP4 nativas.
+La innovación de este repositorio no está en el entrenamiento sino en la compresión: FITQ 2.0 asigna códigos de cuantización distintos a matrices según su sensibilidad (trellis allocation) para reducir a 2,5 bpw con pérdida controlada de calidad. Se ofrece KLD medio de 0,1057, mediano 0,0538 y p90 0,2564. El paquete incluye decodificación especulativa DFlash2 optimizada, que en el motor Basalt lleva el throughput de 54,1/66,0 tok/s (antes de la optimización) a 119,8/161,9 tok/s. No se disponen de detalles sobre el número de tokens de entrenamiento ni la composición del dataset.
 
 ## Capacidades
 
-- No hay información en la ficha sobre capacidades concretas (generación de texto, razonamiento, código, matemáticas).
-- No se especifica soporte de tool calling ni de function calling.
-- No se especifica soporte de agentes o razonamiento multi-paso.
-- Capacidades multilingües: no disponibles.
-- No se describe ningún modo especial (etiquetas think, visión, audio).
-- Lo único documentado es que el lector nativo de BASALT verificó los metadatos y los checksums de cada sección embebida del contenedor.
+- Generación de texto y razonamiento en contexto largo (hasta 262.144 tokens en el modelo base).
+- Procesamiento de imágenes junto con texto (pipeline `image-text-to-text`).
+- Sentido común y matemáticas: 10/10 en MATH y 10/10 en MMLU con el conjunto de evaluación del autor.
+- Programación: 9/10 en LCB (LiveCodeBench) según la misma evaluación.
+- Seguimiento de instrucciones: 9/10 en IFEval.
+- Recuperación en contexto largo: supera la prueba NIAH a 16K con 1.018 pp/s.
+- Decodificación especulativa DFlash2 integrada en el contenedor para acelerar la inferencia sobre GPU consumer.
+- Comportamiento sin rechazos coherente con la edición Heretic aplicada al modelo base.
+- Tool calling, agentes y capacidades multilingües: no se documentan en la información disponible.
 
 ## Casos de uso
 
-- Evaluación de cuantizaciones de bajo bit ancho: el paquete permite medir el impacto en perplejidad y KL de pasar un Qwen3-27B a 2,5 bpw con mezcla NVFP4/Q8_0 frente al checkpoint padre.
-- Investigación de abliteración: sirve para probar si el ajuste «Heretic» del artículo original se degrada o se conserva tras una compresión agresiva a 2,5 bpw.
-- Validación de la propia librería BASALT: con checksums embebidos y `SHA256SUMS`, es útil para probar el lector nativo y comprobar la integridad del contenedor en flujos de descarga.
-- Servir de base para re-cuantizar: al tener algunos tensores en F32/BF16, permite extraer esos pesos sin pérdida y reconstruir versiones en GGUF u otros formatos.
-- Benchmark de memoria y velocidad en GPU Blackwell: el uso de NVFP4 lo hace candidato para medir qué rendimiento obtiene a 2,5 bpw en tarjetas con unidades FP4, aunque el autor aún no ha publicado esas cifras.
-- Pruebas de seguridad y red-teaming interno: derivar de un modelo abliterado puede ser útil para estudiar cómo responde una versión sin filtros bajo cuantización extrema, siempre con fines de evaluación controlada.
+- **Asistente de código en un portátil o torre con RTX 5070 Ti**: el paquete de 14,81 GB cabe en 16 GB VRAM y ofrece 119,8/161,9 tok/s, suficiente para generación interactiva de código en un editor integrado sin depender de la nube.
+- **Atención al cliente con documentos largos**: los 262.144 tokens de contexto del modelo base permiten cargar manuales o historiales extensos; la edición Heretic evita negativas innecesarias ante consultas comerciales legítimas.
+- **Análisis de imágenes con texto**: al aceptar imagen y texto como entrada, sirve para extraer información de capturas, facturas o diagramas y responder preguntas sobre ellos.
+- **Evaluación de modelos cuantizados**: los datos de PPL, KLD y la matriz de cuantización permiten usar este paquete como referencia para medir la degradación a 2,5 bpw frente al BF16.
+- **Despliegue en ARM64 Linux**: con los pesos GGUF Q8_0 del repositorio hermano `-SNAP-GGUF` se puede llevar el modelo a equipos Snapdragon, aunque la ejecución física está pendiente de verificar.
+- **Servicio en lotes con throughput agregado**: con `B=4` el motor alcanza 173,8 tok/s en una RTX 5070 Ti, adecuado para procesar colas de solicitudes en una máquina individual.
+- **Investigación sobre ediciones de rechazo**: útil para estudiar la diferencia entre modelos con y sin ablación direccional sin necesitar hardware profesional.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card advierte además de que las puntuaciones de perplejidad y KL del checkpoint padre solo aplican a ese checkpoint y no a este paquete BASALT.
+Resultados publicados por el autor sobre RTX 5070 Ti (16 GB GDDR7), Linux x86_64, motor `basalt-fitq2-7096f58500`, contexto 16.384:
+
+| Benchmark | Resultado |
+|---|---|
+| Conjunto "Uniform 4K & Judge Refusal" (40 pruebas) | 95,0 % (38/40) |
+| LCB | 9/10 |
+| MATH | 10/10 |
+| MMLU | 10/10 |
+| IFEval | 9/10 |
+| Tasa de rechazo (juez LLM, n=40+40) | 0,0 % dañino / 0,0 % exceso |
+| PPL (FITQ 2.0, 2,5 bpw) | 5,5481 (referencia BF16: 5,3747) |
+| KLD medio / mediano / p90 | 0,1057 / 0,0538 / 0,2564 |
+| Throughput s8 (optimizado DFlash2) | 119,8 / 161,9 tok/s |
+| Throughput agregado B=4 | 173,8 tok/s |
+| Prestaciones NIAH 16K | 1.018 pp/s (PASS) |
+| RTX 5060 Ti (448 GB/s) | 33,7 tok/s prosa / 59,4 tok/s código (s8) |
+
+No hay comparativa con otros modelos publicados en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al menos 21,039 GiB de pesos nativos, más memoria para buffers de ejecución y KV cache. Con contexto largo, el requisito puede subir varios GiB adicionales.
-- No cabe en GPUs de consumo de 16 GB ni en 24 GB con margen escaso; encaja en tarjetas de 32 GB o más (por ejemplo, RTX 5090 de 32 GB o A100/H100 de 40-80 GB).
-- El uso de NVFP4 sugiere que el objetivo principal sea Blackwell (B100, B200 o serie RTX 50), donde la cuantización FP4 puede acelerarse en hardware.
-- Opciones de despliegue: la librería `basalt` del autor es la única documentada; no hay información sobre vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles; el autor indica explícitamente que la velocidad en GPU objetivo no se ha medido.
+- **VRAM**: el contenedor pesa 13,80 GiB (14,81 GB); a eso hay que sumar caché de contexto y búferes del motor, por lo que el conjunto requiere una GPU de 16 GB o superior.
+- **GPU recomendadas probadas o verificadas**: RTX 5070 Ti (16 GB, `sm_120`, probada), RTX 5060 Ti (16 GB, probada), RTX 3090 y DGX Spark GB10 (verificadas a nivel de kernel, 678,1 y 495,9 GB/s con paridad 18/18 y 0 spills).
+- **GPU consumer**: cabe en RTX 5070 Ti y RTX 5060 Ti de 16 GB. Por debajo de 16 GB queda sin probar.
+- **Despliegue**: motor Basalt (repositorio `abliter8-ai/basalt`); para ARM64 existe el hermano `-SNAP-GGUF` en Q8_0. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- **Rendimiento medido**: RTX 5070 Ti, 119,8/161,9 tok/s en s8 y 173,8 tok/s agregados con B=4; RTX 5060 Ti, 33,7 tok/s en prosa y 59,4 tok/s en código.
+- **Latencia**: no disponible de forma explícita; el NIAH de 16K rinde a 1.018 pp/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Estado |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Estado |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-Heretic-FITQ2-2.5bpw-BASALT | no disponible (≈27B) | no disponible | no disponible | BASALT | 0 descargas |
-| abliter8-ai/Qwen3.8-27B-Heretic-FITQ2-2.5bpw (padre) | no disponible (≈27B) | no disponible | no disponible | no disponible | checkpoint de origen |
-| Qwen3-27B oficial (familia Qwen3) | ≈27B | no disponible en esta ficha | no disponible en esta ficha | safetensors/GGUF (no detallado) | referencia de la familia |
+| Qwen3.8-27B-Heretic-FITQ2-2.5bpw-BASALT | 27,36B | 262.144 tokens | FITQ 2.0, 2,5 bpw | apache-2.0 | publicado (este repo) |
+| Umranz/Qwen3.8-27B-heretic | 27,36B | 262.144 tokens | BF16 | no disponible en este repo | publicado |
+| Qwen3.8 27B (modelo original de Qwen) | 27,36B | 262.144 tokens | BF16 y otras | no disponible en este repo | publicado |
+| Variantes FITQ2 de mayor bitrate en la colección de abliter8-ai | 27,36B | 262.144 tokens | FITQ 2.0, bpw superior | apache-2.0 | publicadas |
 
-Los datos de los modelos comparables no están disponibles en la información proporcionada, por lo que no puede realizarse una comparativa de rendimiento.
+El repositorio indica que cada motor de la familia tiene su propio repositorio y que un bitrate superior consume más memoria a cambio de una mayor fidelidad al modelo original. No se proporcionan datos numéricos de esas variantes ni modelos no-Qwen comparables.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no hay autorización explícita de uso comercial; debe asumirse que no está permitido hasta que el autor publique una.
-- El modelo deriva de un ajuste «Heretic» (abliteración), por lo que se han eliminado o reducido los mecanismos de rechazo: alto riesgo de generar contenido dañino o inadecuado, incluso en uso interno.
-- Riesgo de alucinación incrementado por la cuantización a 2,5 bpw y por la mezcla de tipos numéricos (NVFP4, Q8_0, F32).
-- Sin métricas de calidad: el autor advierte de que las puntuaciones de perplejidad y KL del padre no se trasladan a este paquete.
-- Sin idiomas declarados ni longitud de contexto, por lo que no se puede garantizar el comportamiento multilingüe ni manejar contextos largos con seguridad.
-- El formato BASALT es específico del autor y de su librería; puede requerir dependencias propias y no funciona en ecosistemas estándar sin conversión.
-- Repositorio sin descargas ni validación por la comunidad: no hay evidencia externa de que el paquete funcione en GPU real.
-- Los checksums verificados cubren solo el contenedor, no la calidad de la generación ni el rendimiento.
-- Verificar los archivos con `sha256sum -c SHA256SUMS` antes de usar, especialmente si se va a desplegar en infraestructura compartida.
+- **Cuantización agresiva a 2,5 bpw**: la degradación frente al BF16 es medible (PPL +3,2 %, KLD medio 0,1057, p90 0,2564); para tareas sensibles a precisión conviene evaluar variantes de mayor bitrate.
+- **Sin censura**: la edición Heretic elimina rechazos; el 0 % de rechazo dañino implica que el modelo responderá a peticiones que otros modelos rechazarían, con implicaciones de uso responsable.
+- **Idiomas**: no se documenta la lista de idiomas soportados; no se puede asumir seguridad para castellano u otros idiomas minoritarios.
+- **Cobertura de pruebas**: solo hay una ejecución registrada en una única GPU (RTX 5070 Ti) y motor (Basalt), con 40 pruebas de calidad; no son datos comparables a un benchmark estándar.
+- **Emportamiento con herramientas**: no se documenta soporte de tool calling ni funcionamiento en modo agente; las evaluaciones disponibles no lo cubren.
+- **Dependencia del motor Basalt**: el archivo `.basalt` es propietario del motor; para otros motores hay que recurrir a repositorios hermanos (por ejemplo, `-SNAP-GGUF`).
+- **Licencia apache-2.0**: permite uso comercial, pero conviene verificar los términos del modelo base y de la edición Heretic antes de producción.
+- **ARM64**: el export GGUF Q8_0 no se ha ejecutado físicamente en Snapdragon; estado pendiente.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/abliter8-ai/Qwen3.8-27B-Heretic-FITQ2-2.5bpw-BASALT
-- Checkpoint base: https://huggingface.co/abliter8-ai/Qwen3.8-27B-Heretic-FITQ2-2.5bpw
+- Repositorio Hugging Face: https://huggingface.co/abliter8-ai/Qwen3.8-27B-Heretic-FITQ2-2.5bpw-BASALT
+- Archivos en la revisión `47e356b08f5c`: https://huggingface.co/abliter8-ai/Qwen3.8-27B-Heretic-FITQ2-2.5bpw-BASALT/tree/47e356b08f5c8f1fdbbb24d22223e1441f89acd1
+- Modelo de partida (Umranz/Qwen3.8-27B-heretic): https://huggingface.co/Umranz/Qwen3.8-27B-heretic
+- Revisión del modelo de partida: https://huggingface.co/Umranz/Qwen3.8-27B-heretic/tree/0db6877ba3
+- Motor Basalt: https://github.com/abliter8-ai/basalt
+- Colección FITQ2 Qwen 3.8 e Inkling 2: https://huggingface.co/collections/abliter8-ai/fitq2-qwen-38-and-inkling-2-6b2e6164acf6dcaacef2426a
+- Familia de repositorios: https://huggingface.co/abliter8-ai

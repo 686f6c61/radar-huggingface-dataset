@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "mradermacher/DIVER-TD-Qwen2.5-Math-7B-GGUF",
+  "slug": "mradermacher-diver-td-qwen2-5-math-7b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/DIVER-TD-Qwen2.5-Math-7B-GGUF",
+  "created_at": "2025-10-10T05:33:53.000Z",
+  "updated_at": "2026-12-27T23:01:44.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:huzican/DIVER-TD-Qwen2.5-Math-7B",
+    "base_model:quantized:huzican/DIVER-TD-Qwen2.5-Math-7B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 649,
+  "trending_score": 0,
+  "parameters": 7070619136,
+  "parameters_human": "7.07B",
+  "storage_bytes": 63497361920,
+  "storage_human": "63.5 GB",
+  "context_length": 16384,
+  "base_model": "huzican/DIVER-TD-Qwen2.5-Math-7B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

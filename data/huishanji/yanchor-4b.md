@@ -2,101 +2,101 @@
 
 ## Resumen
 
-EdgeRock-4B (publicado en Hugging Face como `HuishanJi/YANchor-4B`) es un modelo de lenguaje y vision de 4.578 millones de parametros desarrollado por Rock Matrix. Su propuesta central es el razonamiento fuerte con memoria constante: en lugar de un KV cache que crece linealmente con el contexto, emplea un estado recurrente que resume el historial, atencion local para la informacion reciente y unos anclajes de memoria denominados Rock Memory Anchors (RMA) que preservan detalles lejanos seleccionados. El resultado es un coste de memoria de atencion fijo por secuencia, lo que abarata el despliegue de generaciones largas y el servicio concurrente.
+YANchor-4B es un modelo de lenguaje de 4.578.061.568 parametros publicado por el usuario HuishanJi en Hugging Face el 7 de octubre de 2026 y actualizado el 27 de diciembre de 2026. La model card lo presenta como la primera release abierta de la familia EdgeRock de Rock Matrix, orientada a razonamiento con memoria fija: el texto describre un modelo capaz de entender texto e imagenes y generar texto para razonamiento, codigo y flujos de agentes.
 
-El modelo procesa texto e imagenes y genera texto, orientado a razonamiento, codigo y flujos de agentes. Segun la model card, alcanza un 82,9 % de pass@1 medio en AIME 2024-2026 y utiliza 72 MiB de KV de atencion por secuencia, con un 99,1 % menos de KV BF16 que Qwen3.5-4B a 256K de contexto. Es relevante ahora porque ataca el cuello de botella de memoria en inferencia de contexto largo sin renunciar a capacidades multimodales ni a razonamiento de tipo cadena de pensamiento.
+El punto diferencial declarado por el autor es que la memoria de atencion no crece con la longitud de la peticion. Segun la model card, el historial persistente se mantiene en 72 MiB de KV de atencion por secuencia y 97,76 MiB de historial total en el runtime por lotes, lo que a 256K de contexto se traduce, siempre segun el autor, en un KV de atencion en BF16 un 99,1% mas pequeno que el de Qwen3.5-4B. El modelo declara contexto largo, soporte multimodal imagen-texto a texto y pesos abiertos con licencia propia.
 
-La licencia es propietaria (EdgeRock Model License 1.0), etiquetada como "commercial-use" pero con terminos propios que conviene revisar antes de produccion. Los pesos se distribuyen en safetensors y requieren codigo personalizado (`custom-code`), con un wheel especifico de Transformers 5.7.0.dev0 incluido en el repositorio.
+Es relevante ahora porque propone una alternativa de estado acotado frente a la atencion completa en modelos de 4B: el autor reporta un 82,9% de media pass@1 en AIME 2024-2026 y una aceleracion de 6,42x frente a Qwen3.5-4B en throughput de salida extremo a extremo con 32K de entrada y 32K de salida. La ficha siguiente recoge solo los datos disponibles en la informacion proporcionada; los datos no publicados se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: estado recurrente (GDN) + atencion local + Rock Memory Anchors (RMA) |
+| Arquitectura | Hibrida recurrent-local-atencion con Rock Memory Anchors (RMA); datos detallados no disponibles |
 | Parametros totales | 4.578.061.568 |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | hasta 256K (se reportan resultados a 128K y 256K) |
-| Tipos de cuantizacion | no disponible (la model card describe ejecucion en BF16/FP16/FP32) |
-| Idiomas soportados | en, zh |
-| Licencia | edgerock-model-license-1.0 (other, etiquetada commercial-use) |
-| Formato de pesos | safetensors (custom-code) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | Hasta 256K citado en las comparativas de memoria; longitud maxima nominal no disponible |
+| Tipos de cuantizacion | no disponible (las mediciones publicadas usan BF16 y FP16) |
+| Idiomas soportados | en, zh segun metadatos de la model card; la etiqueta de la ficha incluye tambien ar |
+| Licencia | edgerock-model-license-1.0 (etiqueta "other", con marca commercial-use) |
+| Formato de pesos | safetensors; repositorio de 18,6 GB |
 
 ## Arquitectura y entrenamiento
 
-EdgeRock-4B combina tres mecanismos. Un estado recurrente de tipo GDN (gated delta network, segun las referencias a "FP32 GDN updates" en la model card) resume el contexto historico en capacidad fija. Una atencion local procesa la informacion reciente con ventana acotada. Y los Rock Memory Anchors (RMA) retienen detalles distantes seleccionados, de modo que el historial persistente no crece con la peticion. El runtime almacena el estado GDN en FP32 con batch size 1 y en FP16 para batches mayores, mientras que el KV de atencion se mantiene en BF16.
+La model card describe un modelo de estado acotado con tres componentes: un estado recurrente que resume el contexto, atencion local para la informacion reciente y Rock Memory Anchors (RMA) que preservan detalles lejanos seleccionados. El autor menciona actualizaciones GDN en FP32 y almacenamiento del estado GDN en FP32 con tamano de lote 1 y en FP16 para lotes mayores. Segun la descripcion, la pila de atencion mantiene una capacidad fija a medida que crece la peticion, lo que deja mas memoria de GPU para peticiones concurrentes. No se publican en la informacion disponible el numero de capas, la dimension oculta, el detalle exacto de las cabezas de atencion ni la composicion completa de RMA.
 
-La model card no detalla el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. Se menciona un articulo en arXiv (2610.10118) y un whitepaper de Rock Matrix que describen la familia y la hoja de ruta, pero los datos concretos de preentrenamiento y alineacion no estan disponibles en la informacion proporcionada. La innovacion tecnica destacable es el almacenamiento de KV de capacidad fija: 72 MiB de KV de atencion por secuencia y 97,76 MiB de historial persistente total en el runtime por batches, incluyendo matrices recurrentes en FP16 y estado auxiliar.
+No se proporcionan datos sobre corpus de entrenamiento, numero de tokens, mezcla de idiomas, ni si hubo RLHF, DPO u otras etapas de alineamiento. La model card indica que el modelo entiende imagenes, aunque el pipeline declarado en el Hub es text-generation y los tags incluyen image-text-to-text; la vision se excluye de la descarga recomendada en el quick start. El modelo requiere codigo personalizado (custom_code) y un fork de transformers 5.7.0.dev0 distribuido como wheel en el repositorio.
 
 ## Capacidades
 
-- Generacion de texto con razonamiento explicito (cadena de pensamiento) orientado a matematicas, segun los resultados en AIME.
-- Generacion de codigo y soporte a flujos de agentes, segun la descripcion del autor.
-- Comprension de imagenes y texto (image-text-to-text): responde preguntas sobre imagenes y razona sobre ellas.
-- Contexto largo de hasta 256K tokens con memoria de atencion constante.
-- Multilinguee limitado a ingles y chino.
-- No se documenta soporte explicito de tool calling o function calling en la informacion disponible.
-- No se documenta modo thinking separado, audio ni otras modalidades mas alla de texto e imagen.
+- Generacion de texto en ingles y chino, con etiqueta adicional de arabe en los metadatos del Hub.
+- Razonamiento complejo en dominios matematicos, segun los resultados AIME 2024-2026 reportados por el autor.
+- Generacion de codigo y resolucion de problemas de programacion, citados como proposito del modelo en la model card.
+- Flujos de agentes, incluyendo razonamiento multipaso; el autor lo situa como caso de uso junto a la vision y el razonamiento.
+- Comprension de imagenes a texto: la model card reporta 84,9% de precision media a nivel de respuesta en seis benchmarks visuales y un 95,3% de retencion media frente a Qwen3.5-4B.
+- Razonamiento sobre contexto largo con memoria fija: el KV de atencion por secuencia se mantiene en 72 MiB y el historial persistente total en 97,76 MiB en el runtime por lotes.
+- Soporte de tool calling y function calling: no disponible, no se menciona en la informacion proporcionada.
+- Modo de pensamiento explicito con etiquetas think: no disponible, no se menciona en la informacion proporcionada.
 
 ## Casos de uso
 
-- Razonamiento matematico por lotes: el modelo resuelve problemas de competicion (AIME) con pass@1 alto; util para generacion de soluciones verificables en pipelines de evaluacion o tutoria automatica.
-- Agentes de larga duracion: al mantener memoria constante, se puede sostener una sesion de agente con muchas iteraciones sin que el KV cache agote la GPU, lo que abarata el servicio concurrente.
-- Analisis de documentos extensos con imagenes: combinando contexto de 256K y entrada visual, se pueden procesar informes con graficos y tablas y extraer conclusiones en una sola pasada.
-- Asistente de codigo en CI/CD: con generacion de codigo y contexto largo, puede revisar diffs grandes o repositorios completos dentro de la ventana disponible.
-- Servicio de atencion al cliente multirramo: conversaciones multi-turno largas en ingles o chino con coste de memoria estable por sesion, lo que permite mas usuarios simultaneos por GPU.
-- Procesamiento de imagenes tecnicas: descripcion y razonamiento sobre capturas, diagramas o figuras en flujos de documentacion automatizada.
-- Inferencia en hardware limitado: con 4.578 millones de parametros y memoria de estado fija, es candidato para despliegues en una sola GPU de gama alta o media-alta con contexto largo.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multipartida largas con un KV de atencion constante de 72 MiB por secuencia, lo que permite servir mas sesiones concurrentes en la misma GPU sin que la memoria crezca con el historial.
+- Asistentes de programacion en produccion: el modelo declara capacidad de codigo y razonamiento, y se puede integrar en pipelines de revision o generacion de codigo; no se confirma soporte de tool calling, asi que la integracion directa con herramientas externas requiere validacion previa.
+- Resolucion de problemas matematicos y analisis cuantitativo: los resultados AIME 2024-2026 reportados (82,9% de media pass@1) lo sitúan como opcion para pipelines de refuerzo matematico interno, siempre que se acepte la licencia edgerock.
+- Analisis de documentos extensos con imagenes: con contexto anunciado hasta 256K y comprension visual, es adecuado para extraer y razonar sobre tablas, figuras o documentos escaneados sin que la memoria de atencion escale con la longitud.
+- Inferencia de baja latencia para agentes autónomos: el autor reporta 233,7 tokens/s de decodificacion en una Hopper de 80 GB con 128K de entrada y 128K de salida, orientado a agentes que generan respuestas largas en tiempo real.
+- Despliegue en entornos con memoria acotada o concurrencia alta: al mantener el historial persistente en 97,76 MiB por secuencia, encaja en escenarios de inferencia con muchos usuarios concurrentes sobre un mismo nodo GPU.
+- Analisis multimodal para idiomas chinos: con soporte declarado de chino en texto e imagen, sirve para aplicaciones de lectura de documentos chinos con salida verificable.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card (no verificados de forma independiente):
+Resultados publicados en la model card y en los metadatos de la informacion proporcionada:
 
-| Benchmark | EdgeRock-4B | Referencia comparada |
+| Benchmark | Resultado | Comparativa reportada |
 |---|---|---|
-| AIME 2024-2026 (pass@1 medio) | 82,9 % | RWKV-7 G1j 14B: 18,8 % |
-| Benchmark visual (6 tareas, exactitud media) | 84,9 % | Qwen3.5-4B: retiene el 95,3 % de su exactitud media |
-| KV de atencion BF16 a 256K | 72 MiB por secuencia | Qwen3.5-4B: 99,1 % mayor |
-| Decodificacion en Hopper 80GB (batch 1, 128K in / 128K out) | 233,7 tokens/s | no disponible |
-| Throughput de salida a 32K in / 32K out | 6,42x el de Qwen3.5-4B | Qwen3.5-4B (mejor batch medido) |
+| Media AIME 2024-2026 (pass@1) | 82,9% | RWKV-7 G1j, mejor baseline de estado acotado evaluado (clase 14B): 18,8% |
+| Precision visual media (6 benchmarks) | 84,9% | Retencion del 95,3% frente a Qwen3.5-4B |
+| KV de atencion a 256K en BF16 | 72 MiB por secuencia | 99,1% menor que Qwen3.5-4B |
+| Historial persistente total | 97,76 MiB por secuencia | Incluye matrices recurrentes en FP16 y estado auxiliar |
+| Decodificacion, Hopper 80 GB, batch 1, 128K entrada / 128K salida | 233,7 tokens/s | Dato del autor |
+| Throughput de salida extremo a extremo, 32K entrada / 32K salida | 6,42x respecto a Qwen3.5-4B | Cada modelo con su mejor tamano de lote medido |
 
-No se han publicado en la informacion disponible resultados de MMLU, HumanEval o GSM8K.
+Las mediciones usan pesos y KV en BF16 con decodificacion autoregresiva ordinaria y actualizaciones GDN en FP32. El throughput cuenta solo tokens de salida; el tiempo extremo a extremo incluye el prefill. No se proporcionan en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el modelo pesa 18,6 GB en el repositorio y la model card reporta ejecucion en BF16 con GPU Hopper de 80 GB para los resultados de throughput.
-- GPU recomendadas: Hopper (H100/H200) para la ruta CUDA optimizada; el backend portable soporta CPU y CUDA generica.
-- Cabe en GPU de consumo: probable en cuantizacion reducida por el tamano de pesos, pero no se documenta soporte de cuantizacion ni VRAM minima; no confirmado.
-- Opciones de despliegue: backend propio del repositorio (`run.py`), Transformers 5.7.0.dev0 con wheel incluido; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 233,7 tokens/s de decodificacion en una Hopper 80GB con batch 1, 128K de entrada y 128K de salida; 6,42x el throughput de salida de Qwen3.5-4B a 32K/32K.
+- VRAM estimada para inferencia: no se publica una estimacion oficial. Con 4.578.061.568 parametros, en BF16 los pesos ocupan aproximadamente 9,2 GB (sin contar buffers ni codigo de atencion); en FP16 serian aproximadamente los mismos. La cuantizacion no esta documentada.
+- GPU recomendadas segun el autor: una Hopper de 80 GB (H100/H200) para los datos de 233,7 tokens/s con 128K de entrada y 128K de salida.
+- Consumo en GPU de consumo: cabe en GPU de 16 GB o superiores si los pesos en BF16 caben en VRAM junto con el runtime; no se confirma en la informacion disponible.
+- Opciones de despliegue: el repositorio incluye un script run.py con subcomandos (ejemplo demo) y requiere un fork de transformers 5.7.0.dev0 y codigo personalizado. No se documentan vLLM, llama.cpp, Ollama ni TGI; con codigo personalizado, la integracion en esos motores no esta garantizada.
+- Latencia y throughput estimados: 233,7 tokens/s de decodificacion en una Hopper de 80 GB, batch 1, con 128K de entrada y 128K de salida. A 32K/32K el modelo rinde 6,42 veces el throughput extremo a extremo de Qwen3.5-4B. No se publican latencias a primer token.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Memoria de atencion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Foco arquitectonico | Resultado clave reportado | Licencia |
 |---|---|---|---|---|---|
-| EdgeRock-4B | 4.578 M | 256K | fija (72 MiB/seq) | EdgeRock Model License 1.0 | Hugging Face, ModelScope, GitHub |
-| Qwen3.5-4B | ~4B | hasta 256K (segun la comparativa) | crece con el contexto | no disponible en la informacion | no disponible en la informacion |
-| RWKV-7 G1j | 14B (clase) | no disponible | estado acotado | no disponible | no disponible |
-
-La comparativa se limita a los modelos citados por el autor; no se dispone de datos de rendimiento independientes para Qwen3.5-4B ni RWKV-7 G1j en esta ficha.
+| YANchor-4B / EdgeRock-4B | 4.578.061.568 | Hasta 256K citado | Recurrencia + atencion local + RMA | AIME 2024-2026: 82,9% media pass@1 | edgerock-model-license-1.0 |
+| Qwen3.5-4B | no disponible | 256K citado en la comparativa | no disponible | Referencia de memoria y throughput en la model card | no disponible |
+| RWKV-7 G1j (clase 14B) | no disponible (14B) | no disponible | Recurrencia pura de estado acotado | AIME: 18,8% media pass@1 | no disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia propietaria: aunque se etiqueta como commercial-use, los terminos de la EdgeRock Model License 1.0 deben revisarse antes de uso comercial; no es una licencia open source estandar.
-- Requiere codigo personalizado y un wheel especifico de Transformers 5.7.0.dev0; la integracion con ecosistemas estandar puede ser fragil.
-- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta documentado.
-- Riesgo de alucinacion no cuantificado; los benchmarks de razonamiento no garantizan fiabilidad factual.
-- Resultados de benchmarks autoinformados por el autor y no verificados de forma independiente.
-- No se documentan sesgos conocidos, datos de entrenamiento ni procesos de alineacion, lo que dificulta evaluar riesgos.
-- Soporte de tool calling y agentes no confirmado explicitamente en la informacion disponible.
-- No se documentan opciones de cuantizacion ni despliegue en frameworks de servido populares (vLLM, TGI, llama.cpp).
+- Requiere codigo personalizado y una version especifica de transformers (5.7.0.dev0), lo que complica la integracion en motores de serving estandar y en entornos gestionados.
+- La licencia edgerock-model-license-1.0 es una licencia propia distinta de las licencias estandar; aunque los metadatos incluyen la marca commercial-use, hay que revisar el archivo LICENSE antes de un uso comercial.
+- La model card recomienda un system prompt especifico; el comportamiento puede degradarse con prompts diferentes y este dato debe validarse en produccion.
+- El pipeline declarado en el Hub es text-generation, pese a los tags de image-text-to-text; la vision se excluye de la descarga en el quick start y puede requerir dependencias adicionales.
+- No se publican datos de sesgos, tasa de alucinacion ni evaluaciones de seguridad, por lo que hay que asumir riesgo de alucinacion no caracterizado.
+- Los idiomas declarados son en y zh, con ar solo en los metadatos del Hub; no hay validacion publica para espanol ni otros idiomas.
+- No se confirma soporte de tool calling ni de modo de razonamiento explicito, por lo que no se debe asumir en flujos de agentes que requieran herramientas externas.
+- La evidencia de rendimiento proviene del propio autor (model card y whitepaper), sin replicacion independiente publicada en la informacion disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/HuishanJi/YANchor-4B
-- Repositorio del autor en Hugging Face: https://huggingface.co/rockmatrix-ai/EdgeRock
-- GitHub: https://github.com/rockmatrix-ai/EdgeRock
+- Repositorio canonico de la familia EdgeRock: https://huggingface.co/rockmatrix-ai/EdgeRock
+- Articulo arXiv referenciado en los metadatos: https://arxiv.org/abs/2610.10118
+- Whitepaper de Rock Matrix: https://rockmatrix.ai/documents/rock-matrix-whitepaper-en.pdf
+- Repositorio GitHub: https://github.com/rockmatrix-ai/EdgeRock
 - ModelScope: https://modelscope.cn/models/rockmatrix/EdgeRock
-- arXiv: https://arxiv.org/abs/2610.10118
-- Whitepaper: https://rockmatrix.ai/documents/rock-matrix-whitepaper-en.pdf
-- Web oficial: https://rockmatrix.ai
-- Investigacion: https://rockmatrix.ai/research/#whitepaper
+- Web de Rock Matrix: https://rockmatrix.ai
+- Pagina de investigacion: https://rockmatrix.ai/research/#whitepaper

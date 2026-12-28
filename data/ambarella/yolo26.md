@@ -2,89 +2,90 @@
 
 ## Resumen
 
-YOLO26 es una familia de modelos de visión en tiempo real desarrollada por Ultralytics, distribuida en este repositorio por Ambarella en su variante YOLO26-Small (YOLO26s) para detección de objetos. El modelo está diseñado para cubrir un amplio espectro de tareas de visión por computador (detección, segmentación de instancias y semántica, estimación de profundidad, clasificación, estimación de pose y detección de objetos orientados), con un énfasis explícito en la inferencia end-to-end eficiente y el despliegue en plataformas de borde.
+YOLO26 es una familia de modelos de visión en tiempo real desarrollada por Ultralytics, distribuida en este repositorio por Ambarella en su variante YOLO26s (Small) para detección de objetos. El modelo cubre un rango amplio de tareas de visión por computador, incluyendo detección, segmentación de instancias y semántica, estimación de profundidad, clasificación, estimación de pose y detección de objetos orientados.
 
-La innovación principal de la arquitectura es el uso de una cabeza one-to-one end-to-end que elimina la necesidad de Non-Maximum Suppression (NMS) durante la inferencia, lo que simplifica el pipeline de despliegue y reduce la latencia en producción. El modelo se distribuye con pesos entrenados sobre COCO 2017 a una resolución de entrada de 3x640x640.
+La innovación principal de esta variante es una cabeza de detección one-to-one end-to-end por defecto que elimina la necesidad de aplicar Non-Maximum Suppression (NMS) durante la inferencia, lo que simplifica el pipeline de despliegue y reduce la latencia en plataformas edge. Está entrenado sobre COCO y procesa entradas a resolución 3x640x640.
 
-Este repositorio concreto no contiene los pesos originales en formato PyTorch, sino compilaciones optimizadas para los aceleradores de visión de Ambarella (N1-655, X7, CV7, CV72 y CV75) con activaciones en fp16, lo que lo hace relevante para integradores que despliegan percepción visual en hardware embebido de bajo consumo.
+El interés de esta publicación concreta reside en que Ambarella proporciona los binarios ya compilados para sus aceleradores de visión (N1-655, X7, CV7, CV72 y CV75) con activaciones en fp16, integrándose con Cooper SDK 3.0.0 y Cooper Foundry 3.0. El repositorio tiene un tamaño de 0.0 GB y registra 42 descargas, sin likes, en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | YOLO26 (CNN de detección en tiempo real con cabeza one-to-one end-to-end sin NMS) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada 3x640x640) |
-| Tipos de cuantizacion | Activaciones fp16; pesos en formato binario propietario para NPU Ambarella |
-| Idiomas soportados | no aplica (modelo de visión) |
-| Licencia | no disponible |
-| Formato de pesos | .bin propietario para NPU Ambarella (repo con librería PyTorch declarada) |
+| Arquitectura | Red neuronal convolucional de detección en tiempo real (familia YOLO), cabeza one-to-one end-to-end sin NMS |
+| Parámetros totales | No disponible (variante Small; no se especifica el recuento exacto) |
+| Parámetros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No aplica (modelo de visión; resolución de entrada 3x640x640) |
+| Tipos de cuantización | Activaciones en fp16 (Activation_fp16) en los binarios para dispositivos Ambarella; no se detallan otros esquemas |
+| Idiomas soportados | No disponible (modelo de visión, sin capacidades de lenguaje) |
+| Licencia | No disponible |
+| Formato de pesos | PyTorch (librería pytorch); binarios específicos .bin para dispositivos Ambarella |
 
 ## Arquitectura y entrenamiento
 
-YOLO26s es una red neuronal convolucional para detección de objetos en tiempo real, sucesora de la línea YOLO de Ultralytics. La variante Small emplea una arquitectura de detección ligera con una cabeza one-to-one end-to-end que permite obtener detecciones finales sin aplicar NMS, un paso históricamente costoso en pipelines de detección en producción. El modelo se entrenó sobre el dataset COCO 2017 con entradas de 3x640x640.
+YOLO26s es la variante Small de la familia YOLO26, una arquitectura de detección de objetos en tiempo real orientada a inferencia eficiente end-to-end. La característica técnica destacable es la cabeza de detección one-to-one que, a diferencia de las cabezas one-to-many tradicionales que requieren NMS post-procesado, produce directamente las detecciones finales, eliminando el coste computacional y los parámetros de ajuste asociados a NMS en plataformas edge.
 
-No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición exacta del dataset más allá de COCO, ni sobre el uso de técnicas de alineación como RLHF o DPO (no aplicables habitualmente a modelos de visión). Tampoco se especifica el número de parámetros ni el coste computacional (FLOPs) de la variante Small. La integración con Ambarella se materializa mediante compilaciones para sus NPUs (N1-655, X7, CV7, CV72 y CV75) usando el SDK Cooper 2.5.4 y Cooper Foundry 2.3, con activaciones en fp16.
+El entrenamiento se realizó sobre el conjunto de datos COCO (COCO 2017) según la model card. No se informa en la información disponible del número de tokens de entrenamiento (no aplica a modelos de visión), de la composición detallada del dataset ni de si hubo etapas de ajuste adicional. Los binarios publicados para los aceleradores Ambarella emplean activaciones en fp16 y están vinculados a Cooper SDK 3.0.0 y Cooper Foundry 3.0.
 
 ## Capacidades
 
-- Detección de objetos en tiempo real sobre imágenes y vídeo.
-- Segmentación de instancias y segmentación semántica (según la familia YOLO26; esta variante concreta se distribuye para detección).
-- Estimación de profundidad.
-- Clasificación de imágenes.
-- Estimación de pose.
-- Detección de objetos orientados (oriented object detection).
-- Inferencia end-to-end sin NMS, lo que simplifica el postprocesado.
-- Despliegue optimizado en aceleradores de visión Ambarella (N1-655, X7, CV7, CV72, CV75).
-- No soporta tool calling, agentes ni razonamiento multi-step (no es un modelo de lenguaje).
+- Detección de objetos en tiempo real, tarea principal de esta variante YOLO26s.
+- La familia YOLO26 cubre además segmentación de instancias, segmentación semántica, estimación de profundidad, clasificación, estimación de pose y detección de objetos orientados (en variantes/heads correspondientes).
+- Inferencia end-to-end sin NMS gracias a la cabeza one-to-one, que simplifica el post-procesado.
+- Resolución de entrada 3x640x640, adecuada para flujos de vídeo en tiempo real.
+- Compatibilidad con binarios optimizados para dispositivos Ambarella N1-655, X7, CV7, CV72 y CV75.
+- No se documentan capacidades de generación de texto, tool calling, razonamiento agente ni capacidad multilingüe: el modelo es exclusivamente de visión.
 
 ## Casos de uso
 
-- Percepción automotriz: detección de peatones, vehículos y señalización en tiempo real sobre las NPUs Ambarella CV7/CV72/CV75, aprovechando la inferencia sin NMS para reducir latencia en el lazo de control del vehículo.
-- Vigilancia y videovigilancia inteligente: análisis continuo de múltiples cámaras en dispositivos de borde con X7 o N1-655, detectando intrusiones o eventos sin enviar vídeo a la nube.
-- Robótica móvil: detección de obstáculos y objetos de interés a bordo de robots con presupuesto energético limitado, donde el formato fp16 y la compilación para NPU reducen el consumo.
-- Analítica de vídeo industrial: inspección de líneas de producción para detectar defectos o piezas fuera de posición en tiempo real sobre hardware embebido.
-- Sistemas de drones y cámaras inteligentes: detección a bordo con latencia mínima gracias a la eliminación del NMS y a la optimización para aceleradores de bajo consumo.
-- Prototipado con PyTorch y despliegue posterior: usar los pesos originales YOLO26s de Ultralytics para entrenamiento o ajuste fino y, después, compilar con Cooper Foundry para el hardware Ambarella objetivo.
-- Detección de objetos orientados en imágenes aéreas o satelitales (si se emplea la variante correspondiente de la familia YOLO26).
+- **Percepción automovilística**: detección en tiempo real de peatones, vehículos y obstáculos en placas Ambarella X7 con activaciones fp16, aprovechando la eliminación de NMS para minimizar la latencia en cámara.
+- **Vigilancia y seguridad**: análisis de vídeo continuo a 640x640 donde la cabeza one-to-one end-to-end reduce el coste de post-procesado por fotograma en sistemas multi-cámara.
+- **Robótica**: detección de objetos sobre plataformas embebidas con latencia baja, integrando los binarios .bin nativos para CV72 o CV75.
+- **Analítica de vídeo industrial**: inspección de líneas de producción en dispositivos N1-655, usando la resolución 640x640 para detectar piezas o defectos en tiempo real.
+- **Vehículos aéreos no tripulados (drones)**: detección a bordo en hardware Ambarella de bajo consumo, donde el despliegue sin NMS reduce el presupuesto de cómputo por fotograma.
+- **Prototipado y validación en PyTorch**: evaluación del modelo en GPU antes de portarlo a los binarios compilados de Cooper SDK, comparando la salida one-to-one con implementaciones YOLO clásicas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se especifican parámetros ni FLOPs).
-- GPU recomendadas: no disponible para la variante PyTorch; el despliegue objetivo son las NPUs Ambarella N1-655, X7, CV7, CV72 y CV75.
-- Cabe en GPU consumer: no disponible.
-- Opciones de despliegue: SDK Cooper 2.5.4 y Cooper Foundry 2.3 para Ambarella; pesos originales YOLO26s vía Ultralytics (fork de Ambarella) para PyTorch.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible de forma explícita; la variante YOLO26s con entradas 3x640x640 es una red pequeña de detección y, por su diseño edge, se espera que requiera poca memoria en comparación con modelos de lenguaje, pero no hay cifras publicadas en la información disponible.
+- Dispositivos objetivo: Ambarella N1-655, X7, CV7, CV72 y CV75, con binarios dedicados en el repositorio (activaciones fp16).
+- Cabe en GPU consumer: no disponible de forma confirmada; las variantes Small de YOLO suelen ejecutarse en GPU de consumo, pero no se aporta dato en la información disponible.
+- Opciones de despliegue: Cooper SDK 3.0.0 y Cooper Foundry 3.0 para los dispositivos Ambarella; implementación de referencia en PyTorch mediante el fork de Ultralytics de Ambarella. No se mencionan vLLM, llama.cpp ni Ollama (no aplican a un modelo de visión).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/entrada | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| YOLO26s (este repo) | no disponible | 3x640x640 | Detección de objetos | no disponible | Pesos .bin para NPU Ambarella |
-| YOLOv8s (Ultralytics) | no disponible en esta ficha | 640x640 | Detección de objetos | AGPL-3.0 (habitual en Ultralytics) | Pesos PyTorch, ONNX, etc. |
-| YOLO11s (Ultralytics) | no disponible en esta ficha | 640x640 | Detección de objetos | AGPL-3.0 (habitual en Ultralytics) | Pesos PyTorch, ONNX, etc. |
+| Modelo | Tipo | Tamaño | Contexto/resolución | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|---|
+| YOLO26s (Ambarella) | Detección end-to-end sin NMS | Variante Small (parámetros no disponibles) | 3x640x640 | No disponible | Hugging Face + binarios Ambarella | Cabeza one-to-one |
+| YOLO26 (Ultralytics, original) | Detección y visión unificada | Varios tamaños | 640x640 | No disponible en la información | GitHub/weights Ultralytics | Modelo de referencia del que deriva este |
+| Otras variantes YOLO | Detección con NMS | Diversos | Diversos | No disponible | Varios | Requieren post-procesado NMS |
 
-No se dispone de datos de rendimiento comparativo en la información proporcionada para establecer diferencias cuantitativas con YOLOv8s o YOLO11s.
+No se dispone de datos de rendimiento comparativos en la información proporcionada para cuantificar la ventaja frente a otras variantes.
 
 ## Limitaciones y advertencias
 
-- Los pesos incluidos están compilados para NPUs Ambarella concretas; no son directamente utilizables en GPU o CPU convencionales.
-- La licencia no está declarada en el repositorio, lo que impide confirmar si el uso comercial está permitido; conviene verificar la licencia de Ultralytics (habitualmente AGPL-3.0) antes de desplegar.
-- Entrenado sobre COCO 2017: puede presentar sesgos de dominio y clases limitadas a las 80 categorías de COCO.
-- Riesgo de falsos positivos y negativos en condiciones de iluminación adversa, oclusión o dominios visuales alejados del entrenamiento.
-- No es un modelo de lenguaje: no soporta texto, tool calling ni razonamiento; las expectativas deben ceñirse a tareas de visión.
-- El repositorio tiene un tamaño de 0.0 GB y 11 descargas, lo que sugiere que los pesos pueden no estar completos o que el artefacto principal son los binarios compilados.
-- No se especifican métricas de precisión (mAP) ni latencias medidas en el hardware objetivo.
+- La licencia no está indicada en la información disponible; no se puede confirmar el uso comercial sin consultar los términos del autor y de Ultralytics.
+- No se han publicado métricas de precisión (mAP, latencia) en la información disponible, por lo que no es posible validar el rendimiento cuantitativo.
+- El modelo está entrenado sobre COCO; el rendimiento en dominios muy alejados (industria, médico, nocturno) puede degradarse y no está documentado.
+- La eliminación de NMS mediante cabeza one-to-one puede implicar diferencias de comportamiento respecto a cabezas clásicas en escenas muy densas; no hay evidencia publicada en la información disponible.
+- No dispone de capacidades de lenguaje, agentes ni tool calling: debe integrarse con otros modelos para pipelines multimodales.
+- Los binarios publicados son específicos de hardware Ambarella; el despliegue en otras plataformas requiere usar los pesos PyTorch originales de Ultralytics.
+- El tamaño del repositorio figura como 0.0 GB, lo que sugiere que los pesos pueden no estar completos en el repo o no contabilizados; conviene verificar antes de la descarga.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Ambarella/YOLO26
+- Hugging Face: https://huggingface.co/Ambarella/YOLO26
 - Paper: https://arxiv.org/abs/2606.03748
-- Fork de Ultralytics por Ambarella: https://github.com/Ambarella-Inc/ultralytics
+- Implementación de referencia (fork Ambarella): https://github.com/Ambarella-Inc/ultralytics
 - Pesos originales YOLO26s: https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo26s.pt
 - Dataset COCO: https://cocodataset.org/#home
+- Binario N1-655: https://huggingface.co/Ambarella/YOLO26/blob/main/n1-655_yolo26_s_det_act16.bin
+- Binario X7: https://huggingface.co/Ambarella/YOLO26/blob/main/x7_yolo26_s_det_act16.bin
+- Binario CV7: https://huggingface.co/Ambarella/YOLO26/blob/main/cv7_yolo26_s_det_act16.bin
+- Binario CV72: https://huggingface.co/Ambarella/YOLO26/blob/main/cv72_yolo26_s_det_act16.bin
+- Binario CV75: https://huggingface.co/Ambarella/YOLO26/blob/main/cv75_yolo26_s_det_act16.bin

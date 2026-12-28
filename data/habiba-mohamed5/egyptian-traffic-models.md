@@ -1,93 +1,93 @@
 # habiba-mohamed5/egyptian-traffic-models
 
 ## Resumen
-`egyptian-traffic-models` es un repositorio de pesos de deteccion de objetos publicado por el usuario `habiba-mohamed5`, asociado al proyecto de monitorizacion de trafico egipcio `egyptian-traffic-monitor`. Contiene un detector `vehicle_best.pt` basado en YOLO11n con seis clases de vehiculo (coche, camion, autobus, motocicleta, bicicleta y autorickshaw) y archivos auxiliares como metricas de validacion, un video de demostracion de 75 segundos sobre imagenes de El Cairo y un clip de 10 segundos para la demo en navegador.
 
-El modelo se apoya en anotaciones de COCO 2017 (CC BY 4.0) para las cinco clases de vehiculo occidentales y en un conjunto publico de deteccion de autorickshaws de origen indio. El autor advierte explicitamente de que los pesos no se entrenaron con imagenes de calles egipcias, de modo que la demo de El Cairo es una prueba de transferencia y no una medida de precision. En el momento de redactar esta ficha, la ponderacion de accidentes (un detector separado de dos clases) aun no estaba incluida.
+El repositorio `habiba-mohamed5/egyptian-traffic-models` agrupa tres pesos YOLO11n orientados a deteccion de objetos en escenarios de trafico, publicados por Habiba Mohamed como parte del proyecto Egyptian Traffic Monitor. Incluye un detector de vehiculos y personas (7 clases, con tuk-tuk/auto-rickshaw), un detector de vehiculos sin clase persona (6 clases) y un detector binario de accidentes (Accident / Non Accident). Todos los pesos son de la arquitectura YOLO11n de Ultralytics, un detector en tiempo real de tipo one-stage.
 
-Su relevancia actual es limitada pero concreta: es un experimento de transferencia cero sobre un dominio de trafico muy especifico (El Cairo), publicado con licencia abierta CC BY-SA 4.0 y con una demo ejecutable en el navegador. Las descargas y los "likes" son 0 y el tamano del repositorio es de 0,0 GB, lo que sugiere que los archivos de pesos pueden no estar efectivamente subidos o que son de tamano despreciable en la fecha de consulta.
+El problema que aborda es el analisis automatico de video de trafico urbano, con un enfoque especifico en el contexto egipcio (presencia de auto-rickshaws, grabaciones de calles de El Cairo). El tamano del repositorio es de 0,6 GB y el pipeline declarado en Hugging Face es `object-detection`.
+
+Es relevante ahora porque ofrece pesos listos para desplegar en pipelines ligeros de vision por computador, aunque con una advertencia importante del propio autor: los modelos se entrenaron con anotaciones de COCO 2017 y un conjunto publico de auto-rickshaws de India, no con imagenes de calles egipcias, por lo que la demo de El Cairo constituye una prueba de transferencia y no una precision medida.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO11n (familia Ultralytics YOLO11, variante nano) |
-| Parametros totales | no disponible (la familia YOLO11n suele rondar los 2,6 M, dato no confirmado en la model card) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de vision; las etiquetas de clase estan en ingles) |
+| Arquitectura | YOLO11n (detector one-stage de Ultralytics) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (vision por computador) |
+| Tipos de cuantizacion | no disponible (pesos en PyTorch `.pt`) |
+| Idiomas soportados | no aplica (vision); las etiquetas de clase estan en ingles |
 | Licencia | CC BY-SA 4.0 |
-| Formato de pesos | PyTorch (`vehicle_best.pt`) |
+| Formato de pesos | PyTorch (`.pt`); incluye JSON de metricas y videos MP4 de demostracion |
 
 ## Arquitectura y entrenamiento
-El detector `vehicle_best.pt` emplea la arquitectura YOLO11n, una red convolucional de deteccion en una sola pasada con tres cabezas de prediccion a distintas escalas. El modelo predice cajas delimitadoras y clases para seis categorias: `car`, `truck`, `bus`, `motorcycle`, `bicycle` y `autorickshaw`. La model card no detalla si se emplearon tecnicas de aumento de datos, anclas, funcion de perdida o hiperparametros de entrenamiento, ni el numero de epocas.
 
-Los datos de entrenamiento provienen de las anotaciones de COCO 2017 (CC BY 4.0) para las cinco clases vehiculares generales, mas un conjunto publico de deteccion de autorickshaws (CC BY 4.0) cuyas imagenes son de auto-rickshaws indios. El autor indica que los pesos no se entrenaron con imagenes de calles egipcias y que la demostracion con video de El Cairo debe interpretarse como una prueba de transferencia, no como una precision medida. Ademas, la metrica `mAP50` de 0,95 para la clase `autorickshaw` es un valor de dominio (in-domain), ya que el conjunto de autorickshaws es el mismo dominio que el de entrenamiento.
+Los tres modelos emplean YOLO11n, la variante nano de la familia YOLO11, orientada a inferencia en tiempo real con bajo coste computacional. El modelo principal `vehicle_person_best.pt` detecta 7 clases: car, truck, bus, motorcycle, bicycle, autorickshaw y person. El modelo `vehicle_best.pt` cubre 6 clases (sin person) y se entreno durante 30 epocas. El modelo `accident_best.pt` es un clasificador/detector binario con clases Accident y Non Accident entrenado sobre un conjunto publico de accidentes.
 
-No se menciona uso de datasets adicionales, refinamiento con RLHF/DPO (no aplica a un detector), datos sinteticos ni tecnicas como decodificacion especulativa. El repositorio tambien prevé anadir pesos de un detector separado de dos clases para accidentes de trafico (conjunto publico de accidentes, CC BY 4.0) cuando finalice el entrenamiento.
+Los datos de entrenamiento proceden de anotaciones de COCO 2017 (licencia CC BY 4.0) para las clases car, truck, bus, motorcycle, bicycle y person, mas un conjunto publico de deteccion de autorickshaws (tambien CC BY 4.0) cuyas imagenes son de auto-rickshaws de India. No se especifica el numero total de imagenes de entrenamiento, la composicion exacta por clase ni si hubo tecnicas como aumento de datos, RLHF o ajuste fino adicional. El autor indica explicitamente que los modelos no se entrenaron con imagenes de calles egipcias.
 
 ## Capacidades
-- Deteccion de objetos en imagenes y video para seis clases: `car`, `truck`, `bus`, `motorcycle`, `bicycle` y `autorickshaw`.
-- Inferencia sobre video en tiempo real, segun la demo sobre imagenes de El Cairo y el clip de 10 segundos para navegador.
-- Ejecucion en navegador mediante la demo estatica de Hugging Face Space del proyecto.
-- Metricas de validacion publicadas: `mAP50` de 0,614 y `mAP50-95` de 0,418 sobre un conjunto de 1.169 imagenes retenidas para las cinco clases de COCO; `mAP50` de 0,95 para la clase `autorickshaw` en dominio.
-- No dispone de capacidades de generacion de texto, lenguaje natural, razonamiento, codigo, matematicas, audio ni vision-language.
-- No dispone de `tool calling`, soporte de agentes ni modos de pensamiento.
-- Capacidad multilingue: no disponible (modelo de vision; las etiquetas estan en ingles).
+
+- Deteccion de objetos en tiempo real con las clases car, truck, bus, motorcycle, bicycle, autorickshaw y person (modelo de 7 clases).
+- Deteccion de vehiculos sin clase persona (modelo de 6 clases, 30 epocas).
+- Deteccion binaria de accidentes de trafico (Accident / Non Accident).
+- Procesamiento de video de trafico urbano, con demo de navegador y clip de El Cairo incluidos en el repositorio.
+- Salida de tipo `object-detection` compatible con el pipeline de Hugging Face.
+- Capacidades multilingues: no disponible (no es un modelo de lenguaje).
+- Tool calling, agentes, razonamiento multi-paso: no aplica.
 
 ## Casos de uso
-- Monitorizacion de trafico en video de una sola camara: el modelo puede ejecutarse sobre secuencias .mp4 o flujos de camara y contar vehiculos por clase, lo que es adecuado porque YOLO11n ofrece inferencia de baja latencia en GPUs de consumo y en CPU moderada.
-- Prototipado de demos interactivas: el proyecto incluye una demo en navegador con `sample.mp4`, de modo que un desarrollador puede mostrar la deteccion sin infraestructura de servidor, usando el modelo directamente en el espacio estatico de Hugging Face.
-- Investigacion de transferencia cero: dado que el detector no fue entrenado con imagenes de El Cairo, resulta util como linea base para medir cuanto se degrada un detector entrenado en COCO cuando se aplica a trafico egipcio, y para justificar un reentrenamiento con datos locales.
-- Deteccion de autorickshaws en contextos urbanos: la clase `autorickshaw` es poco comun en los detectores genericos, y el modelo la incorpora con una metrica de dominio de 0,95 de `mAP50` sobre el conjunto indio de entrenamiento, lo que lo hace util como punto de partida para ese tipo de vehiculo.
-- Analisis de aforo y ocupacion de vias: con las predicciones de cajas se pueden derivar conteos por franja horaria y estimaciones de densidad en una carretera, una aplicacion tipica en estudios de movilidad con presupuesto reducido.
-- Integracion en pipelines de vision con Ultralytics: al ser un archivo `.pt` convencional, el modelo se puede cargar con la libreria de Ultralytics y encadenar con seguimiento multiobjeto (por ejemplo, ByteTrack) para tareas de conteo y analisis de flujo.
-- Pruebas de concepto para deteccion de accidentes: aunque la ponderacion de accidentes no esta incluida todavia, el diseno del repositorio indica que se anadira un detector separado de dos clases; cuando este disponible, el mismo esquema de demo en navegador podria extenderse a alertas basicas de accidente.
+
+- Monitorizacion de trafico en directo: `vehicle_person_best.pt` puede ejecutarse sobre streams de camaras urbanas para contar vehiculos y peatones por intervalo, recibiendo como entrada fotogramas de video.
+- Analisis de aforo y densidad en viarios con alta presencia de auto-rickshaws: la clase autorickshaw permite contabilizar este tipo de vehiculo, habitual en ciudades egipcias, con una cautela sobre el dominio de entrenamiento (imagenes indias).
+- Deteccion de peatones para sistemas de seguridad vial: la clase person del modelo de 7 clases permite emitir alertas cuando una persona entra en zonas de calzada.
+- Deteccion de accidentes para notificacion temprana: `accident_best.pt` puede integrarse en un pipeline que marque fotogramas con posible colision, aunque el propio autor advierte que los falsos positivos son el reto abierto.
+- Analisis retrospectivo de grabaciones de trafico: procesamiento batch de videos largos para extraer metricas de flujo vehicular y localizar segmentos de interes.
+- Demostracion web y prototipado: el repositorio incluye un demo en navegador (`sample.mp4` de 10 s de El Cairo) que permite validar rapidamente el comportamiento del modelo antes de integrarlo en una aplicacion.
+- Educacion e investigacion en vision por computador aplicada al trafico en paises en desarrollo: base para comparar resultados de transferencia desde datasets de dominio distinto.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Conjunto |
-|---|---|---|
-| mAP50 | 0,614 | 1.169 imagenes retenidas (cinco clases COCO) |
-| mAP50-95 | 0,418 | 1.169 imagenes retenidas (cinco clases COCO) |
-| mAP50 autorickshaw | 0,95 | dominio de entrenamiento (auto-rickshaws indios) |
+| Modelo | Conjunto de validacion | mAP50 | mAP50-95 | Otras metricas |
+|---|---|---|---|---|
+| `vehicle_person_best.pt` (7 clases) | held-out, pool de 4.300 imagenes, 15% reservado | 0,569 | 0,367 | No se produjo mAP de la clase person |
+| `vehicle_best.pt` (6 clases) | held-out, 1.169 imagenes | 0,614 | 0,418 | Incluye autorickshaw con 0,95 en el run de 6 clases |
+| `accident_best.pt` (binario) | split de test oficial de 997 imagenes | 0,919 | no disponible | Clase accident 0,936 (P 0,887, R 0,858); no-accident 0,902 |
 
-No se han publicado resultados de benchmarks en la informacion disponible para comparar con modelos de referencia (por ejemplo, YOLO11n original en COCO val2017 ni sobre datos egipcios). Las cifras anteriores provienen de `vehicle_metrics.json` segun la model card. No hay datos de latencia, throughput ni precision por clase.
+No se han publicado resultados de benchmarks en la informacion disponible a parte de las metricas anteriores.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible de forma explicita; un detector YOLO11n con pesos PyTorch suele requerir menos de 2 GB en FP16 para lotes pequenos, pero es una estimacion generica no confirmada por el autor.
-- GPU recomendadas: no disponibles en la model card; por la familia YOLO11n son razonables GPUs de consumo (por ejemplo, RTX 3060 en adelante) para inferencia en tiempo real, y A100/H100 para procesamiento de video en lote.
-- Cabida en GPU de consumo: previsiblemente si, dado el tamano de la variante nano, aunque no hay mediciones publicadas por el autor.
-- Opciones de despliegue: Ultralytics (formato `.pt` nativo), exportacion a ONNX o TensorRT (no documentada por el autor), y demo en navegador mediante Hugging Face Spaces estatico segun la model card.
-- Latencia y throughput: no disponibles.
+
+- VRAM estimada: no disponible en la informacion proporcionada; por tratarse de YOLO11n (variante nano), es esperable que requiera pocos cientos de MB de VRAM, pero no hay cifra oficial en el repositorio.
+- GPU recomendadas: no disponible. Al ser YOLO11n, puede ejecutarse en GPUs consumer y tambien en CPU.
+- Cabe en GPU consumer: previsiblemente si, al ser variante nano; no hay estimacion oficial en el repositorio.
+- Opciones de despliegue: Ultralytics (`.pt` con Python), exportacion a otros formatos de YOLO (no documentada en el repositorio), despliegue en navegador mediante el demo incluido. No se menciona vLLM, llama.cpp, Ollama ni TGI, que no aplican a vision.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Clases | mAP50 documentado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `habiba-mohamed5/egyptian-traffic-models` (YOLO11n) | no disponible (familia nano) | no aplica | mAP50 0,614 / mAP50-95 0,418 en 1.169 imagenes retenidas | CC BY-SA 4.0 | Hugging Face, 0 descargas, 0 likes |
-| YOLO11n oficial (Ultralytics) | no disponible en esta ficha | no aplica | no disponible | AGPL-3.0 / licencia comercial Ultralytics | Publico via Ultralytics |
-| Detectores COCO genericos (por ejemplo, las variantes nano de YOLOv8 o YOLO11) | no disponible en esta ficha | no aplica | no disponible | depends del modelo (AGPL-3.0 o MIT) | Publico |
-| Detector de autorickshaws indio (conjunto publico CC BY 4.0) | no disponible | no aplica | no disponible | CC BY 4.0 | no disponible |
+| `vehicle_person_best.pt` (este repo) | YOLO11n | 7 (con autorickshaw y person) | 0,569 | CC BY-SA 4.0 | Hugging Face (0 descargas) |
+| `vehicle_best.pt` (este repo) | YOLO11n | 6 | 0,614 | CC BY-SA 4.0 | Hugging Face |
+| `accident_best.pt` (este repo) | YOLO11n | 2 (Accident / Non Accident) | 0,919 | CC BY-SA 4.0 | Hugging Face |
 
-No se dispone de mediciones equiparables para una comparativa numerica fiable con los modelos anteriores.
+No se dispone de datos sobre modelos comparables externos en la informacion proporcionada. No disponible.
 
 ## Limitaciones y advertencias
-- El modelo no fue entrenado con imagenes de calles egipcias; la demo con video de El Cairo es una prueba de transferencia y no refrenda una precision medida en ese dominio. Es esperable una caida notable respecto a las cifras de validacion.
-- La metrica de 0,95 de `mAP50` para `autorickshaw` es un valor de dominio: el conjunto de auto-rickshaws indios es el mismo sobre el que se entreno, y no representa el rendimiento sobre vehiculos de tres ruedas egipcios.
-- No hay metricas por clase, por lo que no se conoce el rendimiento individual en `truck`, `bus`, `motorcycle` o `bicycle` dentro del conjunto retenido.
-- La ponderacion de accidentes aun no esta incluida en el repositorio; no debe asumirse capacidad de deteccion de accidentes.
-- El repositorio figura con tamano 0,0 GB y 0 descargas en la fecha de consulta: los archivos de pesos podrian no estar disponibles o estar en otro lugar; conviene verificar la integridad de `vehicle_best.pt` antes de usarlo.
-- La licencia CC BY-SA 4.0 obliga a atribuir y a que las obras derivadas se compartan bajo la misma licencia, lo que puede ser incompatible con productos propietarios que no quieran abrir su codigo o sus datos.
-- Las etiquetas de clase estan en ingles y no hay soporte multilingue; cualquier interfaz en arabe o castellano debe gestionarse en la capa de aplicacion.
-- Al ser un detector basado en datos de COCO, hereda los sesgos de composicion y condiciones de iluminacion de ese conjunto, incluidos sesgos de encuadre y de tipo de vehiculo de paises occidentales.
-- Riesgo de mundo abierto: el modelo puede confundir clases o emitir falsos positivos en escenas de trafico egipcio muy diferentes a las de COCO; sin datos de validacion locales no se puede cuantificar.
-- No hay informacion sobre calibracion, umbrales confiables ni documentacion de postprocesado, lo que obliga a ajustar umbrales de confianza y NMS por cuenta del usuario.
+
+- Los modelos no se entrenaron con imagenes de calles egipcias: la demo de El Cairo es una prueba de transferencia y no una precision medida.
+- El detector de accidentes obtiene 0,919 mAP50 en un split del mismo dataset, pero en el clip de accidente de Heliopolis, recortado y con confianza 0,6, la alerta aparece en 56 de 200 fotogramas con valores de hasta 0,83 y luego se interrumpe.
+- Sobre 10 s de trafico ordinario en El Cairo sin accidente, el mismo detector activo la alerta en 50 de 250 fotogramas; los falsos positivos son el problema abierto del autor.
+- El resultado de 0,95 para autorickshaw en el run de 6 clases es una cifra in-domain, ya que las imagenes de entrenamiento son de auto-rickshaws de India.
+- La validacion de `vehicle_person_best.pt` no produjo mAP para la clase person, por lo que no hay metrica publicada de deteccion de personas.
+- Licencia CC BY-SA 4.0: permite uso comercial, pero obliga a atribucion y a compartir obras derivadas bajo la misma licencia; conviene revisarlo antes de integrarlo en productos propietarios.
+- Riesgo de alucinacion: al ser un detector, el riesgo se traduce en falsos positivos y falsos negativos del detector; no aplica el concepto de alucinacion de modelos generativos.
+- El repositorio tiene 0 descargas y 0 likes, sin validacion independiente publicada.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/habiba-mohamed5/egyptian-traffic-models
-- Repositorio del proyecto: https://github.com/Habiba-Mohamed5/egyptian-traffic-monitor
-- Demo en navegador: https://habiba-mohamed5-egyptian-traffic-demo.static.hf.space
 
-No se han encontrado en la busqueda web otros enlaces (papers, blogs o demos adicionales) asociados a este modelo.
+- Hugging Face: https://huggingface.co/habiba-mohamed5/egyptian-traffic-models
+- Repositorio GitHub del proyecto: https://github.com/Habiba-Mohamed5/egyptian-traffic-monitor
+- Demo en navegador: https://habiba-mohamed5-egyptian-traffic-demo.static.hf.space

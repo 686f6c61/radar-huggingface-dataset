@@ -2,49 +2,48 @@
 
 ## Resumen
 
-FireRedASR2-CTC-zh-en-ONNX-fp16 es una conversión a ONNX en precisión fp16 del encoder y la cabeza CTC del modelo de reconocimiento automático del habla FireRedASR2-AED, desarrollado por FireRedTeam. El artefacto lo publica el usuario Aavola para uso en sus propias aplicaciones de reconocimiento de voz offline: la aplicación descarga los ficheros bajo demanda y verifica cada uno contra su SHA-256. No se trata de un modelo entrenado desde cero, sino de una redistribución cuantizada del modelo base, con solo el encoder y la cabeza CTC activos (la parte AED, decoder autorregresivo, queda descartada).
+FireRedASR2-AED (encoder + CTC) ONNX fp16 es una exportación cuantizada en fp16 del modelo de reconocimiento automático del habla FireRedTeam/FireRedASR2-AED, distribuida por el usuario Aavola para uso offline en aplicaciones propias. El paquete incluye únicamente el encoder y la cabeza CTC del modelo original, convertidos a ONNX con el conversor float16 de ONNX Runtime, manteniendo entradas y salidas en fp32.
 
-El modelo resuelve ASR bilingüe chino-inglés sobre arquitectura Conformer con decodificación CTC, empaquetado en un único grafo ONNX de aproximadamente 1,5 GB. Su interés práctico es que permite integrar reconocimiento de voz en aplicaciones sin depender de PyTorch ni de servicios en la nube, usando el runtime de ONNX Runtime y, presumiblemente, el ecosistema sherpa-onnx del que procede el export original.
+La relevancia de esta versión radica en su empaquetado reproducible: un único archivo ZIP sin compresión (`firered-asr2.zip`, 1,47 GB) acompañado de sumas SHA-256 verificables y un fichero de autocomprobación (`selfcheck.txt`) que permite validar que la GPU del usuario ejecuta correctamente los pesos fp16. Está pensada para transcripción de voz en chino y inglés, sin dependencia de servidores externos.
 
-La relevancia es acotada: el repositorio tiene cero descargas y cero likes en el momento de la consulta, y su propósito declarado es servir de espejo fijo y verificado para una aplicación concreta. Para terceros es útil como referencia de un export ONNX funcional de FireRedASR2 en fp16, pero no debe confundirse con el modelo oficial ni con una versión mantenida de forma general.
+El modelo base emplea una arquitectura conformer orientada a ASR, con licencia Apache 2.0 y disponible en formato ONNX para su integración en sherpa-onnx y entornos similares.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conformer (encoder) + cabeza CTC; export ONNX del modelo FireRedASR2-AED |
+| Arquitectura | Conformer (encoder) con cabeza CTC |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (depende de la ventana de audio de entrada; no se especifica en la model card) |
-| Tipos de cuantizacion | fp16 (conversión desde fp32 con el conversor float16 de ONNX Runtime, `keep_io_types=True`; entradas y salidas permanecen en fp32) |
-| Idiomas soportados | chino (zh) e inglés (en) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | fp16 (conversión desde fp32 con `keep_io_types=True`; entradas y salidas en fp32) |
+| Idiomas soportados | chino (zh), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`model.onnx` + `model.onnx.data`), más `tokens.txt`, `selfcheck.txt`, `weights.provenance` y `SHA256SUMS` |
+| Formato de pesos | ONNX (`model.onnx`, `model.onnx.data`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un encoder Conformer, habitual en ASR moderno por combinar atención global con convoluciones locales para capturar dependencias de corto y largo alcance en la señal acústica. Sobre el encoder se aplica una cabeza CTC, que permite decodificación no autorregresiva en un solo paso, lo que reduce la latencia frente a esquemas AED (attention-based encoder-decoder) como el del modelo base completo. En este repositorio solo se incluyen encoder y CTC; el decoder AED del modelo original no forma parte del artefacto.
+Esta versión deriva del modelo FireRedASR2-AED de FireRedTeam, del que se conservan únicamente el encoder conformer y la cabeza CTC para decodificación no autorregresiva. La conversión a ONNX proviene de la exportación de sherpa-onnx (k2-fsa) con revisión fijada `5816c6e906b01242cb707fd989967a8db8b2a556`, y el único cambio aplicado a los pesos es la conversión de fp32 a fp16 mediante el conversor float16 de ONNX Runtime.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de ajuste fino con RLHF o DPO, ya que la model card no los detalla. La única modificación documentada respecto al export original es la conversión de fp32 a fp16 de `model.onnx` y `model.onnx.data`, declarada conforme a la sección 4(b) de la licencia Apache 2.0. El export ONNX procede de `csukuangfj2/sherpa-onnx-fire-red-asr2-ctc-zh_en-2026-02-25`, en la revisión `5816c6e906b01242cb707fd989967a8db8b2a556`, del proyecto sherpa-onnx de k2-fsa. Los ficheros `tokens.txt` se copian sin cambios; `selfcheck.txt` es una huella de referencia calculada en CPU sobre estos pesos fp16 para verificar que una GPU los computa correctamente, y `weights.provenance` documenta el origen de cada fichero de pesos (redactado en ruso).
+No se dispone de información detallada en la documentación proporcionada sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas específicas del modelo base. El fichero `weights.provenance` incluido en el paquete documenta el origen de los pesos y los datos de entrenamiento, pero su contenido no se ha detallado en la información disponible.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) en chino e inglés, incluyendo posible mezcla de ambos idiomas en una misma locución.
-- Decodificación CTC no autorregresiva, adecuada para transcripción de baja latencia.
-- Inferencia mediante ONNX Runtime, sin dependencia de PyTorch.
-- Ejecución offline: los ficheros se descargan y se verifican por SHA-256 antes de usarse.
-- Verificación de integridad y de cómputo: `selfcheck.txt` permite comprobar que el hardware (especialmente GPU) produce resultados correctos sobre los pesos fp16.
-- No se documentan capacidades de tool calling, agentes, visión, audio más allá de ASR ni modo de razonamiento.
+- Reconocimiento automático del habla (ASR) en chino e inglés mediante decodificación CTC.
+- Transcripción offline sin conexión a servicios externos, con verificación de integridad mediante SHA-256.
+- Autocomprobación de ejecución en GPU mediante `selfcheck.txt`, que compara la huella de referencia calculada en CPU con los pesos fp16.
+- Instalación manual del archivo ZIP para entornos donde el sitio de descarga está bloqueado.
+- Integración con sherpa-onnx (k2-fsa) como runtime de inferencia.
+- No se documentan capacidades de tool calling, agentes, visión, audio bidireccional ni modo de razonamiento.
 
 ## Casos de uso
 
-- Transcripción offline en aplicaciones de escritorio o móvil: el formato ONNX y el tamaño de 1,5 GB permiten empaquetar el modelo en una app que transcribe audio localmente sin enviar datos a la nube, con verificación de integridad por SHA-256 en cada descarga.
-- Subtitulado bilingüe chino-inglés: al soportar ambos idiomas, sirve para generar subtítulos de vídeos o reuniones donde los hablantes alternan entre chino e inglés.
-- Dictado por voz en entornos sin conectividad: útil en escenarios de campo, aviación o industria donde no hay red, gracias a la inferencia puramente local con ONNX Runtime.
-- Integración en pipelines de sherpa-onnx: al provenir de un export de sherpa-onnx, puede desplegarse con las herramientas de k2-fsa para reconocimiento en tiempo real por streaming o por segmentos.
-- Verificación de despliegues en GPU: el fichero `selfcheck.txt` permite validar que una GPU concreta computa correctamente los pesos fp16 antes de poner el modelo en producción.
-- Archivado reproducible de un modelo ASR: al fijar una revisión y publicar sumas SHA-256, sirve como referencia estable para experimentos que necesiten un ASR chino-inglés congelado y verificable.
-- Transcripción de reuniones y notas de voz en aplicaciones corporativas con requisitos de privacidad, al no requerir servicios externos.
+- Subtitulado offline de vídeo en aplicaciones de escritorio: la app descarga `firered-asr2.zip`, descomprime los ficheros y verifica cada uno con su SHA-256 antes de transcribir audio en chino o inglés sin enviar datos a la nube.
+- Instalación en entornos con restricciones de red: usuarios en regiones donde el sitio de descarga está bloqueado pueden obtener el ZIP por otros medios y usar la opción "Subtitles → Install by hand" de la aplicación.
+- Validación de integridad en pipelines de despliegue: el fichero `SHA256SUMS` y `selfcheck.txt` permiten automatizar comprobaciones de que los pesos no se han corrompido y de que la GPU calcula correctamente.
+- Transcripción de reuniones y notas de voz en chino e inglés en herramientas locales, aprovechando el empaquetado de 1,47 GB y la ausencia de dependencia de servidores.
+- Integración en aplicaciones basadas en sherpa-onnx: el formato ONNX con revisión fijada permite reproducir exactamente el mismo modelo en distintos clientes sin variaciones de versión.
+- Procesamiento por lotes de audio en servidores sin GPU de gama alta: al estar en fp16 y con runtime ONNX, puede ejecutarse en CPU o GPU con menor huella de memoria que el modelo base en fp32.
 
 ## Benchmarks y rendimiento
 
@@ -52,40 +51,35 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Tamaño del artefacto: aproximadamente 1,5 GB (`model.onnx.data` son 1.468.889.526 bytes), lo que da una idea del orden de magnitud de la memoria necesaria para los pesos en fp16.
-- VRAM estimada: no disponible de forma explícita; por el tamaño de los pesos, el modelo debería caber en GPUs consumer con 4-8 GB de VRAM, aunque no se confirma en la model card.
-- GPU recomendadas: no disponibles. El autor menciona el uso de GPU para validar el cómputo fp16 mediante `selfcheck.txt`, pero no especifica modelos concretos (A100, H100, RTX 4090, etc.).
-- Compatibilidad con GPU consumer: probable por tamaño, pero no confirmada.
-- Opciones de despliegue: ONNX Runtime (implícito por el formato y por el conversor usado) y sherpa-onnx (por el origen del export). No se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo ASR.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el fichero de pesos `model.onnx.data` ocupa 1.468.889.526 bytes (aproximadamente 1,47 GB) en fp16; la VRAM necesaria será algo superior por los tensores intermedios, aunque no se han publicado cifras concretas.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Compatibilidad con GPU de consumo: no disponible; el paquete incluye `selfcheck.txt` para verificar que una GPU concreta calcula correctamente los pesos fp16.
+- Opciones de despliegue: ONNX Runtime (conversión generada con su conversor float16) y sherpa-onnx (k2-fsa), del que procede la exportación original.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Idiomas | Formato | Licencia | Notas |
+| Modelo | Arquitectura | Idiomas | Formato | Licencia | Observaciones |
 |---|---|---|---|---|---|
-| Aavola/fireredasr2-ctc-zh-en-onnx-fp16 | Conformer + CTC (ONNX fp16) | zh, en | ONNX | Apache 2.0 | Solo encoder y CTC; espejo verificado por SHA-256 |
-| FireRedTeam/FireRedASR2-AED | Conformer AED completo | zh, en | no disponible en esta ficha | Apache 2.0 | Modelo base original, incluye decoder AED |
-| csukuangfj2/sherpa-onnx-fire-red-asr2-ctc-zh_en-2026-02-25 | Conformer + CTC (export ONNX) | zh, en | ONNX | Apache 2.0 | Export original en fp32 del que deriva este repositorio |
-| Whisper (OpenAI) | Transformer encoder-decoder | multilingüe | varios | MIT | Alternativa generalista; no se dispone de comparación de rendimiento en esta ficha |
+| Aavola/fireredasr2-ctc-zh-en-onnx-fp16 | Conformer + CTC | zh, en | ONNX fp16 | Apache 2.0 | Encoder y cabeza CTC del modelo base, con verificación SHA-256 |
+| FireRedTeam/FireRedASR2-AED | no disponible | no disponible | no disponible | Apache 2.0 | Modelo base original completo (incluye decodificador AED) |
+| csukuangfj2/sherpa-onnx-fire-red-asr2-ctc-zh_en-2026-02-25 | Conformer + CTC | zh, en | ONNX | Apache 2.0 | Exportación de sherpa-onnx en fp32 de la que deriva esta versión |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+No se dispone de información sobre otros modelos comparables en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo cubre chino e inglés; no se documenta soporte para otras lenguas.
-- Al usar únicamente encoder y CTC, se renuncia a la decodificación AED del modelo base, lo que puede afectar a la calidad en comparación con el modelo completo (no cuantificado en la información disponible).
-- La conversión a fp16 puede introducir degradación numérica; el autor proporciona `selfcheck.txt` precisamente para detectar cómputos incorrectos en GPU.
-- No hay información sobre sesgos, tasas de alucinación ni robustez ante ruido, acentos o audio de baja calidad.
-- El repositorio tiene cero descargas y cero likes y está creado para una aplicación concreta; no hay garantía de mantenimiento ni de soporte por parte del autor.
-- La licencia Apache 2.0 permite uso comercial, pero obliga a conservar avisos de copyright y a indicar los ficheros modificados (la conversión fp16), tal como hace la model card.
-- El fichero `weights.provenance` está redactado en ruso, lo que puede dificultar la auditoría a lectores que no lo dominen.
-- No se especifican requisitos de formato de audio (frecuencia de muestreo, normalización), lo que obliga a consultar el export original de sherpa-onnx.
+- Solo se incluyen el encoder y la cabeza CTC; no están disponibles las capacidades del decodificador AED del modelo base.
+- La conversión a fp16 puede introducir pequeñas diferencias numéricas frente al modelo en fp32; se recomienda usar `selfcheck.txt` para validar la ejecución en GPU.
+- El número de descargas y likes registrados es 0, por lo que no hay evidencia pública de uso extendido ni de validación por la comunidad.
+- El fichero `weights.provenance` está redactado en ruso, lo que puede dificultar su revisión por parte de usuarios que no dominen ese idioma.
+- No se documentan sesgos conocidos, tasas de alucinación ni limitaciones específicas de contexto o idioma más allá de los idiomas soportados (chino e inglés).
+- El paquete ZIP es "store-only" (sin compresión), por lo que el tamaño de descarga es de aproximadamente 1,47 GB.
+- La licencia Apache 2.0 permite uso comercial con atribución y conservación del aviso de licencia; deben cumplirse las obligaciones de la §4(b) por los ficheros modificados (`model.onnx` y `model.onnx.data`).
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Aavola/fireredasr2-ctc-zh-en-onnx-fp16
+- Hugging Face: https://huggingface.co/Aavola/fireredasr2-ctc-zh-en-onnx-fp16
 - Modelo base: https://huggingface.co/FireRedTeam/FireRedASR2-AED
-- Export ONNX original (sherpa-onnx, revisión fijada): https://huggingface.co/csukuangfj2/sherpa-onnx-fire-red-asr2-ctc-zh_en-2026-02-25/tree/5816c6e906b01242cb707fd989967a8db8b2a556
-- Proyecto sherpa-onnx (k2-fsa): no disponible en la información proporcionada
-- Paper de FireRedASR2: no disponible en la información proporcionada
-- Demo: no disponible en la información proporcionada
+- Exportación de sherpa-onnx: https://huggingface.co/csukuangfj2/sherpa-onnx-fire-red-asr2-ctc-zh_en-2026-02-25/tree/5816c6e906b01242cb707fd989967a8db8b2a556
+- Proyecto sherpa-onnx (k2-fsa): no se proporciona URL en la información disponible

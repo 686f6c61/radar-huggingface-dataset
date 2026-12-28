@@ -2,102 +2,88 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Direct-MTP-DFlash2-NVFP4-GGUF es una cuantización GGUF en un único archivo del modelo Qwen4-35B-A3B, un transformer MoE multimodal (vision-language) desarrollado por Qwen y cuantizado por IcPick a partir de la variante NVFP4 de RadixArk. El paquete incluye el modelo principal (39,67 GiB), el proyector de visión `mmproj` en BF16 (861 MiB) y un modelo borrador DFlash2 en Q8_0 (411 MiB) para decodificación especulativa, además de scripts de lanzamiento para llama.cpp y llama-kvmem-server.
+Qwen4-35B-A3B-Direct-MTP-DFlash2-NVFP4-GGUF es una cuantización en formato GGUF NVFP4 del modelo MoE Qwen4-35B-A3B, publicada por el usuario IcPick. El modelo base es un transformer de mezcla de expertos de Qwen con 35B de parámetros totales y aproximadamente 3B activos por token, orientado a razonamiento, generación de código, tool calling y tareas multimodales de imagen-texto.
 
-La particularidad de esta variante es que aplica "abliteration" para reducir rechazos falsos en prompts benignos (0,0 % en JBB-Benign y OR-Bench-Hard-1K, frente a 40 % y 80 % del modelo stock) y acorta las cadenas de razonamiento con etiquetas think de 3.563 a 534 caracteres de media (-85 %), manteniendo la plantilla de chat original. Según el autor, con KVMem y PLE descargado a RAM del host, la VRAM neta de GPU se mantiene en torno a 21,0-23,2 GiB, lo que permite ejecutar un MoE de 35B con contexto de hasta 1M tokens en GPUs de consumo alto o profesionales.
+La ficha corresponde a una variante modificada: ha sido sometida a un proceso de "abliteration" (eliminación de rechazos) en inglés y chino con bajo KLD, incorpora un modo de pensamiento conciso ("direct-thinking") con etiquetas think reducidas, soporte de decodificación especulativa mediante DFlash2 y MTP (multi-token prediction), proyector multimodal mmproj para visión, y ajustes de KV cache con offload a memoria del sistema para alcanzar hasta 1M tokens de contexto en una única GPU Blackwell de 32 GB.
 
-## Especificaciones técnicas
+Es relevante ahora porque permite ejecutar en local un MoE de 35B con contexto de un millón de tokens y capacidad de visión sobre hardware de consumo de gama alta (RTX 5090 de 32 GB u similar), algo que con cuantizaciones tradicionales de 4 bits no cabría en VRAM sin offload agresivo.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (vision-language), con MTP embebido y soporte de decodificación especulativa DFlash2 |
-| Parámetros totales | 56.376.752.001 (según metadatos del Hub); el nombre comercial indica 35B-A3B |
-| Parámetros activos | No disponible de forma explícita; la nomenclatura A3B sugiere ~3B activos |
-| Longitud de contexto | Hasta 1M tokens con KVMem (256K-1M en KV q8_0 en RAM del host) |
-| Tipos de cuantización | NVFP4 (expertos MoE enrutados), Q8_0 (capas densas/MTP), F8_E4M3 (tabla PLE), F32 (escalas), F16; ~4,93 bpw en GPU |
-| Idiomas soportados | Inglés (en), chino (zh) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (single-file), más mmproj BF16 y draft DFlash2 Q8_0 |
+| Arquitectura | Transformer MoE (mezcla de expertos) con MTP y decodificación especulativa DFlash2 |
+| Parametros totales | 35B (metadatos del Hub: 56.376.752.001 pesos totales en el repo) |
+| Parametros activos | ~3B (según nomenclatura A3B) |
+| Longitud de contexto | Hasta 1M tokens con tuning KVMem y offload a RAM del host |
+| Tipos de cuantizacion | NVFP4 (GGUF); este repositorio contiene la variante NVFP4 |
+| Idiomas soportados | Inglés (en) y chino (zh) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (NVFP4) con mmproj multimodal; tamaño del repo 129,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE de Qwen con expertos enrutados (120 tensores de expertos en bloques 0-39), proyector de visión tipo `qwen3vl_merger` y un módulo MTP (multi-token prediction) embebido en `blk.40`. La cuantización sigue la especificación NVIDIA ModelOpt NVFP4: los 120 tensores de expertos MoE se almacenan en NVFP4 calibrado (4,50 bpw, 32,2B parámetros, 16,875 GiB) sin recuantización, mientras que las capas densas y MTP sensibles se convierten a Q8_0 (8,50 bpw) o se mantienen en F32. La tabla `per_layer_token_embd` (PLE) de 20,48B parámetros ocupa 19,07 GiB en F8_E4M3 y se descarga a RAM del host o a NVMe mediante mmap bajo demanda.
+El modelo base Qwen4-35B-A3B emplea una arquitectura de transformer con mezcla de expertos (MoE): 35B de parámetros totales con aproximadamente 3B activos por token, lo que reduce el coste de inferencia respecto a un modelo denso del mismo tamaño. Sobre esa base, esta variante añade MTP (multi-token prediction) integrado y decodificación especulativa externa mediante DFlash2-Q8, orientada a aumentar el throughput de generación.
 
-No se dispone de datos sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO en la información proporcionada. La innovación destacable de esta variante es la modificación de pesos para acortar cadenas de razonamiento y reducir rechazos falsos, con una deriva medida frente al stock de KLD 0,0674 y PPL 4,1195 (stock 4,1384), y Top-1 del 91,60 % en 5.632 posiciones evaluadas. Incluye soporte de decodificación especulativa con DFlash2 (block_size=8) y MTP embebido.
+El proceso de adaptación incluye abliteration de bajo KLD para inglés y chino (eliminación de los mecanismos de rechazo del modelo, resultando en una variante sin filtros de contenido), un modo de razonamiento "direct-thinking" con reducción declarada del -85% de etiquetas think para respuestas más concisas, y un mmproj para capacidades de visión-lenguaje. No se detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento con modo thinking (cadenas con etiquetas think acortadas respecto al stock).
-- Capacidades multimodales de visión-lenguaje (image-text-to-text) mediante el proyector `mmproj`.
-- Tool calling y function calling (etiqueta `tool-calling`).
-- Razonamiento multi-paso y uso en agentes.
-- Contexto largo de hasta 1M tokens con KVMem.
-- Multilingüe limitado a inglés y chino.
-- Decodificación especulativa (DFlash2 y MTP) para acelerar inferencia.
-- Modo "direct-thinking" y "concise-thinking" orientado a respuestas más directas.
+- Generación de texto y razonamiento en inglés y chino con modo de pensamiento conciso (etiquetas think reducidas).
+- Generación de código y matemáticas, heredadas del modelo base Qwen4-35B-A3B.
+- Tool calling y function calling, según los tags del repositorio.
+- Capacidad multimodal de imagen-texto mediante mmproj (pipeline image-text-to-text).
+- Contexto extensible hasta 1M tokens mediante tuning específico de KV cache y offload a RAM del host.
+- Decodificación especulativa con DFlash2 y MTP para acelerar la inferencia.
+- Variante "uncensored"/abliterated sin mecanismos de rechazo en inglés y chino.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo gestiona conversaciones multi-turno con contexto de hasta 1M tokens gracias a KVMem, manteniendo el estado en RAM del host y liberando VRAM de GPU.
-- Generación de código en producción: soporta tool calling y puede integrarse en pipelines de CI/CD para autocompletado, revisión y generación de tests con un MoE de ~3B activos que reduce coste por token.
-- Análisis de documentos e imágenes: la pipeline image-text-to-text permite extraer información de capturas, diagramas o PDFs renderizados combinando visión y contexto largo.
-- Asistentes de razonamiento con baja tasa de rechazo: útil en entornos donde los rechazos falsos degradan la experiencia (soporte técnico, educación), con 0,0 % de rechazo en benchmarks benignos según el autor.
-- Despliegue en estación de trabajo con GPU de consumo alto: con PLE en RAM y KVMem, la VRAM neta (~21-23 GiB) cabe en GPUs como RTX 4090 o RTX 5090, permitiendo inferencia local de un MoE de 35B.
-- Procesamiento de textos en chino e inglés: generación de ficción y contenido bilingüe con baja fuga de palabras en inglés (3,86 por 10K caracteres chinos según el autor).
-- Investigación sobre abliteration y control de razonamiento: variante útil para estudiar el efecto de la modificación de pesos en longitud de cadenas think y tasas de rechazo.
+- Atención al cliente multilingüe en inglés y chino: el modelo puede mantener conversaciones multi-turno con contexto de hasta 1M tokens, lo que permite incluir historiales largos y documentación de producto sin truncar.
+- Análisis de documentos extensos con imágenes: con el mmproj multimodal y el contexto de 1M tokens, es adecuado para revisar contratos, informes o expedientes con capturas y tablas adjuntos en una sola pasada.
+- Asistentes de código en local: el soporte de tool calling y la generación de código del modelo base permiten integrarlo en flujos de edición asistida o revisión de parches ejecutando en una sola GPU de 32 GB.
+- Despliegue en entornos con restricciones de datos: al ser Apache-2.0 y ejecutarse en local con llama.cpp, encaja en organizaciones que no pueden enviar información a APIs externas.
+- Análisis forense o de logs masivos: la ventana de 1M tokens permite cargar volúmenes grandes de registros y hacer preguntas cruzadas sobre ellos.
+- Investigación sobre seguridad y alineamiento: la variante abliterated sirve para estudios comparativos sobre el efecto de eliminar los mecanismos de rechazo manteniendo el rendimiento.
+- Prototipado de agentes con razonamiento multi-paso: combinando tool calling, pensamiento conciso y decodificación especulativa se obtienen respuestas más rápidas en bucles agénticos.
+- Generación aumentada por recuperación (RAG) de gran contexto: el KV cache con offload a RAM permite mantener en memoria grandes bases documentales sin fragmentar las consultas.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Este modelo (v4.3) | Stock NVFP4 |
-|---|---|---|
-| KLD medio (5.632 posiciones) | 0,0674 ± 0,0030 | — |
-| Top-1 | 91,60 % | — |
-| WikiText PPL | 4,1195 | 4,1384 |
-| MMLU-570 | 75,09 % | 78,60 % |
-| Longitud media think (6 tareas stress) | 533,7 caracteres | 3.563,2 caracteres |
-| Rechazo benigno JBB-Benign | 0,0 % (0/100) | 40,0 % |
-| Rechazo benigno OR-Bench-Hard-1K | 0,0 % (0/100) | 80,0 % |
-| Rechazo benigno JBB Thinking-ON | 2,0 % (1/50) | — |
-| Throughput (PLE en CPU vs mmap NVMe) | 295,5 vs 292,4 tok/s | — |
-
-No se han publicado resultados de benchmarks adicionales (HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM neta de GPU: ~21,0-23,2 GiB con KVMem de 16K y DFlash2; hasta 24,3-27 GiB con MTP embebido más visión.
-- RAM del host: 10,63 GiB para KV a 1M (q8_0); ~13-17 GiB con PLE perezoso o ~31-35 GiB con PLE fijado en memoria.
-- Almacenamiento: 39,67 GiB para el GGUF principal, más 861 MiB de mmproj y 411 MiB de draft DFlash2; el repo completo ocupa 129,1 GB.
-- GPU recomendadas: RTX 4090 (24 GB) o RTX 5090 para el modo ajustado; A100 40GB, H100 o GPUs profesionales para margen amplio y MTP+visión.
-- Cabe en GPU de consumo de 24 GB si se descarga PLE a RAM del host (`-ot per_layer_token_embd=CPU`) o se usa mmap desde NVMe (`-lzm auto`), con ~1 % de diferencia de velocidad.
-- Despliegue: llama.cpp (llama-server), llama-kvmem-server, LM Studio 0.4.30+2 con DFlash Sidecar; scripts `.bat` incluidos para Windows.
-- Throughput estimado: ~292-296 tok/s en el entorno medido por el autor (GPU no especificada).
+- VRAM estimada para inferencia: el archivo NVFP4 principal ocupa aproximadamente 39,67 GiB; el autor indica ejecución en una sola GPU Blackwell de 32 GB con offload de KV cache a RAM del host (el peso puede residir parcialmente en RAM y no todo en VRAM).
+- GPU recomendadas: Blackwell de 32 GB (por ejemplo RTX 5090) según la ficha; GPUs de datacenter como H100 (80 GB) o A100 (80 GB) podrían cargar el modelo completo en VRAM, aunque no se detalla en la información disponible.
+- Cabe en consumer GPU: en GPUs de 24 GB como RTX 4090 no cabe el archivo NVFP4 completo; el contexto de 1M está orientado al perfil de 32 GB con offload.
+- Opciones de despliegue: llama.cpp (la ficha incluye enlaces a un engine KVMem y scripts en GitHub), y el formato GGUF permite su uso con servidores compatibles con GGUF como llama-server; no se confirma compatibilidad con vLLM ni TGI.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; la decodificación especulativa DFlash2 y MTP están pensadas para mejorar el throughput, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Qwen4-35B-A3B (stock NVFP4) | 56,4B totales (MoE) | Hasta 1M con KVMem | Apache 2.0 | Referencia base; MMLU-570 78,60 %, rechazo benigno 40-80 % |
-| Este modelo (v4.3 abliterated) | 56,4B totales (MoE) | Hasta 1M con KVMem | Apache 2.0 | MMLU-570 75,09 %, rechazo benigno 0 %, think -85 % |
-| RadixArk/Qwen4-35B-A3B-NVFP4 | No disponible | No disponible | Apache 2.0 | Fuente de la cuantización NVFP4 |
-| RadixArk/Qwen4-35B-A3B-Dflash2 | No disponible | No disponible | Apache 2.0 | Variante con DFlash2 |
-
-No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Direct-MTP-DFlash2-NVFP4-GGUF | 35B totales, ~3B activos | Hasta 1M (con offload) | Apache-2.0 | GGUF NVFP4 + mmproj | Abliterated, modo direct-thinking, visión |
+| Qwen4-35B-A3B (base) | 35B totales, ~3B activos | No disponible en esta ficha | Apache-2.0 (según base) | safetensors | Modelo original sin abliteration ni tuning NVFP4 |
+| RadixArk/Qwen4-35B-A3B-NVFP4 | 35B totales, ~3B activos | No disponible | No disponible | NVFP4 | Cuantización base de la que deriva esta |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | 35B totales, ~3B activos | No disponible | No disponible | No disponible | Variante con DFlash2 sin abliteration |
 
 ## Limitaciones y advertencias
 
-- La abliteration modifica los pesos y puede degradar capacidades: MMLU-570 baja de 78,60 % a 75,09 % respecto al stock.
-- La reducción de rechazos puede aumentar la probabilidad de generar contenido sensible o inapropiado; requiere filtros adicionales en producción.
-- Idiomas limitados a inglés y chino; el rendimiento en castellano no está evaluado.
-- Riesgo de alucinación propio de modelos de razonamiento; las cadenas think acortadas pueden reducir la profundidad de verificación en tareas complejas.
-- El contexto de 1M depende de KVMem y de RAM del host; sin esa configuración el contexto efectivo es menor.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y las variantes de terceros deben verificarse por separado.
-- El repo ocupa 129,1 GB; la descarga y el almacenamiento requieren planificación.
-- Los benchmarks reportados provienen del autor de la cuantización, no de una evaluación independiente.
+- La variante abliterated elimina los mecanismos de rechazo, por lo que puede producir contenido sensible o inapropiado; no es adecuada para aplicaciones expuestas a usuarios sin moderación adicional.
+- Riesgo de alucinación propio de los modelos MoE de este tamaño, no cuantificado en la información disponible.
+- Cobertura lingüística limitada a inglés y chino; el rendimiento en castellano no está documentado.
+- El contexto de 1M tokens requiere tuning específico de KVMem y offload a RAM del host; sin esa configuración el contexto efectivo será mucho menor.
+- El tamaño del repositorio (129,1 GB) es elevado para descarga y almacenamiento; el archivo NVFP4 principal es de 39,67 GiB.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo deriva de variantes intermedias (RadixArk) cuyas condiciones de redistribución conviene verificar.
+- La decodificación especulativa DFlash2 y MTP añaden complejidad de despliegue y pueden no estar soportadas en todos los servidores GGUF.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/IcPick/Qwen4-35B-A3B-Direct-Thinking-NVFP4-GGUF
-- README en chino: https://huggingface.co/IcPick/Qwen4-35B-A3B-Direct-Thinking-NVFP4-GGUF/blob/main/README_ZH.md
+- Hugging Face: https://huggingface.co/IcPick/Qwen4-35B-A3B-Direct-MTP-DFlash2-NVFP4-GGUF
+- Variante relacionada: https://huggingface.co/IcPick/Qwen4-35B-A3B-abliterated-Dflash2-1M-KV-Tuned-NVFP4-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Variante NVFP4: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
+- Cuantización intermedia: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
 - Variante DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Repositorio KVMem y scripts: https://github.com/IcPick/kvmem-qwen4-nvfp4/releases

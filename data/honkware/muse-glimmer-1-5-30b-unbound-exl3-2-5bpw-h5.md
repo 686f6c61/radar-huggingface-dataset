@@ -2,114 +2,98 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-Unbound-exl3-2.5bpw-H5 es una cuantización EXL3 de 2,5 bits por peso (build H5) del modelo multimodal nokeepai/Muse-Glimmer-1.5-30B-Unbound, realizada por Honkware con la herramienta pack-llama. El resultado es un checkpoint de 12,9 GB (8,1 GiB de VRAM en inferencia) que conserva la pipeline image-text-to-text del modelo original, es decir, entrada combinada de imagen y texto con salida de texto conversacional.
+Muse-Glimmer-1.5-30B-Unbound-exl3-2.5bpw-H5 es una cuantizacion EXL3 (ExLlamaV3) a 2,5 bits por peso del modelo nokeepai/Muse-Glimmer-1.5-30B-Unbound, generada por Honkware con la herramienta pack-llama. El pipeline declarado es image-text-to-text, por lo que el modelo base es multimodal (vision e imagen-texto), aunque no se detalla su arquitectura interna ni su configuracion de vision en la informacion disponible.
 
-La relevancia de esta ficha está en el compromiso entre tamaño y fidelidad: el autor publica métricas de divergencia (KL y perplejidad) frente a la referencia BF16, de modo que se puede evaluar objetivamente el coste de comprimir un modelo de 30B a 2,5 bpw. Con 6,43 mil millones de parámetros reportados en los metadatos del Hub para el archivo cuantizado, el checkpoint está pensado para ejecutarse en GPU de consumo con ExLlamaV3, no para entrenamiento ni para fine-tuning.
+La cuantizacion permite ejecutar un modelo nominal de 30.000 millones de parametros en un espacio de 12,9 GB en repo (8,1 GiB de VRAM), lo que lo hace util para entornos con GPUs de consumo alto (24 GB) o GPUs de datacenter con margen de sobra. El build usa calibracion general (`wiki2`), asignacion sensible a la sensibilidad de capas y YAQA bilateral completo, con una deriva de perplejidad de +5,40 % frente al BF16 de referencia en `wiki2` y de 0,0778 de KL.
 
-El modelo base se distribuye bajo licencia Apache 2.0, lo que permite uso comercial, y esta cuantización hereda esa misma licencia. La información pública disponible sobre arquitectura interna, datos de entrenamiento, idiomas y benchmarks del modelo base es muy limitada, por lo que varias filas de la ficha se marcan como no disponibles.
+Publicado el 25 de diciembre de 2026 con licencia Apache 2.0, es un artefacto de interes para quien necesite inferencia local economica de un VLM de 30B con ExLlamaV3, aceptando el compromiso de calidad inherente a 2,5 bpw.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base multimodal image-text-to-text; familia muse_glimmer) |
-| Parametros totales | 30B nominales en el modelo base; 6.429.886.848 parámetros en los pesos del checkpoint cuantizado según metadatos del Hub |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | transformer multimodal (image-text-to-text); arquitectura interna no detallada |
+| Parametros totales | 6.429.886.848 en los pesos cuantizados; modelo base nominal de 30B |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 a 2,5 bits por peso (build H5); el autor publica variantes de 2,5, 3,0, 3,5 y 4,0 bpw en builds H5 y H6, y variantes Standard y Self-Calibrated (SC/P) |
+| Tipos de cuantizacion | EXL3 a 2,5 bpw (H5), calibracion general con YAQA bilateral |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors con cuantización EXL3 (librería exllamav3); requiere ExLlamaV3 para cargar |
+| Formato de pesos | safetensors en formato EXL3 (exllamav3) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base nokeepai/Muse-Glimmer-1.5-30B-Unbound: no se detalla si es un transformer denso, un MoE, un híbrido con capas de atención lineal ni cómo se integra el codificador visual. La pipeline declarada es image-text-to-text, lo que implica un componente de visión acoplado a un decodificador de lenguaje, pero la model card de esta cuantización no describe esa integración.
+El artefacto es una cuantizacion post-entrenamiento del checkpoint nokeepai/Muse-Glimmer-1.5-30B-Unbound. Se ha generado con pack-llama sobre ExLlamaV3, a 2,5 bits por peso con perfil H5, empleando calibracion general (`wiki2`), asignacion de bits sensible a la sensibilidad y YAQA bilateral completo. El repositorio ocupa 12,9 GB y se estima en 8,1 GiB de VRAM para inferencia.
 
-Lo que sí está documentado es el proceso de cuantización. Honkware aplica pack-llama con calibración general, asignación de precisión sensible a la sensibilidad de cada capa y YAQA bilateral completa ("full 2-sided YAQA"). Se ofrecen dos familias de builds: Standard, optimizada para minimizar la deriva general medida en wiki2, y Self-Calibrated (SC/P), con mezcla 85/15 de self-gen y asignación por probe, orientada a minimizar la deriva en dominio de chat. Las métricas se midieron con qbench frente a la referencia BF16, con wiki2 sin plantilla (32x2048, PPL de referencia 6,51) y una traza self-gen en BF16 (PPL de referencia 1,61). No se indica si el modelo base recibió RLHF, DPO u otro tipo de ajuste por preferencias.
+No se dispone de informacion sobre el entrenamiento del modelo base (datos, tokens, RLHF/DPO) ni sobre innovaciones propias. La model card solo aporta metricas de calidad de la cuantizacion frente al BF16 de referencia: KL 0,0778 y perplejidad 6,87 (+5,40 %) en `wiki2`, y KL 0,1449 y perplejidad 1,85 (+14,81 %) en `self-gen`.
 
 ## Capacidades
 
-- Generación de texto conversacional en modalidad image-text-to-text: acepta imágenes junto con texto y produce respuestas de texto.
-- Procesamiento de imágenes en contexto de diálogo (pipeline image-text-to-text declarada en el Hub).
-- Generación de texto general y continuaciones de contexto largo, sujeto a la ventana del modelo base (no disponible).
-- Razonamiento y matemáticas: no hay evidencia publicada en la información disponible.
-- Generación de código: no hay evidencia publicada en la información disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (el Hub no lista idiomas).
-- Modo de razonamiento con etiquetas think: no disponible.
-- Audio: no disponible.
+- Generacion de texto conversacional en formato multimodal image-text-to-text.
+- Procesamiento de imagen junto con texto (vision), segun el pipeline declarado.
+- Cuantizacion EXL3 compatible con ExLlamaV3 para inferencia local.
+- Capacidades de razonamiento, codigo, matematicas, tool calling o agentes: no disponibles en la informacion.
 
 ## Casos de uso
 
-- Asistente visual conversacional en local: el checkpoint ocupa 8,1 GiB de VRAM, por lo que puede servirse en una GPU de consumo para responder preguntas sobre capturas, diagramas o fotografías dentro de una conversación multi-turno, sin depender de API externa.
-- Descripción y etiquetado de imágenes en lotes: la modalidad image-text-to-text permite generar descripciones o metadatos textuales de un corpus de imágenes en un pipeline offline, con el coste de una única GPU de gama media-alta.
-- Extracción de información de documentos escaneados: combinando imagen y pregunta en texto, el modelo puede responder consultas sobre facturas, formularios o recibos; conviene validar la fidelidad porque no hay benchmarks publicados de OCR.
-- Prototipado de aplicaciones de visión en estaciones de trabajo con VRAM limitada: al caber en 8,1 GiB, es adecuado para desarrolladores que quieren evaluar un modelo de 30B multimodal en una RTX 4080/4090 antes de decidir si migran a un build de 4,0 bpw o al modelo BF16.
-- Evaluación comparativa de cuantizaciones: las métricas KL y PPL publicadas por el autor permiten usar este build como punto de partida en estudios sobre el impacto de la cuantización extrema en tareas multimodales, comparándolo con las variantes de 3,0 y 4,0 bpw del mismo repositorio.
-- Servicio de chat con imagen en entornos con requisitos de licencia permisiva: la licencia Apache 2.0 del modelo base y de esta cuantización facilita su integración en productos comerciales, siempre que se respeten las obligaciones de atribución.
-- Inferencia de baja latencia en una sola GPU mediante ExLlamaV3: el formato EXL3 está diseñado para decodificación rápida en GPUs NVIDIA, lo que lo hace apto para demos interactivas y pruebas de concepto con respuesta en tiempo real.
+- Inferencia local de un VLM de 30B en GPU de 24 GB: gracias a los 8,1 GiB de VRAM estimados a 2,5 bpw, cabe en tarjetas como RTX 4090 con margen para contexto y cache KV.
+- Analisis de imagenes en entornos sin conexion: despliegue con ExLlamaV3 en estaciones de trabajo con una unica GPU para tareas de descripcion o consulta sobre imagenes.
+- Prototipado de pipelines multimodales en investigacion: permite evaluar el comportamiento del modelo base sin requerir el checkpoint BF16 completo.
+- Servicio de chat multimodal de bajo coste: conversaciones imagen-texto en entornos con restricciones de memoria, asumiendo la perdida de calidad del cuantizado.
+- Evaluacion comparativa de cuantizaciones: util como punto de referencia a 2,5 bpw frente a los builds de 3,0 y 4,0 bpw del mismo autor.
+- Generacion asistida en aplicaciones de escritorio: integracion via ExLlamaV3 en herramientas locales con requisitos de huella reducida.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados son métricas de fidelidad de la cuantización frente a la referencia BF16, no benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.). Se reproducen a continuación las cifras del build analizado y de las variantes más cercanas del mismo autor.
+Metricas de cuantizacion publicadas por el autor frente al BF16 de referencia (`wiki2`, 32x2048, PPL ref. 6,51; `self-gen`, PPL ref. 1,61):
 
 | Build | Huella | KL wiki2 | PPL wiki2 (Δ) | KL self-gen | PPL self-gen (Δ) |
 |---|---|---|---|---|---|
-| 2,5 bpw H5 Standard (este) | 12,9 GB / 8,1 GiB | 0,0778 | 6,87 (+5,40 %) | 0,1449 | 1,85 (+14,81 %) |
-| 3,0 bpw H5 Standard | 14,5 GB / 9,6 GiB | 0,0408 | 6,68 (+2,49 %) | 0,0646 | 1,70 (+5,67 %) |
-| 4,0 bpw H6 Standard | 17,8 GB / 12,7 GiB | 0,0096 | 6,55 (+0,51 %) | 0,0150 | 1,64 (+1,49 %) |
-| 2,5 bpw H6 SC/P | 13,0 GB / 8,3 GiB | 0,1214 | 7,17 (+9,99 %) | 0,0971 | 1,78 (+10,06 %) |
-| 3,0 bpw H6 SC/P | 14,6 GB / 9,7 GiB | 0,0583 | 6,81 (+4,54 %) | 0,0439 | 1,68 (+3,95 %) |
-| 3,5 bpw H6 SC/P | 16,2 GB / 11,2 GiB | 0,0275 | 6,63 (+1,80 %) | 0,0245 | 1,65 (+2,14 %) |
-| 4,0 bpw H6 SC/P | 17,8 GB / 12,7 GiB | 0,0149 | 6,58 (+1,05 %) | 0,0115 | 1,63 (+0,91 %) |
-| 4,0 bpw H5 SC/P | 17,6 GB / 12,5 GiB | 0,0158 | 6,58 (+1,04 %) | 0,0118 | 1,63 (+1,12 %) |
+| 2,5 bpw H5 (este) | 12,9 GB | 0,0778 | 6,87 (+5,40 %) | 0,1449 | 1,85 (+14,81 %) |
+| 3,0 bpw H5 | 14,5 GB | 0,0408 | 6,68 (+2,49 %) | 0,0646 | 1,70 (+5,67 %) |
+| 4,0 bpw H6 | 17,8 GB | 0,0096 | 6,55 (+0,51 %) | 0,0150 | 1,64 (+1,49 %) |
+| SC 2,5 bpw H6 | 13,0 GB | 0,1214 | 7,17 (+9,99 %) | 0,0971 | 1,78 (+10,06 %) |
+| SC 3,0 bpw H6 | 14,6 GB | 0,0583 | 6,81 (+4,54 %) | 0,0439 | 1,68 (+3,95 %) |
+| SC 3,5 bpw H6 | 16,2 GB | 0,0275 | 6,63 (+1,80 %) | 0,0245 | 1,65 (+2,14 %) |
+| SC 4,0 bpw H6 | 17,8 GB | 0,0149 | 6,58 (+1,05 %) | 0,0115 | 1,63 (+0,91 %) |
+| SC 4,0 bpw H5 | 17,6 GB | 0,0158 | 6,58 (+1,04 %) | 0,0118 | 1,63 (+1,12 %) |
 
-Referencias BF16: PPL wiki2 de 6,51 y PPL self-gen de 1,61. No se han publicado resultados de benchmarks de tareas en la información disponible.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 8,1 GiB según el propio autor para el build de 2,5 bpw H5, más el espacio de caché KV, que depende de la longitud de contexto (no disponible) y del tamaño del lote.
-- GPU recomendadas: cualquier GPU NVIDIA con al menos 10-12 GB de VRAM para dejar margen a la caché KV; tarjetas de 24 GB (RTX 3090, RTX 4090, RTX 5090) permiten contexto y lotes mayores. En centros de datos, A100, H100 y L40S son adecuadas, aunque el modelo queda muy por debajo de su capacidad.
-- Cabe en GPU de consumo: sí, en RTX 4080 de 16 GB, RTX 4090 de 24 GB y, con margen ajustado, en tarjetas de 12 GB si se limita el contexto.
-- Opciones de despliegue: ExLlamaV3 (librería declarada, obligatoria para este formato EXL3); no es compatible con llama.cpp, Ollama ni vLLM en su formato actual, ya que estos no cargan pesos EXL3.
-- Latencia y throughput estimados: no disponibles; el autor no publica cifras de tokens por segundo.
+- VRAM estimada: 8,1 GiB para el build de 2,5 bpw H5; el repo ocupa 12,9 GB en disco.
+- GPU recomendadas: GPUs consumer de 12-24 GB (RTX 4090, RTX 3090) y GPUs de datacenter (A100, H100) con margen amplio.
+- Cabe en GPU consumer: si, en tarjetas con al menos ~10 GB de VRAM libre para pesos, mas cache KV y overhead.
+- Despliegue: ExLlamaV3 (libreria declarada); otras opciones no indicadas.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Formato | Huella | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-Unbound-exl3-2.5bpw-H5 (este) | 30B nominales (6,43B en el checkpoint cuantizado) | no disponible | KL wiki2 0,0778; PPL wiki2 6,87 | apache-2.0 | Hugging Face, formato EXL3 |
-| Muse-Glimmer-1.5-30B-Unbound-exl3-3.0bpw-H5 | 30B nominales | no disponible | KL wiki2 0,0408; PPL wiki2 6,68 | apache-2.0 | Hugging Face, formato EXL3 |
-| Muse-Glimmer-1.5-30B-Unbound-exl3-4.0bpw | 30B nominales | no disponible | KL wiki2 0,0096; PPL wiki2 6,55 | apache-2.0 | Hugging Face, formato EXL3 |
-| nokeepai/Muse-Glimmer-1.5-30B-Unbound (BF16) | 30B nominales | no disponible | PPL wiki2 6,51 (referencia) | apache-2.0 | Hugging Face, safetensors BF16 |
+| Este build (2,5 bpw H5) | 30B nominales | EXL3 | 12,9 GB | Apache 2.0 | Hugging Face |
+| Honkware 3,0 bpw H5 | 30B nominales | EXL3 | 14,5 GB | Apache 2.0 | Hugging Face |
+| Honkware 4,0 bpw H6 | 30B nominales | EXL3 | 17,8 GB | Apache 2.0 | Hugging Face |
+| nokeepai/Muse-Glimmer-1.5-30B-Unbound | 30B nominales | safetensors BF16 | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos de modelos de otros autores para comparar en la información proporcionada.
+No se dispone de modelos externos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización a 2,5 bpw introduce una degradación medible: +5,40 % de perplejidad en wiki2 y +14,81 % en self-gen frente a BF16, con KL de 0,0778 y 0,1449 respectivamente. En tareas sensibles a la fidelidad conviene usar 3,0 bpw o superior.
-- El build Standard está optimizado para wiki2; si el uso principal es chat, la variante SC/P de 2,5 bpw reduce la deriva en self-gen (KL 0,0971 frente a 0,1449) a costa de empeorar la general (KL 0,1214).
-- No hay benchmarks de tareas publicados para el modelo base ni para la cuantización, por lo que no se puede garantizar su rendimiento en código, matemáticas, razonamiento o visión aplicada.
-- Riesgo de alucinación: no evaluado en la información disponible; en modelos multimodales cuantizados agresivamente es habitual que aumenten los errores de percepción visual.
-- Sesgos conocidos: no disponibles.
-- Idiomas soportados: no disponibles; el Hub no declara la lista de idiomas.
-- Longitud de contexto: no disponible, lo que impide dimensionar la caché KV y planificar cargas de trabajo de contexto largo.
-- Restricciones de licencia: Apache 2.0 permite uso comercial y modificación con obligaciones de atribución y aviso de cambios; no se han documentado restricciones adicionales del modelo base.
-- Caveat de producción: el formato EXL3 solo se carga con ExLlamaV3, lo que limita las opciones de servido y obliga a mantener esa dependencia; además, el modelo base está marcado como "Unbound", etiqueta cuyo significado no se explica en la información disponible.
-- El repositorio no tiene descargas ni likes registrados en el momento de la consulta, y las fechas de creación y actualización (diciembre de 2026) son posteriores a la fecha habitual de referencia, lo que conviene verificar antes de confiar en la trazabilidad del checkpoint.
+- La cuantizacion a 2,5 bpw introduce degradacion medible: +5,40 % de perplejidad en `wiki2` y +14,81 % en `self-gen`; KL de 0,0778 y 0,1449 respectivamente.
+- Sesgos, alucinacion y comportamiento multilingue del modelo base: no disponibles.
+- Requiere ExLlamaV3 para cargar los pesos EXL3; no es compatible con otros runtimes sin conversion.
+- El campo `inference: false` en la model card indica que no esta habilitado el widget de inferencia en el Hub.
+- La longitud de contexto y los idiomas soportados no estan documentados; conviene verificarlos en la model card del modelo base antes de produccion.
+- Uso comercial permitido por Apache 2.0, sujeto a las condiciones de la licencia del modelo base.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Honkware/Muse-Glimmer-1.5-30B-Unbound-exl3-2.5bpw-H5
+- Repositorio: https://huggingface.co/Honkware/Muse-Glimmer-1.5-30B-Unbound-exl3-2.5bpw-H5
 - Modelo base: https://huggingface.co/nokeepai/Muse-Glimmer-1.5-30B-Unbound
-- Variante 3,0 bpw H5: https://huggingface.co/Honkware/Muse-Glimmer-1.5-30B-Unbound-exl3-3.0bpw-H5
-- Variante 4,0 bpw H6: https://huggingface.co/Honkware/Muse-Glimmer-1.5-30B-Unbound-exl3-4.0bpw
-- Variante 2,5 bpw SC/P: https://huggingface.co/Honkware/Muse-Glimmer-1.5-30B-Unbound-exl3-SC-2.5bpw
-- Variante 3,0 bpw SC/P: https://huggingface.co/Honkware/Muse-Glimmer-1.5-30B-Unbound-exl3-SC-3.0bpw
-- Variante 3,5 bpw SC/P: https://huggingface.co/Honkware/Muse-Glimmer-1.5-30B-Unbound-exl3-SC-3.5bpw
-- Variante 4,0 bpw SC/P: https://huggingface.co/Honkware/Muse-Glimmer-1.5-30B-Unbound-exl3-SC-4.0bpw
-- Variante 4,0 bpw H5 SC/P: https://huggingface.co/Honkware/Muse-Glimmer-1.5-30B-Unbound-exl3-SC-4.0bpw-H5
-- Colección de variantes: https://huggingface.co/collections/Honkware/muse-glimmer-15-30b-unbound-6b2c564d858bf807cc120ab2
-- ExLlamaV3: https://github.com/turboderp-org/exllamav3
-- pack-llama: https://github.com/Honkware/pack-llama
+- Herramienta de cuantizacion: https://github.com/Honkware/pack-llama
+- Runtime: https://github.com/turboderp-org/exllamav3
+- Coleccion de variantes: https://huggingface.co/collections/Honkware/muse-glimmer-15-30b-unbound-6b2c564d858bf807cc120ab2
+- Build 3,0 bpw H5: https://huggingface.co/Honkware/Muse-Glimmer-1.5-30B-Unbound-exl3-3.0bpw-H5
+- Build 4,0 bpw H6: https://huggingface.co/Honkware/Muse-Glimmer-1.5-30B-Unbound-exl3-4.0bpw

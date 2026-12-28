@@ -5,13 +5,14 @@
   "author": "FujitsuPolycom",
   "url": "https://huggingface.co/FujitsuPolycom/Bonsai-2-4B-Jetson-Flare",
   "created_at": "2026-12-21T14:52:38.000Z",
-  "updated_at": "2026-12-21T14:52:39.000Z",
+  "updated_at": "2026-12-27T04:27:12.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
   "library": null,
   "languages": [],
   "tags": [
+    "qwen3_5",
     "flare",
     "hyperflare",
     "jetson",
@@ -29,6 +30,7 @@
     "base_model:prism-ml/Ternary-Bonsai-2-4B-gguf",
     "base_model:quantized:prism-ml/Ternary-Bonsai-2-4B-gguf",
     "license:apache-2.0",
+    "ptq1_0",
     "region:us"
   ],
   "likes": 0,

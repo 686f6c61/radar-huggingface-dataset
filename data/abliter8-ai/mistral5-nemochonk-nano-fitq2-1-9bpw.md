@@ -2,111 +2,116 @@
 
 ## Resumen
 
-Mistral5-Nemochonk-Nano-FITQ2-1.9bpw es una cuantizacion extrema de 1,90 bits por peso (bpw) del modelo MoE mistralai/NemoChonk-Nano-95B-A7B-Preview, publicada por abliter8-ai con el formato propietario FITQ 2.0 (contenedor de doble recipiente con trellis dividido y convolucion tail-biting). El paquete incluye un contenedor canonico de 25,18 GiB con vision y una cabeza MTP `s125` calibrada en BF16, junto con una LoRA de abliteracion de rango 3 y el loader de referencia `Fitq2ManifestReader`.
+Mistral5-Nemochonk-Nano-FITQ2-1.9bpw es una cuantización extrema de 1,9 bits por peso (bpw) del modeloMixtral NemoChonk Nano 95B-A7B-Preview, desarrollado por abliter8-ai. El modelo base es una mezcla de expertos (MoE) híbrida Mamba-2 + DSA + Latent MoE de 95.200 millones de parámetros, de los cuales aproximadamente 6.700 millones se activan por token, con una ventana de contexto de 1.048.576 tokens y capacidad multimodal texto-imagen.
 
-La relevancia del checkpoint radica en su nivel de compresion: con 1,90 bpw reduce la divergencia KL mediana un 31,9% y la media un 19,6% respecto al control EXL3 de 1,94 bpw, manteniendo el tronco de atencion y las capas compartidas a 4,0 bpw o mas y `lm_head` a 6,0 bpw. Es una de las variantes de la familia de release de abliter8-ai para el modelo base de 95B parametros totales y 7B activos (segun la nomenclatura A7B del modelo base).
+La cuantización utiliza FITQ 2.0 (Fewest-Instruction Trellis Quantisation) con una tasa mixta de 1,8907 bpw, logrando un peso total de 26,95 GB que reduce la perplejidad de 1,8399 a 1,7674 y el KLD mediano un 31,9% respecto al control EXL3 de 1,94 bpw. Está pensada para ejecutar un MoE de 95B en hardware de consumo y sistemas de memoria unificada, e incluye un cabezal MTP (multi-token prediction) calibrado `s125` que permite decodificación especulativa sin un segundo modelo.
 
-La ficha cubre la variante canonica para CUDA/PyTorch; el autor publica variantes adicionales para Basalt, Strata (AMD), HyperFlare (Hopper/Blackwell), Crucible (Strix Halo), GGUF para Snapdragon y merges BF16.
+El modelo se distribuye en formato safetensors compatible con ExLlamaV3 y está diseñado como checkpoint padre del que se construyen paquetes específicos por motor (CUDA, Metal, NAX).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (modelo base Mistral5 NemoChonk Nano, 95B-A7B) |
-| Parametros totales | 95B (segun nomenclatura del modelo base; recuento sin verificar) |
-| Parametros activos | 7B (segun nomenclatura A7B del modelo base) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FITQ 2.0 a 1,90 bpw (1,8907 bpw asignacion mixta); 16 codigos (`fq0p5`-`fq6` + `plain8`), escalas por fila rotadas en fp32 con refit de Hessian en FP64, rotaciones Walsh-Hadamard de Sylvester 128x128; asignacion mixta en 4 niveles ponderada por sensibilidad MoE |
-| Idiomas soportados | no disponibles (el modelo base no declara lista en la informacion proporcionada) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors dentro de contenedor FITQ 2.0 alineado a 256B/16KiB, con `fitq_manifest.json`; LoRA PEFT BF16 de rango 3 en safetensors; loader Python `mistral5_fitq2_loader.py` |
+| Arquitectura | MoE híbrida Mamba-2 + DSA + Latent MoE, 40 bloques, 512 expertos enrutados por capa (10 seleccionados por token + 1 compartido) |
+| Parametros totales | 95.200 millones |
+| Parametros activos | Aproximadamente 6.700 millones por token |
+| Longitud de contexto | 1.048.576 tokens |
+| Tipos de cuantizacion | FITQ 2.0 (Fewest-Instruction Trellis Quantisation), 1,8907 bpw tasa mixta; formato EXL3 como alternativa |
+| Idiomas soportados | no disponible |
+| Licencia | mistral-5-ecosystem-open-weight-license (licencia "other") |
+| Formato de pesos | safetensors (biblioteca exllamav3), compatible con ExLlamaV3 CUDA, constructores nativos y runtimes Apple Metal / NAX |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE de Mistral (95B totales, 7B activos) sobre el que el autor aplica cuantizacion post-entrenamiento FITQ 2.0. El esquema FITQ 2.0 combina un trellis dividido con convolucion tail-biting de 16 codigos (`fq0p5` a `fq6` mas `plain8`), escalas por fila rotadas en fp32 refinadas mediante refit cerrado de Hessian en FP64, y rotaciones Walsh-Hadamard de Sylvester 128x128 aplicadas a proyecciones alineadas a 128. La asignacion de precision es mixta y ponderada por sensibilidad MoE en 4 niveles, con el tronco de atencion y las capas compartidas en 4,0 bpw o superior y `lm_head` en 6,0 bpw.
+El modelo base es una arquitectura híbrida de 40 bloques que combina capas Mamba-2 (SSM), DSA (atención dispersa) y Latent MoE con 512 expertos enrutados por capa, de los que se seleccionan 10 por token más un experto compartido. Tiene 95.200 millones de parámetros totales y activa aproximadamente 6.700 millones por token. Acepta texto e imagen como entrada y dispone de una ventana de contexto de 1.048.576 tokens. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni técnicas de alineación (RLHF/DPO) en la información proporcionada.
 
-El paquete incorpora ademas una cabeza MTP (multi-token prediction) `s125` de profundidad 2 calibrada en BF16, con 18/18 tensores restaurados (max_abs_diff = 0,0) y una tasa de aceptacion del 54,40% (2,088 tokens por ronda) en decodificacion especulativa. Incluye una LoRA de abliteracion de rango 3 (72 escritores residuales densos en bloques 8..35) con fidelidad de media absoluta peor caso de 2,10e-06, y una base de proyeccion ortogonal cruda. La verificacion end-to-end en CUDA cubre logits completos sobre held-out, generacion MTP `s125` de profundidad 2, reconstruccion de la LoRA de abliteracion y round-trip de shards con `Fitq2ManifestReader`.
+La cuantización FITQ 2.0 emplea una asignación de tasas mixta con trellis de instrucción mínima que reduce la precisión a 1,8907 bpw manteniendo el payload de pesos en 26,95 GB. Incluye un cabezal MTP propio (`s125`) entrenado por abliter8-ai que redacta hasta 5 tokens por ronda, con una tasa de aceptación del 54,40% y 2,09 tokens por ronda. También se ofrece compatibilidad con el cabezal MTP de Mistral que redacta 3 tokens. Según la model card, la cuantización logra PPL 1,7674 frente a 1,8399 del control EXL3 de 1,94 bpw, KLD mediano de 0,02572 (un 31,9% inferior) y KLD medio de 0,13307 (un 19,6% inferior).
 
 ## Capacidades
 
-- Generacion de texto en ingles con verificacion de formato y parada limpia (10/10 en bateria `hermes_eng_10`, 0/94 bucles de 8-gramas o atascos por truncamiento).
-- Programacion en Python: 8/10 en `coding_10`, igualando al baseline EXL3 de 3,16 bpw.
-- Function calling / tool calling estricto: 16/16 nombres y 14/16 argumentos estrictos en `tool_16`.
-- Seguimiento de restricciones de formato y JSON: 5/6 en `ifeval_json_6`.
-- Modo thinking con presupuesto de 64 tokens (bateria de 94 prompts sobre Basalt).
-- Decodificacion especulativa MTP de profundidad 2 (`s125`, 2,088 tokens por ronda, 54,40% de aceptacion).
-- Vision segun la descripcion del contenedor (incluye vision); el detalle no se especifica en la informacion disponible.
-- Multi-turno, agentes y razonamiento multi-paso: no disponible; no se detallan capacidades especificas en la informacion proporcionada.
-- Capacidades multilingues: no disponibles (no consta lista de idiomas).
+- Generación de texto conversacional multirronda con contexto de 1.048.576 tokens.
+- Comprensión multimodal de entrada imagen-texto (pipeline image-text-to-text).
+- Razonamiento matemático y lógico (según datos de STRATA-HIP: MATH 9/10, MMLU 10/10).
+- Generación de código (LCB 5/10 según STRATA-HIP).
+- Seguimiento de instrucciones (IFEval 10/10 según STRATA-HIP).
+- Decodificación especulativa mediante cabezal MTP integrado (`s125`, hasta 5 tokens de borrador).
+- Capacidades de agente y razonamiento multi-paso, según las etiquetas del modelo y la documentación de agentes.
+- Idiomas soportados no disponibles; no se confirma cobertura multilingüe.
 
 ## Casos de uso
 
-- Atendimiento de clientes con presupuesto de VRAM ajustado: el checkpoint ocupa 25,18 GiB y puede desplegarse en GPU consumer de 32 GB o en configuraciones con offload de expertos MoE a CPU, permitiendo servir el modelo base sin necesitar hardware de centro de datos.
-- Generacion de codigo Python en entornos de desarrollo con GPU limitada: el 8/10 en `coding_10` y la parada limpia (0/94 atascos) hacen viable usarlo como asistente de codigo local comparable al baseline EXL3 de 3,16 bpw.
-- Integracion en pipelines con function calling: 16/16 nombres y 14/16 argumentos estrictos en `tool_16` permiten conectar el modelo a herramientas externas con validacion de esquema JSON.
-- Validacion de restricciones de formato estructural: 5/6 en `ifeval_json_6` lo hace util para tareas de extraccion de entidades con salida JSON acotada.
-- Inferencia acelerada por decodificacion especulativa: la cabeza `s125` de profundidad 2 con 54,40% de aceptacion reduce el numero de rondas de decodificacion en entornos de baja latencia.
-- Evaluacion de tecnicas de abliteracion: el paquete incluye la LoRA de rango 3 y la base ortogonal cruda, lo que permite reproducir, revertir o comparar el efecto de la abliteracion sobre el modelo.
-- Experimentacion en hardware ARM o AMD: variantes GGUF para Snapdragon (ARMv8.6 Oryon) y formatos para AMD Radeon y Strix Halo permiten inferencia fuera de CUDA con el mismo esquema de cuantizacion.
+- Ejecución local de un MoE de 95B en GPU de consumo: la cuantización de 1,9 bpw reduce el peso a 26,95 GB, lo que permite desplegar el modelo en tarjetas de 32-48 GB (por ejemplo, Radeon 8060S en Strix Halo o GPU con 32 GB) con velocidades medidas de 37,6-38,6 tok/s en STRATA-HIP y 1.543 pp/s en Strix Halo.
+- Atención al cliente multirronda: los 1.048.576 tokens de contexto permiten mantener historiales muy largos de clientes y documentación de referencia en una sola sesión sin truncado.
+- Análisis de documentos y capturas: el pipeline de imagen-texto permite procesar entradas visuales (capturas, diagramas, tablas) conjuntamente con texto para extracción o resumen.
+- Generación de código asistida en entornos con presupuesto de VRAM reducido: soporta tool calling y puede integrarse en pipelines de CI/CD o asistentes de IDE locales donde una GPU de consumo es la única opción.
+- Investigación sobre cuantización sub-2-bit: el checkpoint sirve como referencia canónica para evaluar el impacto de FITQ 2.0 frente a EXL3 en métricas de KLD y perplejidad.
+- Inferencia en Apple Silicon y sistemas de memoria unificada: los paquetes para Metal y NAX permiten ejecutar el modelo en Mac y en plataformas UMA como Strix Halo, con orquestación mediante ExLlamaV3.
+- Razonamiento y resolución matemática en entornos aislados: los resultados STRATA-HIP (MATH 9/10) lo hacen adecuado para tareas de cálculo simbólico y verificación en local sin acceso a la nube.
 
 ## Benchmarks y rendimiento
 
-| Metrica | 1,90 bpw FITQ 2.0 | Control 1,94 EXL3 | Notas |
-|---|---:|---:|---|
-| Perplejidad teacher-forced | 1,76736 | 1,83986 | Menor es mejor; referencia MXFP4/BF16: 1,54897 |
-| Divergencia KL mediana (nats/tok) | 0,025721 | 0,037761 | Fidelidad en tokens tipicos |
-| Divergencia KL media (nats/tok) | 0,133071 | 0,165492 | Sensibilidad en cola |
-| Aceptacion MTP `s125` profundidad 2 | 54,40% (2,088 tok/ronda) | no disponible | 18/18 tensores BF16 restaurados (max_abs_diff 0,0) |
-| Fidelidad LoRA abliteracion rango 3 | error medio abs. peor caso 2,10e-06 | umbral < 8,0e-04 | 72 proyecciones, 144 tensores BF16, 2,22 MiB |
-| Paridad numerica entre motores | cosine 0,9999985 | umbral >= 0,9998 | rel_l2 0,0017514 (umbral < 0,003) |
+| Metrica | Valor FITQ 2.0 1,9 bpw | Control EXL3 1,94 bpw |
+|---|---|---|
+| Perplejidad (PPL) | 1,7674 | 1,8399 |
+| KLD mediano | 0,02572 | no disponible (-31,9% respecto al control) |
+| KLD medio | 0,13307 | 0,16549 (-19,6%) |
+| MTP-2 tasa de aceptación | 54,40% (2,09 tok/ronda) | no disponible |
+| STRATA-HIP (post-fix, 4x10) | 85,0% (34/40), 0,0% rechazo | no disponible |
+| MATH | 9/10 | no disponible |
+| MMLU | 10/10 | no disponible |
+| IFEval | 10/10 | no disponible |
+| LCB | 5/10 | no disponible |
+| STRATA (consumo) | 37,6 / 38,6 | no disponible |
+| STRATA-HIP Radeon 8060S | 37,6/38,6 tok/s reales | no disponible |
+| Rendimiento Strix Halo (Uniform 4K) | 1.543 pp/s (B=16 176,3) | no disponible |
 
-Bateria estandar de 94 prompts (presupuesto de thinking de 64 tokens sobre Basalt):
-
-| Prueba | Resultado | Comparacion |
-|---|---:|---|
-| `coding_10` (Python) | 8/10 | Igual que baseline EXL3 3,16 bpw |
-| `tool_16` | 16/16 nombres, 14/16 argumentos estrictos | no disponible |
-| `ifeval_json_6` | 5/6 | no disponible |
-| `hermes_eng_10` | 10/10 paradas limpias, 0/94 bucles 8-gramas | no disponible |
-| Evaluacion 48 preguntas x 3 semillas (comparativa 3,15 bpw Strata vs Spark 3,16 bpw EXL3, retrieval/LoRA off) | 137/144 (95,1%) ambos | Empate |
+Según la model card, no hay ejecuciones registradas en el registro del autor para este repositorio concreto; las cifras proceden de la revisión anterior de la tarjeta.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: contenedor canonico FITQ 2.0 de 25,18 GiB en disco. En VRAM, el tamano de pesos depende del empaquetado FITQ 2.0 (no se proporciona medida directa de VRAM; 25,18 GiB es el tamano del paquete en disco).
-- GPU recomendadas: CUDA/PyTorch para la variante canonica; NVIDIA Hopper/Blackwell para HyperFlare (`b12x`); AMD Radeon y Strix Halo `gfx1151` para Strata y Crucible.
-- GPU consumer: 25,18 GiB cabe en tarjetas de 32 GB; con offload de expertos MoE a CPU (variante Basalt) se apunta a GPU consumer de 16-24 GB.
-- Despliegue: PyTorch con `mistral5_fitq2_loader.py` (`Fitq2ManifestReader`) en CUDA; variantes para ExLlamaV3 (`-loaf` merge BF16), HyperFlare, Strata, Crucible, Basalt y GGUF para Snapdragon ARMv8.6 Oryon (USMMLA+USDOT). vLLM, llama.cpp, Ollama o TGI no se mencionan en la informacion proporcionada.
-- Latencia y throughput: no disponibles directamente; la decodificacion especulativa MTP `s125` rinde 2,088 tokens por ronda con 54,40% de aceptacion.
+- Peso total del payload: 26,95 GB (25,10 GiB) en safetensors, distribuido en 15 archivos grandes (25,17 GiB en total, 32 archivos).
+- El tamaño del repositorio completo es de 270,9 GB, por lo que se recomienda descargar solo los archivos de la revisión indicada.
+- VRAM estimada para inferencia: aproximadamente 27-30 GB considerando pesos y sobrecarga; no se proporciona una cifra oficial y el recuento de parámetros no está verificado.
+- Cabe en GPU de consumo de 32 GB o superior (por ejemplo, NVIDIA RTX 5090/4090 de 32/24 GB con descarga parcial; en sistemas UMA como Strix Halo o NVIDIA Spark GB10 el ancho de banda medido es de 1.283,0 GB/s en 5070 Ti y 495,9 GB/s en Spark GB10 con `opt2`, 0 spills).
+- GPU recomendadas: NVIDIA RTX 5070 Ti, sistemas Apple Silicon con Metal/NAX, Radeon 8060S (Strix Halo). Para hardware de gama alta con más VRAM (A100 80GB, H100 80GB) no se dan cifras específicas, aunque el modelo cabe con holgura.
+- Opciones de despliegue: ExLlamaV3 (CUDA), constructores nativos, Apple Metal / NAX; los paquetes por motor están pensados para simplificar la ejecución en un único motor.
+- Velocidad estimada: 37,6/38,6 tok/s en Radeon 8060S STRATA-HIP; 1.543 pp/s en Strix Halo (Uniform 4K, B=16: 176,3); 52,6/81,0/133,5 B=1.
+- No hay dispositivo y motor registrados oficialmente para este repositorio en el registro del autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Fidelidad / rendimiento |
+| Modelo | Parametros totales / activos | Contexto | Cuantizacion / payload | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mistral5-Nemochonk-Nano-FITQ2-1.9bpw | 95B totales / 7B activos (base) | no disponible | 1,90 bpw FITQ 2.0 | no disponible | PPL 1,76736; KLD mediana 0,025721 |
-| Control 1.94 bpw EXL3 (mismo base) | 95B / 7B (base) | no disponible | 1,94 bpw EXL3 | no disponible | PPL 1,83986; KLD mediana 0,037761 |
-| Mistral5-Nemochonk-Nano-FITQ2-3.15bpw | 95B / 7B (base) | no disponible | 3,15 bpw FITQ 2.0 | no disponible | Empate 137/144 en evaluacion de 48 preguntas x 3 semillas |
-| Spark 3.16 bpw EXL3 (mismo base) | 95B / 7B (base) | no disponible | 3,16 bpw EXL3 | no disponible | Empate 137/144; baseline `coding_10` 8/10 |
+| Mistral5-Nemochonk-Nano-FITQ2-1.9bpw (este) | 95,2B / 6,7B | 1.048.576 | FITQ 2.0 1,89 bpw, 26,95 GB | mistral-5-ecosystem-open-weight-license | Hugging Face, exllamav3 |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95,2B / 6,7B | 1.048.576 | BF16 original, no disponible | mistral-5-ecosystem-open-weight-license | Hugging Face |
+| EXL3 1,94 bpw (control) | 95,2B / 6,7B | 1.048.576 | EXL3 1,94 bpw, PPL 1,8399 | no disponible | no disponible |
+| NemoChonk-Nano-95B-A7B-DFlash2-EXL3-8bpw | 95,2B / 6,7B | 1.048.576 | EXL3 8 bpw (8-bit, más grande) | no disponible | Hugging Face (TensorFold o abliter8-ai) |
+
+No se dispone de datos de modelos Comparables de otros proveedores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterado: se ha aplicado una LoRA de abliteracion de rango 3 en los bloques 8..35, lo que puede alterar el comportamiento y los sesgos respecto al modelo base.
-- Licencia no disponible: no consta la licencia del checkpoint ni la del modelo base, por lo que no puede confirmarse el uso comercial sin consultar los repositorios de origen.
-- Idiomas no disponibles: no hay lista de idiomas soportados; no debe asumirse cobertura multilingue.
-- Formato propietario: FITQ 2.0 requiere el loader `Fitq2ManifestReader` y no es directamente compatible con ecosistemas estandar como vLLM, llama.cpp u Ollama, salvo variantes GGUF/ExLlamaV3 publicadas aparte.
-- Recuento de parametros sin verificar: el autor indica que el recuento de parametros no esta verificado; no debe inferirse el tamano de pesos ni la VRAM a partir de la nomenclatura 95B-A7B.
-- Riesgo de alucinacion: no se han publicado metricas de alucinacion en la informacion disponible; la perplejidad 1,76736 frente a 1,54897 del BF16 de referencia implica cierta degradacion numerica que conviene validar en produccion.
-- Compresion extrema de 1,90 bpw: incluso con fidelidad KL superior al control EXL3, el nivel de cuantizacion es muy agresivo; conviene validar en el dominio de uso antes de desplegar.
-- Evaluacion mayoritariamente en ingles: `hermes_eng_10` sugiere prompts en ingles; el comportamiento en castellano no esta evaluado.
+- La cuantización sub-2-bit (1,89 bpw) introduce degradación de precisión: PPL 1,7674 frente al modelo BF16 original (no disponible como referencia directa), con KLD medio de 0,13307. No es equivalente al modelo sin cuantizar.
+- Existe riesgo de alucinación y errores en tareas de razonamiento o código, especialmente por la agresividad de la cuantización (LCB 5/10 en STRATA-HIP).
+- El cabezal MTP `s125` no es un archivo separado en este repositorio, aunque la tarjeta anterior indica que los archivos lo incluyen.
+- No hay ejecuciones registradas en el registro del autor para este repositorio; todas las cifras de rendimiento proceden de revisions anteriores y deben considerarse no verificadas.
+- Los idiomas soportados no están documentados; no se garantiza cobertura multilingüe.
+- La licencia es "mistral-5-ecosystem-open-weight-license" (licencia "other"); es necesario revisar sus términos para uso comercial y redistribución en https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/blob/main/LICENSE.md.
+- El tamaño del repositorio (270,9 GB) incluye archivos que no forman parte del payload de inferencia; descargar el repositorio completo sin filtrar puede consumir más espacio del necesario.
+- El recuento de parámetros no está verificado según la información de Hugging Face; no se deben inferir tamaños de VRAM a partir de ese dato.
+- La compatibilidad depende del motor: ExLlamaV3 CUDA, Metal/NAX o constructores nativos; otros motores (llama.cpp, Ollama, vLLM, TGI) no aparecen mencionados en la documentación disponible.
+- Requiere un runtime con soporte de MoE híbrido Mamba + DSA, que no está disponible en la mayoría de herramientas de inferencia estándar.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-1.9bpw
+- Hugging Face: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-1.9bpw
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Variante 3.15 bpw canonica: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-3.15bpw
-- Variante 1.9 bpw Basalt: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-1.9bpw-BASALT
-- Variante 1.9 bpw Strata: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-1.9bpw-STRATA
-- Variante 1.9 bpw HyperFlare: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-1.9bpw-FLARE
-- Variante 1.9 bpw Crucible: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-1.9bpw-CRUCIBLE
-- Variante GGUF para Snapdragon: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-1.9bpw-SNAP-GGUF
-- Merge BF16 (`-loaf`): https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-1.9bpw-loaf
-- Metricas y hashes del checkpoint: `qualification.json` y `SHA256SUMS` en el propio repositorio
+- Licencia del modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/blob/main/LICENSE.md
+- Parametros del modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/blob/001e8a39c5a0/params.json
+- Coleccion FITQ2 Mistral 5 Nano: https://huggingface.co/collections/abliter8-ai/fitq2-mistral-5-nano-6b2e6160fcb7fc2add767397
+- Archivos de la revision: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-1.9bpw/tree/3e4d7e380d9d66f1bafcec0a342125ed9720c3ab
+- Borrador alternativo DFlash2: https://huggingface.co/TensorFold/NemoChonk-Nano-95B-A7B-DFlash2
+- Version EXL3 8 bpw: https://huggingface.co/abliter8-ai/NemoChonk-Nano-95B-A7B-DFlash2-EXL3-8bpw
+- Script de entrenamiento MTP: https://github.com/abliter8-ai/abliter8-ai-Mistral-NanoChonk-95B-A7B-GSQ-RCO/blob/aba210c67bb6e5c1f0df42966937c5d2257f412e/scripts/mtp_train_v2.py
+- Repositorio base de cuantizacion: https://github.com/abliter8-ai/abliter8-ai-Mistral-NanoChonk-95B-A7B-GSQ-RCO
+- Instrucciones de agentes: https://huggingface.co/abliter8-ai/Mistral5-Nemochonk-Nano-FITQ2-1.9bpw/blob/main/AGENTS.md

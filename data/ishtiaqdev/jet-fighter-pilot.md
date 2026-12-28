@@ -2,92 +2,96 @@
 
 ## Resumen
 
-Jet Fighter Pilot es una política de aprendizaje por refuerzo entrenada con PPO (Proximal Policy Optimization) mediante la librería stable-baselines3, que controla un caza F-16 en el simulador de vuelo open source JSBSim dentro de un escenario de dogfight (combate aéreo) simulado. El autor, Ishtiaq Ahmed (Ishtiaqdev), entrenó el agente a lo largo de una currícula de 29 millones de pasos que progresa desde navegación por waypoints hasta persecución y combate aéreo contra otro caza.
+Jet-Fighter-Pilot es una política de aprendizaje por refuerzo (PPO) entrenada por Ishtiaq Ahmed (usuario Ishtiaqdev) que controla un caza F-16 simulado en JSBSim y combate en un juego de dogfight contra seis oponentes programados con reglas. El modelo recibe 49 variables numéricas del estado del combate (posición, velocidad, ángulos, salud, tarea activa) y emite tres comandos continuos: alabeo (roll), cabeceo (pull) y acelerador (throttle).
 
-El modelo no es un LLM ni una red neuronal generativa: es una red de política de dos capas de 256 neuronas que emite comandos de control (alabeo, cabeceo y acelerador en el rango [-1, 1]). Su relevancia radica en que demuestra un pipeline completo de RL aplicado a simulación física realista (JSBSim) con currículo de entrenamiento, y se publica con dos checkpoints (`final.zip` y `tail_specialist.zip`) más una capa de reglas y seguridad que el autor documenta junto con los resultados del sistema completo.
+No es un modelo de lenguaje: se trata de un agente de control entrenado con stable-baselines3 sobre una red MLP de dos capas de 256 neuronas y 29 millones de pasos de entrenamiento. Su relevancia radica en que demuestra un pipeline completo de RL con currículo (navegación a waypoints, seguimiento de objetivo y combate) sobre un simulador de vuelo open source, con métricas reproducibles y buena tasa de éxito en las tareas evaluadas.
 
-El repositorio es de tamaño 0.0 GB, sin descargas ni likes en el momento de la consulta, y se distribuye bajo licencia MIT. Es un artefacto de investigación y experimentación en game AI y simulación, no un modelo listo para producción en entornos críticos.
+El repositorio incluye dos políticas (`final.zip` y `tail_specialist.zip`), pero el sistema completo descrito en la model card (que alcanza 0.876 de puntuación) incorpora reglas externas y una capa de seguridad que no están publicadas, por lo que los archivos por sí solos rinden peor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red de política MLP (dos capas de 256 neuronas), entrenada con PPO (stable-baselines3) |
-| Parametros totales | No disponible (no se indica el número exacto de parámetros; la arquitectura es de dos capas de 256) |
+| Arquitectura | MLP (red totalmente conectada) con dos capas de 256 neuronas, política PPO de stable-baselines3 |
+| Parametros totales | No disponible (red pequeña; la model card no indica el recuento exacto) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (no es un modelo de lenguaje; observación de estado del simulador) |
-| Tipos de cuantizacion | No disponible (pesos en formato nativo de stable-baselines3, no cuantizable como GGUF) |
-| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
+| Longitud de contexto | No aplica (no es un modelo de lenguaje; observación vectorial de 49 variables por paso) |
+| Tipos de cuantizacion | No aplica; pesos en formato nativo de stable-baselines3 (archivo `.zip` con ajustes serializados con pickle) |
+| Idiomas soportados | No disponible (la model card declara `en`, pero no hay interfaz de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | Archivos `.zip` de stable-baselines3 (`final.zip`, `tail_specialist.zip`) con ajustes serializados con pickle de Python |
+| Formato de pesos | `.zip` de stable-baselines3 (contiene ajustes de Python serializados con pickle) |
 
 ## Arquitectura y entrenamiento
 
-La política es una red neuronal de tipo perceptrón multicapa (MLP) con dos capas ocultas de 256 unidades, entrenada con el algoritmo PPO de stable-baselines3 sobre el entorno de simulación JSBSim, que modela la dinámica de vuelo de un F-16. El agente recibe observaciones del estado del simulador y produce tres comandos continuos en [-1, 1]: alabeo (roll), cabeceo (pull) y acelerador (throttle).
+La política es una red neuronal MLP con dos capas ocultas de 256 neuronas, entrenada mediante Proximal Policy Optimization (PPO) de la librería stable-baselines3 sobre un entorno Gymnasium construido alrededor del simulador de vuelo JSBSim a 120 Hz. La observación tiene 49 dimensiones escaladas a aproximadamente [-1, 1] y recortadas en ±5: 18 valores del propio caza, 17 del oponente, 7 del punto de persecución de la tarea de evasión, 4 de identificación de tarea y 3 de la última acción. La acción son tres valores continuos en [-1, 1] correspondientes a roll, pull y throttle.
 
-El entrenamiento se estructuró como una currícula de 29 millones de pasos que avanza desde tareas de navegación por waypoints, pasando por persecución, hasta combate aéreo (dogfight) contra otro caza. El autor publica dos checkpoints: `final.zip`, la política principal, y `tail_specialist.zip`, una política especializada que se activa mediante una capa de reglas cuando el oponente queda detrás del avión. Los resultados reportados corresponden al sistema completo (política + capas de reglas + capa de seguridad), no a la política aislada.
+No se utilizó ningún dataset: todo el aprendizaje proviene de la interacción con el simulador. El entrenamiento siguió un currículo en tres fases (navegación a waypoints, seguimiento de un objetivo y, finalmente, dogfights contra seis pilotos programados) durante 29 millones de pasos. La model card recoge una observación relevante: el autoaprendizaje adicional (self-play) empeoró el rendimiento, con la puntuación cayendo de 0.770 a 0.68, por lo que el autor publicó la red anterior. El entrenamiento se realizó en un único PC con una RTX 5070 Ti.
 
 ## Capacidades
 
-- Control de vuelo en simulación: genera comandos continuos de alabeo, cabeceo y acelerador para un F-16 modelado en JSBSim.
-- Navegación por waypoints: capacidad aprendida durante la primera fase de la currícula.
-- Persecución y combate aéreo (dogfight) contra otro caza simulado.
-- Aterrizaje automático: el sistema completo reporta un 99,7 % de éxito en autoland con aire en calma.
-- Evitación de colisiones con el suelo: 0,0 % de caídas a tierra en 1.800 combates frescos con el sistema completo.
-- Especialización defensiva: el checkpoint `tail_specialist.zip` se usa con una capa de reglas cuando el oponente está detrás.
-- No dispone de generación de texto, razonamiento simbólico, visión, tool calling, agentes multi-paso ni capacidades multilingües.
+- Generación de acciones de control continuo en un simulador de vuelo: roll, pull y throttle a partir de 49 variables del estado de la simulación.
+- Combate aéreo 1 contra 1 contra seis oponentes programados con reglas, con una puntuación media de 0.876 [0.865, 0.886] sobre 1.800 combates en semillas de test nuevas.
+- Seguimiento de objetivos que maniobran en zigzag: 91.7 % de victorias [88.0, 94.3] en 300 combates.
+- Aterrizaje autónomo en aire en calma: 99.7 % de éxito [98.1, 99.9] en 300 aterrizajes (sistema completo).
+- Evitación del suelo: 0.0 % de choques contra el terreno [0.0, 0.2] en 1.800 combates con el sistema completo.
+- Política especialista (`tail_specialist.zip`) que toma el control cuando un oponente está detrás del caza.
+- No dispone de tool calling, capacidad de agente con razonamiento multi-paso, ni capacidades multilingües; es un controlador de simulación, no un modelo de lenguaje.
 
 ## Casos de uso
 
-- Investigación en aprendizaje por refuerzo aplicado a simulación física: el modelo sirve como referencia reproducible de un pipeline PPO con currícula sobre JSBSim, útil para estudiar cómo progresa el aprendizaje desde navegación hasta combate.
-- Desarrollo de agentes para videojuegos de simulación aérea: la política puede integrarse como controlador de IA en juegos o entornos que usen JSBSim como motor de física.
-- Evaluación de capas de reglas y seguridad sobre políticas aprendidas: el autor documenta que la política aislada rinde peor que el sistema completo, por lo que el artefacto es útil para estudiar el papel de overlays y capas de seguridad en sistemas híbridos.
-- Generación de datos sintéticos de vuelo: ejecutando la política contra oponentes scriptados se pueden generar trayectorias de combate etiquetadas para entrenar o validar otros modelos.
-- Benchmark de robustez frente a ruido sensorial: el autor reporta que un ruido de 0,1 en los sensores reduce la puntuación a ~0,6, lo que convierte al modelo en un caso de estudio de degradación bajo incertidumbre.
-- Prototipado de sistemas de autoland y evitación de terreno en simulación: el sistema completo reporta 99,7 % de autoland en calma y 0,0 % de caídas, útil como línea base en simuladores antes de pasar a entornos más realistas.
-- Docencia en RL: por su tamaño reducido (MLP de dos capas de 256) y su formato estándar de stable-baselines3, es adecuado para prácticas de carga de políticas, evaluación determinista y análisis de resultados.
+- Investigación en aprendizaje por refuerzo aplicado a control continuo: el modelo sirve como referencia reproducible de un pipeline PPO con currículo sobre un simulador físico de uso libre (JSBSim).
+- Benchmark de algoritmos de RL en entornos de combate aéreo simulado: las métricas de puntuación y los intervalos de confianza permiten comparar nuevas políticas bajo el mismo entorno de evaluación.
+- Estudio de violencia de escala y autoaprendizaje: la observación de que self-play degrada el rendimiento (de 0.770 a 0.68) es útil como caso documentado en experimentos de curriculum frente a autoentrenamiento.
+- Prototipos de IA para videojuegos de simulación aérea: el agente puede integrarse en juegos o demos con lógica de combate 1v1, controlando un caza simulado a alta frecuencia (120 Hz).
+- Docencia en RL con entornos físicos: el ejemplo `examples/dogfight_obs.json` y el código mínimo de inferencia permiten a estudiantes cargar la política, ejecutar predicciones y analizar las 49 entradas definidas.
+- Evaluación de robustez frente a ruido de sensores: la model card reporta el impacto de ruido de 0.1 (puntuación 0.595, dos de seis oponentes batidos), útil como caso de estudio de degradación con entradas ruidosas.
+- Simulación de tácticas y evasión: la tarea de seguimiento de objetivo y el especialista de cola (`tail_specialist.zip`) sirven como punto de partida para estudiar maniobras de evasión.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados corresponden al sistema completo (política + capas de reglas + capa de seguridad), no a la política aislada:
+| Evaluación | Qué voló | Resultado |
+|---|---|---|
+| Seis oponentes programados, 1.800 combates | Sistema completo | Puntuación 0.876 [0.865, 0.886]; los seis batidos |
+| Choques contra el suelo, 1.800 combates | Sistema completo | 0.0 % [0.0, 0.2] |
+| Seguimiento de objetivo en zigzag, 300 combates | Sistema completo | 91.7 % de victorias [88.0, 94.3] |
+| Aterrizaje autónomo en aire en calma, 300 aterrizajes | Sistema completo | 99.7 % [98.1, 99.9] |
+| Seis oponentes programados | `final.zip` con capa de seguridad | Puntuación 0.770 |
+| Autoaprendizaje añadido (self-play) | — | Empeoró de 0.770 a 0.68 |
+| Dos copias del piloto enfrentadas, 200 combates | — | 199 sin ganador (empates) |
+| Ruido de sensores 0.1 | Sistema completo | Puntuación 0.595 [0.586, 0.605], dos de seis oponentes batidos |
 
-| Prueba | Resultado |
-|---|---|
-| 1.800 combates frescos contra seis oponentes scriptados | Puntuación 0,876 [0,865; 0,886], los seis oponentes derrotados |
-| Caídas contra el suelo | 0,0 % [0,0; 0,2] |
-| Autoland con aire en calma | 99,7 % |
-
-El autor advierte explícitamente de que la política sin overlays ni capa de seguridad obtiene puntuaciones inferiores. No se han publicado resultados de benchmarks adicionales en la información disponible.
+La puntuación cuenta victoria como 1, empate como 0.5 y derrota como 0. El sistema completo incluye `final.zip`, reglas simples, el especialista de cola y una capa de seguridad que mantiene el caza separado del suelo; esos componentes no están incluidos en el repositorio, por lo que los archivos publicados rinden por debajo de 0.876.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: mínima. La política es una MLP de dos capas de 256 neuronas; el cuello de botella es la simulación JSBSim, no la red. El ejemplo del autor carga el modelo con `device="cpu"`.
-- GPU recomendadas: no se requiere GPU; cualquier CPU moderna es suficiente para la inferencia de la política. La simulación JSBSim puede ejecutarse en CPU.
-- Cabe en GPU de consumo: sí, en cualquier GPU de consumo o incluso sin GPU.
-- Opciones de despliegue: carga directa con stable-baselines3 (`PPO.load("final.zip", device="cpu")`) y ejecución con `model.predict(obs, deterministic=True)`. No aplica vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; dependen del paso de simulación de JSBSim y del bucle de control.
+- VRAM estimada para inferencia: mínima; se trata de una MLP de dos capas de 256 neuronas que puede ejecutarse en CPU. No se dispone de cifra exacta de memoria del modelo.
+- GPU recomendada: no disponible; la model card solo indica que el entrenamiento se realizó en una PC con una RTX 5070 Ti.
+- Cabe en GPU de consumo: sí, cualquier GPU (o CPU) puede ejecutar la inferencia del archivo `final.zip`, dado el pequeño tamaño de la red.
+- Opciones de despliegue: carga directa con `stable-baselines3` (comando `PPO.load("final.zip", device="cpu")`); no hay formatos GGUF, TensorRT ni integraciones de servidores de inferencia (vLLM, TGI) para este artefacto.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de modelos comparables en la información disponible. Como referencia de categoría, cabría comparar con otras políticas de RL para simulación aérea o videojuegos entrenadas con PPO, pero no se dispone de cifras verificables de alternativas concretas en esta ficha.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Jet Fighter Pilot (Ishtiaqdev) | MLP de dos capas de 256 (número exacto no disponible) | No aplica | 0,876 en 1.800 combates (sistema completo) | MIT | Hugging Face |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+No disponible. No se han encontrado en la información proporcionada modelos comparables de aprendizaje por refuerzo para combate aéreo simulado con las mismas especificaciones (observación de 49 variables, tres acciones continuas, PPO sobre JSBSim) que permitan una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Simulación a nivel de juego: el "arma" es la regla de puntuación pública de AlphaDogfight-Trials; no se modela ningún armamento real.
-- Dos pilotos aprendidos tienden mayoritariamente al empate: 199 de 200 combates acabaron en tablas.
-- Sensibilidad al ruido: un ruido sensorial de 0,1 reduce la puntuación a aproximadamente 0,6.
-- Los resultados publicados corresponden al sistema completo con overlays y capa de seguridad; la política aislada rinde peor y no debe evaluarse con esas cifras.
-- Los archivos `.zip` de stable-baselines3 contienen ajustes serializados con pickle de Python; el propio autor advierte de cargarlos solo si se confía en la fuente.
-- No es un modelo de lenguaje: no tiene capacidades de texto, visión, tool calling ni multilingüismo.
-- Sin datos de sesgos, alucinación o limitaciones de idioma aplicables, al no tratarse de un modelo generativo de texto.
-- Licencia MIT: permite uso comercial y modificación con atribución, pero el artefacto es de investigación y no está validado para entornos críticos o aeronáutica real.
+- Es un juego, no una aeronave: la regla de "disparo" es la puntuación pública de los AlphaDogfight Trials y no modela ningún arma real; no debe usarse para aplicaciones reales.
+- Desempeño inferior al anunciado si se usan solo los archivos publicados: las reglas, el especialista de cola y la capa de seguridad que elevan la puntuación a 0.876 no están incluidos en el repositorio.
+- Empates en autoenfrentamiento: dos copias del piloto empataron en 199 de 200 combates, lo que limita su utilidad en escenarios de enfrentamiento simétrico.
+- Sensibilidad al ruido: con ruido de sensores de 0.1 el sistema completo cae a 0.595 y solo bate a dos de los seis oponentes.
+- Riesgo de seguridad al cargar los pesos: los archivos `.zip` de stable-baselines3 contienen ajustes de Python serializados con pickle; solo deben cargarse desde fuentes de confianza.
+- Restricción de licencia: licencia MIT, permisiva para uso comercial con atribución y sin garantía.
+- Limitaciones de idioma y contexto: al ser un controlador de simulación no tiene interfaz de lenguaje ni ventana de contexto; las variables "en" de la model card no implican capacidades lingüísticas.
+- Sesgos conocidos y riesgo de alucinación: no aplican en el sentido habitual, pero la política puede degradarse fuera de la distribución de observaciones con la que fue entrenada (por ejemplo, escenarios con ruido o adversarios distintos).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Ishtiaqdev/Jet-Fighter-Pilot
+- Caso de estudio y película de entrenamiento: https://ishtiaqahmed-portfolio.vercel.app/work/jet-fighter-ai
+- Modelos del autor: https://huggingface.co/Ishtiaqdev/models
+- Simulador JSBSim: https://github.com/JSBSim-Team/jsbsim
+- Portafolio del autor: https://ishtiaqahmed-portfolio.vercel.app
 - GitHub del autor: https://github.com/ishtiaq-ahmed-dev
+- LinkedIn del autor: https://www.linkedin.com/in/ishtiaq-ahmed-90a70b35a
+- X (Twitter) del autor: https://x.com/ishtiaqahmeddev

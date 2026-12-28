@@ -1,103 +1,84 @@
 # 0001AMA/profile-hub
 
 ## Resumen
+`0001AMA/profile-hub` no es un modelo de aprendizaje automatico entrenado, sino un Space estatico de Hugging Face (SDK `static`, `pinned: false`) configurado como hub de perfil investigador de Deborah Akuoko Minka, tambien citada como Ama Akuoko, A. Akuoko o Deborah E. M. Akuoko. La model card recopila su identidad academica, variantes de nombre y una lista de preprints sobre procesado de senal, imagen transitoria y sensado inteligente con fotodiodos de avalancha de un solo foton (SPAD).
 
-`0001AMA/profile-hub` es un repositorio alojado en Hugging Face que funciona como pagina de perfil e indice de investigacion de Deborah Akuoko Minka (tambien publicada como Deborah Akuoko-Minka, Ama Akuoko, A. Akuoko y otras variantes de nombre). No se trata de un modelo de aprendizaje automatico entrenado, sino de una ficha de identidad academica que agrupa publicaciones, enlaces institucionales y variantes de nombre de la autora.
+El repositorio aparece etiquetado con el pipeline `object-detection` y con tags de vision por computador, multimodalidad y procesado de senal, pero la informacion disponible no describe pesos, arquitectura ni ficheros de inferencia. Su relevancia actual es documental: actua como punto de entrada enlazado a publicaciones en Optica Open, Research Square y arXiv, ademas de perfiles externos (GitHub, GitLab, ORCID, WordPress y about.me).
 
-El contenido se centra en procesamiento de senales, imagen transitoria y sensado inteligente con fotodiodos de avalancha de un solo foton (SPAD), con aplicaciones declaradas en deteccion de objetos, clasificacion de materiales y sensado optico. Los tags de Hugging Face incluyen `computer-vision`, `object-detection`, `SPAD`, `multimodal`, `signal-processing` y el identificador de arXiv `2110.04929`, pero no se aporta ningun artefacto de modelo (pesos, configuracion, tokenizer ni arquitectura).
-
-Su relevancia es limitada desde el punto de vista de evaluacion de modelos: el repositorio declara un pipeline `object-detection` en los metadatos de la plataforma, pero la informacion disponible no describe ninguna red, tamano de parametros, ventana de contexto ni conjunto de evaluacion. Cualquier uso como modelo requeriria localizar los artefactos reales referenciados en las publicaciones enlazadas.
+No hay evidencia en la informacion proporcionada de que este repositorio contenga un checkpoint utilizable, parametros totales, ventana de contexto, licencia o idiomas soportados. Cualquier evaluacion tecnica del modelo debe remitirse a los articulos y repositorios de codigo enlazados por la autora.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (el repositorio se declara con `sdk: static`, sin pesos publicados) |
+| Arquitectura | No disponible; el repositorio es un Space estatico de perfil, no una arquitectura de red neuronal documentada |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no se describe un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles |
+| Licencia | No disponible |
+| Formato de pesos | No disponible; no se listan ficheros de pesos (safetensors, GGUF ni otros) |
 
 ## Arquitectura y entrenamiento
+No se proporciona informacion sobre arquitectura neuronal, numero de tokens de entrenamiento, composicion del dataset, tecnicas de alineacion (RLHF, DPO) o innovaciones de inferencia. La model card es un documento de identidad y bibliografia, no una ficha tecnica de un modelo.
 
-No se ha publicado informacion sobre arquitectura en la documentacion disponible. La model card no describe red neuronal, capas, mecanismo de atencion ni componentes de vision, y el unico indicador tecnico es la etiqueta de pipeline `object-detection` asignada en los metadatos del hub, que no viene acompanada de configuracion ni de ficheros de modelo.
-
-Tampoco se documentan datos de entrenamiento, numero de tokens, composicion del dataset, procesos de ajuste fino (RLHF, DPO u otros) ni innovaciones tecnicas. Las publicaciones enlazadas tratan sobre fusion espaciotemporal para deteccion de objetos sensible al material, clasificacion de materiales con SPAD resuelto en tiempo y procesamiento de senales multimodales, pero la ficha no incluye detalles de los modelos empleados en esos trabajos.
+El contenido tecnico relacionado aparece solo como referencias a preprints sobre sensado SPAD, fusion espaciotemporal para deteccion de objetos consciente de materiales, clasificacion de materiales no espectral resuelta en tiempo, pureza de leche mediante transitorios SPAD y complejidad computacional entre intensidad APS y sensado temporal SPAD. No se indican detalles de implementacion, hiperparametros ni resultados reproducibles dentro del repositorio.
 
 ## Capacidades
-
-- Generacion de texto: no disponible.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Vision por computador y deteccion de objetos: declarada como categoria del repositorio en los tags y en el pipeline del hub, sin artefacto verificable asociado.
-- Procesamiento de senales y sensado optico (SPAD): area de investigacion de la autora, documentada mediante publicaciones, no mediante un modelo desplegable.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (modo de razonamiento, vision, audio): no disponibles.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas o vision para este repositorio.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte para agentes ni razonamiento multi-paso.
+- No se documentan capacidades multilingues.
+- El repositorio funciona como hub de perfil y enlaces: agrupa variantes de nombre, afiliaciones implicitas por publicaciones y enlaces a articulos y repositorios.
+- Los tags declarados (`computer-vision`, `SPAD`, `object-detection`, `multimodal`, `signal-processing`, `machine-intelligence`) indican el area tematica de la autora, no capacidades verificadas de un artefacto ejecutable.
 
 ## Casos de uso
-
-- Localizacion de investigacion academica: el repositorio sirve como punto de entrada para encontrar las publicaciones de Deborah Akuoko Minka en Optica Open y Research Square sobre sensado SPAD, clasificacion de materiales y deteccion de objetos sensible al material.
-- Desambiguacion de identidad academica: agrupa variantes de nombre (Deborah Akuoko Minka, Deborah Ewurama Akuoko, Deborah E. M. Akuoko, Ama Akuoko, A. Akuoko) para consolidar registros en ORCID, Google Scholar, GitHub y GitLab bajo una misma autora.
-- Revision bibliografica sobre imagen transitoria: los enlaces a preprints de Optica Open permiten acceder a trabajos sobre transitorios SPAD resueltos en tiempo aplicados a pureza de leche y clasificacion no espectral de materiales.
-- Seguimiento de lineas de investigacion en deteccion de objetos con informacion de material: la publicacion "Beyond Appearance" en Research Square actua como referencia para quien trabaja en fusion espaciotemporal aplicada a deteccion.
-- Verificacion de perfiles en procesos de evaluacion: el hub reune enlaces canonicos a WordPress, about.me, ORCID, GitHub y GitLab, util como fuente unica para comprobar atribucion de autorias.
-- Integracion en pipelines de descubrimiento de datasets y modelos: los tags del hub (`computer-vision`, `SPAD`, `signal-processing`, `object-detection`) permiten localizarlo mediante busqueda programatica en la API del hub, aunque no aporta pesos utilizables en inferencia.
+- Localizacion de publicaciones de una investigadora: el hub reune enlaces a Optica Open, Research Square y arXiv, lo que permite recuperar rapidamente preprints sobre SPAD y deteccion de objetos.
+- Desambiguacion de identidad academica: la model card enumera variantes como Deborah Akuoko Minka, Deborah Akuoko-Minka, Ama Akuoko, A. Akuoko y Deborah E. M. Akuoko, util para consolidar perfiles en buscadores academicos.
+- Punto de entrada a codigo: enlaza repositorios de GitHub como `spad_for_vision_space`, lo que facilita localizar implementaciones asociadas a los articulos.
+- Seguimiento bibliografico de sensado SPAD: los enlaces a preprints permiten a investigadores en optica y vision consultar trabajos sobre imagen transitoria y clasificacion de materiales.
+- Enlace a perfiles externos: incluye ORCID, Google Scholar, GitLab, WordPress y about.me, util para verificar autorias y trayectoria.
+- Referencia en revisiones de literatura: los tags y titulos permiten clasificar el trabajo dentro de sensado optico, procesado de senal y deteccion consciente de materiales.
+- No es adecuado como caso de uso de inferencia, generacion de codigo, atencion al cliente ni despliegue en produccion, porque no se documentan pesos ni API.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible; no existen pesos publicados que cargar.
+- VRAM estimada para inferencia: no disponible; no hay pesos ni modelo ejecutable documentado.
 - GPU recomendadas: no disponible.
-- Ejecucion en GPU de consumo: no aplicable, al no haber artefacto de modelo.
-- Opciones de despliegue: el repositorio se declara con `sdk: static`, por lo que su despliegue en Hugging Face Spaces corresponde a contenido estatico web, no a un servidor de inferencia (vLLM, llama.cpp, Ollama o TGI no son aplicables).
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: el repositorio es un Space estatico (SDK `static`), por lo que su despliegue es de contenido web, no de inferencia. No se documentan vLLM, llama.cpp, Ollama, TGI ni similares.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-
-No disponible. El repositorio no es un modelo con pesos, sino una pagina de perfil, por lo que no existe una categoria de modelos comparables en parametraje, contexto o rendimiento.
-
-| Criterio | 0001AMA/profile-hub | Alternativas comparables |
-|---|---|---|
-| Tipo de artefacto | Pagina estatica de perfil e indice de publicaciones | no disponible |
-| Parametros | no disponible | no disponible |
-| Contexto | no disponible | no disponible |
-| Licencia | no disponible | no disponible |
-| Pesos publicados | No | no disponible |
+No disponible. No se identifican en la informacion proporcionada modelos comparables de la misma categoria, porque el repositorio no describe un modelo de inferencia con parametros, contexto o rendimiento evaluables.
 
 ## Limitaciones y advertencias
-
-- El repositorio no contiene pesos, configuracion, tokenizer ni codigo de inferencia; no puede emplearse para ejecutar deteccion de objetos ni ninguna otra tarea de aprendizaje automatico.
-- La licencia no esta especificada en la informacion disponible, por lo que no se puede asumir ningun permiso de uso comercial o redistribucion.
-- Los metadatos declaran el pipeline `object-detection`, lo que puede inducir a busquedas automaticas a clasificarlo como modelo; esta etiqueta no se corresponde con ningun artefacto verificable.
-- La model card tiene un caracter fundamentalmente de gestion de identidad y variantes de nombre, con contenido duplicado en varias secciones; no debe interpretarse como documentacion tecnica de un sistema.
-- Los resultados de las publicaciones enlazadas corresponden a preprints; los de Optica Open y Research Square no constan como revisados por pares en la informacion proporcionada.
-- Las referencias a articulos concretos (clasificacion de materiales con SPAD, deteccion de objetos sensible al material, pureza de leche) describen la investigacion de la autora, no capacidades de este repositorio.
-- El campo de idiomas no esta informado; no hay garantia de soporte multilingue de ningun tipo.
-- No se puede verificar desde esta ficha la autoria ni la integridad de los datos biograficos agregados; conviene contrastarlos con ORCID y con las publicaciones originales.
+- No es un modelo entrenado ni un checkpoint: no debe tratarse como artefacto de inferencia.
+- No hay licencia declarada, por lo que no puede asumirse permiso de uso comercial ni redistribucion.
+- No se especifican idiomas soportados ni cobertura linguistica.
+- El pipeline declarado (`object-detection`) puede inducir a error: no hay evidencia de un detector entrenado en el repositorio.
+- La model card esta orientada a identidad y bibliografia; contiene afirmaciones de autoridad y variantes de nombre que conviene verificar en fuentes externas (ORCID, Scholar, editoriales).
+- Los enlaces a preprints pueden corresponder a trabajos no revisados por pares; Optica Open y Research Square son plataformas de preprint.
+- No hay informacion sobre sesgos, alucinacion o robustez porque no hay modelo generativo documentado.
+- Para produccion, el repositorio solo sirve como pagina informativa; no ofrece garantias de disponibilidad, versionado de pesos ni soporte.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/0001AMA/profile-hub
-- Pagina de perfil: https://2000pd3rvr.github.io/ama-profile/deborah-akuoko-minka.html
+- Hugging Face: https://huggingface.co/0001AMA/profile-hub
+- Perfil Deborah Akuoko Minka: https://2000pd3rvr.github.io/ama-profile/deborah-akuoko-minka.html
 - Pagina de investigacion: https://2000pd3rvr.github.io/ama-profile/research.html
-- Blog de la autora: https://deborahakuokominka.wordpress.com/
-- Perfil about.me: https://about.me/deborah_akuoko_minka_ama
 - ORCID: https://orcid.org/0009-0008-6219-154X
 - GitHub: https://github.com/2000pd3rvr
 - GitLab: https://gitlab.com/2000pd3rvr
-- Repositorio spad_for_vision_space: https://github.com/2000pd3rvr/spad_for_vision_space
-- PAWD, procesamiento de senales entre modalidades de sensado (Optica Open): https://doi.org/10.1364/opticaopen.31956108 · https://preprint.opticaopen.org/31956108
-- Clasificacion de materiales SPAD resuelta en tiempo no espectral (Optica Open): https://doi.org/10.1364/opticaopen.31957221 · https://preprint.opticaopen.org/31957221
-- Fusion espaciotemporal para deteccion de objetos sensible al material (Optica Open): https://doi.org/10.1364/opticaopen.31960611.v1 · https://preprint.opticaopen.org/31960611.v1
-- Transitorios SPAD resueltos en tiempo para pureza de leche (Optica Open): https://doi.org/10.1364/opticaopen.31964601 · https://preprint.opticaopen.org/31964601
-- Beyond Appearance, deteccion de objetos sensible al material (Research Square): https://doi.org/10.21203/rs.3.rs-10412364/v1 · https://www.researchsquare.com/article/rs-10412364/v1
-- Beyond Appearance, pureza de leche homogeneizada con vision transitoria (Research Square): https://doi.org/10.21203/rs.3.rs-10434018/v1 · https://www.researchsquare.com/article/rs-10434018/v1
-- Densidad mamaria volumetrica de Hounsfield en TC de radioterapia (arXiv): https://arxiv.org/abs/2110.04929v1
+- WordPress: https://deborahakuokominka.wordpress.com/
+- about.me: https://about.me/deborah_akuoko_minka_ama
+- arXiv 2110.04929: https://arxiv.org/abs/2110.04929v1
+- Optica Open PAWD: https://doi.org/10.1364/opticaopen.31956108 y https://preprint.opticaopen.org/31956108
+- Optica Open SPAD material classification: https://doi.org/10.1364/opticaopen.31957221 y https://preprint.opticaopen.org/31957221
+- Optica Open spatiotemporal fusion: https://doi.org/10.1364/opticaopen.31960611.v1 y https://preprint.opticaopen.org/31960611.v1
+- Optica Open milk purity: https://doi.org/10.1364/opticaopen.31964601 y https://preprint.opticaopen.org/31964601
+- Research Square material-aware object detection: https://doi.org/10.21203/rs.3.rs-10412364/v1 y https://www.researchsquare.com/article/rs-10412364/v1
+- Research Square milk purity: https://doi.org/10.21203/rs.3.rs-10434018/v1 y https://www.researchsquare.com/article/rs-10434018/v1
+- Repositorio GitHub spad_for_vision_space: https://github.com/2000pd3rvr/spad_for_vision_space
